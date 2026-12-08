@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.15.0
+version: 0.16.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -131,6 +131,19 @@ SINTESI_TEMPERATURE = 0.2
 SINTESI_MAX_TOKEN = 80
 SINTESI_RIGHE = 4                              # voci (x2 righe) nel pannello
 SINTESI_TENTATIVI = 3                          # max prove per traccia, a sessione
+
+# --- SCHEDA DESIDERIO (SEZ-09, rifinimento visivo) ---
+# Scheda per desiderio dentro il contenitore a schede: sintesi in primo
+# piano, date su righe separate con icona e testo secondario.
+# Colori: si riusa la palette (FUMETTO_ISOLA per lo sfondo della scheda,
+# ACCENTO per le icone, MUTED per il testo secondario, TESTO_CHIARO per
+# la sintesi) — nessun colore nuovo.
+DESIDERIO_RAGGIO = 10        # angoli arrotondati
+DESIDERIO_PAD = 8            # spaziatura interna ed esterna
+DESIDERIO_LARGHEZZA = 280    # wrap del testo nel pannello destro
+ICONA_NASCITA = "◈"
+ICONA_AGGIORNATA = "↻"
+ICONA_DETTA = "♪"
 SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima persona da Isola ed estrarre UNA SOLA frase che esprima cio' che Isola DESIDERA in quel momento.
 REGOLE
 - Prima persona, come Isola: "Vorrei...", "Voglio...", "Mi piacerebbe..."
@@ -1433,10 +1446,9 @@ def _costruisci_finestra(controllore: Controllore):
         def _costruisci_pannelli(self, parent) -> None:
             """SEZ-08/09/10 — intuizioni, desideri, memoria in tab.
 
-            Desideri e Memoria hanno ancora un CTkTextbox in
-            self.pannelli[chi] (scritto da _scrivi). Intuizioni invece
-            e' un elenco di schede: self.pannelli["intuizioni"] e' il
-            CTkScrollableFrame che le contiene.
+            Intuizioni e DESIDERI sono elenchi di schede (CTkScrollableFrame
+            in self.pannelli[chi]); Memoria resta un CTkTextbox scritto
+            da _scrivi.
             """
             # Barra delle tab a tutta larghezza, come nel mockup (il
             # CTkTabview la centra e la stringe sul testo).
@@ -1474,6 +1486,9 @@ def _costruisci_finestra(controllore: Controllore):
                 self.sezioni[sid] = scheda
                 if chi == "intuizioni":
                     self.pannelli[chi] = self._costruisci_intuizioni(scheda)
+                    continue
+                if chi == "desideri":
+                    self.pannelli[chi] = self._costruisci_desideri(scheda)
                     continue
                 testo = self._area_testo(
                     scheda, state="disabled",
@@ -1750,6 +1765,68 @@ def _costruisci_finestra(controllore: Controllore):
             ).pack(fill="x", padx=12,
                    pady=(2 if STRISCIA_PER == "categoria" else 10, 10))
 
+        # ---------------- SEZ-09: DESIDERI A SCHEDE ----------------
+        def _costruisci_desideri(self, parent) -> Any:
+            """Contenitore a schede di SEZ-09 (una scheda per desiderio).
+
+            Il testo prodotto resta anche in self._testo_desideri: serve
+            ai test e alla diagnostica, e non dipende dal rendering.
+            """
+            contenitore = ctk.CTkScrollableFrame(
+                parent, fg_color="transparent", corner_radius=0)
+            contenitore.pack(fill="both", expand=True, padx=2, pady=(2, 6))
+            self._testo_desideri = ""
+            return contenitore
+
+        def _svuota_schede(self, contenitore: Any) -> None:
+            try:
+                for figlio in list(contenitore.winfo_children()):
+                    figlio.destroy()
+            except Exception:  # noqa: BLE001 — widget gia' distrutto
+                pass
+
+        def _riga_data(self, parent, icona: str, testo: str) -> None:
+            """Una data su una riga: icona ambra + testo secondario."""
+            riga = ctk.CTkFrame(parent, fg_color="transparent",
+                                corner_radius=0)
+            riga.pack(fill="x", pady=(0, 1))
+            ctk.CTkLabel(riga, text=icona, text_color=ACCENTO,
+                         font=self._font(F_ETICHETTA), width=16,
+                         anchor="w").pack(side="left")
+            ctk.CTkLabel(riga, text=testo, text_color=MUTED,
+                         font=self._font(F_ETICHETTA),
+                         anchor="w").pack(side="left")
+
+        def _aggiungi_scheda(self, parent, sintesi: str,
+                            date: list[tuple[str, str]]) -> None:
+            """Scheda di un desiderio: sintesi in primo piano, poi le date."""
+            scheda = ctk.CTkFrame(parent, fg_color=FUMETTO_ISOLA,
+                                  corner_radius=DESIDERIO_RAGGIO)
+            scheda.pack(fill="x", padx=DESIDERIO_PAD, pady=DESIDERIO_PAD)
+            # barretta ambra discreta a sinistra
+            ctk.CTkFrame(scheda, width=3, fg_color=ACCENTO,
+                         corner_radius=2).pack(
+                side="left", fill="y", padx=(8, 0), pady=8)
+            corpo = ctk.CTkFrame(scheda, fg_color="transparent",
+                                 corner_radius=0)
+            corpo.pack(fill="both", expand=True,
+                       padx=(6, DESIDERIO_PAD + 2), pady=(9, 9))
+            # SINTESI — in primo piano, leggibile
+            ctk.CTkLabel(corpo, text=sintesi, text_color=TESTO_CHIARO,
+                         font=self._font(F_TESTO + 1), anchor="w",
+                         justify="left",
+                         wraplength=DESIDERIO_LARGHEZZA).pack(fill="x")
+            # DATE — una riga ciascuna, icona ambra + testo secondario
+            for icona, voce in date:
+                self._riga_data(corpo, icona, voce)
+
+        def _aggiungi_nota(self, parent, testo: str) -> None:
+            """Riga di servizio (attesa/esclusi): testo secondario."""
+            ctk.CTkLabel(parent, text=testo, text_color=MUTED,
+                         font=self._font(F_ETICHETTA), anchor="w",
+                         justify="left").pack(
+                fill="x", padx=DESIDERIO_PAD, pady=(2, 0))
+
         def _aggiorna_desideri(self) -> None:
             """Desideri autentici ancora aperti: sintesi + date.
 
@@ -1804,40 +1881,49 @@ def _costruisci_finestra(controllore: Controllore):
                 if not sintesi:
                     in_attesa += 1
                     continue
-                categoria = (str(r.get("category") or "").strip()
-                             or str(r.get("category_free") or "").strip()
-                             or "DESIDERIO")
-                riga = f"[{categoria}] {sintesi}"
-                chiave = riga.casefold()
+                # niente etichetta [CATEGORIA]: la scheda parla da sola
+                chiave = sintesi.casefold()
                 if chiave in visti:
                     continue
                 visti.add(chiave)
-                date = (
-                    f"nata {_data_leggibile(r.get('timestamp'))}"
-                    f" · aggiornata {_data_leggibile(r.get('updated_at') or r.get('last_used_at'))}"
-                )
+                date: list[tuple[str, str]] = [
+                    (ICONA_NASCITA,
+                     f"nata {_data_leggibile(r.get('timestamp'))}"),
+                    (ICONA_AGGIORNATA,
+                     f"aggiornata {_data_leggibile(r.get('updated_at') or r.get('last_used_at'))}"),
+                ]
                 if r.get("voiced_at"):
-                    date += f" · detta {_data_leggibile(r.get('voiced_at'))}"
-                voci.append((riga, date))
+                    date.append((ICONA_DETTA,
+                                 f"detta {_data_leggibile(r.get('voiced_at'))}"))
+                voci.append((sintesi, date))
 
             # richiede le sintesi mancanti: NON blocca (worker separato)
             if accodati:
                 self.ctrl.chiedi_sintesi(accodati)
 
-            righe: list[str] = []
-            for testo, date in voci[:SINTESI_RIGHE]:
-                righe.append(testo)
-                righe.append(" " + date)
-            if not righe:
+            # ---------------- render: una scheda per desiderio ----------------
+            self._svuota_schede(widget)
+            parti: list[str] = []
+            for sintesi, date in voci[:SINTESI_RIGHE]:
+                self._aggiungi_scheda(widget, sintesi, date)
+                parti.append(sintesi)
+                parti.extend(voce for _, voce in date)
+
+            coda: list[str] = []
+            if not voci:
                 # nessuna sintesi pronta: si dice, non si inventa
-                righe.append("sintesi in elaborazione…"
-                             if in_attesa else "(nessun desiderio aperto)")
+                coda.append("sintesi in elaborazione…"
+                            if in_attesa else "(nessun desiderio aperto)")
             else:
                 if in_attesa:
-                    righe.append(f"sintesi in elaborazione ({in_attesa})")
+                    coda.append(f"sintesi in elaborazione ({in_attesa})")
                 if esclusi:
-                    righe.append(f"({esclusi} senza desiderio verificato)")
-            self._scrivi(widget, "\n".join(righe))
+                    coda.append(f"({esclusi} senza desiderio verificato)")
+            for nota in coda:
+                self._aggiungi_nota(widget, nota)
+
+            # testo piatto per test e diagnostica (non dipende dal rendering)
+            self._testo_desideri = "\n".join(parti + coda)
 
         def _aggiorna_memoria(self) -> None:
             widget = self.pannelli["memoria"]
