@@ -1,6 +1,6 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.6.0
-version: 0.6.0
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
+version: 0.7.0
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -400,6 +400,38 @@ class IsolaActionEngine:
             LOGGER.info("Isola spostata in %s (azione)", etichetta)
         except OSError:
             LOGGER.exception("Posizione non aggiornata: %s", percorso)
+            return
+        # Le TRE fonti devono restare coerenti (PARTE AC sez.91): la
+        # matrice che leggono l'audit (e, in OWUI, il gate) diceva ancora
+        # la stanza vecchia. Si cambia SOLO il campo "room": tutti gli
+        # altri dati (presence, engine, emi_room...) restano intatti.
+        self._aggiorna_matrice(stanza)
+
+    def _aggiorna_matrice(self, stanza: str) -> None:
+        """Aggiorna solo "room" in isola_azione_stato.json.
+
+        Nessun campo viene cancellato: se il file non esiste o e'
+        corrotto, si riparte da un dict vuoto e si scrive solo room.
+        """
+        if self.uploads_dir is None:
+            return
+        percorso = self.uploads_dir / "isola_azione_stato.json"
+        try:
+            dati = (json.loads(percorso.read_text(encoding="utf-8",
+                                                   errors="replace"))
+                    if percorso.exists() else {})
+        except (OSError, ValueError, TypeError):
+            dati = {}
+        if not isinstance(dati, dict):
+            dati = {}
+        if str(dati.get("room") or "") == stanza:
+            return                      # gia' coerente: nessuna scrittura
+        dati["room"] = stanza
+        try:
+            percorso.write_text(json.dumps(dati, ensure_ascii=False),
+                                encoding="utf-8")
+        except OSError:
+            LOGGER.exception("Matrice azione non aggiornata: %s", percorso)
 
     def complete_current_step(self) -> ActionEvent:
         episode = self._episode

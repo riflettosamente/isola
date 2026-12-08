@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.12.0
+version: 0.13.0
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -1060,8 +1060,30 @@ def costruisci(
         LOGGER.exception("Impulsi non disponibili")
         impulsi = None
 
+    # --- EVENTI IN CRONLOGIA (PARTE AC sez.90) ---
+    # Il ponte e il pianificatore girano in thread propri: NON toccano i
+    # widget. controllore._mostra_risposta e' il callback che installa la
+    # finestra (isola_ui) e che, se lo si chiama da un thread, mette in
+    # coda in _arrivi_chat: la coda thread-safe che ESISTE GIA'.
+    _ETICHETTE_EVENTO = {
+        "azione_rifiutata": "Azione rifiutata",
+        "rifiuto": "Rifiuto",
+        "errore": "Errore",
+        "non_azione": "Non e' un'azione",
+        "da_valutare_azione": "Da valutare",
+    }
+
+    def _mostra_in_chat(testo: str, intent: str) -> None:
+        """Un evento del ponte/pianificatore diventa una battuta di Isola."""
+        if not testo:
+            return
+        prefisso = _ETICHETTE_EVENTO.get(str(intent or ""), "")
+        controllore._mostra_risposta(
+            f"{prefisso}: {testo}" if prefisso else str(testo))
+
     ciclo_ponte = CicloPonte(
-        ponte, azioni, pianificatore, cognizione=cognizione
+        ponte, azioni, pianificatore, cognizione=cognizione,
+        mostra=_mostra_in_chat,
     )
 
     return {

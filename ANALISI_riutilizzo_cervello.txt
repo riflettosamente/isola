@@ -1,7 +1,7 @@
-version: 1.26.0
+version: 1.27.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.26.0 — 08-12-2026
+Versione: 1.27.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -49,6 +49,9 @@ INDICE
            isola_posizione_log.jsonl (sez. 85-88)
   PARTE AC v1.26.0: ANALISI DEL CICLO AZIONI E DEL RISCONTRO IN CHAT —
            solo analisi, NESSUNA implementazione (sez. 89-92)
+  PARTE AD v1.27.0: IMPLEMENTAZIONE delle 4 soluzioni minime (pilota
+           azioni, cavo chat, rilettura posizione, matrice coerente) —
+           nessun thread, coda o meccanismo nuovo (sez. 93-95)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -4185,13 +4188,81 @@ Richiesta di Emi: chiarire prima di toccare. NESSUN codice modificato.
       da questa analisi.
 
 ==============================================================
-Fine documento v1.26.0.
-ANALISI CICLO AZIONI E RISCONTRO IN CHAT COMPLETATA (senza codice).
-TRE LACUNE: (1) nessuno chiama begin/complete -> azione ferma al passo0;
-(2) callback _mostra = no-op -> tutti gli eventi inghiottiti; (3) la UI
-rilegge il file di posizione solo all'avvio.
-SOLUZIONI MINIME PROPOSTE: un metodo in Controllore.tick, un adattatore
-su _mostra_risposta, una chiamata in _aggiorna_pannelli. Nessun sistema
-nuovo, nessuna coda nuova, nessun thread nuovo.
-Suite sessione213/213 + suite progetto569. File vietati intatti.
+PARTE AD — IMPLEMENTAZIONE DELLE QUATTRO SOLUZIONI MINIME
+==============================================================
+
+93. LE QUATTRO SOLUZIONI (nessun thread, coda o meccanismo nuovo)
+    a) PILOTA AZIONI — isola_ui0.17.1 ->0.18.0
+       Controllore._avanza_azioni(), chiamata in tick() SUBITO DOPO il
+       controllo _chiuso: le azioni avanzano ANCHE mentre Isola scrive.
+         episodio non in corso        -> niente
+         passo non iniziato           -> begin_current_step()
+                                        scadenza = now + real_seconds_for(duration)
+                                        (time_scale=1.0 -> tempo reale)
+         scadenza raggiunta           -> complete_current_step()
+                                        -> _aggiorna_stanza (la stanza)
+                                        -> _complete_episode se finito
+       Nessun thread: vive nel tick della finestra, in main thread.
+    b) CAVO CHAT — isola_customtkinter0.12.0 ->0.13.0
+       _mostra_in_chat(testo, intent) passato come mostra= al CicloPonte
+       (prima: lambda no-op, tutti gli eventi inghiottiti).
+       Prefissi per rifiuto / errore / non-azione / da-valutare; testo
+       invariato per le azioni normali.
+       Va su controllore._mostra_risposta -> la finestra -> _arrivi_chat:
+       LA CODA THREAD-SAFE CHE ESISTE GIA' (nessuna coda nuova, nessun
+       widget toccato da un thread secondario).
+       Il pilota della (a) usa lo stesso callback per STEP_COMPLETED,
+       EPISODE_COMPLETED e WAITING_EMI; l'avvio lo mostra gia'
+       _applica_esito (EPISODE_CREATED).
+    c) POSIZIONE NELLA UI — isola_ui: _aggiorna_pannelli() rilegge ora
+       isola_stato_corporeo.txt (prima: una volta sola, all'avvio). Il
+       file puo' cambiare per un'AZIONE, non piu' solo col click su EMI.
+       Idempotente: file assente -> esce e tiene lo stato.
+    d) MATRICE COERENTE — isola_azioni0.6.0 ->0.7.0
+       _aggiorna_matrice() cambia SOLO il campo "room" in
+       isola_azione_stato.json: engine, emi_room, presence e ogni altro
+       dato restano INTATTI (verificato dal test). Senza questo,
+       l'_audit_posizione avrebbe segnalato INCOERENZA per sempre dopo
+       la prima azione.
+
+94. VERIFICHE — suite sessione231/231 (era213)
+    Ciclo azioni:
+      piano avviato · passo1 avviato · episodio IN_CORSO · passo1 concluso
+      cambio stanza (il file ora dice cucina)
+      matrice room coerente -> cucina
+      gli ALTRI campi della matrice sono intatti (nessun dato perso)
+      passo2 + COMPLETAMENTO episodio · stato finale COMPLETATO
+      shell: azioni cablato nel Controllore
+      secondo piano avviato · passo1 concluso in cronologia
+      episodio concluso dal pilota di Controllore · evento di chiusura
+    Chat:
+      CicloPonte: callback _mostra NON e' piu' il no-op
+      rifiuto in cronologia con prefisso
+      errore in cronologia · azione normale senza prefisso inutile
+
+95. DIFETTI TROVATI IN CORSO E CORRETTI
+    1. l'inserimento in _aggiorna_pannelli aveva SBAGLIATO
+       l'indentazione -> SyntaxError; beccato da ast.parse prima del
+       test, blocco riscritto.
+    2. il bump di isola_ui era FALLITO silenziosamente (context non
+       trovato): la versione non era stata aggiornata -> corretta a
+       0.18.0.
+    3. (in test) il confronto sul testo cercava "ABCD" mentre il primo
+       blocco e' "ABC ": corretto.
+
+VERSIONI: isola_ui 0.18.0 · isola_azioni 0.7.0 ·
+          isola_customtkinter 0.13.0 · isola_cognitive_engine 0.4.0 ·
+          isola_conversazione 0.3.0 · isola_memoria 0.2.1 ·
+          impulsi_isola 0.3.0 · isola_webui 0.1.0 ·
+          isola_strumento_* 0.1.0 · isola_webui 0.1.0
+
+==============================================================
+Fine documento v1.27.0.
+CICLO AZIONI COMPLETO: i passi avanzano con le durate reali, la stanza
+segue l'azione, l'episodio si conclude da solo, e TUTTI gli eventi
+(ponte, pianificatore, pilota) finiscono nella cronologia di Isola
+attraverso la coda thread-safe esistente. La matrice di posizione resta
+coerente senza perdere dati.
+Suite sessione231/231 + suite progetto569. File vietati intatti.
+Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================
