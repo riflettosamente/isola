@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.17.1
+version: 0.18.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -481,6 +481,9 @@ class Controllore:
         self._primo_pensiero = True      # primo della sessione -> CONTESTO CORPOREO
         self._ripresa_dopo_chat = False  # dopo che Emi ha finito -> CONTESTO CORPOREO
 
+        # --- avanzamento azioni (PARTE AC sez.89): scadenza del passo ---
+        self._azione_scadenza = 0.0
+
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
         self._sintesi: Optional[dict] = None          # {id: {sintesi, data}}
@@ -746,9 +749,78 @@ class Controllore:
     # ------------------------------------------------------------------
     # Ciclo
     # ------------------------------------------------------------------
+    def _avanza_azioni(self) -> None:
+        """Fa avanzare l'episodio di azione (PARTE AC, sez.89).
+
+        Pilota begin_current_step() / complete_current_step() con le
+        DURATE REALI del motore (duration / time_scale). NESSUN thread
+        nuovo: gira nel tick, in main thread.
+
+        - episodio non in corso          -> niente
+        - passo non iniziato             -> begin + scadenza reale
+        - scadenza raggiunta             -> complete (che aggiorna la
+          stanza e, se il piano e' finito, chiama da solo
+          _complete_episode)
+        - eventi in cronologia           -> passo concluso, attesa di Emi,
+          azione conclusa (l'avvio lo mostra gia' _applica_esito)
+        """
+        azioni = getattr(self, "azioni", None)
+        if azioni is None:
+            return
+        try:
+            vista = azioni.current_view()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("current_view fallito")
+            return
+        if vista.get("status") != "IN_CORSO":
+            return
+        episodio = getattr(azioni, "episode", None) or {}
+        indice = int(episodio.get("current_index", 0))
+        piano = episodio.get("plan") or []
+        if not (0 <= indice < len(piano)):
+            return
+        passo = piano[indice]
+
+        if not episodio.get("step_started"):
+            try:
+                evento = azioni.begin_current_step()
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("begin_current_step fallito")
+                return
+            if not evento.ok:
+                return                      # es. attesa di Emi: non avanza
+            durata = float(passo.get("duration", 0.0))
+            self._azione_scadenza = (
+                time.monotonic()
+                + max(0.0, float(azioni.real_seconds_for(durata)))
+            )
+            return
+
+        if time.monotonic() < self._azione_scadenza:
+            return                          # il passo sta ancora durando
+        try:
+            evento = azioni.complete_current_step()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("complete_current_step fallito")
+            return
+        if not evento.ok:
+            return
+        # eventi significativi nella cronologia di Isola
+        if evento.event_type == "EPISODE_COMPLETED":
+            self._mostra_risposta(f"✓ {evento.display}")
+        elif evento.event_type == "WAITING_EMI":
+            self._mostra_risposta(str(evento.display))
+        elif evento.event_type == "STEP_COMPLETED":
+            self._mostra_risposta(f"✓ {evento.display}")
+
     def tick(self) -> bool:
         if self._chiuso.is_set():
             return False
+        # --- AZIONI: avanzano SEMPRE, anche mentre Isola scrive ---
+        try:
+            self._avanza_azioni()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Avanzamento azioni fallito")
         # --- ISOLA STA SCRIVENDO: niente pensieri e niente impulsi.
         # Prima dei controlli di riposo, perche' chat_attiva si spegne
         # dopo 8 s anche se la risposta e' ancora in corso.
@@ -1567,6 +1639,10 @@ def _costruisci_finestra(controllore: Controllore):
         def _aggiorna_pannelli(self) -> None:
             """Aggiorna TUTTI i pannelli dallo stato reale dei componenti."""
             try:
+                # posizione: il file puo' essere cambiato da un'AZIONE (non
+                # solo dal click su EMI) -> si rilegge qui (PARTE AC sez.91).
+                # Idempotente: se il file manca, esce e tiene lo stato.
+                self._carica_stato_corporeo()
                 self._aggiorna_assi()
                 self._aggiorna_provenienza()
                 self._aggiorna_azione()
