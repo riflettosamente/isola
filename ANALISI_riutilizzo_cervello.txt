@@ -1,7 +1,7 @@
-version: 1.18.0
+version: 1.20.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.18.0 — 08-12-2026
+Versione: 1.20.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -31,6 +31,12 @@ INDICE
            DICHIARAZIONE DI DISMISSIONE (sez. 64-68)
   PARTE V  v1.18.0: revisione del pannello DESIDERI (ARENA) - fonte unica,
            sintesi fedele dal motore, nessun troncamento (sez. 69-70)
+  PARTE W  v1.19.0: prova di fattibilita' sintesi LLM (opzione B) +
+           dimensione temporale dei desideri - NESSUNA modifica al codice,
+           solo analisi e stime (sez. 71-73)
+  PARTE X  v1.20.0: ESITO della prova (fedelta'6/6) e IMPLEMENTAZIONE
+           dell'opzione B: cache, worker in background, date nel pannello
+           (sez. 74-76)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3721,10 +3727,141 @@ Nessuna modifica al motore cognitivo, a impulsi_isola.py o ad altri moduli.
     riguarda SOLO la visualizzazione.
 
 ==============================================================
-Fine documento v1.18.0.
-PANNELLO DESIDERI REVISIONATO: fonte unica desideri(), sintesi = nota di
-progresso del motore, nessun troncamento, nessuna intenzione inventata.
-Restano validi: FASE 4 COMPLETATA (motore autonomo), proiezione separata,
-pensiero autonomo, fase DESIDERI, due nuovi strumenti di memoria.
-Suite sessione159/159 + suite progetto569. File vietati intatti.
+PARTE W — PROVA DI FATTIBILITA' SINTESI LLM + DIMENSIONE TEMPORALE
+==============================================================
+Richiesta di Emi. NESSUNA modifica al codice, nessun campo nuovo,
+nessun meccanismo, nessun cambio di interfaccia: solo analisi, stime e
+verifiche sui dati.
+
+71. STATO DELLA PROVA — NON ESEGUIBITA (sandbox senza modello)
+    L'obiettivo era verificare se Gemma4 (LM Studio) ricava una sintesi
+    breve, naturale, fedele in prima persona di cio' che Isola DESIDERA
+    (non di cio' che ha capito).
+    Verifica di raggiungibilita' eseguita:
+        1234 (LM Studio) -> 000    8080 (OWUI) -> 000
+        8000            -> 000    11434 (ollama) -> 000
+    In ascolto: solo PostgreSQL (5432) e SSH. NESSUN MODELLO RAGGIUNGIBILE.
+    => la prova NON e' stata eseguita e NESSUNA sintesi e' stata prodotta
+       qui: inventarle avrebbe falsificato il test.
+    Predisposto per l'esecuzione sul PC di Emi:
+      - tracce:6 con category == DESIDERIO, ordinate per data
+      - prompt (system) con le regole: prima persona, MAX30 parole,
+        esprimere il DESIDERIO e non il progresso cognitivo, e la risposta
+        esatta "NESSUN DESIDERIO" quando il desiderio non emerge
+      - parametri: temperature0.2, max_tokens80, stream false
+      - script pronto (prova_sintesi.py, file di prova, fuori progetto)
+    Stime (da verificare col testo reale):
+      input traccia  ~120 (system) +285..931 = 400..1050 token
+      output         ~25..40 token
+      tempo traccia  ~2..4 s (prefill1-2 s + decode1-2 s)
+      totale6 tracce ~15..25 s | totale16 aperte ~40..70 s (una tantum)
+    CACHE (proposta, non implementata): chiave = id della traccia.
+      intuition_desire NON cambia dopo la creazione (si aggiornano solo
+      status e progressi) => l'id da solo e' una chiave sicura.
+      File isola_desideri_sintesi.json, calcolo una tantum in background
+      con PRIORITA_INTERPRETE (3): la chat la annulla da sola.
+      Dopo il primo giro: zero chiamate.
+
+72. DIMENSIONE TEMPORALE DEI DESIDERI (verifica sui dati reali)
+    Campi temporali presenti su50 tracce:
+      timestamp            50/50   -> NASCITA (quando il desiderio e'
+                                       comparso originariamente)
+      updated_at           49/50   -> ULTIMO AGGIORNAMENTO significativo;
+                                       scritto SOLO da _mark_trace_progress
+                                       (isola_cognitive_engine:742), quindi
+                                       coincide con l'ultimo progresso
+      progressi[].data     166 voci -> date di progresso COGNITIVO: NON
+                                       sono la nascita
+      last_used_at         49/50   -> ultimo uso in un pensiero (evento
+                                       diverso)
+      voiced_at             8/50   -> detta in chat (evento diverso)
+      chiarimenti[].data   28/50   -> messaggi di Emi
+      last_reinforced_at   20/50, archived_at 1/50
+    Le6 tracce della prova (nascita | ultimo aggiornamento):
+       1  06-12-2026 15:38 | 06-12-2026 15:52
+       2  06-12-2026 14:22 | 06-12-2026 15:49
+       3  02-12-2026 18:20 | 03-12-2026 20:17  (detta in chat03-12 19:37)
+       4  30-11-2026 20:33 | 03-12-2026 20:42
+       5  30-11-2026 20:27 | 03-12-2026 20:10
+       6  30-11-2026 17:30 | 30-11-2026 18:37
+    VERIFICA "NON CONFONDERE": nascita vs primo progresso cognitivo sono
+    DIVERSI in tutte e6 (es. traccia4: nascita30-1120:33, primo
+    progresso02-1218:20, due giorni dopo). Usare la data di un progresso
+    come data di nascita SPOSTEREBBE il desiderio di giorni.
+    Coerenza: in tutte e6 updated_at == data dell'ultimo progresso.
+    Mancanza: nessuna delle6 ha campi non disponibili; su altre tracce
+    updated_at puo' mancare (1 su50) -> in quel caso si segnala "—",
+    senza inventare.
+
+73. PROPOSTA UI (NON IMPLEMENTATA)
+    In coda alla riga del desiderio, due date in formato leggibile:
+        [DESIDERIO] ha trasformato... (nata 06-12-2026 15:38 -
+                   aggiornata 03-12-2026 20:17)
+    - nascita      = timestamp
+    - aggiornata   = updated_at, in sua assenza last_used_at,
+                     altrimenti "—"
+    - MAI la data di un progresso al posto della nascita
+    - "detta il GG-MM-AAAA HH:MM" solo se voiced_at valorizzato
+    Da decidere da Emi prima di toccare l'interfaccia.
+
+==============================================================
+PARTE X — ESITO DELLA PROVA E IMPLEMENTAZIONE DELL'OPZIONE B
+==============================================================
+
+74. ESITO DELLA PROVA (eseguita da Emi su LM Studio,6 tracce reali)
+    Metriche: input383-560 token (stima400-1050: piu' bassa del previsto),
+    output18-36 token,3.3-3.7 s a traccia (~29 token/s).
+    Totale6 =20,9 s. Le16 tracce aperte = ~56 s UNA TANTUM, poi zero.
+    FORMA:6/6 in prima persona (tutti aprono con "Vorrei..."),
+    0 menzioni di progresso cognitivo, 0 "NESSUN DESIDERIO",
+    limite30 parole rispettato (la piu' lunga36 token).
+    FEDELTA' (verificata confrontando ogni sintesi con la fonte):
+      - controllo sulle forme esatte:2 dubbi (consumassi, mappassi)
+      - controllo PER RADICE su tutte le parole contenutive:6/6 TROVATE
+        (consum, mapp, distanza, annull, centimetr, tension, spall,
+        silenzio, condivis, millimetr, percorso, fretta, meta...)
+      => NESSUNA parola-chiave fuori dalla fonte, NESSUNA intenzione
+         inventata. Le differenze sono coniugazioni, non invenzioni.
+    Conclusione: l'opzione B REGGE.
+
+75. IMPLEMENTAZIONE (isola_ui.py0.13.0 ->0.14.0)
+    Prompt: SINTESI_PROMPT, identico a quello provato (v1.19.0).
+    Cache: isola_desideri_sintesi.json {id: {sintesi, data}}, nella
+      cartella uploads. Chiave = id: intuition_desire non cambia dopo la
+      creazione, quindi l'id da solo e' una chiave sicura.
+    Controllore: carica_sintesi() / sintesi_di() / chiedi_sintesi() /
+      _lavora_sintesi(). La chiamata NON blocca mai il thread della UI:
+      il worker gira in un thread separato, una richiesta alla volta,
+      con PRIORITA_INTERPRETE (3) -> se Emi scrive, la chat la annulla
+      da sola.
+    Limite tentativi: SINTESI_TENTATIVI =3 per traccia a sessione
+      (senza, un modello spento veniva martellato a ogni refresh).
+    Pannello SEZ-09: usa la SINTESI; ripiego sull'ULTIMA nota di
+      progresso (fedele, ma descrive il lavoro cognitivo) finche' la
+      sintesi non arriva; se manca anche la nota -> "N in attesa di
+      sintesi", senza attribuire testi. Massimo4 voci x2 righe.
+    DATE (come da richiesta di Emi), formato GG-MM-AAAA HH:MM:
+      nascita = timestamp | aggiornata = updated_at (in sua assenza
+      last_used_at) | "detta" = voiced_at se presente | mancante -> "—",
+      MAI inventata.
+    NON toccati: motore cognitivo, impulsi_isola.py, JSONL originali,
+      isola_stato_interiore.txt.
+
+76. DIFETTI TROVATI DAI TEST E CORRETTI (prima della consegna)
+    1. la fila delle sintesi era gia' piena quando il test verificava il
+       dedup (il pannello l'aveva riempita) -> assertion corretta sul
+       senso ("l'id gia' in cache NON viene richiesto").
+    2. REALE: un tentativo fallito veniva riaccodato a ogni refresh ->
+       modello spento = martellamento continuo. Aggiunto
+       SINTESI_TENTATIVI =3 con contatore per id.
+    Suite sessione:172/172 (era159).
+
+==============================================================
+Fine documento v1.20.0.
+OPZIONE B IMPLEMENTATA: sintesi LLM dei desideri con cache, worker in
+background a priorita' piu' bassa, date nascita/aggiornata/detta nel
+pannello. Prova:6/6 in prima persona,6/6 fedeli alla fonte.
+Pannello DESIDERI: sintesi > nota di progresso > "in attesa", mai testo
+inventato. Nessun dato originale modificato.
+Suite sessione172/172 + suite progetto569. File vietati intatti.
 ==============================================================
