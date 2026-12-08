@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.11.2
+version: 0.12.0
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -39,6 +39,7 @@ import logging
 import re
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -46,7 +47,13 @@ sys.dont_write_bytecode = True
 
 from isola_cognizione import Cognizione
 # FASE 4-B: funzioni pure del nucleo, non piu' da MOTORE
-from isola_cognitive_engine import STOPWORDS, strip_accents
+from isola_cognitive_engine import (
+    HOUSE_ROOM_NAMES,
+    STOPWORDS,
+    resolve_declared_room,
+    room_chat_label,
+    strip_accents,
+)
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
 from isola_memoria import DEFAULT_UPLOADS, Memoria
@@ -139,8 +146,88 @@ class CicloPonte:
         self._pianificatore_occupato = False
         self._thread_pianificatore: Optional[threading.Thread] = None
 
+    def _audit_posizione(self) -> None:
+        """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
+
+        Tre sorgenti, come nel motore originale:
+          1. isola_stato_corporeo.txt -> la VERITA' (la UI la riscrive al
+             click, il motore azioni quando un passo nomina una stanza)
+          2. isola_azione_stato.json  -> la matrice (scritta da OWUI)
+          3. l'ultimo messaggio DI ISOLA in chat -> cio' che ha detto
+        Scrive SOLO quando l'esito cambia: altrimenti ogni tick
+        aggiungerebbe la stessa riga.
+        """
+        try:
+            if self.cognizione is None:
+                return
+            uploads = Path(self.cognizione.uploads_dir)
+            id_per_label = {v: k for k, v in HOUSE_ROOM_NAMES.items()}
+
+            # 1) la verita'
+            try:
+                content = (uploads / "isola_stato_corporeo.txt").read_text(
+                    encoding="utf-8", errors="replace")
+            except OSError:
+                content = ""
+            m = re.search(r"Isola si trova in ([^.]+)\.", content)
+            reale_etichetta = m.group(1).strip() if m else ""
+            reale_id = id_per_label.get(reale_etichetta, reale_etichetta)
+
+            # 2) la matrice di azione (scritta da OWUI; qui puo' mancare)
+            json_room = ""
+            try:
+                stato = json.loads(
+                    (uploads / "isola_azione_stato.json").read_text(
+                        encoding="utf-8", errors="replace"))
+                json_room = str(stato.get("room") or "")
+            except (OSError, ValueError, TypeError):
+                json_room = ""
+
+            # 3) cio' che Isola ha dichiarato in chat
+            dichiarata_id = ""
+            risposta = ""
+            try:
+                ultimo = (self.ponte.latest_isola_message()
+                          if self.ponte else None)
+                if ultimo:
+                    risposta = str(ultimo[0] or "")
+                    dichiarata_id = resolve_declared_room(risposta) or ""
+            except Exception:  # noqa: BLE001
+                dichiarata_id = ""
+
+            motivi = []
+            if not reale_id:
+                motivi.append("posizione assente")
+            if dichiarata_id and dichiarata_id != reale_id:
+                motivi.append(f"dichiarata {dichiarata_id}")
+            if json_room and json_room != reale_id:
+                motivi.append(f"matrice {json_room}")
+            esito = "COERENTE" if not motivi else "INCOERENZA"
+
+            firma = (esito, reale_etichetta, dichiarata_id)
+            if getattr(self, "_ultima_posizione", None) == firma:
+                return                      # nessun cambiamento: zitto
+            self._ultima_posizione = firma
+
+            riga = {
+                "timestamp": datetime.now().isoformat(timespec="seconds"),
+                "esito": esito,
+                "posizione_reale": reale_etichetta or "—",
+                "posizione_dichiarata": (room_chat_label(dichiarata_id)
+                                         if dichiarata_id else "—"),
+                "risposta": " ".join(risposta.split())[:300],
+            }
+            if motivi and risposta:
+                riga["motivo"] = ", ".join(motivi)
+            percorso = uploads / "isola_posizione_log.jsonl"
+            with open(percorso, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(riga, ensure_ascii=False) + "\n")
+        except Exception:  # noqa: BLE001 — l'audit non deve fermare il ponte
+            LOGGER.exception("Audit di posizione fallito")
+
     def tick(self) -> list:
         """Un passaggio del ponte. Ritorna i risultati (o [])."""
+        self._audit_posizione()
         if self.ponte is None or self.azioni is None:
             return []
         try:
@@ -855,7 +942,10 @@ def costruisci(
         try:
             # time_scale 1.0 = tempo reale (il motore originale usava 1.0
             # nella finestra; il default della classe e' 8.0)
-            azioni = IsolaActionEngine(time_scale=1.0)
+            # uploads_dir: quando un passo nomina una stanza, il motore
+            # aggiorna isola_stato_corporeo.txt (fonte della UI e del
+            # pensiero). Senza cartella, nessuna scrittura.
+            azioni = IsolaActionEngine(time_scale=1.0, uploads_dir=uploads)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Motore delle azioni non inizializzato")
 

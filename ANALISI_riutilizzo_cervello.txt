@@ -1,7 +1,7 @@
-version: 1.24.0
+version: 1.25.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.24.0 — 08-12-2026
+Versione: 1.25.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -44,6 +44,9 @@ INDICE
            FIX del lampeggio del pannello (sez. 79-82)
   PARTE AA v1.24.0: AUDIT delle chiamate agli strumenti
            isola_tool_audit.jsonl (sez. 83-84)
+  PARTE AB v1.25.0: POSIZIONE DI ISOLA — [Dove sei] in ogni pensiero,
+           le azioni aggiornano la stanza, audit di posizione
+           isola_posizione_log.jsonl (sez. 85-88)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -4017,11 +4020,71 @@ PARTE AA — AUDIT DELLE CHIAMATE AGLI STRUMENTI
     passati -> finiva in ERROR invece di SUCCESS; corretta.
 
 ==============================================================
-Fine documento v1.24.0.
-AUDIT STRUMENTI ATTIVO: ogni esecuzione effettiva e' registrata in
-isola_tool_audit.jsonl con esito SUCCESS/ERROR/MISSING, argomenti
-sanificati e durata. Ritorni invariati, ciclo di function calling
-invariato, Tools e motore non toccati.
-Suite sessione201/201 + suite progetto569. File vietati intatti.
+PARTE AB — POSIZIONE DI ISOLA: TRE PUNTI (confermati da Emi)
+==============================================================
+Verifica preliminare: il file isola_stato_corporeo.txt era letto SOLO in
+flash e in AVVIO/RIPRESA DOPO ATTIVITA -> nel pensiero NORMALE (la
+maggior parte) Isola non sapeva dov'e'. E nessun modulo lo aggiornava
+tranne il click su EMI: dopo un'azione la stanza restava ferma.
+
+85. PUNTO 1 — [Dove sei] in OGNI pensiero (isola_cognitive_engine0.3.0->0.4.0)
+    - nuovo metodo _stato_corporeo(): UNICO punto di lettura del file
+      (usato dal ramo AVVIO/RIPRESA e da quello normale; eliminata la
+      lettura duplicata inline)
+    - il ramo normale aggiunge: "\\n\\n[Dove sei]: {stato}"
+    Effetto: la stanza arriva in tutti i pensieri, non piu' solo in
+    flash/avvio/riposa.
+
+86. PUNTO 2 — LE AZIONI MUOVONO ISOLA (isola_azioni v0.5.0 -> v0.6.0)
+    - nuovo metodo _aggiorna_stanza(step): resolve_house_room(step.meta.luogo,
+      step.display) -> se riconosce una stanza, riscrive SOLO la frase di
+      Isola in isola_stato_corporeo.txt (posizione di Emi e resto del
+      testo invariati). Nessuna scrittura se la stanza non cambia.
+    - chiamato da complete_current_step() quando un passo si compie.
+    - nuovo parametro uploads_dir (opzionale): senza cartella, nessuna
+      scrittura (uso standalone invariato).
+    - importa resolve_house_room e room_chat_label da
+      isola_cognitive_engine (funzioni gia' estratte in FASE 4-B).
+    Effetto: "vado in cucina" -> il file diventa cucina -> UI (SEZ-05)
+    e il nuovo [Dove sei] lo vedono subito.
+
+87. PUNTO 3 — AUDIT DI POSIZIONE (shell0.11.2 ->0.12.0)
+    _audit_posizione(), chiamato a ogni tick del ponte, confronta le
+    stesse TRE sorgenti del motore originale:
+      1. isola_stato_corporeo.txt -> la verita'
+      2. isola_azione_stato.json  -> la matrice (scritta da OWUI; puo' mancare)
+      3. ultimo messaggio DI ISOLA in chat -> resolve_declared_room()
+    Scrive isola_posizione_log.jsonl (stesso formato delle15 righe
+    esistenti: timestamp, esito COERENTE/INCOERENZA, posizione_reale,
+    posizione_dichiarata, risposta, motivo) SOLO quando l'esito CAMBIA:
+    altrimenti ogni tick aggiungerebbe la stessa riga.
+    Estratti invariati da isola_pensiero.pyw: _EMI_DECLARATION_VERBS,
+    resolve_declared_room, resolve_house_room.
+
+88. ESITO TEST — suite sessione213/213 (era201)
+    [OK] _stato_corporeo() legge il file
+    [OK] il pensiero NORMALE riceve [Dove sei]
+    [OK] un solo metodo di lettura usato da piu' rami
+    [OK] azione -> posizione aggiornata (Emi e il resto conservati)
+    [OK] nessuna stanza -> NESSUNA scrittura
+    [OK] audit: riga scritta, esito INCOERENZA, fonti corrette
+    [OK] si scrive SOLO quando l'esito cambia
+    [OK] file di posizione assente: l'audit non crasha
+    TRE DIFETTI TROVATI DAI TEST E CORRETTI:
+      1. datetime non importato nello shell -> l'audit falliva in
+         silenzioso (NameError catturato dal try)
+      2. la variabile `shell` del test veniva sovrascritta con il TESTO
+         del file -> shell.CicloPonte non esisteva piu'
+      3. `version:` di isola_azioni.py stava dentro un commento -> non
+         veniva parsato (ora docstring; il registro lo legge: v0.6.0)
+    Nota: isola_chat_ponte.py ha ancora `version:` in un commento ->
+    nel registro compare "—". Non toccato: file consegnato invariato.
+
+==============================================================
+Fine documento v1.25.0.
+POSIZIONE DI ISOLA SISTEMATA: la stanza entra in ogni pensiero, le
+azioni la aggiornano, le discordanze finiscono in
+isola_posizione_log.jsonl. Formato del file di stato INVERIATO.
+Suite sessione213/213 + suite progetto569. File vietati intatti.
 Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================

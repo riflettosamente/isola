@@ -1,5 +1,11 @@
-# =====================================================================
-# ISOLA // Motore delle azioni (simulazione narrativa) - v0.5.0
+"""
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.6.0
+version: 0.6.0
+
+FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
+passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
+scrive nulla (uso standalone).
+"""
 # =====================================================================
 # Modulo autonomo: nessun inventario del mondo, nessuna persistenza di
 # oggetti, nessuna dipendenza esterna oltre la libreria standard.
@@ -29,12 +35,20 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import random
+import re
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from isola_cognitive_engine import resolve_house_room, room_chat_label
+
+LOGGER = logging.getLogger("isola.azioni")
 
 
 ACTION_ENGINE_VERSION = "v0.5.0"
@@ -95,12 +109,17 @@ class IsolaActionEngine:
         *,
         time_scale: float = 8.0,
         rng: Optional[random.Random] = None,
+        uploads_dir: Optional[Path] = None,
     ):
         # time_scale: quanti secondi simulati passano per ogni secondo reale.
         self.time_scale = max(0.1, float(time_scale))
         self.rng = rng or random.Random()
         self._sim_seconds = 0.0
         self._episode: Optional[Dict[str, Any]] = None
+        # cartella di uploads: serve per aggiornare la posizione di Isola
+        # quando un passo nomina una stanza (vedi _aggiorna_stanza).
+        # None = nessuna scrittura (uso standalone, senza shell).
+        self.uploads_dir = Path(uploads_dir) if uploads_dir else None
 
     # -----------------------------------------------------------------
     # Accesso e tempo
@@ -344,6 +363,44 @@ class IsolaActionEngine:
         episode["step_started"] = True
         return self._event(True, "STEP_STARTED", step.display, step=step)
 
+    def _aggiorna_stanza(self, step: "ActionStep") -> None:
+        """Un passo puo' nominare una stanza ("vado in cucina").
+
+        Aggiorna isola_stato_corporeo.txt, che e' la FONTE sia per la UI
+        (SEZ-05/06) sia per il pensiero ([Dove sei]). Formato INVERIATO:
+        si riscrive solo la frase di Isola, la posizione di Emi e il
+        resto del testo restano come sono. Nessuna scrittura se la
+        stanza non cambia.
+        """
+        if self.uploads_dir is None:
+            return                      # uso standalone: nessun file
+        meta = getattr(step, "meta", None) or {}
+        stanza = resolve_house_room(str(meta.get("luogo") or ""),
+                                    str(step.display or ""))
+        if not stanza:
+            return                      # il passo non nomina una stanza
+        etichetta = room_chat_label(stanza)
+        percorso = self.uploads_dir / "isola_stato_corporeo.txt"
+        try:
+            testo = (percorso.read_text(encoding="utf-8", errors="replace")
+                     if percorso.exists() else "")
+        except OSError:
+            testo = ""
+        nuovo = re.sub(r"Isola si trova in [^.]+\.",
+                       f"Isola si trova in {etichetta}.",
+                       testo, count=1)
+        if not nuovo.strip():
+            nuovo = (f"Isola si trova in {etichetta}. "
+                     "Emi si trova in soggiorno. "
+                     "Non sta compiendo alcuna azione fisica.")
+        if " ".join(nuovo.split()) == " ".join(testo.split()):
+            return                      # nessun cambio: nessuna scrittura
+        try:
+            percorso.write_text(nuovo, encoding="utf-8")
+            LOGGER.info("Isola spostata in %s (azione)", etichetta)
+        except OSError:
+            LOGGER.exception("Posizione non aggiornata: %s", percorso)
+
     def complete_current_step(self) -> ActionEvent:
         episode = self._episode
         if not episode:
@@ -360,6 +417,9 @@ class IsolaActionEngine:
         self._sim_seconds += step.duration
         episode["step_started"] = False
         episode["current_index"] = int(episode["current_index"]) + 1
+
+        # la posizione segue l'azione (step.meta.luogo o il testo)
+        self._aggiorna_stanza(step)
 
         # Imprevisto simulato: Isola si ferma dopo il passo indicato e
         # chiede aiuto a Emi. Generico, descritto dal piano.

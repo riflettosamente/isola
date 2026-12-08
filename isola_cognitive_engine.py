@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.3.0
+version: 0.4.0
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -252,6 +252,49 @@ HOUSE_ROOM_NAMES = {
 # --- room_chat_label  (isola_pensiero.pyw:599-600, etichetta stanza per la chat) ---
 def room_chat_label(room_id: Optional[str]) -> str:
     return HOUSE_ROOM_NAMES.get(room_id or DEFAULT_ROOM, "soggiorno")
+
+
+def resolve_house_room(luogo: str = "", step_text: str = "") -> Optional[str]:
+    """Riconosce una delle 8 stanze partendo prima da meta.luogo e poi,
+    come rete di sicurezza, dal testo narrativo del passo.
+    (ESTRATTO da isola_pensiero.pyw:503-515, invariato.)"""
+    for candidate in (luogo, step_text):
+        norm = strip_accents(candidate or "")
+        if not norm.strip():
+            continue
+        for room_id, _label, keywords in HOUSE_ROOMS:
+            for kw in keywords:
+                if kw in norm:
+                    return room_id
+    return None
+
+
+# Verbi con cui Emi dichiara la propria posizione in chat ("sono in
+# cucina", "vado in biblioteca"...). La stanza deve comparire POI, entro
+# ~46 caratteri: "ho letto un libro" o "la cucina e' pulita" non sono
+# dichiarazioni e vengono ignorate.
+# (ESTRATTO da isola_pensiero.pyw:521-546, invariato.)
+_EMI_DECLARATION_VERBS = (
+    "sono ", "sto ", "mi trovo", "mi ritrovo", "vado ", "vado a ",
+    "mi sposto", "mi trasferisco", "vengo ", "vengo da ",
+)
+
+
+def resolve_declared_room(text: str) -> Optional[str]:
+    """Ritorna la stanza che Emi dichiara come propria posizione in chat,
+    oppure None (nessuna dichiarazione)."""
+    norm = strip_accents(text or "").lower()
+    if not norm.strip():
+        return None
+    for verb in _EMI_DECLARATION_VERBS:
+        start = norm.find(verb)
+        while start != -1:
+            window = norm[start : start + 46]
+            for room_id, _label, keywords in HOUSE_ROOMS:
+                if any(kw in window for kw in keywords):
+                    return room_id
+            start = norm.find(verb, start + 1)
+    return None
 
 
 # --- spezza_in_blocchi  (isola_pensiero.pyw:3596-3616,
@@ -1601,6 +1644,20 @@ class IsolaCognitiveEngine:
         parts.append(_DIRECTIVE_CONTRACT)
         return " ".join(parts)
 
+    def _stato_corporeo(self) -> str:
+        """isola_stato_corporeo.txt, o '' se assente.
+
+        UNICO punto di lettura: lo usano il primo pensiero (AVVIO /
+        RIPRESA) e ogni pensiero normale ([Dove sei]). Il percorso si
+        deriva da uploads_dir (niente attributi della finestra).
+        """
+        try:
+            return (
+                self.uploads_dir / "isola_stato_corporeo.txt"
+            ).read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            return ""
+
     @staticmethod
     def _budgeti_pensiero(modalita: str, max_pensiero: int,
                           default: int, retry: int) -> tuple:
@@ -1752,16 +1809,7 @@ class IsolaCognitiveEngine:
         # c'e' un riferimento, Gemma lo vede da sola; se non c'e', si parte
         # da dove si e'. Il badge "corpo" lo decide l'interprete semantico.
         if trigger_source in ("AVVIO SISTEMA", "RIPRESA DOPO ATTIVITA"):
-            body_state = ""
-            try:
-                # Il percorso si deriva da uploads_dir: _body_state_file
-                # appartiene alla FINESTRA, non al motore (usarlo qui
-                # provocava AttributeError al primo pensiero di sessione).
-                body_state = (
-                    self.uploads_dir / "isola_stato_corporeo.txt"
-                ).read_text(encoding="utf-8", errors="replace").strip()
-            except OSError:
-                body_state = ""
+            body_state = self._stato_corporeo()
             user_content += (
                 "\n\n[Il tuo corpo - primo pensiero]\n"
                 f"{body_state or 'Il tuo corpo e in casa, nessuna azione in corso.'}\n"
@@ -1805,6 +1853,14 @@ class IsolaCognitiveEngine:
             user_content += f"\n\n{theme_context}"
         if top_intuition:
             user_content += f"\n\n[Tua Traccia Interiore Incompleta]: {top_intuition}"
+
+        # [Dove sei] entra in OGNI pensiero, non solo nel primo. Prima la
+        # posizione arrivava solo in flash e in AVVIO/RIPRESA DOPO
+        # ATTIVITA: nella maggior parte dei pensieri Isola non sapeva
+        # in quale stanza si trovasse.
+        dove_sono = self._stato_corporeo()
+        if dove_sono:
+            user_content += f"\n\n[Dove sei]: {dove_sono}"
 
         payload = {
             "model": self.model_name,
