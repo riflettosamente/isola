@@ -1,7 +1,7 @@
-version: 1.25.0
+version: 1.26.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.25.0 — 08-12-2026
+Versione: 1.26.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -47,6 +47,8 @@ INDICE
   PARTE AB v1.25.0: POSIZIONE DI ISOLA — [Dove sei] in ogni pensiero,
            le azioni aggiornano la stanza, audit di posizione
            isola_posizione_log.jsonl (sez. 85-88)
+  PARTE AC v1.26.0: ANALISI DEL CICLO AZIONI E DEL RISCONTRO IN CHAT —
+           solo analisi, NESSUNA implementazione (sez. 89-92)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -4081,10 +4083,115 @@ tranne il click su EMI: dopo un'azione la stanza restava ferma.
     nel registro compare "—". Non toccato: file consegnato invariato.
 
 ==============================================================
-Fine documento v1.25.0.
-POSIZIONE DI ISOLA SISTEMATA: la stanza entra in ogni pensiero, le
-azioni la aggiornano, le discordanze finiscono in
-isola_posizione_log.jsonl. Formato del file di stato INVERIATO.
+PARTE AC — ANALISI CICLO AZIONI + RISCONTRO IN CHAT (senza implementazione)
+==============================================================
+Richiesta di Emi: chiarire prima di toccare. NESSUN codice modificato.
+
+89. AVANZAMENTO AZIONI — chi deve chiamare begin/complete
+    STATO ATTUALE (tutto dentro isola_azioni.py, nessun chiamante esterno):
+      start_generated()           isola_azioni:230  crea l'episodio (passo0)
+      begin_current_step()        isola_azioni:344  ZERO call site fuori
+      complete_current_step()     isola_azioni:404  ZERO call site fuori
+      advance()                   isola_azioni:445  (interno: begin+complete)
+      run_until_blocked()         isola_azioni:453  (mai chiamato)
+      current_view()              isola_azioni:141  -> usato dalla UI
+    CONSEGUENZA: l'episodio resta fermo al passo0. La UI mostra
+    progress 1/N e lo stesso display per sempre; _sim_seconds (riga417)
+    non cresce mai -> il tempo dell'azione e' congelato.
+    PERCHE' NON E' COLLEGATO: il pilota era
+    IsolaThoughtWindow._action_step_machine (isola_pensiero.pyw:4012) e
+    _action_tick (~3985): vivevano nella VECCHIA finestra, che non e'
+    stata migrata (decisione: la finestra si sostituisce, il motore no).
+    TEMPI: time_scale=1.0 (shell:948) -> tempo reale;
+    real_seconds_for(d) = d / time_scale (isola_azioni:135).
+    PASSAGGIO DI STANZA: _aggiorna_stanza (isola_azioni:366, NOVITA' della
+    fase "posizione") viene chiamato da complete_current_step -> se
+    complete non viene chiamato, NEANCHE la stanza si muove.
+    COMPLETAMENTO: complete_current_step incrementa l'indice e, quando
+    index >= len(plan), chiama _complete_episode() da solo: non serve
+    nessun codice aggiuntivo per concludere.
+    SOLUZIONE MINIMA (un solo metodo, NESSUN thread nuovo):
+      Controllore._avanza_azioni() chiamato da Controllore.tick
+      (isola_ui:749, gira ogni500 ms, in main thread):
+        - se episodio IN_CORSO e step_started=False -> begin_current_step()
+          e registra la scadenza = now + real_seconds_for(duration)
+          (duration si legge da azioni.episode["plan"][i]["duration"])
+        - se now >= scadenza -> complete_current_step()
+          (che a sua volta chiama _aggiorna_stanza e, alla fine,
+          _complete_episode)
+      Nessun nuovo sistema: si usa il tick che esiste gia'.
+
+90. RISCONTRO IN CHAT — gli eventi ESISTONO, il collegamento no
+    Tutti gli eventi finiscono gia' in self._mostra(testo, intent):
+      isola_customtkinter:251  comando ricevuto dal ponte (r.display)
+      :405  "Isola e' gia' impegnata: nessun nuovo comando."
+      :419 :426 :486  rifiuto (Statuto) + registro decisionale
+      :456  "Errore nell'applicazione del comando."
+      :461  "Pianificatore non raggiungibile"
+      :468  piano avviato (event.display)
+      :489  "Non e' un'azione da compiere."
+    MA: CicloPonte.__init__ (riga141) fa
+        self._mostra = mostra or (lambda *a, **k: None)
+    e lo shell lo costruisce SENZA mostra= (riga1063) -> CALLBACK NULLA:
+    tutti questi eventi vengono INGHIOTTITI. Non e' un sistema mancante:
+    e' un cavo staccato.
+    SOLUZIONE MINIMA: passare mostra= al costruttore con un adattatore
+    che fa controllore._mostra_risposta(testo). La finestra lo installa
+    (isola_ui:1029) e, se la chiamata arriva da un thread (ponte o
+    pianificatore), la mette in coda in _arrivi_chat (isola_ui:1020) —
+    la coda thread-safe che ESISTE GIA': nessuna coda nuova, nessun
+    widget toccato da un worker.
+    Per "avvia/esegue/conclude": il pilota della sez.89 puo' chiamare
+    lo stesso _mostra_risposta per STEP_STARTED / STEP_COMPLETED /
+    EPISODE_COMPLETED (eventi che oggi non arrivano a nessuno).
+    RISCHIO: _mostra_stato viene chiamato da _invia_sotto (thread di
+    invio) e da _aggiorna_stato tocca i widget SENZA controllo di
+    thread (isola_ui:1436) -> rischio Tk da worker. Da sistemare quando
+    si tocca quel punto: instradarlo su _arrivi_chat.
+
+91. COERENZA DELLA POSIZIONE — una sola lacuna
+    SCRITTORI:  isola_ui:1419 _aggiorna_stato_corporeo (click su EMI)
+               isola_azioni:366  _aggiorna_stanza (passo completato)
+    LETTORI:    isola_cognitive_engine:1647 _stato_corporeo -> riletto
+               A OGNI pensiero (fresco, corretto)
+               isola_ui:1444 _carica_stato_corporeo -> CHIAMATO UNA SOLA
+               VOLTA, all'avvio (isola_ui:1027) -> LA UI RESTA VECCHIA
+    MOMENTO: con il pilota della sez.89 il file cambia al COMPLETAMENTO
+    del passo, cioe' nel momento giusto.
+    SOLUZIONE MINIMA: richiamare _carica_stato_corporeo() dentro
+    _aggiorna_pannelli() (isola_ui:1567, ogni ~3 s). E' idempotente:
+    rilegge il file, riallinea i badge e ridisegna; se il file manca
+    esce subito e tiene lo stato corrente. NESSUN nuovo meccanismo, nessun
+    segnale, nessuna coda.
+    ACCORRENTI ANCHE: isola_azione_stato.json NON viene scritto da noi
+    (L3) -> l'_audit_posizione (shell:230) confronta la matrice con la
+    verita' e restituisce INCOERENZA per sempre dopo la prima azione.
+    Due soluzioni: (a) aggiornare "room" in quel JSON dentro
+    _aggiorna_stanza (conservando gli altri campi), oppure (b) togliere
+    la sorgente2 dall'audit. La (a) e' preferibile: tiene i tre piani
+    coerenti (file, matrice, chat).
+
+92. RISCHI E DIPENDENZE
+    - Il pilota usa il tick della UI: se la finestra non gira (test
+      headless), le azioni non avanzano. Accettabile: e' il comportamento
+      della vecchia finestra.
+    - time_scale: con valori <1 l'azione dura di piu' del reale; con
+      time_scale=1.0 (config attuale) coincide.
+    - run_until_blocked() resta disponibile per un'avanzata "istantanea"
+      (utile nei test): non va usato in produzione, salterebbe i tempi.
+    - L'adattatore di chat riusa _mostra_risposta: se un giorno la
+      finestra cambia callback, basta cambiarlo li'.
+    - Il rischio Tk-da-worker (sez.90) e' PREESISTENTE, non introdotto
+      da questa analisi.
+
+==============================================================
+Fine documento v1.26.0.
+ANALISI CICLO AZIONI E RISCONTRO IN CHAT COMPLETATA (senza codice).
+TRE LACUNE: (1) nessuno chiama begin/complete -> azione ferma al passo0;
+(2) callback _mostra = no-op -> tutti gli eventi inghiottiti; (3) la UI
+rilegge il file di posizione solo all'avvio.
+SOLUZIONI MINIME PROPOSTE: un metodo in Controllore.tick, un adattatore
+su _mostra_risposta, una chiamata in _aggiorna_pannelli. Nessun sistema
+nuovo, nessuna coda nuova, nessun thread nuovo.
 Suite sessione213/213 + suite progetto569. File vietati intatti.
-Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================
