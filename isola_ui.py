@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.16.0
+version: 0.17.1
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -477,6 +477,10 @@ class Controllore:
         self._thread: Optional[threading.Thread] = None
         self._thread_invio: Optional[threading.Thread] = None
 
+        # --- da dove parte il prossimo pensiero (vedi _prossimo_trigger) ---
+        self._primo_pensiero = True      # primo della sessione -> CONTESTO CORPOREO
+        self._ripresa_dopo_chat = False  # dopo che Emi ha finito -> CONTESTO CORPOREO
+
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
         self._sintesi: Optional[dict] = None          # {id: {sintesi, data}}
@@ -649,6 +653,9 @@ class Controllore:
         if not self.cognizione.chat_attiva:
             return
         self.cognizione.segnala_riposo()
+        # il pensiero che seguira' riparte dal corpo, come nel motore
+        # originale ("RIPRESA DOPO ATTIVITA")
+        self._ripresa_dopo_chat = True
         self._mostra_stato("A riposo — il flusso di pensiero riprende")
 
     # ------------------------------------------------------------------
@@ -782,10 +789,27 @@ class Controllore:
     def _annulla(self) -> bool:
         return self.cognizione.chat_attiva
 
+    def _prossimo_trigger(self) -> str:
+        """Da dove parte il prossimo pensiero.
+
+        Il motore aggiunge il CONTESTO CORPOREO solo per "AVVIO SISTEMA"
+        e "RIPRESA DOPO ATTIVITA" (isola_cognitive_engine, riga1741):
+        con un trigger sempre uguale ("FLUSSO INTERIORE") il primo
+        pensiero della sessione non riceveva MAI il corpo.
+        """
+        if self._primo_pensiero:
+            self._primo_pensiero = False
+            return "AVVIO SISTEMA"
+        if self._ripresa_dopo_chat:
+            self._ripresa_dopo_chat = False
+            return "RIPRESA DOPO ATTIVITA"
+        return "FLUSSO INTERIORE"
+
     def _genera(self) -> None:
         try:
             esito = self.cognizione.generate_thought_via_lm_studio(
-                trigger_source="FLUSSO INTERIORE", cancel_check=self._annulla
+                trigger_source=self._prossimo_trigger(),
+                cancel_check=self._annulla,
             )
             if esito:
                 self._coda_pensieri.put(esito)
@@ -846,6 +870,9 @@ class Controllore:
     def avvia(self) -> None:
         self._chiuso.clear()
         self.cognizione.segnala_riposo()
+        # nuova sessione: il primo pensiero riparte dal corpo
+        self._primo_pensiero = True
+        self._ripresa_dopo_chat = False
         pausa = self._rand.randint(self._pausa[0], self._pausa[1])
         self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
         self._mostra_stato("A riposo — in ascolto dei pensieri")
@@ -1776,6 +1803,12 @@ def _costruisci_finestra(controllore: Controllore):
                 parent, fg_color="transparent", corner_radius=0)
             contenitore.pack(fill="both", expand=True, padx=2, pady=(2, 6))
             self._testo_desideri = ""
+            # stato del rendering: serve per NON ridisegnare se nulla e'
+            # cambiato (il tick gira ogni3 s: ridisegnare sempre = lampeggio)
+            self._firma_desideri: Any = None
+            self._schede_desideri: list[dict] = []
+            self._nota_desideri: list[Any] = []
+            self._ridisegni = 0
             return contenitore
 
         def _svuota_schede(self, contenitore: Any) -> None:
@@ -1784,6 +1817,8 @@ def _costruisci_finestra(controllore: Controllore):
                     figlio.destroy()
             except Exception:  # noqa: BLE001 — widget gia' distrutto
                 pass
+            self._schede_desideri = []
+            self._nota_desideri = []
 
         def _riga_data(self, parent, icona: str, testo: str) -> None:
             """Una data su una riga: icona ambra + testo secondario."""
@@ -1793,13 +1828,19 @@ def _costruisci_finestra(controllore: Controllore):
             ctk.CTkLabel(riga, text=icona, text_color=ACCENTO,
                          font=self._font(F_ETICHETTA), width=16,
                          anchor="w").pack(side="left")
-            ctk.CTkLabel(riga, text=testo, text_color=MUTED,
-                         font=self._font(F_ETICHETTA),
-                         anchor="w").pack(side="left")
+            etichetta = ctk.CTkLabel(riga, text=testo, text_color=MUTED,
+                                     font=self._font(F_ETICHETTA),
+                                     anchor="w")
+            etichetta.pack(side="left")
+            return etichetta        # riferimento per l'aggiornamento al posto
 
         def _aggiungi_scheda(self, parent, sintesi: str,
-                            date: list[tuple[str, str]]) -> None:
-            """Scheda di un desiderio: sintesi in primo piano, poi le date."""
+                            date: list[tuple[str, str]]) -> dict:
+            """Scheda di un desiderio: sintesi in primo piano, poi le date.
+
+            Ritorna il record {sintesi, date, etichette}: i riferimenti
+            ai widget servono per aggiornare le date SENZA ridisegnare.
+            """
             scheda = ctk.CTkFrame(parent, fg_color=FUMETTO_ISOLA,
                                   corner_radius=DESIDERIO_RAGGIO)
             scheda.pack(fill="x", padx=DESIDERIO_PAD, pady=DESIDERIO_PAD)
@@ -1817,15 +1858,44 @@ def _costruisci_finestra(controllore: Controllore):
                          justify="left",
                          wraplength=DESIDERIO_LARGHEZZA).pack(fill="x")
             # DATE — una riga ciascuna, icona ambra + testo secondario
+            etichette = []
             for icona, voce in date:
-                self._riga_data(corpo, icona, voce)
+                etichette.append(self._riga_data(corpo, icona, voce))
+            record = {"sintesi": sintesi, "date": date,
+                      "etichette": etichette}
+            self._schede_desideri.append(record)
+            return record
 
-        def _aggiungi_nota(self, parent, testo: str) -> None:
-            """Riga di servizio (attesa/esclusi): testo secondario."""
-            ctk.CTkLabel(parent, text=testo, text_color=MUTED,
-                         font=self._font(F_ETICHETTA), anchor="w",
-                         justify="left").pack(
-                fill="x", padx=DESIDERIO_PAD, pady=(2, 0))
+        def _aggiungi_nota(self, parent, testo: str) -> Any:
+            """Riga di servizio (attesa/esclusi): testo secondario.
+
+            Ritorna l'etichetta: la lista la tiene il chiamante, cosi'
+            le note si possono aggiornare al posto.
+            """
+            etichetta = ctk.CTkLabel(parent, text=testo, text_color=MUTED,
+                                     font=self._font(F_ETICHETTA),
+                                     anchor="w", justify="left")
+            etichetta.pack(fill="x", padx=DESIDERIO_PAD, pady=(2, 0))
+            return etichetta
+
+        def _aggiorna_nota(self, parent, coda: list[str]) -> None:
+            """Aggiorna le note al posto; le ricrea SOLO se il numero
+            e' cambiato (cosi' non lampeggia il pannello)."""
+            etichette = getattr(self, "_nota_desideri", None) or []
+            if len(etichette) == len(coda):
+                for etichetta, testo in zip(etichette, coda):
+                    try:
+                        etichetta.configure(text=testo)
+                    except Exception:  # noqa: BLE001
+                        pass
+                return
+            for etichetta in etichette:
+                try:
+                    etichetta.destroy()
+                except Exception:  # noqa: BLE001
+                    pass
+            self._nota_desideri = [self._aggiungi_nota(parent, testo)
+                                   for testo in coda]
 
         def _aggiorna_desideri(self) -> None:
             """Desideri autentici ancora aperti: sintesi + date.
@@ -1901,14 +1971,11 @@ def _costruisci_finestra(controllore: Controllore):
             if accodati:
                 self.ctrl.chiedi_sintesi(accodati)
 
-            # ---------------- render: una scheda per desiderio ----------------
-            self._svuota_schede(widget)
-            parti: list[str] = []
-            for sintesi, date in voci[:SINTESI_RIGHE]:
-                self._aggiungi_scheda(widget, sintesi, date)
-                parti.append(sintesi)
-                parti.extend(voce for _, voce in date)
-
+            # ---------------- render: STABILE, senza lampeggio ----------------
+            # Il tick gira ogni3 s: se nulla e' cambiato NON si tocca
+            # nessun widget. Prima si distruggeva e ricreava tutto a ogni
+            # passaggio -> il pannello lampeggiava.
+            scelte = voci[:SINTESI_RIGHE]
             coda: list[str] = []
             if not voci:
                 # nessuna sintesi pronta: si dice, non si inventa
@@ -1919,11 +1986,46 @@ def _costruisci_finestra(controllore: Controllore):
                     coda.append(f"sintesi in elaborazione ({in_attesa})")
                 if esclusi:
                     coda.append(f"({esclusi} senza desiderio verificato)")
-            for nota in coda:
-                self._aggiungi_nota(widget, nota)
+
+            firma = (tuple((s, tuple(d)) for s, d in scelte), tuple(coda))
+            if firma == getattr(self, "_firma_desideri", None):
+                # identico all'ultimo ridisegno: NESSUN widget toccato
+                return
+
+            parti: list[str] = []
+            for s, d in scelte:
+                parti.append(s)
+                parti.extend(voce for _, voce in d)
+            testo_nuovo = "\n".join(parti + coda)
+
+            vecchie = getattr(self, "_schede_desideri", None) or []
+            if (vecchie and len(vecchie) == len(scelte)
+                    and all(rec["sintesi"] == s
+                            for rec, (s, _) in zip(vecchie, scelte))):
+                # stesse schede, solo le DATE sono cambiate: si
+                # aggiornano le etichette AL POStO, nessun widget
+                # viene ricreato -> niente lampeggio
+                for rec, (_s, date) in zip(vecchie, scelte):
+                    for etichetta, (_icona, voce) in zip(rec["etichette"],
+                                                         date):
+                        try:
+                            etichetta.configure(text=voce)
+                        except Exception:  # noqa: BLE001
+                            pass
+                self._aggiorna_nota(widget, coda)
+            else:
+                # struttura cambiata (nuove sintesi, esclusioni): si
+                # ridisegna UNA volta, poi resta fermo
+                self._svuota_schede(widget)
+                self._ridisegni += 1
+                for s, d in scelte:
+                    self._aggiungi_scheda(widget, s, d)
+                self._nota_desideri = [self._aggiungi_nota(widget, testo)
+                                       for testo in coda]
 
             # testo piatto per test e diagnostica (non dipende dal rendering)
-            self._testo_desideri = "\n".join(parti + coda)
+            self._testo_desideri = testo_nuovo
+            self._firma_desideri = firma
 
         def _aggiorna_memoria(self) -> None:
             widget = self.pannelli["memoria"]

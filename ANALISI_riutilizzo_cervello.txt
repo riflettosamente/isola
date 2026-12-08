@@ -1,7 +1,7 @@
-version: 1.21.0
+version: 1.23.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.21.0 — 08-12-2026
+Versione: 1.23.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -39,6 +39,9 @@ INDICE
            (sez. 74-76)
   PARTE Y  v1.21.0: due correzioni al pannello DESIDERI - niente nota di
            progresso come ripiego, NESSUN DESIDERIO escluso (sez. 77-78)
+  PARTE Z  v1.22.0-1.23.0: rifinimento visivo SEZ-09, due correzioni al
+           motore (budget FLASH, trigger del primo pensiero corporeo) e
+           FIX del lampeggio del pannello (sez. 79-82)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3900,10 +3903,82 @@ worker e altri moduli NON toccati.
     GitHub NON e' stato pubblicato. Da fare dall'account di Emi.
 
 ==============================================================
-Fine documento v1.21.0.
-PANNELLO DESIDERI: solo sintesi verificate; "sintesi in elaborazione"
-finche' non arriva; NESSUN DESIDERIO escluso e non riprovato. Nessuna
-nota di progresso attribuita come desiderio.
-Suite sessione177/177 + suite progetto569. File vietati intatti.
+PARTE Z — RIFINIMENTO VISIVO SEZ-09 + DUE CORREZIONI AL MOTORE
+==============================================================
+
+79. RIFINIMENTO VISIVO DEL PANNELLO DESIDERI (isola_ui0.15.0 ->0.16.0)
+    Solo SEZ-09. Ogni desiderio e' una scheda (CTkScrollableFrame +
+    CTkFrame): sintesi a F_TESTO+1 in TESTO_CHIARO, date su righe
+    separate con icona (nascita, aggiornata, detta) in ACCENTO e testo
+    secondario in MUTED, sfondo FUMETTO_ISOLA (distinto da PANEL),
+    raggio10, padding8, barretta ambra laterale. Etichetta [CATEGORIA]
+    ELIMINATA. Nessun colore nuovo: tutta la palette e' quella esistente.
+    Invariati: dati, sintesi LLM, cache, timestamp, ordinamento, logica
+    di caricamento, motore cognitivo, altri pannelli.
+    Il contenuto resta in finestra._testo_desideri (test/diagnostica).
+
+80. DUE CORREZIONI AL MOTORE (richiesta di Emi)
+    a) BUDGET FLASH (isola_cognitive_engine0.2.0 ->0.3.0)
+       Il ciclo dei tentativi usava budgets = (max_tokens, retry_max_tokens)
+       = (1024,1536) e riscriveva payload["max_tokens"] PRIMA della prima
+       chiamata: in FLASH il tetto di120 non veniva applicato MAI, ne' al
+       primo tentativo ne' al retry.
+       FIX: _budgeti_pensiero(modalita, max_pensiero, default, retry):
+         flash -> (120,120)   altre modalita' -> (1024,1536) INVARIATI
+       (La modalita' profondo continua a usare (1024,1536) come prima:
+       nessun altro cambiamento, come richiesto.)
+    b) PRIMO PENSIERO CORPOREO (isola_ui0.16.0 ->0.17.0)
+       Il motore aggiunge il contesto del corpo SOLO per trigger
+       "AVVIO SISTEMA" e "RIPRESA DOPO ATTIVITA" (isola_cognitive_engine
+       riga1741). Il nuovo flusso passava SEMPRE "FLUSSO INTERIORE":
+       il primo pensiero della sessione non riceveva MAI il corpo.
+       FIX in Controllore: _prossimo_trigger() ->
+         primo della sessione        -> AVVIO SISTEMA
+         dopo segnala_riposo_chat() -> RIPRESA DOPO ATTIVITA
+         in ogni altro caso         -> FLUSSO INTERIORE
+       avvia() ripristina i flag (nuova sessione). Nessun cambiamento
+       al motore per questo punto: il trigger lo invia il flusso nuovo.
+
+81. ESITO TEST
+    Suite sessione:185/185 (era177).
+    Nuovi:
+      flash -> (120,120); normale e profondo INVARIATI
+      primo pensiero -> AVVIO SISTEMA; poi FLUSSO INTERIORE
+      dopo la chat -> RIPRESA DOPO ATTIVITA; poi FLUSSO INTERIORE
+      il motore contiene ancora il ramo if trigger_source in (...)
+    Difetto di test trovato in corso: "aggiornata " contiene "nata " e
+    il filtro con `in` contava le date due volte; corretto con startswith.
+
+82. FIX DEL LAMPEGGIO DEL PANNELLO DESIDERI (isola_ui0.17.0 ->0.17.1)
+    CAUSA: il tick chiama _aggiorna_desideri() ogni3 secondi e la
+    funzione chiamava SEMPRE _svuota_schede() -> distruggeva e ricreava
+    tutte le scheda anche quando i dati non erano cambiati: il pannello
+    lampeggiava a ogni passaggio.
+    FIX (solo rendering, nessun cambio a sintesi/cache/dati/logica):
+      1. FIRMA: si calcola la sequenza (sintesi, date) + le note. Se e'
+         identica all'ultima, la funzione ESCODE senza toccare nessun
+         widget (e' il caso del99% dei tick).
+      2. AGGIORNAMENTO AL POSTO: se le sintesi sono le stesse e cambiano
+         SOLO le date, si configurano le etichette esistenti
+         (self._schede_desideri[i]["etichette"]) senza ricreare nulla.
+      3. RIDISEGNO UNO SOLA VOLTA: solo se cambia la struttura (nuove
+         sintesi, esclusioni, conteggi). Contatore self._ridisegni.
+      Le note di servizio seguono la stessa regola (_aggiorna_nota).
+    Widget stabili: _riga_data() e _aggiungi_nota() ora ritornano
+    l'etichetta, e i riferimenti vivono in _schede_desideri/_nota_desideri.
+    Test (5 nuovi):
+      contenuti invariati -> nessun ridisegno
+      cambio di SOLO data -> nessun ridisegno + STESSO widget
+      data aggiornata nel testo (formato GG-MM-AAAA)
+      struttura cambiata -> ridisegno una volta
+    Suite sessione:190/190.
+
+==============================================================
+Fine documento v1.23.0.
+RIFINIMENTO VISIVO SEZ-09 + DUE CORREZIONI AL MOTORE + FIX LAMPEGGIO:
+FLASH rispetta il tetto120 anche nel retry; il primo pensiero parte da
+AVVIO SISTEMA con contesto corporeo; il pannello DESIDERI non ridisegna
+piu' se i dati non cambiano.
+Suite sessione190/190 + suite progetto569. File vietati intatti.
 Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================

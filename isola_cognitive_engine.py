@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.2.0
+version: 0.3.0
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -1601,6 +1601,19 @@ class IsolaCognitiveEngine:
         parts.append(_DIRECTIVE_CONTRACT)
         return " ".join(parts)
 
+    @staticmethod
+    def _budgeti_pensiero(modalita: str, max_pensiero: int,
+                          default: int, retry: int) -> tuple:
+        """Budget dei tentativi, rispettando il tetto della modalita'.
+
+        FLASH: il tetto (120) vale al PRIMO tentativo E nel ciclo dei
+        retry — non viene mai sostituito dai budget generali.
+        Le altre modalita' restano come prima: (1024, 1536).
+        """
+        if modalita == "flash":
+            return (max_pensiero, max_pensiero)
+        return (default, retry)
+
     def generate_thought_via_lm_studio(
         self,
         trigger_source: str = "FLUSSO",
@@ -1809,7 +1822,13 @@ class IsolaCognitiveEngine:
 
         try:
             choice = None
-            budgets = (self.max_tokens, self.retry_max_tokens)
+            # Il ciclo dei tentativi deve RISPETTARE il tetto della
+            # modalita'. Prima partiva da (max_tokens, retry_max_tokens)
+            # = (1024,1536) e riscriveva payload["max_tokens"] PRIMA
+            # della prima chiamata: in flash il limite di120 non veniva
+            # mai applicato, ne' al primo tentativo ne' al retry.
+            budgets = self._budgeti_pensiero(
+                modalita, max_pensiero, self.max_tokens, self.retry_max_tokens)
 
             for attempt, token_budget in enumerate(budgets, start=1):
                 payload["max_tokens"] = token_budget
