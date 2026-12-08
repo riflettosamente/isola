@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.0-casa
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.1-casa
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -382,7 +382,15 @@ class IsolaPlanner:
             data = extract_json_object(text)
             if data is not None:
                 return data
-            LOGGER.info("Pianificatore: nessun JSON nella risposta (budget %d)", max_tokens)
+            # DIAGNOSI: senza vedere COME risponde il modello non si
+            # distingue "prosa al posto del JSON" da "JSON troncato".
+            # Si logga l'inizio della risposta (240 car, spazi compattati).
+            LOGGER.info(
+                "Pianificatore: nessun JSON nella risposta (budget %d) | "
+                "risposta: %s",
+                max_tokens,
+                " ".join(str(text or "").split())[:240],
+            )
         if last_error:
             LOGGER.warning("Pianificatore: %s", last_error)
         return None

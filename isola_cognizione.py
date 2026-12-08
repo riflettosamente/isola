@@ -1,6 +1,6 @@
 """
 isola_cognizione.py — Motore cognitivo di Isola CustomTkinter
-version: 0.3.0
+version: 0.3.1
 
 CERVELLO AUTONOMO (FASE 4-D1):
 
@@ -362,7 +362,13 @@ class Cognizione(IsolaCognitiveEngine):
         )
         raw = self._extract_json_object(fix_mojibake(content))
         if not raw:
-            LOGGER.info("Interprete semantico: nessun JSON nella risposta")
+            # DIAGNOSI: si vede se il modello ha risposto in prosa o se
+            # il JSON e' stato troncato dal budget di token.
+            LOGGER.info(
+                "Interprete semantico: nessun JSON nella risposta | "
+                "risposta: %s",
+                " ".join(str(content or "").split())[:240],
+            )
             return None
 
         tonalita_free = str(raw.get("tonalita") or "").strip()[:40]
