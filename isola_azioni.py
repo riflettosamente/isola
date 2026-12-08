@@ -51,7 +51,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.5.0"
+ACTION_ENGINE_VERSION = "v0.7.0"
 
 
 def utc_now() -> str:

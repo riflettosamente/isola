@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.18.0
+version: 0.19.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1084,6 +1084,8 @@ def _costruisci_finestra(controllore: Controllore):
 
             # coda di animazione dei pensieri (vedi _aggiungi_pensiero)
             self._coda_mostra: list = []
+            # provenienza (on/warn/off) del pensiero che si sta mostrando
+            self._provenienza_mostrata: Optional[dict] = None
             self._animando = False
 
             # chat a fumetti (vedi _aggiungi_riga). Coda e flag SEPARATI
@@ -1222,6 +1224,28 @@ def _costruisci_finestra(controllore: Controllore):
                 badge._testo.configure(text_color=TESTO_CHIARO if attivo else OFF)
             except Exception:  # noqa: BLE001
                 pass
+
+        def _stato_pillola(self, badge, stato: str) -> None:
+            """ON / OFF / WARN per i dot di provenienza (SEZ-04).
+
+            ON   -> fonte usata in QUESTO pensiero
+            OFF  -> fonte non usata (o non registrata: un dato assente
+                    NON viene presentato come fonte utilizzata)
+            WARN -> fonte disponibile ma non utilizzata davvero: ambra,
+                    NON viene mostrata come accesa.
+            """
+            if stato == "on":
+                self._stile_pillola(badge, True, ON, ON_BG)
+            elif stato == "warn":
+                try:
+                    badge.configure(fg_color="transparent",
+                                    border_color=ACCENTO)
+                    badge._punto.configure(text_color=ACCENTO)
+                    badge._testo.configure(text_color=ACCENTO)
+                except Exception:  # noqa: BLE001
+                    pass
+            else:
+                self._stile_pillola(badge, False, ON, ON_BG)
 
         def _intestazione(self, parent, sid: str, testo: str,
                           espandi: bool = False) -> Any:
@@ -1686,27 +1710,28 @@ def _costruisci_finestra(controllore: Controllore):
                 c["barra"].set(0)
 
         def _aggiorna_provenienza(self) -> None:
-            records = self.ctrl.pensieri(limite=1)
-            if not records:
-                return
-            provenienza = records[0].get("sources") or {}
-            # il dict del tuple e' {"has_discussion", ...}; la forma
-            # "on/warn/off" sta nel record salvato sotto "sources" solo
-            # parzialmente: si ricava dai flag booleani.
-            mappa = {
-                "dna": True,
-                "chat": bool(provenienza.get("has_discussion")),
-                "visione": bool(provenienza.get("has_vision")),
-                "web": False,
-                "memoria": bool(provenienza.get("has_internal_memory")),
-                "traccia": False,
-                "azione": False,
-                "tema": True,
-                "corpo": bool(provenienza.get("corpo")),
-            }
+            """I 9 dot riflettono il record del pensiero VISUALIZZATO.
+
+            Fonte: "provenienza" (on/warn/off) salvata nel JSONL dal
+            motore — NON piu' i booleani di "sources", che non contengono
+            dna/web/traccia/azione/tema e costringevano a indovinare
+            (dna e tema sempre accesi, web/traccia/azione sempre spenti).
+            Se il pensiero non ha quel campo (record vecchi), tutti i dot
+            restano OFF: un dato non registrato NON e' una fonte usata.
+            """
+            provenienza = self._provenienza_mostrata
+            if not isinstance(provenienza, dict):
+                # nessun pensiero mostrato ancora: si legge l'ultimo
+                # salvato, che e' comunque un record singolo
+                records = self.ctrl.pensieri(limite=1)
+                if not records:
+                    return
+                provenienza = records[0].get("provenienza") or {}
             for chiave, badge in self.badge_provenienza.items():
-                attivo = mappa.get(chiave, False)
-                self._stile_pillola(badge, attivo, ON, ON_BG)
+                valore = str(provenienza.get(chiave) or "off").lower()
+                if valore not in ("on", "warn", "off"):
+                    valore = "off"
+                self._stato_pillola(badge, valore)
 
         def _aggiorna_azione(self) -> None:
             azioni = getattr(self.ctrl, "azioni", None)
@@ -2449,7 +2474,10 @@ def _costruisci_finestra(controllore: Controllore):
             # "14:02  " davanti al pensiero, come nel mockup. Tonalita',
             # categoria e modalita' si leggono gia' nella card STATO.
             intestazione = (time.strftime("%H:%M"), emozione)
-            self._coda_mostra.append((intestazione, blocchi, colore))
+            # la provenienza viaggia CON il pensiero: i dot di SEZ-04
+            # devono riferirsi allo stesso record che si sta mostrando
+            self._coda_mostra.append(
+                (intestazione, blocchi, colore, provenienza))
             if not self._animando:
                 self._prossimo_pensiero()
 
@@ -2464,7 +2492,10 @@ def _costruisci_finestra(controllore: Controllore):
                 self.after(ATTESA_SCRITTURA_MS, self._prossimo_pensiero)
                 return
             self._animando = True
-            (ora, emozione), blocchi, colore = self._coda_mostra.pop(0)
+            (ora, emozione), blocchi, colore, provenienza = (
+                self._coda_mostra.pop(0))
+            # i dot mostrano la provenienza di QUESTO pensiero
+            self._provenienza_mostrata = provenienza
             try:
                 tb = _tk_text(self.area_pensieri)
                 self.area_pensieri.configure(state="normal")

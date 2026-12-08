@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.4.0
+version: 0.5.0
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -1273,6 +1273,7 @@ class IsolaCognitiveEngine:
         corpo: bool = False,
         corpo_parola: str = "",
         modalita: str = "",
+        provenance: Optional[dict] = None,
     ):
         record = {
             "id": uuid.uuid4().hex,
@@ -1300,6 +1301,12 @@ class IsolaCognitiveEngine:
                 "has_internal_memory": has_internal_memory,
                 "corpo": bool(corpo),
             },
+            # TUTTI i segnali di provenienza gia' calcolati dal motore,
+            # con i loro valori reali on/warn/off (dna, chat, visione,
+            # web, memoria, traccia, azione, tema, corpo). E' la fonte
+            # dei 9 dot in SEZ-04: "sources" resta com'e' perche' lo
+            # leggono anche gli strumenti (sono booleani).
+            "provenienza": dict(provenance or {}),
         }
         record["score"] = self._calculate_thought_score(record)
 
@@ -1996,6 +2003,7 @@ class IsolaCognitiveEngine:
                 corpo=provenance.get("corpo") == "on",
                 corpo_parola=body_word,
                 modalita=modalita,
+                provenance=provenance,
             )
             # DA QUI IN POI: tutto e' post-salvataggio. Qualsiasi errore
             # non deve MAI impedire il return: il pensiero e' gia' in
