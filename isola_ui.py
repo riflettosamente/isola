@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.12.0
+version: 0.12.1
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -58,21 +58,27 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from isola_cognizione import Cognizione, MOTORE
+from isola_cognizione import Cognizione
+# FASE 4-B: le costanti del nucleo arrivano dal modulo nostro, non da MOTORE
+from isola_cognitive_engine import (
+    DEFAULT_ROOM,
+    EMOTION_ICON,
+    EMOTION_WEIGHT,
+    HOUSE_ROOM_NAMES,
+    HOUSE_ROOMS,
+    INTUITION_COLOR,
+    INTUITION_ICON,
+    room_chat_label,
+    spezza_in_blocchi,
+)
 from isola_conversazione import Conversazione
 from isola_memoria import Memoria
 
 LOGGER = logging.getLogger("isola.ui")
 
-# Costanti del motore: si RIFFERISCONO, non si copiano.
-EMOTION_ICON = MOTORE.EMOTION_ICON
-EMOTION_WEIGHT = MOTORE.EMOTION_WEIGHT
-INTUITION_ICON = MOTORE.INTUITION_ICON
-INTUITION_COLOR = MOTORE.INTUITION_COLOR
-HOUSE_ROOMS = MOTORE.HOUSE_ROOMS
-HOUSE_ROOM_NAMES = MOTORE.HOUSE_ROOM_NAMES
-DEFAULT_ROOM = MOTORE.DEFAULT_ROOM
-room_chat_label = MOTORE.room_chat_label
+# Costanti del nucleo: ora importate da isola_cognitive_engine (FASE 4-B).
+# Prima erano riferimenti al motore originale; la parita' con l'originale
+# e' verificata dal test (stessi valori, nessuna divergenza).
 
 # Inversa di HOUSE_ROOM_NAMES: etichetta -> id (per leggere il file
 # isola_stato_corporeo.txt, che scrive le etichette, non gli id).
@@ -125,8 +131,8 @@ def pausa_lettura(n_car: int) -> int:
 
 
 def split_blocchi(testo: str, max_chars: int = 300) -> list[str]:
-    """RIUSA lo splitter del motore (staticmethod, nessuna finestra)."""
-    return MOTORE.IsolaThoughtWindow._split_into_blocks(testo, max_chars)
+    """Stesso splitter del motore originale, ora in isola_cognitive_engine."""
+    return spezza_in_blocchi(testo, max_chars)
 
 
 def _leggi_jsonl(percorso: Path) -> list[dict]:

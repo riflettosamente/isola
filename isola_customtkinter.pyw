@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.11.0
+version: 0.11.2
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -44,7 +44,9 @@ from typing import Any, Optional
 
 sys.dont_write_bytecode = True
 
-from isola_cognizione import Cognizione, MOTORE
+from isola_cognizione import Cognizione
+# FASE 4-B: funzioni pure del nucleo, non piu' da MOTORE
+from isola_cognitive_engine import STOPWORDS, strip_accents
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
 from isola_memoria import DEFAULT_UPLOADS, Memoria
@@ -195,7 +197,7 @@ class CicloPonte:
         Versione ridotta di IsolaThoughtWindow._hard_refusal: stessa
         logica, stesso testo, senza le categorie oltre le tre.
         """
-        norm = MOTORE.strip_accents(testo or "")
+        norm = strip_accents(testo or "")
         if not norm.strip():
             return None
         for pattern, categoria in self.RIFIUTI_FERMI:
@@ -207,10 +209,10 @@ class CicloPonte:
 
     def _refusal_core(self, testo: str) -> str:
         """Il nucleo di parole per il confronto fra rifiuti."""
-        norm = MOTORE.strip_accents(testo or "")
+        norm = strip_accents(testo or "")
         parole = [
             p for p in re.findall(r"[a-zàèéìòù]{4,}", norm)
-            if p not in MOTORE.STOPWORDS
+            if p not in STOPWORDS
         ]
         return " ".join(parole[:12])
 
@@ -483,7 +485,8 @@ def costruisci(
     # modello li deve riconoscere, quindi non vanno rinominati.
     strumenti_registrati: list[str] = []
     try:
-        from owui_tool_memoria_visiva import Tools as _MemoriaVisiva
+        # FASE 4-C: il modulo e' nostro, non piu' owui_*
+        from isola_strumento_memoria_visiva import Tools as _MemoriaVisiva
 
         _memoria_visiva = _MemoriaVisiva()
 
@@ -589,27 +592,19 @@ def costruisci(
     # Il tool legge/scrive i FILE REALI di Isola (thoughts, intuizioni,
     # discussione/): nessuna migrazione, base_dir coincide.
     try:
-        from owui_tool_memoria_cognitiva import Tools as _MemoriaCognitiva
+        # FASE 4-C: il modulo e' nostro, non piu' owui_*
+        from isola_strumento_memoria_cognitiva import Tools as _MemoriaCognitiva
 
         _mc = _MemoriaCognitiva()
         # i Valves hanno ISOLA_DIR hardcoded: lo riallineiamo alla
         # nostra configurazione, come fatto per memoria_visiva.
         _mc.valves.ISOLA_DIR = str(uploads)
 
-        # --- PASSO 1: leggi_conversazione legge il NOSTRO file ---
-        # Il nome e' scritto nella proprieta' conversation_file del tool
-        # e punta a isola_conversazione.txt, che e' il file di OWUI e
-        # che NON usiamo piu': la regola "RICORDO DEL PASSATO" del
-        # prompt 03 avrebbe letto una cronologia congelata.
-        #
-        # Su un'istanza NON si puo' sovrascrivere: property = descriptor
-        # di classe, prevale su __dict__. Si sostituisce quindi la
-        # proprieta' sul TIPO, una volta sola. Stessa tecnica di
-        # PREFERRED_CHAT_NAME (ponte) e dei Valves: il file consegnato
-        # resta intatto.
-        type(_mc).conversation_file = property(
-            lambda self: self.isola_dir / NOME_PROIEZIONE_CTK
-        )
+        # --- FASE 4-C: il patch di "PASSO 1" NON serve piu' ---
+        # conversation_file e' gia' giusto dentro il NOSTRO modulo
+        # (isola_strumento_memoria_cognitiva punta a
+        # isola_conversazione_ctk.txt). La regola "RICORDO DEL PASSATO"
+        # del prompt 03 legge quindi il file nostro direttamente.
 
         _strumenti_mc = [
             # --- memoria delle discussioni ---
@@ -699,7 +694,8 @@ def costruisci(
     # nel tool: prova `ddgs` e poi `duckduckgo_search`. Sul PC
     # dell'utente e' presente solo il secondo, e il fallback copre.
     try:
-        from owui_tool_visione_web import Tools as _VisioneWeb
+        # FASE 4-C: il modulo e' nostro, non piu' owui_*
+        from isola_strumento_visione_web import Tools as _VisioneWeb
 
         _vw = _VisioneWeb()
         # stessi tre riallineamenti di memoria_visiva

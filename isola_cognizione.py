@@ -1,6 +1,6 @@
 """
 isola_cognizione.py — Motore cognitivo di Isola CustomTkinter
-version: 0.2.0
+version: 0.2.1
 
 RIUTILIZZO del motore originale, NON una copia (vincolo 4):
 
@@ -60,6 +60,11 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from isola_cognitive_engine import (
+    EMOTION_RULES,
+    INTUITION_RULES,
+    fix_mojibake,
+)
 from isola_conversazione import carica_prompt_da
 from isola_llm import IsolaLLM
 from isola_memoria import DEFAULT_UPLOADS, Memoria
@@ -315,8 +320,8 @@ class Cognizione(IsolaCognitiveEngine):
         # specchio di IsolaCognitiveEngine.interpret_thought_semantically
         # (isola_pensiero.pyw, righe 2092-2131). Il motore non viene
         # toccato: la sua versione resta nel file, non viene chiamata.
-        emozioni = ", ".join(name for name, _c, _k in MOTORE.EMOTION_RULES)
-        spinte = ", ".join(name for name, _k in MOTORE.INTUITION_RULES)
+        emozioni = ", ".join(name for name, _c, _k in EMOTION_RULES)
+        spinte = ", ".join(name for name, _k in INTUITION_RULES)
         system_prompt = (
             "Sei l'interprete del pensiero di Isola. Ti do un suo pensiero e tu "
             "lo COMPRENDI per senso, non cercando parole chiave. Rispondi solo "
@@ -379,7 +384,7 @@ class Cognizione(IsolaCognitiveEngine):
         content = self._coerce_message_content(
             (esito.get("message") or {}).get("content")
         )
-        raw = self._extract_json_object(MOTORE.fix_mojibake(content))
+        raw = self._extract_json_object(fix_mojibake(content))
         if not raw:
             LOGGER.info("Interprete semantico: nessun JSON nella risposta")
             return None
