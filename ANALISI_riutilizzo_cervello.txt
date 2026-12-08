@@ -1,7 +1,7 @@
-version: 1.20.0
+version: 1.21.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.20.0 — 08-12-2026
+Versione: 1.21.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -37,6 +37,8 @@ INDICE
   PARTE X  v1.20.0: ESITO della prova (fedelta'6/6) e IMPLEMENTAZIONE
            dell'opzione B: cache, worker in background, date nel pannello
            (sez. 74-76)
+  PARTE Y  v1.21.0: due correzioni al pannello DESIDERI - niente nota di
+           progresso come ripiego, NESSUN DESIDERIO escluso (sez. 77-78)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3857,11 +3859,51 @@ PARTE X — ESITO DELLA PROVA E IMPLEMENTAZIONE DELL'OPZIONE B
     Suite sessione:172/172 (era159).
 
 ==============================================================
-Fine documento v1.20.0.
-OPZIONE B IMPLEMENTATA: sintesi LLM dei desideri con cache, worker in
-background a priorita' piu' bassa, date nascita/aggiornata/detta nel
-pannello. Prova:6/6 in prima persona,6/6 fedeli alla fonte.
-Pannello DESIDERI: sintesi > nota di progresso > "in attesa", mai testo
-inventato. Nessun dato originale modificato.
-Suite sessione172/172 + suite progetto569. File vietati intatti.
+PARTE Y — DUE CORREZIONI AL PANNELLO DESIDERI
+==============================================================
+Solo isola_ui.py (0.14.0 ->0.15.0). Motore cognitivo, architettura del
+worker e altri moduli NON toccati.
+
+77. LE DUE CORREZIONI (richiesta di Emi)
+    a) FINCHE' LA SINTESI NON C'E' non si mostra la nota di progresso.
+       Prima era un ripiego: fedele, ma descriveva il LAVORO COGNITIVO
+       e attribuiva a Isola un desiderio non verificato. Ora la riga e':
+       "sintesi in elaborazione" (con il conteggio), e il pannello non
+       contiene nulla al posto della sintesi.
+       Il richiamo al modello resta invariato (una chiamata per traccia,
+       cache, worker in background).
+    b) NESSUN DESIDERIO -> la traccia e' ESCLUSA dal pannello e non viene
+       riprovata. Nel worker la risposta "NESSUN DESIDERIO" NON viene
+       salvata come sintesi: si registra {"nessuno": true} (una decisione,
+       non un testo da mostrare) e si porta il contatore dei tentativi al
+       massimo, perche' intuition_desire non cambia e riprovare non
+       servirebbe. sintesi_di() ritorna '' per questi record;
+       desiderio_escluso() li distingue.
+       Nel pannello: righe separate per gli esclusi, senza attribuire
+       nulla.
+
+78. ESITO TEST E NOTA SUL REPOSITORY
+    Suite sessione:177/177 (era172 ->159 ->144).
+    Test aggiornati/aggiunti:
+      - cache vuota -> nessuna riga con desiderio non verificato, solo
+        la dicitura "sintesi in elaborazione"
+      - la nota di progresso NON compare piu' nel pannello
+      - con la sintesi pronta: prefisso [CAT], righe di date, nessuna
+        nota usata come desiderio
+      - NESSUN DESIDERIO: marcato escluso, non salvato come sintesi, non
+        compare nel pannello, contatore degli esclusi presente
+      - date mancanti/corrotte -> "—"
+    Difetto di test trovato in corso: la riga di footer veniva contata
+    come riga di data; corretto il filtro.
+    NOTA: il progetto NON e' un repository git (PREVIEW.md sez.9) e non
+    ci sono credenziali/remote disponibili nell'ambiente: il commit su
+    GitHub NON e' stato pubblicato. Da fare dall'account di Emi.
+
+==============================================================
+Fine documento v1.21.0.
+PANNELLO DESIDERI: solo sintesi verificate; "sintesi in elaborazione"
+finche' non arriva; NESSUN DESIDERIO escluso e non riprovato. Nessuna
+nota di progresso attribuita come desiderio.
+Suite sessione177/177 + suite progetto569. File vietati intatti.
+Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================

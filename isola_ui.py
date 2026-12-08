@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.14.0
+version: 0.15.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -509,9 +509,23 @@ class Controllore:
         return self._sintesi
 
     def sintesi_di(self, traccia_id: str) -> str:
-        """La sintesi gia' calcolata, oppure '' (nessuna)."""
+        """La sintesi gia' calcolata, oppure '' (nessuna).
+
+        Un record {"nessuno": True} (il modello ha dichiarato NESSUN
+        DESIDERIO) NON e' una sintesi: qui ritorna '' e la traccia viene
+        esclusa dal pannello con desiderio_escluso().
+        """
         voce = self.carica_sintesi().get(str(traccia_id))
-        return str(voce.get("sintesi") or "") if isinstance(voce, dict) else ""
+        if not isinstance(voce, dict):
+            return ""
+        return str(voce.get("sintesi") or "")
+
+    def desiderio_escluso(self, traccia_id: str) -> bool:
+        """True se il modello ha dichiarato NESSUN DESIDERIO per questa
+        traccia: non la si mostra e non la si riprova (il testo non
+        cambia)."""
+        voce = self.carica_sintesi().get(str(traccia_id))
+        return bool(isinstance(voce, dict) and voce.get("nessuno"))
 
     def _salva_sintesi(self) -> None:
         try:
@@ -584,14 +598,30 @@ class Controllore:
                     with self._mx_sintesi:
                         self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
                     continue
+                risposta = " ".join(contenuto.split())
+                # NESSUN DESIDERIO: il modello dichiara che nel testo non
+                # c'e' un desiderio identificabile. NON si salva come
+                # sintesi, NON si mostra nel pannello, e non si riprova
+                # (intuition_desire non cambia): si registra la decisione.
+                if risposta.strip(".!? ").upper() == "NESSUN DESIDERIO":
+                    with self._mx_sintesi:
+                        self.carica_sintesi()[tid] = {
+                            "nessuno": True,
+                            "data": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        }
+                        self._salva_sintesi()
+                        self._tentativi[tid] = SINTESI_TENTATIVI
+                    LOGGER.info("Desiderio %s: NESSUN DESIDERIO dichiarato",
+                                tid[:12])
+                    continue
                 with self._mx_sintesi:
                     self.carica_sintesi()[tid] = {
-                        "sintesi": " ".join(contenuto.split()),
+                        "sintesi": risposta,
                         "data": time.strftime("%Y-%m-%d %H:%M:%S"),
                     }
                     self._salva_sintesi()
                 LOGGER.info("Sintesi desiderio %s: %s", tid[:12],
-                            contenuto[:70])
+                            risposta[:70])
             except Exception:      # noqa: BLE001 — il ciclo non muore
                 with self._mx_sintesi:
                     self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
@@ -1726,13 +1756,17 @@ def _costruisci_finestra(controllore: Controllore):
             FONTI (nessun'altra):
               - self.ctrl.desideri() -> solo tracce NON ARCHIVED con
                 category oppure category_free == DESIDERIO
-              - TESTO: la SINTESI LLM (una per traccia, cacheata) — una
-                frase in PRIMA PERSONA su cio' che Isola DESIDERA. Il
-                prompt e' stato provato su6 tracce reali:6/6 in prima
-                persona,6/6 fedeli alla fonte (v1.19.0).
-                Ripiego finche' la sintesi non e' pronta: l'ULTIMA nota
-                di progresso (traccia_nota) — fedele, ma descrive il
-                LAVORO COGNITIVO, non il desiderio.
+              - TESTO: SOLO la SINTESI LLM (una per traccia, cacheata),
+                una frase in PRIMA PERSONA su cio' che Isola DESIDERA.
+                Prompt provato su6 tracce reali:6/6 in prima persona,
+                6/6 fedeli alla fonte (v1.19.0).
+                FINCHE' LA SINTESI NON C'E' non si mette nulla al suo
+                posto: la dicitura e' "sintesi in elaborazione". NON si
+                usa la nota di progresso (traccia_nota): descrive il
+                LAVORO COGNITIVO, non il desiderio, e attribuirebbe a
+                Isola un desiderio non verificato.
+                Se il modello dichiara NESSUN DESIDERIO, la traccia e'
+                ESCLUSA dal pannello e non viene riprovata.
               - DATE: nascita = timestamp; aggiornata = updated_at (in
                 sua assenza last_used_at); "detta" = voiced_at se
                 presente. Mancante -> "—", MAI inventata.
@@ -1745,6 +1779,7 @@ def _costruisci_finestra(controllore: Controllore):
             widget = self.pannelli["desideri"]
             voci: list[tuple[str, str]] = []
             in_attesa = 0
+            esclusi = 0
             accodati: list[tuple[str, str]] = []
             visti: set[str] = set()
 
@@ -1752,19 +1787,20 @@ def _costruisci_finestra(controllore: Controllore):
                 tid = str(r.get("id") or "")
                 fonte = " ".join(str(r.get("intuition_desire") or "").split())
                 sintesi = self.ctrl.sintesi_di(tid) if tid else ""
-                if not sintesi and tid and fonte:
-                    # da chiedere al modello (una volta sola, poi cache)
-                    accodati.append((tid, fonte))
-                if not sintesi:
-                    # RIPIEGO: ultima nota di progresso. Fedele e gia' nel
-                    # record, ma descrive il lavoro cognitivo, non il
-                    # desiderio: resta finche' la sintesi non arriva.
-                    nota = ""
-                    for p in (r.get("progressi") or []):
-                        t = " ".join(str(p.get("nota") or "").split())
-                        if t:
-                            nota = t
-                    sintesi = nota
+                if not sintesi and tid:
+                    if self.ctrl.desiderio_escluso(tid):
+                        # il modello ha dichiarato NESSUN DESIDERIO:
+                        # non si mostra, non si riprova
+                        esclusi += 1
+                        continue
+                    if fonte:
+                        # da chiedere al modello (una volta, poi cache)
+                        accodati.append((tid, fonte))
+                    # NESSUN ripiego sulla nota di progresso: finche' la
+                    # sintesi non c'e', NON si attribuisce a Isola un
+                    # desiderio non verificato
+                    in_attesa += 1
+                    continue
                 if not sintesi:
                     in_attesa += 1
                     continue
@@ -1793,9 +1829,14 @@ def _costruisci_finestra(controllore: Controllore):
                 righe.append(testo)
                 righe.append(" " + date)
             if not righe:
-                righe.append("(nessun desiderio aperto)")
-            elif in_attesa:
-                righe.append(f"({in_attesa} in attesa di sintesi)")
+                # nessuna sintesi pronta: si dice, non si inventa
+                righe.append("sintesi in elaborazione…"
+                             if in_attesa else "(nessun desiderio aperto)")
+            else:
+                if in_attesa:
+                    righe.append(f"sintesi in elaborazione ({in_attesa})")
+                if esclusi:
+                    righe.append(f"({esclusi} senza desiderio verificato)")
             self._scrivi(widget, "\n".join(righe))
 
         def _aggiorna_memoria(self) -> None:
