@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.13.0
+version: 0.14.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -49,12 +49,14 @@ Vedere ANALISI_riutilizzo_cervello.txt v1.11.0+.
 
 from __future__ import annotations
 
+import json
 import logging
 import queue
 import re
 import random
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -72,6 +74,7 @@ from isola_cognitive_engine import (
     spezza_in_blocchi,
 )
 from isola_conversazione import Conversazione
+from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import Memoria
 
 LOGGER = logging.getLogger("isola.ui")
@@ -118,6 +121,33 @@ PAUSA_FINE_PENSIERO_MS = 1500    # fra la fine di un pensiero e il prossimo
 # Quanto si riprova quando Isola sta scrivendo in chat: il pensiero NON
 # va avanti, resta dov'e' (nessun testo perdo) e riprende alla fine.
 ATTESA_SCRITTURA_MS = 200
+
+# --- SINTESI DEI DESIDERI (opzione B, provata a v1.19.0) ---
+# Il modello esprime in PRIMA PERSONA cio' che Isola vuole, non cio' che
+# ha capito: la nota di progresso (traccia_nota) descrive il lavoro
+# cognitivo, non il desiderio. Una chiamata per traccia, poi cache.
+SINTESI_FILE = "isola_desideri_sintesi.json"   # {id: {sintesi, data}}
+SINTESI_TEMPERATURE = 0.2
+SINTESI_MAX_TOKEN = 80
+SINTESI_RIGHE = 4                              # voci (x2 righe) nel pannello
+SINTESI_TENTATIVI = 3                          # max prove per traccia, a sessione
+SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima persona da Isola ed estrarre UNA SOLA frase che esprima cio' che Isola DESIDERA in quel momento.
+REGOLE
+- Prima persona, come Isola: "Vorrei...", "Voglio...", "Mi piacerebbe..."
+- Esprimi il DESIDERIO, non cio' che ha capito, non il progresso cognitivo, non una descrizione della scena.
+- Massimo 30 parole. Niente virgolette, niente markdown, niente spiegazioni.
+- Se nel testo non emerge un desiderio identificabile, rispondi esattamente: NESSUN DESIDERIO
+Rispondi solo con la frase."""
+
+
+def _data_leggibile(valore: Any) -> str:
+    """ISO -> 'GG-MM-AAAA HH:MM'; mancante -> '—' (mai inventato)."""
+    if not valore:
+        return "—"
+    try:
+        return datetime.fromisoformat(str(valore)).strftime("%d-%m-%Y %H:%M")
+    except (ValueError, TypeError):
+        return "—"
 
 
 def pausa_lettura(n_car: int) -> int:
@@ -434,6 +464,13 @@ class Controllore:
         self._thread: Optional[threading.Thread] = None
         self._thread_invio: Optional[threading.Thread] = None
 
+        # --- sintesi dei desideri (opzione B): cache + coda in background ---
+        self._mx_sintesi = threading.Lock()
+        self._sintesi: Optional[dict] = None          # {id: {sintesi, data}}
+        self._sintesi_fila: list[tuple[str, str]] = []  # [(id, testo)]
+        self._thread_sintesi: Optional[threading.Thread] = None
+        self._tentativi: dict[str, int] = {}     # id -> prove fatte (max3)
+
     # ------------------------------------------------------------------
     # Stato della chat — chat_attiva e' l'unica fonte di verita'
     # ------------------------------------------------------------------
@@ -451,6 +488,114 @@ class Controllore:
         """
         thread = self._thread_invio
         return bool(thread and thread.is_alive())
+
+    # ------------------------------------------------------------------
+    # SINTESI DEI DESIDERI — una chiamata per traccia, poi cache.
+    # Tutta la logica sta qui (Controllore = coordinazione): il modulo
+    # non tocca il motore, non tocca i JSONL originali e non blocca mai
+    # il thread della UI.
+    # ------------------------------------------------------------------
+    def _percorso_sintesi(self) -> Path:
+        return Path(self.memoria.uploads) / SINTESI_FILE
+
+    def carica_sintesi(self) -> dict:
+        """Cache {id -> {sintesi, data}}. Letta una volta, poi in memoria."""
+        if self._sintesi is None:
+            try:
+                dati = json.loads(self._percorso_sintesi().read_text(encoding="utf-8"))
+                self._sintesi = dati if isinstance(dati, dict) else {}
+            except (OSError, ValueError):
+                self._sintesi = {}
+        return self._sintesi
+
+    def sintesi_di(self, traccia_id: str) -> str:
+        """La sintesi gia' calcolata, oppure '' (nessuna)."""
+        voce = self.carica_sintesi().get(str(traccia_id))
+        return str(voce.get("sintesi") or "") if isinstance(voce, dict) else ""
+
+    def _salva_sintesi(self) -> None:
+        try:
+            percorso = self._percorso_sintesi()
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            tmp = percorso.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(self.carica_sintesi(), ensure_ascii=False,
+                                      indent=2), encoding="utf-8")
+            tmp.replace(percorso)
+        except OSError:
+            LOGGER.exception("Cache sintesi non scritta")
+
+    def chiedi_sintesi(self, coppie: list[tuple[str, str]]) -> None:
+        """Accoda le sintesi mancanti e le calcola in background.
+
+        Mai bloccante: e' chiamata dal tick della finestra. Un id gia'
+        nella cache o gia' in fila non viene riaccodato (anche se il
+        tentativo e' fallito: una sola prova per traccia, per non
+        martellare il modello).
+        """
+        if not coppie:
+            return
+        cache = self.carica_sintesi()
+        with self._mx_sintesi:
+            in_fila = {i for i, _ in self._sintesi_fila}
+            for tid, testo in coppie:
+                if (not tid or not testo or tid in cache or tid in in_fila
+                        or self._tentativi.get(tid, 0) >= SINTESI_TENTATIVI):
+                    continue
+                in_fila.add(tid)
+                self._sintesi_fila.append((tid, testo))
+            if not self._sintesi_fila:
+                return
+            if self._thread_sintesi and self._thread_sintesi.is_alive():
+                return
+            self._thread_sintesi = threading.Thread(
+                target=self._lavora_sintesi, daemon=True, name="isola-sintesi")
+            self._thread_sintesi.start()
+
+    def _lavora_sintesi(self) -> None:
+        """Worker: una richiesta alla volta, priorita' la piu' bassa.
+
+        PRIORITA_INTERPRETE: se Emi scrive, la chat la annulla da sola.
+        """
+        while True:
+            with self._mx_sintesi:
+                if not self._sintesi_fila:
+                    self._thread_sintesi = None
+                    return
+                tid, testo = self._sintesi_fila.pop(0)
+            try:
+                payload = {
+                    "model": self.cognizione.llm.model,
+                    "temperature": SINTESI_TEMPERATURE,
+                    "max_tokens": SINTESI_MAX_TOKEN,
+                    "stream": False,
+                    "messages": [
+                        {"role": "system", "content": SINTESI_PROMPT},
+                        {"role": "user", "content": testo},
+                    ],
+                }
+                esito = self.cognizione.llm.esegui(
+                    payload, PRIORITA_INTERPRETE, stream=False)
+                contenuto = str(
+                    ((esito or {}).get("message") or {}).get("content") or ""
+                ).strip()
+                if not contenuto:
+                    # nessuna risposta: si riprova, ma al massimo
+                    # SINTESI_TENTATIVI volte per non martellare il modello
+                    with self._mx_sintesi:
+                        self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                    continue
+                with self._mx_sintesi:
+                    self.carica_sintesi()[tid] = {
+                        "sintesi": " ".join(contenuto.split()),
+                        "data": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    self._salva_sintesi()
+                LOGGER.info("Sintesi desiderio %s: %s", tid[:12],
+                            contenuto[:70])
+            except Exception:      # noqa: BLE001 — il ciclo non muore
+                with self._mx_sintesi:
+                    self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                LOGGER.exception("Sintesi desiderio %s fallita", tid[:12])
 
     def segnala_attivita_chat(self, motivo: str = "chat in corso") -> None:
         self.cognizione.segnala_attivita(motivo)
@@ -1576,62 +1721,82 @@ def _costruisci_finestra(controllore: Controllore):
                    pady=(2 if STRISCIA_PER == "categoria" else 10, 10))
 
         def _aggiorna_desideri(self) -> None:
-            """Desideri autentici ancora aperti, in forma breve.
+            """Desideri autentici ancora aperti: sintesi + date.
 
             FONTI (nessun'altra):
               - self.ctrl.desideri() -> solo tracce NON ARCHIVED con
                 category oppure category_free == DESIDERIO
-              - il testo e' l'ULTIMA nota di progresso della traccia:
-                e' traccia_nota, scritta dall'interprete ("una frase su
-                cosa ha capito") quando il pensiero ha avvicinato la
-                traccia. Lunghezza reale67-200 caratteri: fedele, gia'
-                nel record, qui NON si inventa e NON si tronca.
-            NON si usa isola_stato_interiore.txt: contiene anche pensieri
-            e stati interiori che non sono desideri.
-            Se una traccia non ha nota, non le si attribuisce un testo:
-            viene solo conteggiata in coda.
+              - TESTO: la SINTESI LLM (una per traccia, cacheata) — una
+                frase in PRIMA PERSONA su cio' che Isola DESIDERA. Il
+                prompt e' stato provato su6 tracce reali:6/6 in prima
+                persona,6/6 fedeli alla fonte (v1.19.0).
+                Ripiego finche' la sintesi non e' pronta: l'ULTIMA nota
+                di progresso (traccia_nota) — fedele, ma descrive il
+                LAVORO COGNITIVO, non il desiderio.
+              - DATE: nascita = timestamp; aggiornata = updated_at (in
+                sua assenza last_used_at); "detta" = voiced_at se
+                presente. Mancante -> "—", MAI inventata.
+            NON si usa isola_stato_interiore.txt (contiene anche pensieri
+            e stati che non sono desideri).
+            Le sintesi mancanti vengono richieste in BACKGROUND (una alla
+            volta, priorita' piu' bassa): qui non si blocca mai.
             Ordine: dalla piu' recente.
             """
             widget = self.pannelli["desideri"]
-            righe: list[str] = []
+            voci: list[tuple[str, str]] = []
+            in_attesa = 0
+            accodati: list[tuple[str, str]] = []
             visti: set[str] = set()
-            senza_sintesi = 0
 
-            def _aggiungi(riga: str) -> None:
-                pulito = " ".join(riga.split())
-                chiave = pulito.casefold()
-                if not pulito or chiave in visti:
-                    return
-                visti.add(chiave)
-                righe.append(pulito)
-
-            # dalla piu' recente: i record si appendono in ordine
             for r in reversed(self.ctrl.desideri()):
-                # ULTIMA nota di progresso: e' traccia_nota, scritta
-                # dall'interprete ("una frase su cosa ha capito") quando
-                # il pensiero ha avvicinato la traccia. Breve, fedele,
-                # gia' nel record: qui non si inventa e non si tronca.
-                nota = ""
-                for p in (r.get("progressi") or []):
-                    testo = " ".join(str(p.get("nota") or "").split())
-                    if testo:
-                        nota = testo
-                if not nota:
-                    # nessuna sintesi affidabile: NON si attribuisce un
-                    # testo alla traccia, si conta e basta
-                    senza_sintesi += 1
+                tid = str(r.get("id") or "")
+                fonte = " ".join(str(r.get("intuition_desire") or "").split())
+                sintesi = self.ctrl.sintesi_di(tid) if tid else ""
+                if not sintesi and tid and fonte:
+                    # da chiedere al modello (una volta sola, poi cache)
+                    accodati.append((tid, fonte))
+                if not sintesi:
+                    # RIPIEGO: ultima nota di progresso. Fedele e gia' nel
+                    # record, ma descrive il lavoro cognitivo, non il
+                    # desiderio: resta finche' la sintesi non arriva.
+                    nota = ""
+                    for p in (r.get("progressi") or []):
+                        t = " ".join(str(p.get("nota") or "").split())
+                        if t:
+                            nota = t
+                    sintesi = nota
+                if not sintesi:
+                    in_attesa += 1
                     continue
                 categoria = (str(r.get("category") or "").strip()
                              or str(r.get("category_free") or "").strip()
                              or "DESIDERIO")
-                _aggiungi(f"[{categoria}] {nota}")
+                riga = f"[{categoria}] {sintesi}"
+                chiave = riga.casefold()
+                if chiave in visti:
+                    continue
+                visti.add(chiave)
+                date = (
+                    f"nata {_data_leggibile(r.get('timestamp'))}"
+                    f" · aggiornata {_data_leggibile(r.get('updated_at') or r.get('last_used_at'))}"
+                )
+                if r.get("voiced_at"):
+                    date += f" · detta {_data_leggibile(r.get('voiced_at'))}"
+                voci.append((riga, date))
 
+            # richiede le sintesi mancanti: NON blocca (worker separato)
+            if accodati:
+                self.ctrl.chiedi_sintesi(accodati)
+
+            righe: list[str] = []
+            for testo, date in voci[:SINTESI_RIGHE]:
+                righe.append(testo)
+                righe.append(" " + date)
             if not righe:
                 righe.append("(nessun desiderio aperto)")
-            elif senza_sintesi:
-                righe.append(f"({senza_sintesi} senza sintesi: "
-                             "aspettano il prossimo pensiero)")
-            self._scrivi(widget, "\n".join(righe[:6]))
+            elif in_attesa:
+                righe.append(f"({in_attesa} in attesa di sintesi)")
+            self._scrivi(widget, "\n".join(righe))
 
         def _aggiorna_memoria(self) -> None:
             widget = self.pannelli["memoria"]
