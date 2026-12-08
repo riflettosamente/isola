@@ -1,7 +1,7 @@
-version: 1.28.0
+version: 1.29.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.28.0 — 08-12-2026
+Versione: 1.29.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -52,9 +52,10 @@ INDICE
   PARTE AD v1.27.0: IMPLEMENTAZIONE delle 4 soluzioni minime (pilota
            azioni, cavo chat, rilettura posizione, matrice coerente) —
            nessun thread, coda o meccanismo nuovo (sez. 93-95)
-  PARTE AE v1.28.0: PROVENIENZA dei pensieri — percorso dati verificato,
-           ambiguita' risolte, salvataggio completo, 3 stati ON/OFF/WARN
-           (sez. 96-97)
+  PARTE AE v1.28.0-1.29.0: PROVENIENZA dei pensieri — percorso dati
+           verificato, ambiguita' risolte, salvataggio completo, 3 stati
+           ON/OFF/WARN, caso limite "pensiero senza provenienza"
+           (sez. 96-98)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -4320,12 +4321,29 @@ PARTE AE — PROVENIENZA DEI PENSIERI: PERCORSO DATI E CORREZIONE
       - la WARN del DNA significa "dna corto/assente" (len<=60): la
         mostra ambra, mai accesa.
 
+98. CASO LIMITE — "nessun pensiero mostrato" vs "mostrato senza"
+    Segnalato da Emi: _prossimo_pensiero() puo' assegnare
+    provenienza=None (pensiero "Troncato" o "Vuoto", il 5o elemento del
+    tuple e' None) e _aggiorna_provenienza() lo interpretava come
+    "nessun pensiero mostrato" -> cadeva sul record precedente e
+    mostrava la provenienza di un pensiero che NON e' sullo schermo.
+    FIX (isola_ui0.19.0 ->0.19.1): sentinella _NESSUN_PENSIERO.
+      - sentinella (nessun pensiero mai mostrato)
+          -> fallback sull'ultimo record CONSENTITO (non c'e' un altro
+             pensiero a cui i dot potrebbero appartenere)
+      - None o dict non valido (pensiero corrente senza provenienza)
+          -> TUTTI i dot OFF, NESSUN fallback
+    Test (2 nuovi):
+      nessun pensiero mostrato -> fallback (dna ON dal record)
+      pensiero senza provenienza -> tutti OFF (dna e chat spenti)
+    Suite sessione:247/247.
+
 ==============================================================
-Fine documento v1.28.0.
-PROVENIENZA CORRETTA: i9 dot riflettono il record del pensiero
-mostrato, con ON/OFF/WARN reali. "sources" intatto per gli strumenti.
-Nessuna nuova fonte, nessun nuovo meccanismo cognitivo, nessun prompt
-modificato.
-Suite sessione245/245 + suite progetto569. File vietati intatti.
+Fine documento v1.29.0.
+PROVENIENZA CORRETTA + CASO LIMITE CHIUSO: i9 dot riflettono SEMPRE il
+record del pensiero sullo schermo; se quel record non ha la
+provenienza, tutti i dot sono OFF invece di ereditare quelli del
+pensiero precedente. "sources" intatto per gli strumenti.
+Suite sessione247/247 + suite progetto569. File vietati intatti.
 Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================

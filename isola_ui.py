@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.0
+version: 0.19.1
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -144,6 +144,12 @@ DESIDERIO_LARGHEZZA = 280    # wrap del testo nel pannello destro
 ICONA_NASCITA = "◈"
 ICONA_AGGIORNATA = "↻"
 ICONA_DETTA = "♪"
+
+# Sentinella: nessun pensiero e' stato MOSTRATO ancora. Serve a
+# distinguere "nessun pensiero" (fallback sull'ultimo record consentito)
+# da "pensiero mostrato SENZA provenienza" (tutti i dot OFF, NO fallback:
+# altrimenti si mostrerebbe la provenienza del pensiero precedente).
+_NESSUN_PENSIERO = object()
 SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima persona da Isola ed estrarre UNA SOLA frase che esprima cio' che Isola DESIDERA in quel momento.
 REGOLE
 - Prima persona, come Isola: "Vorrei...", "Voglio...", "Mi piacerebbe..."
@@ -1084,8 +1090,9 @@ def _costruisci_finestra(controllore: Controllore):
 
             # coda di animazione dei pensieri (vedi _aggiungi_pensiero)
             self._coda_mostra: list = []
-            # provenienza (on/warn/off) del pensiero che si sta mostrando
-            self._provenienza_mostrata: Optional[dict] = None
+            # provenienza (on/warn/off) del pensiero che si sta mostrando;
+            # la sentinella distingue "mai mostrato" da "mostrato senza"
+            self._provenienza_mostrata: Any = _NESSUN_PENSIERO
             self._animando = False
 
             # chat a fumetti (vedi _aggiungi_riga). Coda e flag SEPARATI
@@ -1720,13 +1727,20 @@ def _costruisci_finestra(controllore: Controllore):
             restano OFF: un dato non registrato NON e' una fonte usata.
             """
             provenienza = self._provenienza_mostrata
-            if not isinstance(provenienza, dict):
-                # nessun pensiero mostrato ancora: si legge l'ultimo
-                # salvato, che e' comunque un record singolo
+            if provenienza is _NESSUN_PENSIERO:
+                # NESSUN pensiero mostrato ancora: il fallback sull'ultimo
+                # record e' consentito (non c'e' nessun altro pensiero a
+                # cui i dot potrebbero appartenere)
                 records = self.ctrl.pensieri(limite=1)
                 if not records:
                     return
                 provenienza = records[0].get("provenienza") or {}
+            if not isinstance(provenienza, dict):
+                # pensiero CORRENTE mostrato SENZA provenienza (es. un
+                # pensiero "Troncato"/"Vuoto"): tutti i dot OFF e NESSUN
+                # fallback — altrimenti si mostrerebbe la provenienza del
+                # pensiero precedente, non di quello sullo schermo.
+                provenienza = {}
             for chiave, badge in self.badge_provenienza.items():
                 valore = str(provenienza.get(chiave) or "off").lower()
                 if valore not in ("on", "warn", "off"):
