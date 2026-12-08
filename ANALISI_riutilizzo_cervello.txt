@@ -1,7 +1,7 @@
-version: 1.23.0
+version: 1.24.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.23.0 — 08-12-2026
+Versione: 1.24.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -42,6 +42,8 @@ INDICE
   PARTE Z  v1.22.0-1.23.0: rifinimento visivo SEZ-09, due correzioni al
            motore (budget FLASH, trigger del primo pensiero corporeo) e
            FIX del lampeggio del pannello (sez. 79-82)
+  PARTE AA v1.24.0: AUDIT delle chiamate agli strumenti
+           isola_tool_audit.jsonl (sez. 83-84)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3974,11 +3976,52 @@ PARTE Z — RIFINIMENTO VISIVO SEZ-09 + DUE CORREZIONI AL MOTORE
     Suite sessione:190/190.
 
 ==============================================================
-Fine documento v1.23.0.
-RIFINIMENTO VISIVO SEZ-09 + DUE CORREZIONI AL MOTORE + FIX LAMPEGGIO:
-FLASH rispetta il tetto120 anche nel retry; il primo pensiero parte da
-AVVIO SISTEMA con contesto corporeo; il pannello DESIDERI non ridisegna
-piu' se i dati non cambiano.
-Suite sessione190/190 + suite progetto569. File vietati intatti.
+PARTE AA — AUDIT DELLE CHIAMATE AGLI STRUMENTI
+==============================================================
+
+83. REGISTRO: isola_tool_audit.jsonl (isola_conversazione0.2.0 ->0.3.0)
+    UN solo punto di intervento: esegui_strumento(). Nessuna modifica ai
+    tre moduli Tools, al motore cognitivo ne' al ciclo di function
+    calling; i valori di ritorno sono INVARIATI (verificato dai test).
+    Una riga JSON per esecuzione EFFETTIVA (non per la dichiarazione di
+    Isola): si registra quando lo strumento parte davvero.
+      ts         data e ora (ISO, secondi)
+      strumento  nome
+      argomenti  SANIFICATI: chiavi sensibili -> "<omesso>"
+                 (key, token, password, secret, authorization, base64,
+                 content, prompt, system); stringhe oltre120 caratteri
+                 troncate con "…"; liste/dizionari riassunti
+      esito      SUCCESS (eseguito) | ERROR (eseguito e fallito) |
+                 MISSING (strumento non registrato: NON e' mai partito)
+      ms         durata dell'esecuzione in millisecondi
+      dettaglio  tipo ed errore (solo per ERROR/MISSING)
+    MISSING e' DISTINTO da ERROR: il primo documenta una chiamata a uno
+    strumento inesistente/non disponibile, il secondo un'esecuzione
+    partita e fallita.
+    _registra_audit() e' avvolto in try/except: un errore di scrittura
+    non puo' interrompere il turno.
+
+84. TEST (11 nuovi) — suite sessione201/201
+    [OK] strumento inesistente: messaggio di errore invariato
+    [OK] SUCCESS: ritorno invariato -> 'risposta di prova'
+    [OK] ERROR: messaggio di errore invariato
+    [OK] esiti nel registro, nell'ordine: ['MISSING','SUCCESS','ERROR']
+    [OK] campi: ts, strumento, argomenti, esito, ms
+    [OK] durata dell'esecuzione in ms presente
+    [OK] argomento sensibile omesso -> '<omesso>'
+    [OK] argomento lungo troncato ->121 car
+    [OK] argomento normale conservato
+    [OK] dettaglio dell'errore: RuntimeError: boom
+    [OK] MISSING distinto da ERROR (con dettaglio)
+    Difetto di test trovato in corso: la lambda non accettava i kwargs
+    passati -> finiva in ERROR invece di SUCCESS; corretta.
+
+==============================================================
+Fine documento v1.24.0.
+AUDIT STRUMENTI ATTIVO: ogni esecuzione effettiva e' registrata in
+isola_tool_audit.jsonl con esito SUCCESS/ERROR/MISSING, argomenti
+sanificati e durata. Ritorni invariati, ciclo di function calling
+invariato, Tools e motore non toccati.
+Suite sessione201/201 + suite progetto569. File vietati intatti.
 Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================

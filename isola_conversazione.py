@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.2.0
+version: 0.3.0
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -39,6 +39,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -51,6 +53,43 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 MAX_GIRI_STRUMENTI = 4
 
 LOGGER = logging.getLogger("isola.conversazione")
+
+# --- AUDIT DEGLI STRUMENTI (isola_tool_audit.jsonl) ---
+# Chiavi mai registrate: contenuti, credenziali, immagini grezze.
+_AUDIT_SENSIBILI = ("key", "token", "password", "secret", "authorization",
+                    "base64", "content", "prompt", "system")
+_AUDIT_LUNGO = 120       # massimo caratteri per un argomento testuale
+_AUDIT_FILE = "isola_tool_audit.jsonl"
+
+
+def _argomenti_sicuri(argomenti: Any) -> dict:
+    """Argomenti della chiamata, senza dati sensibili e senza corpi lunghi.
+
+    Servono per DIPINGERE l'esecuzione (quale strumento, con che parametri),
+    non per conservare il contenuto: i valori lunghi vengono troncati e le
+    chiavi sensibili omesse.
+    """
+    if not isinstance(argomenti, dict):
+        return {}
+    fuori: dict[str, Any] = {}
+    for chiave, valore in argomenti.items():
+        nome = str(chiave)
+        if any(t in nome.casefold() for t in _AUDIT_SENSIBILI):
+            fuori[nome] = "<omesso>"
+            continue
+        if isinstance(valore, (int, float, bool)) or valore is None:
+            fuori[nome] = valore
+        elif isinstance(valore, str):
+            fuori[nome] = (valore if len(valore) <= _AUDIT_LUNGO
+                           else valore[:_AUDIT_LUNGO] + "…")
+        elif isinstance(valore, (list, tuple)):
+            fuori[nome] = f"[{len(valore)} elementi]"
+        elif isinstance(valore, dict):
+            chiavi = ", ".join(str(k) for k in list(valore)[:6])
+            fuori[nome] = "{" + chiavi + ("…}" if len(valore) > 6 else "}")
+        else:
+            fuori[nome] = type(valore).__name__
+    return fuori
 
 # ------------------------------------------------------------------
 # Prompts
@@ -254,9 +293,22 @@ class Conversazione:
         Il protocollo tool-calling vuole che il risultato sia testo:
         un errore diventa una stringa di errore, mai un'eccezione,
         cosi' il turno continua invece di morire.
+
+        AUDIT: qui si registra ogni esecuzione EFFETTIVA in
+        isola_tool_audit.jsonl (data, strumento, argomenti senza dati
+        sensibili, esito, durata). Si registrano anche gli strumenti
+        non registrati (esito MISSING), distinti dalle esecuzioni
+        fallite (ERROR): il registro documenta cio' che e' stato
+        davvero eseguito, non cio' che Isola ha dichiarato.
+        Il comportamento di ritorno NON cambia.
         """
+        inizio = time.perf_counter()
         voce = self.strumenti.get(nome)
         if voce is None:
+            # strumento inesistente o non disponibile: DISTINTO da un
+            #'esecuzione fallita (non e' mai partito)
+            self._registra_audit(nome, argomenti, "MISSING",
+                                 "strumento non registrato", inizio)
             return json.dumps({"errore": f"strumento sconosciuto: {nome}"})
         try:
             handler = voce["handler"]
@@ -268,10 +320,37 @@ class Conversazione:
                 risultato = asyncio.run(risultato)
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
+            self._registra_audit(nome, argomenti, "SUCCESS", "", inizio)
             return risultato
         except Exception as errore:  # noqa: BLE001 — mai far morire il turno
             LOGGER.exception("Strumento %s fallito", nome)
+            self._registra_audit(nome, argomenti, "ERROR",
+                                 f"{type(errore).__name__}: {errore}", inizio)
             return json.dumps({"errore": f"{type(errore).__name__}: {errore}"})
+
+    def _registra_audit(self, nome: str, argomenti: Any, esito: str,
+                        dettaglio: str, inizio: float) -> None:
+        """Riga in isola_tool_audit.jsonl. Mai bloccante.
+
+        esito: SUCCESS (eseguito) | ERROR (eseguito e fallito) |
+               MISSING (strumento non registrato: non e' mai partito)
+        ms: durata dell'esecuzione, in millisecondi.
+        """
+        try:
+            riga = {
+                "ts": datetime.now().isoformat(timespec="seconds"),
+                "strumento": str(nome or ""),
+                "argomenti": _argomenti_sicuri(argomenti),
+                "esito": str(esito),
+                "ms": int((time.perf_counter() - inizio) * 1000),
+                "dettaglio": str(dettaglio or "")[:200],
+            }
+            percorso = Path(self.uploads) / _AUDIT_FILE
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            with open(percorso, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(riga, ensure_ascii=False) + "\n")
+        except Exception:  # noqa: BLE001 — l'audit non interrompe il turno
+            LOGGER.debug("audit strumenti non scritto", exc_info=True)
 
     # ------------------------------------------------------------------
     # Storia da SQLite (fonte autorevole)
