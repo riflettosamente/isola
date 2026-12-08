@@ -1,7 +1,7 @@
-version: 1.15.0
+version: 1.16.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.15.0 — 08-12-2026
+Versione: 1.16.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -23,6 +23,9 @@ INDICE
   PARTE R  FASE 6: Statuto, rifiuti, rivalutazione (sez. 47-49)
   PARTE S  v1.15.0: proiezione separata, pensiero autonomo, fase DESIDERI,
            due nuovi strumenti di memoria, ritmo dei pannelli (sez. 51-58)
+  PARTE T  v1.16.0: FASE 4 - PUNTO 3, analisi preliminare obbligatoria
+           della migrazione completa del motore (sez. 59-63) - NESSUNA
+           migrazione eseguita, solo analisi e tabella
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3502,9 +3505,83 @@ PARTE S — v1.15.0: PROIEZIONE SEPARATA, PENSIERO AUTONOMO, FASE DESIDERI
     - file vietati intatti, __pycache__0, registro24 file.
 
 ==============================================================
-Fine documento v1.15.0.
-PROIEZIONE SEPARATA ATTIVA (nessun import storico). PENSIERO AUTONOMO
-(90 s / primo piano). FASE DESIDERI ATTIVA (impulsi in chat).
-Due nuovi strumenti: ricordi (isola.db) e ricordi_webui (sola lettura).
-File vietati intatti. Suite progetto569 + suite sessione128/128.
+PARTE T — FASE 4, PUNTO 3: ANALISI PRELIMINARE (NESSUNA MIGRAZIONE)
+==============================================================
+Decisione di Emi: l'unica applicazione attiva e' isola_customtkinter.pyw;
+isola_pensiero.pyw non devono piu' essere caricati, importati o ereditati.
+Questo paragrafo e' SOLO analisi: nessun codice e' stato modificato.
+
+59. INVENTARIO DEL CERVELLO
+    isola_pensiero.pyw                       4.958 righe
+      IsolaCognitiveEngine  righe 651-2599   1.949 righe,53 metodi
+      IsolaThoughtWindow    righe 2600+      finestra gia' sostituita
+    isola_cognizione.py                      436 righe,17 def (8 override)
+    Punto di partenza: la nuova app entra nel cervello da8 punti
+    (generate_thought_via_lm_studio, get_category_stream_stats,
+     write_interior_state, __init__, piu'5 override).
+
+60. CHIUSURA TRANSITIVA (chi chiama chi, via self.)
+    partendo dagli entry point e seguendo self.X:
+      chiusura grezza            :48 metodi /1.760 righe
+      meno i corpi MORTI degli override (is_locked_by_webui, load_dna,
+      _stream_chat_completion, interpret_thought_semantically) e
+      _configure_logging (decisione3: NON copiato):
+      ==> DA MIGRARE             :41 metodi / ~1.491 righe
+    NON necessari (4,105 righe):
+      active_window_title, foreground_process_name   (A4: un solo call
+          site, dentro user_is_in_chat, che e' sovrascritto)
+      archive_action                                 (nessun call site)
+      check_discussion_update                        (loop OWUI, dec.3)
+
+61. TABELLA — funzionalita | destinazione attuale | stato | intervento
+    generazione pensieri      isola_pensiero.generate_thought... (392)  NON MIGRATA   portare
+    classificazione/interpretazione interpret_thought_semantically (sovr.) + MOTORE.EMOTION_RULES/INTUITION_RULES  PARZIALE  portare rules + helper
+    emozioni/tonalita/categorie/temi  _classify_emotion(32), _detect_intuition_type(39), get_theme_context(60), MOTORE.EMOTION_ICON/WEIGHT, INTUITION_ICON/COLOR  NON MIGRATA  portare + copiare le costanti
+    intuizioni, tracce, focus _save_or_consolidate_intuition(84), _save_thought(66), update_focus(40), get_internal_memory_context(77), _mark_intuition_used(23)  NON MIGRATA  portare
+    gestione JSONL            _read_jsonl(26), _atomic_write_jsonl(27), _record_timestamp(8), _intuition_id(6)  NON MIGRATA  portare (87 righe)
+    anti-duplicazione         _normalized_similarity(4), _calculate_thought_score(18), _calculate_intuition_score(12)  NON MIGRATA  portare
+    DNA e prompt              load_dna (sovrascritto, usa carica_prompt_da di isola_conversazione)  PARZIALE  portare il fallback
+    conversazioni/discussioni get_recent_discussion, _discussion_files, _clean_discussion_line  NON MIGRATA  portare
+    contesti (tema/azioni/web/memoryvision) get_theme_context, get_recent_actions_context, get_websearch_memory, get_memoryvision_context  NON MIGRATA  portare
+    stato interiore           write_interior_state(44)                 NON MIGRATA  portare
+    rete                      perform_web_search, _log_web_search (duckduckgo, NON OWUI)  NON MIGRATA  portare (facoltativo)
+    streaming verso LM         _stream_chat_completion -> isola_llm.pensiero  GIA SOSTITUITO  nessuno: la sottoclasse chiama isola_llm
+    gate OWUI (lock/inbox/titolo finestra)  override A1-A3 in isola_cognizione  MIGRATO  rimuovere i corpi vecchi, tenere i nuovi
+    logging                   _configure_logging                        NON NECESSARIA (dec.3)  non portare
+    polling discussione       check_discussion_update                   NON NECESSARIA (dec.3)  non portare
+
+62. DIPENDENZE OWUI
+    nel cervello: solo i gate (gia' sostituiti) e i percorsi isola_inbox.txt /
+    isola_attiva.lock, che dopo la migrazione non vanno piu' toccati.
+    nei moduli nuovi:3 tool OWUI importati dallo shell —
+      owui_tool_memoria_cognitiva (11 funzioni), owui_tool_memoria_visiva (3),
+      owui_tool_visione_web (7) =30 funzioni.
+      Sono classi portabili (__init__ fa solo self.valves = self.Valves()):
+      la migrazione e' copiarle come moduli nostri e riallineare i Valves
+      (VISUAL_DIR, LMSTUDIO_API_URL, VISION_MODEL), non riscriverle.
+    owui_filter_systemprompt_txt: NON importato dalla nuova app.
+    isola_webui.py: NON e' una dipendenza — lettore in sola lettura dello
+      storico, caso distinto (come indicato da Emi).
+
+63. VINCOLI PER LA MIGRAZIONE (da rispettare)
+    - NON duplicare la gestione LLM: ogni richiesta resta in isola_llm.py.
+    - NON duplicare memoria, connessioni SQLite, coordinazione.
+    - NON eliminare funzionalita solo perche' vengono dal vecchio motore.
+    - Mantenere: generazione, classificazione, emozioni/tonalita/categorie/
+      temi, intuizioni/tracce/focus, JSONL, anti-duplicazione, DNA,
+      e tutto il resto effettivamente usato.
+    - Collaudo obbligatorio prima della dismissione: avvio, chat, pensieri,
+      classificazione, intuizioni/desideri, memoria/strumenti, ponte/azioni/
+      pianificatore, nessuna regressione + ricerca statica che nessun modulo
+      carichi isola_pensiero.pyw.
+    - Solo dopo: dichiarare dismessi isola_pensiero.pyw e isola_owui_function.py,
+      archiviare senza cancellare, webui.db intatto.
+
+==============================================================
+Fine documento v1.16.0.
+FASE4 PUNTO3 COMPLETATO E DOCUMENTATO: analisi preliminare senza migrazione.
+DA MIGRARE:41 metodi / ~1.491 righe del cervello +30 funzioni in3 tool OWUI.
+Restano validi: proiezione separata, pensiero autonomo, fase DESIDERI,
+due nuovi strumenti di memoria. File vietati intatti.
+Suite progetto569 + suite sessione128/128.
 ==============================================================
