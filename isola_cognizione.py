@@ -1,15 +1,19 @@
 """
 isola_cognizione.py — Motore cognitivo di Isola CustomTkinter
-version: 0.2.1
+version: 0.3.0
 
-RIUTILIZZO del motore originale, NON una copia (vincolo 4):
+CERVELLO AUTONOMO (FASE 4-D1):
 
-    isola_pensiero.pyw viene caricato con SourceFileLoader (l'estensione
-    .pyw non e' riconosciuta da spec_from_file_location) e il cervello
-    viene ESTESO per sottoclasse. Le ~1900 righe di IsolaCognitiveEngine
-    non vengono duplicate: solo i metodi necessari vengono sovrascritti.
+    IsolaCognitiveEngine vive in isola_cognitive_engine.py, estratto
+    meccanicamente da isola_pensiero.pyw (righe 651-2599, meno12 metodi
+    morti: i7 sovrascritti qui sotto e i5 canali OWUI/inutilizzati).
+    Questo modulo NON carica, NON importa e NON eredita piu' dal file
+    vecchio. Resta una sottoclasse: i metodi necessari sono sovrascritti,
+    le ~1400 righe non vengono riscritte.
 
-    Nessuna modifica a isola_pensiero.pyw ne' a isola_owui_function.py.
+    Nessuna modifica a isola_pensiero.pyw ne' a isola_owui_function.py:
+    il primo resta intatto come riferimento e come archetipo per i test
+    di parita', il secondo e' dismesso.
 
 SOVRASCRIZIONI (roadmap sez. 3 e 31.2 + decisione O1-A):
 
@@ -51,8 +55,7 @@ Vedere ANALISI_riutilizzo_cervello.txt v1.8.0, sez. 14 e 31.2.
 
 from __future__ import annotations
 
-import importlib.machinery
-import importlib.util
+# (FASE 4-D1: gli import per il SourceFileLoader non servono piu')
 import logging
 import sys
 import threading
@@ -72,7 +75,9 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 LOGGER = logging.getLogger("isola.cognizione")
 
 QUI = Path(__file__).resolve().parent
-NOME_MOTORE = "isola_pensiero.pyw"
+# Dove vive il cervello ORA. Il file vecchio (isola_pensiero.pyw) non
+# viene piu' caricato: resta solo come riferimento per i test di parita'.
+NOME_MOTORE = "isola_cognitive_engine.py"
 
 # Fase di fallback di load_dna(), identica al motore originale.
 DNA_FILE_SINGOLO = "systemprompt_Isola.txt"
@@ -90,44 +95,15 @@ SOGLIA_PENSIERO_S = 90.0
 
 
 # ------------------------------------------------------------------
-# Caricamento del motore .pyw
+# FASE 4-D1 — IL CERVELLO E' NOSTRO
+# isola_pensiero.pyw NON viene piu' caricato, importato ne' ereditato.
+# IsolaCognitiveEngine vive in isola_cognitive_engine.py: estratto
+# meccanicamente dal file vecchio (righe 651-2599, meno12 metodi morti:
+# i7 sovrascritti qui sotto e i5 canali/inutilizzati).
+# Il file vecchio resta intatto, come riferimento e come archetipo per
+# i test di parita' (vedi tools/test_pannelli.py, sezione 7l).
 # ------------------------------------------------------------------
-def carica_motore(percorso: Optional[Path] = None) -> Any:
-    """Carica isola_pensiero.pyw e ritorna il modulo.
-
-    .pyw NON e' in importlib.machinery.SOURCE_SUFFIXES (che e' ['.py']):
-    spec_from_file_location ritorna None. Serve quindi un loader
-    esplicito. Il file NON viene modificato ne' rinominato.
-    """
-    percorso = Path(percorso) if percorso else QUI / NOME_MOTORE
-
-    # una sola volta per processo: riusa se gia' caricato
-    gia = sys.modules.get("isola_pensiero")
-    if gia is not None:
-        return gia
-
-    if not percorso.exists():
-        raise FileNotFoundError(
-            f"Motore Cognitivo non trovato: {percorso}. "
-            "Deve stare accanto a isola_cognizione.py."
-        )
-
-    loader = importlib.machinery.SourceFileLoader("isola_pensiero", str(percorso))
-    spec = importlib.util.spec_from_loader("isola_pensiero", loader)
-    if spec is None:
-        raise ImportError(f"Impossibile creare lo spec per {percorso}")
-
-    modulo = importlib.util.module_from_spec(spec)
-    # va registrato PRIMA di exec_module (dataclass e riferimenti ricorsivi)
-    sys.modules["isola_pensiero"] = modulo
-    loader.exec_module(modulo)
-    LOGGER.info("Motore Cognitivo caricato da %s", percorso)
-    return modulo
-
-
-MOTORE = carica_motore()
-# Il cervello, non la finestra: IsolaCognitiveEngine non usa Tk.
-IsolaCognitiveEngine = MOTORE.IsolaCognitiveEngine
+from isola_cognitive_engine import IsolaCognitiveEngine
 
 
 class Cognizione(IsolaCognitiveEngine):
@@ -497,7 +473,7 @@ def main(argv: list[str]) -> int:
     print("=" * 60)
     print("ISOLA COGNIZIONE — stato (nessun testo mostrato)")
     print("=" * 60)
-    print(f"motore originale   : {NOME_MOTORE}  (caricato, non modificato)")
+    print(f"cervello           : {NOME_MOTORE}  (nostro, FASE 4-D1)")
     print(f"base_dir           : {st['base_dir']}")
     print(f"uploads_dir        : {st['uploads_dir']}")
     print(f"DNA cartella       : {st['prompts']['cartella']}")
