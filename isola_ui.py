@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.12.1
+version: 0.13.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1576,43 +1576,61 @@ def _costruisci_finestra(controllore: Controllore):
                    pady=(2 if STRISCIA_PER == "categoria" else 10, 10))
 
         def _aggiorna_desideri(self) -> None:
-            """Desideri aperti, in UNA sola forma: [CATEGORIA] testo.
+            """Desideri autentici ancora aperti, in forma breve.
 
-            Le due sorgenti avevano prefissi diversi — (1) la categoria,
-            (2) lo stato — e nel pannello "Desideri" una riga che
-            cominciava con [IMMAGINAZIONE] sembrava fuori posto. Non lo
-            e': e' un desiderio, solo che il motore lo categorizza
-            cosi'. Ora entrambe dicono la stessa cosa, e i doppioni
-            (stessa traccia nelle due sorgenti) spariscono.
+            FONTI (nessun'altra):
+              - self.ctrl.desideri() -> solo tracce NON ARCHIVED con
+                category oppure category_free == DESIDERIO
+              - il testo e' l'ULTIMA nota di progresso della traccia:
+                e' traccia_nota, scritta dall'interprete ("una frase su
+                cosa ha capito") quando il pensiero ha avvicinato la
+                traccia. Lunghezza reale67-200 caratteri: fedele, gia'
+                nel record, qui NON si inventa e NON si tronca.
+            NON si usa isola_stato_interiore.txt: contiene anche pensieri
+            e stati interiori che non sono desideri.
+            Se una traccia non ha nota, non le si attribuisce un testo:
+            viene solo conteggiata in coda.
+            Ordine: dalla piu' recente.
             """
             widget = self.pannelli["desideri"]
             righe: list[str] = []
             visti: set[str] = set()
+            senza_sintesi = 0
 
-            def _aggiungi(testo: str) -> None:
-                pulito = " ".join(testo.split())
-                # chiave sul TESTO (non sul prefisso): le due sorgenti
-                # troncano in punti diversi
-                chiave = pulito.split("] ", 1)[-1][:60].casefold()
-                if not pulito or not chiave or chiave in visti:
+            def _aggiungi(riga: str) -> None:
+                pulito = " ".join(riga.split())
+                chiave = pulito.casefold()
+                if not pulito or chiave in visti:
                     return
                 visti.add(chiave)
                 righe.append(pulito)
 
-            # (1) lo stato interiore che il motore scrive lui
-            for riga in self.ctrl.stato_interiore():
-                _aggiungi(riga[:110])
-            # (2) le tracce DESIDERIO ancora aperte
-            for r in self.ctrl.desideri():
-                testo = " ".join(str(r.get("intuition_desire") or "").split())
-                if not testo:
+            # dalla piu' recente: i record si appendono in ordine
+            for r in reversed(self.ctrl.desideri()):
+                # ULTIMA nota di progresso: e' traccia_nota, scritta
+                # dall'interprete ("una frase su cosa ha capito") quando
+                # il pensiero ha avvicinato la traccia. Breve, fedele,
+                # gia' nel record: qui non si inventa e non si tronca.
+                nota = ""
+                for p in (r.get("progressi") or []):
+                    testo = " ".join(str(p.get("nota") or "").split())
+                    if testo:
+                        nota = testo
+                if not nota:
+                    # nessuna sintesi affidabile: NON si attribuisce un
+                    # testo alla traccia, si conta e basta
+                    senza_sintesi += 1
                     continue
                 categoria = (str(r.get("category") or "").strip()
                              or str(r.get("category_free") or "").strip()
                              or "DESIDERIO")
-                _aggiungi(f"[{categoria}] {testo[:95]}")
+                _aggiungi(f"[{categoria}] {nota}")
+
             if not righe:
                 righe.append("(nessun desiderio aperto)")
+            elif senza_sintesi:
+                righe.append(f"({senza_sintesi} senza sintesi: "
+                             "aspettano il prossimo pensiero)")
             self._scrivi(widget, "\n".join(righe[:6]))
 
         def _aggiorna_memoria(self) -> None:

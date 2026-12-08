@@ -1,7 +1,7 @@
-version: 1.17.0
+version: 1.18.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.17.0 — 08-12-2026
+Versione: 1.18.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -29,6 +29,8 @@ INDICE
   PARTE U  v1.17.0: FASE 4 COMPLETATA - migrazione (A costanti, C strumenti,
            D1 cervello, D2 collaudo), dipendenze eliminate, collaudo e
            DICHIARAZIONE DI DISMISSIONE (sez. 64-68)
+  PARTE V  v1.18.0: revisione del pannello DESIDERI (ARENA) - fonte unica,
+           sintesi fedele dal motore, nessun troncamento (sez. 69-70)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3671,11 +3673,58 @@ PARTE U — FASE 4 COMPLETATA: MIGRAZIONE, COLLAAUDO, DISMISSIONE
     cancellato, nessun percorso rotto.
 
 ==============================================================
-Fine documento v1.17.0.
-FASE 4 COMPLETATA. Isola CustomTkinter ha un motore cognitivo AUTONOMO:
-nessun modulo carica, importa o eredita da isola_pensiero.pyw.
-DISMESSI: isola_owui_function.py, isola_pensiero.pyw (come dipendenza),
-owui_filter_systemprompt_txt.py, owui_tool_*.py (sostituiti).
-Collaudo: suite sessione157/157, suite progetto569, ricerca statica pulita.
-File vietati intatti. webui.db intatto.
+PARTE V — REVISIONE PANNELLO DESIDERI (ARENA)
+==============================================================
+Intervento SOLO sull'interfaccia: isola_ui.py (0.12.1 -> 0.13.0).
+Nessuna modifica al motore cognitivo, a impulsi_isola.py o ad altri moduli.
+
+69. ANALISI DEI CAMPI PRIMA DI TOCCARE (richiesta da Emi)
+    Fonte precedente (SBAGLIATA): si univano DUE sorgenti —
+      (1) isola_stato_interiore.txt  -> [CATEGORIA] + pensieri/stati
+      (2) tracce desideri            -> [STATO] + intuition_desire
+    Il problema non era solo il prefisso: (1) contiene anche pensieri e
+    stati interiori che NON sono desideri, e intuition_desire e' il
+    PENSIERO INTERO (min1054, media1654, max3739 caratteri) — da cui il
+    pannello mostrava110 caratteri, cioe' circa il7% e quasi sempre la
+    frase preparatoria.
+    Campi esaminati sulle16 tracce aperte:
+      intuition_desire 16/16,1054-3739 car  -> troppo lungo, non e' una sintesi
+      voiced_text       presente in1 sola   -> non utilizzabile come fonte
+      chiarimenti       6 voci,10-104 car   -> sono MESSAGGI DI EMI, non un desiderio
+      progressi         46 note,67-200 car  -> LA FONTE
+    Provenienza della nota: traccia_nota, richiesta all'interprete nel
+    prompt di isola_cognizione ("una frase su cosa ha capito") e scritta
+    dal motore con _mark_trace_progress quando traccia_esito e'
+    "avvicinato" o "chiuso". Quindi: BREVE, FEDELE, gia' nel record —
+    qui non si inventa nulla e non si tronca nulla.
+
+70. MODIFICA E RISULTATI
+    _aggiorna_desideri() ora:
+      - usa UNA sola fonte: self.ctrl.desideri() (tracce NON ARCHIVED con
+        category oppure category_free == DESIDERIO)
+      - testo = ULTIMA nota di progresso della traccia, per intero
+      - prefisso [CATEGORIA] (come da opzione A precedentemente approvata)
+      - isola_stato_interiore.txt NON viene piu' letto
+      - nessun taglio arbitrario: le note reali misurano78-118 caratteri
+      - una traccia senza nota NON riceve un testo attribuito: viene
+        solo conteggiata in coda ("N senza sintesi: aspettano il
+        prossimo pensiero") — nessuna intenzione inventata
+      - ordine dalla piu' recente; massimo6 righe (come prima)
+    Test (tools/test_pannelli.py, sezione pannello desideri):
+      [OK] pannello popolato:6 righe
+      [OK] prefissi uniformi: [DESIDERIO] / [IMMAGINAZIONE]
+      [OK] nessun prefisso STATO ([RESTING] non compare piu')
+      [OK] ogni riga e' una nota di progresso del motore (fedele)
+      [OK] nessun troncamento arbitrario (note reali78-118 car)
+      [OK] isola_stato_interiore.txt NON e' piu' la fonte
+    Suite sessione:159/159. Nessun dato originale modificato: la sintesi
+    riguarda SOLO la visualizzazione.
+
+==============================================================
+Fine documento v1.18.0.
+PANNELLO DESIDERI REVISIONATO: fonte unica desideri(), sintesi = nota di
+progresso del motore, nessun troncamento, nessuna intenzione inventata.
+Restano validi: FASE 4 COMPLETATA (motore autonomo), proiezione separata,
+pensiero autonomo, fase DESIDERI, due nuovi strumenti di memoria.
+Suite sessione159/159 + suite progetto569. File vietati intatti.
 ==============================================================
