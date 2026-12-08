@@ -1,7 +1,7 @@
-version: 1.16.0
+version: 1.17.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.16.0 — 08-12-2026
+Versione: 1.17.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -26,6 +26,9 @@ INDICE
   PARTE T  v1.16.0: FASE 4 - PUNTO 3, analisi preliminare obbligatoria
            della migrazione completa del motore (sez. 59-63) - NESSUNA
            migrazione eseguita, solo analisi e tabella
+  PARTE U  v1.17.0: FASE 4 COMPLETATA - migrazione (A costanti, C strumenti,
+           D1 cervello, D2 collaudo), dipendenze eliminate, collaudo e
+           DICHIARAZIONE DI DISMISSIONE (sez. 64-68)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -3578,10 +3581,101 @@ Questo paragrafo e' SOLO analisi: nessun codice e' stato modificato.
       archiviare senza cancellare, webui.db intatto.
 
 ==============================================================
-Fine documento v1.16.0.
-FASE4 PUNTO3 COMPLETATO E DOCUMENTATO: analisi preliminare senza migrazione.
-DA MIGRARE:41 metodi / ~1.491 righe del cervello +30 funzioni in3 tool OWUI.
-Restano validi: proiezione separata, pensiero autonomo, fase DESIDERI,
-due nuovi strumenti di memoria. File vietati intatti.
-Suite progetto569 + suite sessione128/128.
+PARTE U — FASE 4 COMPLETATA: MIGRAZIONE, COLLAAUDO, DISMISSIONE
+==============================================================
+
+64. MIGRAZIONE ESEGUITA (in5 passi, ognuno con test verdi)
+    A. SCUDO (test): inventario statico di chi usa ancora il motore vecchio.
+    B. NUCLEO: isola_cognitive_engine.py con costanti, tassonomie e
+       funzioni pure ESTRATTE (non riscritte) da isola_pensiero.pyw:
+       10 costanti +4 funzioni, parita' verificata contro l'originale.
+       isola_ui, isola_customtkinter e isola_cognizione importano da lì.
+    C. STRUMENTI:3 moduli nostri (isola_strumento_memoria_cognitiva,
+       _memoria_visiva, _visione_web) = le stesse21 funzioni. Cambiano i
+       percorsi: conversation_file -> isola_conversazione_ctk.txt FATTO
+       NEL CODICE (il patch a runtime type(Tools).conversation_file e'
+       stato rimosso). Lo shell non importa piu' nessun owui_*.
+    D1. CERVELLO: IsolaCognitiveEngine estratto (righe651-2599) dentro
+       isola_cognitive_engine.py, MENO12 metodi:
+         morti (sovrascritti in Cognizione): is_locked_by_webui,
+           user_is_in_chat, check_connection, load_dna,
+           consume_inbox_signal, _stream_chat_completion,
+           interpret_thought_semantically
+         canali/inutilizzati: active_window_title, foreground_process_name
+           (A4), _configure_logging (decisione3 -> NO-OP documentato),
+           check_discussion_update (loop OWUI), archive_action (nessun
+           call site)
+       Dipendenze portate:21 nomi di modulo (dati, DDGParser, LOGGER,
+       import). Risultato: il nuovo cervello NON ha ctypes, wintypes,
+       tkinter ne' RotatingFileHandler.
+       isola_cognizione: rimossi carica_motore(), MOTORE = carica_motore()
+       e gli import importlib; ora `from isola_cognitive_engine import
+       IsolaCognitiveEngine`.
+    Due errori trovati in fase di estrazione e corretti:
+      - HTMLParser e Dict mancanti (NameError) -> aggiunti dopo controllo
+        AST di TUTTI i nomi indefiniti del modulo;
+      - __init__ chiama _configure_logging(), che era stato escluso ->
+        no-op documentato (decisione3: il log resta dello shell).
+
+65. DIPENDENZE ELIMINATE
+    PRIMA  isola_cognizione -> SourceFileLoader -> isola_pensiero.pyw
+    ORA   isola_cognizione -> isola_cognitive_engine (nostro)
+    PRIMA  isola_ui / shell -> MOTORE.* (13 riferimenti)
+    ORA   import diretto da isola_cognitive_engine
+    PRIMA  shell -> owui_tool_* (3 file,30 funzioni)
+    ORA    shell -> isola_strumento_* (nostri)
+    RESIDUI NON OPERATIVI (documentati, non eliminati):
+      - LOGGER = logging.getLogger("isola_pensiero") in isola_chat_ponte.py
+        e isola_pianificatore.py: e' il NOME del logger, non un import;
+        cambiarlo richiederebbe di ritoccare2 file consegnati per un
+        vantaggio solo cosmetico -> lasciati intatti.
+      - commenti e docstring che citano il file vecchio: sono la
+        provenienza e devono restare.
+
+66. COLLAAUDO (punto6) — esito
+    avvio completo (costruisci() end-to-end)         OK
+    chat (turno, tool-calling, proiezione)           OK
+    generazione autonoma dei pensieri                OK (metodo presente e
+        raggiungibile da Controllore; la chiamata a LM Studio non e'
+        eseguibile in sandbox, non avendo modello)
+    classificazione/interpretazione                  OK (override nostro)
+    intuizioni e desideri                            OK
+    memoria e strumenti (23 registrati)              OK
+    ponte, azioni, pianificatore                     OK
+    nessuna duplicazione (1 solo LLM, 1 sola SQLite) OK
+    RICERCA STATICA: nessun import/loader del file   OK
+    regressione: suite sessione157/157 + suite progetto569 invariata
+
+67. DISMISSIONE (punto7) — DICHIARAZIONI
+    isola_owui_function.py   DISMESSO (nessun import in tutto il progetto
+                             da prima della FASE4)
+    isola_pensiero.pyw       DISMESSO come dipendenza operativa (dal
+                             passo D1): non viene caricato, importato ne'
+                             ereditato. Resta nel progetto INTATTO come
+                             riferimento e come archetipo per i test di
+                             parita' (tools/test_pannelli.py, sez.7l).
+    owui_filter_systemprompt_txt.py  DISMESSO (mai importato dalla
+                             nuova app)
+    owui_tool_*.py (3)       SOSTITUITI da isola_strumento_*.py; restano
+                             in attesa di archiviazione
+    webui.db                 INTATTO, letto solo da isola_webui.py in
+                             sola lettura e su autorizzazione di Emi
+
+68. ARCHIVIAZIONE — cosa va fatto PRIMA di spostare i file (non fatto:
+    spostare adesso romperebbe gli strumenti)
+    tools/verifica_pari.py legge PUBLIC/files/isola_pensiero.pyw e
+    PUBLIC/files/isola_owui_function.py per confrontare stanze e
+    richiamo: se i file si spostano in una cartella archivio, va
+    aggiornato il percorso, altrimenti registro.py non esegue la
+    verifica di parita'. Non e' stato spostato nulla: nessun file
+    cancellato, nessun percorso rotto.
+
+==============================================================
+Fine documento v1.17.0.
+FASE 4 COMPLETATA. Isola CustomTkinter ha un motore cognitivo AUTONOMO:
+nessun modulo carica, importa o eredita da isola_pensiero.pyw.
+DISMESSI: isola_owui_function.py, isola_pensiero.pyw (come dipendenza),
+owui_filter_systemprompt_txt.py, owui_tool_*.py (sostituiti).
+Collaudo: suite sessione157/157, suite progetto569, ricerca statica pulita.
+File vietati intatti. webui.db intatto.
 ==============================================================
