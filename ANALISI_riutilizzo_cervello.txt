@@ -1,7 +1,7 @@
-version: 1.29.0
+version: 1.30.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.29.0 — 08-12-2026
+Versione: 1.30.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -56,6 +56,8 @@ INDICE
            verificato, ambiguita' risolte, salvataggio completo, 3 stati
            ON/OFF/WARN, caso limite "pensiero senza provenienza"
            (sez. 96-98)
+  PARTE AF v1.30.0: DIAGNOSI LUNGHEZZA DEI PENSIERI + posizione in chat —
+           solo analisi e proposta, NESSUNA modifica (sez. 99-101)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -4338,12 +4340,67 @@ PARTE AE — PROVENIENZA DEI PENSIERI: PERCORSO DATI E CORREZIONE
       pensiero senza provenienza -> tutti OFF (dna e chat spenti)
     Suite sessione:247/247.
 
+99. DIAGNOSI LUNGHEZZA DEI PENSIERI (nessuna modifica)
+    Misure sui500 pensieri reali (~3,6 car/token):
+      caratteri  media1477  mediana1444  p902064  max4123
+      token      media 410  p90 573       max1145
+      oltre il budget normale (1024): 3/500  (0,6%)
+      oltre il budget profondo(1536): 0/500
+    CONCLUSIONE 1 — IL BUDGET NON E' IL VINCOLO: la media e'410 token
+      contro1024. Il modello si ferma quando "ha finito", non quando
+      esaurisce i token. Abbassare i token da solo NON renderebbe i
+      pensieri piu' concisi: li TRONCEREbbe a meta' frase.
+    CONCLUSIONE 2 — IL RETRY INFLUISCE SOLO SU3 PENSIERI SU500: se la
+      risposta viene troncata (finish_reason=length) il ciclo riprova con
+      un budget MAGGIORE (1024 ->1536): quei casi diventano piu' lunghi,
+      non piu' corti. E' voluto ("completa sempre la frase") ma amplifica
+      la coda lunga.
+    CONCLUSIONE 3 — SONO LE ISTRUZIONI A PRODURRE LUNGHEZZA:
+      _DIRECTIVE_SYNTHESIS  "Unisci le tracce del passato (chat passate,
+                            ricordi visivi, tuoi pensieri recenti e dubbi
+                            irrisolti)..." -> invita a COMBINARE piu' fonti
+      EXPLORATION_BY_SPINTA "segui un dubbio fino a dove ti porta",
+                            "Proiettati verso cio che manca", "Immagina un
+                            possibile: cosa potrebbe essere, se..."
+                            -> invita a CONTINUARE
+      EXPLORATION_BY_TONALITA "Approfondisci il filo che il pensiero
+                            precedente ha lasciato aperto" -> APPROFONDISCI
+      user_content normale  "Pensa: cosa senti adesso, cosa ti manca,
+                            cosa ti incuriosisce." -> domanda aperta, senza
+                            soglia di fermata
+      _DIRECTIVE_CONTRACT   "Produci soltanto il pensiero finale... e
+                            completa sempre la frase" -> NON impone un
+                            limite: dice cosa FARE, non quando FERMARSI
+    Le istruzioni di systemprompt (01-05) non contengono richieste di
+    lunghezza esplicite (verificato): il DNA non e' la causa.
+    MODALITA': il campo "modalita" e' valorizzato in145 record
+      ("profondo") e assente in355. NESSUN record con "flash" ->
+      AMBIGUITA' dichiarata: o il flash non e' mai partito, o non veniva
+      salvato all'epoca. Non verificabile a posteriori senza i log.
+    MOSTRATA vs GENERATA: la lunghezza mostrata = quella generata (il
+      pannello non tronca; _split_into_blocks(300) e LUNGHEZZA_FRASE(160)
+      riguardano solo il ritmo di visualizzazione).
+
+100. PROPOSTA (da valutare, NON implementata)
+    A) PROMPT — minimo e senza toccare le modalita': una sola riga in
+       _DIRECTIVE_CONTRACT (nostro file, non systemprompt_Isola.txt):
+         "Un solo nucleo per pensiero: quando l'intuizione e' detta,
+          fermati — non svilupparla, non elencare, non concludere."
+       Perche' lì: e' il CONTRATTO di output, sempre presente in tutte
+       le modalita' tranne flash (che ha il suo prompt "UNA FRASE SOLA").
+       Non tocca EXPLORATION_* (la direzione resta) ne' i budget.
+    B) TOKEN — NON consigliato da solo: abbassare1024 a800 troncherebbe
+       ~3 pensieri su500 a meta' frase, e il retry li allungherebbe
+       ancora (1536). Se si vuole comunque, va disaccoppiato dal retry.
+    C) INVariato: flash120 (giusto), profondo1536 (la profondita' resta),
+       systemprompt, logica delle modalita'.
+
 ==============================================================
-Fine documento v1.29.0.
-PROVENIENZA CORRETTA + CASO LIMITE CHIUSO: i9 dot riflettono SEMPRE il
-record del pensiero sullo schermo; se quel record non ha la
-provenienza, tutti i dot sono OFF invece di ereditare quelli del
-pensiero precedente. "sources" intatto per gli strumenti.
-Suite sessione247/247 + suite progetto569. File vietati intatti.
+Fine documento v1.30.0.
+DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
+budget (media410 token su1024; solo3/500 superano il limite). Proposta:
+una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
+Posizione aggiunta al prompt di CHAT (isola_conversazione0.4.0).
+Suite sessione251/251 + suite progetto569. File vietati intatti.
 Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================
