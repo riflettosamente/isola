@@ -1,7 +1,7 @@
-version: 1.27.0
+version: 1.28.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.27.0 — 08-12-2026
+Versione: 1.28.0 — 08-12-2026
 ==============================================================
 
 INDICE
@@ -52,6 +52,9 @@ INDICE
   PARTE AD v1.27.0: IMPLEMENTAZIONE delle 4 soluzioni minime (pilota
            azioni, cavo chat, rilettura posizione, matrice coerente) —
            nessun thread, coda o meccanismo nuovo (sez. 93-95)
+  PARTE AE v1.28.0: PROVENIENZA dei pensieri — percorso dati verificato,
+           ambiguita' risolte, salvataggio completo, 3 stati ON/OFF/WARN
+           (sez. 96-97)
 
 VINCOLI
   vietati  : isola_pensiero.pyw, isola_owui_function.py
@@ -4257,12 +4260,72 @@ VERSIONI: isola_ui 0.18.0 · isola_azioni 0.7.0 ·
           isola_strumento_* 0.1.0 · isola_webui 0.1.0
 
 ==============================================================
-Fine documento v1.27.0.
-CICLO AZIONI COMPLETO: i passi avanzano con le durate reali, la stanza
-segue l'azione, l'episodio si conclude da solo, e TUTTI gli eventi
-(ponte, pianificatore, pilota) finiscono nella cronologia di Isola
-attraverso la coda thread-safe esistente. La matrice di posizione resta
-coerente senza perdere dati.
-Suite sessione231/231 + suite progetto569. File vietati intatti.
+PARTE AE — PROVENIENZA DEI PENSIERI: PERCORSO DATI E CORREZIONE
+==============================================================
+
+96. PERCORSO DEI DATI (verificato prima di toccare)
+    1. il motore costruisce `provenance` (isola_cognitive_engine:1703)
+       con9 chiavi: dna, chat, visione, web, memoria, traccia, corpo +
+       azione (1831) + tema (1851) — valori "on" / "off" / "warn".
+    2. lo RESTITUISCE come 5o elemento:
+       return emotion, color, thought_text, intuition_type, provenance (2040)
+    3. _save_thought (1984) lo RICEVE ma salva SOLO4 booleani in
+       "sources" {has_discussion, has_vision, has_internal_memory, corpo}
+       + "theme": dna, web, traccia, azione, tema NON venivano salvati.
+    4. _aggiorna_provenienza (isola_ui) leggeva "sources" e riempiva a
+       mano: dna=True, tema=True, web=False, traccia=False, azione=False
+       -> LE ANOMALIE RIFERITE (sempre accesi / sempre spenti).
+    5. la provenienza arrivava in _aggiungi_pensiero(..., provenienza=...)
+       ma la coda la SCARTAVA: i dot leggevano un record DIVERSO da
+       quello mostrato (pensieri(limite=1) = l'ultimo, non il mostrato).
+
+    AMBIGUITA' RISOLTE (prima dell'intervento):
+    a) NON si puo' sovrascrivere "sources": lo leggono
+       owui_tool_memoria_cognitiva:330 e
+       isola_strumento_memoria_cognitiva:340 (booleani) -> NUOVO CAMPO
+       "provenienza", "sources" resta intatto.
+    b) WARN richiede un TERZO stato visivo -> si riusa ACCENTO (#e0a84e,
+       ambra gia' in palette): nessun colore nuovo.
+    c) i500 record vecchi non hanno "provenienza" -> tutti i dot OFF:
+       un dato non registrato NON viene presentato come fonte usata.
+    d) stesso record: la provenanza viaggia nella coda CON il pensiero
+       e viene fissata al momento del pop -> dot e testo insieme.
+
+97. MODIFICHE, TEST E LIMITI
+    isola_cognitive_engine 0.4.0 ->0.5.0:
+      _save_thought(..., provenance=None) -> salva "provenienza"
+      generate_thought_via_lm_studio passa provenance=provenance
+      "sources" INVARIATO (gli strumenti continuano a leggerlo)
+    isola_ui 0.18.0 ->0.19.0:
+      _stato_pillola(badge, stato): ON (ON/ON_BG) | WARN (ACCENTO) |
+        OFF (stile spento) — nessun colore nuovo
+      _aggiorna_provenienza legge "provenienza" del pensiero mostrato,
+        con fallback sull'ultimo record solo se nessuno e' mostrato;
+        valore fuori da {on,warn,off} -> OFF
+      la provenienza viaggia in _coda_mostra (4o elemento) e finisce in
+      _provenienza_mostrata al pop
+    TEST (14 nuovi, suite sessione245/245):
+      record contiene TUTTI i segnali · generate passa provenance
+      la UI legge "provenienza" · nessun valore fisso (dna/tema/web/traccia)
+      ON -> pallino acceso · OFF -> pallino spento · WARN -> pallino ambra
+      azione ON dal registro · tema OFF dal registro · dna ON dal registro
+      valore non riconosciuto -> OFF
+      la provenienza viaggia nella coda · i dot = pensiero mostrato
+    LIMITI RESIDUI:
+      - i500 record vecchi (senza "provenienza") mostrano tutti i dot
+        OFF: e' la verita' (non registrato), non un errore
+      - gli ASSI (tonalita'/categoria, SEZ-01/02) leggono ancora
+        pensieri(limite=1): stesso pattern del "record piu' recente".
+        Non toccato (modifica minima chiesta) — da allineare se serve.
+      - la WARN del DNA significa "dna corto/assente" (len<=60): la
+        mostra ambra, mai accesa.
+
+==============================================================
+Fine documento v1.28.0.
+PROVENIENZA CORRETTA: i9 dot riflettono il record del pensiero
+mostrato, con ON/OFF/WARN reali. "sources" intatto per gli strumenti.
+Nessuna nuova fonte, nessun nuovo meccanismo cognitivo, nessun prompt
+modificato.
+Suite sessione245/245 + suite progetto569. File vietati intatti.
 Commit GitHub NON pubblicato (nessun repository, nessuna credenziale).
 ==============================================================
