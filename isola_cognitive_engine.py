@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.5.1
+version: 0.5.2
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -1661,11 +1661,22 @@ class IsolaCognitiveEngine:
         deriva da uploads_dir (niente attributi della finestra).
         """
         try:
-            return (
+            testo = (
                 self.uploads_dir / "isola_stato_corporeo.txt"
-            ).read_text(encoding="utf-8", errors="replace").strip()
+            ).read_text(encoding="utf-8", errors="replace")
         except OSError:
             return ""
+        # FASE 2 — principio epistemico: a Gemma NON arriva la posizione
+        # di Emi. Resta la posizione di Isola e il SUO stato; la posizione
+        # di Emi resta al gate di presenza, che e' interno al sistema.
+        isola = re.search(r"Isola si trova in ([^.]+)\.", testo)
+        if not isola:
+            return ""
+        parti = [f"Isola si trova in {isola.group(1).strip()}."]
+        stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
+        if stato:
+            parti.append(stato.group(1).strip())
+        return " ".join(parti)
 
     @staticmethod
     def _budgeti_pensiero(modalita: str, max_pensiero: int,

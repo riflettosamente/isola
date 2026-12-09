@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
-version: 0.7.0
+version: 0.7.1
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -390,9 +390,11 @@ class IsolaActionEngine:
                        f"Isola si trova in {etichetta}.",
                        testo, count=1)
         if not nuovo.strip():
-            nuovo = (f"Isola si trova in {etichetta}. "
-                     "Emi si trova in soggiorno. "
-                     "Non sta compiendo alcuna azione fisica.")
+            # FASE 2 — NESSUN fallback. Se il file non c'e', si scrive
+            # solo la posizione di Isola: la posizione di Emi non si
+            # inventa MAI (principio epistemico). Finche' Emi non la
+            # dichiara, il gate la tiene per "non verificabile".
+            nuovo = f"Isola si trova in {etichetta}."
         if " ".join(nuovo.split()) == " ".join(testo.split()):
             return                      # nessun cambio: nessuna scrittura
         try:

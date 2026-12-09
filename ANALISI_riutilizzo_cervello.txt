@@ -1,7 +1,7 @@
-version: 1.34.0
+version: 1.35.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.34.0 — 09-12-2026
+Versione: 1.35.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4726,8 +4726,95 @@ docs/VERIFICA.md sez.12). NESSUNA FASE 2.
    dopo uno spostamento, commenti "scritto da OWUI", positions= a
    plan_action.
 
+PARTE AJ — FASE 2: PRINCIPIO EPISTEMICO (EMI NON ENTRA NEL CONTESTO DI GEMMA)
+
+Data: 09-12-2026 · doc 1.35.0
+Regola: il sistema puo' conoscere la posizione di Emi, ma Isola no.
+Gemma non riceve informazioni che Isola non ha acquisito per percezione,
+esperienza o memoria (quello e' compito della FASE 3).
+
+1. FILE MODIFICATI
+   isola_azioni.py             0.7.0  -> 0.7.1
+   isola_conversazione.py      0.4.0  -> 0.4.1
+   isola_cognitive_engine.py   0.5.1  -> 0.5.2
+   isola_ui.py                 0.19.3 -> 0.19.4
+   tools/test_pannelli.py      +15 verifiche, 1 aggiornata
+   ANALISI (questo documento)  1.34.0 -> 1.35.0
+
+   INVARIATI: isola_posizioni.py (gate), isola_pianificatore,
+   isola_llm, isola_memoria, isola_chat_ponte, isola_customtkinter,
+   isola_webui, i 3 isola_strumento_*, isola_pensiero.pyw,
+   systemprompt_Isola.txt, tutti gli archivi .jsonl.
+
+2. PERCORSI VERIFICATI PRIMA DI INTERVENIRE
+   Tutti i lettori di isola_stato_corporeo.txt e loro destinazione:
+   - isola_conversazione._stato_corporeo -> system_prompt -> [Dove sei]
+     della CHAT ............... ENVIAVA ENTRAMBE -> CORRETTO
+   - isola_cognitive_engine._stato_corporeo -> [Dove sei] di OGNI
+     pensiero e [Il tuo corpo] in AVVIO/RIPRESA ... ENVIAVA IL FILE
+     INTERO -> CORRETTO (righe 1821 e 1870)
+   - engine, modalita' flash (riga1787) ........ gia' solo Isola -> OK
+   - isola_pianificatore.plan_action(positions=) MAI passato dallo
+     shell (riga442) -> nessuna fuga, VERIFICATO
+   - isola_cognizione ................................ non legge il file
+   - gate isola_posizioni (FASE 1) ................. uso interno
+   - _audit_posizione .............................. scrive solo JSONL
+
+3. MODIFICHE
+   a) FALLBACK ELIMINATO (isola_azioni._aggiorna_stanza): se il file
+      non esiste si scrive SOLO "Isola si trova in {etichetta}."
+      Resta la frase di Emi gia' presente, MAI un default.
+      Prima: "Emi si trova in soggiorno." — rimosso.
+   b) CONTESTO A GEMMA: sia isola_conversazione sia l'engine
+      restituiscono ORA solo
+        "Isola si trova in X." + eventuale "Non sta compiendo ..."
+      La posizione di Emi non esce piu' da nessuno dei due.
+   c) UI — nessuna sovrascrittura: _set_stanza() PRIMA rilegge il file
+      (_carica_stato_corporeo) e POI applica il click. Un click su EMI
+      non riscrive piu' la posizione di Isola con un valore vecchio
+      della UI (che si aggiorna solo ogni ~3 s).
+   d) UI — nessuna invenzione: una frase si scrive solo se esiste gia'
+      nel file OPPURE e' quella su cui si e' cliccato. La frase di
+      stato (la terza) viene CONSERVATA, non piu' riscritta.
+   e) COERENZA: dopo la scrittura la memoria viene riallineata dal file
+      (_carica_stato_corporeo) e la matrice viene aggiornata nei soli
+      campi room/emi_room (_allinea_matrice); un campo per cui la
+      posizione e' ignota NON viene scritto.
+   f) GATE INVARIATO: continua a leggere ENTRAMBE le posizioni per i
+      controlli interni, senza comunicarle a Isola.
+
+4. TEST — blocco "FASE 2: contesto corporeo"
+   15 verifiche nuove + 1 aggiornata, TUTTE [OK]:
+     chat: Isola riceve la SUA posizione
+     chat: a Gemma NON arriva la posizione di Emi
+     chat: Isola riceve anche il proprio stato
+     motore: Isola riceve la propria posizione
+     motore: la posizione di Emi NON entra nel contesto
+     motore: Isola riceve anche il proprio stato
+     chat: la posizione di Emi NON entra nel system prompt
+     chat: la propria posizione entra
+     gate: il sistema conosce ENTRAMBE (uso interno, non inviate)
+     gate: stanze diverse -> comunicazione bloccata
+     motore azioni: fallback "Emi si trova in soggiorno" ELIMINATO
+     UI: nessuna sovrascrittura con il valore vecchio della UI
+     UI: il click aggiorna solo Emi
+     UI: la frase di stato viene CONSERVATA
+     UI: senza file si scrive SOLO Isola (Emi non inventata)
+     matrice coerente: room=... emi_room=...
+     pianificatore: nessuna posizione inviata a Gemma dallo shell
+   ESITO: 304/304 verifiche superate (prima 288/288).
+
+   ASSERT INVERTITO (richiesta esplicita di Emi): l'assert "solo le due
+   frasi di posizione (lo stato azioni non entra)" e' stato capovolto:
+   ora lo stato di Isola ENTRA ("la propria posizione e il proprio
+   stato") e la posizione di Emi no.
+
+5. NON FATTO — FASE 3 (non iniziata, come richiesto)
+   percezione autonoma, acquisizione da parte di Isola della posizione
+   di Emi, esplorazione, nuovi meccanismi di senso, memoria strutturata.
+
 ==============================================================
-Fine documento v1.34.0.
+Fine documento v1.35.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

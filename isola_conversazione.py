@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.3.0
+version: 0.4.1
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -247,7 +247,43 @@ class Conversazione:
         return self._prompt_cache
 
     def system_prompt(self) -> str:
-        return self.carica_prompt()["testo"]
+        """System prompt + DOVE SI TROVA Isola (ed Emi).
+
+        isola_stato_corporeo.txt e' stato progettato apposta per questo:
+        senza, in chat Isola non sa in quale stanza sia ne' dove sia Emi,
+        e la domanda "dove siamo?" resta senza dati. La posizione non sta
+        nel DNA perche' cambia: entra qui, a ogni turno.
+        """
+        base = str(self.carica_prompt().get("testo") or "")
+        dove = self._stato_corporeo()
+        if not dove:
+            return base           # file assente: nessuna posizione inventata
+        return f"{base}\n\n[Dove sei]: {dove}"
+
+    def _stato_corporeo(self) -> str:
+        """La posizione DI ISOLA e il SUO stato, dal file di verita'.
+
+        FASE 2 — principio epistemico: a Gemma NON arriva la posizione
+        di Emi. Il sistema la conosce (la usa il gate di presenza), ma
+        Isola deve averla acquisita per percezione/esperienza/memoria:
+        quello e' compito della FASE 3. Finche' allora resta fuori.
+
+        File assente o senza la frase di Isola -> "": non si inventa.
+        """
+        try:
+            testo = (self.uploads / "isola_stato_corporeo.txt").read_text(
+                encoding="utf-8", errors="replace")
+        except OSError:
+            return ""
+        isola = re.search(r"Isola si trova in ([^.]+)\.", testo)
+        if not isola:
+            return ""
+        parti = [f"Isola si trova in {isola.group(1).strip()}."]
+        # il SUO stato fisico, se registrato — mai quello di Emi
+        stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
+        if stato:
+            parti.append(stato.group(1).strip())
+        return " ".join(parti)
 
     # ------------------------------------------------------------------
     # STRUMENTI — il ciclo di function calling
@@ -414,7 +450,9 @@ class Conversazione:
         #    in testa, come faceva il filter di OWUI.
         storia = self.storia()
         out["storia"] = len(storia)
-        messaggi = [{"role": "system", "content": prompt["testo"]}] + storia
+        messaggi = [
+            {"role": "system", "content": self.system_prompt()}
+        ] + storia
 
         strumenti = self._elenco_strumenti()
         usa_strumenti = bool(strumenti)

@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.3
+version: 0.19.4
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1542,13 +1542,21 @@ def _costruisci_finestra(controllore: Controllore):
             self.stanze_emi: dict[str, Any] = {}
 
         def _set_stanza(self, chi: str, room_id: str) -> None:
-            """Click su EMI: dichiara la sua posizione, come prima."""
+            """Click su EMI (o ISOLA): dichiara la posizione.
+
+            FASE 2: PRIMA si riallinea la memoria al file, POI si
+            applica il click. Senza, un click su EMI riscriverebbe la
+            posizione di Isola con un valore vecchio della UI (la
+            rilegge solo ogni ~3 s) e annullerebbe uno spostamento
+            appena fatto dal motore delle azioni.
+            """
+            self._carica_stato_corporeo()
             if chi == "emi":
                 self.stanza_emi = room_id
             else:
                 self.stanza_isola = room_id
             self._disegna_casa()
-            self._aggiorna_stato_corporeo()
+            self._aggiorna_stato_corporeo(chi)
 
         def _disegna_casa(self) -> None:
             for chi, attuale in (
@@ -1559,30 +1567,105 @@ def _costruisci_finestra(controllore: Controllore):
                     self._stile_pillola(badge, room_id == attuale,
                                         ACCENTO, ACCENTO_BG)
 
-        def _aggiorna_stato_corporeo(self) -> None:
-            """Riscrive isola_stato_corporeo.txt nel formato originale.
+        def _aggiorna_stato_corporeo(self, chi: str = "") -> None:
+            """Riscrive isola_stato_corporeo.txt SENZA inventare nulla.
 
-            E' lo stesso file che legge la Function di OWUI e il motore
-            (modalita' flash): mantenendolo, la chat continua a sapere
-            dove si trova Isola.
+            FASE 2 — tre regole:
+              1. si RILEGGE il file: la posizione di chi non ha cliccato
+                 viene presa dal file, mai dalla memoria della UI (che
+                 si aggiorna solo ogni ~3 s e altrimenti sovrascriverebbe)
+              2. una frase si scrive solo se esiste gia' nel file OPPURE
+                 e' quella su cui si e' cliccato: nessun default, mai
+              3. la frase di stato (la terza) viene CONSERVATA com'e'
 
             CHIAMATO SOLO da un click dell'utente: se si scrivesse
             all'avvio, le posizioni di default sarebbero uno stato
             INVENTATO, non reale.
             """
+            import re as _re
             try:
-                testo = (
-                    f"Isola si trova in {room_chat_label(self.stanza_isola)}. "
-                    f"Emi si trova in {room_chat_label(self.stanza_emi)}. "
-                    "Non sta compiendo alcuna azione fisica."
-                )
                 percorso = (
                     Path(self.ctrl.cognizione.uploads_dir)
                     / "isola_stato_corporeo.txt"
                 )
-                percorso.write_text(testo, encoding="utf-8")
+            except (TypeError, ValueError):
+                return
+            try:
+                letto = (percorso.read_text(encoding="utf-8",
+                                             errors="replace")
+                         if percorso.exists() else "")
+            except OSError:
+                letto = ""
+
+            m_isola = _re.search(r"Isola si trova in ([^.]+)\.", letto)
+            m_emi = _re.search(r"Emi si trova in ([^.]+)\.", letto)
+            m_stato = _re.search(r"(Non sta compiendo[^.]*\.)", letto)
+
+            if chi == "emi":
+                # Emi dichiara la SUA posizione: quella di Isola resta
+                # quella del file (fonte del motore azioni)
+                etichetta_emi = room_chat_label(self.stanza_emi)
+                etichetta_isola = m_isola.group(1).strip() if m_isola else ""
+            else:
+                etichetta_isola = room_chat_label(self.stanza_isola)
+                etichetta_emi = m_emi.group(1).strip() if m_emi else ""
+
+            parti = []
+            if etichetta_isola:
+                parti.append(f"Isola si trova in {etichetta_isola}.")
+            if etichetta_emi:
+                parti.append(f"Emi si trova in {etichetta_emi}.")
+            if m_stato:
+                parti.append(m_stato.group(1).strip())
+            if not parti:
+                return                      # niente da dire: non si inventa
+
+            try:
+                percorso.write_text(" ".join(parti), encoding="utf-8")
             except OSError:
                 LOGGER.exception("Scrittura stato corporeo fallita")
+                return
+
+            # memoria e matrice si riallineano al file appena scritto,
+            # cosi' stato visualizzato == file == matrice
+            self._carica_stato_corporeo()
+            self._allinea_matrice(_ID_PER_LABEL.get(etichetta_isola),
+                                  _ID_PER_LABEL.get(etichetta_emi))
+
+        def _allinea_matrice(self, id_isola: Any, id_emi: Any) -> None:
+            """FASE 2: isola_azione_stato.json coerente col file.
+
+            Aggiorna SOLO i due campi di posizione (room, emi_room).
+            Un campo per cui la posizione non e' registrata NON viene
+            scritto: la matrice non deve inventare piu' del file.
+            """
+            import json as _json
+            try:
+                percorso = (
+                    Path(self.ctrl.cognizione.uploads_dir)
+                    / "isola_azione_stato.json"
+                )
+                try:
+                    dati = (_json.loads(percorso.read_text(
+                                encoding="utf-8", errors="replace"))
+                            if percorso.exists() else {})
+                except (OSError, ValueError, TypeError):
+                    dati = {}
+                if not isinstance(dati, dict):
+                    dati = {}
+                cambiato = False
+                if id_isola and dati.get("room") != id_isola:
+                    dati["room"] = id_isola
+                    cambiato = True
+                if id_emi and dati.get("emi_room") != id_emi:
+                    dati["emi_room"] = id_emi
+                    cambiato = True
+                if not cambiato:
+                    return
+                percorso.write_text(_json.dumps(dati, ensure_ascii=False),
+                                    encoding="utf-8")
+            except OSError:
+                LOGGER.exception("Matrice azione non allineata")
 
         def _carica_stato_corporeo(self) -> None:
             """All'avvio recupera le posizioni dal file, se esiste."""
