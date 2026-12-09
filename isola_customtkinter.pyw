@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.0
+version: 0.13.1
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -152,7 +152,8 @@ class CicloPonte:
         Tre sorgenti, come nel motore originale:
           1. isola_stato_corporeo.txt -> la VERITA' (la UI la riscrive al
              click, il motore azioni quando un passo nomina una stanza)
-          2. isola_azione_stato.json  -> la matrice (scritta da OWUI)
+          2. isola_azione_stato.json  -> la matrice (scritta da isola_azioni,
+             posizioni di stanza dalla UI)
           3. l'ultimo messaggio DI ISOLA in chat -> cio' che ha detto
         Scrive SOLO quando l'esito cambia: altrimenti ogni tick
         aggiungerebbe la stessa riga.
@@ -173,7 +174,7 @@ class CicloPonte:
             reale_etichetta = m.group(1).strip() if m else ""
             reale_id = id_per_label.get(reale_etichetta, reale_etichetta)
 
-            # 2) la matrice di azione (scritta da OWUI; qui puo' mancare)
+            # 2) la matrice di azione (scritta da isola_azioni; qui puo' mancare)
             json_room = ""
             try:
                 stato = json.loads(

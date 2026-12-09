@@ -1,7 +1,7 @@
-version: 1.35.0
+version: 1.36.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.35.0 — 09-12-2026
+Versione: 1.36.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4813,8 +4813,71 @@ esperienza o memoria (quello e' compito della FASE 3).
    percezione autonoma, acquisizione da parte di Isola della posizione
    di Emi, esplorazione, nuovi meccanismi di senso, memoria strutturata.
 
+PARTE AK — FASE 2 (seguilo): DUE CASI LIMITE E COMMENTO OBSOLETO
+
+Data: 09-12-2026 · doc 1.36.0 · intervento MINIMO
+Principio epistemico, gate, prompt, archivi JSONL: INVARIATI.
+FASE 3 non iniziata.
+
+1. FILE MODIFICATI
+   isola_azioni.py           0.7.1  -> 0.7.2
+   isola_ui.py               0.19.4 -> 0.19.5
+   isola_customtkinter.pyw   0.13.0 -> 0.13.1   (SOLO commenti)
+   tools/test_pannelli.py    +9 verifiche
+   ANALISI (questo doc)      1.35.0 -> 1.36.0
+
+2. CASO LIMITE 1 — isola_azioni._aggiorna_stanza
+   PROBLEMA: se il file esiste ma contiene SOLO la posizione di Emi,
+   la re.sub su "Isola si trova in ..." non trova nulla -> nuovo == testo
+   -> il controllo "nessun cambio" tornava e la posizione di Isola NON
+   veniva MAI scritta. Restava un file con Emi e senza Isola.
+   FIX: dopo la re.sub, se la frase di Isola non e' presente, la si
+   inserisce IN TESTA preservando tutto il resto del file.
+   Nessuna posizione di Emi inventata (resta quella che c'e').
+
+3. CASO LIMITE 2 — isola_ui._allinea_matrice
+   PROBLEMA: un campo la cui posizione non e' piu' registrata nel file
+   veniva lasciato col VECCHIO valore -> la matrice presentava come
+   ATTUALE una posizione sconosciuta o non verificata.
+   FIX: se l'id e' ignoto, il campo (room / emi_room) viene ELIMINATO
+   dal JSON. La matrice dichiara solo cio' che e' verificato; il campo
+   assente significa "non registrato", esattamente come lo legge
+   _audit_posizione (che confronta solo se truthy).
+
+4. COMMENTO OBSOLETO — isola_customtkinter.pyw (2 punti)
+   docstring _audit_posizione (riga155):
+     "la matrice (scritta da OWUI)"
+       -> "la matrice (scritta da isola_azioni, posizioni di stanza
+           dalla UI)"
+   commento interno (riga176):
+     "la matrice di azione (scritta da OWUI; qui puo' mancare)"
+       -> "la matrice di azione (scritta da isola_azioni; qui puo'
+           mancare)"
+   OWUI non e' piu' nel ciclo: la matrice la scrive il motore azioni
+   (room) e la UI (room + emi_room, solo se verificati).
+
+5. TEST — blocco "FASE 2: casi limite", 9 verifiche TUTTE [OK]
+   caso limite 1: con solo Emi nel file, Isola ENTRA
+   caso limite 1: la posizione di Emi viene PRESERVATA
+   caso limite 1: nessuna posizione di Emi inventata
+   il caso limite 1 e' esercitato sul motore azioni REALE
+   caso limite 2: matrice con entrambe (room=..., emi_room=...)
+   caso limite 2: Emi non piu' nel file -> campo emi_room ELIMINATO
+   caso limite 2: room resta aggiornata e verificata
+   caso limite 2: Isola non registrata -> room eliminata
+   shell: la matrice NON e' piu' attribuita a OWUI
+   ESITO: 313/313 verifiche superate (prima 304/304).
+
+6. INVARIATI
+   isola_posizioni.py (gate), isola_conversazione, isola_cognitive_engine,
+   isola_pianificatore, isola_llm, isola_memoria, isola_chat_ponte,
+   isola_webui, i 3 isola_strumento_, isola_pensiero.pyw,
+   systemprompt_Isola.txt, tutti gli archivi .jsonl.
+   Nessuna modifica al principio epistemico: a Gemma non arriva la
+   posizione di Emi.
+
 ==============================================================
-Fine documento v1.35.0.
+Fine documento v1.36.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

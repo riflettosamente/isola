@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.4
+version: 0.19.5
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1654,11 +1654,24 @@ def _costruisci_finestra(controllore: Controllore):
                 if not isinstance(dati, dict):
                     dati = {}
                 cambiato = False
-                if id_isola and dati.get("room") != id_isola:
-                    dati["room"] = id_isola
+                # CASO LIMITE (FASE 2): una posizione non piu' presente
+                # nel file NON deve restare in matrice come ATTUALE.
+                # Se non e' registrata, il campo si elimina: la matrice
+                # non puo' presentare come verificata una posizione
+                # sconosciuta.
+                if id_isola:
+                    if dati.get("room") != id_isola:
+                        dati["room"] = id_isola
+                        cambiato = True
+                elif "room" in dati:
+                    del dati["room"]
                     cambiato = True
-                if id_emi and dati.get("emi_room") != id_emi:
-                    dati["emi_room"] = id_emi
+                if id_emi:
+                    if dati.get("emi_room") != id_emi:
+                        dati["emi_room"] = id_emi
+                        cambiato = True
+                elif "emi_room" in dati:
+                    del dati["emi_room"]
                     cambiato = True
                 if not cambiato:
                     return

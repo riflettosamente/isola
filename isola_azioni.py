@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
-version: 0.7.1
+version: 0.7.2
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -389,11 +389,19 @@ class IsolaActionEngine:
         nuovo = re.sub(r"Isola si trova in [^.]+\.",
                        f"Isola si trova in {etichetta}.",
                        testo, count=1)
+        if not re.search(r"Isola si trova in [^.]+\.", nuovo):
+            # CASO LIMITE (FASE 2): il file esiste ma NON contiene la
+            # frase di Isola — per esempio contiene solo quella di Emi.
+            # La re.sub non ha trovato nulla e il file non era vuoto, si
+            # sarebbe tornati qui senza scrivere mai la posizione di
+            # Isola. La si inserisce in testa, PRESERVANDO tutto il
+            # resto del file. Nessuna posizione di Emi viene inventata.
+            nuovo = f"Isola si trova in {etichetta}. {nuovo}".strip()
         if not nuovo.strip():
-            # FASE 2 — NESSUN fallback. Se il file non c'e', si scrive
-            # solo la posizione di Isola: la posizione di Emi non si
-            # inventa MAI (principio epistemico). Finche' Emi non la
-            # dichiara, il gate la tiene per "non verificabile".
+            # NESSUN fallback: senza file si scrive solo la posizione di
+            # Isola. La posizione di Emi non si inventa MAI (principio
+            # epistemico); finche' Emi non la dichiara, il gate la
+            # tiene per "non verificabile".
             nuovo = f"Isola si trova in {etichetta}."
         if " ".join(nuovo.split()) == " ".join(testo.split()):
             return                      # nessun cambio: nessuna scrittura
