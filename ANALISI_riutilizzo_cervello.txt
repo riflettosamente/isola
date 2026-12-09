@@ -1,7 +1,7 @@
-version: 1.33.0
+version: 1.34.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.33.0 — 09-12-2026
+Versione: 1.34.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4643,8 +4643,91 @@ attuata integralmente come previsto.
    Togliere la frase dal contratto ripristina ESATTAMENTE il
    comportamento precedente: nessuna altra dipendenza, nessun dato.
 
+PARTE AI — FASE 1: GATE DI PRESENZA NELLA CHAT
+
+Data: 09-12-2026 · doc 1.34.0 · isola_ui.py 0.19.2 -> 0.19.3
+Attuazione della FASE 1 prevista dalla diagnosi (PARTE AG sez.12.5 /
+docs/VERIFICA.md sez.12). NESSUNA FASE 2.
+
+1. FILE CREATI E MODIFICATI
+   CREATO      public/files/isola_posizioni.py           v0.1.0
+   MODIFICATO  public/files/isola_ui.py                  0.19.2 -> 0.19.3
+   MODIFICATO  tools/test_pannelli.py                    +17 verifiche
+   MODIFICATO  public/files/ANALISI_riutilizzo_cervello.txt (questo doc)
+
+   INVARIATI (verificato): isola_cognitive_engine (0.5.1),
+   isola_pianificatore, isola_azioni, isola_conversazione, isola_llm,
+   isola_memoria, isola_customtkinter.pyw, isola_chat_ponte,
+   isola_webui, i 3 isola_strumento_*, isola_pensiero.pyw,
+   systemprompt_Isola.txt, tutti gli archivi .jsonl.
+
+2. PERCORSI VERIFICATI PRIMA DI INTERVENIRE
+   grep su "rispondi(" in tutto public/files -> DUE sole chiamate:
+     isola_ui.py  Controllore.invia()         (sincrono)
+     isola_ui.py  Controllore._invia_sotto()  (asincrono)
+   _invia_sotto e' raggiungibile SOLO da invia_in_thread(): nessun
+   percorso aggirabile e nessun controllo duplicato (due inserzioni,
+   non tre).
+   Il ponte (isola_chat_ponte) legge la PROIEZIONE della cronologia:
+   un messaggio bloccato non entra nello storico e quindi non arriva
+   nemmeno li'. UN solo gate copre chat e ponte.
+
+3. COSA E' STATO FATTO
+   isola_posizioni.py (autonomo, nessuna dipendenza da altri moduli):
+     Presenza(isola, emi, stato, motivo) + consentita + stessa_stanza
+     Tre stati: consentita | stanze_diverse | posizione_sconosciuta
+     NON inventa posizioni: file assente, frase assente o etichetta
+     vuota -> None -> posizione_sconosciuta. Nessun default di stanza.
+     Stessa sintassi regex degli altri lettori (Isola/Emi si trova in X.)
+
+   isola_ui.py:
+     nuovo Controllore._gate_presenza() -> avviso o None
+     gate in invia() e invia_in_thread(), PRIMA di
+     segnala_attivita_chat() e di conversazione.rispondi()
+     se bloccato: nessuna chiamata a LM Studio, nessuna registrazione
+     nello storico, nessun thread avviato, avviso in chat tramite
+     _mostra_risposta, esito {"eseguito": False,
+     "motivo": "comunicazione non possibile", "avviso": ...}
+
+   Avvisi:
+     stanze diverse  "Non ti sento: sei in {emi}, io sono in {isola}.
+                     Siamo in stanze diverse — il messaggio non e'
+                     stato inviato. Se vuoi, posso raggiungerti."
+     ignoto          "Non posso riceverti: non e' registrato dove si
+                     trova Isola o dove sei tu. Lo stato della presenza
+                     non e' verificabile — il messaggio non e' stato
+                     inviato."
+
+4. TEST — blocco "FASE 1: gate di presenza"
+   17 verifiche nuove, TUTTE [OK]:
+     stessa stanza -> consentita + nessun avviso
+     stanze diverse -> blocco + avviso con ENTRAMBE le posizioni
+     avviso dice che il messaggio NON e' partito
+     file assente -> posizione ignota (isola/emi None, stessa_stanza None)
+     avviso: presenza non verificabile
+     lettura fallita -> comunque bloccato (mai un silenzio)
+     Emi non registrato -> ignoto (Isola si, Emi no) — non inventato
+     il gate legge lo STESSO file della chat
+     SINCRONO: nessuna chiamata a rispondi + esito negativo + avviso
+     ASINCRONO: nessuna chiamata + nessun thread avviato + avviso
+     STESSA STANZA: il messaggio arriva a conversazione.rispondi
+     (ripristino di rispondi, _mostra_risposta e del file a fine blocco)
+   ESITO: 288/288 verifiche superate (prima 271/271).
+
+5. EFFETTO COLLATERALE DA SAPERE (conseguenza voluta)
+   Se isola_stato_corporeo.txt non esiste (nessun click ancora fatto),
+   la chat e' BLOCCATA: e' il prezzo di "non inventare mai posizioni".
+   Per riaprire: un click su una stanza nella SEZ-05, oppure creare il
+   file. Nessuna posizione di default viene scritta dal gate.
+
+6. NON FATTO — FASE 2 (come richiesto, non iniziata)
+   template "Emi si trova in soggiorno.", overwrite da memoria stale
+   nella UI, campo emi_room della matrice, evento di ricarica immediata
+   dopo uno spostamento, commenti "scritto da OWUI", positions= a
+   plan_action.
+
 ==============================================================
-Fine documento v1.33.0.
+Fine documento v1.34.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

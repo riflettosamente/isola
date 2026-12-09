@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.2
+version: 0.19.3
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -76,6 +76,8 @@ from isola_cognitive_engine import (
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import Memoria
+# FASE 1 — gate di presenza: un solo lettore delle posizioni
+from isola_posizioni import avviso_blocco, leggi_presenza
 
 LOGGER = logging.getLogger("isola.ui")
 
@@ -914,10 +916,42 @@ class Controllore:
     # ------------------------------------------------------------------
     # Chat
     # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # FASE 1 — GATE DI PRESENZA (docs/VERIFICA.md sez.12 e 13)
+    # Un solo controllo, PRIMA di ogni chiamata a conversazione.rispondi:
+    # il messaggio bloccato non entra nello storico e quindi non arriva
+    # nemmeno al ponte (che legge la proiezione della cronologia).
+    # Entrambi i percorsi sono coperti e nessuno e' aggirabile:
+    #   sincrono  -> invia()
+    #   asincrono -> invia_in_thread() -> _invia_sotto(), che e'
+    #                raggiungibile SOLO da invia_in_thread()
+    # ------------------------------------------------------------------
+    def _gate_presenza(self) -> Optional[str]:
+        """Avviso da mostrare, oppure None se la comunicazione e' permessa."""
+        try:
+            esito = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None))
+        except Exception:  # noqa: BLE001 — nessuna lettura: resta ignoto
+            esito = None
+        # nessuna posizione -> non si sblocca inventando una stanza
+        if esito is None or not esito.consentita:
+            return avviso_blocco(esito)
+        return None
+
     def invia(self, testo: str) -> dict[str, Any]:
         testo = (testo or "").strip()
         if not testo:
             return {"eseguito": False, "motivo": "messaggio vuoto"}
+        # FASE 1: qui si decide se il messaggio entra o no.
+        # Prima di segnala_attivita_chat(): nessun turno comincia.
+        blocco = self._gate_presenza()
+        if blocco:
+            self._mostra_risposta(blocco)
+            return {
+                "eseguito": False,
+                "motivo": "comunicazione non possibile",
+                "avviso": blocco,
+            }
         self.segnala_attivita_chat()
         esito = self.conversazione.rispondi(testo)
         if esito.get("eseguito"):
@@ -925,6 +959,12 @@ class Controllore:
         return esito
 
     def invia_in_thread(self, testo: str) -> None:
+        # FASE 1: gate PRIMA del thread — il percorso asincrono non deve
+        # mai arrivare a conversazione.rispondi()
+        blocco = self._gate_presenza()
+        if blocco:
+            self._mostra_risposta(blocco)
+            return
         if self._thread_invio and self._thread_invio.is_alive():
             return
         self.segnala_attivita_chat()
