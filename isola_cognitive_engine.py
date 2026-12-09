@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.5.0
+version: 0.5.1
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -384,7 +384,9 @@ _DIRECTIVE_CONTRACT = (
     "lascialo andare. Formula un'intuizione spontanea, un desiderio da "
     "esplorare, un dubbio o una tensione aperta. Produci soltanto il "
     "pensiero finale, senza mostrare ragionamento interno, e completa "
-    "sempre la frase."
+    "sempre la frase. Un solo nucleo per pensiero: quando l'intuizione "
+    "e' espressa, fermati. Non svilupparla ulteriormente, non elencare "
+    "considerazioni e non aggiungere spiegazioni."
 )
 
 

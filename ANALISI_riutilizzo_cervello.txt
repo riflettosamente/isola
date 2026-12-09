@@ -1,7 +1,7 @@
-version: 1.31.0
+version: 1.33.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.31.0 — 09-12-2026
+Versione: 1.33.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4446,8 +4446,205 @@ Nessuna modifica al motore cognitivo, alla memoria, agli archivi.
    isola_ui.py: versione 0.19.1 -> 0.19.2 (sha cambia, resta
    cambiato=true fino alla riconsegna di Emi).
 
+PARTE AG — DIAGNOSI LUNGHEZZA DEI PENSIERI (SOLO DIAGNOSI, NESSUN INTERVENTO)
+
+Data: 09-12-2026 · Richiesta di Emi · file 1.32.0
+Vincoli rispettati: NESSUN file sorgente modificato (solo questo
+documento); systemprompt_Isola.txt FUORI dall'analisi; nessun tocco a
+budget token, modalita' o logica di generazione.
+Sintomo riferito: pensieri fino a 243 parole.
+
+1. COSA DETERMINA CONCRETAMENTE LA LUNGHEZZA (in ordine di peso)
+
+   a) max_tokens — e' un TETTO, non un bersaglio.
+      flash 120 / normale 1024 / profondo 1536 (engine:1773-1778).
+      243 parole ~ 320 token: il tetto di1024 non e' MAI stato
+      raggiunto. Non frena perche' non e mai stato un bersaglio.
+
+   b) _DIRECTIVE_CONTRACT (engine:380) — l'UNICO testo che parla di FORMA.
+      Finisce con: "...Produci soltanto il pensiero finale, senza mostrare
+      ragionamento interno, e completa SEMPRE la frase."
+      -> istruisce a FINIRE, mai a FERMARSI. Nessuna regola di lunghezza.
+
+   c) user_content di normale/profondo (engine:1805):
+      "Evento scatenante: {x}. Pensa: cosa senti adesso, cosa ti manca,
+       cosa ti incuriosisce."
+      -> TRE domande in una consegna -> risposta in TRE parti.
+      QUESTA e' la radice dello sviluppo in piu' frasi.
+
+   d) _DIRECTIVE_SYNTHESIS (engine:373): "Unisci le tracce del passato...
+      con un vettore proiettato al futuro." -> invito a collegare.
+
+   e) EXPLORATION_BY_SPINTA / EXPLORATION_BY_TONALITA -> verbi di
+      allungamento (vedi sez.2).
+
+   f) Contesto aggiunto al user: [Tua Traccia Interiore Incompleta],
+      [Dove sei], [Ancoraggio Web], theme_context -> MATERIALE, non
+      istruzioni di lunghezza. Non incidono sulla forma.
+
+   g) Nessun troncamento a valle: su thought_text non esiste alcun [:N]
+      (l'unico e' [:70] su una riga di log, engine:1948). Il pannello
+      mostra il testo come generato (cfr. Parte precedente).
+
+2. QUANTO INCIDONO _DIRECTIVE_CONTRACT, EXPLORATION_BY_SPINTA,
+   EXPLORATION_BY_TONALITA
+
+   build_temporal_directive (engine:1638-1652) li compone in ESCLUSIVA:
+       spinta (upper) -> se assente, tonalita' -> se assente, nessun angolo
+       parts = [_DIRECTIVE_SYNTHESIS] + [angolo?] + [_DIRECTIVE_CONTRACT]
+
+   QUINDI: i due dizionari NON si sommano MAI. In ogni pensiero entra
+   UN solo angolo, scelto per primi dalla spinta della traccia.
+
+   Conteggi reali:
+     EXPLORATION_BY_SPINTA     6 chiavi  -> 6 testi distinti  (~20 parole)
+     EXPLORATION_BY_TONALITA  11 chiavi  -> 4 testi distinti  (~15 parole)
+
+   Verbi di allungamento presenti:
+     SPINTA["CURIOSITA"] = "indaga, collega, approfondisci"
+     SPINTA["DUBBIO"]    = "segui un dubbio fino a dove ti porta"
+     SPINTA["IMMAGINAZIONE"] = "Immagina un possibile: cosa potrebbe essere"
+     TONALITA["Riflessivo"|"Riflessione"|"Dolcezza"]
+                          = "approfondisci il filo che il pensiero precedente
+                             ha lasciato aperto"
+   Peso stimato: ~10-15% del system prompt composto, MA sono le uniche
+   parole che chiedono esplicitamente di CONTINUARE.
+
+   NOTA: _DIRECTIVE_CONTRACT entra in OGNI pensiero normale/profondo
+   (sempre in coda ai parts): e' la leva piu' ampia a disposizione.
+
+3. DIFFERENZE REALLI TRA FLASH, NORMALE, PROFONDO
+
+   Rotazione (engine:1758-1772):
+     traccia aperta        -> profondo  (sempre)
+     altrimenti n%3 == 0   -> flash     (~1 su 3)
+     altrimenti            -> normale
+
+   |                  | FLASH       | NORMALE     | PROFONDO    |
+   | max_pensiero     | 120         | 1024        | 1536        |
+   | budget EFFETTIVO | (120,120)   | (1024,1536) | (1024,1536) |
+   | system prompt    | solo DNA    | DNA+directive | DNA+directive |
+   | user_content     | "UNA SOLA   | "cosa senti | idem normale |
+   |                  |  COSA...    |  manca /    |             |
+   |                  |  UNA FRASE  |  incuriosisce" |          |
+   |                  |  SOLA"      |             |             |
+
+   ** TROVATO: _budgeti_pensiero (engine:1669-1681) **
+   per ogni modalita' DIVERSA da flash restituisce (default, retry) =
+   (1024, 1536) e IGNORA il parametro max_pensiero.
+   -> PROFONDO viene budgetato (1024, 1536) = IDENTICO a NORMALE.
+   -> Il 1536 di profondo si applica solo al SECONDO tentativo, che e'
+      identico a quello di normale.
+   CONCLUSIONE: oggi profondo e normale sono EQUIVALENTI per budget.
+   L'unica differenza reale di "profondo" e' il CONTESTO (traccia aperta:
+   [Tua Traccia Interiore Incompleta]), non lo spazio.
+
+   FLASH invece e' davvero diverso: 120 token, niente direttiva di
+   esplorazione, consegna "UNA FRASE SOLA: niente analisi, niente
+   collegamenti, niente direzione futura."
+
+   Verifica d'archivio (Parte precedente): campo "modalita" valorizzato in
+   145 record ("profondo") e assente in 355; NESSUN record "flash".
+
+4. PERCHE' ISOLA SVILUPPA IN PIU' FRASI INVECE DI FERMARSI
+
+   1. nessuna regola di arresto in nessun testo della generazione;
+   2. "completa SEMPRE la frase" (contratto) = comando di continuazione;
+   3. TRE domande nella consegna -> TRE risposte (punto 1c);
+   4. verbi "segui / indaga / collega / approfondisci" nei due dizionari;
+   5. _DIRECTIVE_SYNTHESIS "unisci le tracce" -> invito a connettere;
+   6. tetto 1024/1536 lontano da un pensiero-nucleo (~80-150 token);
+   7. nessun troncamento a valle -> il testo esce come generato.
+
+5. PROPOSTA CIRCOSCRTA (NON implementata in questa fase)
+
+   LEVA UNICA consigliata: UNA FRASE dentro _DIRECTIVE_CONTRACT
+   (isola_cognitive_engine.py:380).
+   Perche' li:
+     - e' l'unico testo che detta la FORMA del pensiero;
+     - entra in OGNI pensiero normale/profondo;
+     - non tocca budget, modalita', logica, systemprompt;
+     - reversibile in una riga.
+
+   Testo proposto (da valutare su campione):
+     "Fermati appena il nucleo dell'intuizione e' detto: una frase, al
+      massimo due. Non svilupparla, non elencare, non concludere."
+
+   LEVA SECONDARIA (se la prima non basta), sempre solo stringa — la
+   consegna utente (engine:1805): da TRE domande a UNA:
+     "Pensa: cosa senti adesso."
+   La profondita' non si perde: e' riservata alla modalita' profondo,
+   che e' quella con la traccia aperta.
+
+   VARIETA': EXPLORATION_BY_TONALITA ha 11 chiavi ma solo 4 testi
+   distinti. Raddoppiare i TESTI (non le chiavi) aumenta la varianza
+   senza toccare nessuna logica.
+
+   NON PROPOSTO QUI (sarebbe toccare budget/modalita'): far rispettare
+   a _budgeti_pensiero il max_pensiero della profondita'.
+
+6. ESITI
+   Nessun file sorgente modificato. Solo questo documento (1.31.0 -> 1.32.0).
+
+PARTE AH — CONTRATTO DI OUTPUT: "UN SOLO NUCLEO PER PENSIERO"
+
+Data: 09-12-2026 · isola_cognitive_engine.py 0.5.0 -> 0.5.1 · doc 1.33.0
+Intervento CIRCOSCRITTO, nessun refactoring. Proposta della PARTE AG
+attuata integralmente come previsto.
+
+1. INTERVENTO — un solo file, una sola frase
+   public/files/isola_cognitive_engine.py, _DIRECTIVE_CONTRACT (riga380),
+   aggiunta in coda:
+     "Un solo nucleo per pensiero: quando l'intuizione e' espressa,
+      fermati. Non svilupparla ulteriormente, non elencare considerazioni
+      e non aggiungere spiegazioni."
+   Nota: apostrofo al posto della e accentata, convenzione del file
+   (lo stesso file contiene cio' / gia' / modalita': scelta difensiva
+   contro il mojibake, c'e' fix_mojibake per la stessa ragione).
+
+2. COSA NON E' STATO TOCCATO (vincolo di Emi, verificato dai test)
+   - max_tokens / retry_max_tokens / _budgeti_pensiero ....... INVARIATI
+   - rotazione FLASH / NORMALE / PROFONDO ................... INVARIATA
+   - EXPLORATION_BY_SPINTA (6) e EXPLORATION_BY_TONALITA (11) INVARIATI
+   - user_content con le TRE domande ......................... INVARIATO
+     (resta la seconda leva, da usare solo se la prima non basta)
+   - UI isola_ui.py .......................................... INvariata
+   - archivi .jsonl .......................................... NESSUNA scrittura
+   - systemprompt_Isola.txt .................................. FUORI INTERVENTO
+   - isola_pensiero.pyw (archetipo) ........................... INVARIATO
+
+3. PERCHE' QUESTO PUNTO
+   _DIRECTIVE_CONTRACT e' l'unico testo che detta la FORMA del pensiero
+   ed entra in OGNI pensiero normale/profondo: build_temporal_directive
+   lo mette sempre in CODA ai parts, dopo l'eventuale angolo di
+   esplorazione. Flash resta fuori (system prompt = solo DNA + "UNA
+   FRASE SOLA"): la sua consegna non viene toccata.
+
+4. TEST — tools/test_pannelli.py, blocco "contratto: un solo nucleo"
+   [OK] il contratto contiene la regola di arresto
+   [OK] il contratto vieta sviluppo, elenco e spiegazioni
+   [OK] la direttiva finisce col contratto in 3 casi
+        (spinta CURIOSITA + tonalita Malinconia / solo tonalita
+         Riflessivo / nessun angolo)
+   [OK] regola di arresto presente in ogni direttiva
+   [OK] flash: budget invariato (120, 120)
+   [OK] normale: budget invariato (1024, 1536)
+   [OK] profondo: budget invariato (1024, 1536)
+   [OK] EXPLORATION intatti (6 spinte, 11 tonalita')
+   [OK] flash resta fuori dal contratto
+   (esito completo a runtime nella sezione di chiusura)
+
+5. EFFETTO ATTESO
+   normale e profondo ricevono la regola di arresto; flash non cambia.
+   Da misurare sui record successivi: traguardo = pensieri di 1-2 frasi
+   invece di sviluppi a piu' frasi, senza perdere il nucleo.
+
+6. REVERSIBILITA'
+   Togliere la frase dal contratto ripristina ESATTAMENTE il
+   comportamento precedente: nessuna altra dipendenza, nessun dato.
+
 ==============================================================
-Fine documento v1.31.0.
+Fine documento v1.33.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
