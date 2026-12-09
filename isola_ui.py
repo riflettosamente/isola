@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.1
+version: 0.19.2
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -2490,6 +2490,12 @@ def _costruisci_finestra(controllore: Controllore):
             intestazione = (time.strftime("%H:%M"), emozione)
             # la provenienza viaggia CON il pensiero: i dot di SEZ-04
             # devono riferirsi allo stesso record che si sta mostrando
+            # SOLO IL PENSIERO PRESENTE: quando ne arriva uno nuovo i
+            # pendenti vengono scartati dalla finestra, cosi' non si
+            # rivede mai una coda storica. L'ARCHIVIO non c'entra: i
+            # pensieri restano integralmente nei .jsonl, che li scrive
+            # il motore cognitivo (qui non si tocca nessun file).
+            self._coda_mostra.clear()
             self._coda_mostra.append(
                 (intestazione, blocchi, colore, provenienza))
             if not self._animando:
@@ -2513,6 +2519,9 @@ def _costruisci_finestra(controllore: Controllore):
             try:
                 tb = _tk_text(self.area_pensieri)
                 self.area_pensieri.configure(state="normal")
+                # SEZ-03 senza cronologia: il pensiero che stava per
+                # essere sostituito sparisce, resta solo quello nuovo.
+                tb.delete("1.0", "end")
                 tb.mark_set("inizio_pensiero", "end-1c")
                 tb.mark_gravity("inizio_pensiero", "left")
                 tb.insert("end", f"{ora}  ", ("ora",))

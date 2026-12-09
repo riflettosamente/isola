@@ -1,7 +1,7 @@
-version: 1.30.0
+version: 1.31.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.30.0 — 08-12-2026
+Versione: 1.31.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4395,8 +4395,59 @@ PARTE AE — PROVENIENZA DEI PENSIERI: PERCORSO DATI E CORREZIONE
     C) INVariato: flash120 (giusto), profondo1536 (la profondita' resta),
        systemprompt, logica delle modalita'.
 
+PARTE AF — SEZ-03: SOLO IL PENSIERO PRESENTE (NESSUNA CRONOLOGIA)
+
+Data: 09-12-2026 · Richiesta di Emi · Versione file 1.31.0
+Nessuna modifica al motore cognitivo, alla memoria, agli archivi.
+
+1. PROBLEMA
+   La SEZ-03 accumulava i pensieri: l'intestazione e il corpo venivano
+   appesi in fondo ad area_pensieri, quindi i pensieri precedenti
+   restavano visibili sotto quello nuovo.
+
+2. PUNTO PRECISO INTERVENUTO — public/files/isola_ui.py, solo SEZ-03
+   a) _aggiungi_pensiero(): PRIMA di accodare, self._coda_mostra.clear()
+      -> quando arriva un pensiero nuovo i pendenti vengono scartati:
+      in coda resta un solo elemento, quello presente.
+   b) _prossimo_pensiero(): dopo configure(state="normal") e PRIMA di
+      mark_set/insert, tb.delete("1.0", "end")
+      -> il pensiero che stava per essere sostituito sparisce dalla
+      finestra; ora + corpo si riscrivono da capo per quello nuovo.
+
+   NON TOCCATO: _rivela_blocco, spezza_frasi, _segmenti, costanti
+   ANIMAZIONE_*, _provenienza_mostrata e i dot SEZ-04, indicatore,
+   Controllore.svuota_pensieri()/pensieri(), isola_cognizione,
+   isola_pensiero.pyw, tutti i file .jsonl.
+
+3. ARCHIVIO
+   Nessuna scrittura: i pensieri restano integralmente nei .jsonl, che
+   continua a scrivere il motore cognitivo. Verificato da test (v. 5).
+
+4. NOTA SU MOSTRA_TONALITA_PENSIERI
+   = False (isola_ui.py:1054): l'intestazione resta "HH:MM  ". Portando
+   l'opzione a True diventerebbe "HH:MM  Tonalita' · " e la verifica
+   sotto va letta di conseguenza.
+
+5. TEST — tools/test_pannelli.py, blocco "== ritmo del pensiero =="
+   5 verifiche aggiunte:
+     [OK] nuovo pensiero -> la coda della finestra si azzera (resta 1)
+     [OK] il pensiero precedentemente mostrato e' tolto dalla finestra
+     [OK] resta SOLO l'intestazione del pensiero nuovo (niente resto)
+     [OK] nessuna coda residua: in finestra c'e' solo il presente
+     [OK] SEZ-03: nessuna scrittura su file dentro i metodi del pensiero
+   ESITO: 258/258 verifiche superate (prima: 253/253).
+   Integrita' file consegnati: 9/9.
+   py_compile su isola_ui.py: OK.
+   Nota: la prima stesura del controllo chiedeva "Due" (la tonalita')
+   ed e' FALLITA perche' MOSTRA_TONALITA_PENSIERI = False di default;
+   riscritta sull'intestazione, supera.
+
+6. REGISTRO
+   isola_ui.py: versione 0.19.1 -> 0.19.2 (sha cambia, resta
+   cambiato=true fino alla riconsegna di Emi).
+
 ==============================================================
-Fine documento v1.30.0.
+Fine documento v1.31.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
