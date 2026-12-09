@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.6
+version: 0.19.7
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1731,7 +1731,14 @@ def _costruisci_finestra(controllore: Controllore):
                     setattr(self, f"stanza_{chi}", id_stanza)
                 self._disegna_casa()
             except OSError:
-                pass
+                # FASE 2 — lettura FALLITA: le posizioni non sono
+                # verificabili. Restare col valore vecchio significherebbe
+                # presentare come nota una posizione che non si puo'
+                # leggere: entrambe diventano IGNOTE e la visualizzazione
+                # passa a stato sconosciuto (nessuna pillola accesa).
+                self.stanza_isola = None
+                self.stanza_emi = None
+                self._disegna_casa()
         # ---------------- colonna destra ----------------
         def _costruisci_pannelli(self, parent) -> None:
             """SEZ-08/09/10 — intuizioni, desideri, memoria in tab.
@@ -1832,8 +1839,14 @@ def _costruisci_finestra(controllore: Controllore):
             try:
                 # posizione: il file puo' essere cambiato da un'AZIONE (non
                 # solo dal click su EMI) -> si rilegge qui (PARTE AC sez.91).
-                # Idempotente: se il file manca, esce e tiene lo stato.
+                # FASE 2 — commento aggiornato: se il file manca o non e'
+                # leggibile, le posizioni diventano IGNOTE (None), NON
+                # restano quelle vecchie. Poi la matrice viene riallineata
+                # alle posizioni EFFETTIVAMENTE lette: un campo assente o
+                # non verificabile viene eliminato, mai riempito con un
+                # valore precedente della UI.
                 self._carica_stato_corporeo()
+                self._allinea_matrice(self.stanza_isola, self.stanza_emi)
                 self._aggiorna_assi()
                 self._aggiorna_provenienza()
                 self._aggiorna_azione()

@@ -1,7 +1,7 @@
-version: 1.37.0
+version: 1.38.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.37.0 — 09-12-2026
+Versione: 1.38.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4939,8 +4939,75 @@ isola_pensiero.pyw, systemprompt_Isola.txt: INVARIATI.
    percezione autonoma, acquisizione da parte di Isola della posizione
    di Emi, esplorazione, nuovi meccanismi di senso, memoria strutturata.
 
+PARTE AM — FASE 2 (VERIFICA FINALE): LETTURA FALLITA E MATRICE
+
+Data: 09-12-2026 · doc 1.38.0 · intervento MINIMO
+Gate, contenuti dei prompt, principio epistemico, archivi JSONL,
+isola_pensiero.pyw, systemprompt_Isola.txt: INVARIATI.
+FASE 3 non iniziata.
+
+1. FILE MODIFICATI
+   isola_ui.py               0.19.6 -> 0.19.7   (2 residui + 1 commento)
+   tools/test_pannelli.py    +9 verifiche
+   ANALISI (questo doc)      1.37.0 -> 1.38.0
+
+2. RESIDUO 1 — _carica_stato_corporeo(), ramo OSError
+   PROBLEMA: "except OSError: pass" lasciava INPIANTO le vecchie
+   posizioni. In caso di lettura fallita la UI presentava come NOTA una
+   posizione che non si poteva leggere, e la matrice avrebbe potuto
+   riceverla.
+   FIX: nel ramo di eccezione entrambe le posizioni diventano None e
+   viene richiamato _disegna_casa() -> stato sconosciuto (nessuna
+   pillola accesa). Lettura fallita == posizione ignota.
+
+3. RESIDUO 2 — _aggiorna_pannelli(), matrice non riallineata
+   PROBLEMA: alla rilettura del file la matrice NON veniva aggiornata:
+   poteva restare un room / emi_room non verificato, in contrasto con
+   la cancellazione dei campi ignoti.
+   FIX: subito dopo _carica_stato_corporeo() viene chiamato
+     _allinea_matrice(self.stanza_isola, self.stanza_emi)
+   i due valori provengono DAL FILE appena letto (None se assente o non
+   verificabile), MAI da valori precedenti della UI. Un campo non
+   verificato viene ELIMINATO; gli altri campi della matrice
+   (presence, engine, ...) restano INTATTI.
+
+4. COMMENTO OBSOLETO — _aggiorna_pannelli()
+   "Idempotente: se il file manca, esce e tiene lo stato."
+   -> non piu' vero: se il file manca, le posizioni diventano None.
+   Sostituito con la descrizione del nuovo comportamento (lettura
+   fallita -> ignoto; poi riallineamento della matrice al file letto).
+
+5. TEST — blocco "FASE 2: chiusura", 9 verifiche TUTTE [OK]
+   precondizione: posizioni lette dal file
+   lettura fallita -> entrambe IGNOTE (nessun vecchio valore)
+   lettura fallita -> stato sconosciuto in UI (nessuna pillola,16 badge)
+   pannelli: room riallineata al file letto (cucina)
+   pannelli: emi_room eliminata (posizione non verificata)
+   pannelli: gli altri campi della matrice restano intatti
+   pannelli: file assente -> NESSUN campo di posizione ([])
+   _aggiorna_pannelli: commento obsoleto sostituito
+   _aggiorna_pannelli: la matrice viene riallineata al file letto
+   ESITO:331/331 verifiche superate (prima322/322).
+
+   Nota tecnica: il caso di lettura fallita e' simulato con un
+   PERCORSO-DIRECTORY al posto del file: percorso.exists() e' True e
+   read_text() solleva IsADirectoryError (sottoclasse di OSError),
+   che e' esattamente il ramo corretto.
+
+6. CHIUSURA FASE 2 — stato finale del percorso
+   file di verita' -> lettura (OK / assente / fallita -> None)
+                   -> stato UI (nessuna pillola se ignoto)
+                   -> matrice (campo non verificato ELIMINATO)
+                   -> gate (blocco con avviso)
+                   -> contesto di Gemma (solo Isola)
+   In nessun punto un "non so" diventa un "e' li".
+
+7. NON FATTO — FASE3 (non iniziata)
+   percezione autonoma, acquisizione da parte di Isola della posizione
+   di Emi, esplorazione, nuovi meccanismi di senso, memoria strutturata.
+
 ==============================================================
-Fine documento v1.37.0.
+Fine documento v1.38.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
