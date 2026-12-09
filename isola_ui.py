@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.5
+version: 0.19.6
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1559,13 +1559,24 @@ def _costruisci_finestra(controllore: Controllore):
             self._aggiorna_stato_corporeo(chi)
 
         def _disegna_casa(self) -> None:
+            """Disegna le due righe di stanze della SEZ-05.
+
+            FASE 2 — caso limite 3: attuale None = posizione IGNOTA
+            (frase assente dal file o etichetta non riconosciuta). In
+            quel caso NESSUNA pillola viene evidenziata: la UI non deve
+            mai far sembrare nota una stanza che il file non registra.
+            """
             for chi, attuale in (
                 ("isola", self.stanza_isola), ("emi", self.stanza_emi)
             ):
                 gruppo = getattr(self, f"stanze_{chi}")
+                ignoto = attuale is None
                 for room_id, badge in gruppo.items():
-                    self._stile_pillola(badge, room_id == attuale,
-                                        ACCENTO, ACCENTO_BG)
+                    self._stile_pillola(
+                        badge,
+                        (not ignoto) and room_id == attuale,
+                        ACCENTO, ACCENTO_BG,
+                    )
 
         def _aggiorna_stato_corporeo(self, chi: str = "") -> None:
             """Riscrive isola_stato_corporeo.txt SENZA inventare nulla.
@@ -1601,13 +1612,18 @@ def _costruisci_finestra(controllore: Controllore):
             m_emi = _re.search(r"Emi si trova in ([^.]+)\.", letto)
             m_stato = _re.search(r"(Non sta compiendo[^.]*\.)", letto)
 
+            # room_chat_label(None) tornerebbe la STANZA PREDEFINITA:
+            # con la posizione ignota non la si chiama, altrimenti si
+            # inventerebbe proprio qui (FASE 2, caso limite 3).
             if chi == "emi":
                 # Emi dichiara la SUA posizione: quella di Isola resta
                 # quella del file (fonte del motore azioni)
-                etichetta_emi = room_chat_label(self.stanza_emi)
+                etichetta_emi = (room_chat_label(self.stanza_emi)
+                                 if self.stanza_emi else "")
                 etichetta_isola = m_isola.group(1).strip() if m_isola else ""
             else:
-                etichetta_isola = room_chat_label(self.stanza_isola)
+                etichetta_isola = (room_chat_label(self.stanza_isola)
+                                   if self.stanza_isola else "")
                 etichetta_emi = m_emi.group(1).strip() if m_emi else ""
 
             parti = []
@@ -1681,13 +1697,26 @@ def _costruisci_finestra(controllore: Controllore):
                 LOGGER.exception("Matrice azione non allineata")
 
         def _carica_stato_corporeo(self) -> None:
-            """All'avvio recupera le posizioni dal file, se esiste."""
+            """All'avvio (e a ogni tick) recupera le posizioni dal file.
+
+            FASE 2 — caso limite 3: se la frase MANCA dal file, se il
+            file non esiste o se l'etichetta non e' riconosciuta, la
+            posizione diventa realmente IGNOTA (None). Non si conserva
+            il valore precedente: altrimenti la UI terrebbe una stanza
+            obsoleta che _allinea_matrice() reinserirebbe in room /
+            emi_room, vanificando la cancellazione dei campi ignoti.
+            Nessuna stanza predefinita: ignoto resta ignoto.
+            """
             try:
                 percorso = (
                     Path(self.ctrl.cognizione.uploads_dir)
                     / "isola_stato_corporeo.txt"
                 )
                 if not percorso.exists():
+                    # nessun file: entrambe le posizioni sono ignote
+                    self.stanza_isola = None
+                    self.stanza_emi = None
+                    self._disegna_casa()
                     return
                 testo = percorso.read_text(encoding="utf-8", errors="replace")
                 for etichetta, chi in (("Isola", "isola"), ("Emi", "emi")):
@@ -1696,15 +1725,10 @@ def _costruisci_finestra(controllore: Controllore):
                     m = _re.search(
                         rf"{etichetta} si trova in ([^.]+)\.", testo
                     )
-                    if m:
-                        id_stanza = _ID_PER_LABEL.get(m.group(1).strip())
-                        if id_stanza:
-                            setattr(
-                                self,
-                                f"stanza_{chi}" if chi == "isola"
-                                else "stanza_emi",
-                                id_stanza,
-                            )
+                    # frase assente o etichetta non riconosciuta -> None
+                    id_stanza = (_ID_PER_LABEL.get(m.group(1).strip())
+                                 if m else None)
+                    setattr(self, f"stanza_{chi}", id_stanza)
                 self._disegna_casa()
             except OSError:
                 pass

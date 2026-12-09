@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.1
+version: 0.4.2
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -247,11 +247,16 @@ class Conversazione:
         return self._prompt_cache
 
     def system_prompt(self) -> str:
-        """System prompt + DOVE SI TROVA Isola (ed Emi).
+        """System prompt + DOVE SI TROVA Isola.
 
-        isola_stato_corporeo.txt e' stato progettato apposta per questo:
-        senza, in chat Isola non sa in quale stanza sia ne' dove sia Emi,
-        e la domanda "dove siamo?" resta senza dati. La posizione non sta
+        FASE 2 — principio epistemico: a Gemma arriva SOLO la posizione
+        di Isola e il SUO stato. La posizione di Emi resta al gate di
+        presenza, che e' interno al sistema: Isola deve acquisirla per
+        percezione, esperienza o memoria (compito della FASE 3).
+
+        isola_stato_corporeo.txt e' il file di verita': senza, in chat
+        Isola non sa in quale stanza sia e la domanda "dove sei?" resta
+        senza dati (nessuna posizione inventata). La posizione non sta
         nel DNA perche' cambia: entra qui, a ogni turno.
         """
         base = str(self.carica_prompt().get("testo") or "")

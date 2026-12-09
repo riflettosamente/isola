@@ -1,7 +1,7 @@
-version: 1.36.0
+version: 1.37.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.36.0 — 09-12-2026
+Versione: 1.37.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -4876,8 +4876,71 @@ FASE 3 non iniziata.
    Nessuna modifica al principio epistemico: a Gemma non arriva la
    posizione di Emi.
 
+PARTE AL — FASE 2 (chiusura): LA POSIZIONE IGNOTA ANCHE NELLO STATO UI
+
+Data: 09-12-2026 · doc 1.37.0 · intervento CIRCOSCRITTO
+FASE 3 non iniziata. Gate, contenuti dei prompt, archivi JSONL,
+isola_pensiero.pyw, systemprompt_Isola.txt: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_ui.py               0.19.5 -> 0.19.6
+   isola_conversazione.py    0.4.1  -> 0.4.2   (SOLO docstring)
+   tools/test_pannelli.py    +9 verifiche
+   ANALISI (questo doc)      1.36.0 -> 1.37.0
+
+2. PROBLEMA
+   _carica_stato_corporeo() conservava stanza_isola / stanza_emi
+   quando la relativa frase MANCAVA dal file o l'etichetta non era
+   riconosciuta. Due conseguenze a catena:
+   - la UI continuava a mostrare una stanza che il file non registra;
+   - _allinea_matrice() poteva ricevere un valore UI OBSOLETO e
+     reinserirlo in room / emi_room, VANIFICANDO la cancellazione dei
+     campi ignoti fatta nella correzione precedente.
+
+3. FIX — tre punti, tutti in isola_ui.py
+   a) _carica_stato_corporeo(): frase assente, file assente o
+      etichetta non riconosciuta -> None (IGNOTO).
+      Nessun valore conservato, nessuna stanza predefinita. Anche
+      l'assenza del file azzera ENTRAMBE le posizioni.
+   b) _disegna_casa(): attuale None -> NESSUNA pillola evidenziata.
+      La UI non fa mai sembrare nota una stanza che il file non
+      registra. (Con una nota e una ignota: esattamente1 pillola su16.)
+   c) _aggiorna_stato_corporeo(): GUARD su room_chat_label(None), che
+      tornerebbe DEFAULT_ROOM ("soggiorno"): con la posizione ignota
+      la funzione non viene chiamata, quindi nessuna stanza
+      predefinita finisce nel file.
+
+4. DOCSTRING AGGIORNATA
+   isola_conversazione.system_prompt():
+     "System prompt + DOVE SI TROVA Isola (ed Emi)."
+       -> "System prompt + DOVE SI TROVA Isola."
+   con il principio epistemico (a Gemma solo la posizione di Isola) e
+   il rinvio alla FASE 3 per l'acquisizione della posizione di Emi.
+
+5. TEST — blocco "FASE 2: caso limite 3 (stato UI)",9 verifiche [OK]
+   file assente -> entrambe le posizioni IGNOTE (nessun default)
+   frase di Emi assente -> Emi IGNOTA (valore obsoleto eliminato)
+   etichetta non riconosciuta -> IGNOTA (nessun valore conservato)
+   _disegna_casa: posizione ignota -> NESSUNA pillola evidenziata
+   _disegna_casa: una nota + una ignota -> ESATTAMENTE1 pillola (1 su16)
+   posizione ignota -> NESSUNA stanza predefinita scritta
+   ripristino: dopo il load Emi e' ignota, non la memoria vecchia
+   matrice: room aggiornata, emi_room ABSENTE
+   docstring: non afferma piu' che Gemma riceve la posizione di Emi
+   ESITO:322/322 verifiche superate (prima313/313).
+
+6. CHIUSURA FASE 2
+   Con questo intervento la catena e' completa:
+     file di verita' -> stato UI (None = ignoto) -> matrice (campo
+     assente) -> gate (blocco) -> contesto di Gemma (solo Isola).
+   Nessun punto del percorso trasforma piu' un "non so" in un "e' li".
+
+7. NON FATTO — FASE3 (non iniziata)
+   percezione autonoma, acquisizione da parte di Isola della posizione
+   di Emi, esplorazione, nuovi meccanismi di senso, memoria strutturata.
+
 ==============================================================
-Fine documento v1.36.0.
+Fine documento v1.37.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
