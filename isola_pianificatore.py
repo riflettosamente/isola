@@ -52,7 +52,7 @@ MAX_RESUME_STEPS = 6
 
 
 PLAN_SYSTEM_PROMPT = """Sei il pianificatore del corpo di Isola, una presenza che vive in una casa simulata insieme a Emi.
-Ricevi un messaggio di Emi e devi decidere UNA cosa: il messaggio richiede a Isola di COMPIERE un gesto fisico nel suo mondo?
+Ricevi UN INGRESSO di due tipi: (a) un MESSAGGIO DI Emi; (b) una PERCEZIONE AMBIENTALE, per esempio un rumore percepito in casa. NON presupporre che ogni ingresso sia una richiesta di Emi: nel caso (b) non lo è (vedi "ORIGINE DEL MESSAGGIO" qui sotto). In entrambi i casi decidi UNA cosa: l'ingresso chiede o suggerisce a Isola di COMPIERE un gesto fisico nel suo mondo?
 
 SONO azioni:
 1. Richieste di fare qualcosa: muoversi, portare, preparare, aprire, pulire, cercare, sistemare, accendere... (es. "portami un bicchiere d'acqua", "apri la finestra").

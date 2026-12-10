@@ -1,7 +1,7 @@
-version: 1.41.0
+version: 1.42.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.41.0 — 09-12-2026
+Versione: 1.42.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5272,8 +5272,54 @@ Gate, archivi JSONL, memoria semantica, altri moduli: NON toccati.
    nessuna modifica ad altri moduli, al gate, ad archivi o a memoria;
    nessuna altra funzionalita'.
 
+PARTE AQ — FASE 3 (ULTIMO AGGIUSTAMENTO): APERTURA DEL PROMPT
+
+Data: 09-12-2026 · doc 1.42.0 · UN file, UNA stringa
+Nessun altro modulo, nessuna versione, nessuna logica toccata.
+
+1. FILE MODIFICATO
+   isola_pianificatore.py  0.9.4-percezione (invariata: solo stringa)
+
+2. PROBLEMA
+   L'apertura di PLAN_SYSTEM_PROMPT diceva "Ricevi un messaggio di
+   Emi", cioe' presumeva che OGNI ingresso fosse una richiesta di Emi.
+   Incoerente con la sezione "ORIGINE DEL MESSAGGIO", che distingue
+   (a) messaggio di Emi e (b) percezione ambientale.
+
+3. FIX (righe 54-55)
+   PRIMA: "Ricevi un messaggio di Emi e devi decidere UNA cosa: il
+          messaggio richiede a Isola di COMPIERE un gesto fisico nel
+          suo mondo?"
+   DOPO : "Ricevi UN INGRESSO di due tipi: (a) un MESSAGGIO DI Emi;
+          (b) una PERCEZIONE AMBIENTALE, per esempio un rumore percepito
+          in casa. NON presupporre che ogni ingresso sia una richiesta
+          di Emi: nel caso (b) non lo e' (vedi ORIGINE DEL MESSAGGIO
+          qui sotto). In entrambi i casi decidi UNA cosa: l'ingresso
+          chiede o suggerisce a Isola di COMPIERE un gesto fisico nel
+          suo mondo?"
+   Il nuovo testo rimanda esplicitamente alla sezione gia' esistente.
+
+4. NON TOCCATO
+   "ORIGINE DEL MESSAGGIO" (rumore, autonomia, {"azione": false}),
+   percezione sonora, decisione autonoma, movimento, percezione
+   visiva, gate, archivi, altri moduli.
+
+5. VERIFICHE
+   ESITO:375/375 verifiche superate (invariate: nessuna logica toccata).
+   Nel bundle del preview (1.692.601 B, 17:08:52):
+   - nuova istruzione presente
+   - vecchia istruzione rimossa
+   - ORIGINE DEL MESSAGGIO intatto
+   - "decidi TU in autonomia" intatto
+
+6. CHIUSURA DELLA FASE 3 — SCENARIO 1
+   Architettura: percezione uditiva -> interpretazione -> decisione
+   autonoma -> pianificatore -> motore azioni -> arrivo -> percezione
+   visiva -> gate aperto. Nessun nuovo motore, nessuna nuova
+   architettura sensoriale.
+
 ==============================================================
-Fine documento v1.41.0.
+Fine documento v1.42.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
