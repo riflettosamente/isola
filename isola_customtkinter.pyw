@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.1
+version: 0.13.2
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -229,6 +229,11 @@ class CicloPonte:
     def tick(self) -> list:
         """Un passaggio del ponte. Ritorna i risultati (o [])."""
         self._audit_posizione()
+        # FASE 3 — PRIMO COMPORTAMENTO: la percezione del rumore NON
+        # dipende dai risultati del ponte (e quindi non dipende dal chat
+        # di Emi): parte da sola, finche' le due posizioni sono note e
+        # diverse (docs/VERIFICA.md sez.18).
+        self._percezione_e_movimento()
         if self.ponte is None or self.azioni is None:
             return []
         try:
@@ -488,6 +493,69 @@ class CicloPonte:
             return
 
         self._mostra("Non è un'azione da compiere.", "non_azione")
+
+    # ------------------------------------------------------------------
+    # FASE 3 — PERCEZIONE E MOVIMENTO VERSO IL RUMORE
+    # (docs/VERIFICA.md sez.18)
+    #
+    # Vincoli rispettati:
+    #  - Isola riceve un SUONO, mai la posizione di Emi
+    #  - nessun segnale dal tentativo di Emi di scrivere in chat
+    #  - nessun messaggio o contenuto di Emi prima dell'incontro
+    #  - movimento con il pianificatore e il motore azioni ESISTENTI
+    #  - nessuna esplorazione autonoma: si va solo verso il rumore
+    # ------------------------------------------------------------------
+    def _percezione_e_movimento(self) -> None:
+        if not (self.pianificatore and self.azioni and self.cognizione):
+            return
+        try:
+            from isola_posizioni import percezione_sonora
+
+            stimolo = percezione_sonora(self.cognizione.uploads_dir)
+        except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
+            return
+        if not stimolo:
+            # stessa stanza o posizione ignota: il rumore e' cessato e la
+            # prossima separazione potra' ripartire da zero
+            self._rumore_percepito = ""
+            return
+        # UNA volta per rumore distinto, mai in parallelo con un altro
+        # lavoro del pianificatore (plan_action richiede decine di secondi)
+        if self._pianificatore_occupato or stimolo == getattr(
+            self, "_rumore_percepito", ""
+        ):
+            return
+        self._rumore_percepito = stimolo
+        self._pianificatore_occupato = True
+        threading.Thread(
+            target=self._pianifica_rumore,
+            args=(stimolo,),
+            daemon=True,
+            name="isola-rumore",
+        ).start()
+
+    def _pianifica_rumore(self, stimolo: str) -> None:
+        """Thread: il pianificatore decide se raggiungere il rumore."""
+        try:
+            outcome = self.pianificatore.plan_action(
+                stimolo, origine="percezione ambientale")
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Pianificatore sul rumore fallito")
+            outcome = None
+        finally:
+            self._pianificatore_occupato = False
+        try:
+            if not outcome or not outcome.get("azione"):
+                return     # Isola ha sentito e non e' andata: nessun moto
+            # il motore azioni ESISTENTE (episodio attivo -> rifiuto) e'
+            # lui a scrivere la posizione passo per passo
+            event = self.azioni.start_generated(outcome, requester="isola")
+            self._mostra(
+                event.display if event.ok else event.reason,
+                "azione" if event.ok else "azione_rifiutata",
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Movimento verso il rumore fallito")
 
     def avvia(self) -> None:
         self._chiuso.clear()

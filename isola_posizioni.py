@@ -1,6 +1,6 @@
 """
 isola_posizioni.py — lettore centralizzato della presenza (FASE 1)
-version: 0.1.0
+version: 0.2.0
 
 Legge e interpreta isola_stato_corporeo.txt, l'UNICA fonte di verita'
 sulle posizioni di Isola ed Emi (vedi docs/VERIFICA.md sez.12).
@@ -135,3 +135,44 @@ def avviso_blocco(p: Optional[Presenza]) -> str:
             "Se vuoi, posso raggiungerti."
         )
     return ""  # consentita: nessun avviso
+
+
+# ---------------------------------------------------------------------
+# FASE 3 — PRIMO COMPORTAMENTO: percezione locale di Isola
+# (docs/VERIFICA.md sez.18)
+#
+# Il SISTEMA conosce entrambe le posizioni (e' lo stesso modulo che
+# alimenta il gate). Qui esce SOLO cio' che Isola puo' percepire:
+#   stanze diverse -> un RUMORE da indagare (mai "Emi e' li")
+#   stessa stanza   -> la VISTA di Emi (l'arrivo la rende possibile)
+#   ignoto          -> niente: nessuna percezione inventata
+# ---------------------------------------------------------------------
+
+def percezione_sonora(uploads_dir) -> str:
+    """Stimolo uditivo simulato: rumori provenienti dall'altra stanza.
+
+    Non contiene MAI l'informazione che Emi e' in quella stanza: solo
+    un suono e la stanza da cui arriva (che e' cio' che serve al
+    pianificatore per orientarsi). Stessa stanza o posizione ignota ->
+    stringa vuota: nessun rumore inventato, nessuna esplorazione.
+    """
+    p = leggi_presenza(uploads_dir)
+    if p.stato != DIVERSE:
+        return ""
+    return (
+        f"Percezione uditiva: un rumore proviene da {p.emi} — passi, "
+        "un fruscio di stoffa, uno scricchiolio. Da qui non vedi nulla: "
+        "senti soltanto."
+    )
+
+
+def percezione_visiva(uploads_dir) -> str:
+    """Percezione visiva LOCALE: disponibile solo nella stessa stanza.
+
+    E' l'arrivo a rendere possibile la comunicazione (il gate la
+    apre): prima non c'e' nulla da vedere, dopo si vede.
+    """
+    p = leggi_presenza(uploads_dir)
+    if p.stato != CONSENTITA:
+        return ""
+    return "Percezione visiva: Emi e' in questa stanza."

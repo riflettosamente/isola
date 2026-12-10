@@ -1,7 +1,7 @@
-version: 1.38.0
+version: 1.39.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.38.0 — 09-12-2026
+Versione: 1.39.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5006,8 +5006,114 @@ FASE 3 non iniziata.
    percezione autonoma, acquisizione da parte di Isola della posizione
    di Emi, esplorazione, nuovi meccanismi di senso, memoria strutturata.
 
+PARTE AN — FASE 3, PRIMO COMPORTAMENTO: ISOLA RAGGIUNGE EMI
+
+Data: 09-12-2026 · doc 1.39.0
+Primo scenario della FASE 3, implementato SOLO con architettura esistente.
+
+1. FILE MODIFICATI (4 + test)
+   isola_posizioni.py          0.1.0 -> 0.2.0   (2 funzioni di percezione)
+   isola_cognitive_engine.py   0.5.2 -> 0.5.3   (blocco [Percezione])
+   isola_pianificatore.py      0.9.1-casa -> 0.9.2-percezione (origine)
+   isola_customtkinter.pyw     0.13.1 -> 0.13.2 (CicloPonte: percezione)
+   tools/test_pannelli.py      +18 verifiche
+   ANALISI (questo doc)        1.38.0 -> 1.39.0
+
+   INVARIATI: isola_azioni (nessuna modifica), gate di presenza,
+   isola_conversazione, isola_llm, isola_memoria, isola_chat_ponte,
+   isola_ui, i 3 isola_strumento_, isola_webui, impulsi_isola,
+   systemprompt_Isola.txt, isola_pensiero.pyw, archivi JSONL,
+   memoria semantica.
+
+2. VERIFICA PRELIMINARE (prima di toccare qualsiasi file)
+   File strettamente necessari: i 4 sopra. Verifiche di fattibilita':
+   - isola_azioni.start_generated() accetta GIÀ `requester` (riga230) e
+     lo usa solo per registrare l'episodio (riga276) -> si puo' dire
+     "isola" senza toccare il motore azioni;
+   - isola_pianificatore.plan_action() non riceve MAI `positions` dalla
+     shell -> nessuna fuga della posizione di Emi verso Gemma;
+   - CicloPonte possiede GIA' pianificatore + azioni + cognizione ->
+     nessun nuovo cablaggio nel Controllore;
+   - il gate di presenza non serve a questo flusso e NON viene toccato.
+   -> il comportamento e' implementabile rispettando TUTTI i vincoli.
+
+3. FLUSSO IMPLEMENTATO
+   (1) CicloPonte.tick() chiama _percezione_e_movimento() DOPO
+       _audit_posizione(), INDEPENDENTEMENTE dai risultati del ponte:
+       la percezione non deriva in alcun modo dal chat di Emi.
+   (2) percezione_sonora(uploads): stanze diverse -> "un rumore proviene
+       da {stanza} - passi, fruscio, scricchiolio. Da qui non vedi
+       nulla: senti soltanto." SENZA mai nominare Emi. Stessa stanza o
+       posizione ignota -> stringa vuota.
+   (3) il motore cognitivo inietta [Percezione] nel user_content del
+       pensiero, subito dopo [Dove sei]: Gemma interpreta un SUONO,
+       non un fatto. (isola_cognitive_engine, dopo la riga1883)
+   (4) dedupe: UNA valutazione per stimolo distinto, mai in parallelo
+       con un altro lavoro del pianificatore; stimolo cessato -> reset.
+   (5) plan_action(stimolo, origine="percezione ambientale") ->
+       etichetta "Percezione ambientale (...) - NON e' un messaggio di
+       Emi". Default origine="Emi" -> testo di sempre, invariato.
+   (6) esito con "azione": isola_azioni.start_generated(outcome,
+       requester="isola") -> il motore ESISTENTE muove Isola e aggiorna
+       la sua posizione passo per passo (come per ogni altra azione).
+   (7) ARRIVO: le posizioni coincidono -> percezione_visiva() ("Emi e'
+       in questa stanza") e il GATE si apre da solo: la comunicazione
+       diventa possibile solo adesso.
+
+4. VINCOLI RISPETTATI (ogni riga verificata da un test)
+   - Isola conosce SOLO la propria posizione -> [Dove sei] invariato
+   - nessuna posizione di Emi preventiva -> il rumore non la nomina
+   - nessun segnale dal tentativo di Emi di scrivere -> aggancio
+     indipendente dai risultati del ponte
+   - nessun messaggio/contenuto di Emi prima dell'incontro -> nessun
+     `conversation` nel piano del rumore, etichetta onesta
+   - nessuna esplorazione autonoma -> si va SOLO verso il rumore
+   - nessun nuovo motore di movimento -> pianificatore + azioni esistenti
+   - gate di presenza NON modificato
+   - systemprompt_Isola.txt, isola_pensiero.pyw, archivi JSONL, memoria
+     semantica NON toccati
+
+5. TEST — blocco "FASE 3: rumore e movimento",18 verifiche [OK]
+   rumore: presente e indica la stanza da cui arriva
+   rumore: NON dice che Emi e' in quella stanza
+   vista: niente da vedere finche' siamo in stanze diverse
+   rumore: nessuno quando sono nella stessa stanza
+   vista: stessa stanza -> Emi e' visibile
+   ignoto: NESSUNA percezione inventata
+   motore: il pensiero riceve il blocco [Percezione]
+   motore: entrambe le percezioni sono iniettate
+   motore: Isola continua a ricevere la SUA posizione
+   pianificatore: origine opzionale, default 'Emi' invariato
+   pianificatore: la percezione non e' presentata come messaggio di Emi
+   shell: la percezione e' agganciata al ciclo del ponte
+   shell: il movimento e' richiesto da Isola, non da Emi
+   shell: lo stimolo arriva dal modulo di presenza
+   il rumore viene registrato una sola volta (dedupe sullo stimolo)
+   pianificatore: origine passata ('percezione ambientale')
+   motore azioni: avviato con requester 'isola'
+   pianificatore libero dopo la valutazione
+   ESITO:349/349 verifiche superate (prima331/331).
+
+6. LIMITI DICHIARATI
+   a) il rumore NOMINA la stanza: Isola sa da dove arriva il suono.
+      Non sa che ci sia Emi, ma la coincidenza sara' evidente all'arrivo.
+   b) il rumore e' SIMULATO: non nasce da un suono reale prodotto da Emi.
+   c) il piano del rumore non riceve `positions` (coerente col vincolo):
+      il pianificatore orienta il tragitto dalla stanza del rumore.
+   d) la percezione visiva arriva a OGNI pensiero nella stessa stanza,
+      non solo subito dopo l'arrivo: non c'e' uno stato "appena arrivata".
+   e) se un episodio e' gia' in corso, start_generated rifiuta e lo
+      stimolo e' gia' marcato: nessun riprovare finche' le stanze non
+      cambiano di nuovo.
+   f) _percezione_e_movimento non gira se il ponte e' assente (tick esce
+      prima): la shell reale ha sempre un ponte.
+
+7. NON FATTO (fuori da questo scenario)
+   altre percezioni (olfatto, tatto), esplorazione autonoma delle
+   stanze, dialogo post-incontro, FASE 3 completa.
+
 ==============================================================
-Fine documento v1.38.0.
+Fine documento v1.39.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.1-casa
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.2-percezione
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -403,7 +403,12 @@ class IsolaPlanner:
         prior_refusal: Optional[Dict[str, Any]] = None,
         conversation: str = "",
         positions: str = "",
+        origine: str = "Emi",
     ) -> Optional[Dict[str, Any]]:
+        # FASE 3: origine="Emi" (default) comporta SEMPRE il testo di
+        # sempre. Qualsiasi altro valore indica una PERCEZIONE e non un
+        # messaggio: il pianificatore non deve attribuire ad Emi una
+        # richiesta che non ha fatto (docs/VERIFICA.md sez.18).
         """None = errore (LM Studio non raggiungibile o risposta inutilizzabile).
         prior_refusal: rifiuto precedente sullo stesso intento, quando
         era rivalutabile: viene allegato per una rivalutazione contestuale.
@@ -432,7 +437,14 @@ class IsolaPlanner:
             )
         if positions.strip():
             user += f"Posizioni attuali: {positions.strip()[:200]}\n\n"
-        user += f"Messaggio di Emi:\n{_clip(message, 600)}"
+        if origine == "Emi":
+            user += f"Messaggio di Emi:\n{_clip(message, 600)}"
+        else:
+            # FASE 3 — NON e' un messaggio di Emi: e' una PERCEZIONE (un
+            # rumore). Senza questa distinzione il piano fingersi una
+            # richiesta che Emi non ha mai fatto.
+            user += (f"Percezione ambientale ({origine}) — NON e' un "
+                     f"messaggio di Emi:\n{_clip(message, 600)}")
         if prior_refusal:
             conditions = prior_refusal.get("condizioni") or []
             conditions_text = (

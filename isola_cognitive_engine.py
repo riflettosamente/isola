@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.5.2
+version: 0.5.3
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -1881,6 +1881,21 @@ class IsolaCognitiveEngine:
         dove_sono = self._stato_corporeo()
         if dove_sono:
             user_content += f"\n\n[Dove sei]: {dove_sono}"
+
+        # FASE 3 — PRIMO COMPORTAMENTO: percezione locale (docs/VERIFICA.md
+        # sez.18). Il SISTEMA sa dove sono entrambi, ma qui entra SOLO cio'
+        # che Isola puo' percepire: un rumore da indagare quando le stanze
+        # sono diverse, la vista di Emi quando sono insieme. Mai la posizione
+        # di Emi come INFORMAZIONE, e nessun segnale dal chat di Emi.
+        try:
+            from isola_posizioni import percezione_sonora, percezione_visiva
+
+            percezione = (percezione_sonora(self.uploads_dir)
+                          or percezione_visiva(self.uploads_dir))
+        except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
+            percezione = ""
+        if percezione:
+            user_content += f"\n\n[Percezione]: {percezione}"
 
         payload = {
             "model": self.model_name,
