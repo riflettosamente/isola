@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.20.0
+version: 0.20.1
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1020,9 +1020,17 @@ class Controllore:
         """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
         self.segnala_attivita_chat()
 
+        # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
+        # plan_action, che richiede decine di secondi, cosi' il polling
+        # di CicloPonte.tick() non puo' intercettare il messaggio durante
+        # l'elaborazione — e va fatta ANCHE quando si cade sulla chat
+        # normale (pianificatore assente o irraggiungibile).
+        # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
+        # con il thread del ponte (docs/VERIFICA.md sez.23).
+        self._segna_ponte(testo)
+
         # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
         if self._e_interrupt(testo):
-            self._segna_ponte(testo)
             event = None
             if self.azioni is not None:
                 try:
@@ -1047,22 +1055,23 @@ class Controllore:
         if outcome is None:
             return self._chat(testo)      # non raggiungibile: chat
 
-        # da qui in poi il messaggio e' GESTITO: il ponte non lo tocca
-        self._segna_ponte(testo)
-
         if outcome.get("azione"):
             battuta = str(outcome.get("risposta") or "").strip()
             if not battuta:
                 battuta = "Vado a vedere."
             self._registra_turno(testo, battuta)
+            # UNA SOLA battuta in chat. Avvio e avanzamento dell'azione
+            # li comunica il pannello AZIONE (SEZ-07): event.display non
+            # entra piu' in chat come seconda risposta.
             self._mostra_risposta(battuta)
             if self.azioni is not None:
                 event = self.azioni.start_generated(outcome,
                                                     requester="emi")
-                # il Controllore non ha _mostra(tipo): la riga dell'azione
-                # entra in chat come battuta di Isola
-                self._mostra_risposta(event.display if event.ok
-                                      else event.reason)
+                if not event.ok:
+                    # l'avvio non e' riuscito: lo dice la barra di stato,
+                    # non un secondo messaggio in chat
+                    self._mostra_stato(
+                        f"Azione non avviata: {event.reason}")
             return {"eseguito": True, "risposta": battuta, "tipo": "azione"}
 
         rifiuto = str(outcome.get("rifiuto") or "").strip()

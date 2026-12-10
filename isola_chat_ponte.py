@@ -469,9 +469,12 @@ class IsolaChatBridge:
 
     def process(self, action_engine, defer_unknown: bool = False) -> List[BridgeResult]:
         results: List[BridgeResult] = []
-        gestiti = set(self.state.get("gestiti") or [])
         for message in self.poll_new_emi_messages():
-            if message_signature(message.text) in gestiti:
+            # si rilegge a OGNI messaggio: la marcatura arriva dal
+            # Controllore mentre questo thread gira, quindi uno snapshot
+            # preso prima del loop perderebbe gli ultimi segnamenti
+            # (corsa con CicloPonte.tick()).
+            if message_signature(message.text) in (self.state.get("gestiti") or []):
                 continue    # gia' gestito dal Controllore: niente doppio
             try:
                 result = self.interpret(

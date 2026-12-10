@@ -1,7 +1,7 @@
-version: 1.43.0
+version: 1.44.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.43.0 — 09-12-2026
+Versione: 1.44.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5417,8 +5417,67 @@ Eliminata la doppia elaborazione dello stesso messaggio di Emi.
    nessuna modifica a percezione, rumori, gate, archivi, memoria
    semantica, systemprompt_Isola.txt, isola_pensiero.pyw.
 
+PARTE AS — FASE 4b: MARCATURA PRIMA E UNA SOLA BATTUTA IN CHAT
+
+Data: 09-12-2026 · doc 1.44.0 · due dettagli in isola_ui.py
+Ciclo dei rumori, gate, percezione: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_ui.py               0.20.0 -> 0.20.1   (2 dettagli)
+   isola_chat_ponte.py       lettura live di gestiti (nessuna riga
+                             version: invariata nel file)
+   tools/test_pannelli.py    +4 verifiche,1 aggiustata
+   ANALISI (questo doc)      1.43.0 -> 1.44.0
+
+2. CORREZIONE 1 — MARCATURA DEL MESSAGGIO
+   _segna_ponte(testo) e' stata spostata ALL'INIZIO di _inoltra, PRIMA
+   di plan_action:
+   - plan_action richiede decine di secondi: con la marcatura dopo, il
+     polling di CicloPonte.tick() poteva intercettare il messaggio in
+     quella finestra;
+   - la marcatura vale ORA anche nei FALLBACK verso la chat normale
+     (pianificatore assente o irraggiungibile): prima restava non
+     marcato e un giro di proiezione successivo lo avrebbe rielaborato
+     (seconda chiamata a Gemma).
+
+3. CORREZIONE 2 — UNA SOLA BATTUTA NEL RAMO AZIONE
+   Rimosso self._mostra_risposta(event.display): era una SECONDA
+   risposta in chat. Ora:
+   - in chat entra solo la battuta "risposta" del piano;
+   - avvio e avanzamento dell'azione li comunica il pannello AZIONE
+     (SEZ-07, _aggiorna_azione: status + "[n/total] display" preso da
+     azioni.current_view());
+   - se l'avvio NON riesce (es. episodio gia' in corso), lo dice la
+     BARRA DI STATO ("Azione non avviata: ..."), non un secondo
+     messaggio in chat.
+
+4. SINCRONIZZAZIONE CON CicloPonte.tick() (verificata)
+   - stessa ISTANZA di ponte -> lo STESSO dict self.state: nessuna
+     copia, nessuna perdita di aggiornamenti fra i due thread;
+   - segna_gestito(): muta il dict e persiste con temp + fsync +
+     os.replace (atomico): l'altro thread rilegge sempre uno stato
+     coerente, mai un file a meta';
+   - process(): NON fa piu' snapshot di "gestiti" prima del loop ma
+     rilegge self.state a OGNI messaggio -> non puo' perdere una
+     marcatura avvenuta durante il ciclo;
+   - ordine: la marcatura avviene PRIMA che il messaggio entri nella
+     proiezione (scritta dopo, in _registra_turno / rispondi): non
+     c'e' finestra in cui il ponte lo veda non marcato.
+
+5. TEST —4 verifiche nuove +1 aggiustata, TUTTE [OK]
+   azione: UNA sola battuta in chat, niente event.display
+   marcato PRIMA di plan_action, non dopo
+   pianificatore assente: chat normale + messaggio marcato
+   pianificatore None: chat normale + messaggio marcato
+   ponte: process() rilegge i messaggi gia' gestiti a ogni ciclo
+   ESITO:398/398 verifiche superate (prima394/394).
+
+6. INVARIATI
+   ciclo autonomo dei rumori (FASE3), gate di presenza, percezione
+   sensoriale, motore azioni, rifiuti dello Statuto, memoria.
+
 ==============================================================
-Fine documento v1.43.0.
+Fine documento v1.44.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
