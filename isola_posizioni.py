@@ -1,9 +1,10 @@
 """
-isola_posizioni.py — lettore centralizzato della presenza (FASE 1)
+isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
 version: 0.2.0
 
 Legge e interpreta isola_stato_corporeo.txt, l'UNICA fonte di verita'
 sulle posizioni di Isola ed Emi (vedi docs/VERIFICA.md sez.12).
+Il SISTEMA puo' conoscere entrambe; qui esce solo cio' che serve.
 
 PRINCIPI
   1. NON inventa mai una posizione mancante: file assente, frase
@@ -15,13 +16,19 @@ PRINCIPI
         posizione_sconosciuta una delle due non e' registrata ->
                              comunicazione bloccata, non verificabile
 
-USO (FASE 1)
+USO — FASE 1 (gate di presenza)
     from isola_posizioni import avviso_blocco, leggi_presenza
     p = leggi_presenza(uploads_dir)
     if not p.consentita:
         mostra(avviso_blocco(p))
         return
     ...
+
+USO — FASE 3 (percezioni locali di Isola)
+    from isola_posizioni import percezione_sonora, percezione_visiva
+    rumore = percezione_sonora(uploads_dir)   # stanze diverse: un suono
+    vista  = percezione_visiva(uploads_dir)   # stessa stanza: vede Emi
+    # nessuna delle due nomina Emi quando le stanze sono diverse
 
 NON MODIFICA: motore cognitivo, pianificatore, motore azioni, archivi.
 """
@@ -33,7 +40,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"   # riallineato all'intestazione (version: 0.2.0)
 
 FILE_STATO = "isola_stato_corporeo.txt"
 

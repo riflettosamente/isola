@@ -1,7 +1,7 @@
-version: 1.39.0
+version: 1.40.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.39.0 — 09-12-2026
+Versione: 1.40.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5112,8 +5112,93 @@ Primo scenario della FASE 3, implementato SOLO con architettura esistente.
    altre percezioni (olfatto, tatto), esplorazione autonoma delle
    stanze, dialogo post-incontro, FASE 3 completa.
 
+PARTE AO — FASE 3 (CORREZIONI MIRATE ALLA PRIMA IMPLEMENTAZIONE)
+
+Data: 09-12-2026 · doc 1.40.0 · solo i4 punti richiesti
+Gate, archivi JSONL, memoria semantica: NON toccati.
+Nessun nuovo motore, nessuna nuova architettura.
+
+1. FILE MODIFICATI
+   isola_pianificatore.py     0.9.2-percezione -> 0.9.3-percezione
+   isola_azioni.py            0.7.2 -> 0.7.3
+   isola_conversazione.py     0.4.2 -> 0.4.3
+   isola_posizioni.py         VERSION 0.1.0 -> 0.2.0 + intestazione
+   tools/test_pannelli.py     +17 verifiche (1 asserzione aggiustata)
+   ANALISI (questo doc)       1.39.0 -> 1.40.0
+
+2. CORREZIONE 1 — PLAN_SYSTEM_PROMPT (isola_pianificatore.py)
+   Aggiunti due punti alle regole:
+   - ORIGINE DEL MESSAGGIO: (a) "Messaggio di Emi: ..." = RICHIESTA;
+     (b) "Percezione ambientale (...) - NON e' un messaggio di Emi: ..."
+     = RUMORE percepito, NON una richiesta di nessuno. In caso (b)
+     Isola decide in autonomia: puo' pianificare di raggiungere la
+     provenienza del rumore, oppure rispondere {"azione": false} e non
+     agire affatto. Vietato attribuire al rumore una volonta' di Emi.
+   - nel caso (b) la destinazione e' la STANZA DA CUI ARRIVA IL RUMORE,
+     non la posizione di Emi: Isola va a guardare, non sa gia' che Emi
+     e' li. Restano valide le regole su casa, pericolo e rifiuto.
+
+3. CORREZIONE 2 — isola_azioni.start_generated()
+   `requester` (gia' registrato nell'episodio) ha ora effetto sul testo:
+     requester != "emi"  -> goal di default "Compiere l'azione decisa
+                           da Isola" e apertura "Vado a vedere: {goal}"
+     requester == "emi"  -> IDENTICO a prima ("Compiere l'azione
+                           richiesta da Emi" / "Accolgo la richiesta di
+                           Emi: {goal}")
+   Verificato che con requester="emi" il display non cambia di una
+   virgola: nessuna regressione sulle azioni normali.
+
+4. CORREZIONE 3 — isola_conversazione.system_prompt()
+   Aggiunto il blocco [Percezione] con percezione_visiva(), disponibile
+   al motore della conversazione SOLO quando le posizioni coincidono.
+   In stanze diverse o posizione ignota non viene anticipata nulla.
+   [Dove sei] (solo Isola) resta invariato.
+
+5. CORREZIONE 4 — isola_posizioni.py
+   VERSION = "0.1.0" era rimasto indietro rispetto all'intestazione
+   (version: 0.2.0): riallineato a 0.2.0.
+   Intestazione aggiornata: "presenza (FASE 1) + percezioni locali
+   (FASE 3)", con la sezione USO delle due funzioni di percezione.
+
+6. TEST — blocco "FASE 3: correzioni",17 verifiche TUTTE [OK]
+   piano: il rumore e' dichiarato NON una richiesta di Emi
+   piano: Isola decide in autonomia se agire o meno
+   piano: e' previsto di NON agire
+   piano: destinazione = stanza del rumore, non la posizione di Emi
+   azioni: con Emi il testo resta di sempre (Accolgo la richiesta di Emi...)
+   azioni: azione autonoma NON parla di richiesta di Emi (Vado a vedere...)
+   azioni: azione autonoma ha un testo proprio
+   chat: stessa stanza -> la vista di Emi e' disponibile
+   chat: stanze diverse -> la vista NON viene anticipata
+   chat: la posizione di Isola resta sempre disponibile
+   isola_posizioni: VERSION riallineata a 0.2.0
+   isola_posizioni: intestazione a 0.2.0
+   isola_posizioni: l'intestazione dichiara anche la FASE 3
+   test: tools/test_pannelli.py e' nel repository
+   test: N verifiche dichiarate presenti nel file
+   test: il blocco delle 18 verifiche FASE 3 e' nel file
+   test: il blocco delle correzioni e' nel file
+   ESITO:366/366 verifiche superate (prima349/349).
+
+   NOTA DI ESECUZIONE: la prima stesura e' FALLITA su "chat: stessa
+   stanza" per un refuso NEL TEST ("Emi e'" scritto con l'apostrofo in
+   tutto il file, l'asserzione usava l'accento). Corretta
+   l'asserzione, NON il codice.
+
+7. TEST DISPONIBILI NEL REPOSITORY
+   tools/test_pannelli.py —366 verifiche, tutti i blocchi FASE 1/2/3.
+   Il test verifica DA SE di esistere: "test: tools/test_pannelli.py
+   e' nel repository", "N verifiche dichiarate presenti nel file", piu'
+   la presenza dei blocchi "FASE 3: rumore e movimento" (18) e "FASE 3:
+   correzioni" (17).
+   Esecuzione: PYTHONDONTWRITEBYTECODE=1 python3 tools/test_pannelli.py
+
+8. NON FATTO (fuori dai4 punti)
+   nessuna modifica al gate, ad altri prompt, ad archivi o a memoria;
+   nessuna altra funzionalita' della FASE 3.
+
 ==============================================================
-Fine documento v1.39.0.
+Fine documento v1.40.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

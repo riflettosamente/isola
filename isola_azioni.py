@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
-version: 0.7.2
+version: 0.7.3
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -268,7 +268,14 @@ class IsolaActionEngine:
                     }
                     steps = steps[:after]
 
-        goal = str(plan.get("obiettivo") or "").strip() or "Compiere l'azione richiesta da Emi"
+        # FASE 3: `requester` distingue le azioni GENERATE DA ISOLA da
+        # quelle richieste da Emi. Un'azione nata da una percezione non
+        # e' la risposta a una richiesta: il testo non puo' dirla.
+        autonomo = requester != "emi"
+        goal = str(plan.get("obiettivo") or "").strip() or (
+            "Compiere l'azione decisa da Isola" if autonomo
+            else "Compiere l'azione richiesta da Emi"
+        )
         self._episode = {
             "id": uuid.uuid4().hex,
             "type": "GENERATA",
@@ -284,10 +291,9 @@ class IsolaActionEngine:
             "completion_text": plan.get("conclusione") or None,
             "final_display": None,
         }
-        return self._event(
-            True, "EPISODE_CREATED",
-            f"Accolgo la richiesta di Emi: {goal}",
-        )
+        avvio = (f"Vado a vedere: {goal}" if autonomo
+                 else f"Accolgo la richiesta di Emi: {goal}")
+        return self._event(True, "EPISODE_CREATED", avvio)
 
     def resume_generated(self, note: str = "") -> ActionEvent:
         """Emi ha risolto l'imprevisto di un'azione: si riprende."""
