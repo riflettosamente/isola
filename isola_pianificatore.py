@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.4-percezione
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.5-ingresso
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -100,6 +100,7 @@ Esempio di verifica, per il messaggio "hai con te il taccuino?":
 Se è un'azione rispondi SOLO con un JSON di questa forma:
 {"azione": true,
  "obiettivo": "frase breve, es. Portare un bicchiere d'acqua a Emi",
+ "risposta": "SEMPRE presente: una o due frasi in prima persona, la voce di Isola. E' la battuta mostrata in chat al posto di una seconda risposta del modello",
  "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "corridoio"}],
  "imprevisto": null,
  "conclusione": "..."}
@@ -255,6 +256,10 @@ def sanitize_plan(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         # Gemma omette il campo. La distinzione fra i due casi sta nel
         # display di start_generated() (in base a `requester`).
         "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
+        # FASE 4: la battuta che Isola dice a Emi. Senza, l'ingresso
+        # unico cade su una frase di cortesia (mai un riferimento a una
+        # richiesta di Emi).
+        "risposta": _clip(raw.get("risposta"), 300),
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),

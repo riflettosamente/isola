@@ -1,7 +1,7 @@
-version: 1.42.0
+version: 1.43.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.42.0 — 09-12-2026
+Versione: 1.43.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5318,8 +5318,107 @@ Nessun altro modulo, nessuna versione, nessuna logica toccata.
    visiva -> gate aperto. Nessun nuovo motore, nessuna nuova
    architettura sensoriale.
 
+PARTE AR — FASE 4: INGRESSO UNICO (CHAT + AZIONI)
+
+Data: 09-12-2026 · doc 1.43.0
+Eliminata la doppia elaborazione dello stesso messaggio di Emi.
+
+1. FILE MODIFICATI (4 + test)
+   isola_ui.py               0.19.7 -> 0.20.0   (ingresso unico)
+   isola_pianificatore.py    0.9.4-percezione -> 0.9.5-ingresso
+   isola_chat_ponte.py       marcatore + e_interrupt + filtro (il file
+                             non ha una riga version: invariata)
+   isola_customtkinter.pyw   0.13.2 -> 0.13.3   (cablaggio)
+   tools/test_pannelli.py    +19 verifiche
+   ANALISI (questo doc)      1.42.0 -> 1.43.0
+
+2. PERCORSI ANALIZZATI PRIMA
+   PRIMA due vie per lo STESSO messaggio:
+     (A) Controllore.inv* -> Conversazione.rispondi  -> 1 chiamata a Gemma
+     (B) proiezione _ctk -> IsolaChatBridge.process -> interpret ->
+         "da_valutare_azione" -> CicloPonte._valuta -> plan_action
+         -> _applica_esito -> start_generated         -> 1 chiamata a Gemma
+   Risultato: due valutazioni, due risposte, doppia registrazione.
+
+3. FLUSSO RISULTANTE (Controllore._inoltra)
+   gate di presenza (invariato)
+     -> ANNULLAMENTO?  (e_interrupt, deterministico, zero LLM)
+     -> plan_action(testo)          <-- UNA SOLA chiamata a Gemma
+          azione   -> battuta "risposta" + registra_turno +
+                      start_generated(requester="emi")
+          rifiuto  -> motivazione + registra_turno + registro Statuto
+          nessuna  -> Conversazione.rispondi (strumenti + memoria)
+   In TUTTI i rami: _segna_ponte(testo) -> process() lo salta.
+
+4. CAMBI NEI MODULI
+   isola_pianificatore: campo "risposta" nel JSON di esempio (con
+     l'indicazione che e' la battuta mostrata in chat al posto di una
+     seconda risposta) e nel piano di sanitize_plan (clip300).
+   isola_chat_ponte: segna_gestito(text) scrive state["gestiti"]
+     (firma a12 hex, ultime200); e_interrupt(text) espone la regola
+     deterministica di interpret(); process() salta i messaggi gia'
+     marcato. Il cursore (processed / recent_keys) resta INTATTO: la
+     marcatore avviene DOPO, non sposta gli indici.
+   isola_ui: _chat, _registra_turno, _segna_ponte, _e_interrupt,
+     _inoltra. invia() e invia_in_thread() fanno il gate e chiamano
+     _inoltra; _invia_sotto() chiama _inoltra.
+   isola_customtkinter: controllore.ponte / .pianificatore /
+     .registra_rifiuto (callback del CicloPonte, stesso registro di
+     sempre).
+
+5. VINCOLI RISPETTATI (verificati dai test)
+   - gate di presenza: INVARIATO (stesso punto, stessi test FASE 1)
+   - annullamento: ora deterministico nel Controllore, STESSA regola
+     del ponte, nessuna chiamata al modello
+   - rifiuti dello Statuto: testo mostrato + registro decisionale
+     via callback CicloPonte._registra_rifiuto
+   - motore azioni: start_generated INVARIATO (requester="emi")
+   - ciclo autonomo dei rumori FASE3: INVARIATO, non passa da qui
+   - percezione sensoriale: INVARIATA
+   - nessuna duplicazione:1 chiamata al modello,2 righe in memoria
+   - chat ordinaria e strumenti: ramo "nessuna azione" invariato
+
+6. TEST — blocco "FASE 4: ingresso unico",19 verifiche TUTTE [OK]
+   piano: il JSON chiede la battuta da mostrare in chat
+   sanitize_plan: la battuta arriva nel piano
+   ponte: messaggio marcato come gia' gestito
+   ponte: annullamento riconosciuto, messaggio normale no
+   ponte: process() salta i messaggi gia' gestiti
+   azione: NESSUNA seconda chiamata a conversazione.rispondi
+   azione: movimento avviato con start_generated (['emi'])
+   azione: la battuta e' mostrata in chat
+   azione: Emi e Isola registrati UNA volta (2 righe)
+   azione: il ponte riceve il messaggio marcato
+   rifiuto: nessuna chiamata a Gemma e nessun movimento
+   rifiuto: la motivazione e' mostrata in chat
+   rifiuto: turno registrato una volta
+   chat: il messaggio va a Conversazione.rispondi
+   chat: nessun movimento
+   chat: anche la chat marca il messaggio per il ponte
+   annulla: nessuna chiamata al modello
+   annulla: azione annullata
+   annulla: turno registrato una volta
+   ESITO:394/394 verifiche superate (prima375/375, nessuna regressione).
+
+   NOTE DI ESECUZIONE (due asserzioni corrette nel codice, non nei test):
+   - e_interrupt() era @staticmethod e usava _matches_any (metodo della
+     classe): NameError. Reso metodo d'istanza.
+   - _inoltra() usava self._mostra(tipo), che e' del CicloPonte e non
+     del Controllore: la riga dell'azione passa a _mostra_risposta.
+
+7. LIMITI
+   - il ponte resta vivo per annullamento e audit di posizione; i
+     messaggi della finestra non passano piu' da lui
+   - se il pianificatore e' irraggiungibile si cade sulla chat (come
+     prima): nessun messaggio perduto
+   - se Gemma omette "risposta" la battuta e' "Vado a vedere."
+
+8. NON FATTO
+   nessuna modifica a percezione, rumori, gate, archivi, memoria
+   semantica, systemprompt_Isola.txt, isola_pensiero.pyw.
+
 ==============================================================
-Fine documento v1.42.0.
+Fine documento v1.43.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

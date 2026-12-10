@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.2
+version: 0.13.3
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -1154,6 +1154,14 @@ def costruisci(
         ponte, azioni, pianificatore, cognizione=cognizione,
         mostra=_mostra_in_chat,
     )
+
+    # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22): il messaggio
+    # di Emi viene valutato UNA volta, nel Controllore. Gli servono il
+    # pianificatore (decisione), il ponte (marcatore + annullamento) e
+    # la registrazione dei rifiuti, che resta quella di prima.
+    controllore.ponte = ponte
+    controllore.pianificatore = pianificatore
+    controllore.registra_rifiuto = ciclo_ponte._registra_rifiuto
 
     return {
         "base_dir": base,

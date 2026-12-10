@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.19.7
+version: 0.20.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -952,11 +952,137 @@ class Controllore:
                 "motivo": "comunicazione non possibile",
                 "avviso": blocco,
             }
-        self.segnala_attivita_chat()
+        return self._inoltra(testo)
+
+    # ------------------------------------------------------------------
+    # FASE 4 — INGRESSO UNICO: chat e azioni nello stesso punto
+    # (docs/VERIFICA.md sez.22)
+    # Il messaggio di Emi viene valutato UNA SOLA volta, dal
+    # pianificatore:
+    #   AZIONE   -> battuta di Isola + start_generated, SENZA una seconda
+    #               chiamata a Gemma
+    #   RIFIUTO  -> motivazione in chat, nessun movimento
+    #   NESSUNA  -> Conversazione.rispondi (strumenti e memoria)
+    # In ogni caso il messaggio e' registrato UNA volta e marcato per il
+    # ponte, che non lo rielabora piu'. Il gate di presenza resta il
+    # primo controllo, invariato, e il ciclo autonomo dei rumori non
+    # passa da qui.
+    # ------------------------------------------------------------------
+    def _chat(self, testo: str) -> dict[str, Any]:
+        """Turno ordinario: strumenti e memoria, come sempre."""
         esito = self.conversazione.rispondi(testo)
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
+        else:
+            self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
         return esito
+
+    def _registra_turno(self, testo: str, risposta: str) -> None:
+        """Emi + Isola nello storico SENZA chiamare Gemma (una volta)."""
+        try:
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"), label="Utente",
+                testo=testo, origine="chat", riga=None,
+            )
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"), label="Isola",
+                testo=risposta, origine="chat", riga=None,
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Registrazione del turno fallita")
+            return
+        try:
+            if getattr(self.conversazione, "proiezione_attiva", False):
+                self.memoria.rigenera_proiezione()
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Proiezione non rigenerata", exc_info=True)
+
+    def _segna_ponte(self, testo: str) -> None:
+        """Il ponte non deve rielaborare un messaggio gia' gestito qui."""
+        ponte = getattr(self, "ponte", None)
+        if ponte is None:
+            return
+        try:
+            ponte.segna_gestito(testo)
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("messaggio non marcato per il ponte", exc_info=True)
+
+    def _e_interrupt(self, testo: str) -> bool:
+        ponte = getattr(self, "ponte", None)
+        if ponte is None:
+            return False
+        try:
+            return bool(ponte.e_interrupt(testo))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _inoltra(self, testo: str) -> dict[str, Any]:
+        """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        self.segnala_attivita_chat()
+
+        # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
+        if self._e_interrupt(testo):
+            self._segna_ponte(testo)
+            event = None
+            if self.azioni is not None:
+                try:
+                    event = self.azioni.cancel("Richiesta di Emi dalla chat")
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("Annullamento fallito")
+            frase = (event.display if event is not None and event.ok
+                     else "Non sto facendo nulla da annullare.")
+            self._registra_turno(testo, frase)
+            self._mostra_risposta(frase)
+            return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
+
+        pianificatore = getattr(self, "pianificatore", None)
+        if pianificatore is None:
+            return self._chat(testo)      # nessun pianificatore: chat
+
+        try:
+            outcome = pianificatore.plan_action(testo)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
+            outcome = None
+        if outcome is None:
+            return self._chat(testo)      # non raggiungibile: chat
+
+        # da qui in poi il messaggio e' GESTITO: il ponte non lo tocca
+        self._segna_ponte(testo)
+
+        if outcome.get("azione"):
+            battuta = str(outcome.get("risposta") or "").strip()
+            if not battuta:
+                battuta = "Vado a vedere."
+            self._registra_turno(testo, battuta)
+            self._mostra_risposta(battuta)
+            if self.azioni is not None:
+                event = self.azioni.start_generated(outcome,
+                                                    requester="emi")
+                # il Controllore non ha _mostra(tipo): la riga dell'azione
+                # entra in chat come battuta di Isola
+                self._mostra_risposta(event.display if event.ok
+                                      else event.reason)
+            return {"eseguito": True, "risposta": battuta, "tipo": "azione"}
+
+        rifiuto = str(outcome.get("rifiuto") or "").strip()
+        if rifiuto:
+            motivo = str(outcome.get("ragione") or "").strip()
+            self._registra_turno(testo, rifiuto)
+            self._mostra_risposta(rifiuto)
+            cb = getattr(self, "registra_rifiuto", None)
+            if cb is not None:            # registro di Statuto, come prima
+                try:
+                    cb(testo, rifiuto, motivo,
+                       category=str(outcome.get("categoria") or "PRINCIPIO"),
+                       rivalutabile=bool(outcome.get("rivalutabile", True)),
+                       conditions=outcome.get("condizioni"))
+                except Exception:  # noqa: BLE001
+                    LOGGER.debug("rifiuto non registrato", exc_info=True)
+            return {"eseguito": True, "risposta": rifiuto,
+                    "tipo": "rifiuto", "motivo": motivo}
+
+        return self._chat(testo)          # nessuna azione: chat
 
     def invia_in_thread(self, testo: str) -> None:
         # FASE 1: gate PRIMA del thread — il percorso asincrono non deve
@@ -967,7 +1093,6 @@ class Controllore:
             return
         if self._thread_invio and self._thread_invio.is_alive():
             return
-        self.segnala_attivita_chat()
         self._thread_invio = threading.Thread(
             target=self._invia_sotto, args=(testo,), daemon=True
         )
@@ -975,11 +1100,7 @@ class Controllore:
 
     def _invia_sotto(self, testo: str) -> None:
         try:
-            esito = self.conversazione.rispondi(testo)
-            if esito.get("eseguito"):
-                self._mostra_risposta(esito.get("risposta", ""))
-            else:
-                self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
+            self._inoltra(testo)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Invio del messaggio fallito")
             self._mostra_stato("Chat: errore durante l'invio")
