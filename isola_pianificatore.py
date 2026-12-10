@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.3-percezione
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.4-percezione
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -106,7 +106,7 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 
 Regole:
 - Da 5 a 10 passi per le azioni ordinarie (da 3 a 5 per una verifica). Per un giro per la casa o un tragitto lungo puoi usarne fino a 24: non troncare il percorso a metà. Ogni "testo" è una frase in prima persona al presente, con la voce di Isola (femminile), concreta e sensoriale, un solo gesto per passo.
-- Nel messaggio riceverai le POSIZIONI ATTUALI di Isola ed Emi. Se la richiesta è di raggiungere Emi, la destinazione è la posizione di Emi: termina il piano appena Isola è arrivata da lei, e concludi con la constatazione dell'arrivo.
+- Non ricevi e non presumere la posizione di Emi: l'unica posizione che conosci è la tua. In un MESSAGGIO DI EMI la destinazione, se c'è, viene SOLO dalle parole che Emi ha scritto; se non te le dice, non inventare un luogo per lei. Se la raggiungi, termina il piano appena Isola è arrivata e concludi con la constatazione dell'arrivo.
 - ORIGINE DEL MESSAGGIO: ricevi due tipi di ingresso, riconoscibili dall'etichetta. (a) "Messaggio di Emi: ..." è una RICHIESTA di Emi. (b) "Percezione ambientale (...) — NON è un messaggio di Emi: ..." è un RUMORE percepito: NON è una richiesta di nessuno. In caso (b) decidi TU in autonomia: puoi pianificare di raggiungere la provenienza del rumore (la stanza è indicata nello stimolo), oppure rispondere {"azione": false} e non agire affatto. Non attribuire al rumore una volontà di Emi, non fingere che te l'abbia chiesto, non usare il rumore come pretesto per un'azione che non c'entra.
 - Nel caso (b) la destinazione è la stanza da cui arriva il rumore, NON la posizione di Emi: Isola va a guardare, non sa già che Emi è lì. Anche in questo caso: azioni dentro la casa, nessun pericolo, nessuna uscita.
 - "durata": secondi simulati da 1 a 30.
@@ -250,7 +250,11 @@ def sanitize_plan(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 
     plan: Dict[str, Any] = {
         "azione": True,
-        "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione richiesta da Emi",
+        # FASE 3: default NEUTRO — un'azione autonoma non deve mai
+        # contenere un riferimento a una richiesta di Emi, neppure quando
+        # Gemma omette il campo. La distinzione fra i due casi sta nel
+        # display di start_generated() (in base a `requester`).
+        "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),

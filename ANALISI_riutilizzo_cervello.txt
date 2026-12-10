@@ -1,7 +1,7 @@
-version: 1.40.0
+version: 1.41.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.40.0 — 09-12-2026
+Versione: 1.41.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5197,8 +5197,83 @@ Nessun nuovo motore, nessuna nuova architettura.
    nessuna modifica al gate, ad altri prompt, ad archivi o a memoria;
    nessuna altra funzionalita' della FASE 3.
 
+PARTE AP — FASE 3 (ULTIMI TRE AGGIUSTAMENTI)
+
+Data: 09-12-2026 · doc 1.41.0 · solo i3 punti richiesti
+Gate, archivi JSONL, memoria semantica, altri moduli: NON toccati.
+
+1. FILE MODIFICATI
+   isola_pianificatore.py     0.9.3-percezione -> 0.9.4-percezione
+   tools/test_pannelli.py     +9 verifiche (2 asserzioni corrette)
+   ANALISI (questo doc)       1.40.0 -> 1.41.0
+
+2. PUNTO 1 — PLAN_SYSTEM_PROMPT: niente piu' posizione di Emi
+   RIMOSSA la riga generica:
+     "Nel messaggio riceverai le POSIZIONI ATTUALI di Isola ed Emi.
+      Se la richiesta e' di raggiungere Emi, la destinazione e' la
+      posizione di Emi: ..."
+   (falsa: le posizioni non vengono mai passate; e fa credere al
+   pianificatore di conoscere dove sia Emi).
+
+   SOSTITUITA con:
+     "Non ricevi e non presumere la posizione di Emi: l'unica
+      posizione che conosci e' la tua. In un MESSAGGIO DI EMI la
+      destinazione, se c'e', viene SOLO dalle parole che Emi ha
+      scritto; se non te le dice, non inventare un luogo per lei.
+      Se la raggiungi, termina il piano appena Isola e' arrivata e
+      concludi con la constatazione dell'arrivo."
+
+   Le due etichette restano distinte (righe invariate):
+     (a) "Messaggio di Emi: ..."          = RICHIESTA
+     (b) "Percezione ambientale (...) - NON e' un messaggio di Emi"
+         = RUMORE, con SOLTANTO la stanza dello stimolo, mai la
+         posizione tecnica e mai l'identita' di Emi.
+
+3. PUNTO 2 — sanitize_plan(): obiettivo predefinito neutro
+   PRIMA:  "obiettivo": ... or "Compiere l'azione richiesta da Emi"
+   DOPO:   "obiettivo": ... or "Compiere l'azione"
+   Un'azione autonoma non contiene piu' riferimenti a una richiesta di
+   Emi, neppure quando Gemma omette il campo. La distinzione fra i due
+   casi resta nel display di start_generated() (in base a `requester`),
+   gia' corretto nella PARTE AO.
+
+4. PUNTO 3 — test presenti ed eseguibili
+   tools/test_pannelli.py e' nel repository e viene ESEGUITO ad ogni
+   verifica. Il test ora controlla DA SE:
+     - tools/test_pannelli.py esiste
+     - contiene almeno366 occorrenze di ok( (le dichiarate)
+     - contiene i blocchi "FASE 3: rumore e movimento" (18) e
+       "FASE 3: correzioni" (17)
+     - termina con l'esito delle verifiche
+
+5. TEST — blocco "FASE 3: ultimi aggiustamenti",9 verifiche TUTTE [OK]
+   piano: non dichiara piu' di ricevere le posizioni di entrambi
+   piano: non dice che la destinazione e' la posizione di Emi
+   piano: dichiara di non conoscere la posizione di Emi
+   piano: la destinazione di una richiesta viene dalle parole di Emi
+   piano: nel caso rumore resta solo la stanza dello stimolo
+   sanitize_plan: obiettivo predefinito neutro (Compiere l'azione)
+   sanitize_plan: l'obiettivo scritto da Gemma viene conservato
+   test: N occorrenze di ok( nel file (366 dichiarate verificate)
+   test: tools/test_pannelli.py e' eseguibile e riporta l'esito
+
+   ESITO:375/375 verifiche superate.
+   Le366 dichiarate sono tutte presenti ed eseguibili (verificate);
+   con questi9 controlli in piu' il totale e' salito a375.
+
+   NOTE DI ESECUZIONE (due asserzioni corrette, non il codice):
+   - il primo tentativo su sanitize_plan e' FALLITO perche' un piano
+     con meno di MIN_STEPS passi viene scartato (ritorna None): il
+     test ora genera quanti passi servono;
+   - un controllo secondario su "def main" e' stato sostituito con
+     "verifiche superate" (piu' robusto e realmente significativo).
+
+6. NON FATTO
+   nessuna modifica ad altri moduli, al gate, ad archivi o a memoria;
+   nessuna altra funzionalita'.
+
 ==============================================================
-Fine documento v1.40.0.
+Fine documento v1.41.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
