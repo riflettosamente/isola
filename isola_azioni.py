@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
-version: 0.7.3
+version: 0.8.0
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -370,7 +370,16 @@ class IsolaActionEngine:
         return self._event(True, "STEP_STARTED", step.display, step=step)
 
     def _aggiorna_stanza(self, step: "ActionStep") -> None:
-        """Un passo puo' nominare una stanza ("vado in cucina").
+        """La posizione di Isola cambia SOLO con un passo di MOVIMENTO.
+
+        Regole (docs/VERIFICA.md sez.24):
+          1. solo intent == "muovi" puo' muovere Isola;
+          2. la destinazione viene SOLO da meta["luogo"];
+          3. MAI dedotta dal testo descrittivo del passo;
+          4. luogo vuoto o non riconosciuto -> posizione INVARIATA;
+          5. per i passi locali (prendi, posa, usa...) luogo e' il posto
+             in cui si svolge l'azione, NON una destinazione: qui viene
+             ignorato del tutto.
 
         Aggiorna isola_stato_corporeo.txt, che e' la FONTE sia per la UI
         (SEZ-05/06) sia per il pensiero ([Dove sei]). Formato INVERIATO:
@@ -381,10 +390,15 @@ class IsolaActionEngine:
         if self.uploads_dir is None:
             return                      # uso standalone: nessun file
         meta = getattr(step, "meta", None) or {}
-        stanza = resolve_house_room(str(meta.get("luogo") or ""),
-                                    str(step.display or ""))
+        if str(meta.get("intent") or "").strip().lower() != "muovi":
+            return                      # non e' un movimento: niente moto
+        luogo = str(meta.get("luogo") or "").strip()
+        if not luogo:
+            return                      # destinazione non dichiarata
+        # nessuna rete di sicurezza sul testo: la regola dice SOLO luogo
+        stanza = resolve_house_room(luogo, "")
         if not stanza:
-            return                      # il passo non nomina una stanza
+            return                      # destinazione non riconosciuta
         etichetta = room_chat_label(stanza)
         percorso = self.uploads_dir / "isola_stato_corporeo.txt"
         try:
@@ -466,7 +480,8 @@ class IsolaActionEngine:
         episode["step_started"] = False
         episode["current_index"] = int(episode["current_index"]) + 1
 
-        # la posizione segue l'azione (step.meta.luogo o il testo)
+        # la posizione segue SOLO un passo di movimento: la destinazione
+        # viene da meta["luogo"], mai dal testo (docs/VERIFICA.md sez.24)
         self._aggiorna_stanza(step)
 
         # Imprevisto simulato: Isola si ferma dopo il passo indicato e

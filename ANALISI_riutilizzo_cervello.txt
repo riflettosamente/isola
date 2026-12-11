@@ -1,7 +1,7 @@
-version: 1.44.0
+version: 1.45.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.44.0 — 09-12-2026
+Versione: 1.45.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5476,8 +5476,74 @@ Ciclo dei rumori, gate, percezione: INVARIATI.
    ciclo autonomo dei rumori (FASE3), gate di presenza, percezione
    sensoriale, motore azioni, rifiuti dello Statuto, memoria.
 
+PARTE AT — FASE 5: POSIZIONE FISICA (SOLO "muovi", SOLO meta["luogo"])
+
+Data: 09-12-2026 · doc 1.45.0 · 2 file
+DEFAULT_ROOM, percezione sonora, gate, ciclo chat, memoria, archivi:
+INVARIATI.
+
+1. FILE MODIFICATI
+   isola_azioni.py           0.7.3 -> 0.8.0   (regole di posizione)
+   isola_pianificatore.py    0.9.5-ingresso -> 0.9.6-posizione
+   tools/test_pannelli.py    +11 verifiche,2 test esistenti aggiornati
+   ANALISI (questo doc)      1.44.0 -> 1.45.0
+
+2. PROBLEMA
+   _aggiorna_stanza() chiamava resolve_house_room(luogo, DISPLAY): il
+   testo descrittivo del passo era una "rete di sicurezza", quindi un
+   passo "prendi"/"posa" con luogo="cucina" o un testo che nomina il
+   soggiorno spostavano Isola senza che ci fosse un movimento.
+
+3. REGOLE APPLICATE (isola_azioni._aggiorna_stanza)
+   1. solo intent == "muovi" puo' muovere Isola -> altrimenti return
+   2. la destinazione viene SOLO da meta["luogo"]
+   3. MAI dedotta dal testo: resolve_house_room(luogo, "") — il secondo
+      argomento (step_text) non viene piu' passato
+   4. luogo vuoto o non riconosciuto -> return, posizione INVARIATA
+   5. per i passi locali luogo e' il posto dell'azione, non una
+      destinazione: viene ignorato del tutto
+   Aggiornato anche il commento in complete_current_step() che parlava
+   di "(step.meta.luogo o il testo)".
+
+4. PROMPT DEL PIANIFICATORE (nuovo bullet dopo "intent")
+   "'luogo' indica la DESTINAZIONE FISICA — la stanza in cui Isola
+    arriva — SOLO quando 'intent' e' 'muovi'. Per tutti gli altri
+    intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta)
+    'luogo' dice soltanto in quale stanza si svolge l'azione e NON
+    sposta Isola: puoi lasciarlo vuoto. Un 'muovi' senza 'luogo' non
+    sposta Isola: se ti sposti, scrivi sempre la stanza di
+    destinazione."
+
+5. TEST — blocco "FASE 5: posizione fisica",11 verifiche TUTTE [OK]
+   prendi con luogo='soggiorno' -> posizione INVARIATA
+   posa  con luogo='cucina'     -> posizione INVARIATA
+   usa   con luogo='biblioteca' -> posizione INVARIATA
+   muovi con luogo='cucina'     -> posizione AGGIORNATA
+   muovi con luogo VUOTO        -> posizione INVARIATA
+   muovi con luogo NON riconosciuto -> posizione INVARIATA
+   testo con soggiorno/salotto/divano, senza muovi -> INVARIATA
+   testo 'vado in biblioteca' senza intent muovi   -> INVARIATA
+   piano: luogo = destinazione fisica SOLO per muovi
+   piano: per gli altri intenti luogo NON sposta Isola
+   piano: un muovi senza luogo non sposta Isola
+   ESITO:409/409 verifiche superate (prima398/398).
+
+6. TEST ESISTENTI AGGIORNATI (2)
+   Erano passi di MOVIMENTO che pero' non dichiaravano l'intent:
+   - "posizione di Isola": ActionStep(meta={"luogo": "cucina"}) ->
+     aggiunto "intent": "muovi";
+   - "ciclo AZIONI": piano con {"testo": "Mi sposto in cucina.",
+     "luogo": "cucina"} -> aggiunto "intent": "muovi"; il secondo passo
+     ("Appoggio la tazza.") ha ricevuto "intent": "prendi", luogo "".
+   Nessuna asserzione e' stata indebolita: stesse attese, stessi esiti.
+
+7. NON TOCCATO
+   DEFAULT_ROOM, HOUSE_ROOMS, percezione sonora/visiva, gate di
+   presenza, ciclo della chat, isola_memoria, archivi JSONL,
+   systemprompt_Isola.txt, isola_pensiero.pyw.
+
 ==============================================================
-Fine documento v1.44.0.
+Fine documento v1.45.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
