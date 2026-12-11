@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.23.0
+version: 0.24.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -867,10 +867,77 @@ class Controllore:
         # eventi significativi nella cronologia di Isola
         if evento.event_type == "EPISODE_COMPLETED":
             self._mostra_risposta(f"✓ {evento.display}")
+            # FASE 7: il resoconto FEDELE dell'episodio entra in SQLite.
+            # Deriva solo dai dati reali (richiesta, obiettivo, passi
+            # previsti/completati, esito): non lo inventa Gemma. UNA
+            # scrittura per episodio — questo ramo scatta una volta
+            # sola, perche' poi lo stato non e' piu' IN_CORSO e il tick
+            # esce prima (nessuna duplicazione).
+            self._salva_resoconto(episodio)
         elif evento.event_type == "WAITING_EMI":
             self._mostra_risposta(str(evento.display))
         elif evento.event_type == "STEP_COMPLETED":
             self._mostra_risposta(f"✓ {evento.display}")
+
+    def _salva_resoconto(self, episodio: dict) -> None:
+        """Resoconto FEDELE dell'episodio -> SQLite (FASE 7).
+
+        Solo dati effettivi dell'episodio: richiesta originale,
+        obiettivo, passi previsti, passi completati, esito. Nessuna
+        ricostruzione libera. Label "Isola": e' il RACCONTO di Isola e
+        deve entrare nelle conversazioni successive (storia() include
+        solo i ruoli emi/isola). Nessun doppione con la battuta o con
+        i passi mostrati in chat: quelli non vengono registrati qui.
+        """
+        try:
+            piano = list(episodio.get("plan") or [])
+            completati = max(0, min(int(episodio.get("current_index", 0)),
+                                    len(piano)))
+            richiesta = str(episodio.get("richiesta") or "").strip()
+            if not richiesta:
+                # episodio avviato dal ponte: la richiesta e' l'ultimo
+                # messaggio di Emi gia' registrato nello storico
+                for r in reversed(self.memoria.messaggi()):
+                    if str(r.get("ruolo") or "") == "emi":
+                        richiesta = str(r.get("testo") or "")
+                        break
+            righe = []
+            if richiesta:
+                righe.append(f"Richiesta di Emi: {richiesta}")
+            obiettivo = str(episodio.get("goal") or "").strip()
+            if obiettivo:
+                righe.append(f"Obiettivo: {obiettivo}")
+            # i passi nell'episodio sono ActionStep.to_dict(): il testo
+            # e' in `display` e intent/luogo vivono in `meta`.
+            if piano:
+                previsti = "; ".join(
+                    f"{i + 1}) "
+                    f"{(p.get('meta') or {}).get('intent') or 'altro'}"
+                    + (f" -> {(p.get('meta') or {}).get('luogo')}"
+                       if (p.get("meta") or {}).get("luogo") else "")
+                    for i, p in enumerate(piano))
+                righe.append(f"Passi previsti ({len(piano)}): {previsti}")
+            if completati:
+                fatti = "; ".join(
+                    str(p.get("display") or "").strip()
+                    for p in piano[:completati]
+                    if str(p.get("display") or "").strip())
+                if fatti:
+                    righe.append(f"Passi completati ({completati}): {fatti}")
+            righe.append(
+                f"Esito: {episodio.get('final_display') or 'azione conclusa'}"
+                f" (stato {episodio.get('status')})")
+            testo = "\n".join(righe)
+            if not testo:
+                return
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"),
+                label="Isola", testo=testo, origine="azione", riga=None,
+            )
+            if getattr(self.conversazione, "proiezione_attiva", False):
+                self.memoria.rigenera_proiezione()
+        except Exception:  # noqa: BLE001 — mai bloccare il ciclo azioni
+            LOGGER.exception("Resoconto azione non salvato")
 
     def tick(self) -> bool:
         if self._chiuso.is_set():
@@ -1099,8 +1166,23 @@ class Controllore:
                 getattr(self.cognizione, "uploads_dir", None)).isola or "")
         except Exception:  # noqa: BLE001
             pos = ""
+        # FASE 7: contesto conversazionale al pianificatore. La richiesta
+        # CORRENTE non e' ancora nello storico (viene registrata dopo, in
+        # _registra_turno/_chat): nessuna duplicazione fra `message` e
+        # `conversation`.
+        # il contesto e' FACOLTATIVO: se non si puo' costruire (storia
+        # non leggibile), il pianificatore lavora comunque sul messaggio
+        # singolo invece di non essere nemmeno chiamato.
         try:
-            outcome = pianificatore.plan_action(testo, posizione=pos)
+            contesto = "\n".join(
+                ("Emi: " if m.get("role") == "user" else "Isola: ")
+                + str(m.get("content") or "")
+                for m in self.conversazione.storia())
+        except Exception:  # noqa: BLE001
+            contesto = ""
+        try:
+            outcome = pianificatore.plan_action(
+                testo, posizione=pos, conversation=contesto)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
@@ -1117,8 +1199,10 @@ class Controllore:
             # entra piu' in chat come seconda risposta.
             self._mostra_risposta(battuta)
             if self.azioni is not None:
-                event = self.azioni.start_generated(outcome,
-                                                    requester="emi")
+                # la richiesta ORIGINALE resta sull'episodio: servira'
+                # al resoconto che viene salvato al completamento
+                event = self.azioni.start_generated(
+                    outcome, requester="emi", richiesta=testo)
                 if not event.ok:
                     # l'avvio non e' riuscito: lo dice la barra di stato,
                     # non un secondo messaggio in chat

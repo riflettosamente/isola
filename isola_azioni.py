@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
-version: 0.8.0
+version: 0.8.1
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -227,7 +227,10 @@ class IsolaActionEngine:
     # -----------------------------------------------------------------
     # Avvio di un'azione da un piano generato (e gia' validato)
     # -----------------------------------------------------------------
-    def start_generated(self, plan: Dict[str, Any], requester: str = "emi") -> ActionEvent:
+    def start_generated(self, plan: Dict[str, Any], requester: str = "emi",
+                        richiesta: str = "") -> ActionEvent:
+        # FASE 7: la richiesta ORIGINALE viaggia con l'episodio, cosi' il
+        # resoconto salvato in memoria resta fedele ai dati reali.
         """Avvia un episodio da un piano gia' validato dal pianificatore.
 
         L'eventuale imprevisto e' deciso ORA, in modo simulato: se scatta,
@@ -281,6 +284,7 @@ class IsolaActionEngine:
             "type": "GENERATA",
             "goal": goal,
             "requester": requester,
+            "richiesta": str(richiesta or ""),
             "status": EpisodeStatus.IN_PROGRESS.value,
             "created_at": utc_now(),
             "plan": steps,
