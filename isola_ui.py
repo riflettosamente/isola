@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.21.1
+version: 0.23.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -111,13 +111,11 @@ ANIMAZIONE_PASSO = 4           # caratteri rivelati per passo
 ANIMAZIONE_PAUSA_MS = 320      # pausa breve (fra un pensiero e l'altro)
 
 # --- RITMO DEL PENSIERO, adattato dal motore originale (isola_pensiero.pyw) ---
-# Il vecchio mostrava un blocco alla volta, lo faceva apparire con una
-# dissolvenza a 5 colori e lo teneva ferma per il tempo di leggerlo.
-# Qui lo stesso ritmo, con una differenza voluta: il testo RESTA nel
-# pannello (SEZ-03 e' anche un archivio), quindi la dissolvenza e' solo
-# in ingresso e non si svuota mai l'area.
-FADE_COLORI = ("#351b3d", "#5a2d66", "#9950ab", "#d8abed", "#f3e8fa")
-FADE_MS = 130                    # ms per gradino di dissolvenza
+# Il vecchio mostrava un blocco alla volta con una dissolvenza a5
+# colori. FASE 6: la dissolvenza e' stata RIMOSSA — il testo appare
+# carattere per carattere e, a paragrafo finito, resta a colore pieno
+# e leggibile finche' non arriva quello nuovo sotto. Qui resta il
+# ritmo: pausa di lettura, velocita' e caratteri per passo INVARIATI.
 LUNGHEZZA_FRASE = 160            # caratteri massimi per blocco di frasi
 PAUSA_FINE_PENSIERO_MS = 1500    # fra la fine di un pensiero e il prossimo
 # Quanto si riprova quando Isola sta scrivendo in chat: il pensiero NON
@@ -159,6 +157,59 @@ REGOLE
 - Massimo 30 parole. Niente virgolette, niente markdown, niente spiegazioni.
 - Se nel testo non emerge un desiderio identificabile, rispondi esattamente: NESSUN DESIDERIO
 Rispondi solo con la frase."""
+
+# ---------------- SINTESI DELLE INTUIZIONI (SEZ-08) ------------------
+# Estrattiva e deterministica: calcolata UNA volta per intuizione, poi
+# in cache. NESSUN taglio a meta' battuta: la frase finisce sempre a un
+# punto. Se non si costruisce una sintesi attendibile si restituisce il
+# testo ORIGINALE intero. Non tocca il motore ne' gli archivi.
+SINTESI_INTUIZIONE_MAX = 200
+_SINTESI_INTUIZIONI = {}
+
+
+def _frasi_complete(testo: str) -> list:
+    """Battute con il delimitatore finale (mai un taglio a meta')."""
+    parti, buf = [], ""
+    for ch in testo:
+        buf += ch
+        if ch in ".!?…":
+            if buf.strip():
+                parti.append(buf.strip())
+            buf = ""
+    if buf.strip():
+        parti.append(buf.strip())
+    return parti
+
+
+def sintesi_intuizione(tid: str, testo: str) -> str:
+    """Sintesi breve e fedele: calcolata UNA volta, poi in cache.
+
+    Regole:
+      - la frase e' SEMPRE completa: ci si ferma solo a fine battuta;
+      - se nessuna battuta completa entra nel limite, si restituisce il
+        testo ORIGINALE, senza tagliarlo;
+      - un testo corto e' gia' la sintesi: non viene toccato.
+    """
+    chiave = str(tid or "")
+    if chiave and chiave in _SINTESI_INTUIZIONI:
+        return _SINTESI_INTUIZIONI[chiave]
+    originale = " ".join((testo or "").split())
+    if not originale:
+        return ""
+    if len(originale) <= SINTESI_INTUIZIONE_MAX:
+        sintesi = originale
+    else:
+        scelti, tot = [], 0
+        for battuta in _frasi_complete(originale):
+            if tot + len(battuta) + 1 > SINTESI_INTUIZIONE_MAX:
+                break
+            scelti.append(battuta)
+            tot += len(battuta) + 1
+        # nessuna battuta completa entra nel limite -> testo originale
+        sintesi = " ".join(scelti) if scelti else originale
+    if chiave:
+        _SINTESI_INTUIZIONI[chiave] = sintesi
+    return sintesi
 
 
 def _data_leggibile(valore: Any) -> str:
@@ -829,21 +880,15 @@ class Controllore:
             self._avanza_azioni()
         except Exception:  # noqa: BLE001
             LOGGER.exception("Avanzamento azioni fallito")
-        # --- ISOLA STA SCRIVENDO: niente pensieri e niente impulsi.
+        # --- ISOLA STA SCRIVENDO: niente pensieri.
         # Prima dei controlli di riposo, perche' chat_attiva si spegne
         # dopo 8 s anche se la risposta e' ancora in corso.
         if self.sta_scrivendo:
             return False
-        # --- DESIDERI (fase 1): se e' arrivato un pensiero nuovo, si
-        # valuta se e' un desiderio da esprimere in chat.
-        # passaggio() legge il file SOLO se e' cambiato (stat): il costo
-        # a ogni tick e' trascurabile. Mentre Emi scrive non si pubblica.
-        _imp = getattr(self, "impulsi", None)
-        if _imp is not None and not self.cognizione.chat_attiva:
-            try:
-                _imp.passaggio()
-            except Exception:  # noqa: BLE001 — mai far morire il ciclo
-                LOGGER.exception("Impulsi: passaggio fallito")
+        # FASE 4c: la pubblicazione AUTOMATICA dei desideri in chat e'
+        # stata rimossa. I desideri restano nella vita cognitiva di
+        # Isola (categoria DESIDERIO, pannello SEZ-11, intuizioni,
+        # archivi): nessun percorso li pubblica piu' da solo.
         if self.cognizione.chat_attiva:
             if time.monotonic() - self._ultimo_messaggio >= self._attesa_riposo:
                 self.segnala_riposo_chat()
@@ -2203,9 +2248,13 @@ def _costruisci_finestra(controllore: Controllore):
                                colore_gruppo: str = MUTED) -> None:
             stato = str(r.get("status") or "AVAILABLE")
             categoria = str(r.get("category") or "?")
-            testo = " ".join(str(r.get("intuition_desire") or "").split())
-            if len(testo) > 260:
-                testo = testo[:259].rstrip() + "…"
+            # FASE 5: sintesi breve e fedele, calcolata UNA volta e
+            # conservata in cache. NESSUN taglio a 260 caratteri: la
+            # frase e' sempre completa, e se non si costruisce una
+            # sintesi attendibile si mostra il testo originale INTERO.
+            testo = sintesi_intuizione(
+                str(r.get("id") or ""),
+                " ".join(str(r.get("intuition_desire") or "").split()))
             chiusa = stato == "ARCHIVED"
 
             col_cat = INTUITION_COLOR.get(categoria, "#7b6681")
@@ -2935,54 +2984,17 @@ def _costruisci_finestra(controllore: Controllore):
                 except Exception:
                     self._animando = False
                     return
-                # dissolvenza IN (5 colori x 130 ms) e poi la pausa di
-                # lettura: e' il ritmo del motore originale
-                self._dissolvenza(
-                    0, totale,
+                # FASE 6 — ANIMAZIONE LINEARE: niente dissolvenza. Il
+                # paragrafo resta COMPLETAMENTE visibile e leggibile e,
+                # dopo la pausa di lettura (INVARIATA), il successivo
+                # viene aggiunto sotto con lo stesso effetto macchina da
+                # scrivere. Velocita', pause e caratteri per passo non
+                # cambiano: tolti solo il fade e i suoi cambi di colore.
+                self.after(
+                    pausa_lettura(totale),
                     lambda: self._rivela_blocco(blocchi, indice + 1, 0))
             else:
                 self.after(ANIMAZIONE_VEL_MS,
                            lambda: self._rivela_blocco(blocchi, indice, fine))
-
-        def _dissolvenza(self, gradino: int, n_car: int, prossimo: Any) -> None:
-            """Dissolvenza IN di una frase, come nel motore originale.
-
-            5 colori, 130 ms a gradino, poi la frase resta ferma per il
-            tempo di leggerla (pausa_lettura). Il colore va in un tag
-            'fade' che si rimuove a ogni gradino: i tag mB/mI del
-            grassetto/italico restano intatti perché impostano il FONT,
-            non il colore.
-            """
-            if self.ctrl._chiuso.is_set():
-                self._animando = False
-                return
-            # stessa pausa della rivelazione: la dissolvenza non avanza
-            # mentre la risposta sta ancora scorrendo in chat (thread o
-            # animazione in corso, pause comprese). FASE 4b.
-            if (self.ctrl.sta_scrivendo
-                    or self.ctrl.cognizione.chat_attiva
-                    or self._chat_animando):
-                self.after(ATTESA_SCRITTURA_MS,
-                           lambda: self._dissolvenza(gradino, n_car, prossimo))
-                return
-            try:
-                tb = _tk_text(self.area_pensieri)
-                tb.tag_remove("fade", "1.0", "end")
-                tb.tag_add("fade", "inizio_blocco", "fine_blocco")
-                tb.tag_configure(
-                    "fade",
-                    foreground=FADE_COLORI[min(gradino, len(FADE_COLORI) - 1)],
-                )
-            except Exception:  # noqa: BLE001 — pensiero o finestra spariti
-                self._animando = False
-                return
-            if gradino < len(FADE_COLORI) - 1:
-                self.after(FADE_MS,
-                           lambda: self._dissolvenza(gradino + 1, n_car,
-                                                     prossimo))
-                return
-            # frase al massimo di luminosita': si ferma finche non e'
-            # stata letta, poi si passa alla successiva
-            self.after(pausa_lettura(n_car), prossimo)
 
     return Finestra(controllore)

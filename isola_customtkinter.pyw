@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.6
+version: 0.13.7
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -1115,45 +1115,13 @@ def costruisci(
         controllore = Controllore(cognizione, conversazione, memoria)
         controllore.azioni = azioni
 
-    # --- 5g. DESIDERI: l'impulso di Isola verso la SUA chat ---
-    # Il modulo riconosce e deduplica; QUI si decide DOVE si scrive:
-    #   SQLite (la fonte) -> proiezione _ctk -> finestra (SEZ-11).
-    # Nessun POST su localhost:8080: OWUI non c'e' piu'.
-    impulsi = None
-    try:
-        from impulsi_isola import Impulsi
-
-        def _pubblica_desiderio(testo: str) -> str:
-            """Ogni errore diventa STRINGA: il ciclo dei pensieri vive."""
-            try:
-                from datetime import datetime as _dt
-
-                nuovo = memoria.aggiungi(
-                    ts=_dt.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    label="Isola",
-                    testo=testo,
-                    origine="impulso",
-                )
-                if not nuovo:
-                    return "gia' pubblicato"
-                memoria.rigenera_proiezione()
-                # visibile nella finestra: il callback lo installa SEZ-11,
-                # prima dell'avvio resta un no-op
-                controllore._mostra_risposta(testo)
-                return "pubblicato"
-            except Exception as e:  # noqa: BLE001
-                return f"errore: {type(e).__name__}: {e}"
-
-        impulsi = Impulsi(
-            thoughts_file=cognizione.thoughts_file,
-            state_file=uploads / "isola_desideri.jsonl",
-            pubblica=_pubblica_desiderio,
-            log=lambda m: LOGGER.info("[impulsi] %s", m),
-        )
-        controllore.impulsi = impulsi
-    except Exception:  # noqa: BLE001 — senza impulsi la chat funziona
-        LOGGER.exception("Impulsi non disponibili")
-        impulsi = None
+    # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
+    # (FASE 4c) I desideri restano parte della vita cognitiva di Isola:
+    # la categoria DESIDERIO, il pannello SEZ-11, le intuizioni e gli
+    # archivi .jsonl NON sono toccati. Non viene piu' scritto nulla in
+    # chat senza che Emi lo chieda. impulsi_isola.py resta INTATTO ed
+    # e' usabile solo in manuale (python impulsi_isola.py --una-volta):
+    # nessun altro percorso lo invoca piu'.
 
     # --- EVENTI IN CRONLOGIA (PARTE AC sez.90) ---
     # Il ponte e il pianificatore girano in thread propri: NON toccano i

@@ -1,7 +1,7 @@
-version: 1.52.0
+version: 1.55.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.52.0 — 11-12-2026
+Versione: 1.55.0 — 11-12-2026
 ==============================================================
 
 INDICE
@@ -6097,8 +6097,202 @@ comportamento della chat: INVARIATI.
    provenienza, archivi, comportamento della chat (coda, tempi,
    indicatore).
 
+PARTE BB — FASE 4c: RIMOSSA LA PUBBLICAZIONE AUTOMATICA DEI DESIDERI
+
+Data: 11-12-2026 · doc 1.53.0 · 2 file di codice
+Generazione dei pensieri, categoria DESIDERIO, pannello DESIDERI,
+intuizioni e relativi archivi: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_customtkinter.pyw  0.13.6 -> 0.13.7  (blocco 5g rimosso)
+   isola_ui.py              0.21.1 -> 0.21.2  (tick)
+   tools/test_pannelli.py   +10 verifiche,1 blocco di test aggiornato
+   ANALISI (questo doc)     1.52.0 -> 1.53.0
+
+2. RIMOSSO (isola_customtkinter.pyw, sezione 5g)
+   - impulsi = None / from impulsi_isola import Impulsi
+   - la funzione _pubblica_desiderio(testo) (che scriveva in memoria con
+     origine="impulso", rigenerava la proiezione e mostrava il testo in
+     chat)
+   - l'istanza Impulsi(...) e l'assegnazione controllore.impulsi
+   Al loro posto: una nota che spiega la rimozione e dove resta il
+   modulo.
+
+3. RIMOSSO (isola_ui.py, Controllore.tick())
+   - il blocco "DESIDERI (fase 1)" con il richiamo periodico
+     _imp.passaggio() e la relativa gestione dell'eccezione;
+   - il commento "niente pensieri e nenti impulsi" -> "niente pensieri".
+
+4. VERIFICA: NESSUN ALTRO PERCORSO PUBBLICA I DESIDERI
+   Ricerca su TUTTI i file di public/files:
+   - 'origine="impulso"'  -> 0 occorrenze (prima: solo nella shell)
+   - '_pubblica_desiderio' -> 0 occorrenze
+   - 'controllore.impulsi' -> 0 occorrenze
+   - '_imp.passaggio()'    -> 0 occorrenze in isola_ui.py
+   Restano come usi LEGITTI e non automatici:
+   - impulsi_isola.py in MODALITA' STANDALONE: python impulsi_isola.py
+     --una-volta (avvio manuale, nessun giro automatico);
+   - la finestra di pensiero (semina_pensiero / battito_finestra): i
+     desideri restano nel pensiero e nel pannello SEZ-11, senza passare
+     per la chat.
+
+5. CIÒ CHE NON È STATO TOCCATO
+   - impulsi_isola.py: modulo INTATTO (classe Impulsi, frase_desiderio,
+     passaggio, stato isola_desideri.jsonl);
+   - categoria DESIDERIO e riconoscimento dei desideri nei pensieri;
+   - pannello DESIDERI (SEZ-11) e relativa sintesi/cache;
+   - intuizioni e loro archivi;
+   - archivi .jsonl di pensieri/azioni/rifiuti;
+   - generazione cognitiva e comportamento della chat.
+
+6. TEST — 10 verifiche nuove, TUTTE [OK]
+   shell: inizializzazione di Impulsi rimossa
+   shell: callback _pubblica_desiderio rimossa
+   shell: assegnazione controllore.impulsi rimossa
+   shell: nessuna scrittura con origine 'impulso'
+   tick: richiamo periodico a impulsi.passaggio() rimosso
+   nessun percorso pubblica piu' i desideri in chat (nessuno)
+   il callback di chat del Controllore resta cablato (nessuna perdita)
+   impulsi_isola.py INTATTO (classe e passaggio presenti)
+   pannello DESIDERI e categoria DESIDERIO invariati
+   strumento battito_finestra (finestra di pensiero) invariato
+
+   BLOCCO DI TEST AGGIORNATO (prima: "il publisher DELLO SHELL scrive
+   davvero"): ora verifica il contrario — controllore.impulsi NON
+   collegato, nessun record con origine 'impulso' in isola.db, e
+   l'impulso di prova NON finisce nella proiezione _ctk. Le altre
+   verifiche del blocco (riconoscimento, dedup, stato) restano invariate
+   e passano: il MODULO funziona, non viene piu' collegato.
+
+   ESITO:498/498 verifiche superate (prima489/489).
+
+7. EFFETTO
+   I desideri restano parte della vita cognitiva di Isola: nascono nei
+   pensieri, compaiono nel pannello DESIDERI, restano negli archivi.
+   Non vengono piu' scritti nella chat se Emi non lo chiede.
+
+PARTE BC — FASE 5: COLONNA INTUIZIONI SEMPLIFICATA
+
+Data: 11-12-2026 · doc 1.54.0 · un solo file di codice
+Motore cognitivo, contenuti originali, stati e archivi .jsonl: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_ui.py               0.21.2 -> 0.22.0
+   tools/test_pannelli.py    +13 verifiche
+   ANALISI (questo doc)      1.53.0 -> 1.54.0
+
+2. PROBLEMA
+   _scheda_intuizione() tagliava il testo a260 caratteri:
+       if len(testo) > 260: testo = testo[:259].rstrip() + "..."
+   -> frasi spezzate a meta', informazione perduta a ogni scheda.
+
+3. SOLUZIONE — SINTESI ESTRATTIVA IN CACHE (in isola_ui.py)
+   Nuovi elementi a livello di modulo:
+     SINTESI_INTUIZIONE_MAX = 200        (battute massime)
+     _SINTESI_INTUIZIONI                 (cache id -> sintesi)
+     _frasi_complete(testo)              (battute con il punto finale)
+     sintesi_intuizione(tid, testo)      (la sintesi, una sola volta)
+
+   Regole:
+     - il testo corto e' gia' la sintesi: non viene toccato;
+     - altrimenti si accorpano battute COMPLETE fino al limite: la
+       frase finisce SEMPRE a un punto, mai a meta';
+     - se NESSUNA battuta completa entra nel limite (una sola battuta
+       gigante), si restituisce il testo ORIGINALE intero: nessun
+       taglio, nessuna perdita;
+     - il risultato viene salvato in cache per id: la chiamata
+       successiva ritorna quello senza ricalcolare.
+
+   NESSUN MODELLO: la sintesi e' deterministica e istantanea, non
+   blocca il tick della finestra e non consuma chiamate a Gemma. Non
+   confondere con SINTESI_PROMPT (che e' del pannello DESIDERI e chiede
+   un desiderio): due meccanismi separati, cache separate.
+
+4. INVARIATI
+   - raggruppamento AVAILABLE / RESTING / ARCHIVED e etichette
+     DISPONIBILI / A RIPOSO / ARCHIVIATE;
+   - MAX_SCHEDE_INTUIZIONI e la firma di ridisegno (nessun lampeggio);
+   - il contenuto originale intuition_desire (non viene riscritto);
+   - motore cognitivo, stati del file, archivi .jsonl;
+   - pannello DESIDERI e sua sintesi LLM.
+
+5. TEST — 13 verifiche nuove, TUTTE [OK]
+   precondizione: testo lungo (407)
+   sintesi entro il limite (135)
+   la frase e' COMPLETA, finisce a fine battuta ("iorno all'altro.")
+   nessun ellisse di troncamento
+   prima chiamata: sintesi calcolata
+   cache: la seconda chiamata ritorna la sintesi salvata
+   nessuna battuta nel limite -> testo ORIGINALE, senza taglio
+   testo corto: invariato, nessuna elaborazione
+   testo vuoto -> vuoto
+   i tre stati restano AVAILABLE / RESTING / ARCHIVED
+   le etichette dei gruppi sono invariate
+   troncamento a260 caratteri RIMOSSO
+   _scheda_intuizione usa la sintesi in cache
+   ESITO:511/511 verifiche superate (prima498/498).
+
+6. NON FATTO
+   nessuna modifica al motore cognitivo, ai contenuti originali, agli
+   stati, agli archivi .jsonL, al pannello DESIDERI ne' ai suoi LLM.
+
+PARTE BD — FASE 6: ANIMAZIONE LINEARE DEI PENSIERI
+
+Data: 11-12-2026 · doc 1.55.0 · un solo file di codice
+Generazione cognitiva, contenuti, provenienza e archivi: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_ui.py               0.22.0 -> 0.23.0
+   tools/test_pannelli.py    +5 verifiche (1 sostituita)
+   ANALISI (questo doc)      1.54.0 -> 1.55.0
+
+2. PROBLEMA
+   Al termine di ogni paragrafo _rivela_blocco() chiamava
+   _dissolvenza(0, totale, ...):5 colori x130 ms che facevano quasi
+   SPARIRE il testo per poi farlo riapparire, prima della pausa.
+
+3. FIX
+   a) la chiamata e' stata sostituita con:
+        self.after(pausa_lettura(totale),
+                   lambda: self._rivela_blocco(blocchi, indice + 1, 0))
+      -> il paragrafo resta a COLORE PIENO e leggibile; dopo la pausa
+         di lettura il successivo viene aggiunto SOTTO con lo stesso
+         effetto macchina da scrivere;
+   b) il metodo _dissolvenza() e' stato ELIMINATO;
+   c) le costanti FADE_COLORI e FADE_MS sono state ELIMINATE e il
+      commento del blocco e' stato aggiornato.
+
+4. INVARIATI (verificato sui test)
+   - ANIMAZIONE_VEL_MS = 16   (velocita' di scrittura)
+   - ANIMAZIONE_PASSO = 4     (caratteri per passo)
+   - ANIMAZIONE_PAUSA_MS = 320 (pausa fra un pensiero e l'altro)
+   - pausa_lettura(n)         (pausa di lettura fra un paragrafo e
+     l'altro: resta la stessa,2500 ms per un testo corto)
+   - la sostituzione del pensiero resta identica (tb.delete in
+     _prossimo_pensiero): il precedente sparisce SOLO quando arriva
+     quello nuovo.
+
+5. TEST — 5 verifiche, TUTTE [OK] (4 nuove +1 sostituita)
+   dissolvenza e relativi cambi di colore RIMOSSI
+   paragrafo finito: UNA sola continuazione (1)
+   pausa di lettura INVARIATA (2500 ms)
+   il paragrafo resta VISIBILE e completo a colore pieno
+   nessuna dissolvenza programmata
+   le funzioni di animazione (prossimo/rivela) controllano _chat_animando
+   la dissolvenza e' stata rimossa del tutto
+   ESITO:515/515 verifiche superate (prima511/511).
+
+   NOTA: il metodo _dissolvenza conteneva anche il controllo FASE4b su
+   _chat_animando. Eliminato con esso, il conteggio delle funzioni
+   sincronizzate scende da3 a2 (sono tutte quelle rimaste:
+   _prossimo_pensiero e _rivela_blocco).
+
+6. NON FATTO
+   generazione cognitiva, contenuti dei pensieri, provenienza, archivi
+   .jsonl, ritmo e pause.
+
 ==============================================================
-Fine documento v1.52.0.
+Fine documento v1.55.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
