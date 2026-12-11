@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.6.1
+version: 0.6.3
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -224,7 +224,7 @@ HOUSE_ROOMS = (
     ("studio", "studio", ("studio", "scrivania")),
     ("biblioteca", "biblioteca", ("biblioteca", "libreria", "scaffal")),
     ("giardino", "giardino d'inv.", ("giardino d'inverno", "giardino", "serra", "veranda", "piante")),
-    ("ingresso", "ingresso", ("ingresso", "corridoio", "porta d'ingresso", "entrata", "anticamera")),
+    ("ingresso", "ingresso", ("ingresso", "porta d'ingresso", "entrata", "anticamera")),
 )
 
 
@@ -1826,7 +1826,15 @@ class IsolaCognitiveEngine:
                 ).read_text(encoding="utf-8", errors="replace")
                 m_pos = re.search(r"Isola si trova in ([^.]+)\.", stato)
                 if m_pos:
-                    posizione = m_pos.group(1).strip()
+                    # FASE 7c: STESSA validazione degli altri pensieri:
+                    # mai passare a Gemma una stanza non riconosciuta.
+                    # Se non e' valida il "Sei in ..." non viene scritto
+                    # e [Dove sei] portera' POSIZIONE_SCONOSCIUTA.
+                    candidato = m_pos.group(1).strip()
+                    valide = {v.strip().lower()
+                              for v in HOUSE_ROOM_NAMES.values()}
+                    if candidato.lower() in valide:
+                        posizione = candidato
             except OSError:
                 posizione = ""
             system_prompt = dna

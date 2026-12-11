@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.7-partenza
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.8-casa
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -101,7 +101,7 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 {"azione": true,
  "obiettivo": "frase breve, es. Portare un bicchiere d'acqua a Emi",
  "risposta": "SEMPRE presente: una o due frasi in prima persona, la voce di Isola. E' la battuta mostrata in chat al posto di una seconda risposta del modello",
- "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "corridoio"}],
+ "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "cucina"}],
  "imprevisto": null,
  "conclusione": "..."}
 

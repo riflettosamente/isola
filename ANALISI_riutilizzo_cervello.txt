@@ -1,7 +1,7 @@
-version: 1.49.0
+version: 1.50.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.49.0 — 09-12-2026
+Versione: 1.50.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5857,8 +5857,89 @@ archivi: INVARIATI.
    percezioni (logica), chat, memoria, archivi, systemprompt,
    isola_pensiero.pyw.
 
+PARTE AY — FASE 8: MAPPA DELLA CASA ALLINEATA A 8 AMBIENTI
+
+Data: 09-12-2026 · doc 1.50.0 · il corridoio e' fuori dal modello
+Nessun ambiente sostitutivo. Separazione Isola/Emi: INVARIATA.
+
+1. FILE MODIFICATI
+   05_owui_prompt_LA CASA DI ISOLA.txt   riscritto (6 riferimenti)
+   isola_cognitive_engine.py   0.6.2 -> 0.6.3  (HOUSE_ROOMS)
+   isola_pianificatore.py      0.9.7-partenza -> 0.9.8-casa
+   tools/test_pannelli.py      +15 verifiche,1 parita' riallineata
+   ANALISI (questo doc)        1.49.0 -> 1.50.0
+
+2. PROMPT "LA CASA DI ISOLA"
+   - MAPPA DEI COLLEGAMENTI riscritta senza corridoio:
+       Ingresso -> Soggiorno; Soggiorno <-> Cucina; dal Soggiorno si
+       passa a Bagno, Camera da letto, Studio, Biblioteca, Giardino
+       d'inverno;
+     aggiunta la regola "la casa ha ESATTAMENTE questi 8 ambienti:
+     nessun altro ambiente esiste e non puoi inventarne nuovi";
+   - intestazione: "7 stanze, ingresso e corridoio" -> "8 ambienti";
+   - voce3: "Bagno (dal corridoio...)" -> "Bagno (dal soggiorno...)";
+   - voce9 "Corridoio" eliminata (restano1-8);
+   - nessun'altra menzione del corridoio nel file.
+
+3. MODELLO SPAZIALE
+   HOUSE_ROOMS: rimosso "corridoio" dagli alias di ingresso
+     prima: ("ingresso", ..., ("ingresso", "corridoio", ...))
+     dopo : ("ingresso", ..., ("ingresso", "porta d'ingresso",
+                               "entrata", "anticamera"))
+   -> resolve_house_room() non lo riconosce piu', NE dal campo luogo
+      NE dal testo descrittivo.
+   HOUSE_ROOM_NAMES: gia'8 voci, invariato.
+   isola_pensiero.pyw (archetipo): NON toccato (file escluso) -> ha
+     ancora il corridoio. Per questo HOUSE_ROOMS e' uscita dalla lista
+     della parita' con l'originale: divergenza DELIBERATA e documentata
+     nel test. Le altre9 costanti restano identiche.
+
+4. ALLINEAMENTO DELLE VALIDAZIONI (tutte derivano dalle8 etichette)
+   - validazione pensiero (FASE7) e chat  : HOUSE_ROOM_NAMES.values()
+   - validazione ramo flash (FASE7c)      : idem
+   - validazione leggi_presenza (FASE7c)  : idem -> gate + percezioni
+   - percezione sonora / visiva           : nascono da leggi_presenza
+   - pianificatore                        : posizione da leggi_presenza
+   - UI (badge SEZ-05)                    : HOUSE_ROOMS -> 8 pillole
+   Nessuno di questi punti conosce il corridoio dopo la modifica.
+
+5. I DUE PUNTI APERTI DELLA FASE 7b — COMPLETATI E RIVERIFICATI
+   - validazione del pensiero FLASH: fatta nella PARTE AX (FASE7c) e
+     riverificata qui contro le8 stanze finali;
+   - leggi_presenza() sulle8 posizioni: idem; con il corridoio rimosso
+     "corridoio" e' ora un'etichetta NON valida come "salotto" inventato.
+
+6. TEST — 15 verifiche nuove +1 parita' riallineata, TUTTE [OK]
+   casa: NESSUN riferimento al corridoio nel prompt
+   casa: il prompt dichiara 8 ambienti
+   casa: tutti e 8 gli ambienti presenti nel prompt
+   casa: HOUSE_ROOMS ha 8
+   casa: nessun alias di corridoio in HOUSE_ROOMS
+   casa: HOUSE_ROOM_NAMES ha 8 voci
+   resolve_house_room: corridoio NON riconosciuto
+   resolve_house_room: nemmeno dal testo descrittivo
+   resolve_house_room: ingresso ancora riconosciuto
+   resolve_house_room: gli alias validi restano attivi
+   spostamento: luogo='corridoio' -> posizione INVARIATA
+   spostamento: luogo='cucina' -> posizione aggiornata
+   gate: corridoio -> SCONOSCIUTA, gate CHIUSO
+   percezione sonora: nessun stimolo da un corridoio inesistente
+   piano: nessun corridoio (nemmeno nell'esempio JSON)
+   parita' 9 costanti con l'originale (era10)
+   ESITO:465/465 verifiche superate (prima450/450).
+
+7. NOTA SUI FILE CONSEGNATI
+   05_owui_prompt_LA CASA DI ISOLA.txt e' un file CONSEGNATO: il suo
+   sha cambia -> nel registro passa a cambiato=true e nell'anteprima
+   esce con l'etichetta NUOVO. E' corretto: e' un file da riscaricare.
+
+8. NON TOCCATO
+   isola_pensiero.pyw (archetipo, contiene ancora il corridoio),
+   separazione Isola/Emi, gate, motore azioni, percezioni, chat,
+   memoria, archivi, systemprompt, altri ambienti (nessun sostitutivo).
+
 ==============================================================
-Fine documento v1.49.0.
+Fine documento v1.50.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
