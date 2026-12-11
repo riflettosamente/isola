@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.21.0
+version: 0.21.1
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -2840,8 +2840,14 @@ def _costruisci_finestra(controllore: Controllore):
                 self._animando = False
                 self._aggiorna_pannelli()      # assi + provenienza
                 return
-            # Isola sta scrivendo in chat: il pensiero aspetta in coda
-            if self.ctrl.sta_scrivendo or self.ctrl.cognizione.chat_attiva:
+            # Isola sta scrivendo in chat (thread) O la risposta sta
+            # ancora scorrendo in animazione: in entrambi i casi il
+            # pensiero aspetta in coda. FASE 4b — senza il controllo su
+            # _chat_animando il pensiero ripartiva durante le pause tra
+            # frasi e blocchi, quando il thread era gia' finito.
+            if (self.ctrl.sta_scrivendo
+                    or self.ctrl.cognizione.chat_attiva
+                    or self._chat_animando):
                 self.after(ATTESA_SCRITTURA_MS, self._prossimo_pensiero)
                 return
             self._animando = True
@@ -2875,9 +2881,13 @@ def _costruisci_finestra(controllore: Controllore):
             if self.ctrl._chiuso.is_set():
                 self._animando = False
                 return
-            # Isola sta scrivendo: ci si ferma DOVE SI E' (pos invariato)
-            # e si riprende quando la chat ha finito. Nessun testo perduto.
-            if self.ctrl.sta_scrivendo or self.ctrl.cognizione.chat_attiva:
+            # Isola sta scrivendo O la risposta sta ancora scorrendo in
+            # animazione: ci si ferma DOVE SI E' (indice e posizione
+            # restano nei parametri) e si riprende appena la chat ha
+            # finito davvero. Nessun testo perduto. FASE 4b.
+            if (self.ctrl.sta_scrivendo
+                    or self.ctrl.cognizione.chat_attiva
+                    or self._chat_animando):
                 self.after(ATTESA_SCRITTURA_MS,
                            lambda: self._rivela_blocco(blocchi, indice, pos))
                 return
@@ -2947,8 +2957,11 @@ def _costruisci_finestra(controllore: Controllore):
                 self._animando = False
                 return
             # stessa pausa della rivelazione: la dissolvenza non avanza
-            # mentre Isola sta scrivendo in chat
-            if self.ctrl.sta_scrivendo or self.ctrl.cognizione.chat_attiva:
+            # mentre la risposta sta ancora scorrendo in chat (thread o
+            # animazione in corso, pause comprese). FASE 4b.
+            if (self.ctrl.sta_scrivendo
+                    or self.ctrl.cognizione.chat_attiva
+                    or self._chat_animando):
                 self.after(ATTESA_SCRITTURA_MS,
                            lambda: self._dissolvenza(gradino, n_car, prossimo))
                 return

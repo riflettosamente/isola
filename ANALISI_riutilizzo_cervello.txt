@@ -1,7 +1,7 @@
-version: 1.51.0
+version: 1.52.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.51.0 — 09-12-2026
+Versione: 1.52.0 — 11-12-2026
 ==============================================================
 
 INDICE
@@ -6024,8 +6024,81 @@ Planner, gate, chat, motore azioni: NON toccati.
    - collegare l'evento all'arrivo (percezione visiva) invece che alla
      sola provenienza.
 
+PARTE BA — FASE 4b: SINCRONIZZAZIONE CHAT / PENSIERI DI ISOLA
+
+Data: 11-12-2026 · doc 1.52.0 · un solo file di codice
+Generazione cognitiva, intervalli, contenuti, provenienza, archivi e
+comportamento della chat: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_ui.py               0.21.0 -> 0.21.1  (3 funzioni)
+   tools/test_pannelli.py    +8 verifiche,1 stub completato
+   ANALISI (questo doc)      1.51.0 -> 1.52.0
+
+2. PROBLEMA (riprodotto e verificato)
+   _prossimo_pensiero(), _rivela_blocco() e _dissolvenza() controllavano
+   solo:
+       self.ctrl.sta_scrivendo  (il THREAD di risposta)
+       self.ctrl.cognizione.chat_attiva
+   ma NON self._chat_animando (la RISPOSTA che sta ancora scorrendo).
+   Finche' il thread e' vivo i pensieri aspettano; appena finisce ma la
+   risposta continua a essere scritta (e durante le PAUSE tra frasi e
+   blocchi) il pensiero ripartiva -> sovrapposizione con la chat.
+
+3. FIX — un solo punto per funzione
+   Aggiunta la condizione `or self._chat_animando` in:
+     - _prossimo_pensiero()  (non avvia un pensiero nuovo)
+     - _rivela_blocco()      (non avanza la rivelazione)
+     - _dissolvenza()        (non avanza la dissolvenza)
+   Nessun altro cambio: stessa struttura, stesso after, stessi parametri.
+
+4. PERCHE' LE PAUSE CONTAONO PARTE DELLA SCRITTURA
+   _scrivi_fumetto() tiene _chat_animando=True per TUTTA la risposta,
+   comprese le after(ANIMAZIONE_PAUSA_MS) fra frase e frase e fra blocco
+   e blocco, e quella finale; si azzera solo in _prossima_risposta()
+   quando la coda delle risposte e' vuota. Quindi il flag significa
+   davvero "la risposta non ha finito": con la nuova condizione le pause
+   fanno parte della sospensione.
+
+5. RIPRESA SENZA PERDITE E SENZA CICLI DUPLICATI
+   - _rivela_blocco(blocchi, indice, pos) e _dissolvenza(gradino,
+     n_car, prossimo) tengono gli indici NEI PARAMETRI della lambda: al
+     rientro riprendono esattamente dove si erano fermati, nessun testo
+     perduto;
+   - _prossimo_pensiero() non preleva: il pensiero resta in coda e viene
+     prelevato al primo giro utile;
+   - nessun ciclo duplicato: resta UN solo if e UN solo after per
+     funzione, come prima — la condizione e' cresciuta, non il numero di
+     timer.
+
+6. TEST — 8 verifiche nuove, TUTTE [OK]
+   _rivela_blocco: FERMO durante l'animazione della chat
+   pensiero accodato in attesa
+   _prossimo_pensiero: nessun prelievo con la chat in animazione
+   _dissolvenza: si ferma con la chat in animazione
+   _prossimo_pensiero: riprende e preleva il pensiero sospeso
+   il pensiero sospeso viene scritto (nessuna perdita)
+   _rivela_blocco: riprende dall'animazione sospesa
+   le tre funzioni controllano _chat_animando
+   ESITO:489/489 verifiche superate (prima481/481).
+
+   NOTE DI ESECUZIONE (corrette nei test, non nel codice):
+   a) lo STUB di Tk non aveva mark_gravity(): _prossimo_pensiero() lo
+      chiama subito dopo mark_set e sollevava un AttributeError che
+      veniva CATTURATO -> nei test l'intestazione del pensiero non
+      veniva MAI scritta. Aggiunto allo stub (specchio dell'API reale).
+   b) la prima asserzione di "nessuna perdita" era fragile: confrontava
+      il testo con quello vecchio, ma l'intestazione e' l'ORA e due
+      scritture nello stesso minuto coincidevano. Ora il confronto si
+      fa su un pannello AZZERATO prima della chiamata.
+
+7. NON TOCCATO
+   generazione cognitiva, intervalli dei pensieri, contenuti,
+   provenienza, archivi, comportamento della chat (coda, tempi,
+   indicatore).
+
 ==============================================================
-Fine documento v1.51.0.
+Fine documento v1.52.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
