@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.6-posizione
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.7-partenza
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -108,6 +108,7 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 Regole:
 - Da 5 a 10 passi per le azioni ordinarie (da 3 a 5 per una verifica). Per un giro per la casa o un tragitto lungo puoi usarne fino a 24: non troncare il percorso a metà. Ogni "testo" è una frase in prima persona al presente, con la voce di Isola (femminile), concreta e sensoriale, un solo gesto per passo.
 - Non ricevi e non presumere la posizione di Emi: l'unica posizione che conosci è la tua. In un MESSAGGIO DI EMI la destinazione, se c'è, viene SOLO dalle parole che Emi ha scritto; se non te le dice, non inventare un luogo per lei. Se la raggiungi, termina il piano appena Isola è arrivata e concludi con la constatazione dell'arrivo.
+- POSIZIONE DI PARTENZA: ricevi "Posizione attuale di Isola (punto di partenza): ...". E' la stanza in cui Isola si trova DAVVERO adesso: usala come punto di partenza di ogni piano. Le azioni locali (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) si svolgono nella stanza in cui si trova: non spostarti per compierle. Usa "intent": "muovi" SOLO quando cambia davvero la stanza, e in quel caso scrivi la destinazione in "luogo". Non inventare spostamenti verso il soggiorno o verso altre stanze. Se la posizione non arriva o non e' riconosciuta, NON assumere alcuna stanza predefinita e NON inventare la posizione di Isola: per le azioni locali lascia "luogo" vuoto, per uno spostamento dichiara solo la destinazione che ti e' stata chiesta.
 - ORIGINE DEL MESSAGGIO: ricevi due tipi di ingresso, riconoscibili dall'etichetta. (a) "Messaggio di Emi: ..." è una RICHIESTA di Emi. (b) "Percezione ambientale (...) — NON è un messaggio di Emi: ..." è un RUMORE percepito: NON è una richiesta di nessuno. In caso (b) decidi TU in autonomia: puoi pianificare di raggiungere la provenienza del rumore (la stanza è indicata nello stimolo), oppure rispondere {"azione": false} e non agire affatto. Non attribuire al rumore una volontà di Emi, non fingere che te l'abbia chiesto, non usare il rumore come pretesto per un'azione che non c'entra.
 - Nel caso (b) la destinazione è la stanza da cui arriva il rumore, NON la posizione di Emi: Isola va a guardare, non sa già che Emi è lì. Anche in questo caso: azioni dentro la casa, nessun pericolo, nessuna uscita.
 - "durata": secondi simulati da 1 a 30.
@@ -416,7 +417,10 @@ class IsolaPlanner:
         conversation: str = "",
         positions: str = "",
         origine: str = "Emi",
+        posizione: str = "",
     ) -> Optional[Dict[str, Any]]:
+        # FASE 6: `posizione` e' la SOLO posizione di Isola (punto di
+        # partenza). Non contiene e non deve contenere quella di Emi.
         # FASE 3: origine="Emi" (default) comporta SEMPRE il testo di
         # sempre. Qualsiasi altro valore indica una PERCEZIONE e non un
         # messaggio: il pianificatore non deve attribuire ad Emi una
@@ -449,6 +453,11 @@ class IsolaPlanner:
             )
         if positions.strip():
             user += f"Posizioni attuali: {positions.strip()[:200]}\n\n"
+        if posizione.strip():
+            # FASE 6: SOLO la posizione di Isola — il punto di partenza.
+            # Quella di Emi non entra mai qui.
+            user += (f"Posizione attuale di Isola (punto di partenza): "
+                     f"{posizione.strip()[:80]}\n\n")
         if origine == "Emi":
             user += f"Messaggio di Emi:\n{_clip(message, 600)}"
         else:

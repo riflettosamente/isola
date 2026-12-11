@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.3
+version: 0.13.4
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -536,9 +536,17 @@ class CicloPonte:
 
     def _pianifica_rumore(self, stimolo: str) -> None:
         """Thread: il pianificatore decide se raggiungere il rumore."""
+        # FASE 6: anche qui SOLO la posizione di Isola (punto di
+        # partenza). Quella di Emi non viene mai passata.
+        try:
+            from isola_posizioni import leggi_presenza
+
+            pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+        except Exception:  # noqa: BLE001
+            pos = ""
         try:
             outcome = self.pianificatore.plan_action(
-                stimolo, origine="percezione ambientale")
+                stimolo, origine="percezione ambientale", posizione=pos)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul rumore fallito")
             outcome = None

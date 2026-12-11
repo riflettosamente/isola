@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.20.1
+version: 0.20.2
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1047,8 +1047,15 @@ class Controllore:
         if pianificatore is None:
             return self._chat(testo)      # nessun pianificatore: chat
 
+        # FASE 6: al pianificatore va SOLO la posizione di Isola (punto di
+        # partenza). Quella di Emi resta fuori: lui non deve saperla.
         try:
-            outcome = pianificatore.plan_action(testo)
+            pos = (leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None)).isola or "")
+        except Exception:  # noqa: BLE001
+            pos = ""
+        try:
+            outcome = pianificatore.plan_action(testo, posizione=pos)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None

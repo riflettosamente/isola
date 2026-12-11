@@ -1,7 +1,7 @@
-version: 1.45.0
+version: 1.46.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.45.0 — 09-12-2026
+Versione: 1.46.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5542,8 +5542,91 @@ INVARIATI.
    presenza, ciclo della chat, isola_memoria, archivi JSONL,
    systemprompt_Isola.txt, isola_pensiero.pyw.
 
+PARTE AU — FASE 6: LA POSIZIONE DI ISOLA AL PIANIFICATORE
+
+Data: 09-12-2026 · doc 1.46.0 · 3 file
+Gate, motore azioni, percezioni, chat, memoria: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_pianificatore.py    0.9.6-posizione -> 0.9.7-partenza
+   isola_ui.py               0.20.1 -> 0.20.2   (percorso chat)
+   isola_customtkinter.pyw   0.13.3 -> 0.13.4   (percorso rumore)
+   tools/test_pannelli.py    +12 verifiche
+   ANALISI (questo doc)      1.45.0 -> 1.46.0
+
+2. LETTURA — solo Isola, mai Emi
+   La posizione si legge da isola_stato_corporeo.txt con
+   leggi_presenza(uploads_dir).isola (già usato dal gate): ritorna
+   l'etichetta DI ISOLA o None. La posizione di Emi NON viene letta,
+   NON viene passata, NON finisce nel prompt del pianificatore.
+   Se e' ignota -> stringa vuota: nessuna stanza predefinita.
+
+3. PERCORSO CHAT (isola_ui._inoltra)
+   prima di plan_action:
+     pos = leggi_presenza(...uploads_dir).isola or ""
+     outcome = pianificatore.plan_action(testo, posizione=pos)
+   Nota: qui il GATE ha gia' aperto (stessa stanza), quindi la
+   posizione c'e' sempre; se il file manca il gate bloccherebbe prima.
+
+4. PERCORSO PERCEZIONE (isola_customtkinter._pianifica_rumore)
+     pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+     outcome = self.pianificatore.plan_action(
+         stimolo, origine="percezione ambientale", posizione=pos)
+   Anche qui il gate non c'e' (non e' una chat): la posizione arriva
+   lo stesso, e la posizione di Emi resta fuori.
+
+5. plan_action — nuovo parametro
+   posizione: str = ""   (default vuoto, in coda a origine)
+   Iniezione nel prompt, prima del blocco di origine:
+     "Posizione attuale di Isola (punto di partenza): {posizione}"
+   Il vecchio campo `positions` (che avrebbe contenuto ENTRAMBE) resta
+   invariato e non viene passato da nessuno dei due percorsi.
+
+6. PLAN_SYSTEM_PROMPT — nuovo bullet (prima di ORIGINE DEL MESSAGGIO)
+   "POSIZIONE DI PARTENZA: ... E' la stanza in cui Isola si trova
+    DAVVERO adesso: usala come punto di partenza di ogni piano. Le
+    azioni locali (prendi, posa, usa, apri, guarda, cerca, parla,
+    aspetta) si svolgono nella stanza in cui si trova: non spostarti
+    per compierle. Usa 'intent': 'muovi' SOLO quando cambia davvero la
+    stanza, e in quel caso scrivi la destinazione in 'luogo'. Non
+    inventare spostamenti verso il soggiorno o verso altre stanze. Se
+    la posizione non arriva o non e' riconosciuta, NON assumere alcuna
+    stanza predefinita e NON inventare la posizione di Isola: per le
+    azioni locali lascia 'luogo' vuoto, per uno spostamento dichiara
+    solo la destinazione che ti e' stata chiesta."
+
+7. TEST — blocco "FASE 6: posizione nel pianificatore",12 [OK]
+   pianificatore: parametro posizione, default vuoto
+   piano: la posizione ricevuta e' il punto di partenza reale
+   piano: vieta spostamenti inventati
+   piano: senza posizione, nessuna stanza predefinita
+   piano: il prompt inietta la posizione di Isola
+   piano: le azioni locali si svolgono dove si trova
+   chat: la posizione di Isola (biblioteca) passata al piano
+   chat: l'origine resta 'Emi' per una richiesta di chat
+   chat: il vecchio campo positions (di entrambi) resta vuoto
+   posizione ignota -> vuoto, nessuna stanza predefinita
+   rumore: la posizione di Isola (biblioteca) passata al piano
+   rumore: origine conservata, posizione di Emi NON passata
+   ESITO:421/421 verifiche superate (prima409/409).
+
+   NOTA: il primo tentativo del percorso CHAT e' FALLITO perche' il
+   test metteva Isola in biblioteca e Emi in cucina: il GATE (invariato)
+   bloccava il messaggio PRIMA del pianificatore. Corretto il test
+   (stessa stanza), non il codice: e' esattamente il comportamento
+   voluto.
+
+8. NON TOCCATO
+   gate di presenza, motore azioni, percezioni sonora/visiva, ciclo
+   chat, isola_memoria, archivi JSONL, systemprompt_Isola.txt,
+   isola_pensiero.pyw.
+
+9. OBIETTIVO RAGGIUNTO
+   Isola pianifica sapendo SEMPRE da dove parte, senza conoscere
+   anticipatamente dove sia Emi.
+
 ==============================================================
-Fine documento v1.45.0.
+Fine documento v1.46.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
