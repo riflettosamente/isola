@@ -1,6 +1,6 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.2.0
+version: 0.3.0
 
 Legge e interpreta isola_stato_corporeo.txt, l'UNICA fonte di verita'
 sulle posizioni di Isola ed Emi (vedi docs/VERIFICA.md sez.12).
@@ -111,6 +111,24 @@ def leggi_presenza(uploads_dir) -> Presenza:
         return Presenza(
             isola, emi, SCONOSCIUTA,
             "posizione non registrata per " + " e ".join(mancanti),
+        )
+
+    # FASE 7c: entrambe le etichette devono essere una delle 8 stanze
+    # REALI. Un nome non riconosciuto non sblocca il gate e non genera
+    # percezioni sonore: si resta in "posizione_sconosciuta".
+    # Import LOCALE: la fonte unica delle stanze e' isola_cognitive_engine
+    # (che, a sua volta, non importa questo modulo a livello di modulo).
+    try:
+        from isola_cognitive_engine import HOUSE_ROOM_NAMES
+        valide = {v.strip().lower() for v in HOUSE_ROOM_NAMES.values()}
+    except Exception:  # noqa: BLE001 — senza validazione non si sblocca
+        valide = None
+    if (valide is None
+            or isola.strip().lower() not in valide
+            or emi.strip().lower() not in valide):
+        return Presenza(
+            isola, emi, SCONOSCIUTA,
+            "etichetta non riconosciuta (Isola o Emi)",
         )
 
     if isola.strip().lower() == emi.strip().lower():

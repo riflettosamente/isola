@@ -1,7 +1,7 @@
-version: 1.48.0
+version: 1.49.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.48.0 — 09-12-2026
+Versione: 1.49.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5784,8 +5784,81 @@ archivi: INVARIATI.
    motore azioni, percezioni, gate, chat, memoria, archivi,
    systemprompt_Isola.txt, isola_pensiero.pyw.
 
+PARTE AX — FASE 7c: DUE ACCESSI CHE AGGIRAVANO LA VALIDAZIONE
+
+Data: 09-12-2026 · doc 1.49.0 · 2 file + test
+Separazione delle conoscenze, gate, motore azioni, chat, memoria,
+archivi: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_cognitive_engine.py  0.6.1 -> 0.6.2   (ramo flash)
+   isola_posizioni.py         0.2.0 -> 0.3.0   (leggi_presenza)
+   tools/test_pannelli.py     +10 verifiche
+   ANALISI (questo doc)       1.48.0 -> 1.49.0
+
+2. ACCESSO 1 — RAMO FLASH (isola_cognitive_engine)
+   Leggeva la posizione con una regex PROPRIA e passava l'etichetta
+   cosi' com'era:
+       posizione = m_pos.group(1).strip()
+   -> una stanza non riconosciuta finiva in "Sei in {posizione}."
+   FIX: stessa validazione degli altri pensieri — l'etichetta viene
+   confrontata con HOUSE_ROOM_NAMES.values(); se non corrisponde la
+   frase "Sei in ..." non viene scritta, e [Dove sei] (aggiunto dopo,
+   in OGNI modalita') porta POSIZIONE_SCONOSCIUTA.
+   Il budget flash (120) e la consegna "UNA FRASE SOLA" sono invariati.
+
+3. ACCESSO 2 — leggi_presenza() (isola_posizioni)
+   Accettava qualsiasi etichetta per ENTRAMBE le posizioni: un refuso
+   o un nome inventato in una delle due faceva passare lo stato
+   "stanze_diverse"/"consentita" e quindi:
+     - il gate si poteva APRIRE su stanze non verificabili;
+     - percezione_sonora() generava uno stimolo dalla stanza sbagliata.
+   FIX: dopo l'estrazione, entrambe le etichette devono essere una
+   delle 8 stanze reali (import LOCALE di HOUSE_ROOM_NAMES: la fonte
+   unica resta il motore, che non importa questo modulo a livello di
+   modulo). Se una delle due non e' valida -> SCONOSCIUTA:
+     - gate RESTA CHIUSO (consentita False);
+     - percezione_sonora() -> "" (nessuno stimolo);
+     - percezione_visiva() -> "".
+   Se la validazione non e' possibile (import fallito) -> comunque
+   SCONOSCIUTA: senza validazione non si sblocca.
+
+4. SEPARAZIONE DELLE CONOSCENZE (invariata, verificata)
+   - leggi_presenza() restituisce entrambe, ma resta un'istanza del
+     SISTEMA: non viene mai passata a Gemma;
+   - al pianificatore va SOLO .isola (FASE6);
+   - il rumore nomina la stanza, mai Emi (FASE3);
+   - al motore e alla chat arriva solo Isola (FASE2/7).
+
+5. TEST — 10 verifiche nuove, TUTTE [OK]
+   flash: validazione della stanza contro le 8 stanze reali
+   flash: nessun passaggio diretto della etichetta a Gemma
+   gate: etichetta di Isola non valida -> SCONOSCIUTA
+   gate: con etichetta non valida resta CHIUSO
+   percezioni: nessun rumore ne vista con etichetta non valida
+   gate: etichetta di Emi non valida -> SCONOSCIUTA
+   percezioni: nessun rumore con etichetta di Emi non valida
+   gate: stanze valide e diverse -> bloccato come prima
+   gate: stanze valide e uguali -> aperto come prima
+   separazione: entrambe restano disponibili al SISTEMA
+   ESITO:450/450 verifiche superate (prima440/440).
+
+   Come verificati:
+   - ramo flash: estratto il blocco fra 'if modalita == "flash":' e
+     'system_prompt = dna' e verificata la presenza della validazione
+     e l'assenza del vecchio assegnamento diretto;
+   - leggi_presenza: casi "Isola in corridoio" (etichetta non valida),
+     "Emi in salotto" (idem), poi i due casi con etichette valide
+     (diverse -> bloccato, uguali -> aperto) per provare che il
+     comportamento precedente non e' cambiato.
+
+6. NON TOCCATO
+   budget flash, consegna flash, gate (logica), motore azioni,
+   percezioni (logica), chat, memoria, archivi, systemprompt,
+   isola_pensiero.pyw.
+
 ==============================================================
-Fine documento v1.48.0.
+Fine documento v1.49.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.
