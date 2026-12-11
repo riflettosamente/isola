@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.5
+version: 0.13.6
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -521,9 +521,15 @@ class CicloPonte:
         if not (self.pianificatore and self.azioni and self.cognizione):
             return
         try:
-            from isola_posizioni import percezione_sonora
+            from isola_posizioni import (percezione_sonora,
+                                         ultimo_evento_ambientale)
 
-            stimolo = percezione_sonora(self.cognizione.uploads_dir)
+            # FASE 3b: il rumore nasce da un MOVIMENTO REALE registrato
+            # dalla UI (provenienza + momento). Nessuna simulazione di
+            # Emi: se la UI non ha registrato nulla, non c'e' evento.
+            stimolo = percezione_sonora(
+                self.cognizione.uploads_dir,
+                evento=ultimo_evento_ambientale())
         except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
             return
         if not stimolo:

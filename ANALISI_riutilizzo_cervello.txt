@@ -1,7 +1,7 @@
-version: 1.50.0
+version: 1.51.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.50.0 — 09-12-2026
+Versione: 1.51.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5938,8 +5938,94 @@ Nessun ambiente sostitutivo. Separazione Isola/Emi: INVARIATA.
    separazione Isola/Emi, gate, motore azioni, percezioni, chat,
    memoria, archivi, systemprompt, altri ambienti (nessun sostitutivo).
 
+PARTE AZ — FASE 3b: RILEVAMENTO DELLE ATTIVITA' REALI DI EMI
+
+Data: 11-12-2026 · doc 1.51.0 · 3 file + test
+Planner, gate, chat, motore azioni: NON toccati.
+
+1. FILE MODIFICATI
+   isola_posizioni.py         0.3.0 -> 0.4.0  (registro eventi + rumore)
+   isola_ui.py                0.20.3 -> 0.21.0 (_set_stanza)
+   isola_customtkinter.pyw    0.13.5 -> 0.13.6 (CicloPonte collegato)
+   tools/test_pannelli.py     +17 verifiche
+   ANALISI (questo doc)       1.50.0 -> 1.51.0
+
+2. REGISTRO EVENTI (isola_posizioni)
+   _EVENTI: coda di sola aggiunta, ultimi50.
+   registra_spostamento_emi(provenienza, arrivo) -> {stanza, arrivo,
+     momento} con momento = ISO8601. Nessun arrivo -> nessun evento.
+   eventi_ambientali()  -> copia della coda (per i test/diagnostica)
+   ultimo_evento_ambientale() -> l'ultimo, o None (uso di sistema)
+   Nessuna identita' di Emi, nessuna posizione: solo provenienza e
+   momento. Nessuna scrittura su file, nessun archivio.
+
+3. INTERCETTAZIONE IN _set_stanza (isola_ui)
+   - PRIMA si riallinea la memoria al file (FASE2, invariato);
+   - se il click e' sulla stanza GIA' occupata -> RETURN: nessun
+     evento e nessuna scrittura sul file;
+   - solo un cambiamento EFFETTIVO di Emi genera l'evento, con
+     provenienza = la stanza in cui era e arrivo = quella scelta;
+   - due spostamenti ravvicinati -> DUE eventi, entrambi conservati;
+   - il click su ISOLA non genera evento (non e' un'attivita' di Emi).
+
+4. COLLEGAMENTO A CicloPonte E ALLA PERCEZIONE SONORA
+   percezione_sonora(uploads_dir, evento=None):
+     - se lo stato NON e' "stanze diverse" -> "" (invariato);
+     - origine = evento["stanza"] (provenienza REALE) se c'e' evento,
+       altrimenti la posizione gia' nota al sistema (comportamento
+       precedente);
+     - testo invariato: un suono + la provenienza. MAI "Emi", mai la
+       posizione attuale di Emi.
+   CicloPonte._percezione_e_movimento() passa ora
+   evento=ultimo_evento_ambientale(): il collegamento e' esplicito.
+   Anche il motore cognitivo (che chiama percezione_sonora senza
+   evento) legge lo stesso registro: una sola fonte, nessuna divergenza.
+
+5. VINCOLI RISPETTATI
+   - nessun rumore per attivita' non registrate dalla UI (l'evento
+     nasce solo dal click effettivo; senza arrivo non si registra);
+   - nessuna simulazione del comportamento di Emi;
+   - a Gemma: solo informazione acustica + provenienza. Mai identita',
+     mai posizione diretta di Emi (i test lo verificano sul testo);
+   - planner, gate, chat, motore azioni: NON toccati.
+
+6. TEST — 17 verifiche nuove, TUTTE [OK]
+   click sulla stanza occupata: NESSUN evento
+   click sulla stanza occupata: nessuna scrittura sul file
+   click diverso: UN evento registrato
+   evento: provenienza conservata (soggiorno)
+   evento: arrivo conservato (biblioteca)
+   evento: momento conservato (ISO8601)
+   due spostamenti: DUE eventi
+   ENTRAMBI gli eventi conservati (provenienze soggiorno e biblioteca)
+   rumore: origine = provenienza dell'ultimo evento
+   rumore: NESSUNA identita' di Emi
+   rumore: non rivela la posizione ATTUALE di Emi
+   stessa stanza: NESSUN rumore (gate aperto)
+   senza evento: rumore dalla posizione nota (invariato)
+   senza arrivo: NESSUN evento (nessun movimento simulato)
+   l'evento nasce SOLO da _set_stanza (una chiamata)
+   CicloPonte collegato all'evento e alla percezione sonora
+   (una verifica d'insieme sul testo dell'avviso)
+   ESITO:481/481 verifiche superate (prima465/465).
+
+   Nota di esecuzione: la prima stesura dell'asserzione "ENTRAMBI gli
+   eventi" puntava a [-2] con l'attesa sbagliata (la provenienza del
+   PRIMO e' la stanza di partenza, non l'arrivo). Corretta
+   l'asserzione, non il codice.
+
+7. NON TOCCATO
+   isola_pianificatore, isola_posizioni (gate/logica), isola_conversazione,
+   isola_azioni, archivi JSONL, systemprompt, isola_pensiero.pyw.
+
+8. PROSSIMI PASSI (non implementati)
+   - far scattare la percezione solo entro una finestra temporale dal
+     momento dell'evento;
+   - collegare l'evento all'arrivo (percezione visiva) invece che alla
+     sola provenienza.
+
 ==============================================================
-Fine documento v1.50.0.
+Fine documento v1.51.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

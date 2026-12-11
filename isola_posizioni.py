@@ -1,6 +1,6 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.3.0
+version: 0.4.0
 
 Legge e interpreta isola_stato_corporeo.txt, l'UNICA fonte di verita'
 sulle posizioni di Isola ed Emi (vedi docs/VERIFICA.md sez.12).
@@ -9,7 +9,9 @@ Il SISTEMA puo' conoscere entrambe; qui esce solo cio' che serve.
 PRINCIPI
   1. NON inventa mai una posizione mancante: file assente, frase
      assente o etichetta vuota -> posizione IGNOTA.
-  2. Nessuno stato proprio, nessuna scrittura: si legge e basta.
+  2. Per le POSIZIONI nessuno stato proprio, nessuna scrittura: si
+     legge e basta. Gli EVENTI ambientali (FASE 3b) sono una coda di
+     sola aggiunta IN MEMORIA: nessun file, nessun archivio.
   3. Tre condizioni esplicite:
         consentita          stessa stanza -> si puo' parlare
         stanze_diverse      stanze diverse -> comunicazione bloccata
@@ -173,19 +175,64 @@ def avviso_blocco(p: Optional[Presenza]) -> str:
 #   ignoto          -> niente: nessuna percezione inventata
 # ---------------------------------------------------------------------
 
-def percezione_sonora(uploads_dir) -> str:
-    """Stimolo uditivo simulato: rumori provenienti dall'altra stanza.
+# ---------------------------------------------------------------------
+# EVENTI AMBIENTALI REALI (FASE 3 - secondo comportamento)
+# Registro SOLO cio' che la UI ha effettivamente registrato: un click su
+# una stanza gia' occupata non produce evento, e nessun movimento viene
+# simulato. Qui dentro c'e' solo la PROVENIENZA e il MOMENTO: mai
+# l'identita' di Emi, mai una posizione consegnata a Gemma.
+# ---------------------------------------------------------------------
+_EVENTI: list = []          # coda di sola aggiunta, ultimi 50
 
-    Non contiene MAI l'informazione che Emi e' in quella stanza: solo
-    un suono e la stanza da cui arriva (che e' cio' che serve al
-    pianificatore per orientarsi). Stessa stanza o posizione ignota ->
-    stringa vuota: nessun rumore inventato, nessuna esplorazione.
+
+def registra_spostamento_emi(provenienza, arrivo) -> None:
+    """Registra un movimento REALE di Emi, avvenuto davvero in UI."""
+    from datetime import datetime
+
+    if not arrivo:
+        return                              # nessun arrivo: niente evento
+    _EVENTI.append({
+        "stanza": (provenienza or "").strip() or None,
+        "arrivo": arrivo,
+        "momento": datetime.now().isoformat(timespec="seconds"),
+    })
+    del _EVENTI[:-50]
+
+
+def eventi_ambientali() -> list:
+    """Copia della coda (gli ultimi movimenti registrati)."""
+    return list(_EVENTI)
+
+
+def ultimo_evento_ambientale():
+    """L'ultimo movimento registrato, o None. Uso interno al sistema."""
+    return dict(_EVENTI[-1]) if _EVENTI else None
+
+
+def percezione_sonora(uploads_dir, evento=None) -> str:
+    """Stimolo uditivo: rumori provenienti da una stanza.
+
+    Non contiene MAI l'identita' di Emi ne' una posizione consegnata a
+    Gemma: solo un suono e la stanza da cui arriva. L'origine viene
+    dall'evento REALE registrato dalla UI (provenienza del movimento);
+    se non c'e' evento, si cade sulla posizione gia' nota al sistema.
+    Stessa stanza o posizione ignota -> stringa vuota: nessun rumore
+    inventato, nessuna esplorazione.
     """
     p = leggi_presenza(uploads_dir)
     if p.stato != DIVERSE:
         return ""
+    if evento is None:
+        evento = ultimo_evento_ambientale()
+    origine = ""
+    if isinstance(evento, dict):
+        origine = str(evento.get("stanza") or "").strip()
+    if not origine:
+        origine = p.emi or ""
+    if not origine:
+        return ""
     return (
-        f"Percezione uditiva: un rumore proviene da {p.emi} — passi, "
+        f"Percezione uditiva: un rumore proviene da {origine} — passi, "
         "un fruscio di stoffa, uno scricchiolio. Da qui non vedi nulla: "
         "senti soltanto."
     )

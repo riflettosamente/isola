@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.20.3
+version: 0.21.0
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1690,9 +1690,28 @@ def _costruisci_finestra(controllore: Controllore):
             posizione di Isola con un valore vecchio della UI (la
             rilegge solo ogni ~3 s) e annullerebbe uno spostamento
             appena fatto dal motore delle azioni.
+
+            FASE 3b — attivita' REALI di Emi: un click sulla stanza
+            gia' occupata non genera evento e non riscrive nulla. Solo
+            un cambiamento effettivo diventa evento ambientale
+            (provenienza + momento), da cui nasce la percezione
+            sonora. Nessun movimento viene simulato.
             """
             self._carica_stato_corporeo()
+            precedente = (self.stanza_emi if chi == "emi"
+                          else self.stanza_isola)
+            if room_id == precedente:
+                return                      # nessun cambiamento: zitto
             if chi == "emi":
+                try:
+                    from isola_posizioni import registra_spostamento_emi
+
+                    registra_spostamento_emi(precedente, room_id)
+                except Exception:  # noqa: BLE001
+                    LOGGER.debug("evento ambientale non registrato",
+                                 exc_info=True)
+                # la posizione di Emi resta al SISTEMA: non entra in
+                # nessun testo destinato a Gemma
                 self.stanza_emi = room_id
             else:
                 self.stanza_isola = room_id
