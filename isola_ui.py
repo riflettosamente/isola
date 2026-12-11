@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.24.0
+version: 0.24.1
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -893,8 +893,12 @@ class Controllore:
             piano = list(episodio.get("plan") or [])
             completati = max(0, min(int(episodio.get("current_index", 0)),
                                     len(piano)))
+            # FASE 7b: un'azione AUTONOMA (requester="isola") non ha
+            # una richiesta di Emi: non la si va a recuperare, per non
+            # attribuire a Isola un'iniziativa altrui.
+            autonomo = str(episodio.get("requester") or "emi") != "emi"
             richiesta = str(episodio.get("richiesta") or "").strip()
-            if not richiesta:
+            if not richiesta and not autonomo:
                 # episodio avviato dal ponte: la richiesta e' l'ultimo
                 # messaggio di Emi gia' registrato nello storico
                 for r in reversed(self.memoria.messaggi()):
@@ -902,7 +906,9 @@ class Controllore:
                         richiesta = str(r.get("testo") or "")
                         break
             righe = []
-            if richiesta:
+            if autonomo:
+                righe.append("Iniziativa di Isola (nessuna richiesta di Emi)")
+            elif richiesta:
                 righe.append(f"Richiesta di Emi: {richiesta}")
             obiettivo = str(episodio.get("goal") or "").strip()
             if obiettivo:

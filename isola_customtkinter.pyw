@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.7
+version: 0.13.8
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -482,7 +482,12 @@ class CicloPonte:
 
         piano = outcome.get("azione")
         if piano:
-            event = self.azioni.start_generated(outcome)
+            # FASE 7b: la richiesta ORIGINALE (il testo di Emi da cui e'
+            # nato il piano) resta sull'episodio: serve al resoconto che
+            # viene salvato in memoria al completamento.
+            event = self.azioni.start_generated(
+                outcome,
+                richiesta=str(getattr(risultato, "source_text", "") or ""))
             self._mostra(
                 event.display if event.ok else event.reason,
                 "azione" if event.ok else "azione_rifiutata",

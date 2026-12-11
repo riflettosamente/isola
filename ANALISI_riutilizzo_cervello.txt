@@ -1,6 +1,6 @@
-version: 2.1.0
+version: 2.2.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.1.0 — 11-12-2026
+Versione: 2.2.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -16,9 +16,9 @@ Applicazione Python + CustomTkinter. Il motore cognitivo e' estratto
 da isola_pensiero.pyw (archetipo, NON caricato).
 
 MODULO                          VERSIONE   RUOLO / STATO
-isola_customtkinter.pyw         0.13.7     shell: crea, collega, avvia. Cablaggio
+isola_customtkinter.pyw         0.13.8     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
-isola_ui.py                     0.24.0     Controllore + finestra (SEZ-01..11)
+isola_ui.py                     0.24.1     Controllore + finestra (SEZ-01..11)
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
 isola_conversazione.py          0.4.5      turno di chat + prompt + strumenti
@@ -36,7 +36,7 @@ impulsi_isola.py                0.3.0      riconoscimento desideri (NON collegat
 diagnostica_cronologia.py       0.1.0      CLI di lettura cronologia
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA: identita, corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.0.0     questo documento
+ANALISI_riutilizzo_cervello.txt 2.2.0     questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -79,6 +79,9 @@ AUTONOMIA E STATUTO
   - Il pianificatore distingue: messaggio di Emi (richiesta) vs
     percezione ambientale (Isola decide da sola, puo' non agire).
   - Un'azione autonoma non deve mai sembrare una richiesta di Emi.
+  - Nel resoconto in memoria un'azione con requester="isola" e'
+    registrata come INIZIATIVA DI ISOLA: nessuna richiesta di Emi le
+    viene attribuita, nemmeno recuperandola dallo storico.
 
 MEMORIA
   - SQLite = fonte autorevole; la proiezione _ctk e' DERIVATA.
@@ -97,8 +100,10 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-Ogni voce e' coperta da tools/test_pannelli.py: 515 verifiche,
-eseguite a ogni modifica. La storia di come sono arrivate qui e'
+I test unitari stanno in tools/test_pannelli.py: 536 verifiche, eseguite
+a ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
+coprono la logica, NON costituiscono una prova dell'applicazione in
+esecuzione (vedi sez.4). La storia di come sono arrivate qui e'
 nell'archivio.
 
   [x] Ingresso unico chat/azioni: UNA valutazione, battuta o rifiuto,
@@ -126,6 +131,8 @@ nell'archivio.
       previsti/completati ed esito — UNA registrazione a episodio
       concluso, label "Isola", quindi disponibile a Gemma in `storia()`.
       Deriva solo dai dati reali dell'episodio.
+  [x] Azioni autonome: registrate come INIZIATIVA DI ISOLA, senza
+      attribuire loro richieste di Emi (nemmeno dallo storico).
 
 ==============================================================
 4. VERIFICHE PRATICHE ANCORA DA EFFETTUARE
@@ -156,8 +163,9 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       MOTIVO: verificata con testi sintetici.
   [ ] Resoconto reale di un'azione fatta in app (non con stub).
       MOTIVO: verificato con motore e memoria finti.
-  [ ] Presenza del DNA reale (systemprompt_Isola.txt + prompts/) in
-      esecuzione. MOTIVO: non presenti nel backup.
+  [ ] Presenza del DNA reale (uploads/prompts/*.txt) in esecuzione.
+      MOTIVO: la cartella non e' nel backup (il DNA attivo e' quella,
+      non un file singolo).
 
 ==============================================================
 5. ATTIVITA' NON ANCORA IMPLEMENTATE
@@ -209,11 +217,16 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
     backup. Senza, il ciclo di consegna va letto da build_preview.sh.
 
 6.5 DATI MANCANTI DAL BACKUP
-    isola.db, isola_convinzioni.jsonl, uploads/prompts/ (con
-    systemprompt_Isola.txt), uploads/memoryvision/,
+    isola.db, isola_convinzioni.jsonl, uploads/prompts/ (DNA attivo),
+    uploads/memoryvision/,
     isola_conversazione_ctk.txt, .env, package-lock.json.
     IMPATTO: il codice gira, ma la memoria vera e il DNA reale non
     sono in questo repository.
+
+    NOTA: systemprompt_Isola.txt NON e' nel backup, ma NON e' il prompt
+    attivo: load_dna() legge prima uploads/prompts/*.txt e usa il file
+    singolo SOLO come fallback. La costante DNA_FILE_SINGOLO non e'
+    usata da nessuna parte.
 
 6.6 STORICO OWUI VULNERABILE
     isola_webui.py legge F:\OPEN WebUI\data\webui.db in sola
