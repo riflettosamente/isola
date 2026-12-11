@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.8
+version: 0.13.9
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -468,13 +468,25 @@ class CicloPonte:
         finally:
             self._pianificatore_occupato = False
         try:
-            self._applica_esito(risultato, outcome, precedente)
+            # ORIGINE ESPLEICITA: questo percorso nasce da un MESSAGGIO
+            # DI EMI (risultato del ponte) -> requester="emi". Le azioni
+            # nate da una percezione ambientale NON passano da qui: vanno
+            # da _pianifica_rumore, che chiama start_generated con
+            # requester="isola" (cosi' _salva_resoconto le distingue).
+            self._applica_esito(risultato, outcome, precedente,
+                                origine="emi")
         except Exception:  # noqa: BLE001 — il thread non deve morire
             LOGGER.exception("Applicazione dell'esito del pianificatore fallita")
             self._mostra("Errore nell'applicazione del comando.", "errore")
 
-    def _applica_esito(self, risultato: Any, outcome, precedente=None) -> None:
-        """Porta l'esito sul motore azioni. Nessun widget."""
+    def _applica_esito(self, risultato: Any, outcome, precedente=None,
+                       origine: str = "emi") -> None:
+        """Porta l'esito sul motore azioni. Nessun widget.
+
+        origine: "emi" per una richiesta di Emi (percorso del ponte),
+        "isola" per un'iniziativa autonoma. Serve a start_generated()
+        e quindi a _salva_resoconto() per distinguere le due cose.
+        """
         if outcome is None:
             self._mostra("Pianificatore non raggiungibile: chat normale.",
                          "errore")
@@ -487,6 +499,7 @@ class CicloPonte:
             # viene salvato in memoria al completamento.
             event = self.azioni.start_generated(
                 outcome,
+                requester=origine,
                 richiesta=str(getattr(risultato, "source_text", "") or ""))
             self._mostra(
                 event.display if event.ok else event.reason,

@@ -1,6 +1,6 @@
-version: 2.2.0
+version: 2.3.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.2.0 — 11-12-2026
+Versione: 2.3.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -16,7 +16,7 @@ Applicazione Python + CustomTkinter. Il motore cognitivo e' estratto
 da isola_pensiero.pyw (archetipo, NON caricato).
 
 MODULO                          VERSIONE   RUOLO / STATO
-isola_customtkinter.pyw         0.13.8     shell: crea, collega, avvia. Cablaggio
+isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
 isola_ui.py                     0.24.1     Controllore + finestra (SEZ-01..11)
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
@@ -35,8 +35,9 @@ isola_strumento_visione_web     0.1.0 7 strumenti
 impulsi_isola.py                0.3.0      riconoscimento desideri (NON collegato)
 diagnostica_cronologia.py       0.1.0      CLI di lettura cronologia
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
-01..05_owui_prompt_*.txt        —         DNA: identita, corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.2.0     questo documento
+01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
+                                                        corpo, strumenti, statuto, casa
+ANALISI_riutilizzo_cervello.txt 2.3.0     questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -100,8 +101,8 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-I test unitari stanno in tools/test_pannelli.py: 536 verifiche, eseguite
-a ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
+Verifiche automatiche in fase di sviluppo: 536 controlli, eseguiti a
+ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
 coprono la logica, NON costituiscono una prova dell'applicazione in
 esecuzione (vedi sez.4). La storia di come sono arrivate qui e'
 nell'archivio.
@@ -133,6 +134,10 @@ nell'archivio.
       Deriva solo dai dati reali dell'episodio.
   [x] Azioni autonome: registrate come INIZIATIVA DI ISOLA, senza
       attribuire loro richieste di Emi (nemmeno dallo storico).
+  [x] Origine dell'azione esplicita: il percorso del ponte passa
+      origine="emi" (richiesta di Emi), il percorso della percezione
+      ambientale passa requester="isola" -> _salva_resoconto distingue
+      le iniziative autonome dalle richieste.
 
 ==============================================================
 4. VERIFICHE PRATICHE ANCORA DA EFFETTUARE
@@ -222,11 +227,6 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
     isola_conversazione_ctk.txt, .env, package-lock.json.
     IMPATTO: il codice gira, ma la memoria vera e il DNA reale non
     sono in questo repository.
-
-    NOTA: systemprompt_Isola.txt NON e' nel backup, ma NON e' il prompt
-    attivo: load_dna() legge prima uploads/prompts/*.txt e usa il file
-    singolo SOLO come fallback. La costante DNA_FILE_SINGOLO non e'
-    usata da nessuna parte.
 
 6.6 STORICO OWUI VULNERABILE
     isola_webui.py legge F:\OPEN WebUI\data\webui.db in sola
