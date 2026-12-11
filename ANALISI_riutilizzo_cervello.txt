@@ -1,7 +1,7 @@
-version: 1.46.0
+version: 1.47.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.46.0 — 09-12-2026
+Versione: 1.47.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5625,8 +5625,101 @@ Gate, motore azioni, percezioni, chat, memoria: INVARIATI.
    Isola pianifica sapendo SEMPRE da dove parte, senza conoscere
    anticipatamente dove sia Emi.
 
+PARTE AV — FASE 7: CONSAPEVOLEZZA SPAZIALE DI ISOLA
+
+Data: 09-12-2026 · doc 1.47.0 · 3 file
+Provenienza dei pensieri, motore azioni, percezioni, gate, memoria,
+archivi: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_cognitive_engine.py  0.5.3 -> 0.6.0   (stato ignoto esplicito)
+   isola_conversazione.py     0.4.3 -> 0.4.4   (idem nel system prompt)
+   isola_ui.py                0.20.2 -> 0.20.3 (niente DEFAULT_ROOM)
+   tools/test_pannelli.py     +13 verifiche,1 aggiornata
+   ANALISI (questo doc)       1.46.0 -> 1.47.0
+
+2. POSIZIONE SCONOSCIUTA -> STATO ESPLICITO
+   Prima: _stato_corporeo() tornava "" e system_prompt() RESTITUIVA IL
+   BASE senza [Dove sei]: Gemma non riceveva nulla e poteva attribuirsi
+   una posizione a sensa.
+   Ora:
+   - isola_cognitive_engine: nuova costante POSIZIONE_SCONOSCIUTA
+     ("posizione di Isola non registrata: non sai dove ti trovi, non
+     assumere alcuna stanza") usata sia per il file assente sia per la
+     frase di Isola assente -> [Dove sei] e' SEMPRE presente;
+   - isola_conversazione: se la posizione manca, system_prompt() mette
+     lo STESSO stato ignoto invece di tornare il base.
+   RIMOSSO il fallback generico "Il tuo corpo e in casa, nessuna azione
+   in corso." (engine, [Il tuo corpo - primo pensiero]): suggeriva una
+   posizione non verificata. Ora irraggiungibile ed e' stato tolto.
+
+3. POSIZIONE AGGIORNATA A OGNI GENERAZIONE (verificato)
+   - engine: _stato_corporeo() legge il file a OGNI pensiero (nessuna
+     cache);
+   - chat: system_prompt() rilegge a OGNI turno (rispondi riga471);
+     _prompt_cache contiene solo il DNA, non [Dove sei];
+   - pianificatore: posizione letta al momento della chiamata (FASE6);
+   - movimento: complete_current_step() -> _aggiorna_stanza() riscrive
+     il file PASSO PER PASSO, quindi il pensiero successivo riceve
+     gia' la stanza nuova;
+   - flash/normale/profondo: lo stesso blocco [Dove sei] entra in OGNI
+     modalita'.
+
+4. DEFAULT_ROOM — SOLO VISUALIZZAZIONE (audit su tutti gli utilizzi)
+   - room_chat_label(None) -> DEFAULT_ROOM: RAISCHIO principale. Già
+     coperto: isola_ui lo chiama solo con valore vero (FASE2) e
+     isola_azioni solo con una stanza risolta;
+   - _audit_posizione: usa "—" quando dichiarata_id e' vuoto, nessun
+     default (invariato, verificato dai test);
+   - isola_ui._gruppi_stanze(): PRIMA inizializzava stanza_isola/emi =
+     DEFAULT_ROOM -> ora = None. Un "soggiorno" li avrebbe potuti far
+     diventare una posizione fisica al primo click;
+   - isola_pensiero.pyw: archetipo, non caricato, file escluso.
+   Nota: l'import di DEFAULT_ROOM in isola_ui.py resta (non piu'
+   usato) per non toccare la testa del modulo.
+
+5. SEPARAZIONE DELLE CONOSCENZE (invariata, ribadita dai test)
+   - chat e pensiero ricevono SOLO la posizione di Isola;
+   - quella di Emi resta al gate (isola_posizioni) e alle percezioni
+     (il rumore nomina la stanza, mai Emi);
+   - pianificatore riceve SOLO posizione=Isola.
+
+6. TEST — blocco "FASE 7: consapevolezza spaziale",13 nuove +1 aggiornata
+   motore: posizione ignota -> stato ESPlicito, nessun default
+   chat: posizione ignota -> [Dove sei] presente con stato ignoto
+   chat: nessun default e nessuna affermazione generica sul corpo
+   avvio: pensiero e chat leggono la posizione ATTUALE
+   cambio stanza: il pensiero successivo riceve la stanza NUOVA
+   azione: dopo il passo di movimento la stanza e' gia' nuova
+   azione: un passo locale NON cambia la stanza
+   chat: la posizione di Emi NON entra nel system prompt
+   motore: la posizione di Emi NON entra nel pensiero
+   UI: nessun DEFAULT_ROOM iniziale nella posizione
+   motore: fallback generico sul corpo RIMOSSO
+   motore: stato di posizione sconosciuta definito una volta sola
+   chat: la posizione cambia fra due generazioni consecutive
+   (aggiornata) file assente -> stato di posizione SCONOSCIUTA espresso
+   ESITO:435/435 verifiche superate (prima421/421).
+
+7. I5 CASI RICHIESTI — COME SONO STATI VERIFICATI
+   posizione sconosciuta : (a) file assente -> motor e chat contengono
+                           "non registrata", nessuna stanza;
+   avvio                 : (b) file con soggiorno -> entrambi i percorsi
+                           lo leggono subito;
+   cambio stanza in azione: (c) passo muovi->cucina aggiorna subito,
+                           un passo prendi->biblioteca NON la cambia;
+   pensiero dopo il movimento: (b) biblioteca al posto di soggiorno,
+                           nessun residuo della stanza vecchia;
+   separazione di Emi    : (d) Isola=biblioteca entra, Em=cucina NON
+                           entra, in chat e nel pensiero.
+
+8. NON TOCCATO
+   provenienza dei pensieri, motore azioni, percezioni sonora/visiva,
+   gate di presenza, ciclo chat, isola_memoria, archivi JSONL,
+   systemprompt_Isola.txt, isola_pensiero.pyw.
+
 ==============================================================
-Fine documento v1.46.0.
+Fine documento v1.47.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

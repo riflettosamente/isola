@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.5.3
+version: 0.6.0
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -229,7 +229,18 @@ HOUSE_ROOMS = (
 
 
 # --- DEFAULT_ROOM  (isola_pensiero.pyw:500-502, stanza di default) ---
+# ATTENZIONE (FASE 7): e' un valore di VISUALIZZAZIONE. Non deve mai
+# diventare una posizione fisica o una conoscenza attribuita a Isola:
+# chi legge una posizione che non sa, usa POSIZIONE_SCONOSCIUTA.
 DEFAULT_ROOM = "soggiorno"
+
+# FASE 7 — stato ESPlicito quando la posizione di Isola non e' registrata.
+# Silenzio o un generico "in casa" farebbero attribuire a Gemma una
+# posizione non verificata: meglio dirle di non sapere dove si trovi.
+POSIZIONE_SCONOSCIUTA = (
+    "posizione di Isola non registrata: non sai dove ti trovi, "
+    "non assumere alcuna stanza"
+)
 
 
 
@@ -1654,24 +1665,32 @@ class IsolaCognitiveEngine:
         return " ".join(parts)
 
     def _stato_corporeo(self) -> str:
-        """isola_stato_corporeo.txt, o '' se assente.
+        """isola_stato_corporeo.txt — la posizione DI ISOLA.
+
+        FASE 7: se la posizione MANCA (file assente o frase assente) non
+        torna una stringa vuota — che lascerebbe Gemma senza stato — ma
+        uno stato ESPlicito di posizione sconosciuta. Mai una stanza
+        predefinita, mai un'affermazione generica che suggerisca una
+        posizione non verificata.
 
         UNICO punto di lettura: lo usano il primo pensiero (AVVIO /
         RIPRESA) e ogni pensiero normale ([Dove sei]). Il percorso si
-        deriva da uploads_dir (niente attributi della finestra).
+        deriva da uploads_dir (niente attributi della finestra), quindi
+        rilegge il file A OGNI generazione: dopo un movimento il
+        pensiero successivo riceve gia' la stanza nuova.
         """
         try:
             testo = (
                 self.uploads_dir / "isola_stato_corporeo.txt"
             ).read_text(encoding="utf-8", errors="replace")
         except OSError:
-            return ""
+            return POSIZIONE_SCONOSCIUTA
         # FASE 2 — principio epistemico: a Gemma NON arriva la posizione
         # di Emi. Resta la posizione di Isola e il SUO stato; la posizione
         # di Emi resta al gate di presenza, che e' interno al sistema.
         isola = re.search(r"Isola si trova in ([^.]+)\.", testo)
         if not isola:
-            return ""
+            return POSIZIONE_SCONOSCIUTA
         parti = [f"Isola si trova in {isola.group(1).strip()}."]
         stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
         if stato:
@@ -1832,7 +1851,11 @@ class IsolaCognitiveEngine:
             body_state = self._stato_corporeo()
             user_content += (
                 "\n\n[Il tuo corpo - primo pensiero]\n"
-                f"{body_state or 'Il tuo corpo e in casa, nessuna azione in corso.'}\n"
+                # FASE 7: _stato_corporeo() non torna MAI piu' vuoto (la
+                # posizione sconosciuta e' uno stato esplicito), quindi il
+                # vecchio fallback "in casa" — che suggeriva una posizione
+                # non verificata — non serve piu' e viene rimosso.
+                f"{body_state}\n"
                 "Nell'ultimo scambio o nelle tue tracce c'e' un riferimento al tuo "
                 "corpo? Una parte, un'azione biologica, una sensazione. Se c'e', "
                 "lascia che il primo pensiero nasca da li'. Se non c'e', parti da "

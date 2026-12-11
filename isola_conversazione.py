@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.3
+version: 0.4.4
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -262,7 +262,12 @@ class Conversazione:
         base = str(self.carica_prompt().get("testo") or "")
         dove = self._stato_corporeo()
         if not dove:
-            return base           # file assente: nessuna posizione inventata
+            # FASE 7: la posizione NON e' registrata. Si dice ESPRESSAMENTE
+            # a Gemma che non la si sa: tacere (o un generico "in casa")
+            # le farebbe attribuire una posizione non verificata. Nessuna
+            # stanza predefinita.
+            dove = ("posizione di Isola non registrata: non sai dove ti "
+                    "trovi, non assumere alcuna stanza")
         # FASE 3 — percezione visiva LOCALE nella conversazione: entra
         # SOLO quando Isola ed Emi sono nella stessa stanza (cio' che
         # l'arrivo rende possibile). In stanze diverse NON viene

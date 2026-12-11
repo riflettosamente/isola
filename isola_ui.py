@@ -1,6 +1,6 @@
 """
 isola_ui.py — Interfaccia di Isola CustomTkinter (recupero Finestra)
-version: 0.20.2
+version: 0.20.3
 
 RIPRISTINA l'esperienza visiva della vecchia IsolaThoughtWindow
 (81 metodi, 2168 righe) dentro la nuova architettura, SENZA
@@ -1673,8 +1673,12 @@ def _costruisci_finestra(controllore: Controllore):
             self.campo_testo.configure(text_color=TESTO_CHIARO)
 
         def _gruppi_stanze(self) -> None:
-            self.stanza_isola = DEFAULT_ROOM
-            self.stanza_emi = DEFAULT_ROOM
+            # FASE 7: NESSUN default. Il caricamento dal file (o
+            # _carica_stato_corporeo) riempie la posizione: se non c'e',
+            # resta None (ignoto). Un "soggiorno" qui diventerebbe una
+            # posizione fisica al primo click.
+            self.stanza_isola = None
+            self.stanza_emi = None
             self.stanze_isola: dict[str, Any] = {}
             self.stanze_emi: dict[str, Any] = {}
 
