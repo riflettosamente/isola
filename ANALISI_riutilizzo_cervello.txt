@@ -1,7 +1,7 @@
-version: 1.47.0
+version: 1.48.0
 ANALISI DI FATTIBILITÀ + ARCHITETTURA + SVILUPPO
 Riutilizzo di IsolaCognitiveEngine per isola_customtkinter.pyw
-Versione: 1.47.0 — 09-12-2026
+Versione: 1.48.0 — 09-12-2026
 ==============================================================
 
 INDICE
@@ -5718,8 +5718,74 @@ archivi: INVARIATI.
    gate di presenza, ciclo chat, isola_memoria, archivi JSONL,
    systemprompt_Isola.txt, isola_pensiero.pyw.
 
+PARTE AW — FASE 7b: VALIDAZIONE STANZA + RETE DEL PIANIFICATORE
+
+Data: 09-12-2026 · doc 1.48.0 · 3 file, soli due punti
+Provenienza pensieri, motore azioni, percezioni, gate, memoria,
+archivi: INVARIATI.
+
+1. FILE MODIFICATI
+   isola_cognitive_engine.py  0.6.0 -> 0.6.1
+   isola_conversazione.py     0.4.4 -> 0.4.5
+   isola_customtkinter.pyw    0.13.4 -> 0.13.5
+   tools/test_pannelli.py     +5 verifiche
+   ANALISI (questo doc)       1.47.0 -> 1.48.0
+
+2. PUNTO 1 — STANZA NON RICONOSCIUTA
+   Prima: entrambi i lettori accettavano QUALSIASI testo dopo
+   "Isola si trova in" — un refuso, "corridoio", un nome inventato
+   diventava la posizione di Isola.
+   Ora:
+   - isola_cognitive_engine: l'etichetta viene confrontata con le 8
+     etichette REALI (HOUSE_ROOM_NAMES.values()); se non corrisponde ->
+     POSIZIONE_SCONOSCIUTA. Mai un nome non verificato.
+   - isola_conversazione: stessa validazione con import LOCALE di
+     HOUSE_ROOM_NAMES (necessario: il modulo engine importa da questo,
+     un import a livello di modulo creerebbe un ciclo). Se la
+     validazione non e' possibile -> ritorna vuoto, e system_prompt()
+     sostituisce lo stato ignoto.
+   Le 8 stanze: soggiorno, cucina, bagno, camera da letto, studio,
+   biblioteca, giardino d'inverno, ingresso.
+
+3. PUNTO 2 — PERCORSO RESIDUO DEL PIANIFICATORE: ANALISI DI RAGGIUNGIBILITA'
+   Catena: CicloPonte.tick() -> ponte.process() -> risultato con intent
+   "da_valutare_azione" -> _valuta_in_thread() -> thread -> _valuta() ->
+   plan_action().
+   Perche' si attivi serve un messaggio di Emi NON MARCATO nella
+   proiezione. Ma:
+   - ogni messaggio passa da Controllore._inoltra(), che chiama
+     _segna_ponte() PRIMA che il testo possa entrare nella proiezione
+     (rispondi e _registra_turno vengono dopo);
+   - i desideri (impulsi) sono etichettati "Isola": il ponte li ignora;
+   - all'avvio il ponte ignora lo storico gia' presente.
+   -> IN FUNZIONAMENTO NORMALE il percorso NON si attiva piu'.
+   Resta raggiungibile SOLO se controllore.ponte non e' cablato (l'unica
+   condizione in cui _segna_ponte e' un no-op): e' quindi una RETE DI
+   SICUREZZA, non codice morto. In piu' _valuta() gestisce anche le
+   rivalutazioni dei rifiuti (prior_refusal).
+   DECISIONE: dato che e' raggiungibile, gli e' stata passata la
+   posizione DI ISOLA (2 righe), mai quella di Emi. Nessun'altra
+   modifica al percorso.
+
+4. TEST — 5 verifiche nuove, TUTTE [OK]
+   motore: stanza non riconosciuta -> POSIZIONE_SCONOSCIUTA
+   chat: stanza non riconosciuta -> POSIZIONE_SCONOSCIUTA
+   motore+chat: etichetta valida (giardino d'inverno) accettata
+   _valuta: la posizione DI ISOLA passata al piano
+   _valuta: la posizione di Emi NON passata
+   ESITO:440/440 verifiche superate (prima435/435).
+
+   Nota: "giardino d'inverno" e' usato come caso limite di etichetta
+   VALIDA con apostrofo e spazi, per verificare che la validazione non
+   sia troppo rigida.
+
+5. NON TOCCATO
+   catena tick/process/_valuta_in_thread, provenienza dei pensieri,
+   motore azioni, percezioni, gate, chat, memoria, archivi,
+   systemprompt_Isola.txt, isola_pensiero.pyw.
+
 ==============================================================
-Fine documento v1.47.0.
+Fine documento v1.48.0.
 DIAGNOSI LUNGHEZZA: i pensieri sono lunghi per LE ISTRUZIONI, non per i
 budget (media410 token su1024; solo3/500 superano il limite). Proposta:
 una riga di "fermati" in _DIRECTIVE_CONTRACT. NESSUNA modifica fatta.

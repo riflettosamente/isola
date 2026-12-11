@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.4
+version: 0.4.5
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -300,7 +300,21 @@ class Conversazione:
         isola = re.search(r"Isola si trova in ([^.]+)\.", testo)
         if not isola:
             return ""
-        parti = [f"Isola si trova in {isola.group(1).strip()}."]
+        etichetta = isola.group(1).strip()
+        # FASE 7b: validazione contro le 8 stanze reali. Import LOCALE
+        # per evitare il ciclo con isola_cognitive_engine (che importa
+        # da questo modulo a livello di modulo). Se la validazione non
+        # e' possibile si preferisce lo stato ignoto a un nome non
+        # verificato: il chiamante lo sostituisce con
+        # "posizione di Isola non registrata".
+        try:
+            from isola_cognitive_engine import HOUSE_ROOM_NAMES
+            valide = {v.strip().lower() for v in HOUSE_ROOM_NAMES.values()}
+        except Exception:  # noqa: BLE001
+            valide = None
+        if valide is None or etichetta.lower() not in valide:
+            return ""
+        parti = [f"Isola si trova in {etichetta}."]
         # il SUO stato fisico, se registrato — mai quello di Emi
         stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
         if stato:

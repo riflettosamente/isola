@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.6.0
+version: 0.6.1
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -1691,7 +1691,15 @@ class IsolaCognitiveEngine:
         isola = re.search(r"Isola si trova in ([^.]+)\.", testo)
         if not isola:
             return POSIZIONE_SCONOSCIUTA
-        parti = [f"Isola si trova in {isola.group(1).strip()}."]
+        # FASE 7b: l'etichetta deve essere una delle 8 stanze REALI.
+        # Qualsiasi altro testo ("corridoio", un refuso, un nome
+        # inventato) NON diventa una posizione: Gemma riceve lo stato
+        # ignoto, mai un nome non verificato.
+        etichetta = isola.group(1).strip()
+        valide = {v.strip().lower() for v in HOUSE_ROOM_NAMES.values()}
+        if etichetta.lower() not in valide:
+            return POSIZIONE_SCONOSCIUTA
+        parti = [f"Isola si trova in {etichetta}."]
         stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
         if stato:
             parti.append(stato.group(1).strip())

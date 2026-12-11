@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.4
+version: 0.13.5
 
 Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
 logica: tutta la coordinazione vive in isola_ui.Controllore.
@@ -445,10 +445,22 @@ class CicloPonte:
         """Thread: chiede al pianificatore, poi applica l'esito."""
         outcome = None
         try:
+            # FASE 7b: RETE DI SICUREZZA. In funzionamento normale questo
+            # percorso non si attiva piu' (il Controllore marca ogni
+            # messaggio prima che entri nella proiezione), ma se un
+            # messaggio arrivasse comunque qui deve ricevere la posizione
+            # DI ISOLA come gli altri, mai quella di Emi.
+            try:
+                from isola_posizioni import leggi_presenza
+                pos = (leggi_presenza(self.cognizione.uploads_dir).isola
+                       if self.cognizione else "") or ""
+            except Exception:  # noqa: BLE001
+                pos = ""
             outcome = self.pianificatore.plan_action(
                 risultato.source_text,
                 prior_refusal=precedente,
                 conversation=risultato.context or "",
+                posizione=pos,
             )
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore fallito")
