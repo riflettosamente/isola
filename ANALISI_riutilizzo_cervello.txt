@@ -1,6 +1,6 @@
-version: 2.7.0
+version: 2.8.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.7.0 — 11-12-2026
+Versione: 2.8.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,7 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt.py            0.1.0      FINESTRA PySide6 (stessi pannelli)
+isola_finestra_qt.py            0.2.0      FINESTRA PySide6 (stessi pannelli)
 isola_ui.py                     0.26.0     Finestra (SEZ-01..11) + re-export
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
@@ -139,6 +139,14 @@ nell'archivio.
       La versione CustomTkinter resta il riferimento, invariata.
   [x] Scrittura della posizione in Qt: regole FASE 2/3 replicate in
       funzione pura (componi_stato) e verificate.
+  [x] Chiusura Qt pari alla shell: spegni_rieppilogo() (ponte ->
+      Controllore -> conversazione -> memoria -> gestore LLM) in un
+      finally + closeEvent idempotente: su chiusura anomala non resta
+      nessun thread o servizio attivo.
+  [x] Parita' pannelli: INTUIZIONI con sintesi in cache, gruppi, limite
+      schede e archiviate apribili; DESIDERI con sintesi, esclusioni,
+      coda, dedup, date e contatori; SEZ-02 modalita', SEZ-04 i9 dot,
+      SEZ-07 avanzamento, SEZ-11 chat, SEZ-10 memoria.
   [x] Contesto conversazionale al pianificatore: la richiesta corrente
       resta FUORI dal contesto (nessuna duplicazione).
   [x] Resoconto delle azioni in SQLite: richiesta, obiettivo, passi
@@ -180,6 +188,9 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
   [ ] Sintesi delle intuizioni su testi reali lunghi.
       MOTIVO: verificata con testi sintetici.
   [ ] PROVA DELLA FINESTRA QT su Windows: `python isola_finestra_qt.py`.
+      Resta da verificare SOLO a video: rendering emoji, animazione dei
+      pensieri, flusso chat -> Controllore, pannelli con dati veri,
+      chiusura pulita in esecuzione.
       MOTIVO: qui non esistono PySide6 ne' un display: la finestra e'
       collegata e verificata staticamente, ma NON e' mai stata eseguita.
   [ ] Prototipo emoji PNG (isola_emoji_prototipo.py) sulla finestra

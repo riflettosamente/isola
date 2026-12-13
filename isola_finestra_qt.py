@@ -1,25 +1,29 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.1.0
+version: 0.2.0
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
 si leggono gli stessi metodi del Controllore e gli stessi archivi.
 
-PANNELLI (stessi della versione CustomTkinter)
-  SEZ-00 header      SEZ-01 stato      SEZ-02 modalita'
-  SEZ-03 pensieri    SEZ-04 provenienza SEZ-05/06 casa (EMI cliccabile)
-  SEZ-07 azioni      SEZ-11 chat        SEZ-08/09/10 intuizioni/desideri/memoria
+PANNELLI (parita' con la versione CustomTkinter)
+  SEZ-00 header      SEZ-01 stato       SEZ-02 modalita'
+  SEZ-03 pensieri    SEZ-04 provenienza (9 dot)  SEZ-05/06 casa (EMI cliccabile)
+  SEZ-07 azioni      SEZ-11 chat         SEZ-08/09/10 intuizioni/desideri/memoria
   SEZ-12 status bar
+  INTUIZIONI: sintesi in cache (sintesi_intuizione), gruppi con colonna,
+              archiviate chiuse/apse al clic, nessun taglio del testo.
+  DESIDERI : sintesi (sintesi_di), esclusioni (desiderio_escluso),
+              richiesta in coda (chiedi_sintesi), dedup, date, contatori.
 
 THREAD E CALLBACK
-  Il Controllore chiama i callback da thread propri: in Qt si toccano
-  i widget SOLO dal thread GUI, quindi i callback emettono Signal
-  (connessione automatica cross-thread) e lo slot aggiorna il widget.
+  I callback del Controllore girano su thread propri: emettono Signal
+  (connessione automatica cross-thread) e lo slot tocca il widget SOLO
+  dal thread GUI.
 
-EMOJI
-  Testo normale in QTextEdit: PySide6 disegna con DirectWrite, quindi
-  Segoe UI Emoji appare a colori e il testo resta selezionabile.
+CHIUSURA
+  Stessa della shell CustomTkinter: ponte, Controllore, conversazione,
+  memoria, gestore LLM — in un finally, anche su chiusura anomala.
 
 AVVIO (la versione CustomTkinter resta disponibile e invariata)
     python isola_finestra_qt.py [base_dir]
@@ -43,7 +47,7 @@ from PySide6.QtWidgets import (
 import isola_ui as _ui
 from isola_cognitive_engine import HOUSE_ROOMS, HOUSE_ROOM_NAMES
 
-# --- costanti di presentazione: prese dalla UI esistente, mai duplicate
+
 def _c(nome: str, predefinito: Any) -> Any:
     return getattr(_ui, nome, predefinito)
 
@@ -53,6 +57,17 @@ TICK_PANNELLI = _c("TICK_PANNELLI", 6)
 ANIM_VEL_MS = _c("ANIMAZIONE_VEL_MS", 16)
 ANIM_PASSO = _c("ANIMAZIONE_PASSO", 4)
 MAX_SCHEDE_INTUIZIONI = _c("MAX_SCHEDE_INTUIZIONI", 12)
+SINTESI_RIGHE = _c("SINTESI_RIGHE", 4)
+CHIAVI_PROVENIENZA = _c("CHIAVI_PROVENIENZA",
+                        ("dna", "chat", "visione", "web", "memoria",
+                         "traccia", "azione", "tema", "corpo"))
+ICONA_NASCITA = _c("ICONA_NASCITA", "◈")
+ICONA_AGGIORNATA = _c("ICONA_AGGIORNATA", "↻")
+ICONA_DETTA = _c("ICONA_DETTA", "♪")
+STATI_INTUIZIONE = _c("STATI_INTUIZIONE",
+                      ("AVAILABLE", "RESTING", "ARCHIVED"))
+STILE_STATO_INTUIZIONE = _c("STILE_STATO_INTUIZIONE", {})
+
 NOTTE = _c("NOTTE", "#08171a")
 TESTO = _c("TESTO", "#efe6d4")
 OFF = _c("OFF", "#7f8c8d")
@@ -60,18 +75,17 @@ MUTED = _c("MUTED", "#8d9a97")
 ACCENTO = _c("ACCENTO", "#b08a55")
 ACCENTO_BG = _c("ACCENTO_BG", "#2a2118")
 TRACCIA = _c("TRACCIA", "#26383d")
+ON = _c("ON", "#7dd87d")
+WARN = _c("WARN", "#d8a13a")
+PUNTO_OFF = _c("PUNTO_OFF", "#3d4f54")
 FUMETTO_ISOLA = _c("FUMETTO_ISOLA", "#12262b")
 FUMETTO_TU = _c("FUMETTO_TU", "#1a2f33")
 GEOMETRIA = _c("GEOMETRIA", "1280x820")
 
-# stessi gruppi della versione CTk: DISPONIBILI / A RIPOSO / ARCHIVIATE
-STATI_INTUIZIONE = _c("STATI_INTUIZIONE",
-                      ("AVAILABLE", "RESTING", "ARCHIVED"))
-STILE_STATO_INTUIZIONE = _c("STILE_STATO_INTUIZIONE", {
-    "AVAILABLE": (ACCENTO, "DISPONIBILI"),
-    "RESTING": (ACCENTO, "A RIPOSO"),
-    "ARCHIVED": (OFF, "ARCHIVIATE"),
-})
+# funzioni condivise con la UI esistenti (mai duplicate)
+SINTESI_INTUIZIONE = getattr(_ui, "sintesi_intuizione", lambda _i, t: t)
+DATA_LEGGIBILE = getattr(_ui, "_data_leggibile", lambda _v: "—")
+
 
 # =====================================================================
 # SCRITTURA DELLA POSIZIONE — specchio delle regole di isola_ui
@@ -128,7 +142,6 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
     except OSError:
         return letto
 
-    # matrice: solo i campi verificati, mai un valore della UI
     try:
         mp = Path(uploads_dir) / "isola_azione_stato.json"
         dati = {}
@@ -173,12 +186,14 @@ class FinestraQt(QMainWindow):
     def __init__(self, controllore: Any) -> None:
         super().__init__()
         self.ctrl = controllore
-        self._coda_pensieri: list = []
         self._provenienza_mostrata: Any = None
+        self._mostra_archiviate = False           # come _mostra_chiuse
         self._tick_n = 0
+        self._chiuso = False
 
         self.setWindowTitle("Isola // Motore Cognitivo (Qt)")
-        self.resize(*[int(x) for x in GEOMETRIA.split("x")])
+        larghezza, altezza = (GEOMETRIA.split("x") + ["820"])[:2]
+        self.resize(int(larghezza), int(altezza))
         self.setStyleSheet(
             f"QMainWindow, QWidget {{ background-color: {NOTTE}; "
             f"color: {TESTO}; }}"
@@ -205,6 +220,31 @@ class FinestraQt(QMainWindow):
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
+
+    # ------------------------------------------------------------------
+    # CHIUSURA — stessa della shell CustomTkinter
+    # ------------------------------------------------------------------
+    def spegni(self) -> None:
+        """Ferma timer e Controllore. Idempotente: chiamata anche da
+        closeEvent, quindi su chiusura anomala non resta nulla attivo."""
+        if self._chiuso:
+            return
+        self._chiuso = True
+        for t in (getattr(self, "_timer", None),
+                  getattr(self, "_anim_timer", None)):
+            try:
+                if t is not None:
+                    t.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            self.ctrl.chiudi()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def closeEvent(self, event) -> None:          # noqa: N802 (Qt)
+        self.spegni()
+        super().closeEvent(event)
 
     # ------------------------------------------------------------------
     # callback (chiamati dai thread del Controllore) -> Signal
@@ -238,6 +278,8 @@ class FinestraQt(QMainWindow):
     def _su_chat(self, testo: str) -> None:
         self.area_chat.append(testo)
         self.area_chat.moveCursor(QTextCursor.End)
+        if getattr(self, "_etichetta_vuota", None) is not None:
+            self._etichetta_vuota.hide()
 
     def _su_stato(self, testo: str) -> None:
         self.etichetta_stato.setText(str(testo))
@@ -268,7 +310,7 @@ class FinestraQt(QMainWindow):
         corpo.setSpacing(8)
         root.addLayout(corpo, 1)
 
-        # --- colonna SINISTRA: stato, pensieri, provenienza, casa, azioni
+        # --- colonna SINISTRA
         sinistra = QVBoxLayout()
         sinistra.setSpacing(6)
         corpo.addLayout(sinistra, 2)
@@ -276,6 +318,12 @@ class FinestraQt(QMainWindow):
         self.etichetta_stato = QLabel("—")
         self.etichetta_stato.setStyleSheet(f"color: {MUTED};")
         sinistra.addWidget(self._sezione("SEZ-01 · STATO", self.etichetta_stato))
+
+        # SEZ-02 modalita' del pensiero (parita' con la CTk)
+        self.etichetta_modalita = QLabel("modalita': —")
+        self.etichetta_modalita.setStyleSheet(f"color: {MUTED};")
+        sinistra.addWidget(
+            self._sezione("SEZ-02 · MODALITÀ", self.etichetta_modalita))
 
         self.area_pensieri = QTextEdit()
         self.area_pensieri.setReadOnly(True)
@@ -286,12 +334,29 @@ class FinestraQt(QMainWindow):
         sinistra.addWidget(self._sezione("SEZ-03 · PENSIERI DI ISOLA",
                                          self.area_pensieri, espandi=True))
 
-        self.etichetta_provenienza = QLabel("provenienza: —")
-        self.etichetta_provenienza.setWordWrap(True)
+        # SEZ-04: i9 dot della provenienza, come nella CTk
+        self._dot: dict[str, QLabel] = {}
+        griglia = QHBoxLayout()
+        griglia.setSpacing(6)
+        for chiave in CHIAVI_PROVENIENZA:
+            voce = QVBoxLayout()
+            voce.setSpacing(2)
+            punto = QLabel("●")
+            punto.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            et = QLabel(chiave)
+            et.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            et.setStyleSheet(f"color: {OFF}; font-size: 9px;")
+            voce.addWidget(punto)
+            voce.addWidget(et)
+            griglia.addLayout(voce)
+            self._dot[chiave] = punto
+        griglia.addStretch()
+        contenitore_provenienza = QWidget()
+        contenitore_provenienza.setLayout(griglia)
         sinistra.addWidget(
-            self._sezione("SEZ-04 · PROVENIENZA", self.etichetta_provenienza))
+            self._sezione("SEZ-04 · PROVENIENZA", contenitore_provenienza))
 
-        # SEZ-05/06 casa: due righe di pillole, EMI cliccabile
+        # SEZ-05/06 casa
         self._righe_casa = QVBoxLayout()
         self._pillole: dict[str, dict] = {"isola": {}, "emi": {}}
         casa = QWidget()
@@ -314,6 +379,11 @@ class FinestraQt(QMainWindow):
             f"QTextEdit {{ background: {FUMETTO_ISOLA}; "
             f"border: 1px solid {TRACCIA}; border-radius: 8px; "
             f"padding: 10px; color: {TESTO}; }}")
+        self._etichetta_vuota = QLabel(
+            "Nessun messaggio. Scrivi a Isola qui sotto.")
+        self._etichetta_vuota.setStyleSheet(f"color: {OFF};")
+        self.area_chat.setPlaceholderText(
+            "Nessun messaggio. Scrivi a Isola qui sotto.")
         centro.addWidget(self._sezione("SEZ-11 · CHAT CON ISOLA",
                                        self.area_chat, espandi=True))
 
@@ -430,9 +500,6 @@ class FinestraQt(QMainWindow):
             return
         self._aggiorna_pannelli(forza=True)
 
-    # ------------------------------------------------------------------
-    # invio della chat (stesso percorso della versione CTk)
-    # ------------------------------------------------------------------
     def _invia(self) -> None:
         testo = self.campo.text().strip()
         if not testo:
@@ -458,9 +525,6 @@ class FinestraQt(QMainWindow):
         if self._anim_pos >= len(self._animazione):
             self._anim_timer.stop()
 
-    # ------------------------------------------------------------------
-    # tick: stesso ritmo della versione precedente
-    # ------------------------------------------------------------------
     def _tick(self) -> None:
         try:
             self.ctrl.tick()
@@ -478,7 +542,7 @@ class FinestraQt(QMainWindow):
             self._aggiorna_pannelli()
 
     # ------------------------------------------------------------------
-    # pannelli: stessi dati della versione CTk
+    # pannelli: stessi dati e stesse regole della versione CTk
     # ------------------------------------------------------------------
     def _aggiorna_pannelli(self, forza: bool = False) -> None:
         try:
@@ -506,15 +570,29 @@ class FinestraQt(QMainWindow):
         if s.get("proiezione_attiva"):
             parti.append("proiezione attiva")
         self.etichetta_stato.setText("  ·  ".join(parti) or "—")
+        # SEZ-02: la modalita' dell'ultimo pensiero (come nella CTk)
+        try:
+            modalita = self.ctrl.ultima_modalita()
+        except Exception:  # noqa: BLE001
+            modalita = ""
+        self.etichetta_modalita.setText(
+            f"modalita': {modalita or '—'}")
 
     def _aggiorna_provenienza(self) -> None:
         prov = self._provenienza_mostrata
-        if not isinstance(prov, dict):
-            self.etichetta_provenienza.setText("provenienza: —")
-            return
-        attivi = [k for k, v in prov.items() if str(v) == "on"]
-        self.etichetta_provenienza.setText(
-            "provenienza: " + (" · ".join(attivi) if attivi else "nessuna"))
+        for chiave in CHIAVI_PROVENIENZA:
+            punto = self._dot.get(chiave)
+            if punto is None:
+                continue
+            valore = str((prov or {}).get(chiave, "off")) if isinstance(
+                prov, dict) else "off"
+            if valore == "on":
+                colore = ON
+            elif valore == "warn":
+                colore = WARN
+            else:
+                colore = PUNTO_OFF
+            punto.setStyleSheet(f"color: {colore}; font-size: 13px;")
 
     def _aggiorna_azione(self) -> None:
         azioni = getattr(self.ctrl, "azioni", None)
@@ -550,7 +628,17 @@ class FinestraQt(QMainWindow):
                 b.setChecked(attivo)
                 b.setStyleSheet(self._stile_pillola(attivo))
 
-    def _aggiorna_intuizioni(self) -> None:
+    # ------------------------------------------------------------------
+    # SEZ-08 INTUIZIONI — stesse regole della CTk
+    # ------------------------------------------------------------------
+    def _aggiorna_intuizioni(self, forza: bool = False) -> None:
+        """Stati REALI AVAILABLE / RESTING / ARCHIVED, nessun invento.
+
+        Il testo mostrato e' la SINTESI in cache (FASE5), non il testo
+        originale: se la sintesi non c'e' si usa l'originale COMPLETO,
+        mai tagliato. Le archiviate restano chiuse finche' non si clicca
+        sul titolo.
+        """
         try:
             records = self.ctrl.intuizioni()
         except Exception:  # noqa: BLE001
@@ -561,32 +649,66 @@ class FinestraQt(QMainWindow):
             w = item.widget()
             if w is not None:
                 w.deleteLater()
+
         gruppi: dict[str, list] = {s: [] for s in STATI_INTUIZIONE}
-        for r in reversed(records):
+        for r in reversed(records):            # la piu' recente in alto
             stato = str(r.get("status") or "AVAILABLE")
             gruppi.setdefault(stato, []).append(r)
+        if not any(gruppi.values()):
+            vuoto = QLabel("(nessuna intuizione)")
+            vuoto.setStyleSheet(f"color: {OFF}; font-style: italic;")
+            lay.addWidget(vuoto)
+            lay.addStretch()
+            return
+
+        rimaste = MAX_SCHEDE_INTUIZIONI
         for stato, voci in gruppi.items():
             if not voci:
                 continue
-            colore, titolo = STILE_STATO_INTUIZIONE.get(stato, (MUTED, stato))
+            colore, titolo = STILE_STATO_INTUIZIONE.get(
+                stato, (MUTED, stato))
+            archiviate = stato == "ARCHIVED"
             testo_titolo = f"{titolo}  ·  {len(voci)}"
-            if stato == "ARCHIVED":
-                testo_titolo += "  ▾"
+            if archiviate:
+                testo_titolo += "  ▾" if self._mostra_archiviate else "  ▸"
             et = QLabel(testo_titolo)
             et.setStyleSheet(f"color: {colore}; font-weight: bold;")
+            if archiviate:
+                et.setCursor(Qt.CursorShape.PointingHandCursor)
+                et.mousePressEvent = self._alterna_archiviate
             lay.addWidget(et)
-            for r in voci[:MAX_SCHEDE_INTUIZIONI]:
-                # FASE 5: nessun taglio a260, la frase resta completa
-                testo = " ".join(str(r.get("intuition_desire") or "").split())
+            if archiviate and not self._mostra_archiviate:
+                continue
+            for r in voci[:max(0, rimaste)]:
+                tid = str(r.get("id") or "")
+                originale = " ".join(
+                    str(r.get("intuition_desire") or "").split())
+                # FASE5: sintesi in cache, altrimenti originale INTEGRO
+                testo = SINTESI_INTUIZIONE(tid, originale) or originale
                 scheda = QLabel(testo or "(senza testo)")
                 scheda.setWordWrap(True)
                 scheda.setStyleSheet(
                     f"background: {TESTO}; color: #0b1e22; "
                     "border-radius: 6px; padding: 6px;")
                 lay.addWidget(scheda)
+                rimaste -= 1
         lay.addStretch()
 
+    def _alterna_archiviate(self, _event=None) -> None:
+        """Clic sul titolo ARCHIVIATE: apre/chiude il gruppo (come CTk)."""
+        self._mostra_archiviate = not self._mostra_archiviate
+        self._aggiorna_intuizioni(forza=True)
+
+    # ------------------------------------------------------------------
+    # SEZ-09 DESIDERI — stesse regole della CTk
+    # ------------------------------------------------------------------
     def _aggiorna_desideri(self) -> None:
+        """Sintesi, esclusioni, dedup, date, contatori — come la CTk.
+
+        Nessun testo originale al posto della sintesi: finche' la
+        sintesi non c'e' la riga e' in ATTESA (o esclusa), non viene
+        attribuito ad Isola un desiderio non verificato.
+        """
         try:
             records = self.ctrl.desideri()
         except Exception:  # noqa: BLE001
@@ -597,28 +719,84 @@ class FinestraQt(QMainWindow):
             w = item.widget()
             if w is not None:
                 w.deleteLater()
-        if not records:
-            lay.addWidget(QLabel("(nessun desiderio aperto)"))
-        for r in records[:12]:
+
+        in_attesa = 0
+        esclusi = 0
+        accodati: list = []
+        visti: set = set()
+        voci: list = []
+        for r in reversed(records):
             tid = str(r.get("id") or "")
             fonte = " ".join(str(r.get("intuition_desire") or "").split())
             try:
                 sintesi = self.ctrl.sintesi_di(tid) if tid else ""
             except Exception:  # noqa: BLE001
                 sintesi = ""
-            if not sintesi and fonte:
+            if not sintesi and tid:
                 try:
-                    self.ctrl.chiedi_sintesi([(tid, fonte)])
+                    if self.ctrl.desiderio_escluso(tid):
+                        esclusi += 1
+                        continue
                 except Exception:  # noqa: BLE001
                     pass
-            scheda = QLabel(sintesi or fonte or "(senza testo)")
+                if fonte:
+                    accodati.append((tid, fonte))
+                in_attesa += 1
+                continue
+            if not sintesi:
+                in_attesa += 1
+                continue
+            chiave = sintesi.casefold()
+            if chiave in visti:                # dedup, come la CTk
+                continue
+            visti.add(chiave)
+            date = [
+                (ICONA_NASCITA, f"nata {DATA_LEGGIBILE(r.get('timestamp'))}"),
+                (ICONA_AGGIORNATA,
+                 "aggiornata " + DATA_LEGGIBILE(
+                     r.get("updated_at") or r.get("last_used_at"))),
+            ]
+            if r.get("voiced_at"):
+                date.append((ICONA_DETTA,
+                             f"detta {DATA_LEGGIBILE(r.get('voiced_at'))}"))
+            voci.append((sintesi, date))
+        if accodati:
+            try:
+                self.ctrl.chiedi_sintesi(accodati)   # in background, non blocca
+            except Exception:  # noqa: BLE001
+                pass
+
+        if not voci and not in_attesa and not esclusi:
+            nessuno = QLabel("(nessun desiderio aperto)")
+            nessuno.setStyleSheet(f"color: {OFF}; font-style: italic;")
+            lay.addWidget(nessuno)
+            lay.addStretch()
+            return
+
+        for testo, date in voci[:SINTESI_RIGHE]:
+            scheda = QLabel()
             scheda.setWordWrap(True)
+            scheda.setTextFormat(Qt.TextFormat.PlainText)
+            righe = [testo] + [f"  {ic} {txt}" for ic, txt in date]
+            scheda.setText("\n".join(righe))
             scheda.setStyleSheet(
                 f"background: {TESTO}; color: #0b1e22; "
                 "border-radius: 6px; padding: 6px;")
             lay.addWidget(scheda)
+        if in_attesa or esclusi:
+            parti = []
+            if in_attesa:
+                parti.append(f"sintesi in elaborazione ({in_attesa})")
+            if esclusi:
+                parti.append(f"esclusi dal modello ({esclusi})")
+            nota = QLabel("  ·  ".join(parti))
+            nota.setStyleSheet(f"color: {OFF};")
+            lay.addWidget(nota)
         lay.addStretch()
 
+    # ------------------------------------------------------------------
+    # SEZ-10 MEMORIA
+    # ------------------------------------------------------------------
     def _aggiorna_memoria(self) -> None:
         try:
             stats = self.ctrl.statistiche_memoria()
@@ -628,16 +806,9 @@ class FinestraQt(QMainWindow):
         self.lista_memoria.setPlainText(
             "\n".join(righe) if righe else "(nessun dato)")
 
-    # ------------------------------------------------------------------
-    def chiudi(self) -> None:
-        try:
-            self.ctrl.chiudi()
-        except Exception:  # noqa: BLE001
-            pass
-
 
 # =====================================================================
-# AVVIO — la versione CustomTkinter resta il riferimento
+# AVVIO — stessa chiusura della shell CustomTkinter
 # =====================================================================
 def carica_shell(base_dir: Optional[str] = None):
     """Costruisce i pezzi con la STESSA shell di CustomTkinter."""
@@ -651,6 +822,26 @@ def carica_shell(base_dir: Optional[str] = None):
     return modulo.costruisci(base_dir=base_dir)
 
 
+def spegni_rieppilogo(pezzi: dict, controllore: Any) -> None:
+    """Chiusura delle risorse, nella STESSA ordine della shell.
+
+    ponte -> Controllore -> conversazione -> memoria -> gestore LLM.
+    Idempotente: la finestra la chiama anche su chiusura anomala.
+    """
+    for nome, metodo in (("ciclo_ponte", "chiudi"),
+                         (None, "chiudi"),
+                         ("conversazione", "chiudi"),
+                         ("memoria", "chiudi"),
+                         ("llm", "stop")):
+        oggetto = controllore if nome is None else pezzi.get(nome)
+        if oggetto is None:
+            continue
+        try:
+            getattr(oggetto, metodo)()
+        except Exception:  # noqa: BLE001 — la chiusura prosegue comunque
+            pass
+
+
 def main(argv: Optional[list] = None) -> int:
     argv = list(argv if argv is not None else sys.argv)
     app = QApplication(argv)
@@ -659,6 +850,7 @@ def main(argv: Optional[list] = None) -> int:
     controllore = pezzi["controllore"]
     finestra = FinestraQt(controllore)
     finestra.show()
+
     try:
         controllore.avvia()
     except Exception:  # noqa: BLE001
@@ -669,14 +861,19 @@ def main(argv: Optional[list] = None) -> int:
             ciclo.avvia()
         except Exception:  # noqa: BLE001
             pass
-    codice = app.exec()
+
     try:
-        if ciclo is not None:
-            ciclo.chiudi()
-        controllore.chiudi()
-    except Exception:  # noqa: BLE001
-        pass
-    return int(codice)
+        # exec() torna quando l'ultima finestra e' chiusa (anche in
+        # modo anomalo): da qui in poi si chiude tutto, come la shell.
+        codice = app.exec()
+    finally:
+        try:
+            finestra.spegni()               # timer + Controllore
+        except Exception:  # noqa: BLE001
+            pass
+        spegni_rieppilogo(pezzi, controllore)
+        print("Isola arrestata.")
+    return int(codice or 0)
 
 
 if __name__ == "__main__":
