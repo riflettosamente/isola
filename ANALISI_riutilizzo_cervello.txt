@@ -1,6 +1,6 @@
-version: 2.6.0
+version: 2.7.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.6.0 — 11-12-2026
+Versione: 2.7.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,6 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
+isola_finestra_qt.py            0.1.0      FINESTRA PySide6 (stessi pannelli)
 isola_ui.py                     0.26.0     Finestra (SEZ-01..11) + re-export
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
@@ -131,6 +132,13 @@ nell'archivio.
   [x] Controllore separato in isola_controllore.py (nessun import di
       Tk): isola_ui.Controllore resta valido (re-export), la Finestra
       non e' toccata. Preparazione alla migrazione PySide6.
+  [x] Finestra Qt (isola_finestra_qt.py): stessi pannelli SEZ-00..12,
+      collegata al VERO Controllore (tick, pensieri, chat, stato,
+      intuizioni, desideri, memoria, azioni, casa, provenienza).
+      Callback via Signal (thread GUI intatto), emoji in testo normale.
+      La versione CustomTkinter resta il riferimento, invariata.
+  [x] Scrittura della posizione in Qt: regole FASE 2/3 replicate in
+      funzione pura (componi_stato) e verificate.
   [x] Contesto conversazionale al pianificatore: la richiesta corrente
       resta FUORI dal contesto (nessuna duplicazione).
   [x] Resoconto delle azioni in SQLite: richiesta, obiettivo, passi
@@ -171,6 +179,9 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       riprovate da lui.
   [ ] Sintesi delle intuizioni su testi reali lunghi.
       MOTIVO: verificata con testi sintetici.
+  [ ] PROVA DELLA FINESTRA QT su Windows: `python isola_finestra_qt.py`.
+      MOTIVO: qui non esistono PySide6 ne' un display: la finestra e'
+      collegata e verificata staticamente, ma NON e' mai stata eseguita.
   [ ] Prototipo emoji PNG (isola_emoji_prototipo.py) sulla finestra
       reale, attivata con ISOLA_PROVA_EMOJI=1: tre fumetti (gruppo A
       con PNG, gruppo B con PNG, controllo senza PNG) + riepilogo in
