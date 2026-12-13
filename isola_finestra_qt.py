@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.2.0
+version: 0.2.1
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
@@ -492,10 +492,21 @@ class FinestraQt(QMainWindow):
     # posizione (regole identiche a isola_ui: nessun default)
     # ------------------------------------------------------------------
     def _set_stanza(self, chi: str, room_id: str) -> None:
-        """Click su EMI: dichiara la posizione, con le regole FASE 2/3."""
+        """Click su EMI: dichiara la posizione, con le regole FASE 2/3.
+
+        `room_id` e' l'ID della stanza (chiave di HOUSE_ROOMS). Nel file
+        di posizione va l'ETICHETTA CANONICA (HOUSE_ROOM_NAMES): per
+        "camera" e "giardino" i due valori differiscono, e senza la
+        conversione il file finirebbe con un nome non valido — la
+        validazione lo rifiuterebbe e la matrice cancellerebbe
+        emi_room. Nessuna mappa nuova: si usa quella esistente.
+        """
+        etichetta = HOUSE_ROOM_NAMES.get(room_id, "")
+        if not etichetta:
+            return                      # id sconosciuto: nessuna scrittura
         try:
             uploads = Path(self.ctrl.cognizione.uploads_dir)
-            scrivi_posizione(uploads, chi, room_id)
+            scrivi_posizione(uploads, chi, etichetta)
         except Exception:  # noqa: BLE001
             return
         self._aggiorna_pannelli(forza=True)
