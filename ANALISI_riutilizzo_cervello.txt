@@ -1,6 +1,6 @@
-version: 2.3.0
+version: 2.6.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.3.0 — 11-12-2026
+Versione: 2.6.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -18,7 +18,8 @@ da isola_pensiero.pyw (archetipo, NON caricato).
 MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
-isola_ui.py                     0.24.1     Controllore + finestra (SEZ-01..11)
+isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
+isola_ui.py                     0.26.0     Finestra (SEZ-01..11) + re-export
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
 isola_conversazione.py          0.4.5      turno di chat + prompt + strumenti
@@ -34,6 +35,7 @@ isola_strumento_memoria_visiva  0.1.0 3 strumenti
 isola_strumento_visione_web     0.1.0 7 strumenti
 impulsi_isola.py                0.3.0      riconoscimento desideri (NON collegato)
 diagnostica_cronologia.py       0.1.0      CLI di lettura cronologia
+isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
@@ -126,6 +128,9 @@ nell'archivio.
   [x] Download dalla preview: contenuti verificati byte-identici ai
       sorgenti, sonda allegato, fallback Blob, copia UTF-8.
   [x] Registro di consegna: sha a64 hex, badge NUOVO = delta reale.
+  [x] Controllore separato in isola_controllore.py (nessun import di
+      Tk): isola_ui.Controllore resta valido (re-export), la Finestra
+      non e' toccata. Preparazione alla migrazione PySide6.
   [x] Contesto conversazionale al pianificatore: la richiesta corrente
       resta FUORI dal contesto (nessuna duplicazione).
   [x] Resoconto delle azioni in SQLite: richiesta, obiettivo, passi
@@ -166,6 +171,18 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       riprovate da lui.
   [ ] Sintesi delle intuizioni su testi reali lunghi.
       MOTIVO: verificata con testi sintetici.
+  [ ] Prototipo emoji PNG (isola_emoji_prototipo.py) sulla finestra
+      reale, attivata con ISOLA_PROVA_EMOJI=1: tre fumetti (gruppo A
+      con PNG, gruppo B con PNG, controllo senza PNG) + riepilogo in
+      console. MOTIVO: qui non esistono Tk, CustomTikter ne' font:
+      va verificato a video se i PNG arrivano a colori e se il testo
+      nascosto con elide resta selezionabile e copiabile.
+  [ ] Prova emoji a colori sulla finestra reale, attivata con
+      ISOLA_PROVA_EMOJI=1 (due fumetti + riepilogo versioni/font in
+      console). MOTIVO: in questo ambiente non esistono Tk,
+      CustomTkInter ne' font emoji: il giudizio su cosa rende in
+      colori, cosa in bianco e nero e cosa non e' supportato si puo'
+      dare solo su Windows in esecuzione.
   [ ] Resoconto reale di un'azione fatta in app (non con stub).
       MOTIVO: verificato con motore e memoria finti.
   [ ] Presenza del DNA reale (uploads/prompts/*.txt) in esecuzione.

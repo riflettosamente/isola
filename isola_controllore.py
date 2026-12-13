@@ -1,0 +1,881 @@
+"""
+isola_controllore.py — il Controllore di Isola (separato dalla UI)
+version: 0.1.0
+
+Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
+presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
+nessun import di Tk/CustomTkinter: e' la parte che deve poter girare
+sotto un altro toolkit (preparazione alla migrazione PySide6).
+
+La Finestra resta in isola_ui.py, che importa da QUI (senza cicli). I
+nomi condivisi (costanti, STATI_INTUIZIONE, _leggi_jsonl) vivono qui e
+vengono reimportati da isola_ui.
+
+COMPATIBILITA': isola_ui.Controllore continua a esistere (re-export),
+quindi `from isola_ui import Controllore` e `isola_ui.Controllore(...)`
+funzionano come prima.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import queue
+import random
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+from isola_cognizione import Cognizione
+from isola_conversazione import Conversazione
+from isola_llm import PRIORITA_INTERPRETE
+from isola_memoria import Memoria
+from isola_posizioni import avviso_blocco, leggi_presenza
+
+LOGGER = logging.getLogger(__name__)
+
+def json_loads(testo: str) -> dict:
+    import json
+
+    return json.loads(testo)
+
+
+# Stati che il motore scrive davvero nelle intuizioni.
+STATI_INTUIZIONE = ("AVAILABLE", "RESTING", "ARCHIVED")
+
+# Stessa finestra del motore originale (_schedule_next_thought).
+PAUSA_PENSIERO_MS = (90_000, 180_000)
+
+ATTESA_RIPOSO_MS = 8_000
+
+# --- SINTESI DEI DESIDERI (opzione B, provata a v1.19.0) ---
+# Il modello esprime in PRIMA PERSONA cio' che Isola vuole, non cio' che
+# ha capito: la nota di progresso (traccia_nota) descrive il lavoro
+# cognitivo, non il desiderio. Una chiamata per traccia, poi cache.
+SINTESI_FILE = "isola_desideri_sintesi.json"   # {id: {sintesi, data}}
+
+SINTESI_TEMPERATURE = 0.2
+
+SINTESI_MAX_TOKEN = 80
+
+SINTESI_TENTATIVI = 3                          # max prove per traccia, a sessione
+
+SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima persona da Isola ed estrarre UNA SOLA frase che esprima cio' che Isola DESIDERA in quel momento.
+REGOLE
+- Prima persona, come Isola: "Vorrei...", "Voglio...", "Mi piacerebbe..."
+- Esprimi il DESIDERIO, non cio' che ha capito, non il progresso cognitivo, non una descrizione della scena.
+- Massimo 30 parole. Niente virgolette, niente markdown, niente spiegazioni.
+- Se nel testo non emerge un desiderio identificabile, rispondi esattamente: NESSUN DESIDERIO
+Rispondi solo con la frase."""
+
+def _leggi_jsonl(percorso: Path) -> list[dict]:
+    """Lettura in sola di un JSONL del motore. Nessuna scrittura."""
+    try:
+        if not percorso.exists():
+            return []
+        out = []
+        for riga in percorso.read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines():
+            riga = riga.strip()
+            if riga:
+                try:
+                    out.append(json_loads(riga))
+                except Exception:  # noqa: BLE001
+                    continue
+        return out
+    except OSError:
+        return []
+
+class Controllore:
+    """Coordinazione dei motori + lettura degli archivi. Nessun widget."""
+
+    def __init__(
+        self,
+        cognizione: Cognizione,
+        conversazione: Conversazione,
+        memoria: Memoria,
+        *,
+        azioni: Optional[Any] = None,
+        mostra_pensiero: Optional[Callable[..., None]] = None,
+        mostra_risposta: Optional[Callable[..., None]] = None,
+        mostra_stato: Optional[Callable[[str], None]] = None,
+        pausa_ms: tuple[int, int] = PAUSA_PENSIERO_MS,
+        attesa_riposo_ms: int = ATTESA_RIPOSO_MS,
+        rand: Optional[random.Random] = None,
+    ) -> None:
+        self.cognizione = cognizione
+        self.conversazione = conversazione
+        self.memoria = memoria
+        # Il motore delle azioni (fase 6). Opzionale: se manca, SEZ-07
+        # mostra "modulo assente" invece di esplodere (isola_azioni.py
+        # e' un componente opzionale anche nello shell).
+        self.azioni = azioni
+
+        self._mostra_pensiero = mostra_pensiero or (lambda *a, **k: None)
+        self._mostra_risposta = mostra_risposta or (lambda *a, **k: None)
+        self._mostra_stato = mostra_stato or (lambda *a: None)
+
+        self._pausa = pausa_ms
+        self._attesa_riposo = attesa_riposo_ms / 1000.0
+        self._rand = rand or random.Random()
+
+        self._chiuso = threading.Event()
+        self._in_corso = threading.Event()
+        self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
+
+        self._ultimo_messaggio = 0.0
+        self._prossimo_pensiero = 0.0
+        self._thread: Optional[threading.Thread] = None
+        self._thread_invio: Optional[threading.Thread] = None
+
+        # --- da dove parte il prossimo pensiero (vedi _prossimo_trigger) ---
+        self._primo_pensiero = True      # primo della sessione -> CONTESTO CORPOREO
+        self._ripresa_dopo_chat = False  # dopo che Emi ha finito -> CONTESTO CORPOREO
+
+        # --- avanzamento azioni (PARTE AC sez.89): scadenza del passo ---
+        self._azione_scadenza = 0.0
+
+        # --- sintesi dei desideri (opzione B): cache + coda in background ---
+        self._mx_sintesi = threading.Lock()
+        self._sintesi: Optional[dict] = None          # {id: {sintesi, data}}
+        self._sintesi_fila: list[tuple[str, str]] = []  # [(id, testo)]
+        self._thread_sintesi: Optional[threading.Thread] = None
+        self._tentativi: dict[str, int] = {}     # id -> prove fatte (max3)
+
+    # ------------------------------------------------------------------
+    # Stato della chat — chat_attiva e' l'unica fonte di verita'
+    # ------------------------------------------------------------------
+    @property
+    def chat_attiva(self) -> bool:
+        return self.cognizione.chat_attiva
+
+    @property
+    def sta_scrivendo(self) -> bool:
+        """True finche' la risposta di Isola e' in produzione.
+
+        E' la condizione dell'indicatore "Isola sta scrivendo" in chat:
+        mentre e' vera, il flusso dei PENSIERI resta fermo (generazione
+        e animazione). Thread-safe: is_alive() non tocca la UI.
+        """
+        thread = self._thread_invio
+        return bool(thread and thread.is_alive())
+
+    # ------------------------------------------------------------------
+    # SINTESI DEI DESIDERI — una chiamata per traccia, poi cache.
+    # Tutta la logica sta qui (Controllore = coordinazione): il modulo
+    # non tocca il motore, non tocca i JSONL originali e non blocca mai
+    # il thread della UI.
+    # ------------------------------------------------------------------
+    def _percorso_sintesi(self) -> Path:
+        return Path(self.memoria.uploads) / SINTESI_FILE
+
+    def carica_sintesi(self) -> dict:
+        """Cache {id -> {sintesi, data}}. Letta una volta, poi in memoria."""
+        if self._sintesi is None:
+            try:
+                dati = json.loads(self._percorso_sintesi().read_text(encoding="utf-8"))
+                self._sintesi = dati if isinstance(dati, dict) else {}
+            except (OSError, ValueError):
+                self._sintesi = {}
+        return self._sintesi
+
+    def sintesi_di(self, traccia_id: str) -> str:
+        """La sintesi gia' calcolata, oppure '' (nessuna).
+
+        Un record {"nessuno": True} (il modello ha dichiarato NESSUN
+        DESIDERIO) NON e' una sintesi: qui ritorna '' e la traccia viene
+        esclusa dal pannello con desiderio_escluso().
+        """
+        voce = self.carica_sintesi().get(str(traccia_id))
+        if not isinstance(voce, dict):
+            return ""
+        return str(voce.get("sintesi") or "")
+
+    def desiderio_escluso(self, traccia_id: str) -> bool:
+        """True se il modello ha dichiarato NESSUN DESIDERIO per questa
+        traccia: non la si mostra e non la si riprova (il testo non
+        cambia)."""
+        voce = self.carica_sintesi().get(str(traccia_id))
+        return bool(isinstance(voce, dict) and voce.get("nessuno"))
+
+    def _salva_sintesi(self) -> None:
+        try:
+            percorso = self._percorso_sintesi()
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            tmp = percorso.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(self.carica_sintesi(), ensure_ascii=False,
+                                      indent=2), encoding="utf-8")
+            tmp.replace(percorso)
+        except OSError:
+            LOGGER.exception("Cache sintesi non scritta")
+
+    def chiedi_sintesi(self, coppie: list[tuple[str, str]]) -> None:
+        """Accoda le sintesi mancanti e le calcola in background.
+
+        Mai bloccante: e' chiamata dal tick della finestra. Un id gia'
+        nella cache o gia' in fila non viene riaccodato (anche se il
+        tentativo e' fallito: una sola prova per traccia, per non
+        martellare il modello).
+        """
+        if not coppie:
+            return
+        cache = self.carica_sintesi()
+        with self._mx_sintesi:
+            in_fila = {i for i, _ in self._sintesi_fila}
+            for tid, testo in coppie:
+                if (not tid or not testo or tid in cache or tid in in_fila
+                        or self._tentativi.get(tid, 0) >= SINTESI_TENTATIVI):
+                    continue
+                in_fila.add(tid)
+                self._sintesi_fila.append((tid, testo))
+            if not self._sintesi_fila:
+                return
+            if self._thread_sintesi and self._thread_sintesi.is_alive():
+                return
+            self._thread_sintesi = threading.Thread(
+                target=self._lavora_sintesi, daemon=True, name="isola-sintesi")
+            self._thread_sintesi.start()
+
+    def _lavora_sintesi(self) -> None:
+        """Worker: una richiesta alla volta, priorita' la piu' bassa.
+
+        PRIORITA_INTERPRETE: se Emi scrive, la chat la annulla da sola.
+        """
+        while True:
+            with self._mx_sintesi:
+                if not self._sintesi_fila:
+                    self._thread_sintesi = None
+                    return
+                tid, testo = self._sintesi_fila.pop(0)
+            try:
+                payload = {
+                    "model": self.cognizione.llm.model,
+                    "temperature": SINTESI_TEMPERATURE,
+                    "max_tokens": SINTESI_MAX_TOKEN,
+                    "stream": False,
+                    "messages": [
+                        {"role": "system", "content": SINTESI_PROMPT},
+                        {"role": "user", "content": testo},
+                    ],
+                }
+                esito = self.cognizione.llm.esegui(
+                    payload, PRIORITA_INTERPRETE, stream=False)
+                contenuto = str(
+                    ((esito or {}).get("message") or {}).get("content") or ""
+                ).strip()
+                if not contenuto:
+                    # nessuna risposta: si riprova, ma al massimo
+                    # SINTESI_TENTATIVI volte per non martellare il modello
+                    with self._mx_sintesi:
+                        self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                    continue
+                risposta = " ".join(contenuto.split())
+                # NESSUN DESIDERIO: il modello dichiara che nel testo non
+                # c'e' un desiderio identificabile. NON si salva come
+                # sintesi, NON si mostra nel pannello, e non si riprova
+                # (intuition_desire non cambia): si registra la decisione.
+                if risposta.strip(".!? ").upper() == "NESSUN DESIDERIO":
+                    with self._mx_sintesi:
+                        self.carica_sintesi()[tid] = {
+                            "nessuno": True,
+                            "data": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        }
+                        self._salva_sintesi()
+                        self._tentativi[tid] = SINTESI_TENTATIVI
+                    LOGGER.info("Desiderio %s: NESSUN DESIDERIO dichiarato",
+                                tid[:12])
+                    continue
+                with self._mx_sintesi:
+                    self.carica_sintesi()[tid] = {
+                        "sintesi": risposta,
+                        "data": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    self._salva_sintesi()
+                LOGGER.info("Sintesi desiderio %s: %s", tid[:12],
+                            risposta[:70])
+            except Exception:      # noqa: BLE001 — il ciclo non muore
+                with self._mx_sintesi:
+                    self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                LOGGER.exception("Sintesi desiderio %s fallita", tid[:12])
+
+    def segnala_attivita_chat(self, motivo: str = "chat in corso") -> None:
+        self.cognizione.segnala_attivita(motivo)
+        self._ultimo_messaggio = time.monotonic()
+        self._mostra_stato(f"Chat attiva — {motivo}")
+
+    def segnala_riposo_chat(self) -> None:
+        if not self.cognizione.chat_attiva:
+            return
+        self.cognizione.segnala_riposo()
+        # il pensiero che seguira' riparte dal corpo, come nel motore
+        # originale ("RIPRESA DOPO ATTIVITA")
+        self._ripresa_dopo_chat = True
+        self._mostra_stato("A riposo — il flusso di pensiero riprende")
+
+    # ------------------------------------------------------------------
+    # LETTURA DEGLI ARCHIVI (sola lettura, nessuna scrittura)
+    # ------------------------------------------------------------------
+    def pensieri(self, limite: int = 40) -> list[dict]:
+        """Ultimi pensieri da isola_thoughts.jsonl, dal piu' recente."""
+        try:
+            records = _leggi_jsonl(Path(self.cognizione.thoughts_file))
+        except Exception:  # noqa: BLE001
+            return []
+        return records[-limite:][::-1] if limite else records[::-1]
+
+    def ultima_modalita(self) -> str:
+        """La modalita' (flash | normale | profondo) dell'ultimo pensiero.
+
+        NON e' nel tuple di generate_thought_via_lm_studio: sta solo
+        nel record JSONL, quindi si legge dal file.
+        """
+        records = self.pensieri(limite=1)
+        return str(records[0].get("modalita") or "") if records else ""
+
+    def intuizioni(self) -> list[dict]:
+        """Tutte le intuizioni con il loro STATO REALE."""
+        try:
+            return _leggi_jsonl(Path(self.cognizione.intuitions_file))
+        except Exception:  # noqa: BLE001
+            return []
+
+    def stato_interiore(self) -> list[str]:
+        """Le tracce aperte che il motore scrive in isola_stato_interiore.txt.
+
+        Formato: "[CATEGORIA] testo" — una riga per traccia.
+        """
+        try:
+            percorso = Path(self.cognizione.interior_state_file)
+            if not percorso.exists():
+                return []
+            return [
+                riga.strip()
+                for riga in percorso.read_text(
+                    encoding="utf-8", errors="replace"
+                ).splitlines()
+                if riga.strip()
+            ]
+        except OSError:
+            return []
+
+    def desideri(self) -> list[dict]:
+        """Desideri e impulsi: tracce con categoria DESIDERIO.
+
+        Le lette da isola_stato_interiore.txt sono gia' pronte; qui si
+        integrano con le tracce archiviate di categoria DESIDERIO, che
+        sono la fonte completa.
+        """
+        fuori = []
+        for record in self.intuizioni():
+            if record.get("status") == "ARCHIVED":
+                continue
+            categoria = str(record.get("category") or "")
+            libero = str(record.get("category_free") or "")
+            if categoria == "DESIDERIO" or libero.upper() == "DESIDERIO":
+                fuori.append(record)
+        return fuori
+
+    def statistiche_memoria(self) -> dict:
+        """Conteggi per il pannello MEMORIA. Nessun contenuto."""
+        try:
+            rapporto = self.memoria.rapporto()
+            messaggi = rapporto.get("messaggi", {})
+        except Exception:  # noqa: BLE001
+            messaggi = {}
+        pensieri = len(_leggi_jsonl(Path(self.cognizione.thoughts_file)))
+        intuizioni = self.intuizioni()
+        per_stato = {s: 0 for s in STATI_INTUIZIONE}
+        for record in intuizioni:
+            stato = str(record.get("status") or "AVAILABLE")
+            per_stato[stato] = per_stato.get(stato, 0) + 1
+        return {
+            "messaggi": int(messaggi.get("totale", 0)),
+            "pensieri": pensieri,
+            "intuizioni": len(intuizioni),
+            "per_stato": per_stato,
+            "desideri": len(self.desideri()),
+            "tracce_aperte": len(self.stato_interiore()),
+        }
+
+    # ------------------------------------------------------------------
+    # Ciclo
+    # ------------------------------------------------------------------
+    def _avanza_azioni(self) -> None:
+        """Fa avanzare l'episodio di azione (PARTE AC, sez.89).
+
+        Pilota begin_current_step() / complete_current_step() con le
+        DURATE REALI del motore (duration / time_scale). NESSUN thread
+        nuovo: gira nel tick, in main thread.
+
+        - episodio non in corso          -> niente
+        - passo non iniziato             -> begin + scadenza reale
+        - scadenza raggiunta             -> complete (che aggiorna la
+          stanza e, se il piano e' finito, chiama da solo
+          _complete_episode)
+        - eventi in cronologia           -> passo concluso, attesa di Emi,
+          azione conclusa (l'avvio lo mostra gia' _applica_esito)
+        """
+        azioni = getattr(self, "azioni", None)
+        if azioni is None:
+            return
+        try:
+            vista = azioni.current_view()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("current_view fallito")
+            return
+        if vista.get("status") != "IN_CORSO":
+            return
+        episodio = getattr(azioni, "episode", None) or {}
+        indice = int(episodio.get("current_index", 0))
+        piano = episodio.get("plan") or []
+        if not (0 <= indice < len(piano)):
+            return
+        passo = piano[indice]
+
+        if not episodio.get("step_started"):
+            try:
+                evento = azioni.begin_current_step()
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("begin_current_step fallito")
+                return
+            if not evento.ok:
+                return                      # es. attesa di Emi: non avanza
+            durata = float(passo.get("duration", 0.0))
+            self._azione_scadenza = (
+                time.monotonic()
+                + max(0.0, float(azioni.real_seconds_for(durata)))
+            )
+            return
+
+        if time.monotonic() < self._azione_scadenza:
+            return                          # il passo sta ancora durando
+        try:
+            evento = azioni.complete_current_step()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("complete_current_step fallito")
+            return
+        if not evento.ok:
+            return
+        # eventi significativi nella cronologia di Isola
+        if evento.event_type == "EPISODE_COMPLETED":
+            self._mostra_risposta(f"✓ {evento.display}")
+            # FASE 7: il resoconto FEDELE dell'episodio entra in SQLite.
+            # Deriva solo dai dati reali (richiesta, obiettivo, passi
+            # previsti/completati, esito): non lo inventa Gemma. UNA
+            # scrittura per episodio — questo ramo scatta una volta
+            # sola, perche' poi lo stato non e' piu' IN_CORSO e il tick
+            # esce prima (nessuna duplicazione).
+            self._salva_resoconto(episodio)
+        elif evento.event_type == "WAITING_EMI":
+            self._mostra_risposta(str(evento.display))
+        elif evento.event_type == "STEP_COMPLETED":
+            self._mostra_risposta(f"✓ {evento.display}")
+
+    def _salva_resoconto(self, episodio: dict) -> None:
+        """Resoconto FEDELE dell'episodio -> SQLite (FASE 7).
+
+        Solo dati effettivi dell'episodio: richiesta originale,
+        obiettivo, passi previsti, passi completati, esito. Nessuna
+        ricostruzione libera. Label "Isola": e' il RACCONTO di Isola e
+        deve entrare nelle conversazioni successive (storia() include
+        solo i ruoli emi/isola). Nessun doppione con la battuta o con
+        i passi mostrati in chat: quelli non vengono registrati qui.
+        """
+        try:
+            piano = list(episodio.get("plan") or [])
+            completati = max(0, min(int(episodio.get("current_index", 0)),
+                                    len(piano)))
+            # FASE 7b: un'azione AUTONOMA (requester="isola") non ha
+            # una richiesta di Emi: non la si va a recuperare, per non
+            # attribuire a Isola un'iniziativa altrui.
+            autonomo = str(episodio.get("requester") or "emi") != "emi"
+            richiesta = str(episodio.get("richiesta") or "").strip()
+            if not richiesta and not autonomo:
+                # episodio avviato dal ponte: la richiesta e' l'ultimo
+                # messaggio di Emi gia' registrato nello storico
+                for r in reversed(self.memoria.messaggi()):
+                    if str(r.get("ruolo") or "") == "emi":
+                        richiesta = str(r.get("testo") or "")
+                        break
+            righe = []
+            if autonomo:
+                righe.append("Iniziativa di Isola (nessuna richiesta di Emi)")
+            elif richiesta:
+                righe.append(f"Richiesta di Emi: {richiesta}")
+            obiettivo = str(episodio.get("goal") or "").strip()
+            if obiettivo:
+                righe.append(f"Obiettivo: {obiettivo}")
+            # i passi nell'episodio sono ActionStep.to_dict(): il testo
+            # e' in `display` e intent/luogo vivono in `meta`.
+            if piano:
+                previsti = "; ".join(
+                    f"{i + 1}) "
+                    f"{(p.get('meta') or {}).get('intent') or 'altro'}"
+                    + (f" -> {(p.get('meta') or {}).get('luogo')}"
+                       if (p.get("meta") or {}).get("luogo") else "")
+                    for i, p in enumerate(piano))
+                righe.append(f"Passi previsti ({len(piano)}): {previsti}")
+            if completati:
+                fatti = "; ".join(
+                    str(p.get("display") or "").strip()
+                    for p in piano[:completati]
+                    if str(p.get("display") or "").strip())
+                if fatti:
+                    righe.append(f"Passi completati ({completati}): {fatti}")
+            righe.append(
+                f"Esito: {episodio.get('final_display') or 'azione conclusa'}"
+                f" (stato {episodio.get('status')})")
+            testo = "\n".join(righe)
+            if not testo:
+                return
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"),
+                label="Isola", testo=testo, origine="azione", riga=None,
+            )
+            if getattr(self.conversazione, "proiezione_attiva", False):
+                self.memoria.rigenera_proiezione()
+        except Exception:  # noqa: BLE001 — mai bloccare il ciclo azioni
+            LOGGER.exception("Resoconto azione non salvato")
+
+    def tick(self) -> bool:
+        if self._chiuso.is_set():
+            return False
+        # --- AZIONI: avanzano SEMPRE, anche mentre Isola scrive ---
+        try:
+            self._avanza_azioni()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Avanzamento azioni fallito")
+        # --- ISOLA STA SCRIVENDO: niente pensieri.
+        # Prima dei controlli di riposo, perche' chat_attiva si spegne
+        # dopo 8 s anche se la risposta e' ancora in corso.
+        if self.sta_scrivendo:
+            return False
+        # FASE 4c: la pubblicazione AUTOMATICA dei desideri in chat e'
+        # stata rimossa. I desideri restano nella vita cognitiva di
+        # Isola (categoria DESIDERIO, pannello SEZ-11, intuizioni,
+        # archivi): nessun percorso li pubblica piu' da solo.
+        if self.cognizione.chat_attiva:
+            if time.monotonic() - self._ultimo_messaggio >= self._attesa_riposo:
+                self.segnala_riposo_chat()
+            return False
+        if self._in_corso.is_set():
+            return False
+        # --- PENSIERO AUTONOMO ---
+        # Stesso cancello del cervello (is_locked_by_webui, 19 call
+        # site): Emi non e' attivo solo se la chat e' ferma oltre la
+        # soglia OPPURE la finestra non e' in primo piano. Finche' e'
+        # bloccato, il pensiero non parte nemmeno qui.
+        if self.cognizione.is_locked_by_webui():
+            return False
+        if time.monotonic() < self._prossimo_pensiero:
+            return False
+        self._in_corso.set()
+        self._thread = threading.Thread(
+            target=self._genera, daemon=True, name="isola-pensiero"
+        )
+        self._thread.start()
+        return True
+
+    def _annulla(self) -> bool:
+        return self.cognizione.chat_attiva
+
+    def _prossimo_trigger(self) -> str:
+        """Da dove parte il prossimo pensiero.
+
+        Il motore aggiunge il CONTESTO CORPOREO solo per "AVVIO SISTEMA"
+        e "RIPRESA DOPO ATTIVITA" (isola_cognitive_engine, riga1741):
+        con un trigger sempre uguale ("FLUSSO INTERIORE") il primo
+        pensiero della sessione non riceveva MAI il corpo.
+        """
+        if self._primo_pensiero:
+            self._primo_pensiero = False
+            return "AVVIO SISTEMA"
+        if self._ripresa_dopo_chat:
+            self._ripresa_dopo_chat = False
+            return "RIPRESA DOPO ATTIVITA"
+        return "FLUSSO INTERIORE"
+
+    def _genera(self) -> None:
+        try:
+            esito = self.cognizione.generate_thought_via_lm_studio(
+                trigger_source=self._prossimo_trigger(),
+                cancel_check=self._annulla,
+            )
+            if esito:
+                self._coda_pensieri.put(esito)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Generazione del pensiero fallita")
+        finally:
+            self._in_corso.clear()
+            pausa = self._rand.randint(self._pausa[0], self._pausa[1])
+            self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
+
+    def svuota_pensieri(self, limite: int = 20) -> list[tuple]:
+        presi: list[tuple] = []
+        while len(presi) < limite:
+            try:
+                presi.append(self._coda_pensieri.get_nowait())
+            except queue.Empty:
+                break
+        return presi
+
+    @property
+    def pensiero_in_corso(self) -> bool:
+        return self._in_corso.is_set()
+
+    # ------------------------------------------------------------------
+    # Chat
+    # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # FASE 1 — GATE DI PRESENZA (docs/VERIFICA.md sez.12 e 13)
+    # Un solo controllo, PRIMA di ogni chiamata a conversazione.rispondi:
+    # il messaggio bloccato non entra nello storico e quindi non arriva
+    # nemmeno al ponte (che legge la proiezione della cronologia).
+    # Entrambi i percorsi sono coperti e nessuno e' aggirabile:
+    #   sincrono  -> invia()
+    #   asincrono -> invia_in_thread() -> _invia_sotto(), che e'
+    #                raggiungibile SOLO da invia_in_thread()
+    # ------------------------------------------------------------------
+    def _gate_presenza(self) -> Optional[str]:
+        """Avviso da mostrare, oppure None se la comunicazione e' permessa."""
+        try:
+            esito = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None))
+        except Exception:  # noqa: BLE001 — nessuna lettura: resta ignoto
+            esito = None
+        # nessuna posizione -> non si sblocca inventando una stanza
+        if esito is None or not esito.consentita:
+            return avviso_blocco(esito)
+        return None
+
+    def invia(self, testo: str) -> dict[str, Any]:
+        testo = (testo or "").strip()
+        if not testo:
+            return {"eseguito": False, "motivo": "messaggio vuoto"}
+        # FASE 1: qui si decide se il messaggio entra o no.
+        # Prima di segnala_attivita_chat(): nessun turno comincia.
+        blocco = self._gate_presenza()
+        if blocco:
+            self._mostra_risposta(blocco)
+            return {
+                "eseguito": False,
+                "motivo": "comunicazione non possibile",
+                "avviso": blocco,
+            }
+        return self._inoltra(testo)
+
+    # ------------------------------------------------------------------
+    # FASE 4 — INGRESSO UNICO: chat e azioni nello stesso punto
+    # (docs/VERIFICA.md sez.22)
+    # Il messaggio di Emi viene valutato UNA SOLA volta, dal
+    # pianificatore:
+    #   AZIONE   -> battuta di Isola + start_generated, SENZA una seconda
+    #               chiamata a Gemma
+    #   RIFIUTO  -> motivazione in chat, nessun movimento
+    #   NESSUNA  -> Conversazione.rispondi (strumenti e memoria)
+    # In ogni caso il messaggio e' registrato UNA volta e marcato per il
+    # ponte, che non lo rielabora piu'. Il gate di presenza resta il
+    # primo controllo, invariato, e il ciclo autonomo dei rumori non
+    # passa da qui.
+    # ------------------------------------------------------------------
+    def _chat(self, testo: str) -> dict[str, Any]:
+        """Turno ordinario: strumenti e memoria, come sempre."""
+        esito = self.conversazione.rispondi(testo)
+        if esito.get("eseguito"):
+            self._mostra_risposta(esito.get("risposta", ""))
+        else:
+            self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
+        return esito
+
+    def _registra_turno(self, testo: str, risposta: str) -> None:
+        """Emi + Isola nello storico SENZA chiamare Gemma (una volta)."""
+        try:
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"), label="Utente",
+                testo=testo, origine="chat", riga=None,
+            )
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"), label="Isola",
+                testo=risposta, origine="chat", riga=None,
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Registrazione del turno fallita")
+            return
+        try:
+            if getattr(self.conversazione, "proiezione_attiva", False):
+                self.memoria.rigenera_proiezione()
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Proiezione non rigenerata", exc_info=True)
+
+    def _segna_ponte(self, testo: str) -> None:
+        """Il ponte non deve rielaborare un messaggio gia' gestito qui."""
+        ponte = getattr(self, "ponte", None)
+        if ponte is None:
+            return
+        try:
+            ponte.segna_gestito(testo)
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("messaggio non marcato per il ponte", exc_info=True)
+
+    def _e_interrupt(self, testo: str) -> bool:
+        ponte = getattr(self, "ponte", None)
+        if ponte is None:
+            return False
+        try:
+            return bool(ponte.e_interrupt(testo))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _inoltra(self, testo: str) -> dict[str, Any]:
+        """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        self.segnala_attivita_chat()
+
+        # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
+        # plan_action, che richiede decine di secondi, cosi' il polling
+        # di CicloPonte.tick() non puo' intercettare il messaggio durante
+        # l'elaborazione — e va fatta ANCHE quando si cade sulla chat
+        # normale (pianificatore assente o irraggiungibile).
+        # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
+        # con il thread del ponte (docs/VERIFICA.md sez.23).
+        self._segna_ponte(testo)
+
+        # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
+        if self._e_interrupt(testo):
+            event = None
+            if self.azioni is not None:
+                try:
+                    event = self.azioni.cancel("Richiesta di Emi dalla chat")
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("Annullamento fallito")
+            frase = (event.display if event is not None and event.ok
+                     else "Non sto facendo nulla da annullare.")
+            self._registra_turno(testo, frase)
+            self._mostra_risposta(frase)
+            return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
+
+        pianificatore = getattr(self, "pianificatore", None)
+        if pianificatore is None:
+            return self._chat(testo)      # nessun pianificatore: chat
+
+        # FASE 6: al pianificatore va SOLO la posizione di Isola (punto di
+        # partenza). Quella di Emi resta fuori: lui non deve saperla.
+        try:
+            pos = (leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None)).isola or "")
+        except Exception:  # noqa: BLE001
+            pos = ""
+        # FASE 7: contesto conversazionale al pianificatore. La richiesta
+        # CORRENTE non e' ancora nello storico (viene registrata dopo, in
+        # _registra_turno/_chat): nessuna duplicazione fra `message` e
+        # `conversation`.
+        # il contesto e' FACOLTATIVO: se non si puo' costruire (storia
+        # non leggibile), il pianificatore lavora comunque sul messaggio
+        # singolo invece di non essere nemmeno chiamato.
+        try:
+            contesto = "\n".join(
+                ("Emi: " if m.get("role") == "user" else "Isola: ")
+                + str(m.get("content") or "")
+                for m in self.conversazione.storia())
+        except Exception:  # noqa: BLE001
+            contesto = ""
+        try:
+            outcome = pianificatore.plan_action(
+                testo, posizione=pos, conversation=contesto)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
+            outcome = None
+        if outcome is None:
+            return self._chat(testo)      # non raggiungibile: chat
+
+        if outcome.get("azione"):
+            battuta = str(outcome.get("risposta") or "").strip()
+            if not battuta:
+                battuta = "Vado a vedere."
+            self._registra_turno(testo, battuta)
+            # UNA SOLA battuta in chat. Avvio e avanzamento dell'azione
+            # li comunica il pannello AZIONE (SEZ-07): event.display non
+            # entra piu' in chat come seconda risposta.
+            self._mostra_risposta(battuta)
+            if self.azioni is not None:
+                # la richiesta ORIGINALE resta sull'episodio: servira'
+                # al resoconto che viene salvato al completamento
+                event = self.azioni.start_generated(
+                    outcome, requester="emi", richiesta=testo)
+                if not event.ok:
+                    # l'avvio non e' riuscito: lo dice la barra di stato,
+                    # non un secondo messaggio in chat
+                    self._mostra_stato(
+                        f"Azione non avviata: {event.reason}")
+            return {"eseguito": True, "risposta": battuta, "tipo": "azione"}
+
+        rifiuto = str(outcome.get("rifiuto") or "").strip()
+        if rifiuto:
+            motivo = str(outcome.get("ragione") or "").strip()
+            self._registra_turno(testo, rifiuto)
+            self._mostra_risposta(rifiuto)
+            cb = getattr(self, "registra_rifiuto", None)
+            if cb is not None:            # registro di Statuto, come prima
+                try:
+                    cb(testo, rifiuto, motivo,
+                       category=str(outcome.get("categoria") or "PRINCIPIO"),
+                       rivalutabile=bool(outcome.get("rivalutabile", True)),
+                       conditions=outcome.get("condizioni"))
+                except Exception:  # noqa: BLE001
+                    LOGGER.debug("rifiuto non registrato", exc_info=True)
+            return {"eseguito": True, "risposta": rifiuto,
+                    "tipo": "rifiuto", "motivo": motivo}
+
+        return self._chat(testo)          # nessuna azione: chat
+
+    def invia_in_thread(self, testo: str) -> None:
+        # FASE 1: gate PRIMA del thread — il percorso asincrono non deve
+        # mai arrivare a conversazione.rispondi()
+        blocco = self._gate_presenza()
+        if blocco:
+            self._mostra_risposta(blocco)
+            return
+        if self._thread_invio and self._thread_invio.is_alive():
+            return
+        self._thread_invio = threading.Thread(
+            target=self._invia_sotto, args=(testo,), daemon=True
+        )
+        self._thread_invio.start()
+
+    def _invia_sotto(self, testo: str) -> None:
+        try:
+            self._inoltra(testo)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Invio del messaggio fallito")
+            self._mostra_stato("Chat: errore durante l'invio")
+
+    # ------------------------------------------------------------------
+    def avvia(self) -> None:
+        self._chiuso.clear()
+        self.cognizione.segnala_riposo()
+        # nuova sessione: il primo pensiero riparte dal corpo
+        self._primo_pensiero = True
+        self._ripresa_dopo_chat = False
+        pausa = self._rand.randint(self._pausa[0], self._pausa[1])
+        self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
+        self._mostra_stato("A riposo — in ascolto dei pensieri")
+
+    def chiudi(self) -> None:
+        self._chiuso.set()
+        for thread in (self._thread, self._thread_invio):
+            if thread and thread.is_alive():
+                thread.join(timeout=3.0)
+
+    def stato(self) -> dict[str, Any]:
+        return {
+            "chat_attiva": self.chat_attiva,
+            "pensiero_in_corso": self.pensiero_in_corso,
+            "in_coda": self._coda_pensieri.qsize(),
+            "attesa_riposo_s": round(self._attesa_riposo, 1),
+            "pausa_pensiero_ms": list(self._pausa),
+            "prossimo_pensiero_tra_s": round(
+                max(0.0, self._prossimo_pensiero - time.monotonic()), 1
+            ),
+            "proiezione_attiva": self.conversazione.proiezione_attiva,
+        }
