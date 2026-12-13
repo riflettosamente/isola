@@ -1,6 +1,6 @@
-version: 2.10.0
+version: 2.11.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.10.0 — 11-12-2026
+Versione: 2.11.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,7 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt.py            0.2.2      FINESTRA PySide6 (stessi pannelli)
+isola_finestra_qt.py            0.4.0      FINESTRA PySide6 (stessi pannelli)
 isola_ui.py                     0.26.0     Finestra (SEZ-01..11) + re-export
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
@@ -143,6 +143,13 @@ nell'archivio.
       Controllore -> conversazione -> memoria -> gestore LLM) in un
       finally + closeEvent idempotente: su chiusura anomala non resta
       nessun thread o servizio attivo.
+  [x] Palette PROPRIA della finestra Qt (QT_*): in isola_ui TESTO e'
+      il FONDO delle aree di testo, non il colore del testo — usarlo
+      come colore rendeva il testo invisibile. Le costanti della
+      finestra ora puntano alla palette Qt.
+  [x] Messaggi di servizio (_mostra_stato) nella STATUS BAR: prima
+      finivano in SEZ-01 e venivano sovrascritti dal tick ogni3 s.
+  [x] GEOMETRIA allineata al mockup (1480x940).
   [x] Foglio di stile delle pillole: chiusura corretta nel ramo
       ATTIVO (l'ultima parte della stringa non e' un f-string, quindi
       "}}" restava letterale e la parentesi diventava doppia). I due
