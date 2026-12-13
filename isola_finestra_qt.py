@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.2.1
+version: 0.2.2
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
@@ -480,9 +480,11 @@ class FinestraQt(QMainWindow):
     @staticmethod
     def _stile_pillola(attivo: bool) -> str:
         if attivo:
+            # NB: l'ultima parte NON e' un f-string: "}}" resterebbe
+            # letterale e la parentesi di chiusura diventerebbe doppia.
             return (f"QPushButton {{ background: {ACCENTO_BG}; "
                     f"color: {ACCENTO}; border: 1px solid {ACCENTO}; "
-                    "border-radius: 12px; padding: 3px 8px; }}")
+                    "border-radius: 12px; padding: 3px 8px; }")
         return (f"QPushButton {{ background: transparent; color: {OFF}; "
                 f"border: 1px solid {TRACCIA}; border-radius: 12px; "
                 "padding: 3px 8px; }"

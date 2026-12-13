@@ -1,6 +1,6 @@
-version: 2.9.0
+version: 2.10.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.9.0 — 11-12-2026
+Versione: 2.10.0 — 11-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,7 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt.py            0.2.1      FINESTRA PySide6 (stessi pannelli)
+isola_finestra_qt.py            0.2.2      FINESTRA PySide6 (stessi pannelli)
 isola_ui.py                     0.26.0     Finestra (SEZ-01..11) + re-export
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
@@ -143,6 +143,10 @@ nell'archivio.
       Controllore -> conversazione -> memoria -> gestore LLM) in un
       finally + closeEvent idempotente: su chiusura anomala non resta
       nessun thread o servizio attivo.
+  [x] Foglio di stile delle pillole: chiusura corretta nel ramo
+      ATTIVO (l'ultima parte della stringa non e' un f-string, quindi
+      "}}" restava letterale e la parentesi diventava doppia). I due
+      rami ora sono bilanciati e distinti.
   [x] Clic su una stanza: l'ID di HOUSE_ROOMS viene convertito
       nell'ETICHETTA CANONICA (HOUSE_ROOM_NAMES) prima di scriverlo.
       Senza la conversione "camera" e "giardino" finivano nel file come
