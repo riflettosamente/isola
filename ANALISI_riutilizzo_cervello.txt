@@ -1,6 +1,6 @@
-version: 2.14.0
+version: 2.16.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.14.0 — 14-12-2026
+Versione: 2.16.0 — 14-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,7 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         1.0.0      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt_modificato.py 0.5.0     Finestra Qt (percorso principale)      FINESTRA PySide6 (stessi pannelli)
+isola_finestra_qt_modificato.py 0.6.1     Finestra Qt (percorso principale, PySide6)
 isola_ui.py                     0.26.0     costanti/regole condivise +
                                              finestra CTk (RETIRATA, solo test)
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
@@ -41,7 +41,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.3.0     questo documento
+ANALISI_riutilizzo_cervello.txt 2.16.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -162,6 +162,28 @@ nell'archivio.
       nell'ETICHETTA CANONICA (HOUSE_ROOM_NAMES) prima di scriverlo.
       Senza la conversione "camera" e "giardino" finivano nel file come
       id: la validazione li rifiutava e la matrice cancellava emi_room.
+  [x] Markup dei fumetti in Qt (0.6.1): **t** -> grassetto, *t* ->
+      corsivo, ***t*** -> entrambi, __t__ -> corsivo, senza mai mostrare
+      i delimitatori. Risolti anche prima dell'animazione (blocchi
+      segmentati una volta sola) e con un parser locale di riserva, cosi'
+      gli asterischi non ricompaiono nemmeno se isola_ui manca. Il testo
+      resta selezionabile, la larghezza del fumetto non cambia durante la
+      scrittura, i tag HTML nel testo sono sfuggiti.
+  [x] Assi TONALITA' e CATEGORIA ripristinati in Qt (0.6.0): icona,
+      nome, colore e barra proporzionale su EMOTION_WEIGHT (tonalita') e
+      get_category_stream_stats() (categoria con % e tendenza), nella
+      card STATO in alto a sinistra. Nessun valore inventato se mancano
+      i dati; aggiornamento sincronizzato con il pensiero mostrato.
+  [x] Animazioni di scrittura e coordinamento in Qt (0.6.0):
+      - CHAT: scrittura progressiva nel fumetto (_prossima_risposta,
+        _scrivi_fumetto), indicatore animato «Isola sta scrivendo»,
+        formattazione grassetto/corsivo e scorrimento automatico;
+      - PENSIERI DI ISOLA: rivelazione progressiva frase per frase
+        (spezza_frasi) con pausa_lettura tra una frase e la successiva e
+        sostituzione del pensiero precedente senza cronologia;
+      - COORDINAMENTO: i pensieri attendono se sta_scrivendo, chat_attiva
+        o _chat_animando sono attivi, riprendendo dal punto esatto senza
+        perdere testo ne' creare cicli di attesa duplicati.
   [x] TAB MEMORIA leggibile (Qt 0.5.0): chiavi tecniche -> nomi
       comprensibili, tre gruppi (MEMORIA CONVERSAZIONALE / ARCHIVIO
       COGNITIVO / STATO INTERIORE) e INTUZIONI PER STATO in tre righe

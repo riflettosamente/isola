@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.5.0
+version: 0.6.1
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
@@ -43,6 +43,19 @@ AVVIO
     Cosi' di Controllore, memoria, conversazione, LLM e ponte esiste
     UNA sola istanza.
 
+    0.6.1 — MARKUP DEI FUMETTI: i delimitatori spariscono SEMPRE, anche
+    senza isola_ui (parser locale) e anche a meta' animazione; blocchi
+    segmentati una volta sola e condivisi fra fumetto e scrittura.
+    0.6.0 — ANIMAZIONI CHAT / PENSIERI E ASSI:
+    - chat: scrittura progressiva dei fumetti a blocchi (_prossima_risposta,
+      _scrivi_fumetto), indicatore «Isola sta scrivendo», formattazione
+      grassetto/corsivo e scorrimento automatico;
+    - pensieri: rivelazione progressiva frase per frase (spezza_frasi) con
+      pausa_lettura tra una frase e la successiva, sostituzione del solo
+      pensiero precedente all'arrivo del nuovo;
+    - coordinamento: i pensieri attendono se sta_scrivendo, chat_attiva o
+      _chat_animando sono attivi, riprendendo dal punto esatto;
+    - assi TONALITA' e CATEGORIA sincronizzate con l'ultimo pensiero.
     0.5.0 — TAB MEMORIA: etichette umane, tre gruppi (MEMORIA
     CONVERSAZIONALE / ARCHIVIO COGNITIVO / STATO INTERIORE) e sezione
     INTUZIONI PER STATO in tre righe. Nessun dizionario a schermo, gli
@@ -68,7 +81,14 @@ from PySide6.QtWidgets import (
 )
 
 import isola_ui as _ui
-from isola_cognitive_engine import HOUSE_ROOMS, HOUSE_ROOM_NAMES
+from isola_cognitive_engine import (
+    EMOTION_ICON,
+    EMOTION_WEIGHT,
+    HOUSE_ROOMS,
+    HOUSE_ROOM_NAMES,
+    INTUITION_COLOR,
+    INTUITION_ICON,
+)
 
 
 def _c(nome: str, predefinito: Any) -> Any:
@@ -80,6 +100,11 @@ TICK_MS = _c("TICK_MS", 500)
 TICK_PANNELLI = _c("TICK_PANNELLI", 6)
 ANIM_VEL_MS = _c("ANIMAZIONE_VEL_MS", 16)
 ANIM_PASSO = _c("ANIMAZIONE_PASSO", 4)
+ANIM_PAUSA_MS = _c("ANIMAZIONE_PAUSA_MS", 320)
+ATTESA_SCRITTURA_MS = _c("ATTESA_SCRITTURA_MS", 200)
+LUNGHEZZA_FRASE = _c("LUNGHEZZA_FRASE", 160)
+ANIMA_RISPOSTE = _c("ANIMA_RISPOSTE", True)
+MOSTRA_TONALITA_PENSIERI = _c("MOSTRA_TONALITA_PENSIERI", False)
 MAX_SCHEDE_INTUIZIONI = _c("MAX_SCHEDE_INTUIZIONI", 12)
 SINTESI_RIGHE = _c("SINTESI_RIGHE", 4)
 CHIAVI_PROVENIENZA = _c("CHIAVI_PROVENIENZA",
@@ -168,6 +193,116 @@ STILE_STATO_QT = {
 # funzioni condivise con la UI esistenti (mai duplicate)
 SINTESI_INTUIZIONE = getattr(_ui, "sintesi_intuizione", lambda _i, t: t)
 DATA_LEGGIBILE = getattr(_ui, "_data_leggibile", lambda _v: "—")
+PAUSA_LETTURA = getattr(
+    _ui, "pausa_lettura",
+    lambda n: min(max(2500, int(n) * 45), 9000))
+def _segmenti_locali(testo) -> list:
+    """Piano B autonomo: stesso parser di isola_ui._segmenti.
+
+    Serve perche' il default precedente restituiva il testo GREZZO con
+    tag None: in quel caso gli asterischi restavano visibili nel
+    fumetto. Qui i delimitatori spariscono sempre, anche senza isola_ui.
+    Regole: ***t*** e '''t''' -> mBI, **t** -> mB, __t__ -> mI, *t* -> mI.
+    """
+    import re as _re
+
+    pattern = _re.compile(
+        r"(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\*[^*\n]+\*)", _re.DOTALL)
+    out: list[tuple[str, Optional[str]]] = []
+    for pezzo in pattern.split(str(testo or "")):
+        if not pezzo:
+            continue
+        if pezzo.startswith("***") and pezzo.endswith("***") and len(pezzo) >= 7:
+            out.append((pezzo[3:-3], "mBI"))
+        elif pezzo.startswith("**") and pezzo.endswith("**") and len(pezzo) >= 5:
+            out.append((pezzo[2:-2], "mB"))
+        elif pezzo.startswith("__") and pezzo.endswith("__") and len(pezzo) >= 5:
+            out.append((pezzo[2:-2], "mI"))
+        elif pezzo.startswith("*") and pezzo.endswith("*") and len(pezzo) >= 3:
+            out.append((pezzo[1:-1], "mI"))
+        else:
+            out.append((pezzo, None))
+    return out
+
+
+SEGMENTI = getattr(_ui, "_segmenti", _segmenti_locali)
+LUNGHEZZA = getattr(_ui, "_lunghezza",
+                    lambda seg: sum(len(t) for t, _ in seg))
+SPEZZA_FRASI = getattr(
+    _ui, "spezza_frasi",
+    lambda t, max_lung=LUNGHEZZA_FRASE: [str(t).strip()] if str(t or "").strip() else [])
+PREPARA_BLOCCHI = getattr(
+    _ui, "_prepara_blocchi",
+    lambda t: [SEGMENTI(b) for b in SPEZZA_FRASI(t) if SEGMENTI(b)])
+
+
+def _blocchi_markup(testo) -> list:
+    """Testo -> [[(pezzo, tag)], ...] con i delimitatori gia' rimossi.
+
+    tollera entrambi i formati che arrivano dai due percorsi possibili:
+    _prepara_blocchi (che segmenta gia' lui) e uno splitter grezzo che
+    restituisce stringhe. Le righe vuute si scartano: un segmento vuoto
+    a schermo non serve.
+    """
+    try:
+        grezzi = list(PREPARA_BLOCCHI(testo))
+    except Exception:  # noqa: BLE001
+        grezzi = []
+    out: list[list] = []
+    for b in grezzi:
+        if isinstance(b, list) and b and isinstance(b[0], tuple):
+            pezzi = b                      # gia' [(testo, tag)]
+        else:
+            pezzi = SEGMENTI(b)            # stringa grezza (o fallback)
+        if pezzi:
+            out.append(pezzi)
+    if not out:
+        out = [s for s in (SEGMENTI(x) for x in SPEZZA_FRASI(testo)) if s]
+    return out
+
+
+def _fetta_segmenti(segmenti: list, pos: int,
+                    fine: int) -> list[tuple[str, Optional[str]]]:
+    """Estrae la porzione [pos, fine) preservando il tag di ogni segmento."""
+    out: list[tuple[str, Optional[str]]] = []
+    cursore = 0
+    for dentro, tag in segmenti:
+        inizio, lung = cursore, len(dentro)
+        cursore += lung
+        if lung == 0 or inizio + lung <= pos or inizio >= fine:
+            continue
+        a = max(inizio, pos) - inizio
+        b = min(inizio + lung, fine) - inizio
+        pezzo = dentro[a:b]
+        if pezzo:
+            out.append((pezzo, tag))
+    return out
+
+
+def _html_da_segmenti(segmenti: list) -> str:
+    """Converte [(pezzo, tag)] in HTML minimale per QLabel (b/i/br),
+    unendo i frammenti consecutivi con lo stesso tag."""
+    import html as _html
+    uniti: list[tuple[str, Optional[str]]] = []
+    for pezzo, tag in segmenti:
+        if not pezzo:
+            continue
+        if uniti and uniti[-1][1] == tag:
+            uniti[-1] = (uniti[-1][0] + pezzo, tag)
+        else:
+            uniti.append((pezzo, tag))
+    parti: list[str] = []
+    for pezzo, tag in uniti:
+        esc = _html.escape(pezzo).replace("\n", "<br>")
+        if tag == "mBI":
+            parti.append(f"<b><i>{esc}</i></b>")
+        elif tag == "mB":
+            parti.append(f"<b>{esc}</b>")
+        elif tag == "mI":
+            parti.append(f"<i>{esc}</i>")
+        else:
+            parti.append(esc)
+    return "".join(parti)
 
 
 QSS = f"""
@@ -460,9 +595,9 @@ class FinestraQt(QMainWindow):
     Controllore. I callback emettono Signal: i widget vengono toccati
     SOLO dal thread GUI."""
 
-    segnale_pensiero = Signal(str, str, str)      # colore, emozione, testo
-    segnale_chat = Signal(str)                    # battuta di Isola
-    segnale_stato = Signal(str)                   # riga di servizio
+    segnale_pensiero = Signal(str, str, str, str, object)  # emozione, colore, testo, categoria, provenienza
+    segnale_chat = Signal(str)                             # battuta di Isola
+    segnale_stato = Signal(str)                            # riga di servizio
 
     def __init__(self, controllore: Any) -> None:
         super().__init__()
@@ -473,6 +608,16 @@ class FinestraQt(QMainWindow):
         self._chiuso = False
         self._fumetti: list = []
 
+        # --- code di animazione (pensieri e chat) ---
+        self._coda_mostra: list = []
+        self._animando = False
+        self._attesa_pensiero = False
+        self._ultima_categoria = ""
+        self._assini: dict[str, str] = {}
+        self._coda_chat: list[str] = []
+        self._chat_animando = False
+        self._indicatore: Optional[QLabel] = None
+
         self.setWindowTitle("Isola // Motore Cognitivo (Qt)")
         larghezza, altezza = (str(GEOMETRIA).split("x") + ["940"])[:2]
         self.resize(int(larghezza), int(altezza))
@@ -480,7 +625,7 @@ class FinestraQt(QMainWindow):
         self.setStyleSheet(QSS)
 
         # callback: dal thread del Controllore al thread GUI
-        self.segnale_pensiero.connect(self._su_pensiero)
+        self.segnale_pensiero.connect(self._aggiungi_pensiero)
         self.segnale_chat.connect(self._su_chat)
         self.segnale_stato.connect(self._su_stato)
         controllore._mostra_pensiero = self._cb_pensiero
@@ -489,9 +634,6 @@ class FinestraQt(QMainWindow):
 
         self._anim_timer = QTimer(self)
         self._anim_timer.setInterval(ANIM_VEL_MS)
-        self._anim_timer.timeout.connect(self._passo_animazione)
-        self._animazione: list = []
-        self._anim_pos = 0
         self._anim_colore = QT_TESTO
 
         self._costruisci()
@@ -500,6 +642,12 @@ class FinestraQt(QMainWindow):
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
+
+    def after(self, ms: int, fn: Any) -> None:
+        """Pianifica `fn` tra `ms` ms sul thread GUI (come after in Tk)."""
+        if self._chiuso:
+            return
+        QTimer.singleShot(max(0, int(ms)), fn)
 
     # ------------------------------------------------------------------
     # CHIUSURA — stessa della shell CustomTkinter
@@ -531,10 +679,15 @@ class FinestraQt(QMainWindow):
     # ------------------------------------------------------------------
     def _cb_pensiero(self, emozione: str, colore: str, testo: str,
                      categoria: str = "", provenienza: Any = None) -> None:
-        self._provenienza_mostrata = provenienza
-        self.segnale_pensiero.emit(str(colore or QT_TESTO),
-                                   str(emozione or ""),
-                                   str(testo or ""))
+        # Provenienza, emozione e categoria viaggiano CON il pensiero
+        # fino a quando viene effettivamente mostrato a schermo.
+        self.segnale_pensiero.emit(
+            str(emozione or ""),
+            str(colore or QT_TESTO),
+            str(testo or ""),
+            str(categoria or ""),
+            provenienza,
+        )
 
     def _cb_chat(self, testo: str) -> None:
         self.segnale_chat.emit(str(testo or ""))
@@ -542,29 +695,135 @@ class FinestraQt(QMainWindow):
     def _cb_stato(self, testo: str) -> None:
         self.segnale_stato.emit(str(testo or ""))
 
-    def _su_pensiero(self, colore: str, emozione: str, testo: str) -> None:
-        # SOLO IL PENSIERO PRESENTE: quello vecchio sparisce (come in
-        # isola_ui): la finestra non ha cronologia.
-        self.area_pensieri.clear()
-        cur = self.area_pensieri.textCursor()
-        orario = QTextCharFormat()
-        orario.setFontFamilies(FONT_MONO)
-        orario.setForeground(QColor(QT_OFF))
-        cur.insertText(datetime.now().strftime("%H:%M") + "   ", orario)
-        if emozione:
-            tono = QTextCharFormat()
-            tono.setForeground(QColor(colore))
-            tono.setFontWeight(QFont.Weight.DemiBold)
-            cur.insertText(f"{emozione} · ", tono)
-        self.area_pensieri.setTextCursor(cur)
-        self._anim_colore = QT_TESTO
-        self._animazione = list(testo)
-        self._anim_pos = 0
-        self._anim_timer.start(ANIM_VEL_MS)
-        self._imposta_spia()
+    # ------------------------------------------------------------------
+    # SEZ-01/02 — TONALITA' e CATEGORIA (riferimento: isola_ui
+    # _aggiorna_assi). Nessun valore inventato: tutto dal record.
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _stile_barra_asse(colore: str, riempimento: float,
+                          larghezza_tot: int) -> str:
+        """Stile QSS della barra proporzionale (0.0 -> vuota, >0 -> riempita)."""
+        r = min(1.0, max(0.0, float(riempimento)))
+        if r <= 0.0:
+            return f"background: {QT_BORDO}; border-radius: 2px;"
+        larghezza = max(2, int(max(10, larghezza_tot) * r))
+        if r >= 0.999:
+            return (f"background: {colore}; border-radius: 2px; "
+                    f"min-width: {larghezza}px;")
+        s1 = f"{r:.3f}"
+        s2 = f"{min(1.0, r + 0.001):.3f}"
+        return (
+            f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
+            f"stop:0 {colore}, stop:{s1} {colore}, "
+            f"stop:{s2} {QT_BORDO}, stop:1 {QT_BORDO}); "
+            f"border-radius: 2px; min-width: {larghezza}px;"
+        )
+
+    def _aggiorna_assi(self, emozione: Optional[str] = None,
+                       categoria: Optional[str] = None,
+                       colore: Optional[str] = None) -> None:
+        """TONALITA' + CATEGORIA dall'ultimo pensiero (senza inventare dati)."""
+        if emozione is None and categoria is None:
+            assini = getattr(self, "_assini", None) or {}
+            if assini.get("emozione") or assini.get("categoria"):
+                emozione = assini.get("emozione", "")
+                categoria = assini.get("categoria", "")
+                colore = assini.get("colore", "")
+            else:
+                records = []
+                try:
+                    records = self.ctrl.pensieri(limite=1)
+                except Exception:  # noqa: BLE001
+                    records = []
+                if records:
+                    ultimo = records[0] or {}
+                    emozione = str(ultimo.get("emotion") or "")
+                    categoria = str(ultimo.get("category") or "")
+                    colore = str(ultimo.get("color") or "")
+
+        emozione = (emozione or "").strip()
+        categoria = (categoria or "").strip()
+        colore = (colore or "").strip() or QT_TESTO
+        if not emozione and not categoria:
+            # nessun record: le due barre si azzerano, il nome resta "—"
+            for chiave in ("emozione", "categoria"):
+                a = self._asse.get(chiave)
+                if a is not None:
+                    a["icona"].setText("·")
+                    a["nome"].setText("—")
+                    a["barra"].setStyleSheet(
+                        f"background: {QT_BORDO}; border-radius: 2px;")
+            return
+
+        # TONALITA': icona, nome, colore, barra = peso/15 (come isola_ui)
+        a = self._asse.get("emozione")
+        if a is not None:
+            if emozione:
+                a["icona"].setText(
+                    str(EMOTION_ICON.get(emozione, ("·", "·"))[0]))
+                a["nome"].setText(emozione.upper())
+                a["nome"].setStyleSheet(f"color: {colore};")
+                peso = EMOTION_WEIGHT.get(emozione, 1) * 3
+                riempimento = min(1.0, max(0.0, peso / 15.0))
+                a["barra"].setStyleSheet(
+                    self._stile_barra_asse(colore, riempimento,
+                                           a["barra"].width()))
+                a["barra"].setToolTip(f"peso: {peso}/15")
+            else:
+                a["icona"].setText("·")
+                a["nome"].setText("—")
+                a["barra"].setStyleSheet(
+                    f"background: {QT_BORDO}; border-radius: 2px;")
+
+        # CATEGORIA: icona, nome, colore, % + tendenza
+        c = self._asse.get("categoria")
+        if c is not None:
+            if categoria:
+                c["icona"].setText(
+                    str(INTUITION_ICON.get(categoria, ("·", "·"))[0]))
+                c_col = INTUITION_COLOR.get(categoria, "#7b6681")
+                c["nome"].setText(categoria.upper())
+                c["nome"].setStyleSheet(f"color: {c_col};")
+                percentuale = ""
+                riempimento = 0.0
+                try:
+                    # la stessa statistica della vecchia finestra: %
+                    # sui recenti + delta sui 100 precedenti
+                    pct, trend, _d = self.ctrl.cognizione \
+                        .get_category_stream_stats(categoria)
+                    percentuale = f"  {pct:.0f}% {trend}"
+                    riempimento = min(1.0, max(0.0, pct / 100.0))
+                except Exception:  # noqa: BLE001 — niente dati, barra vuota
+                    riempimento = 0.0
+                c["barra"].setStyleSheet(
+                    self._stile_barra_asse(c_col, riempimento,
+                                           c["barra"].width()))
+                if percentuale:
+                    c["nome"].setText(categoria.upper() + percentuale)
+            else:
+                c["icona"].setText("·")
+                c["nome"].setText("—")
+                c["barra"].setStyleSheet(
+                    f"background: {QT_BORDO}; border-radius: 2px;")
+
+    def _su_pensiero(self, colore: str, emozione: str, testo: str,
+                     categoria: str = "", provenienza: Any = None) -> None:
+        """Compatibilita': inoltra al percorso animato a frasi."""
+        self._aggiungi_pensiero(emozione, colore, testo, categoria,
+                                provenienza)
 
     def _su_chat(self, testo: str) -> None:
-        self._aggiungi_fumetto(testo, tu=False)
+        """Arrivo di una risposta di Isola: toglie l'indicatore e avvia
+        la scrittura progressiva del fumetto."""
+        self._togli_indicatore()
+        if not (testo or "").strip():
+            return
+        if ANIMA_RISPOSTE:
+            self._coda_chat.append(testo)
+            if not self._chat_animando:
+                self._prossima_risposta()
+        else:
+            self._aggiungi_fumetto(testo, tu=False)
 
     def _su_stato(self, testo: str) -> None:
         # SEZ-12: i messaggi di servizio vanno nella status bar
@@ -634,6 +893,43 @@ class FinestraQt(QMainWindow):
         g.addWidget(e1, 0, 0)
         g.addWidget(self.etichetta_stato, 0, 1)
         g.addWidget(e2, 1, 0)
+
+        # --- FASE assi (SEZ-01/02): TONALITA' e CATEGORIA --------------
+        # L'ultimo pensiero le porta con se': qui si mostrano. Se non
+        # c'e' record, si mostra "—" senza inventare valori.
+        self._asse = {}
+        for titolo, chiave, riga in (("Tonalità", "emozione", 2),
+                                     ("Categoria", "categoria", 4)):
+            e = QLabel(titolo)
+            e.setObjectName("etichetta")
+            g.addWidget(e, riga, 0)
+
+            sotto = QWidget()
+            s_lay = QVBoxLayout(sotto)
+            s_lay.setContentsMargins(0, 0, 0, 0)
+            s_lay.setSpacing(3)
+            testa = QHBoxLayout()
+            testa.setSpacing(6)
+            icona = QLabel("·")
+            icona.setFont(QFont("Segoe UI Emoji", 14))
+            icona.setObjectName("valore")
+            testa.addWidget(icona)
+            nome = QLabel("—")
+            nome.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
+            nome.setObjectName("valore")
+            testa.addWidget(nome)
+            testa.addStretch()
+            s_lay.addLayout(testa)
+            barra = QFrame()
+            barra.setFixedHeight(4)
+            barra.setStyleSheet(
+                f"background: {QT_BORDO}; border-radius: 2px;")
+            barra.setSizePolicy(QSizePolicy.Policy.Expanding,
+                                QSizePolicy.Policy.Fixed)
+            s_lay.addWidget(barra)
+            g.addWidget(sotto, riga, 1)
+            self._asse[chiave] = {"icona": icona, "nome": nome,
+                                  "barra": barra}
         g.addWidget(self.etichetta_modalita, 1, 1)
         g.setColumnStretch(1, 1)
         sinistra.addWidget(self._sezione("STATO", stato_w))
@@ -878,18 +1174,52 @@ class FinestraQt(QMainWindow):
             self._righe_casa.addLayout(riga)
 
     # ------------------------------------------------------------------
-    # chat a fumetti
+    # chat a fumetti + indicatore + scrittura progressiva
     # ------------------------------------------------------------------
-    def _aggiungi_fumetto(self, testo: str, tu: bool) -> None:
+    @staticmethod
+    def _aggiorna_testo_fumetto(f: QLabel) -> None:
+        """Applica il testo visibile finora al fumetto (con eventuale markup)."""
+        if getattr(f, "_usa_html", False):
+            f.setText(_html_da_segmenti(getattr(f, "_segmenti_visibili", [])))
+        else:
+            f.setText(getattr(f, "_testo_visibile", ""))
+
+    def _aggiungi_fumetto(self, testo: str, tu: bool,
+                          anima: bool = False) -> Optional[QLabel]:
         if not testo:
-            return
+            return None
         self._etichetta_vuota.hide()
-        f = QLabel(testo)
+        f = QLabel()
         f.setObjectName("fumetto_tu" if tu else "fumetto_isola")
         f.setWordWrap(True)
-        f.setTextFormat(Qt.TextFormat.PlainText)
         f.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse)
+
+        # Il markup si risolve QUI, una volta sola: da qui in poi il
+        # fumetto non contiene piu' delimitatori, nemmeno durante
+        # l'animazione (si rivelano segmenti gia' senza * e __).
+        blocchi = _blocchi_markup(testo)
+        usa_html = any(tag is not None for b in blocchi for _, tag in b)
+        testo_pieno = "\n\n".join("".join(t for t, _ in b) for b in blocchi) or testo
+        f._testo_pieno = testo_pieno
+        f._usa_html = usa_html
+        f._segmenti_visibili = []
+        f._testo_visibile = ""
+        f.setTextFormat(
+            Qt.TextFormat.RichText if usa_html else Qt.TextFormat.PlainText)
+        if not anima:
+            for idx, b in enumerate(blocchi):
+                if idx > 0:
+                    f._segmenti_visibili.append(("\n\n", None))
+                    f._testo_visibile += "\n\n"
+                for pezzo, tag in b:
+                    f._segmenti_visibili.append((pezzo, tag))
+                    f._testo_visibile += pezzo
+            if not f._segmenti_visibili:
+                f._segmenti_visibili.append((testo, None))
+                f._testo_visibile = testo
+            self._aggiorna_testo_fumetto(f)
+
         riga = QHBoxLayout()
         riga.setContentsMargins(0, 0, 0, 0)
         if tu:
@@ -898,31 +1228,41 @@ class FinestraQt(QMainWindow):
         else:
             riga.addWidget(f)
             riga.addStretch()
-        # prima dello stretch finale
-        self._lay_chat.insertLayout(self._lay_chat.count() - 1, riga)
+        # inserito prima dell'eventuale indicatore e dello stretch finale
+        coda = 2 if self._indicatore is not None else 1
+        pos_ins = max(0, self._lay_chat.count() - coda)
+        self._lay_chat.insertLayout(pos_ins, riga)
         self._fumetti.append(f)
         self._dimensiona_fumetto(f)      # ora eredita il QSS della finestra
+        self._scorri_in_fondo()
+        return f
 
     def _dimensiona_fumetto(self, f: QLabel) -> None:
-        """Larghezza = testo su una riga, al massimo il 72% della chat:
-        i fumetti corti restano corti, quelli lunghi vanno a capo."""
+        """Larghezza = testo pieno su una riga, al massimo il 72% della chat.
+        Altezza = testo visibile finora, cresce man mano che si scrive."""
         f.ensurePolished()               # metrica con il font del QSS
-        righe = f.text().split("\n")
+        testo_largo = getattr(f, "_testo_pieno", None) or f.text() or " "
+        testo_alto = getattr(f, "_testo_visibile", None)
+        if testo_alto is None:
+            testo_alto = f.text()
+        righe = (testo_largo or " ").split("\n")
         metrica = f.fontMetrics()
         ideale = max(metrica.horizontalAdvance(r) for r in righe) + 28 + 6
-        largo = min(ideale, self._larghezza_fumetto())
+        largo = max(60, min(ideale, self._larghezza_fumetto()))
         f.setFixedWidth(largo)
         testo = metrica.boundingRect(
-            QRect(0, 0, largo - 28 - 6, 100000),
-            int(Qt.TextFlag.TextWordWrap), f.text())
+            QRect(0, 0, max(20, largo - 28 - 6), 100000),
+            int(Qt.TextFlag.TextWordWrap), testo_alto or " ")
         f.setFixedHeight(testo.height() + 20 + 4)   # padding 10+10
 
     def _larghezza_fumetto(self) -> int:
         return max(120, int(self.area_chat.viewport().width()
                             * FUMETTO_LARGHEZZA))
 
-    def _scorri_in_fondo(self, _min: int = 0, massimo: int = 0) -> None:
-        self.area_chat.verticalScrollBar().setValue(massimo)
+    def _scorri_in_fondo(self, _min: int = 0,
+                         massimo: Optional[int] = None) -> None:
+        barra = self.area_chat.verticalScrollBar()
+        barra.setValue(barra.maximum() if massimo is None else massimo)
 
     def eventFilter(self, oggetto, evento) -> bool:  # noqa: N802 (Qt)
         if (oggetto is self.area_chat.viewport()
@@ -930,6 +1270,93 @@ class FinestraQt(QMainWindow):
             for f in self._fumetti:
                 self._dimensiona_fumetto(f)
         return super().eventFilter(oggetto, evento)
+
+    # ---------- indicatore "Isola sta scrivendo" ----------
+    def _mostra_indicatore(self) -> None:
+        if self._indicatore is not None:
+            return
+        self._etichetta_vuota.hide()
+        ind = QLabel("Isola sta scrivendo")
+        ind.setObjectName("nota_card")
+        ind.passo = 0
+        self._lay_chat.insertWidget(max(0, self._lay_chat.count() - 1), ind)
+        self._indicatore = ind
+        self._anima_indicatore()
+        self._scorri_in_fondo()
+
+    def _anima_indicatore(self) -> None:
+        ind = self._indicatore
+        if ind is None or self._chiuso or self.ctrl._chiuso.is_set():
+            return
+        ind.passo = (getattr(ind, "passo", 0) + 1) % 4
+        ind.setText("Isola sta scrivendo" + " ·" * ind.passo)
+        self.after(400, self._anima_indicatore)
+
+    def _togli_indicatore(self) -> None:
+        if self._indicatore is not None:
+            try:
+                self._lay_chat.removeWidget(self._indicatore)
+                self._indicatore.deleteLater()
+            except Exception:  # noqa: BLE001
+                pass
+            self._indicatore = None
+
+    # ---------- animazione delle risposte in chat ----------
+    def _prossima_risposta(self) -> None:
+        if self._chiuso or self.ctrl._chiuso.is_set():
+            self._chat_animando = False
+            return
+        if not self._coda_chat:
+            self._chat_animando = False
+            return
+        self._chat_animando = True
+        testo = self._coda_chat.pop(0)
+        # stessi blocchi segmentati del fumetto: l'animazione rivela
+        # pezzi senza delimitatori, mai la stringa grezza
+        blocchi = _blocchi_markup(testo)
+        if not blocchi:
+            self._prossima_risposta()
+            return
+        fumetto = self._aggiungi_fumetto(testo, tu=False, anima=True)
+        if fumetto is None:
+            self._chat_animando = False
+            return
+        self._scrivi_fumetto(fumetto, blocchi, 0, 0)
+
+    def _scrivi_fumetto(self, fumetto: QLabel, blocchi: list,
+                        indice: int, pos: int) -> None:
+        if self._chiuso or self.ctrl._chiuso.is_set():
+            self._chat_animando = False
+            return
+        if indice >= len(blocchi):
+            self.after(ANIM_PAUSA_MS, self._prossima_risposta)
+            return
+        segmenti = blocchi[indice]
+        totale = LUNGHEZZA(segmenti)
+        fine = min(totale, pos + ANIM_PASSO)
+        try:
+            if pos == 0 and indice > 0:
+                fumetto._segmenti_visibili.append(("\n\n", None))
+                fumetto._testo_visibile += "\n\n"
+            for pezzo, tag in _fetta_segmenti(segmenti, pos, fine):
+                fumetto._segmenti_visibili.append((pezzo, tag))
+                fumetto._testo_visibile += pezzo
+            self._aggiorna_testo_fumetto(fumetto)
+            prima = fumetto.height()
+            self._dimensiona_fumetto(fumetto)
+            if fumetto.height() != prima:
+                self._scorri_in_fondo()
+        except Exception:  # noqa: BLE001 — fumetto distrutto, finestra chiusa
+            self._chat_animando = False
+            return
+        if fine >= totale:
+            self.after(ANIM_PAUSA_MS,
+                       lambda: self._scrivi_fumetto(fumetto, blocchi,
+                                                    indice + 1, 0))
+        else:
+            self.after(ANIM_VEL_MS,
+                       lambda: self._scrivi_fumetto(fumetto, blocchi,
+                                                    indice, fine))
 
     # ------------------------------------------------------------------
     # posizione (regole identiche a isola_ui: nessun default)
@@ -958,26 +1385,153 @@ class FinestraQt(QMainWindow):
             return
         self.campo.clear()
         self._aggiungi_fumetto(testo, tu=True)
+        self._mostra_indicatore()
         self.ctrl.invia_in_thread(testo)
 
     # ------------------------------------------------------------------
-    # animazione a caratteri (stesso ritmo: ANIM_VEL_MS x ANIM_PASSO)
+    # ANIMAZIONE DEL PENSIERO (SEZ-03) — frase per frase + pausa_lettura
     # ------------------------------------------------------------------
-    def _passo_animazione(self) -> None:
-        if not self._animazione:
-            self._anim_timer.stop()
+    def _inserisci_testo_pensiero(self, pezzo: str,
+                                  tag: Optional[str] = None) -> None:
+        if not pezzo:
             return
-        fine = min(len(self._animazione), self._anim_pos + ANIM_PASSO)
-        pezzo = "".join(self._animazione[self._anim_pos:fine])
-        self._anim_pos = fine
         cur = self.area_pensieri.textCursor()
         cur.movePosition(QTextCursor.MoveOperation.End)
         fmt = QTextCharFormat()
         fmt.setForeground(QColor(self._anim_colore))
+        if tag in ("mB", "mBI"):
+            fmt.setFontWeight(QFont.Weight.Bold)
+        if tag in ("mI", "mBI"):
+            fmt.setFontItalic(True)
         cur.insertText(pezzo, fmt)
         self.area_pensieri.setTextCursor(cur)
-        if self._anim_pos >= len(self._animazione):
-            self._anim_timer.stop()
+
+    def _inserisci_intervallo_pensiero(self, segmenti: list,
+                                       pos: int, fine: int) -> None:
+        for pezzo, tag in _fetta_segmenti(segmenti, pos, fine):
+            self._inserisci_testo_pensiero(pezzo, tag)
+
+    def _aggiungi_pensiero(
+        self, emozione: str, colore: str, testo: str,
+        categoria: str = "", provenienza: Any = None,
+    ) -> None:
+        """Accoda il pensiero spezzato in frasi (come in isola_ui).
+
+        SOLO IL PENSIERO PRESENTE: eventuali pendenti vengono scartati
+        dalla finestra cosi' non si accumula una coda storica.
+        """
+        blocchi = [SEGMENTI(f) for f in SPEZZA_FRASI(testo or "")]
+        if not blocchi:
+            return
+        ora = datetime.now().strftime("%H:%M")
+        intestazione = (ora, emozione)
+        self._coda_mostra.clear()
+        self._coda_mostra.append(
+            (intestazione, blocchi, colore or QT_TESTO, provenienza))
+        self._ultima_categoria = categoria or ""
+        if not self._animando and not self._attesa_pensiero:
+            self._prossimo_pensiero()
+
+    def _prossimo_pensiero(self) -> None:
+        """Preleva il pensiero dalla coda e ne avvia la rivelazione."""
+        self._attesa_pensiero = False
+        if self._chiuso or self.ctrl._chiuso.is_set():
+            self._animando = False
+            return
+        if not self._coda_mostra:
+            self._animando = False
+            self._aggiorna_pannelli()      # assi + provenienza
+            return
+        # COORDINAMENTO: se Isola sta scrivendo in chat (thread), se la
+        # chat e' attiva o se una risposta sta ancora scorrendo nel
+        # fumetto (_chat_animando), il pensiero attende in coda senza
+        # andare perduto.
+        if (self.ctrl.sta_scrivendo
+                or self.ctrl.cognizione.chat_attiva
+                or self._chat_animando):
+            self._attesa_pensiero = True
+            self.after(ATTESA_SCRITTURA_MS, self._prossimo_pensiero)
+            return
+        self._animando = True
+        (ora, emozione), blocchi, colore, provenienza = (
+            self._coda_mostra.pop(0))
+        self._provenienza_mostrata = provenienza
+        categoria = getattr(self, "_ultima_categoria", "")
+        self._assini = {
+            "emozione": emozione or "",
+            "categoria": categoria or "",
+            "colore": colore or QT_TESTO,
+        }
+        try:
+            # SEZ-03 senza cronologia: il pensiero precedente sparisce
+            # e resta solo quello presente.
+            self.area_pensieri.clear()
+            cur = self.area_pensieri.textCursor()
+            fmt_ora = QTextCharFormat()
+            fmt_ora.setFontFamilies(FONT_MONO)
+            fmt_ora.setForeground(QColor(QT_OFF))
+            cur.insertText(f"{ora}   ", fmt_ora)
+            if MOSTRA_TONALITA_PENSIERI and emozione:
+                tono = QTextCharFormat()
+                tono.setForeground(QColor(colore or QT_MUTED))
+                tono.setFontWeight(QFont.Weight.DemiBold)
+                cur.insertText(f"{emozione} · ", tono)
+            self.area_pensieri.setTextCursor(cur)
+            self._anim_colore = QT_TESTO
+            self._aggiorna_assi(emozione, categoria, colore)
+            self._aggiorna_provenienza()
+            self._imposta_spia()
+        except Exception:  # noqa: BLE001
+            self._animando = False
+            return
+        self.after(ANIM_PAUSA_MS,
+                   lambda: self._rivela_blocco(blocchi, 0, 0))
+
+    def _rivela_blocco(self, blocchi: list, indice: int, pos: int) -> None:
+        if self._chiuso or self.ctrl._chiuso.is_set():
+            self._animando = False
+            return
+        # COORDINAMENTO: se inizia una chat durante il pensiero, ci si
+        # ferma DOVE SI E' (blocchi, indice, pos invariati) e si
+        # riprende appena la chat ha finito davvero. Nessun testo perso.
+        if (self.ctrl.sta_scrivendo
+                or self.ctrl.cognizione.chat_attiva
+                or self._chat_animando):
+            self.after(ATTESA_SCRITTURA_MS,
+                       lambda: self._rivela_blocco(blocchi, indice, pos))
+            return
+        if indice >= len(blocchi):
+            try:
+                self.area_pensieri.moveCursor(QTextCursor.MoveOperation.End)
+            except Exception:  # noqa: BLE001
+                pass
+            self.after(ANIM_PAUSA_MS, self._prossimo_pensiero)
+            return
+
+        segmenti = blocchi[indice]
+        totale = LUNGHEZZA(segmenti)
+        fine = min(totale, pos + ANIM_PASSO)
+        try:
+            self._inserisci_intervallo_pensiero(segmenti, pos, fine)
+        except Exception:  # noqa: BLE001
+            self._animando = False
+            return
+
+        if fine >= totale:
+            try:
+                self._inserisci_testo_pensiero("\n", None)
+            except Exception:  # noqa: BLE001
+                self._animando = False
+                return
+            # Frase completata: resta visibile e leggibile a colore
+            # pieno per pausa_lettura(totale), poi la frase successiva
+            # viene aggiunta sotto con lo stesso effetto macchina da scrivere.
+            self.after(
+                PAUSA_LETTURA(totale),
+                lambda: self._rivela_blocco(blocchi, indice + 1, 0))
+        else:
+            self.after(ANIM_VEL_MS,
+                       lambda: self._rivela_blocco(blocchi, indice, fine))
 
     def _tick(self) -> None:
         try:
@@ -989,6 +1543,13 @@ class FinestraQt(QMainWindow):
                     continue
                 self._cb_pensiero(emozione, colore, testo, categoria,
                                   provenienza)
+            # se il thread di invio e' terminato senza risposta, toglie
+            # l'indicatore "Isola sta scrivendo"
+            invio = getattr(self.ctrl, "_thread_invio", None)
+            if (self._indicatore is not None
+                    and not (invio and invio.is_alive())
+                    and not self._chat_animando):
+                self._togli_indicatore()
         except Exception:  # noqa: BLE001 — il ciclo della finestra vive
             pass
         self._tick_n += 1
@@ -999,7 +1560,8 @@ class FinestraQt(QMainWindow):
     # pannelli: stessi dati e stesse regole della versione CTk
     # ------------------------------------------------------------------
     def _aggiorna_pannelli(self, forza: bool = False) -> None:
-        for passo in (self._aggiorna_stato, self._aggiorna_provenienza,
+        for passo in (self._aggiorna_stato, self._aggiorna_assi,
+                      self._aggiorna_provenienza,
                       self._aggiorna_azione, self._aggiorna_casa,
                       self._aggiorna_intuizioni, self._aggiorna_desideri,
                       self._aggiorna_memoria):
