@@ -37,14 +37,19 @@ THREAD E CALLBACK
   (connessione automatica cross-thread) e lo slot tocca il widget SOLO
   dal thread GUI.
 
-AVVIO (la versione CustomTkinter resta disponibile e invariata)
-    python isola_finestra_qt.py [base_dir]
+AVVIO
+    Questo modulo NON ha una entrada propria: isola_customtkinter.pyw
+    costruisce i servizi (costruisci()) e chiama avvia_applicazione().
+    Cosi' di Controllore, memoria, conversazione, LLM e ponte esiste
+    UNA sola istanza.
+
+    0.4.0 — UI definitiva: la finestra CustomTkinter non viene piu'
+    creata ne' importata; isola_finestra_qt.py (la prima versione Qt)
+    e' stato rimosso perche' sostituito da questo file.
 """
 
 from __future__ import annotations
 
-import importlib.machinery
-import importlib.util
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -1235,18 +1240,6 @@ class FinestraQt(QMainWindow):
 # =====================================================================
 # AVVIO — stessa chiusura della shell CustomTkinter
 # =====================================================================
-def carica_shell(base_dir: Optional[str] = None):
-    """Costruisce i pezzi con la STESSA shell di CustomTkinter."""
-    percorso = Path(__file__).resolve().parent / "isola_customtkinter.pyw"
-    loader = importlib.machinery.SourceFileLoader("isola_customtkinter",
-                                                  str(percorso))
-    spec = importlib.util.spec_from_loader("isola_customtkinter", loader)
-    modulo = importlib.util.module_from_spec(spec)
-    sys.modules["isola_customtkinter"] = modulo
-    loader.exec_module(modulo)
-    return modulo.costruisci(base_dir=base_dir)
-
-
 def spegni_rieppilogo(pezzi: dict, controllore: Any) -> None:
     """Chiusura delle risorse, nella STESSA ordine della shell.
 
@@ -1267,13 +1260,19 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> None:
             pass
 
 
-def main(argv: Optional[list] = None) -> int:
-    argv = list(argv if argv is not None else sys.argv)
-    app = QApplication(argv)
+def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
+    """Apre la finestra Qt SUI PEZZI GIA' COSTRUITI dalla shell.
+
+    Non costruisce nessun servizio: `costruisci()` di
+    isola_customtkinter.pyw resta l'UNICO punto di creazione, quindi di
+    Controllore, memoria, conversazione, LLM e ponte esiste UNA sola
+    istanza. L'entry point di Isola e' isola_customtkinter.pyw.
+    """
+    argv = list(argv if argv is not None else [sys.argv[0]])
+    app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("Isola")
-    pezzi = carica_shell(argv[1] if len(argv) > 1 else None)
     controllore = pezzi["controllore"]
-    finestra = FinestraQt(controllore)
+    finestra = FinestraQt(controllore)      # installa i callback _mostra_*
     finestra.show()
 
     try:
@@ -1301,5 +1300,6 @@ def main(argv: Optional[list] = None) -> int:
     return int(codice or 0)
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+# Nessuna entrada propria: Isola si avvia con
+#     python isola_customtkinter.pyw
+# che costruisce i servizi e chiama avvia_applicazione(pezzi).

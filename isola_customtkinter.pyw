@@ -1,17 +1,23 @@
 """
-isola_customtkinter.pyw — Shell di avvio di Isola CustomTkinter
-version: 0.13.9
+isola_customtkinter.pyw — Shell di avvio di Isola (UI PySide6)
+version: 1.0.0
 
-Crea i quattro oggetti, li collega e avvia la finestra. Non contiene
-logica: tutta la coordinazione vive in isola_ui.Controllore.
+Crea i servizi, li collega e avvia la finestra. Non contiene logica:
+tutta la coordinazione vive in isola_controllore.Controllore.
+
+UI DEFINITIVA — 1.0.0
+    La finestra CustomTkinter NON viene piu' creata ne' importata:
+    l'entry point lancia isola_finestra_qt_modificato.FinestraQt.
+    isola_ui.py resta solo come insieme di costanti/regole condivise
+    (le legge la finestra Qt) e come istruttoria dei test.
 
 WIREFRAME
     IsolaLLM           -> isola_llm         (gestore unico Gemma)
     Memoria            -> isola_memoria     (SQLite, archivio)
     Conversazione      -> isola_conversazione (prompt + turni)
     Cognizione         -> isola_cognizione  (sottoclasse del motore)
-    Controllore        -> isola_ui          (gate, coda, chat)
-    Finestra           -> isola_ui          (due aree)
+    Controllore        -> isola_controllore  (gate, coda, chat)
+    Finestra           -> isola_finestra_qt_modificato  (PySide6)
 
     Memoria e' UNA SOLA istanza condivisa da Conversazione e
     Cognizione: una sola connessione SQLite, nessun doppio accesso.
@@ -57,7 +63,8 @@ from isola_cognitive_engine import (
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
 from isola_memoria import DEFAULT_UPLOADS, Memoria
-from isola_ui import Controllore, TICK_MS
+from isola_controllore import Controllore
+from isola_ui import TICK_MS
 
 # --- PROIEZIONE: il nostro file, separato da quello di OWUI ---
 # Una sola costante, usata da Memoria e dal ponte: se cambia il nome,
@@ -1286,45 +1293,23 @@ def main(argv: list[str]) -> int:
     print("    -> isola_conversazione.txt resta di OWUI (non toccato)")
     print()
 
-    # --- finestra ---
-    from isola_ui import _costruisci_finestra
+    # --- finestra QT (UI definitiva di Isola) ---
+    # PySide6 e la finestra si importano QUI, dentro main(): costruisci()
+    # resta senza toolkit, quindi i test e ogni uso da script girano
+    # anche senza Qt installato.
+    from isola_finestra_qt_modificato import avvia_applicazione
 
-    controllore: Controllore = pezzi["controllore"]
-    controllore.avvia()
-
-    # FASE 6: il ponte gira in un thread suo, con la cadenza della
-    # finestra originale (2500 ms). Non tocca i widget.
-    pezzi["ciclo_ponte"].avvia()
+    # I pezzi sono GIA' costruiti da costruisci(): qui non si crea
+    # nessun servizio, quindi Controllore, memoria, LLM e ponte restano
+    # UNA SOLA istanza. avvia_applicazione() apre la finestra, avvia
+    # Controllore e ponte e, alla chiusura, spegne tutto nell'ordine.
     print(f"  ponte    : {'attivo' if pezzi['ponte'] else 'assente'}"
           f"  (ogni {INTERVALLO_PONTE_S} s)")
-
-    finestra = _costruisci_finestra(controllore)
-    print(f"  finestra : {finestra.title()}  (tick ogni {TICK_MS} ms)")
-    # Diagnosi markup: se grassetto/italico non si vedono in chat, la
-    # riga qui sotto dice perche' (famiglia senza varianti -> fallback).
-    _mk = getattr(finestra, "markup", None)
-    if isinstance(_mk, dict):
-        print(f"  markup    : famiglia={_mk.get('base')} "
-              f"dim={_mk.get('size')} "
-              f"grassetto={'SI' if _mk.get('bold') else 'NO'}"
-              f"(risolto={_mk.get('peso')}) "
-              f"italic={'SI' if _mk.get('italic') else 'NO'}"
-              f"(risolto={_mk.get('slant')})"
-              + ("  [famiglia senza varianti: usato il font di sistema]"
-                 if _mk.get("fallback") else ""))
+    print(f"  finestra : PySide6 (tick ogni {TICK_MS} ms)")
     print("=" * 62)
     print()
 
-    try:
-        finestra.mainloop()
-    finally:
-        pezzi["ciclo_ponte"].chiudi()
-        controllore.chiudi()
-        pezzi["conversazione"].chiudi()
-        pezzi["memoria"].chiudi()
-        pezzi["llm"].stop()
-        print("Isola arrestata.")
-    return 0
+    return avvia_applicazione(pezzi)
 
 
 if __name__ == "__main__":
