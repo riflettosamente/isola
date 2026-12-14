@@ -1,6 +1,6 @@
-version: 2.17.0
+version: 2.19.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.17.0 — 14-12-2026
+Versione: 2.19.0 — 14-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -16,7 +16,7 @@ Applicazione Python + CustomTkinter. Il motore cognitivo e' estratto
 da isola_pensiero.pyw (archetipo, NON caricato).
 
 MODULO                          VERSIONE   RUOLO / STATO
-isola_customtkinter.pyw         1.1.0      ENTRY POINT: costruisci() + avvia
+isola_customtkinter.pyw         1.1.2      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.2.0      Controllore: pensieri, gate, azioni
 isola_finestra_qt_modificato.py 0.6.1     Finestra Qt (percorso principale, PySide6)
@@ -28,11 +28,13 @@ isola_conversazione.py          0.4.5      turno di chat + prompt + strumenti
 isola_llm.py                    0.1.2      UNICO worker verso LM Studio (code a priorita')
 isola_memoria.py                0.2.1      SQLite = fonte + proiezione _ctk
 isola_pianificatore.py          0.9.8-casa piano/azione/rifiuto (una chiamata)
-isola_azioni.py                 0.8.1      episodi, passi, posizione di Isola
+isola_azioni.py                 0.8.2      episodi, passi, posizione di Isola
+                                             + telemetria MUOVI (sola diagnosi)
 isola_chat_ponte.py             —          marcatore + annullamento + audit
 isola_posizioni.py              0.4.0      presenza, percezioni, eventi reali
 isola_webui.py                  0.1.0      lettura webui.db (storico OWUI)
-isola_strumento_memoria_cognitiva 0.1.0 11 strumenti
+isola_strumento_memoria_cognitiva 0.2.0 11 strumenti (diario con
+                                             identita' di conversazione)
 isola_strumento_memoria_visiva  0.1.0 3 strumenti
 isola_strumento_visione_web     0.1.0 7 strumenti
 impulsi_isola.py                0.3.0      riconoscimento desideri (NON collegato)
@@ -41,7 +43,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.17.0    questo documento
+ANALISI_riutilizzo_cervello.txt 2.19.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -105,7 +107,7 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-Verifiche automatiche in fase di sviluppo: 536 controlli, eseguiti a
+Verifiche automatiche in fase di sviluppo: 843 controlli, eseguiti a
 ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
 coprono la logica, NON costituiscono una prova dell'applicazione in
 esecuzione (vedi sez.4). La storia di come sono arrivate qui e'
@@ -182,6 +184,36 @@ nell'archivio.
       event.display, MAI event.reason (active_episode, empty_plan), che
       finisce nel log. Se un RUMORE genera active_episode il messaggio non
       viene mostrato affatto: era gia' in corso un'azione.
+  [x] Pulizia dello shell (1.1.1, nessun cambio di comportamento):
+      rimossa la firma legacy di Controllore (ora `azioni` e' sempre
+      supportato), rimosso il caricamento dello statuto dall'archivio
+      storico (resta SOLO il prompt attivo in uploads/prompts/), tolto
+      l'import inutilizzato di DEFAULT_UPLOADS, docstring e commenti
+      ripuliti dai riferimenti superati. TICK_MS, NOME_PROIEZIONE_CTK,
+      CicloPonte e gli import opzionali: intatti.
+  [x] Diario delle discussioni: il numero progressivo e' della
+      CONVERSAZIONE, non del singolo richiamo (tool 0.2.0). Prima il
+      modello passava `numero` e ogni salvataggio poteva finire in un file
+      diverso. Ora il tool sceglie il file una volta (max del giorno + 1,
+      calcolato dai file esistenti) e lo riusa: due conversazioni lo stesso
+      giorno danno _1.md e _2.md, e tutti gli aggiornamenti della prima
+      restano in _1.md. Una conversazione e' nuova quando (a) l'app riparte
+      dopo una pausa > 3 ore — la stessa soglia che check_awakening gia'
+      usa per "mi sono svegliata" — o (b) qualcuno chiama
+      nuova_conversazione(). `numero` resta accettato ma ignorato; rimosso
+      dallo schema, quindi Gemma non lo inventa piu'. Formato dei file,
+      append, lettura e list_memories: INVARIATI. Nessuna migrazione.
+  [x] Telemetria MUOVI (isola_azioni 0.8.2, strumento di diagnosi, NON
+      una funzionalita' di Isola): per ogni passo intent="muovi" il log
+      registra il TESTO COMPLETO del passo e il valore GREZZO di
+      meta["luogo"] fra apici, con la stanza che la regola ne ricava.
+      Due fonti per lo stesso passo — "piano" (cosa intendeva fare, alla
+      creazione dell'episodio) e "esecuzione" (cosa e' stato applicato).
+      Scopo: capire perche' Isola cambia stanza quando non dovrebbe
+      (es. asciugarsi i capelli in bagno e finire in soggiorno).
+      Log puro: non legge ne' scrive stato, non cambia decisioni, e un
+      errore nel log non puo' fermare un'azione. Pianificatore, prompt e
+      regole delle azioni: INVARIATI.
   [x] Assi TONALITA' e CATEGORIA ripristinati in Qt (0.6.0): icona,
       nome, colore e barra proporzionale su EMOTION_WEIGHT (tonalita') e
       get_category_stream_stats() (categoria con % e tendenza), nella
@@ -287,6 +319,16 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       CustomTkInter ne' font emoji: il giudizio su cosa rende in
       colori, cosa in bianco e nero e cosa non e' supportato si puo'
       dare solo su Windows in esecuzione.
+  [ ] Diario in esecuzione reale: osservare che la prima conversazione
+      della giornata scriva in _1.md e che, dopo una pausa lunga o un
+      riavvio, ne apra uno nuovo. MOTIVO: la pausa di 3 ore e' un'euristica
+      (non esiste un id di conversazione in isola.db) e va confermata
+      nell'uso. Se servira' un confine netto, si chiamera'
+      nuova_conversazione() dal punto in cui l'app dara' una chat nuova.
+  [ ] Leggere nel log reale le righe "piano MUOVI" / "esecuzione MUOVI"
+      della prossima azione di Emi: mostrano il luogo grezzo scritto dal
+      modello. MOTIVO: la causa degli spostamenti inspiegati e' nel
+      piano, e finora non veniva registrata.
   [ ] Ritorno reale in app: Emi chiede un'attivita' in un'altra stanza e
       Isola, finito il compito, rientra (pannello POSIZIONE + file).
       MOTIVO: verificato con il motore azioni REALE ma senza finestra.

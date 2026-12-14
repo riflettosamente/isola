@@ -1,6 +1,13 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.1.0
+version: 0.2.0
+
+0.2.0 — IDENTITA' DELLA CONVERSAZIONE: il file del diario (numero
+progressivo del giorno) e' scelto dal tool una volta sola e riusato da
+tutti i salvataggi della conversazione; il numero non lo decide piu' il
+modello. Due conversazioni lo stesso giorno danno _1.md e _2.md, e i
+molti aggiornamenti della prima restano in _1.md. Formato dei file,
+scrittura in append e lettura: INVARIATI. Nessuna migrazione.
 
 FASE 4-C: migrato da owui_tool_memoria_cognitiva.py (v3.2.0).
 Funzioni, schemi e firme INVARIATI (11 strumenti); cambiano solo i percorsi:
@@ -22,22 +29,118 @@ from datetime import datetime
 import json
 import random
 import re
-from pydantic import BaseModel, Field
+# OWUI non e' piu' nel mezzo: niente pydantic, solo attributi di classe.
 
 
 class Tools:
-    class Valves(BaseModel):
-        ISOLA_DIR: str = Field(
-            default=r"F:\OPEN WebUI\data\uploads",
-            description="Cartella condivisa di memoria, pensieri, intuizioni e inbox.",
-        )
-        STALE_THOUGHT_MINUTES: int = Field(
-            default=5,
-            description="Minuti di inattività oltre i quali la finestra viene considerata spenta.",
-        )
+    class Valves:
+        # Cartella condivisa di memoria, pensieri, intuizioni e inbox.
+        ISOLA_DIR: str = r"F:\OPEN WebUI\data\uploads"
+        # Minuti di inattività oltre i quali la finestra si considera spenta.
+        STALE_THOUGHT_MINUTES: int = 5
 
     def __init__(self):
         self.valves = self.Valves()
+        # Identita' della conversazione in corso: il file del diario
+        # viene scelto UNA volta e riusato. Vedi identita_discussione().
+        self._disc_file: str = ""
+        # True dopo una chiamata esplicita a nuova_conversazione(): il
+        # riaggancio per pausa breve NON vale, si apre un file nuovo.
+        self._forza_nuovo: bool = False
+
+    # ==================================================
+    # IDENTITA' DELLA CONVERSAZIONE -> file del diario
+    # ==================================================
+    # Perche' esiste: prima il numero lo sceglieva il modello, quindi ogni
+    # salvataggio poteva finire in un file diverso e due conversazioni
+    # dello stesso giorno non erano distinguibili. Il numero ora e' una
+    # proprieta' della CONVERSAZIONE, non del singolo richiamo.
+    #
+    # Come si riconosce una conversazione nuova, in modo affidabile, in
+    # quest'app: non esiste un id di conversazione (isola.db tiene una
+    # cronologia unica e la finestra non ha un comando "nuova chat"), per
+    # cui gli indicatori reali sono due:
+    #   1) una nuova istanza del tool = nuovo avvio dell'app;
+    #   2) la pausa dall'ultimo scritto, con la STESSA soglia (3 ore) che
+    #      check_awakening gia' usa per dire "era veglia immediata" oppure
+    #      "ho dormito": sotto la soglia la conversazione e' la stessa,
+    #      sopra e' una conversazione nuova.
+    # L'istanza viva resta agganciata al suo file per tutta la durata:
+    # nessun incremento a ogni salvataggio.
+    NUOVA_CONVERSAZIONE_DOPO_S = 3 * 3600
+
+    @staticmethod
+    def _nome_discussione(data: str, numero: int) -> str:
+        """Stesso nome di sempre: discussione_GG-MM-AAAA_N.md."""
+        return f"discussione_{data}_{numero}.md"
+
+    def _progressivo_del_giorno(self, data: str) -> int:
+        """Numero per una conversazione NUOVA: il piu' alto del giorno + 1."""
+        massimo = 0
+        try:
+            if self.discussions_dir.exists():
+                for f in self.discussions_dir.glob(f"discussione_{data}_*.md"):
+                    m = re.search(r"_(\d+)\.md$", f.name)
+                    if m:
+                        try:
+                            massimo = max(massimo, int(m.group(1)))
+                        except ValueError:
+                            continue
+        except OSError:
+            return 1
+        return massimo + 1
+
+    def _riprendi_discussione(self) -> str:
+        """File del diario se la conversazione e' la stessa, altrimenti ''.
+
+        Guarda il file piu' recente per data di scrittura: se la pausa e'
+        breve Isola sta continuando a parlare (anche dopo un riavvio o
+        dopo mezzanotte), quindi si riattacca a QUEL file. Con una pausa
+        lunga, o con il diario vuoto, si riparte puliti.
+        """
+        try:
+            if not self.discussions_dir.exists():
+                return ""
+            file = [f for f in self.discussions_dir.iterdir()
+                    if f.is_file()
+                    and f.name.startswith("discussione_")
+                    and f.name.endswith(".md")]
+            if not file:
+                return ""
+            recente = max(file, key=lambda f: f.stat().st_mtime)
+            pausa = (datetime.now()
+                     - datetime.fromtimestamp(recente.stat().st_mtime))
+            if pausa.total_seconds() <= self.NUOVA_CONVERSAZIONE_DOPO_S:
+                return recente.name
+        except (OSError, ValueError):
+            return ""
+        return ""
+
+    def identita_discussione(self, data: str) -> str:
+        """Nome del file di QUESTA conversazione: assegnato una volta sola."""
+        if self._disc_file:
+            return self._disc_file
+        if not self._forza_nuovo:
+            # ripartenza a breve distanza = stessa conversazione
+            ripreso = self._riprendi_discussione()
+            if ripreso:
+                self._disc_file = ripreso
+                return self._disc_file
+        self._forza_nuovo = False
+        self._disc_file = self._nome_discussione(
+            data, self._progressivo_del_giorno(data))
+        return self._disc_file
+
+    def nuova_conversazione(self) -> None:
+        """Hook esplicito: chiama quando una conversazione finisce davvero.
+
+        Dopo questa chiamata il prossimo salvataggio apre un nuovo file
+        progressivo della giornata, anche se la pausa e' brevissima: la
+        richiesta esplicita vale piu' dell'euristica. Non e' obbligatorio:
+        senza di essa conta la pausa di 3 ore.
+        """
+        self._disc_file = ""
+        self._forza_nuovo = True
 
     # ==================================================
     # PROPRIETA' CONDIVISE
@@ -183,20 +286,32 @@ class Tools:
     # 1. MEMORIA DELLE DISCUSSIONI
     # ==================================================
     def save_or_update_log(
-        self, content: str, numero: int, emotion: str = "", data: str = ""
+        self, content: str, numero=None, emotion: str = "", data: str = ""
     ) -> str:
         """
         Salva un nuovo aggiornamento nel file della discussione.
         Utilizzare per resoconti, decisioni e punti chiave.
+
+        Il file NON viene piu' scelto dal modello: `numero` e' accettato
+        per compatibilita' ma ignorato. La conversazione in corso ha un
+        solo file (identita_discussione), quindi tutti i salvataggi e gli
+        aggiornamenti della stessa conversazione finiscono li', e una
+        conversazione nuova apre un nuovo progressivo del giorno.
+        Formato dei file e scrittura in append: invariati.
         """
         try:
+            if not str(content or "").strip():
+                return "Niente da salvare: il testo e' vuoto."
             self.discussions_dir.mkdir(parents=True, exist_ok=True)
             current_date = datetime.now().strftime("%d-%m-%Y")
             try:
                 data_to_use = datetime.strptime(data, "%d-%m-%Y").strftime("%d-%m-%Y")
             except (ValueError, TypeError):
                 data_to_use = current_date
-            filename = f"discussione_{data_to_use}_{numero}.md"
+            filename = self.identita_discussione(data_to_use)
+            # il numero shown e' quello del file, non quello chiesto
+            m_num = re.search(r"_(\d+)\.md$", filename)
+            numero_effettivo = m_num.group(1) if m_num else "?"
             file_path = self.discussions_dir / filename
             timestamp = self._format_timestamp()
             emotion_line = f"**Emozione:** *{emotion}*" if emotion else ""
@@ -208,21 +323,23 @@ class Tools:
             with open(file_path, "a", encoding="utf-8") as f:
                 f.write(log_block)
             return (
-                f"Memoria salvata correttamente nel file "
-                f"{filename} con emozione '{emotion}'."
+                f"Memoria salvata nel file {filename} "
+                f"(conversazione {numero_effettivo} del {data_to_use}) "
+                f"con emozione '{emotion}'."
             )
         except Exception as e:
             return f"Errore durante il salvataggio della memoria: {str(e)}"
 
-    def read_log_file(self, data: str, numero: int) -> str:
+    def read_log_file(self, data: str, numero=None) -> str:
         """
         Legge integralmente un file di discussione specifico.
         :param data: data in formato GG-MM-AAAA (es. "28-11-2026") OPPURE
                      il nome completo restituito da list_memories
                      (es. "discussione_28-11-2026_1.md"): il nome viene
                      scomposto da solo, non serve formattarlo a mano.
-        :param numero: numero del file (1, 2, ...). Se arriva il nome
-                       completo, il numero viene ricavato da lì.
+        :param numero: numero del file (1, 2, ...). Opzionale: se arriva il
+                       nome completo, o la data senza numero, il valore viene
+                       ricavato da li' o si assume 1.
         """
         raw = str(data or "").strip().lstrip("-").strip()
         if not raw:
