@@ -1,12 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.3.0
+version: 0.4.0
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
 si leggono gli stessi metodi del Controllore e gli stessi archivi.
 
-0.3.0 — SOLO LAYOUT GRAFICO, allineato al mockup "Ardesia e ambra"
+0.3.0 — SOLO LAYOUT GRAFICO (portato in 0.4.0), allineato al mockup "Ardesia e ambra"
 (lo stesso di isola_ui v0.8.0):
   - palette PROPRIA della finestra Qt (costanti QT_*): non legge piu' i
     colori da isola_ui, dove TESTO e' il fondo delle aree di testo e non

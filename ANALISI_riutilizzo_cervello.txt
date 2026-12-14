@@ -1,6 +1,6 @@
-version: 2.11.0
+version: 2.12.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.11.0 — 11-12-2026
+Versione: 2.12.0 — 14-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,7 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         0.13.9     shell: crea, collega, avvia. Cablaggio
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt.py            0.4.0      FINESTRA PySide6 (stessi pannelli)
+isola_finestra_qt_modificato.py 0.4.0     Finestra Qt (percorso principale)      FINESTRA PySide6 (stessi pannelli)
 isola_ui.py                     0.26.0     Finestra (SEZ-01..11) + re-export
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
@@ -150,6 +150,9 @@ nell'archivio.
   [x] Messaggi di servizio (_mostra_stato) nella STATUS BAR: prima
       finivano in SEZ-01 e venivano sovrascritti dal tick ogni3 s.
   [x] GEOMETRIA allineata al mockup (1480x940).
+  [x] Palette completa portata (QT_ON_BG, QT_WARN_BG, QT_ACCENTO_HOVER,
+      QT_VERDE, QT_TAB_SEL) + STILE_STATO_QT con DISPONIBILI in verde,
+      come nel mockup; rimosso STILE_STATO_INTUIZIONE (diventato morto).
   [x] Foglio di stile delle pillole: chiusura corretta nel ramo
       ATTIVO (l'ultima parte della stringa non e' un f-string, quindi
       "}}" restava letterale e la parentesi diventava doppia). I due
@@ -158,6 +161,15 @@ nell'archivio.
       nell'ETICHETTA CANONICA (HOUSE_ROOM_NAMES) prima di scriverlo.
       Senza la conversione "camera" e "giardino" finivano nel file come
       id: la validazione li rifiutava e la matrice cancellava emi_room.
+  [x] Finestra Qt portata da isola_finestra_qt_modificato.py
+      (v0.3.0 di Emi, 1305 righe) e promossa a percorso principale:
+      card + UN QSS per oggetto, FlowLayout delle pillole, Pillola
+      con clic e spia, fumetti QLabel con larghezza calcolata, tab
+      segmentate, barra di scorrimento sottile, orario del pensiero in
+      font mono. isola_finestra_qt.py resta come RIFERIMENTO (v0.4.0).
+      Verificato: sintassi OK, 658/658 test, le regole FASE 2/3
+      (componi_stato, scrivi_posizione) sono IDENTICHE carattere per
+      carattere.
   [x] Parita' pannelli: INTUIZIONI con sintesi in cache, gruppi, limite
       schede e archiviate apribili; DESIDERI con sintesi, esclusioni,
       coda, dedup, date e contatori; SEZ-02 modalita', SEZ-04 i9 dot,
