@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.1.0
+version: 0.2.0
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -22,11 +22,17 @@ import json
 import logging
 import queue
 import random
+import re
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from isola_cognitive_engine import (
+    HOUSE_ROOM_NAMES,
+    resolve_house_room,
+    room_chat_label,
+)
 from isola_cognizione import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
@@ -34,6 +40,91 @@ from isola_memoria import Memoria
 from isola_posizioni import avviso_blocco, leggi_presenza
 
 LOGGER = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------
+# RITORNO AL PUNTO DI PARTENZA (solo azioni chieste da Emi)
+# ---------------------------------------------------------------------
+# Se Emi le chiede di restare dove arriva, o se lo scopo stesso E'
+# raggiungerlo, il ritorno non va aggiunto.
+_RESTARE = re.compile(
+    r"(?:resta|rimani|fermati|lascia)\s+(?:l[eì]|l[i']|dove\s+sei|in\s+quella\s+stanza|li\b)"
+    r"|non\s+(?:tornare|torni|riporta)", re.IGNORECASE)
+_RAGGIUNGERE = re.compile(
+    r"raggiungimi|raggiungermi|mi\s+raggiungi|raggiungerla|vieni\s+(?:qui|da\s+me)"
+    r"|unisciti|raggiungi\s+(?:emi|me)", re.IGNORECASE)
+_RAGGIUNGERE_OBIETTIVO = re.compile(r"raggiunger\w*\s+(?:emi\b|me\b)|raggiungerla",
+                                    re.IGNORECASE)
+
+
+def _id_da_etichetta(etichetta: str) -> str:
+    """Etichetta canonica ('camera da letto') -> id ('camera')."""
+    cerca = str(etichetta or "").strip().lower()
+    if not cerca:
+        return ""
+    return {str(v).lower(): k for k, v in HOUSE_ROOM_NAMES.items()}.get(cerca, "")
+
+
+def _destinazione_piano(passi: list) -> str:
+    """ID della stanza in cui il piano lascia Isola.
+
+    Guarda SOLO i passi intent="muovi" con meta["luogo"]: sono gli unici
+    che muovono Isola (regola FASE 5). Nessuna deduzione dal testo.
+    """
+    ultima = ""
+    for passo in passi or []:
+        if not isinstance(passo, dict):
+            continue
+        if str(passo.get("intent") or "").strip().lower() != "muovi":
+            continue
+        stanza = resolve_house_room(str(passo.get("luogo") or ""), "")
+        if stanza:
+            ultima = stanza
+    return ultima
+
+
+def prepara_ritorno(testo: str, outcome: dict, partenza: str) -> str:
+    """Aggiunge all'episodio il passo di ritorno al punto di partenza.
+
+    Vale SOLO per le azioni nate da una richiesta di Emi: le iniziative
+    autonome (rumori) non passano di qui. Il ritorno e' un vero passo
+    intent="muovi" nello STESSO episodio, quindi la posizione si
+    aggiorna con le regole normali del motore azioni.
+
+    Non si aggiunge quando:
+      - Emi chiede esplicitamente di restare dove arriva;
+      - lo scopo dell'azione E' raggiungere (Emi o la destinazione);
+      - il piano non lascia la stanza di partenza (o ci torna gia' da se').
+    Restituisce l'etichetta della stanza di ritorno, o "" se niente.
+    """
+    if not isinstance(outcome, dict) or not outcome.get("azione"):
+        return ""
+    id_partenza = _id_da_etichetta(partenza)
+    if not id_partenza:
+        return ""                       # posizione di partenza ignota
+    richiesta = str(testo or "")
+    if _RESTARE.search(richiesta):
+        return ""
+    if _RAGGIUNGERE.search(richiesta) or _RAGGIUNGERE_OBIETTIVO.search(
+            str(outcome.get("obiettivo") or "")):
+        return ""
+    passi = outcome.get("passi")
+    if not isinstance(passi, list) or not passi:
+        return ""
+    if _destinazione_piano(passi) == id_partenza:
+        return ""                       # non si allontana, o gia' torna
+    etichetta = room_chat_label(id_partenza)
+    passo = {"testo": f"Torno in {etichetta}.", "durata": 3.0,
+             "intent": "muovi", "oggetto": "", "luogo": etichetta}
+    passi.append(dict(passo))
+    # se c'e' un imprevisto, i suoi passi sostituiscono la coda del
+    # piano: il ritorno va aggiunto anche li', altrimenti si perde
+    imprevisto = outcome.get("imprevisto")
+    if isinstance(imprevisto, dict) and isinstance(
+            imprevisto.get("passi_dopo"), list) and imprevisto["passi_dopo"]:
+        imprevisto["passi_dopo"].append(dict(passo))
+    LOGGER.info("ritorno pianificato: %s", etichetta)
+    return etichetta
+
 
 def json_loads(testo: str) -> dict:
     import json
@@ -790,6 +881,9 @@ class Controllore:
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
+            # FASE ritorno: se l'azione allontana Isola dalla sua stanza,
+            # il rientro diventa un passo muovi dello STESSO episodio.
+            ritorno = prepara_ritorno(testo, outcome, pos)
             battuta = str(outcome.get("risposta") or "").strip()
             if not battuta:
                 battuta = "Vado a vedere."
@@ -804,11 +898,15 @@ class Controllore:
                 event = self.azioni.start_generated(
                     outcome, requester="emi", richiesta=testo)
                 if not event.ok:
-                    # l'avvio non e' riuscito: lo dice la barra di stato,
-                    # non un secondo messaggio in chat
-                    self._mostra_stato(
-                        f"Azione non avviata: {event.reason}")
-            return {"eseguito": True, "risposta": battuta, "tipo": "azione"}
+                    # In chat va event.display, MAI event.reason: la
+                    # causa tecnica (active_episode, empty_plan) resta
+                    # nel log.
+                    LOGGER.info("azione non avviata (%s): %s",
+                                event.reason, event.display)
+                    if str(event.display or "").strip():
+                        self._mostra_risposta(str(event.display))
+            return {"eseguito": True, "risposta": battuta, "tipo": "azione",
+                    "ritorno": ritorno}
 
         rifiuto = str(outcome.get("rifiuto") or "").strip()
         if rifiuto:

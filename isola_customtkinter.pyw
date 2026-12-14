@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola (UI PySide6)
-version: 1.0.0
+version: 1.1.0
 
 Crea i servizi, li collega e avvia la finestra. Non contiene logica:
 tutta la coordinazione vive in isola_controllore.Controllore.
@@ -508,10 +508,13 @@ class CicloPonte:
                 outcome,
                 requester=origine,
                 richiesta=str(getattr(risultato, "source_text", "") or ""))
-            self._mostra(
-                event.display if event.ok else event.reason,
-                "azione" if event.ok else "azione_rifiutata",
-            )
+            # In chat SOLO event.display: event.reason e' un codice
+            # tecnico (active_episode, empty_plan) e va nel log.
+            if not event.ok:
+                LOGGER.info("azione non avviata (%s): %s",
+                            event.reason, event.display)
+            self._mostra(str(event.display or ""),
+                         "azione" if event.ok else "azione_rifiutata")
             return
 
         rifiuto = outcome.get("rifiuto")
@@ -599,12 +602,20 @@ class CicloPonte:
             if not outcome or not outcome.get("azione"):
                 return     # Isola ha sentito e non e' andata: nessun moto
             # il motore azioni ESISTENTE (episodio attivo -> rifiuto) e'
-            # lui a scrivere la posizione passo per passo
+            # lui a scrivere la posizione passo per passo.
+            # NESSUN ritorno: un'iniziativa autonoma nata da un rumore non
+            # deve far tornare Isola da qualche parte (prepara_ritorno e'
+            # solo nel percorso di chat di Emi).
             event = self.azioni.start_generated(outcome, requester="isola")
-            self._mostra(
-                event.display if event.ok else event.reason,
-                "azione" if event.ok else "azione_rifiutata",
-            )
+            if not event.ok:
+                LOGGER.info("rumore: azione non avviata (%s): %s",
+                            event.reason, event.display)
+                if event.reason == "active_episode":
+                    # stava gia' facendo qualcosa: nessun messaggio in
+                    # chat, il rumore si ripresenta al prossimo tick
+                    return
+            self._mostra(str(event.display or ""),
+                         "azione" if event.ok else "azione_rifiutata")
         except Exception:  # noqa: BLE001
             LOGGER.exception("Movimento verso il rumore fallito")
 

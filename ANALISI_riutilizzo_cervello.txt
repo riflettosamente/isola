@@ -1,6 +1,6 @@
-version: 2.16.0
+version: 2.17.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.16.0 — 14-12-2026
+Versione: 2.17.0 — 14-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -16,9 +16,9 @@ Applicazione Python + CustomTkinter. Il motore cognitivo e' estratto
 da isola_pensiero.pyw (archetipo, NON caricato).
 
 MODULO                          VERSIONE   RUOLO / STATO
-isola_customtkinter.pyw         1.0.0      ENTRY POINT: costruisci() + avvia
+isola_customtkinter.pyw         1.1.0      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
-isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
+isola_controllore.py            0.2.0      Controllore: pensieri, gate, azioni
 isola_finestra_qt_modificato.py 0.6.1     Finestra Qt (percorso principale, PySide6)
 isola_ui.py                     0.26.0     costanti/regole condivise +
                                              finestra CTk (RETIRATA, solo test)
@@ -41,7 +41,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.16.0    questo documento
+ANALISI_riutilizzo_cervello.txt 2.17.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -169,6 +169,19 @@ nell'archivio.
       gli asterischi non ricompaiono nemmeno se isola_ui manca. Il testo
       resta selezionabile, la larghezza del fumetto non cambia durante la
       scrittura, i tag HTML nel testo sono sfuggiti.
+  [x] RITORNO AL PUNTO DI PARTENZA (controllore 0.2.0): quando una
+      richiesta di Emi allontana Isola dalla sua stanza, il rientro
+      diventa un vero passo intent="muovi" nello STESSO episodio, quindi
+      la posizione si aggiorna con le regole normali e la matrice resta
+      coerente. Nessun ritorno se Emi chiede di restare, se lo scopo
+      dell'azione e' raggiungere, se il piano non si allontana o se ci
+      pensa gia' da solo; nessun ritorno per le iniziative autonome nate
+      dai rumori (passano da _pianifica_rumore). Il passo sopravvive
+      anche all'imprevisto (aggiunto pure in passi_dopo).
+  [x] Rifiuti del motore azioni in chat (shell 1.1.0): sempre e solo
+      event.display, MAI event.reason (active_episode, empty_plan), che
+      finisce nel log. Se un RUMORE genera active_episode il messaggio non
+      viene mostrato affatto: era gia' in corso un'azione.
   [x] Assi TONALITA' e CATEGORIA ripristinati in Qt (0.6.0): icona,
       nome, colore e barra proporzionale su EMOTION_WEIGHT (tonalita') e
       get_category_stream_stats() (categoria con % e tendenza), nella
@@ -274,6 +287,12 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       CustomTkInter ne' font emoji: il giudizio su cosa rende in
       colori, cosa in bianco e nero e cosa non e' supportato si puo'
       dare solo su Windows in esecuzione.
+  [ ] Ritorno reale in app: Emi chiede un'attivita' in un'altra stanza e
+      Isola, finito il compito, rientra (pannello POSIZIONE + file).
+      MOTIVO: verificato con il motore azioni REALE ma senza finestra.
+  [ ] Rifiuto active_episode a video: con un'azione in corso, una nuova
+      richiesta di Emi mostra la frase di Isola, non il codice.
+      MOTIVO: verificato con azioni finte.
   [ ] Resoconto reale di un'azione fatta in app (non con stub).
       MOTIVO: verificato con motore e memoria finti.
   [ ] Presenza del DNA reale (uploads/prompts/*.txt) in esecuzione.
