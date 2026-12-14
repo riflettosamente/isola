@@ -1,6 +1,6 @@
-version: 2.13.0
+version: 2.14.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.13.0 — 14-12-2026
+Versione: 2.14.0 — 14-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -19,7 +19,7 @@ MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         1.0.0      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
 isola_controllore.py            0.1.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt_modificato.py 0.4.0     Finestra Qt (percorso principale)      FINESTRA PySide6 (stessi pannelli)
+isola_finestra_qt_modificato.py 0.5.0     Finestra Qt (percorso principale)      FINESTRA PySide6 (stessi pannelli)
 isola_ui.py                     0.26.0     costanti/regole condivise +
                                              finestra CTk (RETIRATA, solo test)
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
@@ -162,6 +162,12 @@ nell'archivio.
       nell'ETICHETTA CANONICA (HOUSE_ROOM_NAMES) prima di scriverlo.
       Senza la conversione "camera" e "giardino" finivano nel file come
       id: la validazione li rifiutava e la matrice cancellava emi_room.
+  [x] TAB MEMORIA leggibile (Qt 0.5.0): chiavi tecniche -> nomi
+      comprensibili, tre gruppi (MEMORIA CONVERSAZIONALE / ARCHIVIO
+      COGNITIVO / STATO INTERIORE) e INTUZIONI PER STATO in tre righe
+      distinte. Nessun dizionario a schermo; gli stati a zero restano
+      visibili; chiavi o stati non previsti vengono mostrati, non nascosti.
+      statistiche_memoria(), SQLite, JSONL e archivi: INVARIATI.
   [x] UI DEFINITIVA in Qt (v1.0.0 della shell): isola_customtkinter.pyw
       resta l'entry point e l'UNICO costruttore di servizi; lancia
       isola_finestra_qt_modificato.avvia_applicazione(pezzi). Rimosso

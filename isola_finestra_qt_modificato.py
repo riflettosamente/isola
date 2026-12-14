@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.4.0
+version: 0.5.0
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
@@ -43,6 +43,10 @@ AVVIO
     Cosi' di Controllore, memoria, conversazione, LLM e ponte esiste
     UNA sola istanza.
 
+    0.5.0 — TAB MEMORIA: etichette umane, tre gruppi (MEMORIA
+    CONVERSAZIONALE / ARCHIVIO COGNITIVO / STATO INTERIORE) e sezione
+    INTUZIONI PER STATO in tre righe. Nessun dizionario a schermo, gli
+    stati a zero restano visibili. statistiche_memoria() NON toccato.
     0.4.0 — UI definitiva: la finestra CustomTkinter non viene piu'
     creata ne' importata; isola_finestra_qt.py (la prima versione Qt)
     e' stato rimosso perche' sostituito da questo file.
@@ -122,6 +126,37 @@ FONT_UI = ["Segoe UI", "Noto Sans", "Helvetica Neue", "Arial"]
 FONT_MONO = ["IBM Plex Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono"]
 _FAM_UI = ", ".join(f'"{f}"' for f in FONT_UI)
 _FAM_MONO = ", ".join(f'"{f}"' for f in FONT_MONO)
+
+# ---------------------------------------------------------------------
+# Pannello MEMORIA: le chiavi di statistiche_memoria() diventano nomi
+# comprensibili. Solo traduzione e descrizione: nessun valore aggiunto,
+# nessun conteggio inventato, nessun nuovo archivio.
+# ---------------------------------------------------------------------
+GRUPPI_MEMORIA = (
+    ("MEMORIA CONVERSAZIONALE", (
+        ("messaggi", "Messaggi conversazionali",
+         "battute di Isola ed Emi conservate in SQLite"),
+    )),
+    ("ARCHIVIO COGNITIVO", (
+        ("pensieri", "Pensieri archiviati",
+         "pensieri autonomi nel flusso interiore (JSONL)"),
+        ("intuizioni", "Intuizioni totali",
+         "intuizioni nate dai pensieri, di ogni stato"),
+        ("desideri", "Desideri non archiviati",
+         "intuizioni con categoria DESIDERIO ancora aperte"),
+    )),
+    ("STATO INTERIORE", (
+        ("tracce_aperte", "Tracce nello stato interiore",
+         "dubbi e direzioni che Isola tiene aperti"),
+    )),
+)
+
+# le tre righe di INTUZIONI PER STATO: lo zero resta visibile
+STATI_MEMORIA = (
+    ("AVAILABLE", "DISPONIBILI", QT_VERDE),
+    ("RESTING", "A RIPOSO (RESTING)", QT_ACCENTO),
+    ("ARCHIVED", "ARCHIVIATE", QT_OFF),
+)
 
 # stato -> (colore del gruppo, titolo del gruppo), come il mockup
 STILE_STATO_QT = {
@@ -1208,7 +1243,49 @@ class FinestraQt(QMainWindow):
     # ------------------------------------------------------------------
     # SEZ-10 MEMORIA
     # ------------------------------------------------------------------
+    def _riga_memoria(self, nome: str, descrizione: str, valore: Any,
+                      striscia: str = QT_BORDO) -> QFrame:
+        """Una riga del pannello MEMORIA: nome, descrizione, conteggio.
+
+        Nessun dizionario Python a schermo: solo testo leggibile e un
+        numero a destra, nello stile gia' usato dalle schede.
+        """
+        f = QFrame()
+        f.setObjectName("scheda")
+        h = QHBoxLayout(f)
+        h.setContentsMargins(0, 0, 12, 0)
+        h.setSpacing(10)
+        banda = QFrame()
+        banda.setFixedWidth(3)
+        banda.setStyleSheet(f"background: {striscia}; border-radius: 2px;")
+        h.addWidget(banda)
+        colonna = QVBoxLayout()
+        colonna.setSpacing(1)
+        et = QLabel(str(nome))
+        et.setObjectName("scheda_testo")
+        colonna.addWidget(et)
+        if descrizione:
+            ds = QLabel(str(descrizione))
+            ds.setObjectName("scheda_date")
+            ds.setWordWrap(True)
+            colonna.addWidget(ds)
+        h.addLayout(colonna, 1)
+        num = QLabel(str(valore))
+        num.setObjectName("mem_valore")
+        num.setAlignment(Qt.AlignmentFlag.AlignRight
+                         | Qt.AlignmentFlag.AlignVCenter)
+        h.addWidget(num)
+        return f
+
     def _aggiorna_memoria(self) -> None:
+        """MEMORIA in gruppi leggibili: nessuna chiave tecnica, nessun
+        dizionario a schermo, e gli stati a zero restano visibili.
+
+        I valori vengono TUTTI da statistiche_memoria(): qui si traducono
+        soltanto in nomi e descrizioni. Una chiave che il Controllore
+        aggiunge e che non ha nome noto viene comunque mostrata, col suo
+        nome tecnico — mai nascosta.
+        """
         try:
             stats = self.ctrl.statistiche_memoria()
         except Exception:  # noqa: BLE001
@@ -1221,20 +1298,54 @@ class FinestraQt(QMainWindow):
             lay.addWidget(vuoto)
             lay.addStretch()
             return
-        for k, v in stats.items():
-            f = QFrame()
-            f.setObjectName("scheda")
-            h = QHBoxLayout(f)
-            h.setContentsMargins(12, 9, 12, 9)
-            ck = QLabel(str(k).replace("_", " "))
-            ck.setObjectName("mem_chiave")
-            cv = QLabel(str(v))
-            cv.setObjectName("mem_valore")
-            cv.setAlignment(Qt.AlignmentFlag.AlignRight
-                            | Qt.AlignmentFlag.AlignVCenter)
-            h.addWidget(ck, 1)
-            h.addWidget(cv)
-            lay.addWidget(f)
+
+        mostrate = set()
+        for titolo, voci in GRUPPI_MEMORIA:
+            lay.addWidget(self._titolo_gruppo(titolo, QT_ACCENTO))
+            for chiave, nome, descrizione in voci:
+                if chiave not in stats:
+                    continue          # assente: non si inventa un 0
+                mostrate.add(chiave)
+                lay.addWidget(self._riga_memoria(nome, descrizione,
+                                                 stats.get(chiave)))
+
+        # INTUZIONI PER STATO: tre righe distinte, colore del gruppo
+        per_stato = stats.get("per_stato")
+        mostrate.add("per_stato")
+        if isinstance(per_stato, dict):
+            lay.addSpacing(4)
+            lay.addWidget(self._titolo_gruppo("INTUZIONI PER STATO",
+                                              QT_MUTED))
+            visti = set()
+            for stato, nome, colore in STATI_MEMORIA:
+                visti.add(stato)
+                lay.addWidget(self._riga_memoria(
+                    nome, "intuizioni in questo stato",
+                    per_stato.get(stato, 0), colore))
+            # stati presenti nell'archivio ma non previsti: mostrati,
+            # non nascosti ne' trasformati in stati inventati
+            for stato in sorted(k for k in per_stato if k not in visti):
+                lay.addWidget(self._riga_memoria(
+                    str(stato), "stato non previsto nell'interfaccia",
+                    per_stato.get(stato, 0), QT_OFF))
+        elif per_stato is not None:
+            # una forma inattesa non finisce in un dizionario a schermo
+            lay.addWidget(self._riga_memoria("per_stato",
+                                             "valore non riconosciuto",
+                                             "—"))
+
+        # chiavi aggiunte dal Controllore dopo questa versione: visibili
+        altre = [k for k in stats if k not in mostrate]
+        if altre:
+            lay.addSpacing(4)
+            lay.addWidget(self._titolo_gruppo("ALTRI CONTEGGI", QT_MUTED))
+            for k in altre:
+                valore = stats.get(k)
+                if isinstance(valore, (dict, list, tuple, set)):
+                    valore = len(valore)      # mai un contenitore a schermo
+                lay.addWidget(self._riga_memoria(
+                    str(k).replace("_", " ").capitalize(),
+                    "chiave non etichettata", valore))
         lay.addStretch()
 
 # =====================================================================
