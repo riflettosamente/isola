@@ -1715,7 +1715,7 @@ class FinestraQt(QMainWindow):
 
         if stato == "IN_CORSO":
             col_stato = QT_ACCENTO
-        elif stato == "IN_ATTESA_DI_EMI":
+        elif stato in ("IN_ATTESA_DI_EMI", "IN_ATTESA_DI_DECISIONE"):
             col_stato = QT_WARN
         elif stato == "COMPLETATO":
             col_stato = QT_VERDE
