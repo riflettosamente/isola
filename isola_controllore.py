@@ -596,18 +596,29 @@ class Controllore:
                 })
                 if not evento.ok:
                     LOGGER.warning("Nuova fase rifiutata: %s", evento.reason)
-                    if evento.reason in ("repeated_phase", "phase_limit"):
-                        # Arresto sicuro: l'episodio non è completato,
-                        # ma resta documentato come annullato.
+                    if evento.reason in ("repeated_phase", "phase_limit", "goal_mismatch"):
+                        # Arresto sicuro: non eseguire fasi ripetitive,
+                        # oltre il limite o estranee alla richiesta originale.
                         fermata = self.azioni.cancel(evento.display)
                         if fermata.ok:
-                            episodio["final_display"] = (
-                                "Mi fermo: ho raggiunto il limite di fasi "
-                                "oppure la prossima fase ripete un'attività "
-                                "già svolta. Il compito non viene dichiarato "
-                                "completato."
-                            )
-                            self._mostra_risposta(episodio["final_display"])
+                            if evento.reason == "goal_mismatch":
+                                messaggio = (
+                                    "Mi fermo: la fase proposta non è collegata "
+                                    "con sufficiente chiarezza alla richiesta iniziale. "
+                                    "Non l'ho eseguita e il compito resta incompleto."
+                                )
+                            elif evento.reason == "phase_limit":
+                                messaggio = (
+                                    "Mi fermo: ho raggiunto il limite di fasi. "
+                                    "Il compito non viene dichiarato completato."
+                                )
+                            else:
+                                messaggio = (
+                                    "Mi fermo: la prossima fase ripete un'attività "
+                                    "già svolta. Il compito non viene dichiarato completato."
+                                )
+                            episodio["final_display"] = messaggio
+                            self._mostra_risposta(messaggio)
                             self._salva_resoconto(episodio)
                         self._decisione_fallimenti.pop(episode_id, None)
                     else:
