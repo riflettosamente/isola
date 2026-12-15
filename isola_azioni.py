@@ -442,7 +442,7 @@ class IsolaActionEngine:
             plan.get("obiettivo_fase") or plan.get("obiettivo") or ""
         ).strip()
         candidato = " ".join(
-            [goal_fase] + [step.display for step in steps]
+            [goal_fase] + [str(step.get("display") or "") for step in steps]
         )
         for precedente in episode.get("completed_phases", []):
             testo_precedente = str(precedente.get("text") or "")
