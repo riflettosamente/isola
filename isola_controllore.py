@@ -595,68 +595,86 @@ class Controllore:
             self._mostra_risposta(f"✓ {evento.display}")
 
     def _salva_resoconto(self, episodio: dict) -> None:
-        """Resoconto FEDELE dell'episodio -> SQLite (FASE 7).
+        """Resoconto verificabile dell'episodio -> SQLite.
 
-        Solo dati effettivi dell'episodio: richiesta originale,
-        obiettivo, passi previsti, passi completati, esito. Nessuna
-        ricostruzione libera. Label "Isola": e' il RACCONTO di Isola e
-        deve entrare nelle conversazioni successive (storia() include
-        solo i ruoli emi/isola). Nessun doppione con la battuta o con
-        i passi mostrati in chat: quelli non vengono registrati qui.
+        Vengono archiviati soltanto episodi terminali realmente gestiti
+        dal motore. COMPLETATO e ANNULLATO restano distinti; i passi
+        completati non vengono confusi con quelli soltanto pianificati.
         """
+        if not isinstance(episodio, dict):
+            return
+        if episodio.get("_resoconto_salvato"):
+            return
+        stato = str(episodio.get("status") or "")
+        if stato not in ("COMPLETATO", "ANNULLATO"):
+            return
         try:
             piano = list(episodio.get("plan") or [])
-            completati = max(0, min(int(episodio.get("current_index", 0)),
-                                    len(piano)))
-            # FASE 7b: un'azione AUTONOMA (requester="isola") non ha
-            # una richiesta di Emi: non la si va a recuperare, per non
-            # attribuire a Isola un'iniziativa altrui.
+            completati = max(0, min(
+                int(episodio.get("current_index", 0)), len(piano)))
             autonomo = str(episodio.get("requester") or "emi") != "emi"
             richiesta = str(episodio.get("richiesta") or "").strip()
             if not richiesta and not autonomo:
-                # episodio avviato dal ponte: la richiesta e' l'ultimo
-                # messaggio di Emi gia' registrato nello storico
                 for r in reversed(self.memoria.messaggi()):
                     if str(r.get("ruolo") or "") == "emi":
                         richiesta = str(r.get("testo") or "")
                         break
-            righe = []
-            if autonomo:
-                righe.append("Iniziativa di Isola (nessuna richiesta di Emi)")
-            elif richiesta:
+
+            righe = [f"ID episodio: {episodio.get('id') or 'non disponibile'}"]
+            righe.append(
+                "Origine: iniziativa autonoma di Isola"
+                if autonomo else "Origine: richiesta di Emi")
+            if richiesta:
                 righe.append(f"Richiesta di Emi: {richiesta}")
             obiettivo = str(episodio.get("goal") or "").strip()
             if obiettivo:
                 righe.append(f"Obiettivo: {obiettivo}")
-            # i passi nell'episodio sono ActionStep.to_dict(): il testo
-            # e' in `display` e intent/luogo vivono in `meta`.
+
             if piano:
                 previsti = "; ".join(
-                    f"{i + 1}) "
-                    f"{(p.get('meta') or {}).get('intent') or 'altro'}"
+                    f"{i + 1}) {(p.get('meta') or {}).get('intent') or 'altro'}"
                     + (f" -> {(p.get('meta') or {}).get('luogo')}"
-                       if (p.get("meta") or {}).get("luogo") else "")
+                       if (p.get('meta') or {}).get('luogo') else "")
                     for i, p in enumerate(piano))
-                righe.append(f"Passi previsti ({len(piano)}): {previsti}")
-            if completati:
-                fatti = "; ".join(
-                    str(p.get("display") or "").strip()
-                    for p in piano[:completati]
-                    if str(p.get("display") or "").strip())
-                if fatti:
-                    righe.append(f"Passi completati ({completati}): {fatti}")
-            righe.append(
-                f"Esito: {episodio.get('final_display') or 'azione conclusa'}"
-                f" (stato {episodio.get('status')})")
+                righe.append(f"Passi pianificati ({len(piano)}): {previsti}")
+
+            fatti = [
+                str(p.get("display") or "").strip()
+                for p in piano[:completati]
+                if str(p.get("display") or "").strip()
+            ]
+            if fatti:
+                righe.append(f"Passi completati ({len(fatti)}): " + "; ".join(fatti))
+
+            non_fatti = [
+                str(p.get("display") or "").strip()
+                for p in piano[completati:]
+                if str(p.get("display") or "").strip()
+            ]
+            if stato == "ANNULLATO" and non_fatti:
+                righe.append(
+                    f"Passi non eseguiti ({len(non_fatti)}): " + "; ".join(non_fatti))
+
+            esito = str(episodio.get("final_display") or "").strip()
+            if stato == "COMPLETATO":
+                righe.append(f"Esito verificato dal motore: COMPLETATO"
+                             + (f" — {esito}" if esito else ""))
+            else:
+                righe.append(f"Esito verificato dal motore: ANNULLATO"
+                             + (f" — {esito}" if esito else ""))
+
             testo = "\n".join(righe)
-            if not testo:
-                return
-            self.memoria.aggiungi(
+            salvato = self.memoria.aggiungi(
                 ts=time.strftime("%Y-%m-%d %H:%M:%S"),
                 label="Isola", testo=testo, origine="azione", riga=None,
             )
-            if getattr(self.conversazione, "proiezione_attiva", False):
+            # La chiamata e' idempotente per la vita dell'episodio:
+            # anche se SQLite segnala un duplicato, non si ritenta a ogni tick.
+            episodio["_resoconto_salvato"] = True
+            if salvato and getattr(self.conversazione, "proiezione_attiva", False):
                 self.memoria.rigenera_proiezione()
+            LOGGER.info("resoconto episodio %s salvato: %s",
+                        str(episodio.get("id") or "")[:12], stato)
         except Exception:  # noqa: BLE001 — mai bloccare il ciclo azioni
             LOGGER.exception("Resoconto azione non salvato")
 
@@ -910,6 +928,11 @@ class Controllore:
                     LOGGER.exception("Annullamento fallito")
             frase = (event.display if event is not None and event.ok
                      else "Non sto facendo nulla da annullare.")
+            if (event is not None and event.ok
+                    and event.event_type == "EPISODE_CANCELLED"):
+                # Anche un episodio interrotto lascia un resoconto fedele:
+                # i passi completati restano distinti da quelli non eseguiti.
+                self._salva_resoconto(getattr(self.azioni, "episode", None) or {})
             self._registra_turno(testo, frase)
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
@@ -952,32 +975,44 @@ class Controllore:
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
-            # FASE ritorno: se l'azione allontana Isola dalla sua stanza,
-            # il rientro diventa un passo muovi dello STESSO episodio.
+            # Il motore deve accettare l'episodio PRIMA che Isola dichiari
+            # di aver iniziato. La decisione del pianificatore, da sola,
+            # non prova che l'azione sia partita.
+            if self.azioni is None:
+                battuta = ("Non posso avviare questa azione: il motore "
+                           "delle azioni non è disponibile.")
+                self._registra_turno(testo, battuta)
+                self._mostra_risposta(battuta)
+                return {"eseguito": True, "risposta": battuta,
+                        "tipo": "azione_non_avviata",
+                        "motivo": "motore azioni assente"}
+
+            # FASE ritorno: il rientro, se previsto, fa parte dello stesso
+            # episodio e viene quindi registrato insieme ai passi reali.
             ritorno = prepara_ritorno(testo, outcome, pos, posizione_emi)
+            event = self.azioni.start_generated(
+                outcome, requester="emi", richiesta=testo)
+            if not event.ok:
+                # Nessuna frase del piano viene mostrata come azione
+                # iniziata se il motore l'ha rifiutata.
+                battuta = str(event.display or "").strip() or (
+                    "Non sono riuscita ad avviare l'azione.")
+                LOGGER.info("azione non avviata (%s): %s",
+                            event.reason, battuta)
+                self._registra_turno(testo, battuta)
+                self._mostra_risposta(battuta)
+                return {"eseguito": True, "risposta": battuta,
+                        "tipo": "azione_non_avviata",
+                        "motivo": event.reason}
+
             battuta = str(outcome.get("risposta") or "").strip()
             if not battuta:
-                battuta = "Vado a vedere."
+                battuta = "Comincio adesso."
             self._registra_turno(testo, battuta)
-            # UNA SOLA battuta in chat. Avvio e avanzamento dell'azione
-            # li comunica il pannello AZIONE (SEZ-07): event.display non
-            # entra piu' in chat come seconda risposta.
+            # Il TAB AZIONI mostra l'episodio effettivamente accettato.
             self._mostra_risposta(battuta)
-            if self.azioni is not None:
-                # la richiesta ORIGINALE resta sull'episodio: servira'
-                # al resoconto che viene salvato al completamento
-                event = self.azioni.start_generated(
-                    outcome, requester="emi", richiesta=testo)
-                if not event.ok:
-                    # In chat va event.display, MAI event.reason: la
-                    # causa tecnica (active_episode, empty_plan) resta
-                    # nel log.
-                    LOGGER.info("azione non avviata (%s): %s",
-                                event.reason, event.display)
-                    if str(event.display or "").strip():
-                        self._mostra_risposta(str(event.display))
             return {"eseguito": True, "risposta": battuta, "tipo": "azione",
-                    "ritorno": ritorno}
+                    "episode_id": event.episode_id, "ritorno": ritorno}
 
         rifiuto = str(outcome.get("rifiuto") or "").strip()
         if rifiuto:
