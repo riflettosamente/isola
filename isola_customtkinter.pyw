@@ -151,6 +151,7 @@ class CicloPonte:
         self._lock_pianificatore = threading.Lock()
         self._thread_pianificatore: Optional[threading.Thread] = None
         self._rivalutazione_in_corso: set[str] = set()
+        self._controllore: Optional[Any] = None
         # FASE H24-1: una sola iniziativa autonoma per volta.
         self._iniziativa_in_corso = False
 
@@ -182,7 +183,7 @@ class CicloPonte:
         """Gemma rivaluta obiettivo e contesto; il worker non tocca l'engine."""
         decisione = None
         try:
-            episodio = self.azioni.episode or {}
+            episodio = dict(self.azioni.episode or {})
             if episodio.get("id") != episode_id:
                 return
             from isola_posizioni import leggi_presenza
@@ -192,18 +193,22 @@ class CicloPonte:
                 for p in (episodio.get("completed_steps") or [])
                 if isinstance(p, dict)
             ]
-            try:
-                conversazione = "\\n".join(
-                    ("Emi: " if m.get("role") == "user" else "Isola: ")
-                    + str(m.get("content") or "")
-                    for m in self.cognizione.memoria  # placeholder
-                )
-            except Exception:
-                conversazione = ""
-            try:
-                memoria = self.cognizione.memoria
-            except Exception:
-                memoria = None
+            decision_note = str(episodio.get("decision_note") or "").strip()
+            richiesta = str(episodio.get("richiesta") or "")
+            if decision_note:
+                richiesta += "\\nChiarimento successivo di Emi: " + decision_note
+            conversazione = ""
+            memoria = None
+            if self._controllore is not None:
+                try:
+                    conversazione = "\\n".join(
+                        ("Emi: " if m.get("role") == "user" else "Isola: ")
+                        + str(m.get("content") or "")
+                        for m in self._controllore.conversazione.storia()
+                    )
+                except Exception:
+                    LOGGER.debug("Cronologia non disponibile per rivalutazione", exc_info=True)
+                memoria = self._controllore.memoria
             memory_context = ""
             if memoria is not None:
                 try:
@@ -215,7 +220,7 @@ class CicloPonte:
                     LOGGER.debug("Contesto azioni non leggibile", exc_info=True)
             decisione = self.pianificatore.plan_next_phase(
                 goal=str(episodio.get("goal") or ""),
-                original_request=str(episodio.get("richiesta") or ""),
+                original_request=richiesta,
                 completed_steps=completati,
                 position=posizione,
                 conversation=conversazione,
@@ -1348,6 +1353,8 @@ def costruisci(
         ponte, azioni, pianificatore, cognizione=cognizione,
         mostra=_mostra_in_chat,
     )
+    ciclo_ponte._controllore = controllore
+    controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione
 
     # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22): il messaggio
     # di Emi viene valutato UNA volta, nel Controllore. Gli servono il
