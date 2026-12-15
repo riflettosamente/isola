@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.8.2
-version: 0.9.3
+version: 0.9.4
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -51,7 +51,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.9.3"
+ACTION_ENGINE_VERSION = "v0.9.4"
 
 
 def utc_now() -> str:
@@ -429,7 +429,7 @@ class IsolaActionEngine:
         }
         return self._event(True, "WAITING_EMI", domanda)
 
-    def resume_staged_decision(self) -> ActionEvent:
+    def resume_staged_decision(self, note: str = "") -> ActionEvent:
         """La risposta di Emi riapre la decisione, non riavvia l'episodio."""
         episode = self._episode
         waiting = (episode or {}).get("waiting") or {}
@@ -440,6 +440,7 @@ class IsolaActionEngine:
         ):
             return self._event(False, "RESUME_REJECTED", "Non attendo un chiarimento.")
         episode["waiting"] = None
+        episode["decision_note"] = str(note or "").strip()
         episode["status"] = EpisodeStatus.WAITING_DECISION.value
         return self._event(True, "DECISION_RESUMED", "Ho ricevuto la risposta di Emi.")
 
