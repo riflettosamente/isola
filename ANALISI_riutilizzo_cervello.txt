@@ -26,13 +26,14 @@ isola_ui.py                     0.26.0     costanti/regole condivise +
                                              finestra CTk (RETIRATA, solo test)
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
 isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensieri)
-isola_conversazione.py          0.4.5      turno di chat + prompt + strumenti
+isola_conversazione.py          0.4.6      turno di chat + prompt + strumenti
 isola_llm.py                    0.1.2      UNICO worker verso LM Studio (code a priorita')
 isola_memoria.py                0.2.1      SQLite = fonte + proiezione _ctk
 isola_pianificatore.py          0.11.0-progressivo piano/azione/rifiuto con
                                              3 ingressi: Emi, rumore, iniziativa
 isola_azioni.py                 0.9.6      episodi, passi, posizione di Isola
-                                             + telemetria MUOVI (sola diagnosi)
+                                             + fasi progressive (start_staged)
+                                             (telemetria MUOVI NON piu' presente)
 isola_chat_ponte.py             —          marcatore + annullamento + audit
 isola_posizioni.py              0.4.0      presenza, percezioni, eventi reali
 isola_webui.py                  0.1.0      lettura webui.db (storico OWUI)
@@ -46,7 +47,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.22.0    questo documento
+ANALISI_riutilizzo_cervello.txt 2.25.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -110,8 +111,10 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-Verifiche automatiche in fase di sviluppo: 901 controlli, eseguiti a
-ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
+Verifiche automatiche in fase di sviluppo: 828 controlli (820 verdi), eseguiti a
+ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio).
+Dopo l'allineamento alle versioni del repo 8 asserzioni sono fuori sincrono per
+stub di test incompleti o per una specifica cambiata (vedi docs/VERIFICA.md 61):
 coprono la logica, NON costituiscono una prova dell'applicazione in
 esecuzione (vedi sez.4). La storia di come sono arrivate qui e'
 nell'archivio.
@@ -194,123 +197,26 @@ nell'archivio.
       l'import inutilizzato di DEFAULT_UPLOADS, docstring e commenti
       ripuliti dai riferimenti superati. TICK_MS, NOME_PROIEZIONE_CTK,
       CicloPonte e gli import opzionali: intatti.
-  [x] H24 FASE 1 — INIZIATIVA AUTONOMA (prima parte; tre pezzi gia'
-      esistenti collaborano, nessun nuovo motore ne' secondo ciclo):
-      - Controllore 0.3.0 decide il QUANDO dentro il Suo tick: Emi non
-        scrive, chat a riposo, nessun pensiero in corso, finestra libera.
-        Soglie nuove INIZIATIVA_RIPOSO_S = 300 s e INIZIATIVA_INTERVALLO_S
-        = 240 s, calcolate sul tempo gia' monitorato (_ultimo_messaggio)
-        e azzerate a ogni avvio di sessione. Non crea thread ne' code.
-      - CicloPonte 1.2.0 e' l'unica PORTA (richiedi_iniziativa) e riusa il
-        Suo pianificatore, il Suo mutex _pianificatore_occupato e il Suo
-        motore azioni; si rifiuta da sola se il pianificatore e' gia'
-        impegnato (Emi o rumore), se un'iniziativa e' in corso o se esiste
-        un episodio attivo. Il thread mantiene il nome esistente
-        "isola-pianificatore": nessun secondo worker.
-      - Pianificatore 0.9.9-iniziativa: terza modalita' esplicita
-        origine="iniziativa", NON trattata come percezione ambientale. A
-        Gemma arrivano ora locale, fascia della giornata
-        (fascia_giornata: prima mattina, mattina, pomeriggio, sera, notte,
-        notte fonda), la posizione attuale di Isola e la consapevolezza
-        che nessuno ha chiesto nulla; puo' scegliere UNA attivita' semplice
-        e breve oppure {"azione": false}.
-      - Esecuzione con IsolaActionEngine.start_generated(...,
-        requester="isola"): nessun avvio su episodio attivo, nessun
-        messaggio nella chat di Emi (solo log). Il pannello AZIONE resta
-        l'unica finestra visibile dell'attivita' autonoma e la distingue
-        gia' come "Iniziativa autonoma di Isola".
-      NON fatto perche' compete alla FASE 2: interruzione, pausa e
-      ritorno da Emi.
-  [x] TAB AZIONE nella colonna destra (Qt 0.7.0): il pannello AZIONE
-      (SEZ-07) e' stato spostato dalla colonna sinistra alla colonna
-      laterale destra come nuovo TAB ("Azione") accanto a Intuizioni,
-      Desideri e Memoria. Dispone di spazio verticale scorrevole per
-      mostrare stato, origine (Richiesta di Emi o Iniziativa autonoma di
-      Isola), obiettivo, passo attuale ed elenco completo dei passaggi
-      con stato (✓ completato, ▶ in corso, ⏸ in attesa, · in coda) e
-      destinazione. Nessuna duplicazione del motore delle azioni ne'
-      modifica alla logica di esecuzione.
-  [x] Diario delle discussioni: UN file per giornata, criterio solo il
-      calendario (tool 0.3.0). Prima il numero lo decideva il modello e
-      ogni salvataggio poteva cambiare file; nella 0.2.0 il tool usava
-      anche una pausa di 3 ore per capire se la conversazione fosse
-      nuova. Ora la soglia oraria e' ELIMINATA: la stessa giornata riusa
-      sempre lo stesso file (pause lunghe o riavvii non contano), e al
-      cambio di data la prima scrittura apre il file progressivo del
-      nuovo giorno, che tutti i salvataggi successivi riutilizzano.
-      Rimosso anche l'hook nuova_conversazione(): il cambio di data e'
-      l'unico criterio. Se un giorno ha gia' piu' file (eredita' della
-      vecchia gestione) il diario continua il numero piu' alto: niente
-      migrazioni, i vecchi file restano intatti e nel loro formato.
-      `numero` e `data` restano nei parametri per compatibilita' ma sono
-      ignorati, e non compaiono piu' nello schema: Gemma non li indica.
-      Lettura (read_log_file, numero ora opzionale) e list_memories:
-      invariati.
-  [x] Telemetria MUOVI (isola_azioni 0.8.2, strumento di diagnosi, NON
-      una funzionalita' di Isola): per ogni passo intent="muovi" il log
-      registra il TESTO COMPLETO del passo e il valore GREZZO di
-      meta["luogo"] fra apici, con la stanza che la regola ne ricava.
-      Due fonti per lo stesso passo — "piano" (cosa intendeva fare, alla
-      creazione dell'episodio) e "esecuzione" (cosa e' stato applicato).
-      Scopo: capire perche' Isola cambia stanza quando non dovrebbe
-      (es. asciugarsi i capelli in bagno e finire in soggiorno).
-      Log puro: non legge ne' scrive stato, non cambia decisioni, e un
-      errore nel log non puo' fermare un'azione. Pianificatore, prompt e
-      regole delle azioni: INVARIATI.
-  [x] Assi TONALITA' e CATEGORIA ripristinati in Qt (0.6.0): icona,
-      nome, colore e barra proporzionale su EMOTION_WEIGHT (tonalita') e
-      get_category_stream_stats() (categoria con % e tendenza), nella
-      card STATO in alto a sinistra. Nessun valore inventato se mancano
-      i dati; aggiornamento sincronizzato con il pensiero mostrato.
-  [x] Animazioni di scrittura e coordinamento in Qt (0.6.0):
-      - CHAT: scrittura progressiva nel fumetto (_prossima_risposta,
-        _scrivi_fumetto), indicatore animato «Isola sta scrivendo»,
-        formattazione grassetto/corsivo e scorrimento automatico;
-      - PENSIERI DI ISOLA: rivelazione progressiva frase per frase
-        (spezza_frasi) con pausa_lettura tra una frase e la successiva e
-        sostituzione del pensiero precedente senza cronologia;
-      - COORDINAMENTO: i pensieri attendono se sta_scrivendo, chat_attiva
-        o _chat_animando sono attivi, riprendendo dal punto esatto senza
-        perdere testo ne' creare cicli di attesa duplicati.
-  [x] TAB MEMORIA leggibile (Qt 0.5.0): chiavi tecniche -> nomi
-      comprensibili, tre gruppi (MEMORIA CONVERSAZIONALE / ARCHIVIO
-      COGNITIVO / STATO INTERIORE) e INTUZIONI PER STATO in tre righe
-      distinte. Nessun dizionario a schermo; gli stati a zero restano
-      visibili; chiavi o stati non previsti vengono mostrati, non nascosti.
-      statistiche_memoria(), SQLite, JSONL e archivi: INVARIATI.
-  [x] UI DEFINITIVA in Qt (v1.0.0 della shell): isola_customtkinter.pyw
-      resta l'entry point e l'UNICO costruttore di servizi; lancia
-      isola_finestra_qt_modificato.avvia_applicazione(pezzi). Rimosso
-      ogni richiamo a _costruisci_finestra e a finestra.mainloop();
-      rimossi carica_shell()/main() dal modulo Qt (non crea servizi:
-      nessuna seconda istanza di Controllore, memoria, LLM, ponte).
-      Eliminato isola_finestra_qt.py (prima versione Qt, sostituita).
-      Controllore importato da isola_controllore.
-  [x] Finestra Qt portata da isola_finestra_qt_modificato.py
-      (v0.3.0 di Emi, 1305 righe) e promossa a percorso principale:
-      card + UN QSS per oggetto, FlowLayout delle pillole, Pillola
-      con clic e spia, fumetti QLabel con larghezza calcolata, tab
-      segmentate, barra di scorrimento sottile, orario del pensiero in
-      font mono. isola_finestra_qt.py resta come RIFERIMENTO (v0.4.0).
-      Verificato: sintassi OK, 658/658 test, le regole FASE 2/3
-      (componi_stato, scrivi_posizione) sono IDENTICHE carattere per
-      carattere.
-  [x] Parita' pannelli: INTUIZIONI con sintesi in cache, gruppi, limite
-      schede e archiviate apribili; DESIDERI con sintesi, esclusioni,
-      coda, dedup, date e contatori; SEZ-02 modalita', SEZ-04 i9 dot,
-      SEZ-07 avanzamento, SEZ-11 chat, SEZ-10 memoria.
-  [x] Contesto conversazionale al pianificatore: la richiesta corrente
-      resta FUORI dal contesto (nessuna duplicazione).
-  [x] Resoconto delle azioni in SQLite: richiesta, obiettivo, passi
-      previsti/completati ed esito — UNA registrazione a episodio
-      concluso, label "Isola", quindi disponibile a Gemma in `storia()`.
-      Deriva solo dai dati reali dell'episodio.
-  [x] Azioni autonome: registrate come INIZIATIVA DI ISOLA, senza
-      attribuire loro richieste di Emi (nemmeno dallo storico).
-  [x] Origine dell'azione esplicita: il percorso del ponte passa
-      origine="emi" (richiesta di Emi), il percorso della percezione
-      ambientale passa requester="isola" -> _salva_resoconto distingue
-      le iniziative autonome dalle richieste.
+  [x] H24 FASE 1 — INIZIATIVA AUTONOMA (controllore 0.4.1, shell 1.3.0,
+      pianificatore 0.11.0-progressivo). Tre pezzi esistenti collaborano,
+      nessun nuovo motore ne' secondo ciclo:
+      - Controllore decide il QUANDO nel Suo tick, dopo i cancelli di
+        scrittura, chat_attiva, pensiero in corso e lock:
+        INIZIATIVA_RIPOSO_S = 300 s, INIZIATIVA_INTERVALLO_S = 240 s,
+        orologio su _ultimo_messaggio / _riposo_da (reset in avvia());
+        il tentativo e' contato anche quando non parte;
+      - CicloPonte e' l'unica PORTA (richiedi_iniziativa) con mutex
+        condiviso (_lock_pianificatore + _pianificatore_occupato),
+        _iniziativa_in_corso e controllo su episodio attivo: mai due
+        richieste concorrenti fra Emi, rumori, rivalutazioni e iniziative;
+      - plan_action ha la terza modalita' esplicita origine="iniziativa"
+        con ora locale, fascia della giornata (6 fasce esatte) e
+        posizione di Isola; Gemma puo' scegliere UNA attivita' semplice
+        oppure {"azione": false};
+      - avvio con start_generated(..., requester="isola") sul motore
+        esistente; nessun messaggio all'avvio (solo log); il TAB AZIONE
+        distingue gia' "Iniziativa autonoma di Isola" da "Richiesta di
+        Emi" e mostra obiettivo, stato e passaggi.
 
 ==============================================================
 4. VERIFICHE PRATICHE ANCORA DA EFFETTUARE
@@ -346,6 +252,11 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       chiusura pulita in esecuzione.
       MOTIVO: qui non esistono PySide6 ne' un display: la finestra e'
       collegata e verificata staticamente, ma NON e' mai stata eseguita.
+  [ ] Bolle dell'iniziativa in chat: dopo il fix di 6.7, verificare che
+      una fase 1 autonoma NON produca piu' alcun "✓ ..." nella chat.
+      MOTIVO: sonda ha dimostrato che oggi li produce (6.7).
+  [ ] Telemetria MUOVI da ripristinare (6.8) e poi rileggere nel log
+      reale le righe "piano MUOVI" / "esecuzione MUOVI".
   [ ] Iniziativa autonoma in esecuzione reale: dopo ~5 minuti di riposo
       Isola deve scegliere (o non scegliere) un'attivita', che compare nel
       TAB AZIONE SENZA scrivere nella chat. MOTIVO: soglie provate con
@@ -450,26 +361,33 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
     lettura, per le chat vecchie. Se OWUI viene disinstallato, quello
     storico sparisce con lui. Nessun import: era una scelta.
 
-6.7 AZIONI PROGRESSIVE — FASE 2 + PROTEZIONI, DA TESTARE
-    Le richieste di Emi sono suddivise in fasi rivalutate da Gemma.
-    Il motore conserva le fasi completate e il relativo testo.
-    Protezioni aggiunte: massimo 5 fasi per episodio; confronto lessicale
-    normalizzato fra fase candidata e fasi già concluse per respingere
-    ripetizioni anche con formulazioni variate. Se il motore respinge
-    una fase per ripetizione o limite, il Controllore annulla l'episodio,
-    salva il resoconto come ANNULLATO e non dichiara completato l'obiettivo.
-    Se Gemma non produce una decisione valida, vengono effettuati al
-    massimo 3 tentativi automatici. Dopo il terzo l'episodio resta
-    IN_ATTESA_DI_DECISIONE, senza completamento inventato; Emi può scrivere
-    "riprova" per riattivare la valutazione sullo stesso episodio.
-    Il punto 4 relativo ai rifiuti/Statuto è esplicitamente rinviato:
-    nessuna modifica in questa fase.
-    Il flusso H24 e i rumori continua a usare start_generated().
-    LIMITI: confronto ripetizioni euristico, da calibrare; azioni narrative,
-    non verifica fisica. Nessun test runtime eseguito.
-    Da verificare sul PC: blocco di fasi ripetitive, limite 5, retry e
-    ripresa con "riprova", nessuna dichiarazione falsa di completamento.
+6.7 INIZIATIVA AUTONOMA: BOLLE NELLA CHAT DI EMI
+    controllore._avanza_azioni (righe 760-772) emette
+    _mostra_risposta("✓ ...") per STEP_COMPLETED e EPISODE_COMPLETED
+    SENZA guardare il campo requester dell'episodio. Le attivita'
+    autonome, che pure partono in silenzio, producono quindi una bolla
+    per ogni passo piu' una finale. Verificato con sonda reale: chat =
+    ['✓ Rimetto a posto i libri.', '✓ A posto.']. Incoerente con
+    PHASE_COMPLETED (773-774), che per le fasi progressive usa solo il
+    log. Viola il requisito "senza generare messaggi automatici nella
+    chat". IMPATTO: immediato, a ogni iniziativa con passi.
 
+6.8 TELEMETRIA MUOVI NON PIU' NEL MOTORE
+    isola_azioni.py 0.9.6 non contiene piu' _log_muovi: per i passi
+    intent="muovi" restano solo "Isola spostata in X (azione)" (riga 699)
+    e i log delle fasi. Manca quindi il testo completo del passo con il
+    valore GREZZO di meta["luogo"], che serviva a capire perche' Isola
+    cambia stanza senza un perche' ovvio. IMPATTO: la diagnosi dei
+    movimenti inspiegati e' di nuovo al buio.
+
+6.9 INIZIATIVA NON PROGRESSIVA, E RUMORE INDISTINGUIBILE
+    Le azioni di Emi usano start_staged + append_phase (controllore
+    1321-1326); l'iniziativa autonoma usa start_generated (shell 802):
+    due cicli di vita diversi, e le autonome non possono proseguire
+    fase per fase ne' usare wait_staged_for_emi. Entrambe le autonomie
+    (rumore e iniziativa) risultano requester="isola", quindi ne' il TAB
+    AZIONE ne' il resoconto dicono se Isola ha reagito a un suono o ha
+    scelto da sola. IMPATTO: diagnostico e di coerenza, non bloccante.
 
 ==============================================================
 7. NOTE RESIDUE (non problemi, solo pulizia)
