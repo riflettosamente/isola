@@ -40,6 +40,7 @@ import logging
 import random
 import re
 import uuid
+import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -51,7 +52,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.9.5"
+ACTION_ENGINE_VERSION = "v0.9.6"
 
 
 def utc_now() -> str:
@@ -67,6 +68,39 @@ class EpisodeStatus(str, Enum):
 
 
 TERMINAL_STATUSES = {EpisodeStatus.COMPLETED.value, EpisodeStatus.CANCELLED.value}
+MAX_PROGRESSIVE_PHASES = 5
+_PHASE_STOPWORDS = {
+    "alla", "allo", "alle", "agli", "della", "dello", "delle", "degli",
+    "nella", "nello", "nelle", "negli", "verso", "dentro", "fuori",
+    "per", "con", "senza", "sulla", "sullo", "sulle", "sugli", "che",
+    "come", "quindi", "ancora", "adesso", "ora", "poi", "fare", "faccio",
+    "inizio", "iniziare", "comincio", "continuo", "proseguo", "passo",
+    "fase", "azione", "attivita", "obiettivo", "fisicamente", "davvero",
+    "mi", "me", "io", "il", "lo", "la", "i", "gli", "le", "un", "una",
+    "uno", "di", "da", "in", "a", "e", "ed", "o", "al", "del", "dalla",
+    "dallo", "dai", "dalle", "suo", "sua", "sue", "suoi", "mio", "mia",
+    "miei", "mie", "isola", "emi", "stanza", "spostarmi", "spostarsi",
+    "muovermi", "muoversi", "camminare", "raggiungere",
+}
+
+
+def _phase_tokens(text: str) -> set[str]:
+    normalizzato = unicodedata.normalize("NFKD", str(text or "").lower())
+    normalizzato = "".join(
+        char for char in normalizzato if not unicodedata.combining(char)
+    )
+    return {
+        token for token in re.findall(r"[a-z0-9]+", normalizzato)
+        if len(token) >= 3 and token not in _PHASE_STOPWORDS
+    }
+
+
+def _phase_similarity(first: str, second: str) -> float:
+    a, b = _phase_tokens(first), _phase_tokens(second)
+    if len(a) < 2 or len(b) < 2:
+        return 0.0
+    common = len(a & b)
+    return max(common / len(a | b), common / min(len(a), len(b)))
 
 
 @dataclass
@@ -358,6 +392,7 @@ class IsolaActionEngine:
             "phase_number": 0,
             "phase_goal": "",
             "completed_steps": [],
+            "completed_phases": [],
             "finish_after_phase": False,
             "waiting": None,
             "decision_display": (
@@ -396,10 +431,34 @@ class IsolaActionEngine:
                 "La nuova decisione non contiene un passo eseguibile.",
                 reason="empty_phase",
             )
-        episode["phase_number"] = int(episode.get("phase_number", 0)) + 1
-        episode["phase_goal"] = str(
+        phase_number = int(episode.get("phase_number", 0))
+        if phase_number >= MAX_PROGRESSIVE_PHASES:
+            return self._event(
+                False, "PHASE_REJECTED",
+                f"Limite di {MAX_PROGRESSIVE_PHASES} fasi raggiunto.",
+                reason="phase_limit",
+            )
+        goal_fase = str(
             plan.get("obiettivo_fase") or plan.get("obiettivo") or ""
         ).strip()
+        candidato = " ".join(
+            [goal_fase] + [step.display for step in steps]
+        )
+        for precedente in episode.get("completed_phases", []):
+            testo_precedente = str(precedente.get("text") or "")
+            similarita = _phase_similarity(candidato, testo_precedente)
+            if similarita >= 0.38:
+                LOGGER.warning(
+                    "Fase ripetitiva rifiutata (similarita %.2f): %s",
+                    similarita, goal_fase[:120],
+                )
+                return self._event(
+                    False, "PHASE_REJECTED",
+                    "Questa fase ripete un'attività già svolta. Mi fermo per evitare di girare in tondo.",
+                    reason="repeated_phase",
+                )
+        episode["phase_number"] = phase_number + 1
+        episode["phase_goal"] = goal_fase
         episode["finish_after_phase"] = bool(plan.get("_finale", False))
         episode["plan"] = steps
         episode["current_index"] = 0
@@ -680,10 +739,18 @@ class IsolaActionEngine:
         if int(episode["current_index"]) >= len(episode["plan"]):
             if episode.get("staged"):
                 # Archivia questa fase come realmente completata.
-                episode.setdefault("completed_steps", []).extend(
-                    list(episode.get("plan") or []))
-                numero = int(episode.get("phase_number", 1))
+                fase_completata = list(episode.get("plan") or [])
                 episodio_fase = str(episode.get("phase_goal") or "").strip()
+                episode.setdefault("completed_steps", []).extend(fase_completata)
+                episode.setdefault("completed_phases", []).append({
+                    "number": int(episode.get("phase_number", 1)),
+                    "goal": episodio_fase,
+                    "text": " ".join(
+                        [episodio_fase]
+                        + [str(item.get("display") or "") for item in fase_completata]
+                    ),
+                })
+                numero = int(episode.get("phase_number", 1))
                 fase_finale = bool(episode.get("finish_after_phase"))
                 episode["plan"] = []
                 episode["current_index"] = 0
