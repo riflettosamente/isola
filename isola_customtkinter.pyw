@@ -241,12 +241,14 @@ class CicloPonte:
         except Exception:  # noqa: BLE001
             LOGGER.exception("Rivalutazione fase fallita")
         finally:
+            # Accoda l'esito prima di liberare il planner: una nuova
+            # richiesta non deve inserirsi tra decisione e consegna.
+            if self._controllore is not None:
+                self._controllore.accoda_decisione_progressiva(
+                    episode_id, decisione)
             with self._lock_pianificatore:
                 self._pianificatore_occupato = False
                 self._rivalutazione_in_corso.discard(episode_id)
-        # Il Controllore verifica nuovamente ID e stato prima di applicare.
-        if self._controllore is not None:
-            self._controllore.accoda_decisione_progressiva(episode_id, decisione)
 
     def _audit_posizione(self) -> None:
         """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
