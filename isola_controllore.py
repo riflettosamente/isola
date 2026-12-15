@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.4.1
+version: 0.4.2
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -566,6 +566,8 @@ class Controllore:
             ):
                 continue
             self._decisione_richiesta_id = ""
+            # FASE H24: anche qui la chat segue l'origine dell'episodio.
+            parla = self._parla_in_chat(episodio)
             if not isinstance(decisione, dict):
                 tentativi = self._decisione_fallimenti.get(episode_id, 0) + 1
                 self._decisione_fallimenti[episode_id] = tentativi
@@ -577,11 +579,15 @@ class Controllore:
                     # L'episodio resta IN_ATTESA_DI_DECISIONE: nessun
                     # completamento inventato e nessuna chiamata infinita.
                     self._decisione_sospesa = True
-                    self._mostra_risposta(
+                    messaggio = (
                         "La valutazione si è interrotta perché non ricevo "
                         "una risposta valida. L'attività resta in sospeso. "
                         "Scrivimi «riprova» quando vuoi che continui."
                     )
+                    if parla:
+                        self._mostra_risposta(messaggio)
+                    else:
+                        LOGGER.info("iniziativa silente: %s", messaggio[:60])
                 else:
                     self._decisione_ritenta = time.monotonic() + (10.0 * tentativi)
                 continue
@@ -618,15 +624,23 @@ class Controllore:
                                     "già svolta. Il compito non viene dichiarato completato."
                                 )
                             episodio["final_display"] = messaggio
-                            self._mostra_risposta(messaggio)
+                            if parla:
+                                self._mostra_risposta(messaggio)
+                            else:
+                                LOGGER.info("iniziativa silente: %s",
+                                            messaggio[:60])
                             self._salva_resoconto(episodio)
                         self._decisione_fallimenti.pop(episode_id, None)
                     else:
                         self._decisione_ritenta = time.monotonic() + 15.0
                 else:
-                    self._mostra_risposta(
+                    messaggio = (
                         f"Proseguo: {decisione.get('obiettivo_fase') or episodio.get('goal')}"
                     )
+                    if parla:
+                        self._mostra_risposta(messaggio)
+                    else:
+                        LOGGER.info("iniziativa silente: %s", messaggio[:60])
                 continue
             if esito == "chiarimento":
                 self._decisione_fallimenti.pop(episode_id, None)
@@ -634,7 +648,11 @@ class Controllore:
                     str(decisione.get("domanda") or "Mi serve un chiarimento per proseguire.")
                 )
                 if evento.ok:
-                    self._mostra_risposta(evento.display)
+                    if parla:
+                        self._mostra_risposta(evento.display)
+                    else:
+                        LOGGER.info("iniziativa silente (chiarimento): %s",
+                                    evento.display)
                 continue
             if esito == "completato":
                 self._decisione_fallimenti.pop(episode_id, None)
@@ -663,13 +681,21 @@ class Controllore:
                         }],
                     })
                     if evento.ok:
-                        self._mostra_risposta(f"Ho concluso il compito. Ora torno in {partenza}.")
+                        messaggio = f"Ho concluso il compito. Ora torno in {partenza}."
+                        if parla:
+                            self._mostra_risposta(messaggio)
+                        else:
+                            LOGGER.info("iniziativa silente: %s", messaggio)
                         continue
                 evento = self.azioni.finish_staged(
                     str(decisione.get("conclusione") or "Ho completato l'attività.")
                 )
                 if evento.ok:
-                    self._mostra_risposta(f"✓ {evento.display}")
+                    if parla:
+                        self._mostra_risposta(f"✓ {evento.display}")
+                    else:
+                        LOGGER.info("iniziativa silente (completata): %s",
+                                    evento.display)
                     self._salva_resoconto(episodio)
                 continue
             LOGGER.warning("Esito progressivo sconosciuto: %s", esito)
@@ -756,9 +782,16 @@ class Controllore:
             return
         if not evento.ok:
             return
-        # eventi significativi nella cronologia di Isola
+        # eventi significativi nella cronologia di Isola. La chat e'
+        # riservata agli episodi chiesti da Emi: le attivita' di Isola
+        # (requester="isola") restano silenti e finiscono nel log.
+        parla = self._parla_in_chat(episodio)
         if evento.event_type == "EPISODE_COMPLETED":
-            self._mostra_risposta(f"✓ {evento.display}")
+            if parla:
+                self._mostra_risposta(f"✓ {evento.display}")
+            else:
+                LOGGER.info("episodio di Isola completato (silente): %s",
+                            evento.display)
             # FASE 7: il resoconto FEDELE dell'episodio entra in SQLite.
             # Deriva solo dai dati reali (richiesta, obiettivo, passi
             # previsti/completati, esito): non lo inventa Gemma. UNA
@@ -767,12 +800,41 @@ class Controllore:
             # esce prima (nessuna duplicazione).
             self._salva_resoconto(episodio)
         elif evento.event_type == "WAITING_EMI":
-            self._mostra_risposta(str(evento.display))
+            if parla:
+                self._mostra_risposta(str(evento.display))
+            else:
+                LOGGER.info("episodio di Isola in attesa (silente): %s",
+                            evento.display)
         elif evento.event_type == "STEP_COMPLETED":
-            self._mostra_risposta(f"✓ {evento.display}")
+            if parla:
+                self._mostra_risposta(f"✓ {evento.display}")
+            else:
+                LOGGER.info("passo di Isola completato (silente): %s",
+                            evento.display)
         elif evento.event_type == "PHASE_COMPLETED":
             LOGGER.info("Fase progressiva completata: %s", evento.display)
             self._richiedi_decisione_progressiva()
+
+    # ------------------------------------------------------------------
+    # FASE H24 — silenzio in chat per le attivita' di Isola
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _parla_in_chat(episodio: Any) -> bool:
+        """True se gli eventi di QUESTO episodio possono parlare a Emi.
+
+        L'origine e' il campo `requester` dell'episodio, non il testo del
+        messaggio: le attivita' con requester="isola" (iniziativa autonoma
+        H24 e reazioni ai rumori) restano completamente silenziose nella
+        chat, ne' all'avvio, ne' ai singoli passi, ne' alla conclusione o
+        all'annullamento. L'avanzamento resta visibile nel TAB AZIONE, che
+        legge il motore, e il resoconto fedele finisce comunque in SQLite.
+        Gli episodi con requester="emi" (richieste di Emi) e quelli senza
+        campo (casi precedenti) mantengono il comportamento di sempre.
+        """
+        try:
+            return str((episodio or {}).get("requester") or "emi") == "emi"
+        except Exception:  # noqa: BLE001 — mai zittire Emi per un dubbio
+            return True
 
     def registro_azioni(self) -> str:
         """Vista breve e verificabile delle azioni per il prompt chat.

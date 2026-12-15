@@ -1,6 +1,6 @@
-version: 2.25.0
+version: 2.26.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.25.0 — 15-12-2026
+Versione: 2.26.0 — 15-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -18,8 +18,9 @@ da isola_pensiero.pyw (archetipo, NON caricato).
 MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         1.3.0      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
-isola_controllore.py            0.4.1      Controllore: pensieri, gate, azioni,
+isola_controllore.py            0.4.2      Controllore: pensieri, gate, azioni,
                                              iniziativa autonoma (il QUANDO)
+                                             + silenzio in chat per requester="isola"
 isola_finestra_qt_modificato.py 0.8.0     Finestra Qt (percorso principale,
                                              PySide6) + TAB AZIONE
 isola_ui.py                     0.26.0     costanti/regole condivise +
@@ -47,7 +48,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.25.0    questo documento
+ANALISI_riutilizzo_cervello.txt 2.26.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -111,7 +112,7 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-Verifiche automatiche in fase di sviluppo: 828 controlli (820 verdi), eseguiti a
+Verifiche automatiche in fase di sviluppo: 846 controlli (838 verdi), eseguiti a
 ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio).
 Dopo l'allineamento alle versioni del repo 8 asserzioni sono fuori sincrono per
 stub di test incompleti o per una specifica cambiata (vedi docs/VERIFICA.md 61):
@@ -197,6 +198,14 @@ nell'archivio.
       l'import inutilizzato di DEFAULT_UPLOADS, docstring e commenti
       ripuliti dai riferimenti superati. TICK_MS, NOME_PROIEZIONE_CTK,
       CicloPonte e gli import opzionali: intatti.
+  [x] H24 — silenzio in chat delle attivita' di Isola (controllore
+      0.4.2): nuovo helper _parla_in_chat(episodio), basato sul campo
+      requester e non sul testo; tutti e 9 i punti che inoltravano eventi
+      del motore azioni alla chat sono gate. Le iniziative restano visibili
+      nel TAB AZIONE (current_view/episode), con resoconto fedele in
+      SQLite e log. Richieste di Emi e episodi senza requester: comportamento
+      identico a prima. Verifica statica AST: un _mostra_risposta senza gate
+      in quei due metodi fa fallire il test.
   [x] H24 FASE 1 — INIZIATIVA AUTONOMA (controllore 0.4.1, shell 1.3.0,
       pianificatore 0.11.0-progressivo). Tre pezzi esistenti collaborano,
       nessun nuovo motore ne' secondo ciclo:
@@ -252,9 +261,10 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       chiusura pulita in esecuzione.
       MOTIVO: qui non esistono PySide6 ne' un display: la finestra e'
       collegata e verificata staticamente, ma NON e' mai stata eseguita.
-  [ ] Bolle dell'iniziativa in chat: dopo il fix di 6.7, verificare che
-      una fase 1 autonoma NON produca piu' alcun "✓ ..." nella chat.
-      MOTIVO: sonda ha dimostrato che oggi li produce (6.7).
+  [ ] Iniziativa autonoma a video (dopo il fix 0.4.2): la scelta di
+      Isola deve comparire solo nel TAB AZIONE, senza "✓ ..." nella chat.
+      MOTIVO: verificato con Controllore e motore reali in laboratorio,
+      non ancora con Gemma e la finestra accese.
   [ ] Telemetria MUOVI da ripristinare (6.8) e poi rileggere nel log
       reale le righe "piano MUOVI" / "esecuzione MUOVI".
   [ ] Iniziativa autonoma in esecuzione reale: dopo ~5 minuti di riposo
@@ -361,16 +371,15 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
     lettura, per le chat vecchie. Se OWUI viene disinstallato, quello
     storico sparisce con lui. Nessun import: era una scelta.
 
-6.7 INIZIATIVA AUTONOMA: BOLLE NELLA CHAT DI EMI
-    controllore._avanza_azioni (righe 760-772) emette
-    _mostra_risposta("✓ ...") per STEP_COMPLETED e EPISODE_COMPLETED
-    SENZA guardare il campo requester dell'episodio. Le attivita'
-    autonome, che pure partono in silenzio, producono quindi una bolla
-    per ogni passo piu' una finale. Verificato con sonda reale: chat =
-    ['✓ Rimetto a posto i libri.', '✓ A posto.']. Incoerente con
-    PHASE_COMPLETED (773-774), che per le fasi progressive usa solo il
-    log. Viola il requisito "senza generare messaggi automatici nella
-    chat". IMPATTO: immediato, a ogni iniziativa con passi.
+6.7 INIZIATIVA AUTONOMA: BOLLE NELLA CHAT DI EMI — RISOLTO (0.4.2)
+    _avanza_azioni e _applica_decisioni_progressive inoltravano a Emi
+    "✓ ..." per STEP_COMPLETED / EPISODE_COMPLETED senza guardare
+    l'origine dell'episodio. Ora i 9 punti di inoltro sono gate da
+    _parla_in_chat(episodio): requester="isola" tace (solo log),
+    requester="emi" o assente si comporta come prima. Verifiche in
+    docs/VERIFICA.md 62. Effetto collaterale voluto: anche i passi di
+    un'iniziativa nata da un rumore tacciono (l'annuncio iniziale del
+    rumore resta, perche' passa dal CicloPonte).
 
 6.8 TELEMETRIA MUOVI NON PIU' NEL MOTORE
     isola_azioni.py 0.9.6 non contiene piu' _log_muovi: per i passi
