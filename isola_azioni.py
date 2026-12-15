@@ -102,6 +102,26 @@ def _phase_similarity(first: str, second: str) -> float:
     common = len(a & b)
     return max(common / len(a | b), common / min(len(a), len(b)))
 
+def _phase_matches_goal(goal: str, request: str, phase: str,
+                       steps: List[Dict[str, Any]]) -> bool:
+    """Rifiuta fasi senza alcun legame lessicale col compito accettato.
+
+    E' un controllo conservativo: se il legame non e' riconoscibile dai
+    dati disponibili, la fase non viene eseguita. Non prova il successo
+    fisico e non sostituisce la valutazione di Gemma.
+    """
+    obiettivo = _phase_tokens(" ".join((goal, request)))
+    if not obiettivo:
+        return True
+    dettagli = [phase]
+    for step in steps:
+        dettagli.append(str(step.get("display") or ""))
+        meta = step.get("meta") or {}
+        if isinstance(meta, dict):
+            dettagli.extend(str(meta.get(k) or "") for k in ("oggetto", "luogo"))
+    proposta = _phase_tokens(" ".join(dettagli))
+    return not proposta or bool(obiettivo & proposta)
+
 
 @dataclass
 class ActionStep:
@@ -441,6 +461,20 @@ class IsolaActionEngine:
         goal_fase = str(
             plan.get("obiettivo_fase") or plan.get("obiettivo") or ""
         ).strip()
+        if not plan.get("_finale") and not _phase_matches_goal(
+            str(episode.get("goal") or ""),
+            str(episode.get("richiesta") or ""),
+            goal_fase, steps,
+        ):
+            LOGGER.warning(
+                "Fase fuori obiettivo rifiutata: obiettivo=%s | fase=%s",
+                str(episode.get("goal") or "")[:120], goal_fase[:120],
+            )
+            return self._event(
+                False, "PHASE_REJECTED",
+                "La nuova fase non risulta collegata alla richiesta iniziale. Mi fermo senza eseguirla.",
+                reason="goal_mismatch",
+            )
         candidato = " ".join(
             [goal_fase] + [str(step.get("display") or "") for step in steps]
         )
