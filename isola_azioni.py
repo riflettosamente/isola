@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
-version: 0.8.1
+version: 0.8.2
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -51,7 +51,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.7.0"
+ACTION_ENGINE_VERSION = "v0.8.2"
 
 
 def utc_now() -> str:
