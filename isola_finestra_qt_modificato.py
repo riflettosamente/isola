@@ -1692,6 +1692,9 @@ class FinestraQt(QMainWindow):
         episodio = getattr(azioni, "episode", None)
         episodio = episodio if isinstance(episodio, dict) else {}
         piano = list(episodio.get("plan") or [])
+        completati_progressivi = list(episodio.get("completed_steps") or [])
+        progressivo = bool(vista.get("staged") or episodio.get("staged"))
+        fase_numero = int(vista.get("phase_number") or episodio.get("phase_number") or 0)
         requester = str(episodio.get("requester") or "emi").strip().lower()
         richiesta = str(episodio.get("richiesta") or "").strip()
         obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
@@ -1701,8 +1704,9 @@ class FinestraQt(QMainWindow):
         firma = (
             stato, vista.get("episode_id"), obiettivo, display_raw,
             corrente, totale, requester, richiesta, idx_corr, step_started,
+            progressivo, fase_numero,
             tuple(str((p or {}).get("display") or (p or {}).get("testo") or "")
-                  for p in piano if isinstance(p, dict)),
+                  for p in completati_progressivi + piano if isinstance(p, dict)),
         )
         if not forza and getattr(self, "_firma_azione", None) == firma:
             return
@@ -1737,7 +1741,13 @@ class FinestraQt(QMainWindow):
             desc_origine = f"{origine_titolo} — «{richiesta}»"
         else:
             desc_origine = origine_titolo
-        valore_prog = f"{corrente}/{totale}" if totale else stato_leggibile
+        if progressivo:
+            valore_prog = (
+                f"{len(completati_progressivi)} passaggi completati"
+                + (f" · fase {fase_numero}" if fase_numero else " · in attesa della prima fase")
+            )
+        else:
+            valore_prog = f"{corrente}/{totale}" if totale else stato_leggibile
         lay.addWidget(self._riga_memoria(
             obiettivo or origine_titolo,
             desc_origine,
@@ -1750,8 +1760,69 @@ class FinestraQt(QMainWindow):
             col_stato,
             f"stato: {stato_leggibile}"))
 
-        # Elenco dei passaggi dell'episodio
-        if piano:
+        # In modalità progressiva mostriamo soltanto ciò che è stato
+        # completato e la fase appena decisa. Le fasi future non esistono
+        # ancora e quindi non vengono anticipate nell'interfaccia.
+        if progressivo:
+            if completati_progressivi or piano:
+                lay.addSpacing(6)
+                lay.addWidget(self._titolo_gruppo(
+                    f"PASSAGGI REGISTRATI  ·  {len(completati_progressivi)} completati",
+                    QT_MUTED))
+                for i, p in enumerate(completati_progressivi, start=1):
+                    if not isinstance(p, dict):
+                        continue
+                    testo_p = str(p.get("display") or p.get("testo") or "").strip()
+                    meta = p.get("meta")
+                    meta = meta if isinstance(meta, dict) else {}
+                    dettagli = [
+                        str(meta.get("intent") or "").strip(),
+                        (f"→ {meta.get('luogo')}" if meta.get("intent") == "muovi"
+                         and meta.get("luogo") else str(meta.get("luogo") or "").strip()),
+                        str(meta.get("oggetto") or "").strip(),
+                        "completato",
+                    ]
+                    dettagli = [x for x in dettagli if x]
+                    lay.addWidget(self._scheda(
+                        f"✓  {i}. {testo_p or f'Passo {i}'}",
+                        QT_VERDE, "  ·  ".join(dettagli)))
+            if piano:
+                lay.addSpacing(6)
+                lay.addWidget(self._titolo_gruppo(
+                    f"FASE {fase_numero}  ·  {len(piano)} passaggi decisi",
+                    QT_MUTED))
+                in_attesa_emi = stato == "IN_ATTESA_DI_EMI"
+                for i, p in enumerate(piano, start=1):
+                    if not isinstance(p, dict):
+                        continue
+                    testo_p = str(p.get("display") or p.get("testo") or "").strip()
+                    meta = p.get("meta")
+                    meta = meta if isinstance(meta, dict) else {}
+                    dettagli = [
+                        str(meta.get("intent") or "").strip(),
+                        (f"→ {meta.get('luogo')}" if meta.get("intent") == "muovi"
+                         and meta.get("luogo") else str(meta.get("luogo") or "").strip()),
+                        str(meta.get("oggetto") or "").strip(),
+                        "in attesa di Emi" if in_attesa_emi else (
+                            "completato" if i <= idx_corr else
+                            "in corso" if i == idx_corr + 1 else "in questa fase"),
+                    ]
+                    dettagli = [x for x in dettagli if x]
+                    completato = i <= idx_corr
+                    lay.addWidget(self._scheda(
+                        f"{'✓' if completato else '▶' if i == idx_corr + 1 else '·'}  "
+                        f"{testo_p or f'Passo {i}'}",
+                        QT_VERDE if completato else (
+                            QT_WARN if in_attesa_emi else
+                            QT_ACCENTO if i == idx_corr + 1 else QT_BORDO),
+                        "  ·  ".join(dettagli),
+                        spenta=not completato and i != idx_corr + 1))
+            elif stato == "IN_ATTESA_DI_DECISIONE":
+                lay.addWidget(self._scheda(
+                    "Fase conclusa. Isola deve decidere come proseguire.",
+                    QT_WARN,
+                    "Nessun passaggio futuro è stato ancora pianificato."))
+        elif piano:
             lay.addSpacing(6)
             lay.addWidget(self._titolo_gruppo(
                 f"PASSAGGI  ·  {corrente}/{len(piano)}", QT_MUTED))
