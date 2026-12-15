@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.9-iniziativa
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.0-progressivo
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -596,7 +596,14 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
         Non modifica il motore: restituisce una decisione da validare
         e applicare dal Controllore nel thread principale.
         """
-        system = PLAN_SYSTEM_PROMPT
+        system = PLAN_SYSTEM_PROMPT + """
+
+NOTA DI PRIORITÀ: questa chiamata è una RIVALUTAZIONE PROGRESSIVA,
+non una nuova richiesta. Le istruzioni di formato e di numero passi
+generali contenute sopra sono subordinate al contratto progressivo
+riportato qui sotto. Restituisci esclusivamente esito continua,
+completato o chiarimento, mai il formato {"azione": true/false}.
+"""
         if self.charter.strip():
             system += (
                 "\n\nSTATUTO DI INTEGRITÀ E AUTONOMIA DI ISOLA "
