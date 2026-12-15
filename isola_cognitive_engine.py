@@ -1579,6 +1579,38 @@ class IsolaCognitiveEngine:
 
         return best[1]
 
+    @staticmethod
+    def _is_meaningful_intuition(text: str) -> bool:
+        """Evita di archiviare esitazioni o frammenti come tracce interiori.
+
+        Il pensiero originale viene comunque conservato nello storico:
+        questo controllo riguarda soltanto la nascita di un'intuizione.
+        """
+        raw = str(text or "").strip()
+        if not raw:
+            return False
+
+        # Ignora la formattazione Markdown ai soli fini della validazione.
+        plain = re.sub(r"[\*_\x60>#]", " ", raw)
+        plain = re.sub(r"\s+", " ", plain).strip()
+        words = re.findall(r"[a-zàèéìòù]+", strip_accents(plain))
+        if len(words) < 3:
+            return False
+
+        interjections = {
+            "mmm", "mm", "mmh", "mh", "uh", "eh", "ah", "oh",
+            "boh", "beh", "mah", "uff", "ops",
+        }
+        meaningful_words = [word for word in words if word not in interjections]
+        if len(meaningful_words) < 3:
+            return False
+
+        # Una frase breve lasciata palesemente in sospeso non è una traccia.
+        if len(words) <= 4 and re.search(r"(?:\.{2,}|…|[-,:])\s*$", raw):
+            return False
+
+        return True
+
     # -----------------------------------------------------------------
     # Interpretazione semantica del pensiero (Isola si rilegge)
     # -----------------------------------------------------------------
@@ -2096,13 +2128,22 @@ class IsolaCognitiveEngine:
                 # filtro lessicale (rete di sicurezza, invariata).
                 spinta_canonica = intuition_type or ""
                 spinta_libera = (interpretation or {}).get("category_free", "") or ""
-                if spinta_canonica or spinta_libera:
+                if (
+                    (spinta_canonica or spinta_libera)
+                    and self._is_meaningful_intuition(thought_text)
+                ):
                     self._save_or_consolidate_intuition(
                         thought_text,
                         emotion,
                         trigger_source,
                         spinta_canonica or "SCONOSCIUTA",
                         category_free=spinta_libera,
+                    )
+                elif spinta_canonica or spinta_libera:
+                    LOGGER.info(
+                        "Traccia interiore non archiviata: pensiero troppo breve "
+                        "o incompleto (%s)",
+                        thought_text[:80],
                     )
 
                 # Le tracce possono essere nate/promosse/chiuse in questo ciclo:
