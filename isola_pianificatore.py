@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.10.0-posizioni"
+PLANNER_VERSION = "v0.11.0-progressivo"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per
@@ -242,7 +242,11 @@ def sanitize_step(raw: Any) -> Optional[Dict[str, Any]]:
     }
 
 
-def sanitize_plan(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def sanitize_plan(
+    raw: Optional[Dict[str, Any]], *,
+    min_steps: int = MIN_STEPS,
+    max_steps: int = MAX_STEPS,
+) -> Optional[Dict[str, Any]]:
     """Restituisce {"azione": False} (con "rifiuto" se la richiesta e'
     stata respinta per principio), un piano valido, oppure None."""
     if not isinstance(raw, dict):
@@ -269,15 +273,13 @@ def sanitize_plan(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         return out
 
     steps = [s for s in (sanitize_step(item) for item in (raw.get("passi") or [])) if s]
-    if len(steps) > MAX_STEPS:
-        # Troncamento visibile: un giro a metà strada e' un sintomo di
-        # questo limite, non di un guasto.
+    if len(steps) > max_steps:
         LOGGER.warning(
-            "Piano troncato da %d a %d passi (MAX_STEPS)",
-            len(steps), MAX_STEPS,
+            "Piano troncato da %d a %d passi (limite fase)",
+            len(steps), max_steps,
         )
-        steps = steps[:MAX_STEPS]
-    if len(steps) < MIN_STEPS:
+        steps = steps[:max_steps]
+    if len(steps) < min_steps:
         return None
 
     plan: Dict[str, Any] = {
@@ -287,6 +289,7 @@ def sanitize_plan(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         # Gemma omette il campo. La distinzione fra i due casi sta nel
         # display di start_generated() (in base a `requester`).
         "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
+        "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
         # FASE 4: la battuta che Isola dice a Emi. Senza, l'ingresso
         # unico cade su una frase di cortesia (mai un riferimento a una
         # richiesta di Emi).
@@ -447,6 +450,7 @@ class IsolaPlanner:
         positions: str = "",
         origine: str = "Emi",
         posizione: str = "",
+        fase_progressiva: bool = False,
     ) -> Optional[Dict[str, Any]]:
         # FASE 6: `posizione` e' la SOLO posizione di Isola (punto di
         # partenza). Non contiene e non deve contenere quella di Emi.
@@ -461,6 +465,21 @@ class IsolaPlanner:
         conversation: battute recenti della chat (ruoli conservati), così
         la decisione avviene sulla stessa realta' che vede la conversazione."""
         system = PLAN_SYSTEM_PROMPT
+        if fase_progressiva:
+            system += """
+
+MODALITÀ PROGRESSIVA — PRIMA FASE SOLTANTO:
+Questa richiesta sarà svolta per fasi. Conserva l'obiettivo complessivo,
+ma NON progettare tutta l'attività e NON anticipare gesti successivi.
+Decidi esclusivamente la prima fase necessaria, composta da 1 a 3 passi
+concreti e consecutivi. Se occorre raggiungere un'altra stanza, questa
+prima fase deve limitarsi al tragitto e all'arrivo: il compito nella
+stanza sarà valutato soltanto dopo l'arrivo.
+Usa lo stesso formato JSON dell'azione, aggiungendo "obiettivo_fase"
+con una descrizione breve della sola fase. "obiettivo" resta l'obiettivo
+complessivo. Imprevisto deve essere null: gli ostacoli saranno rivalutati
+quando si presenteranno. Non inserire passi che appartengono a fasi future.
+"""
         if self.charter.strip():
             # Statuto fondativo: subito dopo le regole, prima della voce.
             system += (
@@ -529,7 +548,10 @@ class IsolaPlanner:
                 "condizione. Altrimenti conferma il rifiuto, in modo breve."
             )
         raw = self._ask_json(system, user, budgets=(1100, 1800), temperature=0.6)
-        plan = sanitize_plan(raw)
+        plan = sanitize_plan(
+            raw, min_steps=1 if fase_progressiva else MIN_STEPS,
+            max_steps=3 if fase_progressiva else MAX_STEPS,
+        )
         if raw is not None and plan is None:
             LOGGER.info("Pianificatore: piano scartato perché non valido")
         elif plan is not None:
@@ -546,6 +568,102 @@ class IsolaPlanner:
                 detail,
             )
         return plan
+
+    def plan_next_phase(
+        self,
+        *,
+        goal: str,
+        original_request: str,
+        completed_steps: List[str],
+        position: str = "",
+        conversation: str = "",
+        memory_context: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """Decide soltanto la prossima fase di un episodio progressivo.
+
+        Esiti: continua (1-3 passi), completato, chiarimento.
+        Non modifica il motore: restituisce una decisione da validare
+        e applicare dal Controllore nel thread principale.
+        """
+        system = PLAN_SYSTEM_PROMPT
+        if self.charter.strip():
+            system += (
+                "\n\nSTATUTO DI INTEGRITÀ E AUTONOMIA DI ISOLA "
+                "(fondativo, non modificabile):\n"
+                + self.charter.strip()[:5000]
+            )
+        system += """
+
+RIVALUTAZIONE DI UN'ATTIVITÀ GIÀ IN CORSO:
+Non stai ricevendo una nuova richiesta di Emi. Stai aiutando Isola a
+proseguire un obiettivo che ha già accettato. Considera i passaggi
+completati come fatti della simulazione, ma non inventare verifiche
+fisiche o sensoriali che il sistema non possiede.
+Decidi UNA sola cosa:
+1. "continua": serve un'altra fase, composta da 1 a 3 passi consecutivi.
+   Non ripetere i passaggi completati e non anticipare fasi ulteriori.
+2. "completato": l'obiettivo complessivo è stato raggiunto nella
+   simulazione. Fornisci una conclusione coerente con i fatti disponibili.
+3. "chiarimento": manca un'informazione o una decisione di Emi
+   indispensabile. Formula una sola domanda breve.
+
+Rispondi SOLO con uno dei JSON:
+{"esito":"continua","obiettivo_fase":"...","passi":[{"testo":"...","durata":3,"intent":"muovi","oggetto":"","luogo":""}]}
+{"esito":"completato","conclusione":"..."}
+{"esito":"chiarimento","domanda":"..."}
+
+La fase può contenere da 1 a 3 passi. Per gli spostamenti usa intent
+"muovi" e una destinazione valida in "luogo". Per azioni locali non
+inventare cambi di stanza. Non dichiarare completato un compito solo
+perché hai esaurito le idee: se non sai come proseguire, chiedi.
+Nessuna nuova richiesta di Emi deve essere dedotta dal contesto.
+"""
+        righe = [
+            "OBIETTIVO COMPLESSIVO: " + _clip(goal, 300),
+            "RICHIESTA ORIGINALE DI EMI: " + _clip(original_request, 600),
+            "POSIZIONE ATTUALE DI ISOLA: " + (_clip(position, 80) or "non disponibile"),
+            "PASSAGGI GIÀ COMPLETATI NELLA SIMULAZIONE:",
+        ]
+        righe.extend(
+            f"- {_clip(item, 280)}" for item in completed_steps[-30:]
+        )
+        if memory_context.strip():
+            righe.extend([
+                "CONTESTO DI MEMORIA DISPONIBILE (non confondere con prove fisiche):",
+                memory_context.strip()[:1800],
+            ])
+        if conversation.strip():
+            righe.extend([
+                "CONVERSAZIONE RECENTE:",
+                conversation.strip()[:1200],
+            ])
+        raw = self._ask_json(
+            system, "\n".join(righe), budgets=(900, 1400), temperature=0.45
+        )
+        if not isinstance(raw, dict):
+            return None
+        esito = _clip(raw.get("esito"), 24).lower()
+        if esito == "completato":
+            conclusione = _clip(raw.get("conclusione"), 300)
+            return ({"esito": "completato", "conclusione": conclusione}
+                    if conclusione else None)
+        if esito == "chiarimento":
+            domanda = _clip(raw.get("domanda"), 300)
+            return {"esito": "chiarimento", "domanda": domanda} if domanda else None
+        if esito != "continua":
+            return None
+        passi = [
+            step for step in (sanitize_step(item) for item in (raw.get("passi") or []))
+            if step
+        ][:3]
+        if not passi:
+            return None
+        return {
+            "esito": "continua",
+            "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160)
+                              or "Proseguire verso l'obiettivo",
+            "passi": passi,
+        }
 
     def judge_reply(
         self,
