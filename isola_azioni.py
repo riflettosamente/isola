@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.8.2
-version: 0.8.2
+version: 0.9.0
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -51,7 +51,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.8.2"
+ACTION_ENGINE_VERSION = "v0.9.0"
 
 
 def utc_now() -> str:
@@ -316,7 +316,7 @@ class IsolaActionEngine:
         return self._event(True, "EPISODE_CREATED", avvio)
 
     def start_staged(self, goal: str, requester: str = "emi",
-                     richiesta: str = "") -> ActionEvent:
+                     richiesta: str = "", partenza: str = "") -> ActionEvent:
         """Crea un episodio progressivo senza pre-caricare i gesti futuri.
 
         L'obiettivo resta stabile nell'episodio. Le fasi operative vengono
@@ -341,6 +341,7 @@ class IsolaActionEngine:
             "goal": obiettivo,
             "requester": requester,
             "richiesta": str(richiesta or ""),
+            "partenza": str(partenza or ""),
             "status": EpisodeStatus.WAITING_DECISION.value,
             "created_at": utc_now(),
             "plan": [],
@@ -391,7 +392,9 @@ class IsolaActionEngine:
                 reason="empty_phase",
             )
         episode["phase_number"] = int(episode.get("phase_number", 0)) + 1
-        episode["phase_goal"] = str(plan.get("obiettivo") or "").strip()
+        episode["phase_goal"] = str(
+            plan.get("obiettivo_fase") or plan.get("obiettivo") or ""
+        ).strip()
         episode["plan"] = steps
         episode["current_index"] = 0
         episode["step_started"] = False
