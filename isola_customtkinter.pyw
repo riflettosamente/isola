@@ -155,6 +155,18 @@ class CicloPonte:
         # FASE H24-1: una sola iniziativa autonoma per volta.
         self._iniziativa_in_corso = False
 
+    def prenota_pianificatore(self) -> bool:
+        """Riserva il planner per l'intero ciclo decisione e avvio."""
+        with self._lock_pianificatore:
+            if self._pianificatore_occupato or self._chiuso.is_set():
+                return False
+            self._pianificatore_occupato = True
+            return True
+
+    def rilascia_pianificatore(self) -> None:
+        with self._lock_pianificatore:
+            self._pianificatore_occupato = False
+
     def richiedi_rivalutazione(self, episode_id: str) -> bool:
         """Avvia una rivalutazione per episodio usando il planner condiviso."""
         episode_id = str(episode_id or "")
@@ -196,12 +208,12 @@ class CicloPonte:
             decision_note = str(episodio.get("decision_note") or "").strip()
             richiesta = str(episodio.get("richiesta") or "")
             if decision_note:
-                richiesta += "\\nChiarimento successivo di Emi: " + decision_note
+                richiesta += "\nChiarimento successivo di Emi: " + decision_note
             conversazione = ""
             memoria = None
             if self._controllore is not None:
                 try:
-                    conversazione = "\\n".join(
+                    conversazione = "\n".join(
                         ("Emi: " if m.get("role") == "user" else "Isola: ")
                         + str(m.get("content") or "")
                         for m in self._controllore.conversazione.storia()
@@ -213,7 +225,7 @@ class CicloPonte:
             if memoria is not None:
                 try:
                     records = memoria.messaggi(origine="azione", limite=5, recenti=True)
-                    memory_context = "\\n".join(
+                    memory_context = "\n".join(
                         str(item.get("testo") or "") for item in records
                     )
                 except Exception:
