@@ -216,6 +216,10 @@ class Conversazione:
         # "tools" e il turno resta identico a prima (nessuna regressione).
         self.strumenti: dict[str, dict] = {}
 
+        # Il Controllore collega qui una vista verificabile del motore
+        # azioni. La chat non deve dedurre l'esecuzione dal solo dialogo.
+        self.fonte_azioni: Optional[Callable[[], str]] = None
+
         self._prompt_cache: Optional[dict] = None
 
     # ---------------- lifecycle ----------------
@@ -260,6 +264,26 @@ class Conversazione:
         nel DNA perche' cambia: entra qui, a ogni turno.
         """
         base = str(self.carica_prompt().get("testo") or "")
+        # Il registro proviene dal Controllore e dal motore, non da Gemma.
+        # E' contesto operativo, non un nuovo archivio o motore cognitivo.
+        fonte = getattr(self, "fonte_azioni", None)
+        if callable(fonte):
+            try:
+                registro = str(fonte() or "").strip()
+            except Exception:  # noqa: BLE001 — la chat resta disponibile
+                LOGGER.exception("Registro azioni non leggibile")
+                registro = ""
+            if registro:
+                base += (
+                    "\n\n[Registro delle azioni: fonte verificata dal motore]\n"
+                    + registro
+                    + "\nRegola: dichiara un'azione come compiuta SOLO se il "
+                    "registro riporta per la richiesta pertinente un episodio "
+                    "COMPLETATO. IN_CORSO significa che non e' ancora conclusa; "
+                    "ANNULLATO significa che non e' stata completata; se non "
+                    "esiste un episodio corrispondente, non affermare di averla "
+                    "eseguita. Distingui sempre intenzioni, piani e fatti."
+                )
         dove = self._stato_corporeo()
         if not dove:
             # FASE 7: la posizione NON e' registrata. Si dice ESPRESSAMENTE
