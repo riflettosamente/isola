@@ -1,6 +1,6 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.9.5
-version: 0.9.5
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.9.6
+version: 0.9.6
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
