@@ -1132,6 +1132,12 @@ class FinestraQt(QMainWindow):
         t = QLabel(testo)
         t.setObjectName("scheda_testo")
         t.setWordWrap(True)
+        # In una QScrollArea il testo lungo deve potersi restringere alla
+        # larghezza disponibile, altrimenti il sizeHint puo' tagliare
+        # il contenuto sul bordo destro invece di mandarlo a capo.
+        t.setMinimumWidth(0)
+        t.setSizePolicy(QSizePolicy.Policy.Ignored,
+                        QSizePolicy.Policy.Preferred)
         t.setTextFormat(Qt.TextFormat.PlainText)
         if spenta:
             t.setProperty("spenta", "true")
@@ -1983,11 +1989,18 @@ class FinestraQt(QMainWindow):
         colonna.setSpacing(1)
         et = QLabel(str(nome))
         et.setObjectName("scheda_testo")
+        et.setWordWrap(True)
+        et.setMinimumWidth(0)
+        et.setSizePolicy(QSizePolicy.Policy.Ignored,
+                         QSizePolicy.Policy.Preferred)
         colonna.addWidget(et)
         if descrizione:
             ds = QLabel(str(descrizione))
             ds.setObjectName("scheda_date")
             ds.setWordWrap(True)
+            ds.setMinimumWidth(0)
+            ds.setSizePolicy(QSizePolicy.Policy.Ignored,
+                             QSizePolicy.Policy.Preferred)
             colonna.addWidget(ds)
         h.addLayout(colonna, 1)
         num = QLabel(str(valore))
