@@ -297,14 +297,15 @@ class Conversazione:
         # anticipata: Isola non deve conoscere dove sia Emi.
         presenza = None
         try:
-            from isola_posizioni import (
-                CONSENTITA, leggi_presenza, percezione_visiva,
-            )
+            from isola_posizioni import CONSENTITA, leggi_presenza
 
             # Una sola lettura fornisce il dato verificato per questo
             # turno. La stanza di Emi non viene mai esposta se diversa.
             presenza = leggi_presenza(self.uploads)
-            vista = percezione_visiva(self.uploads)
+            vista = (
+                "Percezione visiva: Emi e' in questa stanza."
+                if presenza.stato == CONSENTITA else ""
+            )
         except Exception:  # noqa: BLE001 — la chat resta disponibile
             vista = ""
 
