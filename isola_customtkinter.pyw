@@ -663,24 +663,22 @@ class CicloPonte:
 
     def _iniziativa(self) -> None:
         """Thread: Gemma sceglie (o non sceglie) un'attivita' autonoma."""
-        esito = None
         try:
-            from isola_posizioni import leggi_presenza
-
-            pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-            esito = self.pianificatore.plan_action(
-                "Ho tempo libero e nessuno mi ha chiesto niente: "
-                "c'e' qualcosa che va fatto adesso?",
-                origine="iniziativa",
-                posizione=pos,
-            )
-        except Exception:  # noqa: BLE001 — il thread non deve morire
-            LOGGER.exception("Pianificatore sull'iniziativa fallito")
             esito = None
-        finally:
-            self._pianificatore_occupato = False
-            self._iniziativa_in_corso = False
-        try:
+            try:
+                from isola_posizioni import leggi_presenza
+
+                pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+                esito = self.pianificatore.plan_action(
+                    "Ho tempo libero e nessuno mi ha chiesto niente: "
+                    "c'e' qualcosa che va fatto adesso?",
+                    origine="iniziativa",
+                    posizione=pos,
+                )
+            except Exception:  # noqa: BLE001 — il thread non deve morire
+                LOGGER.exception("Pianificatore sull'iniziativa fallito")
+                return
+
             if not esito or not esito.get("azione"):
                 # scelta libera: non fare nulla non e' un errore
                 LOGGER.info("iniziativa: nessuna attivita' scelta")
@@ -700,7 +698,12 @@ class CicloPonte:
             LOGGER.info("iniziativa autonoma avviata: %s",
                         str(esito.get("obiettivo") or "")[:80])
         except Exception:  # noqa: BLE001
-            LOGGER.exception("Avvio dell'iniziativa fallito")
+            LOGGER.exception("Gestione dell'iniziativa autonoma fallita")
+        finally:
+            # Il planner resta occupato fino all'esito di start_generated:
+            # nessun'altra richiesta puo' inserirsi tra piano e avvio.
+            self._pianificatore_occupato = False
+            self._iniziativa_in_corso = False
 
     def avvia(self) -> None:
         self._chiuso.clear()
