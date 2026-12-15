@@ -1320,6 +1320,12 @@ class Controllore:
                 # La prenotazione resta attiva fino all'accettazione della
                 # prima fase: rumori e iniziative non possono inserirsi.
                 _rilascia_planner()
+            if event.ok:
+                self._decisione_sospesa = False
+                self._decisione_ritenta = 0.0
+                self._decisione_richiesta_id = ""
+                if event.episode_id:
+                    self._decisione_fallimenti.pop(event.episode_id, None)
             if not event.ok:
                 # Nessuna frase del piano viene mostrata come azione
                 # iniziata se il motore l'ha rifiutata.
