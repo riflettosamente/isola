@@ -226,6 +226,9 @@ class Controllore:
         # mostra "modulo assente" invece di esplodere (isola_azioni.py
         # e' un componente opzionale anche nello shell).
         self.azioni = azioni
+        # La chat riceve il registro direttamente dalla fonte autorevole:
+        # Controllore + episodio del motore + resoconti SQLite.
+        self.conversazione.fonte_azioni = self.registro_azioni
 
         self._mostra_pensiero = mostra_pensiero or (lambda *a, **k: None)
         self._mostra_risposta = mostra_risposta or (lambda *a, **k: None)
@@ -593,6 +596,54 @@ class Controllore:
             self._mostra_risposta(str(evento.display))
         elif evento.event_type == "STEP_COMPLETED":
             self._mostra_risposta(f"✓ {evento.display}")
+
+    def registro_azioni(self) -> str:
+        """Vista breve e verificabile delle azioni per il prompt chat.
+
+        Lo stato corrente arriva dall'episodio del motore; gli episodi
+        terminali arrivano dai resoconti salvati in SQLite. Nessun testo
+        generato dal modello viene promosso a prova di esecuzione.
+        """
+        righe: list[str] = []
+        episodio = getattr(self.azioni, "episode", None) if self.azioni else None
+        if isinstance(episodio, dict):
+            stato = str(episodio.get("status") or "SCONOSCIUTO")
+            richiesta = str(episodio.get("richiesta") or "").strip()
+            obiettivo = str(episodio.get("goal") or "").strip()
+            piano = list(episodio.get("plan") or [])
+            completati = max(0, min(
+                int(episodio.get("current_index", 0)), len(piano)))
+            if stato == "IN_CORSO":
+                riga = f"EPISODIO ATTUALE: IN_CORSO; id={episodio.get('id', '')}"
+                if richiesta:
+                    riga += f"; richiesta={richiesta}"
+                if obiettivo:
+                    riga += f"; obiettivo={obiettivo}"
+                riga += f"; passi completati={completati}/{len(piano)}"
+                righe.append(riga)
+            elif stato in ("COMPLETATO", "ANNULLATO"):
+                riga = f"ULTIMO EPISODIO: {stato}; id={episodio.get('id', '')}"
+                if richiesta:
+                    riga += f"; richiesta={richiesta}"
+                if obiettivo:
+                    riga += f"; obiettivo={obiettivo}"
+                riga += f"; passi completati={completati}/{len(piano)}"
+                righe.append(riga)
+
+        try:
+            archivio = self.memoria.messaggi(
+                origine="azione", limite=5, recenti=True)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Registro azioni SQLite non leggibile")
+            archivio = []
+        for record in archivio:
+            testo = " ".join(str(record.get("testo") or "").split())
+            if testo:
+                righe.append(f"RESOCONTO ARCHIVIATO: {testo[:900]}")
+        if not righe:
+            return ("Nessun episodio di azione registrato. Non affermare di "
+                    "aver eseguito azioni fisiche non documentate.")
+        return "\n".join(righe)[:5000]
 
     def _salva_resoconto(self, episodio: dict) -> None:
         """Resoconto verificabile dell'episodio -> SQLite.
