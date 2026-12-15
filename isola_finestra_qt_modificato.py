@@ -1695,6 +1695,7 @@ class FinestraQt(QMainWindow):
         completati_progressivi = list(episodio.get("completed_steps") or [])
         progressivo = bool(vista.get("staged") or episodio.get("staged"))
         fase_numero = int(vista.get("phase_number") or episodio.get("phase_number") or 0)
+        obiettivo_fase = str(vista.get("phase_goal") or episodio.get("phase_goal") or "").strip()
         requester = str(episodio.get("requester") or "emi").strip().lower()
         richiesta = str(episodio.get("richiesta") or "").strip()
         obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
@@ -1742,8 +1743,9 @@ class FinestraQt(QMainWindow):
         else:
             desc_origine = origine_titolo
         if progressivo:
+            completati_visibili = len(completati_progressivi) + idx_corr
             valore_prog = (
-                f"{len(completati_progressivi)} passaggi completati"
+                f"{completati_visibili} passaggi completati"
                 + (f" · fase {fase_numero}" if fase_numero else " · in attesa della prima fase")
             )
         else:
@@ -1788,9 +1790,10 @@ class FinestraQt(QMainWindow):
                         QT_VERDE, "  ·  ".join(dettagli)))
             if piano:
                 lay.addSpacing(6)
-                lay.addWidget(self._titolo_gruppo(
-                    f"FASE {fase_numero}  ·  {len(piano)} passaggi decisi",
-                    QT_MUTED))
+                titolo_fase = f"FASE {fase_numero}  ·  {len(piano)} passaggi decisi"
+                if obiettivo_fase:
+                    titolo_fase += f"  ·  {obiettivo_fase}"
+                lay.addWidget(self._titolo_gruppo(titolo_fase, QT_MUTED))
                 in_attesa_emi = stato == "IN_ATTESA_DI_EMI"
                 for i, p in enumerate(piano, start=1):
                     if not isinstance(p, dict):
