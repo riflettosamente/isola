@@ -276,6 +276,8 @@ class Controllore:
         self._decisioni_progressive: "queue.Queue[tuple[str, Optional[dict]]]" = queue.Queue()
         self._decisione_richiesta_id = ""
         self._decisione_ritenta = 0.0
+        self._decisione_fallimenti: dict[str, int] = {}
+        self._decisione_sospesa = False
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
@@ -565,9 +567,23 @@ class Controllore:
                 continue
             self._decisione_richiesta_id = ""
             if not isinstance(decisione, dict):
-                LOGGER.warning("Rivalutazione episodio %s senza esito valido",
-                               episode_id[:12])
-                self._decisione_ritenta = time.monotonic() + 15.0
+                tentativi = self._decisione_fallimenti.get(episode_id, 0) + 1
+                self._decisione_fallimenti[episode_id] = tentativi
+                LOGGER.warning(
+                    "Rivalutazione episodio %s senza esito valido (%s/3)",
+                    episode_id[:12], tentativi,
+                )
+                if tentativi >= 3:
+                    # L'episodio resta IN_ATTESA_DI_DECISIONE: nessun
+                    # completamento inventato e nessuna chiamata infinita.
+                    self._decisione_sospesa = True
+                    self._mostra_risposta(
+                        "La valutazione si è interrotta perché non ricevo "
+                        "una risposta valida. L'attività resta in sospeso. "
+                        "Scrivimi «riprova» quando vuoi che continui."
+                    )
+                else:
+                    self._decisione_ritenta = time.monotonic() + (10.0 * tentativi)
                 continue
             esito = str(decisione.get("esito") or "")
             episodio["decision_note"] = ""
@@ -578,13 +594,29 @@ class Controllore:
                 })
                 if not evento.ok:
                     LOGGER.warning("Nuova fase rifiutata: %s", evento.reason)
-                    self._decisione_ritenta = time.monotonic() + 15.0
+                    if evento.reason in ("repeated_phase", "phase_limit"):
+                        # Arresto sicuro: l'episodio non è completato,
+                        # ma resta documentato come annullato.
+                        fermata = self.azioni.cancel(evento.display)
+                        if fermata.ok:
+                            episodio["final_display"] = (
+                                "Mi fermo: ho raggiunto il limite di fasi "
+                                "oppure la prossima fase ripete un'attività "
+                                "già svolta. Il compito non viene dichiarato "
+                                "completato."
+                            )
+                            self._mostra_risposta(episodio["final_display"])
+                            self._salva_resoconto(episodio)
+                        self._decisione_fallimenti.pop(episode_id, None)
+                    else:
+                        self._decisione_ritenta = time.monotonic() + 15.0
                 else:
                     self._mostra_risposta(
                         f"Proseguo: {decisione.get('obiettivo_fase') or episodio.get('goal')}"
                     )
                 continue
             if esito == "chiarimento":
+                self._decisione_fallimenti.pop(episode_id, None)
                 evento = self.azioni.wait_staged_for_emi(
                     str(decisione.get("domanda") or "Mi serve un chiarimento per proseguire.")
                 )
@@ -592,6 +624,7 @@ class Controllore:
                     self._mostra_risposta(evento.display)
                 continue
             if esito == "completato":
+                self._decisione_fallimenti.pop(episode_id, None)
                 # L'eventuale ritorno viene gestito come ultima fase, non
                 # confuso con il completamento del compito principale.
                 ritorno = str(episodio.get("ritorno") or "").strip()
@@ -1153,6 +1186,22 @@ class Controllore:
         if (
             isinstance(episodio_attivo, dict)
             and episodio_attivo.get("staged")
+            and episodio_attivo.get("status") == "IN_ATTESA_DI_DECISIONE"
+            and self._decisione_sospesa
+            and testo.strip().lower() in {"riprova", "riprendi", "continua"}
+        ):
+            episode_id = str(episodio_attivo.get("id") or "")
+            self._decisione_sospesa = False
+            self._decisione_fallimenti[episode_id] = 0
+            self._decisione_richiesta_id = ""
+            self._decisione_ritenta = 0.0
+            frase = "Riprovo a valutare come proseguire, senza perdere ciò che è già stato completato."
+            self._registra_turno(testo, frase)
+            self._mostra_risposta(frase)
+            return {"eseguito": True, "risposta": frase, "tipo": "ripresa_decisione"}
+        if (
+            isinstance(episodio_attivo, dict)
+            and episodio_attivo.get("staged")
             and episodio_attivo.get("status") == "IN_ATTESA_DI_EMI"
             and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
         ):
@@ -1162,6 +1211,9 @@ class Controllore:
                 # azzera il token della rivalutazione precedente.
                 self._decisione_richiesta_id = ""
                 self._decisione_ritenta = 0.0
+                self._decisione_fallimenti.pop(
+                    str(episodio_attivo.get("id") or ""), None)
+                self._decisione_sospesa = False
             frase = (
                 "Grazie, considero quello che mi hai detto e rivaluto come proseguire."
                 if evento.ok else evento.display
