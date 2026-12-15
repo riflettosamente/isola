@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.7.0
+version: 0.8.0
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
