@@ -1,6 +1,6 @@
-version: 2.22.0
+version: 2.23.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.22.0 — 15-12-2026
+Versione: 2.23.0 — 15-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -449,6 +449,26 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
     isola_webui.py legge F:\OPEN WebUI\data\webui.db in sola
     lettura, per le chat vecchie. Se OWUI viene disinstallato, quello
     storico sparisce con lui. Nessun import: era una scelta.
+
+6.7 AZIONI PROGRESSIVE — FASE 1 PREPARATA, NON ANCORA COLLEGATA
+    isola_azioni.py espone ora l'API opzionale:
+      - start_staged(): conserva obiettivo e identità episodio senza
+        precaricare i gesti;
+      - append_phase(): carica soltanto la fase appena decisa;
+      - PHASE_COMPLETED / IN_ATTESA_DI_DECISIONE: ferma l'episodio
+        al termine della fase, in attesa di una nuova decisione;
+      - completed_steps: conserva i passaggi delle fasi concluse.
+    current_view() espone modalità progressiva e progresso senza
+    inventare un totale futuro. Il TAB AZIONE distingue passaggi
+    completati e fase corrente; non mostra fasi non ancora decise.
+    isola_controllore.py include i passaggi progressivi nei resoconti
+    e nel registro azioni.
+    ATTENZIONE: il flusso attuale di Emi continua a usare
+    start_generated(). start_staged()/append_phase() non sono ancora
+    collegati al Pianificatore né al ciclo del Controllore. Questa
+    preparazione non cambia ancora il comportamento runtime.
+    Nessun test sulla macchina reale eseguito. Collegamento e
+    rivalutazione Gemma dopo ogni fase sono FASE 2.
 
 ==============================================================
 7. NOTE RESIDUE (non problemi, solo pulizia)
