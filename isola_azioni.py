@@ -1,5 +1,5 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.7.0
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.8.2
 version: 0.8.2
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
@@ -167,8 +167,7 @@ class IsolaActionEngine:
         completati = list(episode.get("completed_steps") or [])
         indice = int(episode.get("current_index", 0))
         totale_fase = len(episode.get("plan", []))
-        progress = len(completati) + min(
-            indice + (0 if waiting else (1 if step else 0)), totale_fase)
+        progress = len(completati) + min(indice, totale_fase)
         return {
             "status": status,
             "display": display,
