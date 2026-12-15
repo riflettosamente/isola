@@ -148,9 +148,88 @@ class CicloPonte:
         # Un solo pianificatore alla volta (come la finestra originale:
         # _planner_busy). plan_action puo' richiedere decine di secondi.
         self._pianificatore_occupato = False
+        self._lock_pianificatore = threading.Lock()
         self._thread_pianificatore: Optional[threading.Thread] = None
+        self._rivalutazione_in_corso: set[str] = set()
         # FASE H24-1: una sola iniziativa autonoma per volta.
         self._iniziativa_in_corso = False
+
+    def richiedi_rivalutazione(self, episode_id: str) -> bool:
+        """Avvia una rivalutazione per episodio usando il planner condiviso."""
+        episode_id = str(episode_id or "")
+        if (
+            not episode_id or not self.pianificatore or not self.azioni
+            or not self.cognizione or self._chiuso.is_set()
+        ):
+            return False
+        with self._lock_pianificatore:
+            if self._pianificatore_occupato or episode_id in self._rivalutazione_in_corso:
+                return False
+            episodio = self.azioni.episode or {}
+            if episodio.get("id") != episode_id or episodio.get("status") != "IN_ATTESA_DI_DECISIONE":
+                return False
+            self._pianificatore_occupato = True
+            self._rivalutazione_in_corso.add(episode_id)
+        threading.Thread(
+            target=self._rivaluta_fase,
+            args=(episode_id,),
+            daemon=True,
+            name="isola-rivalutazione",
+        ).start()
+        return True
+
+    def _rivaluta_fase(self, episode_id: str) -> None:
+        """Gemma rivaluta obiettivo e contesto; il worker non tocca l'engine."""
+        decisione = None
+        try:
+            episodio = self.azioni.episode or {}
+            if episodio.get("id") != episode_id:
+                return
+            from isola_posizioni import leggi_presenza
+            posizione = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+            completati = [
+                str(p.get("display") or "")
+                for p in (episodio.get("completed_steps") or [])
+                if isinstance(p, dict)
+            ]
+            try:
+                conversazione = "\\n".join(
+                    ("Emi: " if m.get("role") == "user" else "Isola: ")
+                    + str(m.get("content") or "")
+                    for m in self.cognizione.memoria  # placeholder
+                )
+            except Exception:
+                conversazione = ""
+            try:
+                memoria = self.cognizione.memoria
+            except Exception:
+                memoria = None
+            memory_context = ""
+            if memoria is not None:
+                try:
+                    records = memoria.messaggi(origine="azione", limite=5, recenti=True)
+                    memory_context = "\\n".join(
+                        str(item.get("testo") or "") for item in records
+                    )
+                except Exception:
+                    LOGGER.debug("Contesto azioni non leggibile", exc_info=True)
+            decisione = self.pianificatore.plan_next_phase(
+                goal=str(episodio.get("goal") or ""),
+                original_request=str(episodio.get("richiesta") or ""),
+                completed_steps=completati,
+                position=posizione,
+                conversation=conversazione,
+                memory_context=memory_context,
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Rivalutazione fase fallita")
+        finally:
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
+                self._rivalutazione_in_corso.discard(episode_id)
+        # Il Controllore verifica nuovamente ID e stato prima di applicare.
+        if self._controllore is not None:
+            self._controllore.accoda_decisione_progressiva(episode_id, decisione)
 
     def _audit_posizione(self) -> None:
         """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
@@ -413,10 +492,11 @@ class CicloPonte:
     # Dispatch del pianificatore (era IsolaThoughtWindow._dispatch_planner)
     # ------------------------------------------------------------------
     def _valuta_in_thread(self, risultato: Any) -> None:
-        if self._pianificatore_occupato:
-            self._mostra("Isola è già impegnata: nessun nuovo comando.",
-                         "sconosciuto")
-            return
+        with self._lock_pianificatore:
+            if self._pianificatore_occupato:
+                self._mostra("Isola è già impegnata: nessun nuovo comando.",
+                             "sconosciuto")
+                return
 
         testo = risultato.source_text or ""
 
@@ -439,7 +519,12 @@ class CicloPonte:
             return
 
         # 3) IL PIANIFICATORE decide
-        self._pianificatore_occupato = True
+        with self._lock_pianificatore:
+            if self._pianificatore_occupato:
+                self._mostra("Isola è già impegnata: nessun nuovo comando.",
+                             "sconosciuto")
+                return
+            self._pianificatore_occupato = True
         self._thread_pianificatore = threading.Thread(
             target=self._valuta,
             args=(risultato, precedente),
@@ -571,7 +656,10 @@ class CicloPonte:
         ):
             return
         self._rumore_percepito = stimolo
-        self._pianificatore_occupato = True
+        with self._lock_pianificatore:
+            if self._pianificatore_occupato:
+                return
+            self._pianificatore_occupato = True
         threading.Thread(
             target=self._pianifica_rumore,
             args=(stimolo,),
@@ -596,7 +684,8 @@ class CicloPonte:
             LOGGER.exception("Pianificatore sul rumore fallito")
             outcome = None
         finally:
-            self._pianificatore_occupato = False
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
         try:
             if not outcome or not outcome.get("azione"):
                 return     # Isola ha sentito e non e' andata: nessun moto
@@ -651,8 +740,11 @@ class CicloPonte:
             return False
         if self._chiuso.is_set():
             return False
-        self._iniziativa_in_corso = True
-        self._pianificatore_occupato = True
+        with self._lock_pianificatore:
+            if self._pianificatore_occupato:
+                return False
+            self._iniziativa_in_corso = True
+            self._pianificatore_occupato = True
         self._thread_pianificatore = threading.Thread(
             target=self._iniziativa,
             daemon=True,
@@ -700,10 +792,10 @@ class CicloPonte:
         except Exception:  # noqa: BLE001
             LOGGER.exception("Gestione dell'iniziativa autonoma fallita")
         finally:
-            # Il planner resta occupato fino all'esito di start_generated:
-            # nessun'altra richiesta puo' inserirsi tra piano e avvio.
-            self._pianificatore_occupato = False
-            self._iniziativa_in_corso = False
+            # Il planner resta occupato fino all'esito di start_generated.
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
+                self._iniziativa_in_corso = False
 
     def avvia(self) -> None:
         self._chiuso.clear()
