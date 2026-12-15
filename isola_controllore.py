@@ -611,15 +611,19 @@ class Controllore:
             richiesta = str(episodio.get("richiesta") or "").strip()
             obiettivo = str(episodio.get("goal") or "").strip()
             piano = list(episodio.get("plan") or [])
-            completati = max(0, min(
-                int(episodio.get("current_index", 0)), len(piano)))
-            if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI"):
+            storico = list(episodio.get("completed_steps") or [])
+            indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
+            completati = len(storico) + indice
+            totale_noto = len(storico) + len(piano)
+            if stato in (
+                "IN_CORSO", "IN_ATTESA_DI_EMI", "IN_ATTESA_DI_DECISIONE"
+            ):
                 riga = f"EPISODIO ATTUALE: {stato}; id={episodio.get('id', '')}"
                 if richiesta:
                     riga += f"; richiesta={richiesta}"
                 if obiettivo:
                     riga += f"; obiettivo={obiettivo}"
-                riga += f"; passi completati={completati}/{len(piano)}"
+                riga += f"; passi completati={completati}; passi pianificati finora={totale_noto}"
                 righe.append(riga)
             elif stato in ("COMPLETATO", "ANNULLATO"):
                 riga = f"ULTIMO EPISODIO: {stato}; id={episodio.get('id', '')}"
@@ -627,7 +631,7 @@ class Controllore:
                     riga += f"; richiesta={richiesta}"
                 if obiettivo:
                     riga += f"; obiettivo={obiettivo}"
-                riga += f"; passi completati={completati}/{len(piano)}"
+                riga += f"; passi completati={completati}; passi pianificati finora={totale_noto}"
                 righe.append(riga)
 
         try:
@@ -678,9 +682,12 @@ class Controllore:
         if stato not in ("COMPLETATO", "ANNULLATO"):
             return
         try:
-            piano = list(episodio.get("plan") or [])
-            completati = max(0, min(
-                int(episodio.get("current_index", 0)), len(piano)))
+            piano_corrente = list(episodio.get("plan") or [])
+            storico = list(episodio.get("completed_steps") or [])
+            indice_corrente = max(0, min(
+                int(episodio.get("current_index", 0)), len(piano_corrente)))
+            piano = storico + piano_corrente
+            completati = len(storico) + indice_corrente
             autonomo = str(episodio.get("requester") or "emi") != "emi"
             richiesta = str(episodio.get("richiesta") or "").strip()
             if not richiesta and not autonomo:
