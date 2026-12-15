@@ -268,6 +268,8 @@ class Controllore:
         # FASE 2: le rivalutazioni vengono calcolate in background dal
         # CicloPonte e applicate soltanto nel tick del Controllore.
         self.rivalutatore: Optional[Callable[[str], bool]] = None
+        self.prenota_pianificatore: Optional[Callable[[], bool]] = None
+        self.rilascia_pianificatore: Optional[Callable[[], None]] = None
         self._decisioni_progressive: "queue.Queue[tuple[str, Optional[dict]]]" = queue.Queue()
         self._decisione_richiesta_id = ""
         self._decisione_ritenta = 0.0
@@ -565,6 +567,7 @@ class Controllore:
                 self._decisione_ritenta = time.monotonic() + 15.0
                 continue
             esito = str(decisione.get("esito") or "")
+            episodio["decision_note"] = ""
             if esito == "continua":
                 evento = self.azioni.append_phase({
                     "obiettivo_fase": decisione.get("obiettivo_fase", ""),
@@ -601,6 +604,9 @@ class Controllore:
                     evento = self.azioni.append_phase({
                         "_finale": True,
                         "obiettivo_fase": f"Rientrare in {partenza}",
+                        "conclusione": str(
+                            decisione.get("conclusione") or "Ho completato l'attività."
+                        ),
                         "passi": [{
                             "testo": f"Torno in {partenza}.",
                             "durata": 3.0, "intent": "muovi",
@@ -1118,6 +1124,25 @@ class Controllore:
         # con il thread del ponte (docs/VERIFICA.md sez.23).
         self._segna_ponte(testo)
 
+        # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
+        if self._e_interrupt(testo):
+            event = None
+            if self.azioni is not None:
+                try:
+                    event = self.azioni.cancel("Richiesta di Emi dalla chat")
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("Annullamento fallito")
+            frase = (event.display if event is not None and event.ok
+                     else "Non sto facendo nulla da annullare.")
+            if (event is not None and event.ok
+                    and event.event_type == "EPISODE_CANCELLED"):
+                # Anche un episodio interrotto lascia un resoconto fedele:
+                # i passi completati restano distinti da quelli non eseguiti.
+                self._salva_resoconto(getattr(self.azioni, "episode", None) or {})
+            self._registra_turno(testo, frase)
+            self._mostra_risposta(frase)
+            return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
+
         # Una risposta a un chiarimento progressivo appartiene
         # all'episodio attivo: non deve essere interpretata come nuovo comando.
         episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
@@ -1137,25 +1162,6 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase,
                     "tipo": "chiarimento_azione"}
-
-        # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
-        if self._e_interrupt(testo):
-            event = None
-            if self.azioni is not None:
-                try:
-                    event = self.azioni.cancel("Richiesta di Emi dalla chat")
-                except Exception:  # noqa: BLE001
-                    LOGGER.exception("Annullamento fallito")
-            frase = (event.display if event is not None and event.ok
-                     else "Non sto facendo nulla da annullare.")
-            if (event is not None and event.ok
-                    and event.event_type == "EPISODE_CANCELLED"):
-                # Anche un episodio interrotto lascia un resoconto fedele:
-                # i passi completati restano distinti da quelli non eseguiti.
-                self._salva_resoconto(getattr(self.azioni, "episode", None) or {})
-            self._registra_turno(testo, frase)
-            self._mostra_risposta(frase)
-            return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
 
         pianificatore = getattr(self, "pianificatore", None)
         if pianificatore is None:
@@ -1185,6 +1191,29 @@ class Controllore:
                 for m in self.conversazione.storia())
         except Exception:  # noqa: BLE001
             contesto = ""
+        prenotato = False
+        prenota = getattr(self, "prenota_pianificatore", None)
+        rilascia = getattr(self, "rilascia_pianificatore", None)
+
+        def _rilascia_planner() -> None:
+            nonlocal prenotato
+            if prenotato and rilascia is not None:
+                try:
+                    rilascia()
+                finally:
+                    prenotato = False
+
+        if prenota is not None:
+            try:
+                prenotato = bool(prenota())
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Prenotazione Pianificatore fallita")
+                prenotato = False
+            if not prenotato:
+                frase = "Sto già valutando un'altra attività. Riprova tra poco."
+                self._registra_turno(testo, frase)
+                self._mostra_risposta(frase)
+                return {"eseguito": True, "risposta": frase, "tipo": "planner_occupato"}
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, conversation=contesto,
@@ -1193,6 +1222,7 @@ class Controllore:
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
         if outcome is None:
+            _rilascia_planner()
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
@@ -1200,6 +1230,7 @@ class Controllore:
             # di aver iniziato. La decisione del pianificatore, da sola,
             # non prova che l'azione sia partita.
             if self.azioni is None:
+                _rilascia_planner()
                 battuta = ("Non posso avviare questa azione: il motore "
                            "delle azioni non è disponibile.")
                 self._salva_azione_non_avviata(testo, "motore azioni assente")
@@ -1213,15 +1244,20 @@ class Controllore:
             # mai aggiunto in anticipo alla prima fase.
             ritorno = prepara_ritorno(
                 testo, outcome, pos, posizione_emi, aggiungi=False)
-            event = self.azioni.start_staged(
-                str(outcome.get("obiettivo") or "Completare la richiesta di Emi"),
-                requester="emi", richiesta=testo, partenza=pos,
-                posizione_emi=posizione_emi, ritorno=ritorno)
-            if event.ok:
-                fase = self.azioni.append_phase(outcome)
-                if not fase.ok:
-                    self.azioni.cancel("Prima fase progressiva non valida")
-                    event = fase
+            try:
+                event = self.azioni.start_staged(
+                    str(outcome.get("obiettivo") or "Completare la richiesta di Emi"),
+                    requester="emi", richiesta=testo, partenza=pos,
+                    posizione_emi=posizione_emi, ritorno=ritorno)
+                if event.ok:
+                    fase = self.azioni.append_phase(outcome)
+                    if not fase.ok:
+                        self.azioni.cancel("Prima fase progressiva non valida")
+                        event = fase
+            finally:
+                # La prenotazione resta attiva fino all'accettazione della
+                # prima fase: rumori e iniziative non possono inserirsi.
+                _rilascia_planner()
             if not event.ok:
                 # Nessuna frase del piano viene mostrata come azione
                 # iniziata se il motore l'ha rifiutata.
@@ -1245,6 +1281,7 @@ class Controllore:
             return {"eseguito": True, "risposta": battuta, "tipo": "azione",
                     "episode_id": event.episode_id, "ritorno": ritorno}
 
+        _rilascia_planner()
         rifiuto = str(outcome.get("rifiuto") or "").strip()
         if rifiuto:
             motivo = str(outcome.get("ragione") or "").strip()
