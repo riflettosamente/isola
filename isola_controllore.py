@@ -115,7 +115,10 @@ def prepara_ritorno(testo: str, outcome: dict, partenza: str,
         return ""
     destinazione = _destinazione_piano(passi)
     if not destinazione:
-        return ""                       # nessuna destinazione verificabile
+        # In modalità progressiva la prima fase può essere locale e una
+        # fase successiva può spostare Isola. Conserviamo l'intenzione di
+        # rientro: al termine verrà verificata la posizione effettiva.
+        return room_chat_label(id_partenza) if not aggiungi else ""
     id_emi = resolve_house_room(str(posizione_emi or ""), "")
     if id_emi and destinazione == id_emi:
         LOGGER.info(
