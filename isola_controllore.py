@@ -82,7 +82,8 @@ def _destinazione_piano(passi: list) -> str:
     return ultima
 
 
-def prepara_ritorno(testo: str, outcome: dict, partenza: str) -> str:
+def prepara_ritorno(testo: str, outcome: dict, partenza: str,
+                    posizione_emi: str = "") -> str:
     """Aggiunge all'episodio il passo di ritorno al punto di partenza.
 
     Vale SOLO per le azioni nate da una richiesta di Emi: le iniziative
@@ -93,7 +94,9 @@ def prepara_ritorno(testo: str, outcome: dict, partenza: str) -> str:
     Non si aggiunge quando:
       - Emi chiede esplicitamente di restare dove arriva;
       - lo scopo dell'azione E' raggiungere (Emi o la destinazione);
+      - la destinazione finale coincide con la posizione attuale di Emi;
       - il piano non lascia la stanza di partenza (o ci torna gia' da se').
+    Se la posizione di Emi non e' disponibile, mantiene la regola precedente.
     Restituisce l'etichetta della stanza di ritorno, o "" se niente.
     """
     if not isinstance(outcome, dict) or not outcome.get("azione"):
@@ -110,7 +113,16 @@ def prepara_ritorno(testo: str, outcome: dict, partenza: str) -> str:
     passi = outcome.get("passi")
     if not isinstance(passi, list) or not passi:
         return ""
-    if _destinazione_piano(passi) == id_partenza:
+    destinazione = _destinazione_piano(passi)
+    if not destinazione:
+        return ""                       # nessuna destinazione verificabile
+    id_emi = resolve_house_room(str(posizione_emi or ""), "")
+    if id_emi and destinazione == id_emi:
+        LOGGER.info(
+            "ritorno non pianificato: destinazione %s coincide con la "
+            "posizione attuale di Emi", room_chat_label(id_emi))
+        return ""
+    if destinazione == id_partenza:
         return ""                       # non si allontana, o gia' torna
     etichetta = room_chat_label(id_partenza)
     passo = {"testo": f"Torno in {etichetta}.", "durata": 3.0,
@@ -909,10 +921,13 @@ class Controllore:
         # FASE 6: al pianificatore va SOLO la posizione di Isola (punto di
         # partenza). Quella di Emi resta fuori: lui non deve saperla.
         try:
-            pos = (leggi_presenza(
-                getattr(self.cognizione, "uploads_dir", None)).isola or "")
+            presenza = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None))
+            pos = presenza.isola or ""
+            posizione_emi = presenza.emi or ""
         except Exception:  # noqa: BLE001
             pos = ""
+            posizione_emi = ""
         # FASE 7: contesto conversazionale al pianificatore. La richiesta
         # CORRENTE non e' ancora nello storico (viene registrata dopo, in
         # _registra_turno/_chat): nessuna duplicazione fra `message` e
@@ -939,7 +954,7 @@ class Controllore:
         if outcome.get("azione"):
             # FASE ritorno: se l'azione allontana Isola dalla sua stanza,
             # il rientro diventa un passo muovi dello STESSO episodio.
-            ritorno = prepara_ritorno(testo, outcome, pos)
+            ritorno = prepara_ritorno(testo, outcome, pos, posizione_emi)
             battuta = str(outcome.get("risposta") or "").strip()
             if not battuta:
                 battuta = "Vado a vedere."
