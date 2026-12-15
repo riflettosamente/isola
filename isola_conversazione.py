@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.5
+version: 0.4.6
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -251,17 +251,16 @@ class Conversazione:
         return self._prompt_cache
 
     def system_prompt(self) -> str:
-        """System prompt + DOVE SI TROVA Isola.
+        """System prompt + posizione di Isola + presenza locale verificata.
 
-        FASE 2 — principio epistemico: a Gemma arriva SOLO la posizione
-        di Isola e il SUO stato. La posizione di Emi resta al gate di
-        presenza, che e' interno al sistema: Isola deve acquisirla per
-        percezione, esperienza o memoria (compito della FASE 3).
+        La posizione di Emi resta nascosta quando le stanze sono diverse
+        o una delle due e' ignota. Se il gate conferma la stessa stanza,
+        Gemma riceve il fatto operativo che Emi e Isola sono insieme:
+        non e' una deduzione dalla cronologia, ma un dato verificato
+        dal file di stato in questo turno.
 
-        isola_stato_corporeo.txt e' il file di verita': senza, in chat
-        Isola non sa in quale stanza sia e la domanda "dove sei?" resta
-        senza dati (nessuna posizione inventata). La posizione non sta
-        nel DNA perche' cambia: entra qui, a ogni turno.
+        isola_stato_corporeo.txt e' il file di verita': senza dati
+        verificabili non si inventa alcuna posizione.
         """
         base = str(self.carica_prompt().get("testo") or "")
         # Il registro proviene dal Controllore e dal motore, non da Gemma.
@@ -296,15 +295,38 @@ class Conversazione:
         # SOLO quando Isola ed Emi sono nella stessa stanza (cio' che
         # l'arrivo rende possibile). In stanze diverse NON viene
         # anticipata: Isola non deve conoscere dove sia Emi.
+        presenza = None
         try:
-            from isola_posizioni import percezione_visiva
+            from isola_posizioni import (
+                CONSENTITA, leggi_presenza, percezione_visiva,
+            )
 
+            # Una sola lettura fornisce il dato verificato per questo
+            # turno. La stanza di Emi non viene mai esposta se diversa.
+            presenza = leggi_presenza(self.uploads)
             vista = percezione_visiva(self.uploads)
-        except Exception:  # noqa: BLE001 — nessuna vista, nessun danno
+        except Exception:  # noqa: BLE001 — la chat resta disponibile
             vista = ""
+
+        contesto_presenza = ""
+        if presenza is not None and presenza.stato == CONSENTITA:
+            stanza = str(presenza.isola or "questa stanza").strip()
+            contesto_presenza = (
+                "\n\n[Presenza verificata dal sistema in questo turno]\n"
+                f"Emi e Isola sono nella stessa stanza: {stanza}. "
+                "La presenza fisica di Emi qui e' verificata dal sistema. "
+                "Considera questo dato come lo stato attuale, prioritario "
+                "rispetto a eventuali frasi precedenti della cronologia. "
+                "Non affermare che Emi e Isola siano in stanze diverse "
+                "finche' questo dato resta valido."
+            )
+
         if vista:
-            return f"{base}\n\n[Dove sei]: {dove}\n\n[Percezione]: {vista}"
-        return f"{base}\n\n[Dove sei]: {dove}"
+            return (
+                f"{base}\n\n[Dove sei]: {dove}"
+                f"{contesto_presenza}\n\n[Percezione]: {vista}"
+            )
+        return f"{base}\n\n[Dove sei]: {dove}{contesto_presenza}"
 
     def _stato_corporeo(self) -> str:
         """La posizione DI ISOLA e il SUO stato, dal file di verita'.
