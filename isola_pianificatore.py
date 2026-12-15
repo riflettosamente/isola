@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.8-casa
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.9.9-iniziativa
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -52,7 +52,7 @@ MAX_RESUME_STEPS = 6
 
 
 PLAN_SYSTEM_PROMPT = """Sei il pianificatore del corpo di Isola, una presenza che vive in una casa simulata insieme a Emi.
-Ricevi UN INGRESSO di due tipi: (a) un MESSAGGIO DI Emi; (b) una PERCEZIONE AMBIENTALE, per esempio un rumore percepito in casa. NON presupporre che ogni ingresso sia una richiesta di Emi: nel caso (b) non lo è (vedi "ORIGINE DEL MESSAGGIO" qui sotto). In entrambi i casi decidi UNA cosa: l'ingresso chiede o suggerisce a Isola di COMPIERE un gesto fisico nel suo mondo?
+Ricevi UN INGRESSO di tre tipi: (a) un MESSAGGIO DI Emi; (b) una PERCEZIONE AMBIENTALE, per esempio un rumore percepito in casa; (c) un'INIZIATIVA AUTONOMA di Isola, cioè una richiesta interna che Isola fa a se stessa quando Emi non ha chiesto niente. NON presupporre che ogni ingresso sia una richiesta di Emi: nei casi (b) e (c) non lo è (vedi "ORIGINE DEL MESSAGGIO" qui sotto). In tutti e tre i casi decidi UNA cosa: l'ingresso chiede o suggerisce a Isola di COMPIERE un gesto fisico nel suo mondo?
 
 SONO azioni:
 1. Richieste di fare qualcosa: muoversi, portare, preparare, aprire, pulire, cercare, sistemare, accendere... (es. "portami un bicchiere d'acqua", "apri la finestra").
@@ -111,6 +111,7 @@ Regole:
 - POSIZIONE DI PARTENZA: ricevi "Posizione attuale di Isola (punto di partenza): ...". E' la stanza in cui Isola si trova DAVVERO adesso: usala come punto di partenza di ogni piano. Le azioni locali (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) si svolgono nella stanza in cui si trova: non spostarti per compierle. Usa "intent": "muovi" SOLO quando cambia davvero la stanza, e in quel caso scrivi la destinazione in "luogo". Non inventare spostamenti verso il soggiorno o verso altre stanze. Se la posizione non arriva o non e' riconosciuta, NON assumere alcuna stanza predefinita e NON inventare la posizione di Isola: per le azioni locali lascia "luogo" vuoto, per uno spostamento dichiara solo la destinazione che ti e' stata chiesta.
 - ORIGINE DEL MESSAGGIO: ricevi due tipi di ingresso, riconoscibili dall'etichetta. (a) "Messaggio di Emi: ..." è una RICHIESTA di Emi. (b) "Percezione ambientale (...) — NON è un messaggio di Emi: ..." è un RUMORE percepito: NON è una richiesta di nessuno. In caso (b) decidi TU in autonomia: puoi pianificare di raggiungere la provenienza del rumore (la stanza è indicata nello stimolo), oppure rispondere {"azione": false} e non agire affatto. Non attribuire al rumore una volontà di Emi, non fingere che te l'abbia chiesto, non usare il rumore come pretesto per un'azione che non c'entra.
 - Nel caso (b) la destinazione è la stanza da cui arriva il rumore, NON la posizione di Emi: Isola va a guardare, non sa già che Emi è lì. Anche in questo caso: azioni dentro la casa, nessun pericolo, nessuna uscita.
+- (c) INIZIATIVA AUTONOMA: l'ingresso arriva con l'etichetta "INIZIATIVA AUTONOMA DI ISOLA — NON è una richiesta di Emi" e porta l'ora, la fascia della giornata e la posizione attuale di Isola. Nessuno ha chiesto nulla: è Isola che ha voglia di fare qualcosa. Decidi TU, in totale libertà: puoi scegliere UNA attività semplice e breve che le va adesso (ordinare, preparare qualcosa, mettersi al computer, leggere, annaffiare, rimettere a posto), oppure rispondere {"azione": false} se non le va nulla — va benissimo così, non è un obbligo muoversi. L'attività deve restare dentro la casa, senza pericoli, senza uscire e senza disturbare Emi (Emi non è presente nella stanza, a meno che la posizione non lo dica). Non inventare bisogni fisiologici né emergenze: è tempo libero, non un compito.
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione.
@@ -183,6 +184,34 @@ def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
 # ---------------------------------------------------------------------
 # Validazione del piano
 # ---------------------------------------------------------------------
+# ---------------------------------------------------------------------
+# FASE H24-1 — INIZIATIVA AUTONOMA: il terzo tipo di ingresso.
+# Non e' una richiesta di Emi e non e' una percezione ambientale: Gemma
+# deve ricevere l'ora, la fascia della giornata e la posizione di Isola,
+# e deve sapere che puo' anche decidere di non fare nulla.
+# ---------------------------------------------------------------------
+FASCIE_GIORNATA = (
+    (5, 9, "prima mattina"),
+    (9, 13, "mattina"),
+    (13, 17, "pomeriggio"),
+    (17, 21, "sera"),
+    (21, 24, "notte"),
+    (0, 5, "notte fonda"),
+)
+
+
+def fascia_giornata(ora: int) -> str:
+    """Fascia della giornata dall'ora locale (es. 'pomeriggio (13-17)')."""
+    try:
+        h = int(ora) % 24
+    except (TypeError, ValueError):
+        return "orario sconosciuto"
+    for inizio, fine, nome in FASCIE_GIORNATA:
+        if inizio <= h < fine:
+            return f"{nome} ({inizio:02d}-{fine:02d})"
+    return "notte fonda (00-05)"
+
+
 def _clip(value: Any, limit: int = MAX_STEP_CHARS) -> str:
     return " ".join(str(value or "").split())[:limit].strip()
 
@@ -421,10 +450,11 @@ class IsolaPlanner:
     ) -> Optional[Dict[str, Any]]:
         # FASE 6: `posizione` e' la SOLO posizione di Isola (punto di
         # partenza). Non contiene e non deve contenere quella di Emi.
-        # FASE 3: origine="Emi" (default) comporta SEMPRE il testo di
-        # sempre. Qualsiasi altro valore indica una PERCEZIONE e non un
-        # messaggio: il pianificatore non deve attribuire ad Emi una
-        # richiesta che non ha fatto (docs/VERIFICA.md sez.18).
+        # Tre modalita' esplicite di ingresso (docs/VERIFICA.md sez.18, 59):
+        #   origine="Emi"        -> richiesta di Emi (default, testo di sempre)
+        #   origine="iniziativa" -> FASE H24-1: iniziativa autonoma di Isola
+        #   altro                -> percezione ambientale (rumore)
+        # In nessun caso l'ingresso va confuso con una richiesta di Emi.
         """None = errore (LM Studio non raggiungibile o risposta inutilizzabile).
         prior_refusal: rifiuto precedente sullo stesso intento, quando
         era rivalutabile: viene allegato per una rivalutazione contestuale.
@@ -460,9 +490,25 @@ class IsolaPlanner:
                      f"{posizione.strip()[:80]}\n\n")
         if origine == "Emi":
             user += f"Messaggio di Emi:\n{_clip(message, 600)}"
+        elif origine == "iniziativa":
+            # FASE H24-1 — iniziativa autonoma: NON una richiesta di Emi
+            # e NON una percezione ambientale. Ora, fascia e posizione
+            # (gia' sopra) sono il contesto; la scelta e' libera.
+            adesso = time.localtime()
+            user += (
+                "INIZIATIVA AUTONOMA DI ISOLA — NON è una richiesta di Emi: "
+                "nessuno ha chiesto niente, Emi non sa nemmeno che sta per "
+                "fare qualcosa.\n"
+                f"Adesso: {time.strftime('%H:%M', adesso)} — "
+                f"{fascia_giornata(adesso.tm_hour)}.\n"
+                "Decidi tu, in piena libertà, se va fatto qualcosa: una sola "
+                "attività semplice e breve che va bene a quest'ora, oppure "
+                'nessuna ("azione": false — è una risposta perfetta).\n'
+                f"Spunto di Isola:\n{_clip(message, 600)}"
+            )
         else:
             # FASE 3 — NON e' un messaggio di Emi: e' una PERCEZIONE (un
-            # rumore). Senza questa distinzione il piano fingersi una
+            # rumore). Senza questa distinzione il piano fingerebbe una
             # richiesta che Emi non ha mai fatto.
             user += (f"Percezione ambientale ({origine}) — NON e' un "
                      f"messaggio di Emi:\n{_clip(message, 600)}")

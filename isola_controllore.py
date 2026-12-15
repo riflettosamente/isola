@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.2.0
+version: 0.3.0
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -140,6 +140,17 @@ PAUSA_PENSIERO_MS = (90_000, 180_000)
 
 ATTESA_RIPOSO_MS = 8_000
 
+# ---------------------------------------------------------------------
+# FASE H24-1 — INIZIATIVA AUTONOMA (il "quando", non il "come")
+# ---------------------------------------------------------------------
+# Quanto deve stare ferma Emi prima che Isola possa pensare a qualcosa
+# di proprio. Molto piu' lunga dell'attesa del riposo della chat (8 s):
+# qui si aspetta che la conversazione sia davvero finita.
+INIZIATIVA_RIPOSO_S = 300
+# Minimo fra due richieste: evita di interpellare il pianificatore a
+# ogni tick (il tick gira ogni 500 ms).
+INIZIATIVA_INTERVALLO_S = 240
+
 # --- SINTESI DEI DESIDERI (opzione B, provata a v1.19.0) ---
 # Il modello esprime in PRIMA PERSONA cio' che Isola vuole, non cio' che
 # ha capito: la nota di progresso (traccia_nota) descrive il lavoro
@@ -218,6 +229,13 @@ class Controllore:
 
         self._ultimo_messaggio = 0.0
         self._prossimo_pensiero = 0.0
+        # --- FASE H24-1: iniziativa autonoma ---
+        # Il "come" non sta qui: viene eseguito dal CicloPonte, che possiede
+        # gia' pianificatore, motore azioni e mutex. Senza callback, nessuna
+        # iniziativa viene mai richiesta.
+        self.iniziativa: Optional[Callable[[], bool]] = None
+        self._ultima_iniziativa = 0.0
+        self._riposo_da = 0.0
         self._thread: Optional[threading.Thread] = None
         self._thread_invio: Optional[threading.Thread] = None
 
@@ -660,6 +678,12 @@ class Controllore:
         # bloccato, il pensiero non parte nemmeno qui.
         if self.cognizione.is_locked_by_webui():
             return False
+        # FASE H24-1 — qui Isola e' davvero a riposo (Emi non scrive, nessun
+        # pensiero in corso, finestra libera): e' il momento giusto per
+        # chiederle se ha voglia di fare qualcosa di proprio. Si auto-limita
+        # con le due soglie, quindi non interpellera' il pianificatore a
+        # ogni tick.
+        self._iniziativa_autonoma()
         if time.monotonic() < self._prossimo_pensiero:
             return False
         self._in_corso.set()
@@ -668,6 +692,38 @@ class Controllore:
         )
         self._thread.start()
         return True
+
+    # ------------------------------------------------------------------
+    # FASE H24-1 — INIZIATIVA AUTONOMA: solo il "quando"
+    # ------------------------------------------------------------------
+    def _iniziativa_autonoma(self) -> bool:
+        """Chiede al CicloPonte un'attivita' autonoma, se e' il momento.
+
+        Regole di tempo (lo stato temporale era gia' disponibile):
+          - Emi deve essere ferma da INIZIATIVA_RIPOSO_S, misurato
+            dall'ultimo messaggio o dall'avvio della sessione;
+          - tra due richieste devono passare INIZIATIVA_INTERVALLO_S,
+            cosi' il pianificatore non viene interpellato a ogni tick.
+        Il "come" (pianificatore, scelta, avvio, mutex) e' tutto nel
+        CicloPonte: qui non nasce nessun secondo ciclo di lavoro.
+        """
+        richiesta = getattr(self, "iniziativa", None)
+        if richiesta is None:
+            return False
+        adesso = time.monotonic()
+        riposa_da = adesso - max(self._ultimo_messaggio, self._riposo_da)
+        if riposa_da < INIZIATIVA_RIPOSO_S:
+            return False
+        if adesso - self._ultima_iniziativa < INIZIATIVA_INTERVALLO_S:
+            return False
+        # si segna il tentativo anche se poi non parte: senza questo, un
+        # CicloPonte impegnato provocherebbe una richiesta ogni 500 ms
+        self._ultima_iniziativa = adesso
+        try:
+            return bool(richiesta())
+        except Exception:  # noqa: BLE001 — mai fermare il ciclo dei pensieri
+            LOGGER.debug("iniziativa autonoma non richiesta", exc_info=True)
+            return False
 
     def _annulla(self) -> bool:
         return self.cognizione.chat_attiva
@@ -955,6 +1011,10 @@ class Controllore:
         # nuova sessione: il primo pensiero riparte dal corpo
         self._primo_pensiero = True
         self._ripresa_dopo_chat = False
+        # FASE H24-1: la sessione riparte da adesso. Senza, il primo tick
+        # dopo l'avvio chiederebbe gia' un'iniziativa autonoma.
+        self._riposo_da = time.monotonic()
+        self._ultima_iniziativa = 0.0
         pausa = self._rand.randint(self._pausa[0], self._pausa[1])
         self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
         self._mostra_stato("A riposo — in ascolto dei pensieri")

@@ -1,6 +1,6 @@
-version: 2.20.0
+version: 2.22.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.20.0 — 15-12-2026
+Versione: 2.22.0 — 15-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -12,14 +12,16 @@ cosa e' stato verificato, cosa resta da provare, cosa non esiste.
 1. ARCHITETTURA E STATO DEI MODULI
 ==============================================================
 
-Applicazione Python + CustomTkinter. Il motore cognitivo e' estratto
+Applicazione Python con UI PySide6 (Qt). Il motore cognitivo e' estratto
 da isola_pensiero.pyw (archetipo, NON caricato).
 
 MODULO                          VERSIONE   RUOLO / STATO
-isola_customtkinter.pyw         1.1.2      ENTRY POINT: costruisci() + avvia
+isola_customtkinter.pyw         1.2.0      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
-isola_controllore.py            0.2.0      Controllore: pensieri, gate, azioni
-isola_finestra_qt_modificato.py 0.6.1     Finestra Qt (percorso principale, PySide6)
+isola_controllore.py            0.3.0      Controllore: pensieri, gate, azioni,
+                                             iniziativa autonoma (il QUANDO)
+isola_finestra_qt_modificato.py 0.7.0     Finestra Qt (percorso principale,
+                                             PySide6) + TAB AZIONE
 isola_ui.py                     0.26.0     costanti/regole condivise +
                                              finestra CTk (RETIRATA, solo test)
 isola_cognitive_engine.py       0.6.3      cervello: vocabolari, casa, DNA, pensiero
@@ -27,7 +29,8 @@ isola_cognizione.py             0.3.1      sottoclasse del motore (ciclo pensier
 isola_conversazione.py          0.4.5      turno di chat + prompt + strumenti
 isola_llm.py                    0.1.2      UNICO worker verso LM Studio (code a priorita')
 isola_memoria.py                0.2.1      SQLite = fonte + proiezione _ctk
-isola_pianificatore.py          0.9.8-casa piano/azione/rifiuto (una chiamata)
+isola_pianificatore.py          0.9.9-iniziativa piano/azione/rifiuto con
+                                             3 ingressi: Emi, rumore, iniziativa
 isola_azioni.py                 0.8.2      episodi, passi, posizione di Isola
                                              + telemetria MUOVI (sola diagnosi)
 isola_chat_ponte.py             —          marcatore + annullamento + audit
@@ -43,7 +46,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.20.0    questo documento
+ANALISI_riutilizzo_cervello.txt 2.22.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -107,7 +110,7 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-Verifiche automatiche in fase di sviluppo: 844 controlli, eseguiti a
+Verifiche automatiche in fase di sviluppo: 901 controlli, eseguiti a
 ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
 coprono la logica, NON costituiscono una prova dell'applicazione in
 esecuzione (vedi sez.4). La storia di come sono arrivate qui e'
@@ -191,6 +194,42 @@ nell'archivio.
       l'import inutilizzato di DEFAULT_UPLOADS, docstring e commenti
       ripuliti dai riferimenti superati. TICK_MS, NOME_PROIEZIONE_CTK,
       CicloPonte e gli import opzionali: intatti.
+  [x] H24 FASE 1 — INIZIATIVA AUTONOMA (prima parte; tre pezzi gia'
+      esistenti collaborano, nessun nuovo motore ne' secondo ciclo):
+      - Controllore 0.3.0 decide il QUANDO dentro il Suo tick: Emi non
+        scrive, chat a riposo, nessun pensiero in corso, finestra libera.
+        Soglie nuove INIZIATIVA_RIPOSO_S = 300 s e INIZIATIVA_INTERVALLO_S
+        = 240 s, calcolate sul tempo gia' monitorato (_ultimo_messaggio)
+        e azzerate a ogni avvio di sessione. Non crea thread ne' code.
+      - CicloPonte 1.2.0 e' l'unica PORTA (richiedi_iniziativa) e riusa il
+        Suo pianificatore, il Suo mutex _pianificatore_occupato e il Suo
+        motore azioni; si rifiuta da sola se il pianificatore e' gia'
+        impegnato (Emi o rumore), se un'iniziativa e' in corso o se esiste
+        un episodio attivo. Il thread mantiene il nome esistente
+        "isola-pianificatore": nessun secondo worker.
+      - Pianificatore 0.9.9-iniziativa: terza modalita' esplicita
+        origine="iniziativa", NON trattata come percezione ambientale. A
+        Gemma arrivano ora locale, fascia della giornata
+        (fascia_giornata: prima mattina, mattina, pomeriggio, sera, notte,
+        notte fonda), la posizione attuale di Isola e la consapevolezza
+        che nessuno ha chiesto nulla; puo' scegliere UNA attivita' semplice
+        e breve oppure {"azione": false}.
+      - Esecuzione con IsolaActionEngine.start_generated(...,
+        requester="isola"): nessun avvio su episodio attivo, nessun
+        messaggio nella chat di Emi (solo log). Il pannello AZIONE resta
+        l'unica finestra visibile dell'attivita' autonoma e la distingue
+        gia' come "Iniziativa autonoma di Isola".
+      NON fatto perche' compete alla FASE 2: interruzione, pausa e
+      ritorno da Emi.
+  [x] TAB AZIONE nella colonna destra (Qt 0.7.0): il pannello AZIONE
+      (SEZ-07) e' stato spostato dalla colonna sinistra alla colonna
+      laterale destra come nuovo TAB ("Azione") accanto a Intuizioni,
+      Desideri e Memoria. Dispone di spazio verticale scorrevole per
+      mostrare stato, origine (Richiesta di Emi o Iniziativa autonoma di
+      Isola), obiettivo, passo attuale ed elenco completo dei passaggi
+      con stato (✓ completato, ▶ in corso, ⏸ in attesa, · in coda) e
+      destinazione. Nessuna duplicazione del motore delle azioni ne'
+      modifica alla logica di esecuzione.
   [x] Diario delle discussioni: UN file per giornata, criterio solo il
       calendario (tool 0.3.0). Prima il numero lo decideva il modello e
       ogni salvataggio poteva cambiare file; nella 0.2.0 il tool usava
@@ -307,6 +346,11 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       chiusura pulita in esecuzione.
       MOTIVO: qui non esistono PySide6 ne' un display: la finestra e'
       collegata e verificata staticamente, ma NON e' mai stata eseguita.
+  [ ] Iniziativa autonoma in esecuzione reale: dopo ~5 minuti di riposo
+      Isola deve scegliere (o non scegliere) un'attivita', che compare nel
+      TAB AZIONE SENZA scrivere nella chat. MOTIVO: soglie provate con
+      orologio finto; la scelta reale di Gemma, incluso "non faccio
+      nulla", va vista girare con LM Studio acceso.
   [ ] ELIMINAZIONE della finestra CustomTkinter in isola_ui.py:
       1.713 righe non piu' raggiungibili dall'app, ancora usate da 173
       asserzioni. Da togliere DOPO il porting dei test dei pannelli su

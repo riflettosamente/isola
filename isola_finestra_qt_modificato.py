@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.6.1
+version: 0.7.0
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
@@ -43,6 +43,13 @@ AVVIO
     Cosi' di Controllore, memoria, conversazione, LLM e ponte esiste
     UNA sola istanza.
 
+    0.7.0 — TAB AZIONE NELLA COLONNA DESTRA: il pannello AZIONE (SEZ-07)
+    viene spostato dalla colonna sinistra alla colonna laterale destra
+    come nuovo TAB accanto a INTUIZIONI, DESIDERI e MEMORIA, con spazio
+    verticale dedicato per mostrare stato, origine (richiesta di Emi o
+    iniziativa autonoma di Isola), obiettivo e l'elenco completo dei
+    passaggi con avanzamento. Nessuna duplicazione del motore ne'
+    modifica alla logica di esecuzione.
     0.6.1 — MARKUP DEI FUMETTI: i delimitatori spariscono SEMPRE, anche
     senza isola_ui (parser locale) e anche a meta' animazione; blocchi
     segmentati una volta sola e condivisi fra fumetto e scrittura.
@@ -962,14 +969,14 @@ class FinestraQt(QMainWindow):
         casa.setLayout(self._righe_casa)
         sinistra.addWidget(self._sezione("POSIZIONE", casa))
 
-        # SEZ-07 azione (stato a destra del titolo)
+        # SEZ-07 azione: spostata nella colonna destra come TAB ("Azione").
+        # Le due etichette restano istanziate per piena compatibilita'.
         self.etichetta_azione = QLabel("Nessuna azione fisica in corso.")
         self.etichetta_azione.setObjectName("valore")
         self.etichetta_azione.setWordWrap(True)
         self.etichetta_azione_stato = QLabel("")
         self.etichetta_azione_stato.setObjectName("nota_card")
-        sinistra.addWidget(self._sezione("AZIONE", self.etichetta_azione,
-                                         nota=self.etichetta_azione_stato))
+        self._firma_azione: Any = None
 
         # --- colonna CENTRALE: chat a fumetti (SEZ-11)
         centro_card = QFrame()
@@ -1039,10 +1046,12 @@ class FinestraQt(QMainWindow):
         self.lista_intuizioni = self._lista()
         self.lista_desideri = self._lista()
         self.lista_memoria = self._lista()
+        self.lista_azione = self._lista()
         for i, (nome, pagina) in enumerate((
                 ("Intuizioni", self.lista_intuizioni),
                 ("Desideri", self.lista_desideri),
-                ("Memoria", self.lista_memoria))):
+                ("Memoria", self.lista_memoria),
+                ("Azione", self.lista_azione))):
             b = QPushButton(nome)
             b.setObjectName("segmento")
             b.setCheckable(True)
@@ -1617,26 +1626,174 @@ class FinestraQt(QMainWindow):
                 prov, dict) else "off"
             pillola.imposta(valore if valore in ("on", "warn") else "off")
 
-    def _aggiorna_azione(self) -> None:
+    # ------------------------------------------------------------------
+    # SEZ-07 TAB AZIONE (richieste di Emi + attivita' autonome di Isola)
+    # ------------------------------------------------------------------
+    def _aggiorna_azione(self, forza: bool = False) -> None:
+        """Aggiorna il TAB AZIONE (SEZ-07) e le etichette di stato.
+
+        Legge in sola lettura da self.ctrl.azioni (current_view + episode)
+        senza duplicare il motore delle azioni ne' alterarne la logica.
+        Mostra sia le azioni richieste da Emi sia le attivita' autonome
+        di Isola, con obiettivo, stato e l'elenco completo dei passaggi.
+        """
         azioni = getattr(self.ctrl, "azioni", None)
+        lay = (self.lista_azione.widget()._lay
+               if getattr(self, "lista_azione", None) is not None else None)
         if azioni is None:
             self.etichetta_azione_stato.setText("modulo assente")
             self.etichetta_azione.setText("Nessuna azione fisica in corso.")
+            if lay is not None and (forza or getattr(self, "_firma_azione", None) != ("assente",)):
+                self._firma_azione = ("assente",)
+                self._svuota(lay)
+                lay.addWidget(self._titolo_gruppo("STATO ATTIVITÀ", QT_OFF))
+                lay.addWidget(self._riga_memoria(
+                    "Modulo azioni non collegato",
+                    "Nessuna azione fisica in corso.",
+                    "modulo assente", QT_OFF))
+                lay.addStretch()
             return
         try:
             vista = azioni.current_view()
         except Exception:  # noqa: BLE001
             self.etichetta_azione_stato.setText("errore")
+            if lay is not None and (forza or getattr(self, "_firma_azione", None) != ("errore",)):
+                self._firma_azione = ("errore",)
+                self._svuota(lay)
+                lay.addWidget(self._titolo_gruppo("STATO ATTIVITÀ", QT_WARN))
+                lay.addWidget(self._riga_memoria(
+                    "Errore di lettura",
+                    "impossibile interrogare il motore delle azioni",
+                    "errore", QT_WARN))
+                lay.addStretch()
             return
+
         stato = str(vista.get("status") or "NESSUNA_AZIONE")
-        display = str(vista.get("display")
-                      or "Nessuna azione fisica in corso.")
-        corrente = vista.get("progress_current") or 0
-        totale = vista.get("progress_total") or 0
-        if totale:
-            display = f"[{corrente}/{totale}]  {display}"
-        self.etichetta_azione_stato.setText(stato.replace("_", " ").lower())
+        display_raw = str(vista.get("display")
+                          or "Nessuna azione fisica in corso.")
+        corrente = int(vista.get("progress_current") or 0)
+        totale = int(vista.get("progress_total") or 0)
+        display = (f"[{corrente}/{totale}]  {display_raw}"
+                   if totale else display_raw)
+        stato_leggibile = stato.replace("_", " ").lower()
+        self.etichetta_azione_stato.setText(stato_leggibile)
         self.etichetta_azione.setText(display)
+
+        if lay is None:
+            return
+
+        episodio = getattr(azioni, "episode", None)
+        episodio = episodio if isinstance(episodio, dict) else {}
+        piano = list(episodio.get("plan") or [])
+        requester = str(episodio.get("requester") or "emi").strip().lower()
+        richiesta = str(episodio.get("richiesta") or "").strip()
+        obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
+        idx_corr = int(episodio.get("current_index") or 0)
+        step_started = bool(episodio.get("step_started"))
+
+        firma = (
+            stato, vista.get("episode_id"), obiettivo, display_raw,
+            corrente, totale, requester, richiesta, idx_corr, step_started,
+            tuple(str((p or {}).get("display") or (p or {}).get("testo") or "")
+                  for p in piano if isinstance(p, dict)),
+        )
+        if not forza and getattr(self, "_firma_azione", None) == firma:
+            return
+        self._firma_azione = firma
+        self._svuota(lay)
+
+        if stato == "IN_CORSO":
+            col_stato = QT_ACCENTO
+        elif stato == "IN_ATTESA_DI_EMI":
+            col_stato = QT_WARN
+        elif stato == "COMPLETATO":
+            col_stato = QT_VERDE
+        else:
+            col_stato = QT_OFF
+
+        lay.addWidget(self._titolo_gruppo(
+            f"ATTIVITÀ  ·  {stato.replace('_', ' ')}", col_stato))
+
+        if stato == "NESSUNA_AZIONE" and not piano and not obiettivo:
+            lay.addWidget(self._scheda(
+                "Nessuna azione fisica in corso.",
+                QT_OFF,
+                "in attesa di richieste di Emi o iniziative autonome di Isola",
+                spenta=True))
+            lay.addStretch()
+            return
+
+        autonoma = requester != "emi"
+        origine_titolo = ("Iniziativa autonoma di Isola"
+                          if autonoma else "Richiesta di Emi")
+        if richiesta and not autonoma:
+            desc_origine = f"{origine_titolo} — «{richiesta}»"
+        else:
+            desc_origine = origine_titolo
+        valore_prog = f"{corrente}/{totale}" if totale else stato_leggibile
+        lay.addWidget(self._riga_memoria(
+            obiettivo or origine_titolo,
+            desc_origine,
+            valore_prog,
+            col_stato))
+
+        # Scheda dell'azione / passo attuale
+        lay.addWidget(self._scheda(
+            display,
+            col_stato,
+            f"stato: {stato_leggibile}"))
+
+        # Elenco dei passaggi dell'episodio
+        if piano:
+            lay.addSpacing(6)
+            lay.addWidget(self._titolo_gruppo(
+                f"PASSAGGI  ·  {corrente}/{len(piano)}", QT_MUTED))
+            in_attesa_emi = stato == "IN_ATTESA_DI_EMI"
+            concluso = stato == "COMPLETATO"
+            annullato = stato == "ANNULLATO"
+            for i, p in enumerate(piano, start=1):
+                if not isinstance(p, dict):
+                    continue
+                testo_p = str(p.get("display")
+                              or p.get("testo") or "").strip() or f"Passo {i}"
+                meta = p.get("meta")
+                meta = meta if isinstance(meta, dict) else {}
+                intent = str(meta.get("intent") or "").strip()
+                luogo = str(meta.get("luogo") or "").strip()
+                oggetto = str(meta.get("oggetto") or "").strip()
+
+                if concluso or i <= idx_corr:
+                    simbolo = "✓"
+                    et_passo = "completato"
+                    col_p = QT_VERDE
+                    spento = False
+                elif not annullato and i == idx_corr + 1:
+                    simbolo = "⏸" if in_attesa_emi else "▶"
+                    et_passo = ("in attesa di Emi"
+                                if in_attesa_emi else "in corso")
+                    col_p = QT_WARN if in_attesa_emi else QT_ACCENTO
+                    spento = False
+                else:
+                    simbolo = "·"
+                    et_passo = "annullato" if annullato else "in coda"
+                    col_p = QT_BORDO
+                    spento = True
+
+                dettagli = []
+                if intent:
+                    dettagli.append(intent)
+                if luogo:
+                    dettagli.append(f"→ {luogo}" if intent == "muovi" else luogo)
+                if oggetto:
+                    dettagli.append(oggetto)
+                dettagli.append(et_passo)
+                lay.addWidget(self._scheda(
+                    f"{simbolo}  {i}. {testo_p}",
+                    col_p,
+                    "  ·  ".join(dettagli),
+                    spenta=spento))
+
+        lay.addStretch()
 
     def _aggiorna_casa(self) -> None:
         try:
