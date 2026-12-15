@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.8.2
-version: 0.9.1
+version: 0.9.2
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -51,7 +51,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.9.1"
+ACTION_ENGINE_VERSION = "v0.9.2"
 
 
 def utc_now() -> str:
@@ -675,15 +675,27 @@ class IsolaActionEngine:
 
         if int(episode["current_index"]) >= len(episode["plan"]):
             if episode.get("staged"):
-                # Archivia questa fase come realmente completata e ferma
-                # l'episodio. La prossima fase richiede una nuova decisione.
+                # Archivia questa fase come realmente completata.
                 episode.setdefault("completed_steps", []).extend(
                     list(episode.get("plan") or []))
                 numero = int(episode.get("phase_number", 1))
                 episodio_fase = str(episode.get("phase_goal") or "").strip()
+                fase_finale = bool(episode.get("finish_after_phase"))
                 episode["plan"] = []
                 episode["current_index"] = 0
                 episode["phase_goal"] = ""
+                episode["finish_after_phase"] = False
+                if fase_finale:
+                    episode["status"] = EpisodeStatus.COMPLETED.value
+                    episode["waiting"] = None
+                    episode["final_display"] = (
+                        episode.get("completion_text")
+                        or "Ho completato l'attività e sono tornata."
+                    )
+                    return self._event(
+                        True, "EPISODE_COMPLETED",
+                        episode["final_display"], step=step,
+                    )
                 episode["status"] = EpisodeStatus.WAITING_DECISION.value
                 episode["decision_display"] = (
                     f"Fase {numero} completata"
