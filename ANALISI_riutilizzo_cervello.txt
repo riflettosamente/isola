@@ -1,6 +1,6 @@
-version: 2.19.0
+version: 2.20.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.19.0 — 14-12-2026
+Versione: 2.20.0 — 15-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -33,8 +33,8 @@ isola_azioni.py                 0.8.2      episodi, passi, posizione di Isola
 isola_chat_ponte.py             —          marcatore + annullamento + audit
 isola_posizioni.py              0.4.0      presenza, percezioni, eventi reali
 isola_webui.py                  0.1.0      lettura webui.db (storico OWUI)
-isola_strumento_memoria_cognitiva 0.2.0 11 strumenti (diario con
-                                             identita' di conversazione)
+isola_strumento_memoria_cognitiva 0.3.0 11 strumenti (diario: UN
+                                             file per giornata)
 isola_strumento_memoria_visiva  0.1.0 3 strumenti
 isola_strumento_visione_web     0.1.0 7 strumenti
 impulsi_isola.py                0.3.0      riconoscimento desideri (NON collegato)
@@ -43,7 +43,7 @@ isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
 01..05_owui_prompt_*.txt        —         DNA ATTIVO in uploads/prompts/: identita,
                                                         corpo, strumenti, statuto, casa
-ANALISI_riutilizzo_cervello.txt 2.19.0    questo documento
+ANALISI_riutilizzo_cervello.txt 2.20.0    questo documento
 ANALISI_..._storico.txt         1.55.0    archivio
 
 FILE DI STATO (uploads/, non nel backup)
@@ -107,7 +107,7 @@ ARCHITETTURA CUSTOMTKINTER
 3. FUNZIONALITA' COMPLETATE E VERIFICATE (sintesi)
 ==============================================================
 
-Verifiche automatiche in fase di sviluppo: 843 controlli, eseguiti a
+Verifiche automatiche in fase di sviluppo: 844 controlli, eseguiti a
 ogni modifica. Girano con STUB (nessuna chiamata reale a LM Studio):
 coprono la logica, NON costituiscono una prova dell'applicazione in
 esecuzione (vedi sez.4). La storia di come sono arrivate qui e'
@@ -191,18 +191,22 @@ nell'archivio.
       l'import inutilizzato di DEFAULT_UPLOADS, docstring e commenti
       ripuliti dai riferimenti superati. TICK_MS, NOME_PROIEZIONE_CTK,
       CicloPonte e gli import opzionali: intatti.
-  [x] Diario delle discussioni: il numero progressivo e' della
-      CONVERSAZIONE, non del singolo richiamo (tool 0.2.0). Prima il
-      modello passava `numero` e ogni salvataggio poteva finire in un file
-      diverso. Ora il tool sceglie il file una volta (max del giorno + 1,
-      calcolato dai file esistenti) e lo riusa: due conversazioni lo stesso
-      giorno danno _1.md e _2.md, e tutti gli aggiornamenti della prima
-      restano in _1.md. Una conversazione e' nuova quando (a) l'app riparte
-      dopo una pausa > 3 ore — la stessa soglia che check_awakening gia'
-      usa per "mi sono svegliata" — o (b) qualcuno chiama
-      nuova_conversazione(). `numero` resta accettato ma ignorato; rimosso
-      dallo schema, quindi Gemma non lo inventa piu'. Formato dei file,
-      append, lettura e list_memories: INVARIATI. Nessuna migrazione.
+  [x] Diario delle discussioni: UN file per giornata, criterio solo il
+      calendario (tool 0.3.0). Prima il numero lo decideva il modello e
+      ogni salvataggio poteva cambiare file; nella 0.2.0 il tool usava
+      anche una pausa di 3 ore per capire se la conversazione fosse
+      nuova. Ora la soglia oraria e' ELIMINATA: la stessa giornata riusa
+      sempre lo stesso file (pause lunghe o riavvii non contano), e al
+      cambio di data la prima scrittura apre il file progressivo del
+      nuovo giorno, che tutti i salvataggi successivi riutilizzano.
+      Rimosso anche l'hook nuova_conversazione(): il cambio di data e'
+      l'unico criterio. Se un giorno ha gia' piu' file (eredita' della
+      vecchia gestione) il diario continua il numero piu' alto: niente
+      migrazioni, i vecchi file restano intatti e nel loro formato.
+      `numero` e `data` restano nei parametri per compatibilita' ma sono
+      ignorati, e non compaiono piu' nello schema: Gemma non li indica.
+      Lettura (read_log_file, numero ora opzionale) e list_memories:
+      invariati.
   [x] Telemetria MUOVI (isola_azioni 0.8.2, strumento di diagnosi, NON
       una funzionalita' di Isola): per ogni passo intent="muovi" il log
       registra il TESTO COMPLETO del passo e il valore GREZZO di
@@ -319,12 +323,12 @@ LM Studio e la finestra REALE e quindi non sono eseguibili qui.
       CustomTkInter ne' font emoji: il giudizio su cosa rende in
       colori, cosa in bianco e nero e cosa non e' supportato si puo'
       dare solo su Windows in esecuzione.
-  [ ] Diario in esecuzione reale: osservare che la prima conversazione
-      della giornata scriva in _1.md e che, dopo una pausa lunga o un
-      riavvio, ne apra uno nuovo. MOTIVO: la pausa di 3 ore e' un'euristica
-      (non esiste un id di conversazione in isola.db) e va confermata
-      nell'uso. Se servira' un confine netto, si chiamera'
-      nuova_conversazione() dal punto in cui l'app dara' una chat nuova.
+  [ ] Diario in esecuzione reale: attraversare la mezzanotte SENZA
+      riavviare e verificare che la prima scrittura apra il file del nuovo
+      giorno, e che i salvataggi seguenti resti li'. MOTIVO: simulato in
+      laboratorio congelando l'orologio del modulo (844/844), ma sul PC di
+      Emi la mezzanotte arriva davvero e Isola puo' salvare anche da
+      thread diversi.
   [ ] Leggere nel log reale le righe "piano MUOVI" / "esecuzione MUOVI"
       della prossima azione di Emi: mostrano il luogo grezzo scritto dal
       modello. MOTIVO: la causa degli spostamenti inspiegati e' nel
