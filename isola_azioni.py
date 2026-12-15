@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.8.2
-version: 0.9.0
+version: 0.9.1
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -51,7 +51,7 @@ from isola_cognitive_engine import resolve_house_room, room_chat_label
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.9.0"
+ACTION_ENGINE_VERSION = "v0.9.1"
 
 
 def utc_now() -> str:
@@ -355,6 +355,8 @@ class IsolaActionEngine:
             "phase_number": 0,
             "phase_goal": "",
             "completed_steps": [],
+            "finish_after_phase": False,
+            "waiting": None,
             "decision_display": (
                 "Obiettivo conservato. In attesa della prima decisione operativa."
             ),
@@ -395,6 +397,7 @@ class IsolaActionEngine:
         episode["phase_goal"] = str(
             plan.get("obiettivo_fase") or plan.get("obiettivo") or ""
         ).strip()
+        episode["finish_after_phase"] = bool(plan.get("_finale", False))
         episode["plan"] = steps
         episode["current_index"] = 0
         episode["step_started"] = False
@@ -407,6 +410,36 @@ class IsolaActionEngine:
             True, "PHASE_STARTED",
             episode["phase_goal"] or f"Avvio fase {episode['phase_number']}",
         )
+
+    def wait_staged_for_emi(self, question: str) -> ActionEvent:
+        """Sospende la decisione progressiva in attesa di una risposta di Emi."""
+        episode = self._episode
+        if not episode or not episode.get("staged") or episode.get("status") != EpisodeStatus.WAITING_DECISION.value:
+            return self._event(False, "WAIT_REJECTED", "Non posso chiedere chiarimenti ora.")
+        domanda = str(question or "").strip()
+        if not domanda:
+            return self._event(False, "WAIT_REJECTED", "La domanda è vuota.")
+        episode["status"] = EpisodeStatus.WAITING_EMI.value
+        episode["waiting"] = {
+            "type": "CHIARIMENTO_PROGRESSIVO",
+            "since": utc_now(),
+            "display": domanda,
+        }
+        return self._event(True, "WAITING_EMI", domanda)
+
+    def resume_staged_decision(self) -> ActionEvent:
+        """La risposta di Emi riapre la decisione, non riavvia l'episodio."""
+        episode = self._episode
+        waiting = (episode or {}).get("waiting") or {}
+        if (
+            not episode or not episode.get("staged")
+            or episode.get("status") != EpisodeStatus.WAITING_EMI.value
+            or waiting.get("type") != "CHIARIMENTO_PROGRESSIVO"
+        ):
+            return self._event(False, "RESUME_REJECTED", "Non attendo un chiarimento.")
+        episode["waiting"] = None
+        episode["status"] = EpisodeStatus.WAITING_DECISION.value
+        return self._event(True, "DECISION_RESUMED", "Ho ricevuto la risposta di Emi.")
 
     def finish_staged(self, display: str = "") -> ActionEvent:
         """Conclude l'obiettivo dopo che il decisore non richiede altre fasi."""
