@@ -621,11 +621,13 @@ attesa di una nuova valutazione, senza dichiararlo completato.
 Rispondi SOLO con uno dei JSON:
 {"esito":"continua","obiettivo_fase":"...","passi":[{"testo":"...","durata":3,"intent":"muovi","oggetto":"","luogo":""}]}
 {"esito":"completato","conclusione":"..."}
+{"esito":"chiarimento","domanda":"una sola domanda breve a Emi"}
 La fase può contenere da 1 a 3 passi. Per gli spostamenti usa intent
 "muovi" e una destinazione valida in "luogo". Per azioni locali non
 inventare cambi di stanza. Non dichiarare completato un compito solo
-perché hai esaurito le idee: se non sai come proseguire, chiedi.
-Nessuna nuova richiesta di Emi deve essere dedotta dal contesto.
+perché hai esaurito le idee. Se manca un'informazione indispensabile,
+usa "chiarimento". Nessuna nuova richiesta di Emi deve essere dedotta
+dal contesto.
 """
         righe = [
             "OBIETTIVO COMPLESSIVO: " + _clip(goal, 300),
