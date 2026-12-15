@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.2.0
+version: 1.3.0
 
 Crea i servizi, li collega e avvia la finestra. Non contiene logica:
 tutta la coordinazione vive in isola_controllore.Controllore.
@@ -1355,6 +1355,8 @@ def costruisci(
     )
     ciclo_ponte._controllore = controllore
     controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione
+    controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
+    controllore.rilascia_pianificatore = ciclo_ponte.rilascia_pianificatore
 
     # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22): il messaggio
     # di Emi viene valutato UNA volta, nel Controllore. Gli servono il
