@@ -26,6 +26,7 @@ import json
 import logging
 import re
 import time
+import threading
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -354,6 +355,9 @@ class IsolaPlanner:
         # (isola_llm). url/model restano come riferimento e come
         # fallback se il gestore non viene passato.
         self.gestore = gestore
+        # Tutte le decisioni (richieste iniziali e rivalutazioni) passano
+        # da un solo turno planner alla volta.
+        self._request_lock = threading.Lock()
 
     def _chat(
         self,
@@ -404,6 +408,12 @@ class IsolaPlanner:
         return str(content or "")
 
     def _ask_json(self, system: str, user: str, budgets, temperature: float):
+        # Il lock vive nel Pianificatore, quindi serializza anche richieste
+        # provenienti da Controllore, rumori e iniziative autonome.
+        with self._request_lock:
+            return self._ask_json_unlocked(system, user, budgets, temperature)
+
+    def _ask_json_unlocked(self, system: str, user: str, budgets, temperature: float):
         last_error = None
         deadline = time.monotonic() + max(15.0, self.max_total_seconds)
         for max_tokens in budgets:
@@ -604,14 +614,13 @@ Decidi UNA sola cosa:
    Non ripetere i passaggi completati e non anticipare fasi ulteriori.
 2. "completato": l'obiettivo complessivo è stato raggiunto nella
    simulazione. Fornisci una conclusione coerente con i fatti disponibili.
-3. "chiarimento": manca un'informazione o una decisione di Emi
-   indispensabile. Formula una sola domanda breve.
+Se manca un'informazione indispensabile, non inventare: restituisci
+un errore JSON non valido così il Controllore lascia l'episodio in
+attesa di una nuova valutazione, senza dichiararlo completato.
 
 Rispondi SOLO con uno dei JSON:
 {"esito":"continua","obiettivo_fase":"...","passi":[{"testo":"...","durata":3,"intent":"muovi","oggetto":"","luogo":""}]}
 {"esito":"completato","conclusione":"..."}
-{"esito":"chiarimento","domanda":"..."}
-
 La fase può contenere da 1 a 3 passi. Per gli spostamenti usa intent
 "muovi" e una destinazione valida in "luogo". Per azioni locali non
 inventare cambi di stanza. Non dichiarare completato un compito solo
