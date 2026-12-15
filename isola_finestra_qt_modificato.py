@@ -731,22 +731,12 @@ class FinestraQt(QMainWindow):
                        colore: Optional[str] = None) -> None:
         """TONALITA' + CATEGORIA dall'ultimo pensiero (senza inventare dati)."""
         if emozione is None and categoria is None:
+            # Mostra soltanto i dati del pensiero attualmente visualizzato.
+            # Lo storico resta disponibile altrove, ma non alimenta lo STATO.
             assini = getattr(self, "_assini", None) or {}
-            if assini.get("emozione") or assini.get("categoria"):
-                emozione = assini.get("emozione", "")
-                categoria = assini.get("categoria", "")
-                colore = assini.get("colore", "")
-            else:
-                records = []
-                try:
-                    records = self.ctrl.pensieri(limite=1)
-                except Exception:  # noqa: BLE001
-                    records = []
-                if records:
-                    ultimo = records[0] or {}
-                    emozione = str(ultimo.get("emotion") or "")
-                    categoria = str(ultimo.get("category") or "")
-                    colore = str(ultimo.get("color") or "")
+            emozione = assini.get("emozione", "")
+            categoria = assini.get("categoria", "")
+            colore = assini.get("colore", "")
 
         emozione = (emozione or "").strip()
         categoria = (categoria or "").strip()
@@ -758,8 +748,10 @@ class FinestraQt(QMainWindow):
                 if a is not None:
                     a["icona"].setText("·")
                     a["nome"].setText("—")
+                    a["nome"].setStyleSheet(f"color: {QT_TESTO};")
                     a["barra"].setStyleSheet(
                         f"background: {QT_BORDO}; border-radius: 2px;")
+                    a["barra"].setToolTip("")
             return
 
         # TONALITA': icona, nome, colore, barra = peso/15 (come isola_ui)
@@ -1449,7 +1441,12 @@ class FinestraQt(QMainWindow):
             return
         if not self._coda_mostra:
             self._animando = False
-            self._aggiorna_pannelli()      # assi + provenienza
+            # Nessun pensiero presente: non mostrare i metadati
+            # dell'ultimo record storico come se fossero ancora attivi.
+            self._assini = {}
+            self._ultima_categoria = ""
+            self._provenienza_mostrata = None
+            self._aggiorna_pannelli()      # azzera assi, modalita' e provenienza
             return
         # COORDINAMENTO: se Isola sta scrivendo in chat (thread), se la
         # chat e' attiva o se una risposta sta ancora scorrendo nel
@@ -1609,10 +1606,14 @@ class FinestraQt(QMainWindow):
             parti.append("proiezione attiva")
         self.etichetta_stato.setText("  ·  ".join(parti) or "—")
         self._imposta_spia()
-        # SEZ-02: la modalita' dell'ultimo pensiero (come nella CTk)
-        try:
-            modalita = self.ctrl.ultima_modalita()
-        except Exception:  # noqa: BLE001
+        # SEZ-02: la modalita' appartiene al solo pensiero visualizzato.
+        # Non recuperare la modalita' dell'ultimo record quando Isola e' a riposo.
+        if self._animando:
+            try:
+                modalita = self.ctrl.ultima_modalita()
+            except Exception:  # noqa: BLE001
+                modalita = ""
+        else:
             modalita = ""
         self.etichetta_modalita.setText(modalita or "—")
 
