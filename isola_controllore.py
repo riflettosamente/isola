@@ -613,8 +613,8 @@ class Controllore:
             piano = list(episodio.get("plan") or [])
             completati = max(0, min(
                 int(episodio.get("current_index", 0)), len(piano)))
-            if stato == "IN_CORSO":
-                riga = f"EPISODIO ATTUALE: IN_CORSO; id={episodio.get('id', '')}"
+            if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI"):
+                riga = f"EPISODIO ATTUALE: {stato}; id={episodio.get('id', '')}"
                 if richiesta:
                     riga += f"; richiesta={richiesta}"
                 if obiettivo:
@@ -1050,6 +1050,7 @@ class Controllore:
             if self.azioni is None:
                 battuta = ("Non posso avviare questa azione: il motore "
                            "delle azioni non è disponibile.")
+                self._salva_azione_non_avviata(testo, "motore azioni assente")
                 self._registra_turno(testo, battuta)
                 self._mostra_risposta(battuta)
                 return {"eseguito": True, "risposta": battuta,
