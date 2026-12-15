@@ -481,8 +481,9 @@ class IsolaPlanner:
 MODALITÀ PROGRESSIVA — PRIMA FASE SOLTANTO:
 Questa richiesta sarà svolta per fasi. Conserva l'obiettivo complessivo,
 ma NON progettare tutta l'attività e NON anticipare gesti successivi.
-Decidi esclusivamente la prima fase necessaria, composta da 1 a 3 passi
-concreti e consecutivi. Se occorre raggiungere un'altra stanza, questa
+Questa regola prevale sulla regola generale dei 5-10 passi descritta
+sopra. Decidi esclusivamente la prima fase necessaria, composta da 1 a 3
+passi concreti e consecutivi. Se occorre raggiungere un'altra stanza, questa
 prima fase deve limitarsi al tragitto e all'arrivo: il compito nella
 stanza sarà valutato soltanto dopo l'arrivo.
 Usa lo stesso formato JSON dell'azione, aggiungendo "obiettivo_fase"
@@ -614,9 +615,8 @@ Decidi UNA sola cosa:
    Non ripetere i passaggi completati e non anticipare fasi ulteriori.
 2. "completato": l'obiettivo complessivo è stato raggiunto nella
    simulazione. Fornisci una conclusione coerente con i fatti disponibili.
-Se manca un'informazione indispensabile, non inventare: restituisci
-un errore JSON non valido così il Controllore lascia l'episodio in
-attesa di una nuova valutazione, senza dichiararlo completato.
+Se manca un'informazione indispensabile, non inventare: usa l'esito
+"chiarimento" e formula una sola domanda breve a Emi.
 
 Rispondi SOLO con uno dei JSON:
 {"esito":"continua","obiettivo_fase":"...","passi":[{"testo":"...","durata":3,"intent":"muovi","oggetto":"","luogo":""}]}
