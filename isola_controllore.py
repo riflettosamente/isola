@@ -588,6 +588,8 @@ class Controllore:
             esito = str(decisione.get("esito") or "")
             episodio["decision_note"] = ""
             if esito == "continua":
+                self._decisione_fallimenti.pop(episode_id, None)
+                self._decisione_sospesa = False
                 evento = self.azioni.append_phase({
                     "obiettivo_fase": decisione.get("obiettivo_fase", ""),
                     "passi": decisione.get("passi", []),
@@ -675,7 +677,7 @@ class Controllore:
         if time.monotonic() < self._decisione_ritenta:
             return
         callback = self.rivalutatore
-        if callback is None:
+        if callback is None or self._decisione_sospesa:
             return
         try:
             if callback(episode_id):
