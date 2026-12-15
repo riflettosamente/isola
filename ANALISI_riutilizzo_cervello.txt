@@ -1,6 +1,6 @@
-version: 2.24.0
+version: 2.25.0
 ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.24.0 — 15-12-2026
+Versione: 2.25.0 — 15-12-2026
 ==============================================================
 
 ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
@@ -18,7 +18,7 @@ da isola_pensiero.pyw (archetipo, NON caricato).
 MODULO                          VERSIONE   RUOLO / STATO
 isola_customtkinter.pyw         1.3.0      ENTRY POINT: costruisci() + avvia
                                                         ingresso unico + ponte + rifiuti
-isola_controllore.py            0.4.0      Controllore: pensieri, gate, azioni,
+isola_controllore.py            0.4.1      Controllore: pensieri, gate, azioni,
                                              iniziativa autonoma (il QUANDO)
 isola_finestra_qt_modificato.py 0.8.0     Finestra Qt (percorso principale,
                                              PySide6) + TAB AZIONE
@@ -31,7 +31,7 @@ isola_llm.py                    0.1.2      UNICO worker verso LM Studio (code a 
 isola_memoria.py                0.2.1      SQLite = fonte + proiezione _ctk
 isola_pianificatore.py          0.11.0-progressivo piano/azione/rifiuto con
                                              3 ingressi: Emi, rumore, iniziativa
-isola_azioni.py                 0.9.5      episodi, passi, posizione di Isola
+isola_azioni.py                 0.9.6      episodi, passi, posizione di Isola
                                              + telemetria MUOVI (sola diagnosi)
 isola_chat_ponte.py             —          marcatore + annullamento + audit
 isola_posizioni.py              0.4.0      presenza, percezioni, eventi reali
@@ -450,29 +450,25 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
     lettura, per le chat vecchie. Se OWUI viene disinstallato, quello
     storico sparisce con lui. Nessun import: era una scelta.
 
-6.7 AZIONI PROGRESSIVE — FASE 2 COLLEGATA, DA TESTARE
-    Le richieste di azione di Emi passano ora da plan_action()
-    con fase_progressiva=True: il primo output contiene l'obiettivo
-    complessivo e soltanto 1-3 passi della prima fase.
-    Il motore mantiene un episodio STAGED con start_staged() e
-    append_phase(). A PHASE_COMPLETED il Controllore richiede una nuova
-    decisione a plan_next_phase(), passando obiettivo, richiesta
-    originale, posizione di Isola, fasi concluse, cronologia e resoconti
-    d'azione disponibili. La decisione viene applicata nel tick UI:
-    continua -> nuova fase; chiarimento -> attesa Emi e rivalutazione
-    dopo la risposta; completato -> eventuale fase finale di rientro,
-    poi resoconto SQLite.
-    Il TAB AZIONE distingue passaggi conclusi e fase corrente; non
-    anticipa le fasi non ancora decise. Il Pianificatore usa un lock
-    interno e il CicloPonte coordina le richieste con una prenotazione
-    condivisa per non sovrapporre Emi, rumori, iniziative e rivalutazioni.
-    Il flusso di rumori e iniziative H24 continua a usare
-    start_generated(): la modalità progressiva è attivata solo per
-    le richieste dirette di Emi.
-    LIMITI: le azioni restano simulazioni narrative; non esiste verifica
-    tattile/fisica. Nessun test runtime o sulla macchina di Emi eseguito.
-    Da verificare: prima fase, nuova decisione dopo ogni fase, chiarimento,
-    annullamento, ritorno condizionale e assenza di concorrenza.
+6.7 AZIONI PROGRESSIVE — FASE 2 + PROTEZIONI, DA TESTARE
+    Le richieste di Emi sono suddivise in fasi rivalutate da Gemma.
+    Il motore conserva le fasi completate e il relativo testo.
+    Protezioni aggiunte: massimo 5 fasi per episodio; confronto lessicale
+    normalizzato fra fase candidata e fasi già concluse per respingere
+    ripetizioni anche con formulazioni variate. Se il motore respinge
+    una fase per ripetizione o limite, il Controllore annulla l'episodio,
+    salva il resoconto come ANNULLATO e non dichiara completato l'obiettivo.
+    Se Gemma non produce una decisione valida, vengono effettuati al
+    massimo 3 tentativi automatici. Dopo il terzo l'episodio resta
+    IN_ATTESA_DI_DECISIONE, senza completamento inventato; Emi può scrivere
+    "riprova" per riattivare la valutazione sullo stesso episodio.
+    Il punto 4 relativo ai rifiuti/Statuto è esplicitamente rinviato:
+    nessuna modifica in questa fase.
+    Il flusso H24 e i rumori continua a usare start_generated().
+    LIMITI: confronto ripetizioni euristico, da calibrare; azioni narrative,
+    non verifica fisica. Nessun test runtime eseguito.
+    Da verificare sul PC: blocco di fasi ripetitive, limite 5, retry e
+    ripresa con "riprova", nessuna dichiarazione falsa di completamento.
 
 
 ==============================================================
