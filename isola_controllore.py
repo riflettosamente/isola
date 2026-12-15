@@ -83,7 +83,7 @@ def _destinazione_piano(passi: list) -> str:
 
 
 def prepara_ritorno(testo: str, outcome: dict, partenza: str,
-                    posizione_emi: str = "") -> str:
+                    posizione_emi: str = "", *, aggiungi: bool = True) -> str:
     """Aggiunge all'episodio il passo di ritorno al punto di partenza.
 
     Vale SOLO per le azioni nate da una richiesta di Emi: le iniziative
@@ -125,6 +125,11 @@ def prepara_ritorno(testo: str, outcome: dict, partenza: str,
     if destinazione == id_partenza:
         return ""                       # non si allontana, o gia' torna
     etichetta = room_chat_label(id_partenza)
+    if not aggiungi:
+        # In modalità progressiva il ritorno è una fase finale futura:
+        # restituiamo la destinazione senza inserirla nel piano iniziale.
+        LOGGER.info("ritorno rinviato a fase finale: %s", etichetta)
+        return etichetta
     passo = {"testo": f"Torno in {etichetta}.", "durata": 3.0,
              "intent": "muovi", "oggetto": "", "luogo": etichetta}
     passi.append(dict(passo))
@@ -1113,6 +1118,26 @@ class Controllore:
         # con il thread del ponte (docs/VERIFICA.md sez.23).
         self._segna_ponte(testo)
 
+        # Una risposta a un chiarimento progressivo appartiene
+        # all'episodio attivo: non deve essere interpretata come nuovo comando.
+        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
+        attesa = (episodio_attivo or {}).get("waiting") or {}
+        if (
+            isinstance(episodio_attivo, dict)
+            and episodio_attivo.get("staged")
+            and episodio_attivo.get("status") == "IN_ATTESA_DI_EMI"
+            and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
+        ):
+            evento = self.azioni.resume_staged_decision(testo)
+            frase = (
+                "Grazie, considero quello che mi hai detto e rivaluto come proseguire."
+                if evento.ok else evento.display
+            )
+            self._registra_turno(testo, frase)
+            self._mostra_risposta(frase)
+            return {"eseguito": True, "risposta": frase,
+                    "tipo": "chiarimento_azione"}
+
         # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
         if self._e_interrupt(testo):
             event = None
@@ -1162,7 +1187,8 @@ class Controllore:
             contesto = ""
         try:
             outcome = pianificatore.plan_action(
-                testo, posizione=pos, conversation=contesto)
+                testo, posizione=pos, conversation=contesto,
+                fase_progressiva=True)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
@@ -1183,11 +1209,19 @@ class Controllore:
                         "tipo": "azione_non_avviata",
                         "motivo": "motore azioni assente"}
 
-            # FASE ritorno: il rientro, se previsto, fa parte dello stesso
-            # episodio e viene quindi registrato insieme ai passi reali.
-            ritorno = prepara_ritorno(testo, outcome, pos, posizione_emi)
-            event = self.azioni.start_generated(
-                outcome, requester="emi", richiesta=testo)
+            # Il ritorno viene conservato come possibile fase finale,
+            # mai aggiunto in anticipo alla prima fase.
+            ritorno = prepara_ritorno(
+                testo, outcome, pos, posizione_emi, aggiungi=False)
+            event = self.azioni.start_staged(
+                str(outcome.get("obiettivo") or "Completare la richiesta di Emi"),
+                requester="emi", richiesta=testo, partenza=pos,
+                posizione_emi=posizione_emi, ritorno=ritorno)
+            if event.ok:
+                fase = self.azioni.append_phase(outcome)
+                if not fase.ok:
+                    self.azioni.cancel("Prima fase progressiva non valida")
+                    event = fase
             if not event.ok:
                 # Nessuna frase del piano viene mostrata come azione
                 # iniziata se il motore l'ha rifiutata.
