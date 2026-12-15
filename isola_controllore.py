@@ -1154,6 +1154,11 @@ class Controllore:
             and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
         ):
             evento = self.azioni.resume_staged_decision(testo)
+            if evento.ok:
+                # La nuova decisione appartiene allo stesso episodio:
+                # azzera il token della rivalutazione precedente.
+                self._decisione_richiesta_id = ""
+                self._decisione_ritenta = 0.0
             frase = (
                 "Grazie, considero quello che mi hai detto e rivaluto come proseguire."
                 if evento.ok else evento.display
