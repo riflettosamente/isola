@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.3.0
+version: 0.4.0
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -260,6 +260,12 @@ class Controllore:
 
         # --- avanzamento azioni (PARTE AC sez.89): scadenza del passo ---
         self._azione_scadenza = 0.0
+        # FASE 2: le rivalutazioni vengono calcolate in background dal
+        # CicloPonte e applicate soltanto nel tick del Controllore.
+        self.rivalutatore: Optional[Callable[[str], bool]] = None
+        self._decisioni_progressive: "queue.Queue[tuple[str, Optional[dict]]]" = queue.Queue()
+        self._decisione_richiesta_id = ""
+        self._decisione_ritenta = 0.0
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
@@ -526,6 +532,111 @@ class Controllore:
     # ------------------------------------------------------------------
     # Ciclo
     # ------------------------------------------------------------------
+    def accoda_decisione_progressiva(
+        self, episode_id: str, decisione: Optional[dict]
+    ) -> None:
+        """Riceve dal worker una decisione senza toccare il motore."""
+        self._decisioni_progressive.put((str(episode_id or ""), decisione))
+
+    def _applica_decisioni_progressive(self) -> None:
+        """Applica nel tick le decisioni prodotte da Gemma."""
+        while True:
+            try:
+                episode_id, decisione = self._decisioni_progressive.get_nowait()
+            except queue.Empty:
+                return
+            episodio = getattr(self.azioni, "episode", None) if self.azioni else None
+            if (
+                not isinstance(episodio, dict)
+                or episodio.get("id") != episode_id
+                or not episodio.get("staged")
+                or episodio.get("status") != "IN_ATTESA_DI_DECISIONE"
+            ):
+                continue
+            self._decisione_richiesta_id = ""
+            if not isinstance(decisione, dict):
+                LOGGER.warning("Rivalutazione episodio %s senza esito valido",
+                               episode_id[:12])
+                self._decisione_ritenta = time.monotonic() + 15.0
+                continue
+            esito = str(decisione.get("esito") or "")
+            if esito == "continua":
+                evento = self.azioni.append_phase({
+                    "obiettivo_fase": decisione.get("obiettivo_fase", ""),
+                    "passi": decisione.get("passi", []),
+                })
+                if not evento.ok:
+                    LOGGER.warning("Nuova fase rifiutata: %s", evento.reason)
+                    self._decisione_ritenta = time.monotonic() + 15.0
+                else:
+                    self._mostra_risposta(
+                        f"Proseguo: {decisione.get('obiettivo_fase') or episodio.get('goal')}"
+                    )
+                continue
+            if esito == "chiarimento":
+                evento = self.azioni.wait_staged_for_emi(
+                    str(decisione.get("domanda") or "Mi serve un chiarimento per proseguire.")
+                )
+                if evento.ok:
+                    self._mostra_risposta(evento.display)
+                continue
+            if esito == "completato":
+                # L'eventuale ritorno viene gestito come ultima fase, non
+                # confuso con il completamento del compito principale.
+                ritorno = str(episodio.get("ritorno") or "").strip()
+                partenza = str(episodio.get("partenza") or "").strip()
+                posizione = ""
+                try:
+                    posizione = leggi_presenza(
+                        getattr(self.cognizione, "uploads_dir", None)
+                    ).isola or ""
+                except Exception:  # noqa: BLE001
+                    pass
+                if ritorno and partenza and posizione and posizione.lower() != partenza.lower():
+                    evento = self.azioni.append_phase({
+                        "_finale": True,
+                        "obiettivo_fase": f"Rientrare in {partenza}",
+                        "passi": [{
+                            "testo": f"Torno in {partenza}.",
+                            "durata": 3.0, "intent": "muovi",
+                            "oggetto": "", "luogo": partenza,
+                        }],
+                    })
+                    if evento.ok:
+                        self._mostra_risposta(f"Ho concluso il compito. Ora torno in {partenza}.")
+                        continue
+                evento = self.azioni.finish_staged(
+                    str(decisione.get("conclusione") or "Ho completato l'attività.")
+                )
+                if evento.ok:
+                    self._mostra_risposta(f"✓ {evento.display}")
+                    self._salva_resoconto(episodio)
+                continue
+            LOGGER.warning("Esito progressivo sconosciuto: %s", esito)
+
+    def _richiedi_decisione_progressiva(self) -> None:
+        episodio = getattr(self.azioni, "episode", None) if self.azioni else None
+        if (
+            not isinstance(episodio, dict)
+            or not episodio.get("staged")
+            or episodio.get("status") != "IN_ATTESA_DI_DECISIONE"
+        ):
+            return
+        episode_id = str(episodio.get("id") or "")
+        if not episode_id or self._decisione_richiesta_id == episode_id:
+            return
+        if time.monotonic() < self._decisione_ritenta:
+            return
+        callback = self.rivalutatore
+        if callback is None:
+            return
+        try:
+            if callback(episode_id):
+                self._decisione_richiesta_id = episode_id
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Richiesta di rivalutazione progressiva fallita")
+            self._decisione_ritenta = time.monotonic() + 5.0
+
     def _avanza_azioni(self) -> None:
         """Fa avanzare l'episodio di azione (PARTE AC, sez.89).
 
@@ -548,6 +659,9 @@ class Controllore:
             vista = azioni.current_view()
         except Exception:  # noqa: BLE001
             LOGGER.exception("current_view fallito")
+            return
+        if vista.get("status") == "IN_ATTESA_DI_DECISIONE":
+            self._richiedi_decisione_progressiva()
             return
         if vista.get("status") != "IN_CORSO":
             return
@@ -596,6 +710,9 @@ class Controllore:
             self._mostra_risposta(str(evento.display))
         elif evento.event_type == "STEP_COMPLETED":
             self._mostra_risposta(f"✓ {evento.display}")
+        elif evento.event_type == "PHASE_COMPLETED":
+            LOGGER.info("Fase progressiva completata: %s", evento.display)
+            self._richiedi_decisione_progressiva()
 
     def registro_azioni(self) -> str:
         """Vista breve e verificabile delle azioni per il prompt chat.
@@ -757,6 +874,8 @@ class Controllore:
     def tick(self) -> bool:
         if self._chiuso.is_set():
             return False
+        # Le decisioni Gemma vengono applicate nel thread UI, mai dal worker.
+        self._applica_decisioni_progressive()
         # --- AZIONI: avanzano SEMPRE, anche mentre Isola scrive ---
         try:
             self._avanza_azioni()
