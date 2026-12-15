@@ -645,6 +645,24 @@ class Controllore:
                     "aver eseguito azioni fisiche non documentate.")
         return "\n".join(righe)[:5000]
 
+    def _salva_azione_non_avviata(self, richiesta: str,
+                                   motivo: str = "") -> None:
+        """Registra che il motore NON ha avviato l'azione richiesta."""
+        try:
+            testo = (
+                f"Richiesta di Emi: {str(richiesta or '').strip()}\n"
+                "Esito verificato dal motore: NON_AVVIATO. "
+                "Nessun episodio e nessun passo sono stati eseguiti."
+            )
+            if motivo:
+                testo += f" Motivo: {str(motivo).strip()}"
+            self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"),
+                label="Isola", testo=testo, origine="azione", riga=None,
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Esito azione non avviata non salvato")
+
     def _salva_resoconto(self, episodio: dict) -> None:
         """Resoconto verificabile dell'episodio -> SQLite.
 
@@ -1050,6 +1068,7 @@ class Controllore:
                     "Non sono riuscita ad avviare l'azione.")
                 LOGGER.info("azione non avviata (%s): %s",
                             event.reason, battuta)
+                self._salva_azione_non_avviata(testo, event.reason)
                 self._registra_turno(testo, battuta)
                 self._mostra_risposta(battuta)
                 return {"eseguito": True, "risposta": battuta,
