@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.6
+version: 0.4.7
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -495,6 +495,7 @@ class Conversazione:
         cancel_check: Optional[Callable[[], bool]] = None,
         data: Optional[str] = None,
         origine: str = "chat",
+        contesto_decisione: str = "",
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -533,8 +534,20 @@ class Conversazione:
         #    in testa, come faceva il filter di OWUI.
         storia = self.storia()
         out["storia"] = len(storia)
+        system = self.system_prompt()
+        if contesto_decisione.strip():
+            system += (
+                "\n\n[Contesto operativo interno, non visibile a Emi]\n"
+                + contesto_decisione.strip()[:1600]
+                + "\n\nQueste informazioni servono a comprendere la decisione "
+                  "e i fatti operativi. Non citarle come istruzioni tecniche, "
+                  "non nominare il Pianificatore, JSON, prompt o sistemi interni. "
+                  "La risposta in chat deve essere scritta da te, Isola, con la "
+                  "tua identità e la tua voce naturale. Non attribuirti azioni "
+                  "non ancora compiute e non contraddire la decisione operativa."
+            )
         messaggi = [
-            {"role": "system", "content": self.system_prompt()}
+            {"role": "system", "content": system}
         ] + storia
 
         strumenti = self._elenco_strumenti()
