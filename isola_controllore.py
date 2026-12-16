@@ -1,6 +1,35 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.4.6
+version: 0.4.8
+
+0.4.8 — SALUTO DI RICONGIUNGIMENTO (docs/VERIFICA.md)
+  Isola parla quando entra nella stanza di Emi dopo un movimento.
+  - _saluta_ricongiungimento(): fronte (stato != CONSENTITA) ->
+    CONSENTITA con la STANZA DI ISOLA cambiata, quindi e' lei che e'
+    arrivata. Letto in tick() DOPO _avanza_azioni(), cioe' dopo che
+    complete_current_step() ha scritto la posizione: nessun saluto
+    prematuro. Prima lettura della sessione inizializza e tace.
+  - Il testo lo scrive Gemma via _voce_isola -> Conversazione (DNA):
+    qui passa solo un contesto fattuale. Il Pianificatore non c'e'.
+  - _voce_in_corso: una voce alla volta. Se una e' gia' in corso il
+    fronte NON viene consumato e si riprova al tick successivo.
+  - Invariati: _parla_in_chat, memoria, autonomia H24, azioni, prompt.
+
+0.4.7 — GATE DI PRESENZA ESPONIBILE + RICONGIUNGIMENTO
+  (docs/VERIFICA.md, intervento approvato P1 + P3 + P4 + P2')
+  - gate_presenza() pubblico: ritorna (bloccato, avviso, stato) con
+    stato in {consentita, stanze_diverse, posizione_sconosciuta}.
+    _gate_presenza() ora lo riusa: stessa semantica di prima.
+  - invia() E invia_in_thread(): con il gate chiuso su stanze_diverse
+    chiamano l'hook rinnova_percipione (iniettato dalla shell, stesso
+    schema di rivalutatore/prenota_pianificatore). ENTRAMBI, perche' la
+    finestra Qt passa da invia_in_thread() e invia() non ha chiamanti
+    nel runtime attuale: un solo ramo avrebbe lasciato P4 spento.
+    IL MESSAGGIO NON PASSA:
+    il gate resta esattamente dov'era. L'unico fatto utilizzabile e'
+    "Emi ha cercato di parlare", e serve a riaprire la finestra del
+    rumore, che e' l'unica via di ricongiungimento.
+  - Nessun cambi a memoria, azioni, H24 o prompt.
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -37,7 +66,12 @@ from isola_cognizione import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import Memoria
-from isola_posizioni import avviso_blocco, leggi_presenza
+from isola_posizioni import (
+    CONSENTITA,
+    DIVERSE,
+    avviso_blocco,
+    leggi_presenza,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -268,6 +302,16 @@ class Controllore:
 
         # --- avanzamento azioni (PARTE AC sez.89): scadenza del passo ---
         self._azione_scadenza = 0.0
+
+        # --- SALUTO DI RICONGIUNGIMENTO ---
+        # Ultima lettura di presenza AGITA (stato, stanza di Isola).
+        # Il fronte scatta solo passando a CONSENTITA con la stanza di
+        # ISOLA cambiata: se e' Emi a entrare, la sua stanza non cambia
+        # e nessun saluto parte. None = prima lettura della sessione:
+        # si inizializza senza salutare all'avvio.
+        self._ricongiungimento_prev: Optional[tuple[str, str]] = None
+        # Una sola voce alla volta (vedi _voce_isola).
+        self._voce_in_corso = threading.Event()
         # FASE 2: le rivalutazioni vengono calcolate in background dal
         # CicloPonte e applicate soltanto nel tick del Controllore.
         self.rivalutatore: Optional[Callable[[str], bool]] = None
@@ -1045,6 +1089,58 @@ class Controllore:
         except Exception:  # noqa: BLE001 — mai bloccare il ciclo azioni
             LOGGER.exception("Resoconto azione non salvato")
 
+    # ------------------------------------------------------------------
+    # SALUTO DI RICONGIUNGIMENTO — Isola entra nella stanza di Emi
+    # ------------------------------------------------------------------
+    def _saluta_ricongiungimento(self) -> None:
+        """Fronte di arrivo: Isola e'entrata dove si trova Emi.
+
+        CHIAMA: tick(), subito dopo _avanza_azioni().
+        NON simula nulla: il grilletto e' la lettura del file che
+        _aggiorna_stanza() scrive davvero in complete_current_step(),
+        quindi la posizione cambia SOLO a movimento compiuto.
+        Il testo lo scrive Gemma via _voce_isola -> Conversazione (DNA):
+        qui passa un solo contesto fattuale, il Pianificatore non c'e'.
+        Se la voce e' gia' in corso o Emi sta scrivendo, il fronte NON
+        viene consumato: si riprova al tick successivo.
+        """
+        try:
+            esito = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None))
+        except Exception:  # noqa: BLE001 — lettura fallita: nessun saluto
+            return
+        if esito is None:
+            return
+        chiave = (str(esito.stato or ""),
+                  str(esito.isola or "").strip().lower())
+        precedente = self._ricongiungimento_prev
+        self._ricongiungimento_prev = chiave
+
+        if precedente is None:
+            return                      # prima lettura: si inizializza
+        if chiave[0] != CONSENTITA:
+            return                      # ancora separati o ignoti
+        if precedente[0] == CONSENTITA:
+            return                      # gia' insieme: nessun fronte
+        if chiave[1] == precedente[1]:
+            # la stanza di ISOLA non e' cambiata: e' Emi entrato da lei.
+            # Lei non si e' mossa, quindi non "ritrova" nessuno.
+            return
+        # --- fronte positivo: nessuna interruzione, nessuna perdita ---
+        if (self.sta_scrivendo
+                or self.cognizione.chat_attiva
+                or self._voce_in_corso.is_set()):
+            self._ricongiungimento_prev = precedente   # si riprova dopo
+            return
+        LOGGER.info("ricongiungimento: Isola in %s con Emi", esito.isola)
+        self._voce_isola(
+            "Sei appena entrata nella stanza dove si trova Emi, dopo aver "
+            "seguito un rumore. E' un incontro spontaneo: non c'e' una "
+            "domanda da cui rispondere. Salutalo brevemente e con le tue "
+            "parole, una o due frasi. Non dire di aver compiuto altro e "
+            "non inventare dettagli."
+        )
+
     def tick(self) -> bool:
         if self._chiuso.is_set():
             return False
@@ -1055,6 +1151,14 @@ class Controllore:
             self._avanza_azioni()
         except Exception:  # noqa: BLE001
             LOGGER.exception("Avanzamento azioni fallito")
+        # --- SALUTO DI RICONGIUNGIMENTO: subito dopo l'avanzamento, cosi'
+        # il fronte e' letto DOPO che complete_current_step() ha scritto
+        # la posizione, e PRIMA del ritorno per "Isola sta scrivendo"
+        # (altrimenti il fronte andrebbe perso). Non tocca H24.
+        try:
+            self._saluta_ricongiungimento()
+        except Exception:  # noqa: BLE001 — mai fermare il tick
+            LOGGER.exception("Saluto di ricongiungimento fallito")
         # --- ISOLA STA SCRIVENDO: niente pensieri.
         # Prima dei controlli di riposo, perche' chat_attiva si spegne
         # dopo 8 s anche se la risposta e' ancora in corso.
@@ -1184,17 +1288,54 @@ class Controllore:
     #   asincrono -> invia_in_thread() -> _invia_sotto(), che e'
     #                raggiungibile SOLO da invia_in_thread()
     # ------------------------------------------------------------------
-    def _gate_presenza(self) -> Optional[str]:
-        """Avviso da mostrare, oppure None se la comunicazione e' permessa."""
+    def gate_presenza(self) -> tuple[bool, str, str]:
+        """Esito del gate di presenza, per i chiamanti esterni (P1).
+
+        Ritorna (bloccato, avviso, stato), con stato in
+        {consentita, stanze_diverse, posizione_sconosciuta}.
+        Nessuna posizione di default: un errore di lettura vale ignoto,
+        come prima — qui non si sblocca inventando una stanza.
+        """
         try:
             esito = leggi_presenza(
                 getattr(self.cognizione, "uploads_dir", None))
         except Exception:  # noqa: BLE001 — nessuna lettura: resta ignoto
             esito = None
         # nessuna posizione -> non si sblocca inventando una stanza
-        if esito is None or not esito.consentita:
-            return avviso_blocco(esito)
-        return None
+        if esito is None:
+            return True, avviso_blocco(None), "posizione_sconosciuta"
+        if not esito.consentita:
+            stato = str(esito.stato or "posizione_schiusa")
+            # l'unico stato che apre il ricongiungimento e' DIVERSE:
+            # tutto il resto (mancato, etichetta non riconosciuta) resta
+            # posizione sconosciuta, come da regola FASE 2.
+            if stato != DIVERSE:
+                stato = "posizione_sconosciuta"
+            return True, avviso_blocco(esito), stato
+        return False, "", "consentita"
+
+    def _gate_presenza(self) -> Optional[str]:
+        """Avviso da mostrare, oppure None se la comunicazione e' permessa."""
+        bloccato, avviso, _stato = self.gate_presenza()
+        return avviso if bloccato else None
+
+    def _prova_ricongiungimento(self, stato: str) -> None:
+        """P4 — un tentativo di Emi con il gate chiuso riapre la finestra.
+
+        Vale SOLO per stanze_diverse: e' l'unico stato in cui lo stimolo
+        del rumore esiste gia' (percezione_sonora). Qui NON si passa il
+        messaggio, NON si chiama il pianificatore e NON si crea stimoli:
+        si accorcia solo il backoff, e solo se e' attivo.
+        """
+        if stato != DIVERSE:
+            return
+        rinforza = getattr(self, "rinnova_percipione", None)
+        if not callable(rinforza):
+            return                      # shell vecchia: niente hook
+        try:
+            rinforza()
+        except Exception:  # noqa: BLE001 — mai fermare l'invio
+            LOGGER.debug("ricongiungimento non rinnovato", exc_info=True)
 
     def invia(self, testo: str) -> dict[str, Any]:
         testo = (testo or "").strip()
@@ -1202,8 +1343,10 @@ class Controllore:
             return {"eseguito": False, "motivo": "messaggio vuoto"}
         # FASE 1: qui si decide se il messaggio entra o no.
         # Prima di segnala_attivita_chat(): nessun turno comincia.
-        blocco = self._gate_presenza()
-        if blocco:
+        bloccato, blocco, stato = self.gate_presenza()
+        if bloccato:
+            # P4 — IL MESSAGGIO NON PASSA: il gate resta dov'e'.
+            self._prova_ricongiungimento(stato)
             self._mostra_risposta(blocco)
             return {
                 "eseguito": False,
@@ -1242,6 +1385,15 @@ class Controllore:
 
     def _voce_isola(self, contesto_decisione: str) -> dict[str, Any]:
         """Genera una battuta di Isola in background, senza nuovo messaggio Emi."""
+        # GUARD — una voce alla volta. Le chiamate esistenti (fasi di
+        # attivita' chieste da Emi) restano invariate: qui si rifiuta
+        # solo una SECONDA voce mentre la prima e' ancora in corso, per
+        # non far uscire due battute sovrapposte in chat.
+        if self._voce_in_corso.is_set():
+            return {"eseguito": False, "motivo": "voce in corso",
+                    "in_corso": True}
+        self._voce_in_corso.set()
+
         def genera() -> None:
             try:
                 esito = self.conversazione.rispondi(
@@ -1255,6 +1407,8 @@ class Controllore:
                     )
             except Exception:  # noqa: BLE001
                 LOGGER.exception("Generazione della voce di Isola fallita")
+            finally:
+                self._voce_in_corso.clear()
 
         threading.Thread(
             target=genera, name="Isola-voce-decisione", daemon=True
@@ -1612,8 +1766,11 @@ class Controllore:
     def invia_in_thread(self, testo: str) -> None:
         # FASE 1: gate PRIMA del thread — il percorso asincrono non deve
         # mai arrivare a conversazione.rispondi()
-        blocco = self._gate_presenza()
-        if blocco:
+        # E' QUESTO il percorso della finestra Qt (_invia → qui): per
+        # questo P4 va anche qui, non solo in invia() che non ha chiamanti.
+        bloccato, blocco, stato = self.gate_presenza()
+        if bloccato:
+            self._prova_ricongiungimento(stato)      # P4
             self._mostra_risposta(blocco)
             return
         if self._thread_invio and self._thread_invio.is_alive():
