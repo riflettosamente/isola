@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.2-decision-only
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.3-decision-only
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
