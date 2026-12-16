@@ -586,11 +586,10 @@ class Controllore:
                     )
                     if parla:
                         self._voce_isola(
-                            "La nuova fase dell'attività è stata accettata dal "
-                            "motore. Obiettivo della fase: "
-                            + str(decisione.get("obiettivo_fase") or episodio.get("goal") or "")
-                            + ". Comunica a Emi che stai proseguendo, con parole "
-                              "tue e senza ripetere una formula tecnica."
+                            "La valutazione della prossima fase non ha prodotto "
+                            "una decisione valida dopo tre tentativi. L'attività "
+                            "resta in sospeso. Spiega a Emi la situazione e dille "
+                            "che può chiederti di riprovare."
                         )
                     else:
                         LOGGER.info("iniziativa silente: %s", messaggio[:60])
@@ -651,7 +650,13 @@ class Controllore:
                         f"Proseguo: {decisione.get('obiettivo_fase') or episodio.get('goal')}"
                     )
                     if parla:
-                        self._mostra_risposta(messaggio)
+                        self._voce_isola(
+                            "La nuova fase dell'attività è stata accettata dal "
+                            "motore. Obiettivo della fase: "
+                            + str(decisione.get("obiettivo_fase") or episodio.get("goal") or "")
+                            + ". Comunica a Emi che stai proseguendo, con parole "
+                              "tue e senza ripetere una formula tecnica."
+                        )
                     else:
                         LOGGER.info("iniziativa silente: %s", messaggio[:60])
                 continue
