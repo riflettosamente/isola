@@ -1228,9 +1228,12 @@ class Controllore:
     # ------------------------------------------------------------------
     def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
-        esito = self.conversazione.rispondi(
-            testo, contesto_decisione=contesto_decisione
-        )
+        if contesto_decisione.strip():
+            esito = self.conversazione.rispondi(
+                testo, contesto_decisione=contesto_decisione
+            )
+        else:
+            esito = self.conversazione.rispondi(testo)
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
@@ -1480,10 +1483,14 @@ class Controllore:
                 LOGGER.exception("Prenotazione Pianificatore fallita")
                 prenotato = False
             if not prenotato:
-                frase = "Sto già valutando un'altra attività. Riprova tra poco."
-                self._registra_turno(testo, frase)
-                self._mostra_risposta(frase)
-                return {"eseguito": True, "risposta": frase, "tipo": "planner_occupato"}
+                return self._chat(
+                    testo,
+                    contesto_decisione=(
+                        "Stai già valutando un'altra attività e non puoi avviare "
+                        "questa nuova richiesta adesso. Dillo a Emi con parole "
+                        "tue, chiedendole di attendere un momento."
+                    ),
+                ) | {"tipo": "planner_occupato"}
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, conversation=contesto,
@@ -1501,14 +1508,16 @@ class Controllore:
             # non prova che l'azione sia partita.
             if self.azioni is None:
                 _rilascia_planner()
-                battuta = ("Non posso avviare questa azione: il motore "
-                           "delle azioni non è disponibile.")
                 self._salva_azione_non_avviata(testo, "motore azioni assente")
-                self._registra_turno(testo, battuta)
-                self._mostra_risposta(battuta)
-                return {"eseguito": True, "risposta": battuta,
-                        "tipo": "azione_non_avviata",
-                        "motivo": "motore azioni assente"}
+                return self._chat(
+                    testo,
+                    contesto_decisione=(
+                        "Il motore delle azioni non è disponibile, quindi non "
+                        "puoi avviare la richiesta. Spiega a Emi il limite con "
+                        "parole tue, senza fingere di aver compiuto l'azione."
+                    ),
+                ) | {"tipo": "azione_non_avviata",
+                     "motivo": "motore azioni assente"}
 
             # Il ritorno viene conservato come possibile fase finale,
             # mai aggiunto in anticipo alla prima fase.
