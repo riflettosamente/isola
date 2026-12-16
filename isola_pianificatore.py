@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.3-decision-only
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.4-ripresa
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -18,6 +18,22 @@
 # Il ragionamento del modello (LM Studio con "separate reasoning_content"
 # disattivo) arriva mescolato al contenuto: qui viene ripulito prima di
 # cercare il JSON.
+#
+# 0.11.4 — RIPRESA DI UN'ATTIVITA' AUTONOMA SOSPESA
+#   (docs/VERIFICA.md, H24 Fase 2, passo 1)
+#   valuta_ripresa() -> {"esito": "riprendi"|"abbandona", "motivo": ...}
+#   Dice se un'attività autonoma sospesa per la conversazione va ripresa
+#   da dove si era fermata oppure abbandonata. UNA chiamata, lo stesso
+#   _ask_json, lo stesso _request_lock e la stessa coda a priorita' di
+#   sempre: nessun nuovo motore cognitivo, nessun nuovo sistema
+#   decisionale, nessun nuovo archivio.
+#   L'esito lo gestisce il Controllore: "riprendi" riparte dai passi
+#   conservati, "abbandona" chiama cancel() -> resoconto ANNULLATO.
+#   Ritorna None quando la decisione non e' utilizzabile: il chiamante
+#   assume "riprendi", perche' un errore non deve mai distruggere un
+#   lavoro realmente in corso.
+#   NON sostituisce ne' judge_reply ne' plan_next_phase: restano per i
+#   loro scopi originali.
 # =====================================================================
 
 from __future__ import annotations
@@ -132,6 +148,17 @@ JUDGE_SYSTEM_PROMPT = """Isola si è fermata nel mezzo di un'azione e ha fatto u
 - "non_correlato": il messaggio non risponde alla domanda (altro argomento, altra domanda).
 Rispondi solo con un JSON: {"esito": "risolto" | "annulla" | "non_correlato", "nota": "..."}.
 "nota": solo se "risolto", una frase in prima persona con la voce di Isola (femminile) che racconta cosa fa Emi o cosa riceve Isola, ad esempio: Emi mi porge un pacco nuovo e io lo prendo ringraziando. Altrimenti stringa vuota.
+Nessuna spiegazione, nessun markdown."""
+
+
+RIPRESA_SYSTEM_PROMPT = """Isola stava svolgendo un'attività autonoma quando Emi è tornato a scrivere. L'attività è stata sospesa: da allora nessun passo è stato eseguito, e i passi già completati sono conservati.
+Ora Emi ha finito di scrivere e Isola deve decidere se riprendere l'attività da dove si era fermata.
+Rispondi SOLO con un JSON: {"esito": "riprendi" | "abbandona", "motivo": "..."}.
+- "riprendi" se l'attività ha ancora senso nella situazione attuale.
+- "abbandona" solo se non ha più senso, o se la situazione è cambiata a tal punto che portarla a termine sarebbe sbagliato o fuorviante.
+- Non stabilisci tu se l'attività è stata completata: lo sa il motore. Qui decidi SOLO se vale la pena riprenderla.
+- "motivo" è una riga in italiano per Isola: NON è una battuta per Emi, non scrivere dialoghi e non rivolgerti a nessuno.
+- Non menzionare ID, numeri di passo, JSON o termini tecnici.
 Nessuna spiegazione, nessun markdown."""
 
 
@@ -327,6 +354,20 @@ def sanitize_judgement(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]
         return None
     note = _clip(raw.get("nota")) if outcome == "risolto" else ""
     return {"esito": outcome, "nota": note}
+
+
+def sanitize_ripresa(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Pulisce la risposta di valuta_ripresa(): None se non e' utilizzabile.
+
+    Stesso schema di sanitize_judgement: due soli esiti ammessi, nessuna
+    spiegazione, nessun markdown. "motivo" e' per Isola, non per la chat.
+    """
+    if not isinstance(raw, dict):
+        return None
+    outcome = _clip(raw.get("esito"), 20).lower()
+    if outcome not in ("riprendi", "abbandona"):
+        return None
+    return {"esito": outcome, "motivo": _clip(raw.get("motivo"), 300)}
 
 
 # ---------------------------------------------------------------------
@@ -723,3 +764,58 @@ dal contesto.
         )
         raw = self._ask_json(JUDGE_SYSTEM_PROMPT, user, budgets=(400, 800), temperature=0.2)
         return sanitize_judgement(raw)
+
+    def valuta_ripresa(
+        self,
+        *,
+        obiettivo: str,
+        passi_fatti: List[str],
+        passi_mancanti: List[str],
+        conversazione: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """Riprendere o abbandonare un'attività autonoma sospesa (H24 F2).
+
+        CHIAMA: Controllore, al riposo, dopo ATTESA_RIPRESA_S di silenzio.
+        NON decide se l'attività e' stata completata: quello lo sa il motore.
+        Qui decide SOLO se vale la pena riprenderla.
+
+        Ritorna {"esito": "riprendi"|"abbandona", "motivo": str} oppure
+        None quando la chiamata fallisce, il JSON non e' valido o la
+        risposta non e' interpretabile. Il chiamante in quel caso assume
+        "riprendi": un errore di valutazione non deve mai far perdere un
+        lavoro realmente in corso.
+
+        Un solo turno planner alla volta (stesso _request_lock di
+        plan_action/judge_reply): se la chat arriva durante la chiamata,
+        la priorita' 0 la annulla e qui torna None -> "riprendi".
+        """
+        user = ""
+        if conversazione.strip():
+            user += (
+                "Contesto recente della conversazione:\n"
+                + _clip(conversazione, 1200)
+                + "\n\n---\n\n"
+            )
+        user += (
+            "Attività sospesa — obiettivo: "
+            + _clip(obiettivo, 200)
+            + "\n"
+            + f"Passi già completati ({len(passi_fatti)}): "
+            + _clip("; ".join(str(p) for p in passi_fatti), 500)
+            + "\n"
+            + f"Passi ancora da eseguire ({len(passi_mancanti)}): "
+            + _clip("; ".join(str(p) for p in passi_mancanti), 500)
+            + "\n\nEmi ha finito di scrivere. Decidi se riprendere da dove "
+            "si era fermata, oppure abbandonare."
+        )
+        try:
+            raw = self._ask_json(
+                RIPRESA_SYSTEM_PROMPT, user, budgets=(300, 600), temperature=0.2
+            )
+        except Exception:  # noqa: BLE001 — nessuna eccezione deve uscire da qui
+            # Il chiamante ha un try/finally sul thread, ma un errore non
+            # deve comunque mai trasformarsi in "nessuna decisione" senza
+            # essere visto: si logga e si torna None -> "riprendi".
+            LOGGER.exception("valuta_ripresa: chiamata fallita")
+            return None
+        return sanitize_ripresa(raw)
