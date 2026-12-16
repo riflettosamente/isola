@@ -1,100 +1,111 @@
-# VERIFICA — A1: correzione minima applicata
+# VERIFICA — Checklist test manuale su PC Windows
 
-**Data:** 16-12-2026 · **Intervento circoscritto: 3 file, scrittura atomica + motivo esplicito**
-**Test: 15/15** · Nessun posizionale, nessun sistema di inizializzazione, nessun cambi a movimenti, memoria, H24, Pianificatore o OWUI.
+**Data:** 16-12-2026 · **Solo verifica: nessuna modifica al codice.**
+**Scope:** A1 (scrittura atomica + motivo esplicito) — nessun'altra correzione.
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
 ---
 
-## 1. Cosa è cambiato
+## Preparazione (una volta sola)
 
-| file | versione | cosa |
-|---|---|---|
-| `isola_azioni.py` | `0.9.6 → 0.9.7` | `_aggiorna_stanza()` scrive il txt con **temp + fsync + `os.replace`** · `import os` |
-| `isola_finestra_qt_modificato.py` | `0.8.0 → 0.8.1` | `scrivi_posizione()` stessa scrittura atomica · `import os` |
-| `isola_posizioni.py` | `0.4.0 → 0.4.1` | `leggi_presenza()` **nomina l'etichetta non valida** invece della stringa fissa |
+1. **Avvia da un terminale**, non con doppio clic:
+   `python isola_customtkinter.pyw`
+   Il logging è `basicConfig(level=INFO)` su **stderr** → con `pythonw` non vedi
+   nulla. Da terminale hai le righe `orario | LIVELLO | logger | messaggio`.
+2. Cartella da tenere aperta in un secondo finestra:
+   `F:\OPEN WebUI\data\uploads\`
+   - `isola_stato_corporeo.txt` — la verità
+   - `isola_azione_stato.json` — la matrice (solo audit/UI)
+   - `isola_posizione_log.jsonl` — l'audit, una riga **solo quando cambia qualcosa**
+3. Logger da tenere d'occhio: `isola.azioni`, `isola_controllore`, `isola.shell`.
 
-Il pattern è **quello già in casa**: copiato da `isola_memoria` (righe 561-572),
-che lo usa per la proiezione con lo stesso commento di principio.
+---
 
-```python
-tmp = percorso.parent / f".{percorso.name}.tmp"
-with open(tmp, "w", encoding="utf-8", newline="") as handle:
-    handle.write(nuovo); handle.flush(); os.fsync(handle.fileno())
-os.replace(tmp, percorso)          # il file nuovo esiste GIA' completo
-# su errore: tmp.unlink(missing_ok=True) — nessun relitto
-```
+## T1 — Avvio con il file già popolato
 
-**Prima:** `percorso.write_text(...)` = `open(w)` → **prima tronca, poi scrive**.
-Per lo spazio di una write, un lettore su un altro thread vedeva un file vuoto →
-`_estrai` torna `None` → `posizione_sconosciuta` **pur con Isola nel file**.
-È la causa nº4 dell'analisi A1, ed era anche la causa per cui **P2′ consumava i
-messaggi di Emi** su una lettura strappata.
+| dove | cosa osservare |
+|---|---|
+| **file** | `isola_stato_corporeo.txt` **invariato byte per byte** dopo l'avvio (nessuna riscrittura) |
+| **chat** | nessun saluto, nessun avviso: Isola tace finché non succede qualcosa |
+| **log** | `isola.shell` con la riga di avvio e `[OK]` di `verifica(pezzi)`. **Nessuna** riga `ricongiungimento:` |
+| **extra** | `isola_posizione_log.jsonl` non riceve righe nuove (la posizione non cambia) |
 
-Il file temporaneo è nascosto (`.isola_stato_corporeo.txt.tmp`, suffisso `.tmp`):
-`IsolaChatBridge.current_chat_file()` filtra per suffisso `.md/.txt`, quindi non
-lo raccoglie mai.
+## T2 — Lettura corretta delle due posizioni
 
-### Motivo esplicito (`leggi_presenza`)
+| dove | cosa osservare |
+|---|---|
+| **file** | due frasi distinte, entrambe con punto: `Isola si trova in X.` · `Emi si trova in Y.` |
+| **chat** | scrivi un messaggio con le due stanze **uguali** → risposta normale (gate aperto). Con stanze **diverse** → «Non ti sento: sei in Y, io sono in X…» |
+| **chat (errore)** | se manca una riga, l'avviso deve dire **quale**: «posizione non registrata per **Emi**» / «per **Isola**» / «per Isola e Emi» — **non** più «(Isola o Emi)» |
+| **log** | nessuno: `isola_posizioni` non logga. Il gate si legge in chat |
 
-Prima: il caso *mancante* nominava i mancanti, il caso *non valido* diceva
-«etichetta non riconosciuta (Isola o Emi)». Ora:
+## T3 — Clic di Emi su una stanza
 
-```python
-colpevoli = [n for n, v in (("Isola", isola), ("Emi", emi))
-             if v is None or v.strip().lower() not in valide]
-motivo = "etichetta non riconosciuta per " + " e ".join(colpevoli)
-```
+| dove | cosa osservare |
+|---|---|
+| **file** | cambia **solo** la frase di Emi; quella di Isola **identica**; nessuna riga persa |
+| **file** | `isola_azione_stato.json` → campo `emi_room` allineato (resto dei campi intatto) |
+| **file** | **nessun** file `.isola_stato_corporeo.txt.tmp` lasciato in cartella |
+| **chat** | subito dopo il clic, se le stanze diventano uguali il messaggio successivo passa |
+| **log** | nessuno (lo slot Qt non logga) |
 
-**Stato invariato**: si resta in `posizione_sconosciuta`, nessuno sblocco, nessun
-default. Cambia solo la leggibilità in chat.
+## T4 — Movimento di Isola
 
-## 2. Test eseguiti ✅ — 15/15
+| dove | cosa osservare |
+|---|---|
+| **file** | cambia **solo** la frase di Isola, al **completamento** del passo (non all'inizio); Emi invariato |
+| **file** | `isola_azione_stato.json` → `room` allineato; nessun `.tmp` residuo |
+| **log** | `isola.azioni \| INFO \| Isola spostata in <stanza> (azione)` |
+| **chat** | un'attività chiesta da Emi → battuta di chiusura; un'attività autonoma (rumore/H24) → **silenzio** in chat, ma se era un ricongiungimento → **una** frase spontanea con `isola_controllore \| INFO \| ricongiungimento: Isola in <stanza> con Emi` |
 
-**A1.1 motivi espliciti** (6)
-file vuoto → ignoto · manca **Emi** → nomina Emi · manca **Isola** → nomina Isola ·
-etichetta non valida di **Isola** → nomina solo Isola · idem per **Emi** ·
-entrambe valide → `stanze_diverse` invariato
+## T5 — Letture concorrenti durante i movimenti ← il test chiave
 
-**A1.2 `scrivi_posizione` (finestra Qt)** (4)
-aggiorna Emi · **conserva Isola** · nessun `.tmp` rimasto · file leggibile dopo
+Procedura: stanze diverse, poi fai muovere Isola (o clicca ripetutamente) **10 volte**,
+tenendo aperto il file in un editor che non salva (o rileggendolo da PowerShell).
 
-**A1.3 `_aggiorna_stanza` (motore azioni)** (3)
-scrive Isola · **conserva Emi** · nessun `.tmp`
+| dove | cosa osservare |
+|---|---|
+| **file** | **mai** un file vuoto o a metà: la lettura vede sempre una delle due versioni complete |
+| **chat** | **0 avvisi** «posizione non registrata…» durante i movimenti. Se ne vedi anche uno solo → il test fallisce |
+| **log** | `isola_controllore` senza `Saluto di ricongiungimento fallito` e senza messaggi d'errore |
+| **log (il verdetto)** | `isola_posizione_log.jsonl`: **nessuna** riga `{"esito": "INCOERENZA", "posizione_reale": "—"}` comparsa durante un movimento. Prima del fix questa riga compariva (letture strappate); ora deve **restare assente** |
+| **conferma** | se vedi una riga `INCOERENZA` durante il movimento, **fotografala**: è la riprova che il problema non è risolto |
 
-**A1.4 — il test che conta** (1)
-un thread lettore ha chiamato `leggi_presenza()` **10.485 volte** mentre un
-altro thread ne scriveva **400**: **0 posizioni sconosciute**. Con `write_text` questo
-test è quello che falliva.
+## T6 — Assenza di `.tmp` residui
 
-**A1.5** `py_compile` su **tutti i 24 file**
+| dove | cosa osservare |
+|---|---|
+| **file** | dopo 10 movimenti + 10 clic: `dir F:\OPEN WebUI\data\uploads\*.tmp*` → **vuoto** |
+| **file** | anche dopo una chiusura anomala (Ctrl+C nel terminale) non deve restare nulla; se resta, va segnalato |
+| **log** | nessun `Posizione non aggiornata` (sarebbe un `OSError` sulla scrittura) |
+| **chat** | nessun effetto visibile |
 
-## 3. Da verificare sul PC ⚠️
+## T7 — Gate di presenza e ricongiungimento, senza regressioni
 
-1. **`os.replace` su Windows** con un lettore che ha il file aperto: Python
-   apre con condivisione permessa, e `isola_memoria` usa già lo stesso schema
-   senza problemi — ma è l'unica cosa che qui non posso riprodurre.
-2. **Nessun `.tmp` abbandonato** nella cartella `uploads` dopo aver chiuso in
-   modo anomalo.
-3. Che in chat compaia davvero *«etichetta non riconosciuta per …»* o
-   *«posizione non registrata per Emi»* invece del testo generico.
-4. Regressioni funzionali: movimento con ritorno (`prepara_ritorno`), clic su
-   una stanza, saluto di ricongiungimento (0.4.8).
+| dove | cosa osservare |
+|---|---|
+| **chat** | stanze diverse → avviso e il messaggio **non** viene registrato; poi Emi torna nella stanza di Isola → il messaggio successivo passa |
+| **chat** | movimento autonomo di Isola verso Emi → **una sola** frase spontanea, **una volta sola** (non due) |
+| **chat** | se Isola è già con Emi da all'avvio → **nessun** saluto (nessuna transizione) |
+| **chat** | un'azione chiesta da Emi che la porta via produce alla fine la sua battuta di chiusura come prima (nessun doppione col saluto) |
+| **log** | `isola_controllore \| INFO \| ricongiungimento: Isola in … con Emi` **una volta per arrivo** |
+| **log** | le attività autonome restano silenziose: `episodio di Isola completato (silente): …` |
 
-## 4. Cosa NON è stato toccato
+---
 
-- **Nessun posizionale**: non ho aggiunto nessuna procedura di inizializzazione.
-  La domanda A1 era *dove si perde* la posizione — la risposta resta: **non si
-  perde per una scrittura, si legge incoerentemente**; ora la scrittura è atomica.
-- **L'E-di-due invariato**: se manca Emi il gate resta chiuso (corretto).
-- Movimenti, memoria, autonomia H24, Pianificatore, prompt, OWUI: **intatti**.
-- `room_chat_label` con il suo fallback `"soggiorno"`: **non toccato** (irraggiungibile oggi, segnalato ma fuori scope).
-- Nessun file eliminato, 27 sorgenti come prima.
+## Esito atteso in una riga
 
-## 5. Stato
+**PASS** se: nessun `posizione_sconosciuta` transitorio in chat · nessun `.tmp` ·
+il txt perde sempre una sola frase alla volta · `isola_posizione_log.jsonl` senza
+`INCOERENZA/posizione_reale: —` durante i movimenti · un solo saluto per arrivo.
 
-Correzione applicata e verificata staticamente. Resta aperto, se lo volete
-riprendere, il punto 2 della correzione minima proposta — rendere esplicito
-anche l'altro caso — che **è già stato fatto** con il motivo nominato, e
-l'eventuale P5 (messaggio di blocco azionabile), rimandato.
+**FAIL** (segnalare con la riga di log o lo screenshot): anche un solo avviso
+«posizione non registrata» durante un movimento, un `.tmp` residuo, o due saluti
+per lo stesso arrivo.
+
+## Fuori scope in questo giro
+
+Nessuna altra correzione: `room_chat_label` col fallback `"soggiorno"`, P5
+(messaggio di blocco), A1 vecchio (procedura di primo avvio) restano **aperti e
+non toccati**. Si riprende solo dopo l'esito di questa checklist.
