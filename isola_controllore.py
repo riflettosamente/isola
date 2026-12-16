@@ -1,6 +1,18 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.6.0
+version: 0.6.1
+
+0.6.1 — PARTE A (verdetto) + PARTE B (punto unico dell'attivita' di Emi)
+  A — _applica_esito_ripresa(): con "ripendi" NON basta piu'
+    chat_attiva (che si spegne a 8 s anche fra due messaggi): servono
+    ATTESA_RIPRESA_S secondi CONSECUTIVI dall'ultimo messaggio. Se Emi
+    ha scritto durante la valutazione, l'episodio RESTA SOSPESO e si
+    rivaluta solo a 60 s nuovi. Nessuna nuova valutazione parte prima
+    (lo stesso gate c'e' in _valuta_ripresa_autonoma): niente cicli a
+    vuoto. "abbandona" resta IMMEDIATO (C-4), anche con silenzio corto.
+  B — nuova emi_attivo(): PUNTO UNICO per "Emi sta (o ha appena finito
+    di) scrivere", soglia 60 s. La usano solo le iniziative autonome
+    del CicloPonte. Non tocca rumori, ricongiungimento, R-P5.
 
 0.6.0 — H24 Fase 2: CONCORRENZA (2c) + RIPRESA (3)
   2c — Finestra rimasta aperta dal passo 2b: se il thread Qt aveva gia'
@@ -715,6 +727,28 @@ class Controllore:
             self._sospeso_da = time.monotonic()
         LOGGER.info("attivita' autonoma sospesa (%s)",
                     str(episodio.get("id") or "?")[:12])
+
+    def emi_attivo(self) -> bool:
+        """True se Emi è (ancora) in conversazione — PUNTO UNICO.
+
+        chat_attiva (un messaggio è passato dal gate da <= ATTESA_RIPOSO)
+        OPPURE silenzio < ATTESA_RIPRESA_S dall'ultimo messaggio.
+
+        60 s è il riferimento della Fase 2 e NON il timer di 8 s: con un
+        messaggio ogni 10 s la conversazione resta aperta per tutto il
+        blocco, invece di aprirsi e richiudersi a ogni pausa.
+
+        Chi la usa: CicloPonte, per le iniziative autonome
+        (richiedi_iniziativa e _iniziativa). Nessun secondo calcolo
+        altrove: la soglia sta qui, una volta sola.
+
+        I RUMORI non la usano: vedi docs/VERIFICA.md (Passo 4) — il loro
+        stimolo va riconvalidato, non temporizzato, per non ritardare il
+        ricongiungimento.
+        """
+        if self.cognizione.chat_attiva:
+            return True
+        return (time.monotonic() - self._ultimo_messaggio) < ATTESA_RIPRESA_S
 
     def segnala_riposo_chat(self) -> None:
         if not self.cognizione.chat_attiva:
@@ -1543,11 +1577,18 @@ class Controllore:
                 LOGGER.exception("Annullamento dell'attivita' autonoma fallito")
             self._libera_sospensione()
             return
-        if self.cognizione.chat_attiva:
-            # Emi ha ricominciato durante la valutazione: RESTA SOSPESO
-            # e si rivaluta al prossimo riposo. Mai una ripresa a meta'
-            # conversazione.
-            LOGGER.info("ripresa rimandata: Emi sta di nuovo scrivendo")
+        # Emi ha potuto scrivere durante la valutazione. NON basta che
+        # chat_attiva sia spenta: quella si spegne a 8 s (ATTESA_RIPOSO)
+        # anche fra due messaggi consecutivi. Servono ATTESA_RIPRESA_S
+        # secondi CONSECUTIVI dall'ultimo messaggio, stessa soglia
+        # dell'attivazione: finche' non ci sono, l'episodio RESTA
+        # sospeso. Nessuna nuova valutazione puo' partire prima
+        # (lo stesso controllo c'e' in _valuta_ripresa_autonoma), quindi
+        # non ci sono cicli a vuoto.
+        silenzio = time.monotonic() - self._ultimo_messaggio
+        if self.cognizione.chat_attiva or silenzio < ATTESA_RIPRESA_S:
+            LOGGER.info("ripresa rimandata: silenzio di %.0f s (servono %.0f)",
+                        silenzio, ATTESA_RIPRESA_S)
             return
         self._libera_sospensione()
 

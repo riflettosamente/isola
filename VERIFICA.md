@@ -1,157 +1,180 @@
-# VERIFICA — H24 Fase 2: PARTE A (concorrenza) + PASSO 3 (ripresa)
+# VERIFICA — H24 Fase 2: PARTE A (verdetto) + PASSO 4 (iniziative e rumori)
 
-**Data:** 16-12-2026 · **Parte A completata · Passo 3 di 5 completato**
-**Test: 77/77** (47 Parte A + passo 3 · 30 regressione passi 1/2/2b)
-`tsc` ✅ · `build` ✅ · **Fermo qui: passo 4 e 5 non toccati.**
+**Data:** 16-12-2026 · **Parte A completata · Passo 4 di 5 completato**
+**Test: 93/93** (45 regressione passi 1/2/2b/3 · 26 Parte A · 22 Passo 4)
+`tsc` ✅ · `build` ✅ · **Fermo qui: passo 5 non iniziato.**
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
 ---
 
-# PARTE A — la finestra esisteva davvero
+# PARTE A — il verdetto «riprendi» non bastava più con `chat_attiva`
 
-## A.1 Conferma del problema
+## A.1 Il difetto
 
-**Sì, lasciava una finestra.** Con il passo 2b, se il thread Qt aveva già
-`_mx_avanzamento` quando Emi scriveva:
+`_applica_esito_ripresa()` controllava **solo** `cognizione.chat_attiva`. Ma
+quello si spegne a **8 s** (`ATTESA_RIPOSO_MS`) anche fra due messaggi
+consecutivi: con Emi che scrive ogni 10 s, la valutazione partiva a 61 s di
+silenzio, Emi ricominciava, `chat_attiva` si spegneva 8 s dopo — e **l'attività
+riattivava a metà conversazione**.
 
+## A.2 Correzione
+
+```python
+silenzio = time.monotonic() - self._ultimo_messaggio
+if self.cognizione.chat_attiva or silenzio < ATTESA_RIPRESA_S:
+    LOGGER.info("ripresa rimandata: silenzio di %.0f s (servono %.0f)", …)
+    return                                  # RESTA SOSPESO
+self._libera_sospensione()
 ```
-t0  thread Qt entra nella sezione critica (_sospeso = False)
-t1  Messaggio di Emi → thread di invio si BLOCCA sul lock
-t2  thread Qt esegue complete_current_step()      ← il passo FINISCE
-t3  thread Qt rilascia il lock
-t4  thread di invio imposta _sospeso = True       ← torna
-```
 
-**Un passo completato a `t2`, cioè DOPO l'arrivo del messaggio a `t1`.**
-Inoltre il latch diventava visibile solo a `t4`: con un `tick` a 500 ms e la
-coda del thread di invio, il ritardo poteva essere di decine di millisecondi.
+- **Stessa soglia dell'attivazione** (60 s) sia per aprire che per confermare:
+  il verdetto deve trovare **60 secondi consecutivi** dall'ultimo messaggio.
+- **Nessuna nuova valutazione prima dei 60 s**: il gate c'è già in
+  `_valuta_ripresa_autonoma()` (`time.monotonic() - _ultimo_messaggio <
+  ATTESA_RIPRESA_S → return`) — verificato che è invariato, quindi **nessun
+  ciclo a vuoto**, solo una nuova richiesta quando la soglia è di nuovo
+  raggiunta.
+- **`abbandona` resta IMMEDIATO** (C-4): il ramo non è stato toccato, si
+  applica anche con silenzio corto.
 
-## A.2 Protezione applicata — minima
+## A.3 Test Parte A ✅ (26)
 
-**1. Latch senza lock.** `segnala_attivita_chat()` scrive
-`self._messaggio_arrivato = time.monotonic()` **prima** di chiamare
-`_sospendi_se_autonomo()`. È un float: scrittura atomica, visibile subito,
-**non attende nessuno** — nemmeno se il thread Qt ha il lock in mano.
+- **A1** — la valutazione parte a 61 s, poi **Emi scrive durante la
+  valutazione** (`chat_attiva` già spenta, silenzio ≈ 0) → `_sospeso` **RESTA
+  True**, latch intatto, `_ripresa_in_corso` azzerato, nessun annullamento,
+  pianificatore rilasciato
+- **A2** — subito dopo: **nessun secondo giro** · a **59 s**: ancora nessun ·
+  a **61 s**: secondo giro, e questa volta la sospensione si scioglie
+- **A3** — `chat_attiva` ancora vera al verdetto con **120 s** di silenzio →
+  resta sospeso (ramo OR)
+- **A4** — `abbandona` con **5 s** di silenzio → **annullato subito**, `ANNULLATO`
+- **A5** — default `riprendi` invariato su `None` ed esito invalido
+- **A6** — invarianze: soglia nel verdetto, `chat_attiva` ancora presente,
+  gate di attivazione intatto, gate/saluto/resoconti/H24, `py_compile` 24 file
 
-**2. Controlli a filo.** Dentro la sezione critica, `_avanza_azioni()` ora:
-- calcola `autonomo` (requester `== "isola"` e stato non terminale) **prima di tutto**, leggendo l'episodio una volta sola;
-- se `autonomo and _messaggio_arrivato and not _sospeso` → sospende **subito** (il caso in cui l'invio non ha ancora potuto prendere il lock);
-- **controlla di nuovo il latch a filo** con `begin_current_step()` **e** con `complete_current_step()` — sono gli ultimi due punti prima del motore.
-
-**3. Auto-pulizia del latch.** Se non c'è un'attività autonoma viva **e** la
-conversazione è finita, il latch viene azzerato: altrimenti resterebbe appeso per
-ore e il prossimo episodio partirebbe già sospeso a distanza di tempo.
-
-## A.3 Residuo — non eliminabile, e lo dico apertamente
-
-**Un passo che è già DENTRO `complete_current_step()` quando il messaggio arriva
-viene concluso.** Interromperlo a metà richiederebbe di toccare il motore delle
-azioni (vietato) e corromperebbe `current_index` e la posizione scritta.
-
-La finestra è passata da **«tutta la sezione critica + l'attesa sul lock»** a
-**«qualche bytecode fra l'ultimo controllo e la chiamata»**, più l'unico passo
-già in esecuzione. Test A4 lo documenta esplicitamente invece di fingere che non
-esista.
-
-## A.4 Test Parte A ✅ (4 + residuo)
-
-- **A1** lock preso dal thread Qt → `segnala_attivita_chat` resta **bloccata**, ma `_messaggio_arrivato` è **già impostato** (latch lock-free)
-- **A2** dopo `segnala_attivita_chat()`: **2000 tick** → `begin` invariato, `complete = 0`
-- **A3** stress: thread che scrive messaggi + thread che avanza, **0,6 s, 0 violazioni**
-- **A4** *residuo documentato*: un passo dentro `complete_current_step` **si conclude** (`complete = 1`), ma **il passo successivo non parte** (`begin = 0`)
+*Nota sui test:* i primi 8 tentativi sono falliti perché provavo il verdetto con
+silenzio < 60 s — **ma a 61 s non ci arriva nemmeno** (è il gate giusto). Ho
+riscritto lo scenario sul caso reale: *Emi scrive **durante** la valutazione*.
 
 ---
 
-# PARTE B — Passo 3: ripresa e abbandono
+# PARTE B — Passo 4: nessuna attività autonoma durante la conversazione
 
-## B.1 Implementazione — `isola_controllore.py` (`0.5.1 → 0.6.0`)
+## B.1 Analisi dei percorsi (prima di toccare nulla)
+
+| percorso | che cosa fa | rischio reale |
+|---|---|---|
+| `Controllore._iniziativa_autonoma()` → `CicloPonte.richiedi_iniziativa()` | iniziativa H24 | **corsa**: il `tick` controlla `chat_attiva` *prima*, poi 300 s, poi il thread — un messaggio in mezzo apre la porta |
+| `CicloPonte._iniziativa()` → `plan_action` → `start_generated` | stesso flusso, ma dopo **decine di secondi** di pianificazione | **corsa lunga**: il messaggio arriva *duranter* `plan_action` |
+| `CicloPonte._pianifica_rumore()` → `plan_action` → `start_generated` | rumore → ricongiungimento | **corsa**: lo stimolo viene preso quando le stanze sono diverse, ma alla risposta del pianificatore possono essere **tornate uguali** |
+| `CicloPonte._valuta()` → `_applica_esito()` | messaggi di Emi dal ponte, `requester="emi"` | **nessuno** — è il percorso di Emi, fuori da R-P5 |
+
+**Sul sistema dei rumori la conclusione è diversa da quanto mi aspettassi, e la
+scrivo perché sia controllabile:**
+
+1. `percezione_sonora()` torna stringa **solo se `stato == DIVERSE`**
+   (`isola_posizioni.py:223`). Quindi **durante una conversazione nella stessa
+   stanza il rumore non può partire: è strutturalmente inerte.**
+2. Mettere `emi_attivo()` sul rumore lo **ritarderebbe di fino a 60 s** nel caso
+   in cui i due si separino subito dopo un messaggio — e quello è esattamente
+   il **ricongiungimento**, che il vincolo vieta di modificare.
+3. **Il buco vero** non è «quando partire» ma «se partire ancora»: lo stimolo
+   può essere diventato obsoleto fra l'invio e la risposta del pianificatore.
+
+**Intervento scelto: rivalidare lo stimolo, non temporizzarlo.** Prima di
+`start_generated` si richiama `percezione_sonora()`: se le posizioni sono tornate
+uguali il rumore non c'è più e non si parte. **Nessuna soglia, nessun ritardo,
+ricongiungimento invariato.**
+
+## B.2 Cosa è cambiato
+
+**`isola_controllore.py` — `0.6.0 → 0.6.1`**
 
 | dove | cosa |
 |---|---|
-| costante | `ATTESA_RIPRESA_S = 60.0` (valore iniziale, tarabile) |
-| `__init__` | `_messaggio_arrivato` · `_ripresa_in_corso` |
-| `segnala_attivita_chat()` | latch lock-free (Parte A) |
-| `_avanza_azioni()` | `autonomo` + latch a filo (Parte A) |
-| `tick()` | **`_valuta_ripresa_autonoma()`** dopo il gate di `chat_attiva` |
-| **nuova** `_valuta_ripresa_autonoma()` | le condizioni di attivazione |
-| **nuova** `_esegui_valutazione()` | thread `isola-ripresa`, pianificatore prenotato/rilasciato, `finally` |
-| **nuova** `_chiedi_ripresa()` | costruisce obiettivo/passi/conversazione → `IsolaPlanner.valuta_ripresa` |
-| **nuova** `_applica_esito_ripresa()` | i quattro esiti |
-| **nuova** `_libera_sospensione()` | compensa la scadenza, azzera latch e `_sospeso` |
+| `_applica_esito_ripresa()` | Parte A (soglia 60 s nel verdetto) |
+| **nuova** `emi_attivo()` | **punto unico**: `chat_attiva` **oppure** silenzio < `ATTESA_RIPRESA_S` (60 s, **non** 8 s) |
 
-**Condizioni di attivazione, in ordine:** `_sospeso` · non `_ripresa_in_corso` ·
-`not sta_scrivendo` · **silenzio continuo ≥ 60 s** (`_ultimo_messaggio` si
-rinfresca a ogni messaggio) · episodio autonomo vivo. `requester != "isola"` →
-**R-P5, fuori** (la sospensione viene solo sciolta).
+**`isola_customtkinter.pyw` — `1.3.1 → 1.3.2`**
 
-**Quattro esiti:**
-
-| esito | comportamento |
+| dove | cosa |
 |---|---|
-| `riprendi` | `_libera_sospensione()` → si riparte da `current_index`, scadenza compensata, **nessun passo ripetuto** |
-| `riprendi` **ma Emi sta scrivendo** | **RESTA SOSPESO**, si rivaluta al prossimo riposo — mai una ripresa a metà conversazione |
-| `abbandona` | `azioni.cancel()` **subito** (C-4), anche con chat attiva → resoconto **`ANNULLATO`**, mai `COMPLETATO` |
-| `None` / JSON invalido / eccezione / pianificatore assente | **default `riprendi`** (R-P1) + `_ripresa_in_corso = False` in `finally` |
+| **nuova** `CicloPonte._emi_attivo()` | delega a `Controllore.emi_attivo()` — **la soglia sta in un solo posto**; fallback sul segnale locale senza Controllore, e in dubbio nessun blocco |
+| `richiedi_iniziativa()` | rifiuta se `emi_attivo()` — è la **porta unica** delle iniziative (docstring: «Unica porta dell'iniziativa autonoma»), quindi il controllo non è duplicato altrove |
+| `_iniziativa()` | **secondo controllo dopo `plan_action`**, prima di `start_generated`, con `finally` che libera i flag |
+| `_pianifica_rumore()` | **rivalidazione dello stimolo** prima di `start_generated` |
 
-**Sicurezze:** un solo verdetto alla volta (`_ripresa_in_corso`) · pianificatore
-sempre rilasciato (`finally` annidato) · se **l'episodio è cambiato** durante la
-valutazione, **non si annulla mai** qualcosa che non è più quello valutato ·
-`_libera_sospensione` prende `_mx_avanzamento` (3° punto) per compensare senza
-competere col thread Qt, nell'ordine **compensa → latch → `_sospeso`**.
+**In condizioni normali non cambia nulla:** `_iniziativa_autonoma()` esige già
+`INIZIATIVA_RIPOSO_S = 300 s` di silenzio, che implica `emi_attivo() == False`.
+I due guard chiudono **solo** le corse.
 
-## B.2 Test Passo 3 ✅ (43)
+## B.3 Test Passo 4 ✅ (22)
 
-**B1 attivazione (10)** — soglia 60 s · non sospeso → no · silenzio < 60 s → no ·
-≥ 60 s → thread avviato · attesa verdetto · pianificatore prenotato **e** rilasciato ·
-`_ripresa_in_corso` azzerato in `finally` · `riprendi` → `_sospeso` giù, latch a 0,
-**episodio intatto**
-**B2 Emi ricomincia durante il verdetto (3)** → resta sospeso, flag pulito, nessuna ripresa
-**B3 abbandona immediato (4)** → `cancel()` anche con chat attiva, `ANNULLATO`, tappo rilasciato, motivo nel cancel
-**B4 i quattro esiti (5)** → `None` → riprendi · esito invalido → riprendi · eccezione → riprendi + flags puliti · pianificatore rilasciato · assente → riprendi senza thread
-**B5 doppio avvio e R-P5 (5)** → nessun secondo thread · episodio di Emi → nessuna valutazione · terminato → idem · dopo il verdetto la sospensione è sciolta · **nuovo messaggio → nuova sospensione**
-**B6 episodio cambiato (2)** → id diverso → **nessun `cancel()` sull'episodio nuovo**, ma il tappo si libera
-**B7 integrazione (5)** → `tick()` lo chiama **dopo** il gate di `chat_attiva` · costante 60 s · argomenti: obiettivo dal `goal`, 1 fatto / 1 mancante
-**B8 invarianze (5)** → versione `0.6.0` · lock in **3** punti · gate/saluto/resoconti/H24/`_parla_in_chat`/`segnala_riposo_chat` intatti · prompt esterni assenti · `py_compile` 24 file
+- **P4.1 `emi_attivo()` (5)** — `chat_attiva` vera → attivo · **10 s → attivo
+  (60 s, non 8 s)** · 59 s → attivo · 61 s → non attivo · costante 60 s
+- **P4.2 porta unica (4)** — Emi attivo → `richiedi_iniziativa` **rifiuta**
+  senza thread né flag · non attivo → la richiesta parte col thread
+- **P4.3 corsa lunga (3)** — `plan_action` fa diventare Emi attivo →
+  **nessun `start_generated`**, flag rilasciati dal `finally`
+- **P4.4 rumore (2)** — stimolo ancora presente → **avvio consentito
+  (ricongiungimento intatto)** · stimolo sparito → **nessun avvio**
+- **P4.5 R-P5 (3)** — `_emi_attivo()` usato in **esattamente 2 punti**
+  (iniziative + rumore) · percorso Emi (`_valuta`/`_applica_esito`) **senza** il
+  guard · `requester="emi"` invariato
+- **P4.6 invarianze (5)** — versioni `0.6.1`/`1.3.2` · `emi_attivo` dichiarato ·
+  **nessun `emi_attivo` in `_percezione_e_movimento`** (conferma che il
+  ricongiungimento non è temporizzato) · gate/saluto/resoconti/H24/Fase 1 ·
+  `py_compile` 24 file
 
-## B.3 Regressione passi 1 / 2 / 2b ✅ (30)
+## B.4 Regressione ✅ (45) — passi 1, 2, 2b, 3
 
-- **Passo 1** (13): sanitize · ritorno · prompt proprio · argomenti · budget/lock · `None` sui tre modi di fallire · divieto ID/dialoghi · `judge_reply`/`plan_action`/`plan_next_phase` intatti · banner `0.11.4`
-- **Passo 2** (12): sospeso al messaggio · `_sospeso_da` invariato · latch · R-P5 · stato non terminale · 5 tick fermi · decisioni progressive libere · compensazione **percorso reale (scarto 60 s)** · **fallback nel tick (30 s)** · episodio di Emi completa e parla
-- **Passo 2b** (3): invio bloccato col lock preso → poi prosegue · lock in **3** punti
-- **Invarianze** (3): versioni `0.11.4` / `0.6.0` · funzioni intatte · `py_compile` 24 file
+- **Passo 1 (13)** — sanitize, prompt proprio, argomenti, budget/lock, `None`
+  sui tre modi di fallire, divieto ID/dialoghi, metodi precedenti, banner
+- **Passo 2 (9)** — sospeso al messaggio, `_sospeso_da` invariato, R-P5,
+  terminato, 5 tick fermi, stato intatto, decisioni progressive libere,
+  **compensazione 60 s**, episodio di Emi completa e parla
+- **Passo 2b (4)** — invio bloccato col lock → poi prosegue, lock in 3 punti,
+  **500 tick dopo l'arrivo con nessun begin**
+- **Passo 3 (14)** — gate 60 s, prenotazione/rilascio, `finally`, `riprendi`,
+  `abbandona`, `None`, invalido, eccezione, pianificatore assente, R-P5,
+  nessun secondo thread
+- **Invarianze (5)** — versioni `0.11.4` / `0.6.1` / `1.3.2`, funzioni intatte,
+  `py_compile`
 
-## B.4 Un'invariante emersa dai test (importante)
-
-Il primo tentativo di regressione è **fallito**: simulavo la ripresa azzerando
-solo `_sospeso`, e l'episodio **risospendeva** subito perché il latch era ancora
-acceso.
-
-**Invariante: chi abbassa `_sospeso` deve azzerare anche
-`_messaggio_arrivato` — lo fa solo `_libera_sospensione()`.**
-Non esiste nessun altro punto nel codice che abbassa `_sospeso` (verificato), quindi
-il percorso reale è al sicuro; ma è una regola da rispettare in futuro, e il test
-l'addestra (`_libera_sospensione` + fallback nel tick).
+**Totale: 45 + 26 + 22 = 93/93.** `tsc` ✅ · `npm run build` ✅ (1.746 kB) ·
+27 sorgenti.
 
 ## B.5 Limiti residui
 
-1. **Residuo Parte A** — un passo già dentro `complete_current_step()` si concligue (§A.3).
-2. **`ATTESA_RIPRESA_S = 60 s`** è un valore iniziale, non misurato: da tarare sui test di PC.
-3. **Stato intermedio CHIUSO** — con il passo 3, `_sospeso` viene finalmente abbassato: l'attività riprende o viene abbandonata. **La preview torna utilizzabile per sessioni H24.**
-4. **Passo 4 non toccato** — i rumori e l'iniziativa (`CicloPonte`) non guardano ancora `chat_attiva`: durante una conversazione un rumore *potrebbe* ancora avviare un episodio (il motore lo rifiuta se `_episodio_attivo()`, ma il caso limite resta).
-5. **Passo 5 non toccato** — `contesto_assenza` non esiste ancora: Isola non racconta ancora ciò che ha fatto durante l'assenza.
+1. **Residuo della Parte A (concorrenza)** — un passo già dentro
+   `complete_current_step()` si concligue: non interrompibile senza toccare il
+   motore.
+2. **`ATTESA_RIPRESA_S = 60 s`** resta un valore iniziale, non misurato.
+3. **Rumore:** la rivalidazione copre il caso «tornati insieme». Il caso
+   «ancora separati ma Emi ha scritto 10 s fa» **non** viene bloccato: è il
+   ricongiungimento, e va così. Se un giorno volete bloccarlo anche lì, basta
+   una riga (`self._emi_attivo()` in `_pianifica_rumore`) — **ma cambia il
+   comportamento del ricongiungimento**, quindi lo decido solo con voi.
+4. **Passo 5 non toccato** — `contesto_assenza` non esiste: Isola non racconta
+   ancora ciò che ha fatto durante l'assenza.
 
 ## B.6 File modificati in questo giro
 
-**Solo `isola_controllore.py`** — `0.5.1 → 0.6.0` (changelog nel docstring con le due
-sezioni `2c` e `3`).
-**Non toccati:** `isola_pianificatore.py` (passo 1), motore azioni, UI Qt, prompt
-esterni, Fase 1, Fase 3, memoria, resoconti, TAB Azioni, gate, saluto.
+| file | versione |
+|---|---|
+| `isola_controllore.py` | `0.6.0 → 0.6.1` |
+| `isola_customtkinter.pyw` | `1.3.1 → 1.3.2` |
+
+**Non toccati:** `isola_pianificatore.py`, motore azioni, `isola_posizioni.py`,
+UI Qt, prompt esterni, Fase 1, Fase 3, memoria, resoconti, TAB Azioni,
+`isola_conversazione.py`.
 
 ## B.7 In attesa
 
-**Passo 4 — shell/CicloPonte:** blocco di rumori e iniziative durante la
-conversazione, senza compromettere il ricongiungimento.
-**Passo 5 — contesto dell'assenza** (resoconto spontaneo).
+**Passo 5 — contesto dell'assenza**: `contesto_assenza()` + `da_ts` in
+`Memoria.messaggi()` + il blocco in `system_prompt()`, perché Isola possa
+raccontare spontaneamente (e solo se lo ritiene) ciò che ha fatto mentre Emi
+era assente.
 
-**Mi fermo qui.** In attesa della vostra verifica per il passo 4.
+**Mi fermo qui.** In attesa della vostra verifica per il passo 5.

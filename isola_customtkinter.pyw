@@ -1,6 +1,40 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.3.0
+version: 1.3.2
+
+1.3.2 — PASSO 4: NESSUNA ATTIVITA' AUTONOMA DURANTE LA CONVERSAZIONE
+  Nuovo CicloPonte._emi_attivo(): delega a Controllore.emi_attivo()
+  (soglia 60 s, un solo calcolo), con fallback sul segnale locale
+  quando il Controllore non c'e'.
+  - richiedi_iniziativa(): la PORTA UNICA delle iniziative rifiuta se
+    Emi e' attivo. Chiude la corsa fra il controllo di chat_attiva nel
+    tick e questo punto.
+  - _iniziativa(): secondo controllo PRIMA di start_generated, dopo
+    plan_action (decine di secondi): se Emi ha scritto nel frattempo,
+    nessun avvio.
+  - _pianifica_rumore(): lo stimolo va RIVALIDATO prima di start_generated:
+    fra l'invio e la risposta del pianificatore le posizioni possono
+    essere tornate uguali, e allora il rumore non c'e' piu'. Questo
+    NON temporizza nulla: il ricongiungimento resta invariato.
+  Non toccati: percorsi di Emi (requester="emi"), motore azioni,
+  Controllore, UI Qt, prompt, Fase 1, ricongiungimento.
+
+1.3.1 — RICONGIUNGIMENTO E GATE (docs/VERIFICA.md, intervento approvato
+        P1 + P2' + P3 + P4, backoff 60 s; A1 e P5 rimandati)
+  P3  _percezione_e_movimento / _pianifica_rumore: un RIFIUTO del
+      pianificatore non blocca piu' il ricongiungimento. Lo stesso
+      stimolo viene riprovato dopo RIPROVA_RUMORE_S (60 s), finche' le
+      stanze restano diverse. Restano i vincoli di prima: nessun
+      pianificatore occupato, nessun episodio in corso, mai due
+      tentativi paralleli.
+  P4  rinnova_percipione(): un tentativo di Emi con il gate chiuso
+      accorcia il backoff (RINNOVO_TENTATIVO_S). Non invia nulla, non
+      chiama il pianificatore e non crea stimoli: lo stimolo esiste gia'
+      quando le stanze sono diverse, e il gate resta dov'e'.
+  P2' CicloPonte.tick(): con il gate chiuso i messaggi della proiezione
+      vengono consumati ma NON interpretati (nessuna azione, nessun
+      rifiuto, nessun output). Il percorso Qt non cambia.
+  P1  Controllore.gate_presenza(), in isola_controllore.py 0.4.7.
 
 Crea i servizi, li collega e avvia la finestra. Non contiene logica:
 tutta la coordinazione vive in isola_controllore.Controllore.
@@ -42,6 +76,7 @@ import logging
 import re
 import sys
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -114,6 +149,14 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
 # originale (_check_chat_commands: root.after(2500)).
 INTERVALLO_PONTE_S = 2.5
 
+# P3 — ritentativo del rumore: un rifiuto del pianificatore non deve
+# lasciare il ricongiungimento bloccato. Scelto 60 s il 16-12-2026.
+RIPROVA_RUMORE_S = 60.0
+# P4 — accorciamento del backoff quando Emi tenta di scrivere con il
+# gate chiuso: tiene il ritmo anche se scrive piu' volte, senza mai
+# arrivare a un tentativo ogni tick.
+RINNOVO_TENTATIVO_S = 15.0
+
 
 class CicloPonte:
     """Polling del ponte chat -> azioni. NESSUN widget, NESSUN Tkinter.
@@ -154,6 +197,10 @@ class CicloPonte:
         self._controllore: Optional[Any] = None
         # FASE H24-1: una sola iniziativa autonoma per volta.
         self._iniziativa_in_corso = False
+        # P3 — finestra del ricongiungimento: stimolo gia' sottomesso e
+        # istante (monotono) prima del quale non si riprova.
+        self._rumore_percepito = ""
+        self._rumore_ripresa_da = 0.0
 
     def prenota_pianificatore(self) -> bool:
         """Riserva il planner per l'intero ciclo decisione e avvio."""
@@ -340,6 +387,25 @@ class CicloPonte:
         self._percezione_e_movimento()
         if self.ponte is None or self.azioni is None:
             return []
+        # P2' — difesa al punto di consumo. Il ponte legge la NOSTRA
+        # proiezione (NOME_PROIEZIONE_CTK): con il gate chiuso i nuovi
+        # messaggi vengono consumati ma NON interpretati — nessuna azione,
+        # nessun rifiuto, nessun output in chat. Il percorso Qt NON cambia:
+        # i messaggi gia' gestiti dal Controllore sono gia' in "gestiti"
+        # e process() li salterebbe lo stesso, quindi qui non si perde ne'
+        # si raddoppia nulla. Senza Controllore (uso standalone) il
+        # comportamento resta identico a prima.
+        if self._controllore is not None:
+            try:
+                bloccato, _avviso, _stato = self._controllore.gate_presenza()
+            except Exception:  # noqa: BLE001 — gate non interrogabile: invariato
+                bloccato = False
+            if bloccato:
+                try:
+                    self.ponte.poll_new_emi_messages()
+                except Exception:  # noqa: BLE001 — mai fermare il ciclo
+                    LOGGER.exception("Consumo con gate chiuso fallito")
+                return []
         try:
             # defer_unknown=True se c'e' un pianificatore: il ponte e'
             # generico (l'unico caso deterministico e' l'interruzione),
@@ -667,18 +733,24 @@ class CicloPonte:
             # stessa stanza o posizione ignota: il rumore e' cessato e la
             # prossima separazione potra' ripartire da zero
             self._rumore_percepito = ""
+            self._rumore_ripresa_da = 0.0
             return
         # UNA volta per rumore distinto, mai in parallelo con un altro
-        # lavoro del pianificatore (plan_action richiede decine di secondi)
-        if self._pianificatore_occupato or stimolo == getattr(
-            self, "_rumore_percepito", ""
-        ):
+        # lavoro del pianificatore (plan_action richiede decine di secondi).
+        # P3: con lo stesso stimolo si riprova solo quando e' scaduto il
+        # backoff — cosi' un rifiuto non blocca il sistema per sempre.
+        # Un episodio in corso non viene disturbato: sta gia' muovendosi.
+        if self._pianificatore_occupato or self._episodio_attivo():
             return
-        self._rumore_percepito = stimolo
         with self._lock_pianificatore:
             if self._pianificatore_occupato:
                 return
+            if (stimolo == self._rumore_percepito
+                    and time.monotonic() < self._rumore_ripresa_da):
+                return
             self._pianificatore_occupato = True
+            self._rumore_percepito = stimolo
+            self._rumore_ripresa_da = time.monotonic() + RIPROVA_RUMORE_S
         threading.Thread(
             target=self._pianifica_rumore,
             args=(stimolo,),
@@ -708,6 +780,19 @@ class CicloPonte:
         try:
             if not outcome or not outcome.get("azione"):
                 return     # Isola ha sentito e non e' andata: nessun moto
+            # PASSO 4 — RIVALIDAZIONE DELLO STIMOLO. Fra l'invio e qui
+            # sono passati decine di secondi (plan_action): le posizioni
+            # possono essere tornate uguali e allora il rumore non c'e'
+            # piu'. Questo NON temporizza nulla e non tocca il
+            # ricongiungimento: se sono ancora diverse, si parte come
+            # sempre.
+            try:
+                from isola_posizioni import percezione_sonora
+                if not percezione_sonora(self.cognizione.uploads_dir):
+                    LOGGER.info("rumore non avviato: stimolo non piu' presente")
+                    return
+            except Exception:  # noqa: BLE001 — in dubbio si procede come prima
+                LOGGER.debug("rivalutazione dello stimolo fallita", exc_info=True)
             # il motore azioni ESISTENTE (episodio attivo -> rifiuto) e'
             # lui a scrivere la posizione passo per passo.
             # NESSUN ritorno: un'iniziativa autonoma nata da un rumore non
@@ -719,12 +804,45 @@ class CicloPonte:
                             event.reason, event.display)
                 if event.reason == "active_episode":
                     # stava gia' facendo qualcosa: nessun messaggio in
-                    # chat, il rumore si ripresenta al prossimo tick
+                    # chat, il rumore si ripresenta al prossimo tick.
+                    # P3: non si brucia la finestra per un rifiuto di
+                    # coerenza — l'episodio e' gia' in corso.
+                    with self._lock_pianificatore:
+                        self._rumore_ripresa_da = 0.0
                     return
             self._mostra(str(event.display or ""),
                          "azione" if event.ok else "azione_rifiutata")
         except Exception:  # noqa: BLE001
             LOGGER.exception("Movimento verso il rumore fallito")
+
+    # ------------------------------------------------------------------
+    # P4 — RICONGIUNGIMENTO: il tentativo di Emi con il gate chiuso
+    # ------------------------------------------------------------------
+    def rinnova_percipione(self) -> None:
+        """Un tentativo di Emi col gate chiuso riapre la finestra del rumore.
+
+        CHIAMA CHI: Controllore._prova_ricongiungimento(), invocato da
+        invia_in_thread() (il percorso della finestra Qt) e da invia(),
+        solo quando il gate e' chiuso per stanze_diverse
+        (isola_controllore.py 0.4.7).
+
+        Cosa FA e cosa NO:
+          - NON invia il messaggio: il gate resta dov'e', il testo di Emi
+            non arriva a Gemma;
+          - NON chiama il pianificatore: al prossimo tick decide come
+            sempre _percezione_e_movimento, con i suoi vincoli;
+          - NON crea stimoli: quando le stanze sono diverse
+            percezione_sonora() lo produce gia' da sola;
+          - accorcia solo il backoff a RINNOVO_TENTATIVO_S, e solo se e'
+            attivo: se non c'e' nulla da accelerare non fa niente.
+
+        Serve a non far aspettare Emi i 60 s completi di un rifiuto
+        precedente, senza per questo permettere un tentativo ogni tick.
+        """
+        with self._lock_pianificatore:
+            minimo = time.monotonic() + RINNOVO_TENTATIVO_S
+            if self._rumore_ripresa_da > minimo:
+                self._rumore_ripresa_da = minimo
 
     # ------------------------------------------------------------------
     # FASE H24-1 — INIZIATIVA AUTONOMA DI ISOLA (prima parte)
@@ -744,6 +862,22 @@ class CicloPonte:
             return True
         return stato not in ("", "NESSUNA_AZIONE", "COMPLETATO", "ANNULLATO")
 
+    def _emi_attivo(self) -> bool:
+        """Delega al Controllore: è lui a sapere quando Emi sta parlando.
+
+        Nessun secondo calcolo della soglia qui (Passo 4): la regola
+        sta in Controllore.emi_attivo(). Senza Controllore (uso
+        standalone) vale il segnale locale, e in caso di dubbio si
+        lascia il comportamento di prima.
+        """
+        ctrl = getattr(self, "_controllore", None)
+        if ctrl is None:
+            return bool(getattr(self.cognizione, "chat_attiva", False))
+        try:
+            return bool(ctrl.emi_attivo())
+        except Exception:  # noqa: BLE001 — in dubbio, nessun blocco
+            return False
+
     def richiedi_iniziativa(self) -> bool:
         """Unica porta dell'iniziativa autonoma. True se la richiesta parte.
 
@@ -752,6 +886,14 @@ class CicloPonte:
         gia' un episodio attivo: mai due richieste concorrenti.
         """
         if not (self.pianificatore and self.azioni and self.cognizione):
+            return False
+        # PASSO 4 — porta unica delle iniziative autonome: se Emi sta (o
+        # ha appena finito di) scrivere, nessuna nuova iniziativa. Chiude
+        # la corsa fra il controllo di chat_attiva nel tick e questo
+        # punto. In condizioni normali non cambia nulla: _iniziativa_
+        # _autonoma() esige gia' INIZIATIVA_RIPOSO_S (300 s) di silenzio,
+        # che implica emi_attivo() == False.
+        if self._emi_attivo():
             return False
         if self._pianificatore_occupato or self._iniziativa_in_corso:
             return False
@@ -793,6 +935,13 @@ class CicloPonte:
             if not esito or not esito.get("azione"):
                 # scelta libera: non fare nulla non e' un errore
                 LOGGER.info("iniziativa: nessuna attivita' scelta")
+                return
+            # PASSO 4 — secondo controllo, DOPO plan_action (che prende
+            # decine di secondi): se Emi ha scritto nel frattempo,
+            # nessun avvio autonomo a conversazione in corso. Il finally
+            # qui sotto libera comunque i flag.
+            if self._emi_attivo():
+                LOGGER.info("iniziativa non avviata: Emi sta scrivendo")
                 return
             if self._episodio_attivo():
                 LOGGER.info("iniziativa: episodio gia' attivo, niente avvio")
@@ -1382,6 +1531,10 @@ def costruisci(
     # FASE H24-1: il Controllore decide il "quando", il CicloPonte gia'
     # esistente esegui con il Suo pianificatore. Nessuna coda propria.
     controllore.iniziativa = ciclo_ponte.richiedi_iniziativa
+    # P4: un tentativo di Emi con il gate chiuso riapre la finestra del
+    # rumore. Stesso schema di sopra: hook iniettato dopo la costruzione,
+    # nessuna dipendenza circolare. Il gate NON viene aggirato.
+    controllore.rinnova_percipione = ciclo_ponte.rinnova_percipione
 
     return {
         "base_dir": base,
