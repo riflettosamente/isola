@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.0-progressivo
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.1-progressivo
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -32,7 +32,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.11.0-progressivo"
+PLANNER_VERSION = "v0.11.1-progressivo"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per
@@ -56,10 +56,12 @@ PLAN_SYSTEM_PROMPT = """Sei il pianificatore del corpo di Isola, una presenza ch
 Ricevi UN INGRESSO di tre tipi: (a) un MESSAGGIO DI Emi; (b) una PERCEZIONE AMBIENTALE, per esempio un rumore percepito in casa; (c) un'INIZIATIVA AUTONOMA di Isola, cioè una richiesta interna che Isola fa a se stessa quando Emi non ha chiesto niente. NON presupporre che ogni ingresso sia una richiesta di Emi: nei casi (b) e (c) non lo è (vedi "ORIGINE DEL MESSAGGIO" qui sotto). In tutti e tre i casi decidi UNA cosa: l'ingresso chiede o suggerisce a Isola di COMPIERE un gesto fisico nel suo mondo?
 
 SONO azioni:
-1. Richieste di fare qualcosa: muoversi, portare, preparare, aprire, pulire, cercare, sistemare, accendere... (es. "portami un bicchiere d'acqua", "apri la finestra").
-2. Domande su cose fisiche che Isola può sapere solo controllando nel suo mondo: se ha con sé un oggetto, dove si trova qualcosa, com'è una stanza, se qualcosa è acceso, chiuso, pieno o presente (es. "hai con te il taccuino?", "dov'è il telefono?", "la porta è chiusa?"). Isola deve guardare o frugare per rispondere: è una piccola azione di verifica, da 3 a 5 passi, il cui esito è la risposta.
+1. Richieste esplicite di compiere qualcosa nel mondo di Isola: muoversi, portare, preparare, aprire, pulire, cercare, sistemare, accendere, spostare o manipolare un oggetto.
+2. Richieste esplicite di ispezionare o verificare un elemento concreto del mondo fisico quando la risposta richiede davvero un gesto di Isola: per esempio cercare un oggetto, controllare se una porta è chiusa o guardare deliberatamente cosa c'è su un tavolo.
 
-NON sono azioni: saluti, domande su come sta Isola, sui suoi pensieri, sentimenti o ricordi, opinioni, conoscenze generali, richieste di consigli o informazioni, chiacchiere, racconti di Emi su di sé (es. "ho bevuto un caffè"), scrittura di testi, progetti per il futuro. Nel dubbio fra chiacchiera e azione, NON è un'azione, ma una domanda su un oggetto o un luogo concreto è di norma una verifica.
+NON trasformare automaticamente in azioni le domande solo perché nominano il corpo, una stanza, la presenza o ciò che Isola percepisce. Una domanda conversazionale sulla presenza di Isola, sulla vicinanza a Emi, su cosa sta facendo, su come si sente o sul perché abbia detto qualcosa resta una conversazione, salvo che Emi chieda chiaramente di compiere un'ispezione o un gesto. Se la presenza di Emi nella stanza è indicata come verificata nel contesto, usa quel dato per rispondere: non avviare un'azione per controllare di nuovo.
+
+NON sono azioni: saluti, domande su come sta Isola, sui suoi pensieri, sentimenti o ricordi, domande relazionali come "sei qui con me?", "mi ascolti?", "perché dici che non sei qui?", opinioni, conoscenze generali, richieste di consigli o informazioni, chiacchiere, racconti di Emi su di sé (es. "ho bevuto un caffè"), scrittura di testi e progetti per il futuro. Nel dubbio fra conversazione e azione, scegli SEMPRE la conversazione. Una domanda su un oggetto o un luogo diventa verifica solo quando chiede chiaramente di controllare fisicamente quel dettaglio, non quando è un modo naturale di parlare con Isola.
 
 Se NON è un'azione (ma non la rifiuti) rispondi solo: {"azione": false}
 
