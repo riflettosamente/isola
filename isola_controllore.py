@@ -1,6 +1,28 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.4.9
+version: 0.5.0
+
+0.5.0 — SOSPENSIONE IMMEDIATA DELLE ATTIVITA' AUTONOME (H24 Fase 2, passo 2)
+  - segnala_attivita_chat() alza _sospeso AL ARRIVO del messaggio di Emi,
+    non al riposo: e' il messaggio a fermare l'attivita', e la resta
+    ferma per TUTTA la conversazione, anche quando chat_attiva si spegne
+    dopo 8 s fra due messaggi consecutivi.
+  - Solo requester == "isola" (vincolo R-P5): gli episodi richiesti da
+    Emi avanzano esattamente come prima.
+  - _avanza_azioni() tiene conto di _sospeso DOPO il ramo
+    IN_ATTESA_DI_DECISIONE (le decisioni progressive continuano) e
+    PRIMA di IN_CORSO: begin_current_step/complete_current_step non
+    partono piu'. Il motore NON viene toccato: plan e current_index
+    restano dov'erano, quindi nessun progresso perduto e nessun passo
+    ripetuto.
+  - Alla prima ripresa _azione_scadenza viene spostato in avanti della
+    durata della sospensione: altrimenti il passo in corso si
+    completerebbe al primo tick senza aver durato.
+  - ATTENZIONE (stato intermedio, risolto dal passo 3): finche' non
+    esiste la valutazione di ripresa, un'attivita' sospesa resta
+    sospesa. Il passo 3 la fa riprendere o la abbandona.
+  - Invariati: segnala_riposo_chat, pensieri, iniziativa H24, saluto di
+    ricongiungimento, resoconti, TAB Azioni.
 
 0.4.9 — REGISTRO AZIONI: RIEPILOGO SINTETICO (docs/VERIFICA.md)
   registro_azioni() inserisce nel prompt solo ID, stato e numero di
@@ -373,6 +395,15 @@ class Controllore:
         # --- avanzamento azioni (PARTE AC sez.89): scadenza del passo ---
         self._azione_scadenza = 0.0
 
+        # --- H24 Fase 2: sospensione immediata di un'attivita' autonoma ---
+        # _sospeso si alza al ARRIVO del messaggio di Emi (vedi
+        # segnala_attivita_chat) e si abbassa SOLO con il verdetto di
+        # ripresa (passo 3): mai in mezzo alla conversazione.
+        # _sospeso_da e' l'istante della sospensione, usato unicamente
+        # per compensare _azione_scadenza alla ripresa.
+        self._sospeso = False
+        self._sospeso_da = 0.0
+
         # --- SALUTO DI RICONGIUNGIMENTO ---
         # Ultima lettura di presenza AGITA (stato, stanza di Isola).
         # Il fronte scatta solo passando a CONSENTITA con la stanza di
@@ -560,6 +591,44 @@ class Controllore:
         self.cognizione.segnala_attivita(motivo)
         self._ultimo_messaggio = time.monotonic()
         self._mostra_stato(f"Chat attiva — {motivo}")
+        # H24 Fase 2, passo 2: il SOSPENSIONE avviene QUI, al messaggio,
+        # non al riposo. Ogni messaggio successivo rinfresca solo
+        # _ultimo_messaggio (il contatore del silenzio): _sospeso resta
+        # gia' True e _sospeso_da NON viene azzerato, cosi' la durata
+        # della sospensione conta dall'INIZIO della conversazione.
+        self._sospendi_se_autonomo()
+
+    def _sospendi_se_autonomo(self) -> None:
+        """Ferma un'attivita' autonoma quando Emi torna a scrivere.
+
+        Vale SOLO per requester == "isola" (vincolo R-P5): gli episodi
+        richiesti da Emi mantengono il comportamento di sempre e non
+        vengono toccati. Nessuna modifica al motore: si alza solo un
+        flag, e l'episodio resta IN_CORSO con i passi dov'erano.
+        """
+        if self._sospeso:
+            return                      # gia' sospeso: nessun cambi
+        azioni = getattr(self, "azioni", None)
+        if azioni is None:
+            return
+        try:
+            episodio = getattr(azioni, "episode", None)
+        except Exception:  # noqa: BLE001 — meglio non sospendere che indovinare
+            return
+        if not isinstance(episodio, dict):
+            return
+        if str(episodio.get("requester") or "emi") != "isola":
+            return                      # R-P5: richieste di Emi, intatte
+        # Si sospende ogni stato NON terminale: se l'episodio esce da
+        # un'attesa (imprevisto, decisione) e torna IN_CORSO mentre Emi
+        # sta ancora scrivendo, il hold deve gia' essere al posto giusto.
+        # Gli episodi terminali non hanno nulla da fermare.
+        if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
+            return
+        self._sospeso = True
+        self._sospeso_da = time.monotonic()
+        LOGGER.info("attivita' autonoma sospesa (%s)",
+                    str(episodio.get("id") or "?")[:12])
 
     def segnala_riposo_chat(self) -> None:
         if not self.cognizione.chat_attiva:
@@ -898,8 +967,25 @@ class Controllore:
             LOGGER.exception("current_view fallito")
             return
         if vista.get("status") == "IN_ATTESA_DI_DECISIONE":
+            # Prima della sospensione: le decisioni progressive devono
+            # continuare a essere richieste anche durante la chat
+            # (non e' un passo, e il motore le applica comunque in tick).
             self._richiedi_decisione_progressiva()
             return
+        # H24 Fase 2, passo 2 — SOSPENSIONE. Il motore NON viene toccato:
+        # plan e current_index restano dov'erano, quindi alla ripresa non
+        # si perde nulla e non si ripete nessun passo.
+        if self._sospeso:
+            return
+        if self._sospeso_da:
+            # Prima ripresa dopo una sospensione: il tempo passato a
+            # conversare non deve essere sottratto al passo in corso,
+            # altrimenti complete_current_step() scatterebbe subito.
+            scarto = time.monotonic() - self._sospeso_da
+            if self._azione_scadenza:
+                self._azione_scadenza += scarto
+            LOGGER.info("ripresa dopo %.0f s di sospensione", scarto)
+            self._sospeso_da = 0.0
         if vista.get("status") != "IN_CORSO":
             return
         episodio = getattr(azioni, "episode", None) or {}
