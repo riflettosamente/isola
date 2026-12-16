@@ -1,6 +1,23 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.6.1
+version: 0.6.2
+
+0.6.2 — CONTROLLO FINALE ATOMICO SULLA RIPRESA (Parte A, chiusura race)
+  _libera_sospensione() accetta ora verifica_messaggio. Il controllo dei
+  60 s (e di chat_attiva) stava FUORI dal lock, prima dell'acquisizione:
+  fra i 60 s rilevati e l'acquisizione poteva arrivare un messaggio di
+  Emi, che aggiornava _ultimo_messaggio e _messaggio_arrivato, e
+  _libera_sospensione() azzerava comunque il latch, riattivando
+  l'attivita' a meta' conversazione.
+  Ora il controllo e la liberazione stanno ENTRAMBI dentro
+  _mx_avanzamento, nella stessa sezione critica: se il messaggio e'
+  arrivato si esce senza toccare nessun campo (resta sospeso, latch
+  intatto) e si rivaluta al prossimo riposo.
+  Usato dal percorso "riprendi" di _applica_esito_ripresa() e dal ramo
+  "pianificatore assente" di _valuta_ripresa_autonoma().
+  "abbandona" resta IMMEDIATO (verifica_messaggio=False, invariato).
+  Nessun nuovo lock, nessun nuovo ordine: solo _mx_avanzamento, gia'
+  usato in altri tre punti.
 
 0.6.1 — PARTE A (verdetto) + PARTE B (punto unico dell'attivita' di Emi)
   A — _applica_esito_ripresa(): con "ripendi" NON basta piu'
@@ -1423,7 +1440,7 @@ class Controllore:
     # ------------------------------------------------------------------
     # H24 FASE 2, PASSO 3 — RIPRESA / ABBANDONO DI UN'ATTIVITA' SOSPESA
     # ------------------------------------------------------------------
-    def _libera_sospensione(self) -> None:
+    def _libera_sospensione(self, *, verifica_messaggio: bool = False) -> None:
         """Riavvia l'avanzamento: compensa il tempo sospeso e riapre.
 
         Chiamato dal thread "isola-ripresa" (e in via di fallback da
@@ -1431,8 +1448,26 @@ class Controllore:
         il thread Qt mentre compensa la scadenza. L'ordine e' fisso:
         compensa -> azzera il latch -> abbassa _sospeso, cosi' il thread
         Qt non puo' rientrare nella ramo del latch fra le due.
+
+        verifica_messaggio=True (percorso "riprendi"): il CONTROLLO FINALE
+        dei 60 s sta DENTRO il lock, insieme alla liberazione. Prima
+        stava fuori: fra i 60 s rilevati e l'acquisizione del lock poteva
+        arrivare un messaggio di Emi, e si azzerava comunque il latch,
+        riattivando l'attivita' a meta' conversazione. Ora si rilegge
+        dentro: segnala_attivita_chat() aggiorna _ultimo_messaggio e
+        chat_attiva PRIMA di prendere _mx_avanzamento, quindi qui si
+        vedono. Se il messaggio e' arrivato: si esce SENZA toccare nulla
+        (resta sospeso, latch intatto) e si rivaluta al prossimo riposo.
         """
         with self._mx_avanzamento:
+            if verifica_messaggio and (
+                    self.cognizione.chat_attiva
+                    or time.monotonic() - self._ultimo_messaggio
+                    < ATTESA_RIPRESA_S):
+                # CONTROLLO FINALE ATOMICO con la liberazione.
+                LOGGER.info("ripresa rimandata: e' arrivato un messaggio "
+                            "di Emi durante la valutazione")
+                return                      # nessun campo toccato
             if self._sospeso_da:
                 scarto = time.monotonic() - self._sospeso_da
                 if self._azione_scadenza:
@@ -1474,9 +1509,10 @@ class Controllore:
         if (pianificatore is None or not callable(prenota)
                 or not hasattr(pianificatore, "valuta_ripresa")):
             # Nessun modo di decidere -> default "riprendi": un errore
-            # non deve mai bloccare l'autonomia (R-P1).
+            # non deve mai bloccare l'autonomia (R-P1). Stesso controllo
+            # finale atomico del verdetto "riprendi".
             LOGGER.info("ripresa senza valutazione: pianificatore assente")
-            self._libera_sospensione()
+            self._libera_sospensione(verifica_messaggio=True)
             return
         self._ripresa_in_corso = True
         threading.Thread(
@@ -1586,11 +1622,11 @@ class Controllore:
         # (lo stesso controllo c'e' in _valuta_ripresa_autonoma), quindi
         # non ci sono cicli a vuoto.
         silenzio = time.monotonic() - self._ultimo_messaggio
-        if self.cognizione.chat_attiva or silenzio < ATTESA_RIPRESA_S:
-            LOGGER.info("ripresa rimandata: silenzio di %.0f s (servono %.0f)",
-                        silenzio, ATTESA_RIPRESA_S)
-            return
-        self._libera_sospensione()
+        # RIPRENDI: il controllo finale NON sta piu' qui (fuori dal lock,
+        # con la finestra descritta in _libera_sospensione) ma DENTRO
+        # _libera_sospensione(verifica_messaggio=True), insieme alla
+        # liberazione: controllo e rilascio sono ora atomici.
+        self._libera_sospensione(verifica_messaggio=True)
 
     # ------------------------------------------------------------------
     # SALUTO DI RICONGIUNGIMENTO — Isola entra nella stanza di Emi
