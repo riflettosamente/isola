@@ -1,141 +1,172 @@
-# VERIFICA — Rapporti tecnici in chat: correzione applicata
+# VERIFICA — Autonomia H24 Fase 2: analisi preliminare
 
-**Data:** 16-12-2026 · **Intervento: 2 file, nell'ordine richiesto**
-**Test: 28/28** · Invariati: resoconti completi in SQLite, etichetta `Isola`, TAB Azione, H24.
+**Data:** 16-12-2026 · **SOLO ANALISI STATICA — NESSUN FILE MODIFICATO.**
+**Conferme di Fase 1 ricevute:** iniziative autonome dopo l'inattività · eseguite
+dal motore esistente · silenti in chat · TAB Azioni intatto · rapporti tecnici spariti.
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
 ---
 
-## 1. Modifica 1 — `Controllore.registro_azioni()` (`isola_controllore.py`, `0.4.8 → 0.4.9`)
+## 1. Il flusso attuale, passo per passo
 
-**PRIMA**
-```python
-for record in archivio:
-    testo = " ".join(str(record.get("testo") or "").split())
-    if testo:
-        righe.append(f"RESOCONTO ARCHIVIATO: {testo[:900]}")
-```
-→ nel prompt finiva l'intero resoconto, display narrativi compresi.
-
-**DOPO**
-```python
-for record in archivio:
-    # Il testo ORIGINALE, riga per riga: la normalizzazione in
-    # una riga sola serve solo a capire se c'e' qualcosa.
-    grezzo = str(record.get("testo") or "")
-    if not grezzo.strip():
-        continue
-    riepilogo = _riepilogo_resoconto(grezzo)      # ← nuovo helper
-    if riepilogo:
-        righe.append(f"RESOCONTO ARCHIVIATO: {riepilogo}")
-```
-
-**Nuovo helper `_riepilogo_resoconto()`** (modulo, prima di `class Controllore`)
-legge il resoconto **riga per riga** e restituisce **solo**:
+### 1.1 Arriva un messaggio di Emi mentre Isola ha un'attività autonoma
 
 ```
-id=a1b2c3d4-1111; stato=COMPLETATO; passi completati=4/5
+FinestraQt._invia
+ └→ Controllore.invia_in_thread        gate di presenza (PRIMA di tutto)
+     └→ thread invio → _invia_sotto → _inoltra(testo)
+          1. segnala_attivita_chat()        → cognizione.chat_attiva = True
+          2. _segna_ponte(testo)
+          3. _e_interrupt? → azioni.cancel()   ← UNICO caso che interrompe
+          4. episodio staged in attesa → judge_reply (chiarimento progressivo)
+          5.  ★ SE status ∈ {IN_CORSO, IN_ATTESA_DI_DECISIONE}
+                 → return self._chat(testo)      ← l'episodio NON viene toccato
 ```
 
-Conserva gli stati che servono alla regola anti-illusionismo —
-`COMPLETATO` · `ANNULLATO` · **`NON_AVVIATO`** (quest'ultimo è importante: è
-l'esito di `_salva_azione_non_avviata` e impedisce di dichiarare un'azione che
-non è nemmeno partita). Se il formato non è riconosciuto → `""`, **meglio non
-esporre che esporre mezzo testo**.
+**Risposta alla domanda 1 e 2: l'attività NON viene sospesa né interrotta.
+Continua in background.** È scritto nel codice, `isola_controllore`:
 
-Le costanti regex `_RP_*` sono state **rimosse** (l'helper ora fa parsing
-lineare).
+> *«Se Isola sta eseguendo un'attività, Emi può continuare a parlarle. Solo
+> l'annullamento esplicito interrompe l'episodio.»*
 
-## 2. Modifica 2 — `Conversazione.system_prompt()` (`isola_conversazione.py`, `0.4.8 → 0.4.9`)
+E nel `tick()`:
 
-**DOPO** la regola esistente, aggiunto:
+> *«--- AZIONI: avanzano SEMPRE, anche mentre Isola scrive ---»*
+
+`_avanza_azioni()` è chiamato **prima** dei controlli `sta_scrivendo` e
+`chat_attiva`: quei controlli fermano solo i **pensieri** e l'**iniziativa**,
+non il motore.
+
+### 1.2 Il tick (timer Qt, 500 ms) — ordine reale
 
 ```
-IMPORTANTE: questo registro e' CONTESTO OPERATIVO INTERNO. Non e' un messaggio
-tuo ne' di Emi, non e' parte della conversazione: non mostrarlo, non citarlo e
-non riportarne il contenuto in chat. Se un dato serve, parafrazialo con le tue
-parole, senza elenchi tecnici, ID o numeri di passo.
+tick()
+ 1. _applica_decisioni_progressive()     ← decisioni Gemma, sempre
+ 2. _avanza_azioni()                     ← AZIONI: sempre, anche in chat ★
+ 3. _saluta_ricongiungimento()
+ 4. if sta_scrivendo: return             ← fermo i pensieri
+ 5. if chat_attiva: (dopo 8 s → segnala_riposo) return   ← fermo i pensieri
+ 6. if _in_corso: return
+ 7. if is_locked_by_webui(): return
+ 8. _iniziativa_autonoma()               ← qui Emi deve essere inattivo
+ 9. thread del pensiero
 ```
 
-La regola precedente (`dichiara un'azione come compiuta SOLO se… COMPLETATO`)
-è **invariata**. Prompt esterni in `prompts/` **non toccati**.
+### 1.3 Thread in gioco
 
-## 3. Test eseguiti ✅ — 28/28
+| thread | cosa fa | guarda `chat_attiva`? |
+|---|---|---|
+| Qt main (500 ms) | `tick` → `_avanza_azioni`, pensieri, iniziativa | **sì** (passi 5 e 8) |
+| `isola-ponte` (2,5 s) | `CicloPonte.tick` → audit, **rumore**, ponte | ❌ **NO** ★ |
+| `isola-rumore` | `plan_action` + `start_generated` | ❌ **NO** ★ |
+| `isola-pianificatore` | iniziativa H24, rivalutazioni | sì (arriva solo da `_iniziativa_autonoma`) |
+| invio chat | `conversazione.rispondi` | — |
 
-**P1 — riepilogo sintetico (10)**
-ID presente · stato presente · passi `4/5` · **nessun testo narrativo dei passi**
-(niente `teiera`, `bollitore`, `->`) · **nessun obiettivo narrativo** · nessun
-`ID episodio:`/`Passi pianificati` grezzo · `NON_AVVIATO` conservato e senza
-narrativa · testo non riconosciuto → `""` → vuoto → `""`
+## 2. Problemi effettivamente riscontrati
 
-**P1 — `registro_azioni()` (4)**
-riepiloghi sintetici presenti · **registro senza narrativa** ·
-regola anti-illusionismo ancora presente · nessuna riga vuota
-Output osservato: `RESOCONTO ARCHIVIATO: id=…; stato=COMPLETATO; passi completati=4/5`
+| # | problema | evidenza |
+|---|---|---|
+| **P1** | **L'attività prosegue durante la conversazione**, nessuna sospensione | `_inoltra` → `_chat` senza toccare l'episodio; `_avanza_azioni` prima di `chat_attiva` |
+| **P2** | **Un rumore può avviare un nuovo episodio mentre Emi conversa** — l'unico vero buco | `_percezione_e_movimento` / `_pianifica_rumore` non leggono `chat_attiva`, e girano sul thread ponte |
+| **P3** | **Non esiste uno stato di sospensione** | `EpisodeStatus` = `IN_CORSO · IN_ATTESA_DI_EMI · IN_ATTESA_DI_DECISIONE · COMPLETATO · ANNULLATO` (`isola_azioni:71`) |
+| **P4** | **Nessuna valutazione di pertinenza**: un episodio obsoleto prosegue e può finire `COMPLETATO` a sproposito | per `IN_CORSO` non esiste alcun controllo; `judge_reply`/`plan_next_phase` scattano solo su `IN_ATTESA_DI_*` |
+| **P5** | Alla ripresa il **passo in corso si completa senza durata** | `_azione_scadenza` è un timestamp assoluto: alla ripresa è già scaduto → `complete_current_step` scatta al primo tick |
+| **P6** | `current_view()` legge `episode` **senza lock** mentre il motore lo muta | `registro_azioni()` lo chiama dal thread di invio durante `rispondi` |
 
-**P2 — `system_prompt()` (5)**
-riepilogo sintetico presente · **system prompt senza narrativa** ·
-nuova regola presente · divieto di citare esplicito · regola anti-illusionismo intatta
+**Non è un problema:** la **conservazione dei passi**. `plan` (da eseguire) +
+`current_index` (+ `completed_steps` negli episodi staged) vivono nel dict
+dell'episodio: se smetti di farlo avanzare, **nessun progresso va perduto**.
 
-**Invarianze richieste (6)**
-- **`storia()`** → ruoli `['user','assistant','assistant']` ✓ e contiene **ancora
-  il resoconto completo** (la `label="Isola"` non è stata toccata) ✓
-- `memoria.rigenera_proiezione()` → proiezione rigenerata ✓
-- **`latest_isola_message()`** → `('ciao Emi!', 'fdf646a89243dbb5')` ✓
-- `py_compile` sui **24 file** ✓
+## 3. Cosa è già disponibile e riusabile
 
-**Non toccati (4)** — `_salva_resoconto` con `label="Isola", origine="azione"`
-invariato · `_parla_in_chat` invariato · `INIZIATIVA_RIPOSO_S = 300` e
-`_iniziativa_autonoma` invariati · `isola_pianificatore.py` non importato da
-questo intervento.
+| pezzo | dove | serve per |
+|---|---|---|
+| Conservazione passi `plan` + `current_index` | `isola_azioni` | sospensione **senza** nuova persistenza |
+| Blocco iniziative in chat | `tick()` passi 5 e 8 | già fatto per il Pianificatore |
+| **Coda unica a priorità** `IsolaLLM` (chat 0, pianificatore 1, pensiero 2) | `isola_llm` | **nessuna sovrapposizione di generazione**: la chat annulla le richieste cognitive in coda — è già la regola |
+| `Memoria._db_lock` (RLock rientrante) | `isola_memoria` | scritture SQLite sicure fra thread (P6 mitigato) |
+| `judge_reply(testo, question, goal, conversation)` | `isola_pianificatore:704` | giudizio su un episodio, **già usato** per il chiarimento progressivo |
+| `plan_next_phase(goal, …, completed_steps, …)` | `isola_pianificatore:582` | «come proseguo?» su episodi staged |
+| `richiedi_rivalutazione` → `_rivaluta_fase` → `accoda_decisione_progressive` → `_applica_decisioni_progressive` | `CicloPonte` / `Controllore` | flusso di rivalutazione **già cablato** |
+| `_e_interrupt` → `azioni.cancel()` | `isola_controllore` | annullamento esplicito, già funzionante |
+| `_parla_in_chat` + `_voce_isola` | `isola_controllore` | separazione chat / TAB Azioni / resoconti, già fatta |
 
-## 4. Criticità incontrate — **separate** dall'intervento
+**Risposta alla domanda «sovrapposizione risposta/attività»:** la generazione è
+già serializzata dal gestore unico a priorità — **non serve nulla**. L'unica
+sovrapposizione reale è la **lettura** di `current_view()` (P6).
 
-**C-a · Un errore mio, trovato dal test (corretto).**
-La prima versione dell'helper usava regex ancorate `^…$`. Ma
-`registro_azioni()` normalizza il testo con `" ".join(testo.split())`, quindi il
-resoconto diventava **una riga sola** e `^ID episodio:\s*(.+?)\s*$` catturava
-*l'intero resoconto* come se fosse l'ID: il riepilogo conteneva comunque la
-narrativa. Il test l'ha scoperto (`FAIL registro SENZA narrativa`).
-**Correzione:** parsing riga per riga sul testo originale + difesa che taglia il
-campo al successivo (`Origine:` / `Richiesta` / `Obiettivo:` / `Passi `) nel caso
-il testo arrivi normalizzato. Rieseguito: 28/28.
+## 4. Proposta minima per la Fase 2
 
-**C-b · La regola anti-illusionismo perde un pezzo (da decidere voi).**
-Prima il resoconto archiviato conteneva `Richiesta di Emi: …`, quindi il modello
-poteva abbinare *quella* richiesta a *quello* stato. Ora ha solo
-`id / stato / passi`. L'abbinamento resta disponibile per l'episodio più recente
-attraverso `ULTIMO EPISODIO: …; richiesta=…; stato=…` (che è invariato), ma per
-episodi più vecchi Isola non può più dire *quale* richiesta è stata completata.
-**Effetto possibile:** affermazioni generiche tipo «l'ho fatto» senza poterle
-riferire — oppure, al contrario, maggiore prudenza. **Non ho aggiunto la
-richiesta al riepilogo perché l'ordine diceva «soltanto ID, stato e numero di
-passi»**: se in prova vedessi affermazioni non supportate, l'aggiunta è in una
-riga (una `origine=` o una `richiesta=` abbreviata).
+Cinque passaggi, **ciascuno verificabile da solo**, nell'ordine.
 
-**C-c · Non verificabile qui.** Se i rapporti in chat **non** sparissero, il
-secondo canale già individuato resta in piedi: `CicloPonte._mostra` →
-`_mostra_in_chat` porta in chat `event.display` con i prefissi di
-`_ETICHETTE_EVENTO`. Quella strada non è stata toccata (fuori ordine).
+### Passo 1 — Sospendere l'avanzamento durante la conversazione
+In `_avanza_azioni()`, **dopo** il ramo `IN_ATTESA_DI_DECISIONE` e **prima** del
+ramo `IN_CORSO`: se `cognizione.chat_attiva` (o `sta_scrivendo`) → `return`.
+Nessun nuovo stato nel motore: l'episodio resta `IN_CORSO`, i passi restano dove sono.
+⚠️ **Non bloccare `_richiedi_decisione_progressiva`**: le decisioni Gemma devono
+continuare ad applicarsi (sono in `tick()` passo 1, ma la richiesta è dentro
+`_avanza_azioni` sul ramo `IN_ATTESA_DI_DECISIONE`).
+*Verifica:* durante una chat, `current_view().progress_current` non cambia.
 
-## 5. Da verificare sul PC ⚠️
+### Passo 2 — Compensare il tempo di sospensione
+Alla ripresa, spostare `_azione_scadenza` in avanti della durata della sospensione
+(un timestamp `sospeso_da` in `Controllore`). Così il passo in corso riprende con
+il tempo che gli resta invece di concludersi all'istante (P5).
+*Verifica:* sospensione di 60 s → alla ripresa il passo non scatta subito.
 
-1. **Che i rapporti tecnici non compaiono più** dopo un messaggio di Emi (era
-   il sintomo). Fotografare la risposta a «ciao».
-2. Che Isola continui a **non** dichiarare azioni non completate: leggere una
-   richiesta di un'attività autonoma e vedere se la risposta è prudente.
-3. Che il **TAB Azione** mostri ancora tutto come prima (non dovrebbe cambiare:
-   legge il motore, non il prompt).
-4. Che le **attività H24** restino silenti in chat e che il **saluto di
-   ricongiungimento** (0.4.8) funzioni ancora.
-5. Che `latest_isola_message()` continui a dare all'audit l'ultimo messaggio di
-   Isola (testato qui solo in forma unitaria).
+### Passo 3 — Chiudere il buco del ponte (P2)
+In `_percezione_e_movimento()` (o all'inizio di `CicloPonte.tick()`): se
+`self._controllore` esiste e `chat_attiva` → non sottomettere il rumore.
+⚠️ **Non rompere il ricongiungimento:** quando il gate è chiuso `chat_attiva`
+**non** si alza (`segnala_attivita_chat` è in `_inoltra`, che il gate non fa
+raggiungere), quindi con stanze diverse il rumore continua a funzionare ✓.
+*Verifica:* durante una conversazione, nessun `start_generated` da rumore;
+con gate chiuso, il ricongiungimento parte come prima.
+
+### Passo 4 — Pertinenza alla ripresa
+Quando la conversazione finisce (`segnala_riposo_chat`) e l'episodio è ancora
+`IN_CORSO`, valutarlo **una volta** prima di farlo ripartire, con il Pianificatore
+esistente (`judge_reply` già usato, o `plan_next_phase`):
+- ancora pertinente → si riprende dal Passo 1/2;
+- non pertinente → `azioni.cancel("…")` → resoconto **`ANNULLATO`**, mai `COMPLETATO`.
+⚠️ da chiamare **dopo** il riposo e con `prenota_pianificatore`, mai mentre Emi
+sta scrivendo (altrimenti la chat trova il planner occupato).
+*Verifica:* conversazione lunga su altro argomento → episodio `ANNULLATO` e
+l'autonomia torna libera.
+
+### Passo 5 — (solo se serve visibilità) Stato esplicito
+Un campo `sospeso: bool` o uno stato `SOSPESO` in `EpisodeStatus`, per non far
+apparire l'attività come «in corso» nel TAB Azioni mentre Emi parla.
+**Non serve alla logica** (il Passo 1 basta): va deciso voi, e tocca
+`isola_azioni.py`.
+
+**Ordine consigliato: 1 → 2 → 3 → 4, il 5 solo se lo chiedete.**
+
+## 5. Rischi e casi limite
+
+| # | rischio | nota |
+|---|---|---|
+| **R1** | Bloccare `_avanza_azioni` per interto ferma anche `_richiedi_decisione_progressiva` | bloccare **solo** il ramo `IN_CORSO`, non quello `IN_ATTESA_DI_DECISIONE` |
+| **R2** | Rompere il ricongiungimento al gate chiuso | vedi Passo 3: `chat_attiva` non si alza col gate chiuso — **da non toccare** |
+| **R3** | **Blocco dell'autonomia**: un episodio sospeso e obsoleto fa da tappo — `richiedi_iniziativa` rifiuta se `_episodio_attivo()` | rende il Passo 4 **necessario**, non opzionale |
+| **R4** | `judge_reply` occupa il pianificatore | va chiamato al riposo, con `prenota_pianificatore`; altrimenti la chat riceve `planner_occupato` (gestito, ma fastidioso) |
+| **R5** | `judge_reply` è pensato per giudicare una **risposta a una domanda**, non la pertinenza di un'attività | estensione d'uso, non nuovo motore. Alternativa più fedele: `plan_next_phase` («come proseguo?») e trattare «fermati» come abbandono. **Da decidere in implementazione** |
+| **R6** | Passo in corso alla sospensione → completato senza durata | è il Passo 2 |
+| **R7** | `current_view()` senza lock (P6) | con il Passo 1 la lettura avviene quando il motore è fermo: **mitigato da solo** |
+| **R8** | Se Emi annulla (`_e_interrupt`) un episodio autonomo in corso | già gestito: `ANNULLATO`, resoconto fedele. Invariato |
 
 ## 6. Vincoli rispettati
 
-- ✅ `isola_pianificatore.py` non toccato · ✅ `_parla_in_chat` non toccato
-- ✅ `_salva_resoconto` non toccato (resoconti completi in SQLite, etichetta `Isola`)
-- ✅ prompt esterni in `prompts/` non toccati · ✅ struttura della memoria invariata
-- ✅ TAB Azione e autonomia H24 invariati
-- ✅ intervento non ampliato ad altri problemi (il secondo canale è solo segnalato)
+- ✅ Solo analisi, **nessun file modificato**
+- ✅ Nessun nuovo motore cognitivo: si riusano `Controllore`, `Pianificatore` e
+  il motore azioni, con i pezzi già elencati al §3
+- ✅ Memoria e resoconti **intatti** (`_salva_resoconto`, etichette, SQLite)
+- ✅ UI Qt non toccata · ✅ prompt esterni non toccati · ✅ Fase 3 non toccata
+
+## 7. In attesa
+
+Nessuna implementazione prima del vostro via. La domanda che va decisa **prima**
+del Passo 4 è **R5**: con quale funzione del Pianificatore valutiamo la
+pertinenza — `judge_reply` (esistente, ma nata per le risposte) o
+`plan_next_phase` (nata per proseguire, ma pensata per gli episodi staged)?
