@@ -1223,15 +1223,25 @@ class Controllore:
         return esito
 
     def _voce_isola(self, contesto_decisione: str) -> dict[str, Any]:
-        """Chiede a Isola una battuta senza aggiungere un nuovo messaggio Emi."""
-        esito = self.conversazione.rispondi(
-            "", contesto_decisione=contesto_decisione, solo_isola=True
-        )
-        if esito.get("eseguito"):
-            self._mostra_risposta(esito.get("risposta", ""))
-        else:
-            self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
-        return esito
+        """Genera una battuta di Isola in background, senza nuovo messaggio Emi."""
+        def genera() -> None:
+            try:
+                esito = self.conversazione.rispondi(
+                    "", contesto_decisione=contesto_decisione, solo_isola=True
+                )
+                if esito.get("eseguito"):
+                    self._mostra_risposta(esito.get("risposta", ""))
+                else:
+                    self._mostra_stato(
+                        f"Chat: {esito.get('motivo', 'errore')}"
+                    )
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Generazione della voce di Isola fallita")
+
+        threading.Thread(
+            target=genera, name="Isola-voce-decisione", daemon=True
+        ).start()
+        return {"eseguito": True, "in_corso": True}
 
     def _registra_turno(self, testo: str, risposta: str) -> None:
         """Emi + Isola nello storico SENZA chiamare Gemma (una volta)."""
