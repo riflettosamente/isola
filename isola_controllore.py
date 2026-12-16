@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.4.3
+version: 0.4.4
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -1174,9 +1174,11 @@ class Controllore:
     # primo controllo, invariato, e il ciclo autonomo dei rumori non
     # passa da qui.
     # ------------------------------------------------------------------
-    def _chat(self, testo: str) -> dict[str, Any]:
-        """Turno ordinario: strumenti e memoria, come sempre."""
-        esito = self.conversazione.rispondi(testo)
+    def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
+        """Turno ordinario: Isola formula la risposta usando il contesto interno."""
+        esito = self.conversazione.rispondi(
+            testo, contesto_decisione=contesto_decisione
+        )
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
@@ -1473,32 +1475,51 @@ class Controllore:
                         "tipo": "azione_non_avviata",
                         "motivo": event.reason}
 
-            battuta = str(outcome.get("risposta") or "").strip()
-            if not battuta:
-                battuta = "Comincio adesso."
-            self._registra_turno(testo, battuta)
-            # Il TAB AZIONI mostra l'episodio effettivamente accettato.
-            self._mostra_risposta(battuta)
-            return {"eseguito": True, "risposta": battuta, "tipo": "azione",
-                    "episode_id": event.episode_id, "ritorno": ritorno}
+            # Il Pianificatore ha deciso e il motore ha accettato l'azione,
+            # ma non scrive battute. È Isola a rispondere in chat, sapendo
+            # che l'episodio è stato realmente avviato.
+            esito_chat = self._chat(
+                testo,
+                contesto_decisione=(
+                    "Il motore delle azioni ha accettato e avviato l'attività. "
+                    "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
+                    "La prima fase è stata accettata e compare nel pannello AZIONI. "
+                    "Rispondi a Emi con parole tue, senza dire che l'attività è "
+                    "già terminata."
+                ),
+            )
+            esito_chat.update({
+                "tipo": "azione", "episode_id": event.episode_id,
+                "ritorno": ritorno,
+            })
+            return esito_chat
 
         _rilascia_planner()
-        rifiuto = str(outcome.get("rifiuto") or "").strip()
+        rifiuto = bool(outcome.get("rifiuto"))
         if rifiuto:
             motivo = str(outcome.get("ragione") or "").strip()
-            self._registra_turno(testo, rifiuto)
-            self._mostra_risposta(rifiuto)
             cb = getattr(self, "registra_rifiuto", None)
-            if cb is not None:            # registro di Statuto, come prima
+            if cb is not None:            # registro della decisione, non di una battuta
                 try:
-                    cb(testo, rifiuto, motivo,
+                    cb(testo, "non_accettata", motivo,
                        category=str(outcome.get("categoria") or "PRINCIPIO"),
                        rivalutabile=bool(outcome.get("rivalutabile", True)),
                        conditions=outcome.get("condizioni"))
                 except Exception:  # noqa: BLE001
                     LOGGER.debug("rifiuto non registrato", exc_info=True)
-            return {"eseguito": True, "risposta": rifiuto,
-                    "tipo": "rifiuto", "motivo": motivo}
+            # La decisione resta vincolante, ma la spiegazione a Emi la
+            # formula il motore conversazionale con la voce di Isola.
+            return self._chat(
+                testo,
+                contesto_decisione=(
+                    "Decisione operativa: la richiesta non viene accolta. "
+                    "Motivazione: " + motivo + ". "
+                    "Categoria: " + str(outcome.get("categoria") or "PRINCIPIO") + ". "
+                    "La decisione è vincolante: non proporre di eseguire il gesto "
+                    "rifiutato. Spiega a Emi la tua scelta in prima persona, "
+                    "con naturalezza e senza linguaggio burocratico."
+                ),
+            ) | {"tipo": "rifiuto", "motivo": motivo}
 
         return self._chat(testo)          # nessuna azione: chat
 
