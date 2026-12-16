@@ -1,6 +1,12 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.4.0
+version: 0.4.1
+
+0.4.1 — MOTIVO ESPPLICITO PER L'ETICHETTA NON VALIDA (docs/VERIFICA.md, A1)
+  Il caso "mancante" gia' nominava chi manca; il caso "non valida" usava
+  la stringa fissa "etichetta non riconosciuta (Isola o Emi)" e in chat
+  non si capiva quale dei due. Ora nomina i colpevoli, stessa forma di
+  codice. NESSUN cambi di stato: si resta in posizione_sconosciuta.
 
 Legge e interpreta isola_stato_corporeo.txt, l'UNICA fonte di verita'
 sulle posizioni di Isola ed Emi (vedi docs/VERIFICA.md sez.12).
@@ -128,10 +134,19 @@ def leggi_presenza(uploads_dir) -> Presenza:
     if (valide is None
             or isola.strip().lower() not in valide
             or emi.strip().lower() not in valide):
-        return Presenza(
-            isola, emi, SCONOSCIUTA,
-            "etichetta non riconosciuta (Isola o Emi)",
-        )
+        # Come per i mancanti, si NOMINA chi e': altrimenti in chat si
+        # legge "Isola o Emi" e non si capisce quale delle due.
+        # Stato invariato: comunque posizione_sconosciuta, nessun sblocco.
+        if valide is None:
+            motivo = "elenco delle stanze non disponibile: nessuno sblocco"
+        else:
+            colpevoli = [
+                nome for nome, valore in (("Isola", isola), ("Emi", emi))
+                if valore is None or valore.strip().lower() not in valide
+            ]
+            motivo = ("etichetta non riconosciuta per "
+                      + " e ".join(colpevoli or ["Isola o Emi"]))
+        return Presenza(isola, emi, SCONOSCIUTA, motivo)
 
     if isola.strip().lower() == emi.strip().lower():
         return Presenza(isola, emi, CONSENTITA, f"stessa stanza: {isola}")

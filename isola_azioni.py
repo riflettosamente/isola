@@ -1,6 +1,14 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.9.6
-version: 0.9.6
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.9.7
+version: 0.9.7
+
+0.9.7 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
+  _aggiorna_stanza() scrive isola_stato_corporeo.txt con temp + fsync +
+  os.replace, lo stesso schema di isola_memoria. Prima si usava
+  write_text, che TRONCA prima di scrivere: un lettore su un altro
+  thread (ponte, rumore, rivalutazione) poteva osservare un file vuoto
+  e tornare "posizione_sconosciuta" pur con Isola nel file.
+  Nessun cambi a logica, movimenti o matrice.
 
 FASE 4 / Punto 2: il motore aggiorna isola_stato_corporeo.txt quando un
 passo nomina una stanza (vedi _aggiorna_stanza). Senza uploads_dir non
@@ -37,6 +45,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import random
 import re
 import uuid
@@ -694,11 +703,25 @@ class IsolaActionEngine:
             nuovo = f"Isola si trova in {etichetta}."
         if " ".join(nuovo.split()) == " ".join(testo.split()):
             return                      # nessun cambio: nessuna scrittura
+        # --- scrittura ATOMICA (stesso schema di isola_memoria) ---
+        # write_text tronca PRIMA di scrivere: i lettori su altri thread
+        # vedevano un file vuoto e tornavano "posizione_sconosciuta"
+        # (docs/VERIFICA.md, A1). Ora il file nuovo esiste gia' completo
+        # quando diventa visibile.
+        tmp = percorso.parent / f".{percorso.name}.tmp"
         try:
-            percorso.write_text(nuovo, encoding="utf-8")
+            with open(tmp, "w", encoding="utf-8", newline="") as handle:
+                handle.write(nuovo)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, percorso)
             LOGGER.info("Isola spostata in %s (azione)", etichetta)
         except OSError:
             LOGGER.exception("Posizione non aggiornata: %s", percorso)
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
             return
         # Le TRE fonti devono restare coerenti (PARTE AC sez.91): la
         # matrice che leggono l'audit (e, in OWUI, il gate) diceva ancora

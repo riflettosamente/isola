@@ -1,6 +1,13 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.8.0
+version: 0.8.1
+
+0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
+  scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
+  os.replace, lo stesso schema di isola_memoria. Prima write_text
+  troncava prima di scrivere: un lettore su un thread diverso poteva
+  vedere un file vuoto e tornare "posizione_sconosciuta".
+  Nessun cambi alle regole di componi_stato() ne alla matrice.
 
 Migrazione della UI: stessi pannelli, stessi servizi, stesso Controllore
 (isola_controllore.py). Nessun nuovo motore, nessuna architettura nuova:
@@ -74,6 +81,7 @@ AVVIO
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -559,9 +567,22 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
     nuovo = componi_stato(letto, chi, stanza_nuova)
     if not nuovo:
         return letto                      # niente da dire: non si inventa
+    # --- scrittura ATOMICA (stesso schema di isola_memoria) ---
+    # write_text tronca PRIMA di scrivere: i lettori su altri thread
+    # vedevano un file vuoto e tornavano "posizione_sconosciuta"
+    # (docs/VERIFICA.md, A1).
+    tmp = percorso.parent / f".{percorso.name}.tmp"
     try:
-        percorso.write_text(nuovo, encoding="utf-8")
+        with open(tmp, "w", encoding="utf-8", newline="") as handle:
+            handle.write(nuovo)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, percorso)
     except OSError:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
         return letto
 
     try:
