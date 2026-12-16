@@ -1,6 +1,6 @@
 # ROADMAP ISOLA
 
-**Aggiornata:** 16-12-2026 (verifica statica ARENA inclusa)  
+**Aggiornata:** 16-12-2026 (verifica statica ARENA e requisito recupero ricordi)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
@@ -171,6 +171,21 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 - [ ] Controllare che azioni, iniziative, pensieri e conversazioni siano recuperabili in modo coerente.
 - [ ] Controllare che i resoconti delle azioni non attribuiscano a Emi richieste mai fatte.
 - [ ] Verificare la continuità della memoria dopo chiusura e riapertura dell'applicazione.
+
+### Recupero dei ricordi e memoria conversazionale
+
+**Problema segnalato da Emi:** quando gli vengono chiesti ricordi di conversazioni o avvenimenti passati (per esempio «ti ricordi?», «hai memoria di...?», «quella volta che abbiamo parlato...»), Isola sembra talvolta non recuperare ciò che è già conservato e tende a ricostruire o inventare una memoria.
+
+**Comportamento desiderato:**
+- [ ] Prima di rispondere a domande che richiamano il passato, Isola deve cercare nelle fonti di memoria disponibili, invece di affidarsi soltanto al contesto della conversazione corrente o alla generazione del modello.
+- [ ] Verificare e utilizzare, secondo le rispettive responsabilità e i permessi effettivi, tutte le fonti indicate: `isola.db`, `webui.db`, `memoryvision` e i file Markdown delle discussioni.
+- [ ] Recuperare i passaggi pertinenti e usarli come base della risposta, mantenendo quando possibile il riferimento alla discussione, alla data o all'episodio.
+- [ ] Non presentare come ricordo un dettaglio che non compare nelle fonti consultate. Se la ricerca non trova riscontri, Isola deve dirlo chiaramente e può chiedere a Emi un indizio, senza inventare.
+- [ ] Distinguere ciò che è realmente registrato, ciò che Isola ricava per inferenza e ciò che non è ricordato.
+- [ ] Evitare ricerche indiscriminate a ogni messaggio: attivare il recupero mirato quando la domanda riguarda esplicitamente un ricordo, una conversazione o un evento passato.
+- [ ] Verificare con esempi reali che i ricordi recuperati siano corretti e che Isola non confonda persone, date, discussioni o avvenimenti.
+
+**Da analizzare prima di implementare:** quali di queste fonti sono già interrogabili dal flusso conversazionale, quali richiedono uno strumento dedicato e come unire i risultati senza duplicazioni. Non presumere che il semplice accesso a un database significhi che il modello lo stia effettivamente consultando.
 
 ---
 
