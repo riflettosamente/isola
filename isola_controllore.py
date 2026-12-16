@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.4.4
+version: 0.4.5
 
 Contiene SOLO la logica di coordinazione: ciclo di pensieri, gate di
 presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
@@ -585,7 +585,13 @@ class Controllore:
                         "Scrivimi «riprova» quando vuoi che continui."
                     )
                     if parla:
-                        self._mostra_risposta(messaggio)
+                        self._voce_isola(
+                            "La nuova fase dell'attività è stata accettata dal "
+                            "motore. Obiettivo della fase: "
+                            + str(decisione.get("obiettivo_fase") or episodio.get("goal") or "")
+                            + ". Comunica a Emi che stai proseguendo, con parole "
+                              "tue e senza ripetere una formula tecnica."
+                        )
                     else:
                         LOGGER.info("iniziativa silente: %s", messaggio[:60])
                 else:
@@ -625,7 +631,14 @@ class Controllore:
                                 )
                             episodio["final_display"] = messaggio
                             if parla:
-                                self._mostra_risposta(messaggio)
+                                self._voce_isola(
+                                    "L'attività è stata interrotta perché la nuova "
+                                    "fase non supera un controllo di sicurezza: "
+                                    + messaggio
+                                    + " Spiega a Emi in modo naturale che cosa è "
+                                      "successo, senza presentare come compiuto ciò "
+                                      "che non è stato eseguito."
+                                )
                             else:
                                 LOGGER.info("iniziativa silente: %s",
                                             messaggio[:60])
@@ -649,7 +662,13 @@ class Controllore:
                 )
                 if evento.ok:
                     if parla:
-                        self._mostra_risposta(evento.display)
+                        self._voce_isola(
+                            "Per proseguire l'attività ti serve un chiarimento da "
+                            "Emi. La domanda necessaria è: "
+                            + str(decisione.get("domanda") or "")
+                            + ". Formula tu una sola domanda breve e naturale, "
+                              "nella tua voce. Non parlare del Pianificatore."
+                        )
                     else:
                         LOGGER.info("iniziativa silente (chiarimento): %s",
                                     evento.display)
@@ -683,7 +702,13 @@ class Controllore:
                     if evento.ok:
                         messaggio = f"Ho concluso il compito. Ora torno in {partenza}."
                         if parla:
-                            self._mostra_risposta(messaggio)
+                            self._voce_isola(
+                                "L'attività principale è stata completata nella "
+                                "simulazione. Ora devi rientrare nella stanza "
+                                + partenza
+                                + ". Dillo a Emi con parole tue, chiarendo che "
+                                  "stai tornando e non che sei già arrivata."
+                            )
                         else:
                             LOGGER.info("iniziativa silente: %s", messaggio)
                         continue
@@ -692,7 +717,14 @@ class Controllore:
                 )
                 if evento.ok:
                     if parla:
-                        self._mostra_risposta(f"✓ {evento.display}")
+                        self._voce_isola(
+                            "L'obiettivo dell'attività è stato raggiunto e il "
+                            "motore ha registrato il completamento. Dettaglio "
+                            "interno: "
+                            + str(decisione.get("conclusione") or "")
+                            + ". Racconta a Emi il risultato con parole tue, "
+                              "in modo naturale e senza inventare dettagli."
+                        )
                     else:
                         LOGGER.info("iniziativa silente (completata): %s",
                                     evento.display)
@@ -1178,6 +1210,17 @@ class Controllore:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
         esito = self.conversazione.rispondi(
             testo, contesto_decisione=contesto_decisione
+        )
+        if esito.get("eseguito"):
+            self._mostra_risposta(esito.get("risposta", ""))
+        else:
+            self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
+        return esito
+
+    def _voce_isola(self, contesto_decisione: str) -> dict[str, Any]:
+        """Chiede a Isola una battuta senza aggiungere un nuovo messaggio Emi."""
+        esito = self.conversazione.rispondi(
+            "", contesto_decisione=contesto_decisione, solo_isola=True
         )
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
