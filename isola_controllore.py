@@ -825,7 +825,12 @@ class Controllore:
         parla = self._parla_in_chat(episodio)
         if evento.event_type == "EPISODE_COMPLETED":
             if parla:
-                self._mostra_risposta(f"✓ {evento.display}")
+                self._voce_isola(
+                    "L'attività richiesta da Emi è stata completata e il motore "
+                    "lo conferma. Esito registrato: " + str(evento.display)
+                    + ". Comunica il risultato con parole tue, senza aggiungere "
+                      "dettagli non verificati."
+                )
             else:
                 LOGGER.info("episodio di Isola completato (silente): %s",
                             evento.display)
@@ -838,13 +843,23 @@ class Controllore:
             self._salva_resoconto(episodio)
         elif evento.event_type == "WAITING_EMI":
             if parla:
-                self._mostra_risposta(str(evento.display))
+                self._voce_isola(
+                    "L'attività è in attesa di un'informazione o di un intervento "
+                    "di Emi. Dettaglio necessario: " + str(evento.display)
+                    + ". Formula tu una sola domanda naturale e breve per "
+                      "chiedere ciò che serve."
+                )
             else:
                 LOGGER.info("episodio di Isola in attesa (silente): %s",
                             evento.display)
         elif evento.event_type == "STEP_COMPLETED":
             if parla:
-                self._mostra_risposta(f"✓ {evento.display}")
+                self._voce_isola(
+                    "Hai appena completato questo singolo passaggio: "
+                    + str(evento.display)
+                    + ". Aggiorna Emi con una breve frase spontanea nella tua "
+                      "voce. Non dire che l'intera attività è conclusa."
+                )
             else:
                 LOGGER.info("passo di Isola completato (silente): %s",
                             evento.display)
@@ -1522,16 +1537,20 @@ class Controllore:
             if not event.ok:
                 # Nessuna frase del piano viene mostrata come azione
                 # iniziata se il motore l'ha rifiutata.
-                battuta = str(event.display or "").strip() or (
-                    "Non sono riuscita ad avviare l'azione.")
+                dettaglio = str(event.display or event.reason or "avvio non riuscito").strip()
                 LOGGER.info("azione non avviata (%s): %s",
-                            event.reason, battuta)
+                            event.reason, dettaglio)
                 self._salva_azione_non_avviata(testo, event.reason)
-                self._registra_turno(testo, battuta)
-                self._mostra_risposta(battuta)
-                return {"eseguito": True, "risposta": battuta,
-                        "tipo": "azione_non_avviata",
-                        "motivo": event.reason}
+                return self._chat(
+                    testo,
+                    contesto_decisione=(
+                        "Il motore non è riuscito ad avviare l'attività. "
+                        "Dettaglio tecnico: " + dettaglio + ". "
+                        "Spiega a Emi che non sei riuscita a iniziare, con parole "
+                        "tue. Non dire o lasciare intendere che l'azione sia "
+                        "stata eseguita."
+                    ),
+                ) | {"tipo": "azione_non_avviata", "motivo": event.reason}
 
             # Il Pianificatore ha deciso e il motore ha accettato l'azione,
             # ma non scrive battute. È Isola a rispondere in chat, sapendo
