@@ -1,6 +1,26 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.6.2
+version: 0.7.0
+
+0.7.0 — CONTESTO DELL'ASSENZA (H24 Fase 2, passo 5)
+  - NUOVO contesto_assenza(dal_orologio, dal_monotonic): costruisce un
+    BLOCCO di contesto con le attivita' AUTONOME (requester="isola")
+    registrate fra l'ultimo messaggio di Emi e adesso. Esclude le
+    richieste di Emi e le righe senza origine dichiarata, distingue
+    completata / annullata / ancora in corso, e dichiara che si tratta
+    di avanzamento narrativo, non di un riscontro fisico.
+  - _inoltra() cattura la FINESTRA PRIMA di segnala_attivita_chat():
+    orologio di parete (stesso formato di ts in SQLite) piu' il
+    contatore di monotonia per il confronto con ATTESA_RIPRESA_S. I
+    due non si mescolano mai.
+  - Nessuna attivita' autonoma -> contesto VUOTO: il turno e' identico
+    a prima. Nessun silenzio >= ATTESA_RIPRESA_S -> contesto VUOTO
+    (piu' messaggi consecutivi non confondono la finestra).
+  - _chat() lo passa a Conversazione.rispondi(contesto_assenza=...) SOLO
+    per il turno normale (mai con contesto_decisione).
+  INVARIAIT: storia() (R-D1), filtri origine="azione", memoria salvo il
+  nuovo da_ts di lettura, motore azioni, sospensione/riprresa, 60 s,
+  H24, ricongiungimento, UI Qt, prompt esterni.
 
 0.6.2 — CONTROLLO FINALE ATOMICO SULLA RIPRESA (Parte A, chiusura race)
   _libera_sospensione() accetta ora verifica_messaggio. Il controllo dei
@@ -372,6 +392,41 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
 # da _salva_resoconto(). Qui non deve mai entrare il testo narrativo:
 # finiva nel system prompt e Isola lo riscriveva in chat come battuta.
 # ---------------------------------------------------------------------
+def _clip_testo(valore: Any, limite: int = 160) -> str:
+    """Una riga compatta, spazi compattati. Nessuna inventione."""
+    return " ".join(str(valore or "").split())[:limite].strip()
+
+
+def _voce_assenza(testo: str) -> str:
+    """Riga narrativa per un resoconto, oppure "" se non e' pertinente.
+
+    Legge SOLO cio' che il resoconto contiene: obiettivo ed esito. Non
+    copia i passi, gli ID o le etichette tecniche — il blocco dell'assenza
+    non deve diventare un rapporto.
+    Ritorna "" per le richieste di Emi e per le righe senza "Origine:"
+    (sono i NON_AVVIATO, che riguardano Emi): mai mescolare.
+    """
+    if not testo:
+        return ""
+    righe = [r.strip() for r in testo.replace("\r\n", "\n").split("\n")]
+    origine = next((r for r in righe if r.startswith("Origine:")), "")
+    if "iniziativa autonoma" not in origine.lower():
+        return ""                            # richiesta di Emi / ignoto
+    obiettivo = next((r.split(":", 1)[1].strip()
+                      for r in righe if r.startswith("Obiettivo:")), "")
+    if not obiettivo:
+        return ""                            # niente da dire, niente inventato
+    esito = next((r.split(":", 1)[1].strip()
+                  for r in righe if r.startswith("Esito verificato")), "")
+    if "ANNULLATO" in esito.upper():
+        stato = "annullata, non portata a termine"
+    elif "COMPLETATO" in esito.upper():
+        stato = "completata"
+    else:
+        stato = "registrata, esito non concluso"
+    return f"«{_clip_testo(obiettivo, 160)}»: {stato}."
+
+
 def _riepilogo_resoconto(testo: str) -> str:
     """ID, stato e numero di passi — mai il contenuto dei passi.
 
@@ -468,6 +523,13 @@ class Controllore:
         self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
 
         self._ultimo_messaggio = 0.0
+        # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA.
+        # _ultimo_messaggio e' monotonic (serve per ATTESA_RIPRESA_S);
+        # _ultimo_messaggio_orologio e' l'OROLOGIO DI PARETE, formato
+        # "%Y-%m-%d %H:%M:%S", cioe' lo stesso di ts in SQLite: e' lui
+        # che va in Memoria.messaggi(da_ts=...). Non si mescolano.
+        self._ultimo_messaggio_orologio = time.strftime("%Y-%m-%d %H:%M:%S")
+        self._finestra_assenza: tuple[str, float] = ("", 0.0)
         self._prossimo_pensiero = 0.0
         # --- FASE H24-1: iniziativa autonoma ---
         # Il "come" non sta qui: viene eseguito dal CicloPonte, che possiede
@@ -693,6 +755,9 @@ class Controllore:
     def segnala_attivita_chat(self, motivo: str = "chat in corso") -> None:
         self.cognizione.segnala_attivita(motivo)
         self._ultimo_messaggio = time.monotonic()
+        # H24 Fase 2, passo 5: l'orologio di parete va aggiornato qui,
+        # ma la FINESTRA dell'assenza si legge prima (vedi _inoltra).
+        self._ultimo_messaggio_orologio = time.strftime("%Y-%m-%d %H:%M:%S")
         self._mostra_stato(f"Chat attiva — {motivo}")
         # H24 Fase 2, passo 2: il SOSPENSIONE avviene QUI, al messaggio,
         # non al riposo. Ogni messaggio successivo rinfresca solo
@@ -1915,14 +1980,115 @@ class Controllore:
     # primo controllo, invariato, e il ciclo autonomo dei rumori non
     # passa da qui.
     # ------------------------------------------------------------------
+    def contesto_assenza(self, dal_orologio: str, dal_monotonic: float) -> str:
+        """Blocco di contesto con le attivita' AUTONOME fatte durante
+        l'assenza di Emi (H24 Fase 2, passo 5).
+
+        Ritorna una STRINGA per il system prompt: nessun testo viene
+        mostrato in chat da qui, la decisione di raccontare resta a
+        Isola. Ritorna "" quando non c'e' nulla di raccontabile, quindi
+        il turno resta identico a prima.
+
+        REGOLE:
+          - finestra: almeno ATTESA_RIPRESA_S di silenzio, altrimenti
+            non e' un'assenza (e i messaggi consecutivi non confondono
+            l'intervallo);
+          - SOLO attivita' autonome: la riga "Origine:" deve dire
+            "iniziativa autonoma". Le richieste di Emi e le righe senza
+            origine dichiarata restano fuori;
+          - non si inventa nulla: obiettivo ed esito vengono soltanto
+            letti dai resoconti gia' in SQLite;
+          - distingue completata / annullata / ancora in corso;
+          - dichiara che e' avanzamento narrativo, non un riscontro
+            fisico (vincolo del passo 5).
+        """
+        if not dal_orologio or dal_monotonic <= 0:
+            return ""
+        if time.monotonic() - dal_monotonic < ATTESA_RIPRESA_S:
+            return ""                       # non e' un'assenza
+        memoria = getattr(self, "memoria", None)
+        if memoria is None:
+            return ""
+        try:
+            righe = memoria.messaggi(
+                origine="azione", da_ts=dal_orologio, limite=40, recenti=True)
+        except Exception:  # noqa: BLE001 — il contesto e' opzionale
+            LOGGER.exception("Resoconti dell'assenza non leggibili")
+            return ""
+        voci = [v for v in (_voce_assenza(str(r.get("testo") or ""))
+                            for r in righe) if v]
+        troncato = len(righe) >= 40
+        corso = self._attivita_autonoma_in_corso()
+        if corso:
+            voci.append(corso)
+        if not voci:
+            return ""
+        adesso = time.strftime("%Y-%m-%d %H:%M:%S")
+        righe_blocco = [
+            "[Cosa hai fatto mentre Emi non scriveva — CONTESTO INTERNO, "
+            "non un messaggio]",
+            "Intervallo: da " + dal_orologio + " a " + adesso + ".",
+            "Questo e' cio' che il motore registra: avanzamento di un "
+            "attivita' narrativa, NON un riscontro fisico. Non e' un "
+            "avvenimento accertato.",
+        ] + ["- " + v for v in voci]
+        if troncato:
+            righe_blocco.append(
+                "- …e altre attivita' dell'assenza non elencate qui.")
+        righe_blocco += [
+            "Se e' naturale puoi raccontargliene qualcosa con le tue "
+            "parole, in prima persona e brevemente — oppure no: non sei "
+            "tenuto a raccontare tutto, ne' a raccontare qualcosa, e la "
+            "conversazione puo' benissimo riprendere su altro. Non citare "
+            "ID, stati tecnici, numeri di passo, log o rapporti, non "
+            "inventare dettagli che qui non compaiono e non ripetere "
+            "questo testo cosi' com'e'.",
+        ]
+        return "\n".join(righe_blocco)
+
+    def _attivita_autonoma_in_corso(self) -> str:
+        """Riga per l'attivita' autonoma ancora in corso (nessun resoconto).
+
+        Un episodio non terminato non ha ancora un resoconto in SQLite:
+        qui lo si descrive SENZA presentarlo come concluso.
+        """
+        azioni = getattr(self, "azioni", None)
+        if azioni is None:
+            return ""
+        try:
+            episodio = getattr(azioni, "episode", None)
+        except Exception:  # noqa: BLE001
+            return ""
+        if not isinstance(episodio, dict):
+            return ""
+        if str(episodio.get("requester") or "emi") != "isola":
+            return ""                        # R-P5: richieste di Emi
+        if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
+            return ""                        # gia' nel resoconto
+        obiettivo = str(episodio.get("goal") or "").strip()
+        if not obiettivo:
+            return ""                        # niente da dire senza inventare
+        return f"«{_clip_testo(obiettivo, 160)}»: ancora in corso."
+
     def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
+        # H24 Fase 2, passo 5 — il contesto dell'assenza entra SOLO nel
+        # turno normale: con contesto_decisione (messaggi di servizio,
+        # planner occupato, errore) non ha senso e non va inquinato.
+        assenza = ""
+        if not contesto_decisione.strip():
+            try:
+                assenza = self.contesto_assenza(*self._finestra_assenza)
+            except Exception:  # noqa: BLE001 — il contesto e' opzionale
+                LOGGER.exception("Contesto dell'assenza non disponibile")
+                assenza = ""
         if contesto_decisione.strip():
             esito = self.conversazione.rispondi(
                 testo, contesto_decisione=contesto_decisione
             )
         else:
-            esito = self.conversazione.rispondi(testo)
+            esito = self.conversazione.rispondi(
+                testo, contesto_assenza=assenza)
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
@@ -2002,6 +2168,13 @@ class Controllore:
 
     def _inoltra(self, testo: str) -> dict[str, Any]:
         """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA. Va letta PRIMA di
+        # segnala_attivita_chat(), che aggiorna l'orologio: altrimenti la
+        # finestra partirebbe da questo messaggio e non da quello
+        # precedente. Orologio di parete per SQLite + monotonic per la
+        # soglia: due valori, due usi, nessuna confusione.
+        self._finestra_assenza = (
+            self._ultimo_messaggio_orologio, self._ultimo_messaggio)
         self.segnala_attivita_chat()
 
         # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di

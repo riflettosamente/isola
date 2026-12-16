@@ -1,6 +1,18 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.9
+version: 0.5.0
+
+0.5.0 — CONTESTO DELL'ASSENZA (H24 Fase 2, passo 5)
+  - rispondi() e system_prompt() accettano il parametro facoltativo
+    contesto_assenza, un BLOCCO DI CONTESTO costruito dal Controllore.
+    Default "": senza contesto il turno e' IDENTICO a prima.
+  - Il blocco entra nel system prompt accanto al registro delle azioni e
+    dice al modello che e' informazione interna, che puoi raccontarne
+    qualcosa SE e quando vuoi, e che non deve citare ID, stati tecnici,
+    numeri di passo, log o rapporti ne' inventare.
+  - NON si tocca storia() e NON si filtra origine="azione" dalla
+    cronologia generale (decisione R-D1): il contesto e' un invio
+    aggiuntivo, non una cronologia parallela.
 
 0.4.9 — REGISTRO AZIONI: CONTESTO, NON CHAT (docs/VERIFICA.md)
   Aggiunta una regola esplicita nel blocco del registro: e' contesto
@@ -257,7 +269,7 @@ class Conversazione:
             self._prompt_cache = carica_prompt_da(self.prompts_dir)
         return self._prompt_cache
 
-    def system_prompt(self) -> str:
+    def system_prompt(self, contesto_assenza: str = "") -> str:
         """System prompt + posizione di Isola + presenza locale verificata.
 
         La posizione di Emi resta nascosta quando le stanze sono diverse
@@ -296,6 +308,12 @@ class Conversazione:
                     "parafrazialo con le tue parole, senza elenchi tecnici, "
                     "ID o numeri di passo."
                 )
+        # H24 Fase 2, passo 5 — CONTESTO DELL'ASSENZA. Blocco aggiuntivo,
+        # mai una cronologia parallela: entra qui e basta, e la decisione
+        # di raccontare resta a Isola (R-D1: storia() non viene toccata).
+        blocco = str(contesto_assenza or "").strip()
+        if blocco:
+            base += "\n\n" + blocco
         dove = self._stato_corporeo()
         if not dove:
             # FASE 7: la posizione NON e' registrata. Si dice ESPRESSAMENTE
@@ -510,6 +528,7 @@ class Conversazione:
         origine: str = "chat",
         contesto_decisione: str = "",
         solo_isola: bool = False,
+        contesto_assenza: str = "",
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -549,7 +568,7 @@ class Conversazione:
         #    in testa, come faceva il filter di OWUI.
         storia = self.storia()
         out["storia"] = len(storia)
-        system = self.system_prompt()
+        system = self.system_prompt(contesto_assenza=contesto_assenza)
         if contesto_decisione.strip():
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"

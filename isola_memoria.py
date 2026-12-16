@@ -1,6 +1,18 @@
 """
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.1
+version: 0.2.2
+
+0.2.2 — LETTURA FILTRATA PER DATA (H24 Fase 2, passo 5)
+  messaggi() accetta il parametro facoltativo da_ts: aggiunge la clausola
+  "ts > ?" alla WHERE esistente. SOLO LETTURA.
+  - nessuna modifica allo schema, nessun dato toccato o cancellato;
+  - senza da_ts il comportamento e' IDENTICO a prima (i chiamanti
+    esistenti non cambiano: il parametro e' in coda e con default "");
+  - il confronto stringa su ts e' corretto perche' il formato e'
+    "%Y-%m-%d %H:%M:%S" (ordinabile lessicograficamente) ed e' lo
+    stesso usato sia da _registra_turno sia da _salva_resoconto.
+  Non confondere con time.monotonic(): il Controllore passa qui
+  l'OROLOGIO DI PARETE, non il contatore di monotonia.
 
 SQLite e' la FONTE AUTOREVOLLE della cronologia.
 isola_conversazione.txt e' una PROIEZIONE DERIVATA, rigenerabile.
@@ -363,6 +375,7 @@ class Memoria:
         limite: Optional[int] = None,
         data: str = "",
         recenti: bool = False,
+        da_ts: str = "",
     ) -> list[dict]:
         """Legge i messaggi dalla FONTE (isola.db).
 
@@ -385,6 +398,12 @@ class Memoria:
         if giorno:
             clausole.append("ts LIKE ?")
             param.append(f"{giorno}%")
+        # H24 Fase 2, passo 5: filtro temporale in LETTURA. Il valore
+        # deve essere un timestamp nel formato di questo campo
+        # ("%Y-%m-%d %H:%M:%S"): il confronto stringa e' ordinabile.
+        if da_ts:
+            clausole.append("ts > ?")
+            param.append(str(da_ts))
         if clausole:
             sql += " WHERE " + " AND ".join(clausole)
         sql += " ORDER BY id DESC" if recenti else " ORDER BY id"
