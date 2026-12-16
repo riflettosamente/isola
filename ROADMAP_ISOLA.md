@@ -1,6 +1,6 @@
 # ROADMAP ISOLA
 
-**Aggiornata:** 16-12-2026  
+**Aggiornata:** 16-12-2026 (verifica statica ARENA inclusa)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
@@ -34,7 +34,8 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 - [ ] Verificare che le attività autonome siano visibili nel TAB AZIONE e non compaiano in chat.
 - [ ] Verificare che Isola non avvii iniziative concorrenti mentre sta già svolgendo un'azione.
 - [ ] Verificare che la giornata simulata e le fasce orarie producano attività coerenti e non ripetitive.
-- [ ] Verificare che la perdita di focus o la minimizzazione della finestra non attivino autonomamente il pensiero in modo indipendente dal silenzio di Emi. Il comportamento di `isola_cognizione.is_locked_by_webui()` va analizzato: attualmente il focus della finestra può influire sullo sblocco.
+- [ ] Verificare sul PC il comportamento effettivo dei cancelli di attività e dell'inattività.
+- [ ] Il collegamento del focus alla finestra Qt non è attivo nel build analizzato: `pubblica_stato_finestra()` è chiamato solo dalla UI legacy non istanziata. Non collegarlo senza prima rivedere la logica OR di `is_locked_by_webui()`: così com'è, un focus perso potrebbe sbloccare il pensiero anche mentre Emi scrive da OWUI, i cui messaggi non aggiornano `_chat_attiva`.
 
 ### Da implementare
 
@@ -173,7 +174,28 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ---
 
-## 8. Regole di lavoro e aggiornamento della roadmap
+## 8. Verifica statica ARENA del 16-12-2026
+
+**Ambito:** lettura statica di 27 sorgenti del repository. Nessun file sorgente modificato e nessuna prova runtime, con LM Studio o sulla macchina di Emi. Questi risultati identificano punti da correggere o verificare, non confermano il comportamento pratico.
+
+### Criticità prioritarie
+
+- [ ] **Bloccante, gate di presenza senza via di ritorno (C1).** Se Emi e Isola sono in stanze diverse, `Controllore.invia()` rifiuta il messaggio prima che `_inoltra()` possa preparare il ritorno di Isola. Emi quindi non può chiedere a Isola di raggiungerlo tramite la finestra Qt. Il movimento provocato da un rumore, inoltre, non prepara il rientro. Definire un percorso coerente per riaprire la comunicazione e gestire il ritorno.
+- [ ] **Bloccante, gate non uniforme tra Qt e Ponte OWUI (C2).** Il percorso del Ponte OWUI può avviare un episodio senza passare da `_gate_presenza`, mentre la finestra Qt applica il gate. Decidere se il comportamento sia intenzionale; in caso contrario, rendere il controllo coerente nei due ingressi.
+- [ ] **Alta, posizione iniziale di Isola (A1/C4/C5).** Al primo avvio, se il file posizione contiene solo la stanza di Emi, la posizione di Isola resta sconosciuta. La finestra Qt può registrare la stanza di Emi ma non quella di Isola; il gate può quindi impedire ogni messaggio. La posizione di Isola viene scritta dal flusso `muovi` quando il Pianificatore sceglie una destinazione valida. Decidere esplicitamente come inizializzare la posizione senza introdurre una posizione inventata o implicita.
+- [ ] **Media, risposta a episodio in attesa (C3).** Se `prenota_pianificatore()` restituisce `False` perché il Pianificatore è occupato, una risposta valida di Emi può non essere rivalutata: l'episodio resta `IN_ATTESA_DI_EMI` e il messaggio prosegue nella chat normale. Verificare il caso in esecuzione e decidere se serve un ritentativo.
+- [ ] **Media, focus Qt e inattività.** Il focus non è cablato alla finestra Qt nel build analizzato. Prima di collegarlo, separare chiaramente il criterio di inattività di Emi dal criterio di focus e considerare anche i messaggi provenienti da OWUI. Non modificare alla cieca `is_locked_by_webui()`.
+
+### Altri rilievi
+
+- [ ] **Messaggio di blocco (A2).** L'avviso spiega perché la comunicazione non passa, ma non indica un modo pratico per sbloccarla. Migliorarlo dopo aver deciso il comportamento del gate.
+- [ ] **Prompt esterni (C6).** I file `.txt` presenti in `F:\OPEN WebUI\data\uploads\prompts` vengono caricati senza filtro per nome né ordine dichiarato. Sono fuori dal repository e non vanno creati, spostati o modificati in questa attività. È un vincolo di riproducibilità da documentare, non un intervento da fare ora.
+- [x] **Callback CicloPonte ↔ Controllore.** La verifica statica conferma l'iniezione delle callback dopo la costruzione del Controllore; mantenerla com'è.
+- [x] **`judge_reply`.** La verifica ha individuato il suo uso nel flusso di chiarimento progressivo del Controllore. La domanda precedente su questo punto è ritirata.
+
+**Ordine consigliato:** affrontare prima il gate di presenza e la coerenza tra Qt e OWUI; poi definire l'inizializzazione della posizione di Isola. Solo dopo, riprendere le verifiche H24 e delle azioni. Nessuno dei rilievi statici va segnato come risolto senza una modifica e una verifica adeguata.
+
+## 9. Regole di lavoro e aggiornamento della roadmap
 
 1. Aggiornare questa roadmap quando una funzione viene implementata, corretta o verificata.
 2. Non spostare una voce in "completato" solo perché il codice è stato modificato o i test con stub sono verdi.
@@ -183,7 +205,7 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 6. Le idee future non diventano attività da implementare senza una decisione esplicita di Emi.
 7. Arena e assistente devono aggiornare questo stesso documento, evitando roadmap parallele e stati discordanti.
 
-## 9. Nota sullo stato delle versioni
+## 10. Nota sullo stato delle versioni
 
 La documentazione tecnica `ANALISI_riutilizzo_cervello.txt` presente nel repository riporta la versione 2.26.0 del 15-12-2026. Questa roadmap registra anche le modifiche successive discusse il 16-12-2026, in particolare la separazione tra decisioni del Pianificatore e voce conversazionale di Isola.
 
