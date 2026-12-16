@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.7
+version: 0.4.8
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -496,6 +496,7 @@ class Conversazione:
         data: Optional[str] = None,
         origine: str = "chat",
         contesto_decisione: str = "",
+        solo_isola: bool = False,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -513,7 +514,7 @@ class Conversazione:
         }
 
         testo = (testo_utente or "").strip()
-        if not testo:
+        if not testo and not solo_isola:
             out["motivo"] = "messaggio vuoto"
             return out
 
@@ -525,10 +526,11 @@ class Conversazione:
 
         # 1. il messaggio di Emi entra PRIMA, cosi' la storia inviata
         #    al modello lo include.
-        self.memoria.aggiungi(
-            ts=data or _timestamp(), label="Utente", testo=testo,
-            origine=origine, riga=None,
-        )
+        if not solo_isola:
+            self.memoria.aggiungi(
+                ts=data or _timestamp(), label="Utente", testo=testo,
+                origine=origine, riga=None,
+            )
 
         # 2. costruzione del payload. Il system prompt e' SEMPRE
         #    in testa, come faceva il filter di OWUI.
