@@ -1,6 +1,36 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.5.1
+version: 0.6.0
+
+0.6.0 — H24 Fase 2: CONCORRENZA (2c) + RIPRESA (3)
+  2c — Finestra rimasta aperta dal passo 2b: se il thread Qt aveva gia'
+    il lock quando Emi scriveva, l'invio aspettava la fine di
+    complete_current_step() e il passo finiva DOPO l'arrivo del
+    messaggio. Ora:
+      * segnala_attivita_chat() scrive _messaggio_arrivato PRIMA di
+        prendere qualsiasi lock (latch lock-free, visibile subito);
+      * _avanza_azioni() controlla il latch PRIMA di ogni
+        begin/complete_current_step, a filo, dentro la sezione critica;
+      * se non c'e' un'attivita' autonoma viva e la conversazione e'
+        finita, il latch viene azzerato (non resta appeso per ore).
+    Residuo, non eliminabile senza toccare il motore: un passo GIA'
+    dentro complete_current_step() quando il messaggio arriva viene
+    concluso (interromperlo a meta' corromperebbe current_index e la
+    posizione). La finestra scende da "tutta la sezione critica" a
+    qualche bytecode.
+  3 — RIPRESA: dopo ATTESA_RIPRESA_S (60 s) di silenzio continuo, il
+    thread "isola-ripresa" chiede al Pianificatore valuta_ripresa().
+      * "riprendi"    -> si riparte da current_index, scadenza
+                        compensata, nessun passo ripetuto;
+      * "abbandona"   -> azioni.cancel() SUBITO (C-4), resoconto
+                        ANNULLATO, mai COMPLETATO;
+      * errore/None   -> default "riprendi" (R-P1);
+      * Emi ricomincia durante il verdetto con "riprendi" ->
+                        RESTA SOSPESO, si rivaluta al prossimo riposo;
+      * _ripresa_in_corso azzerato in finally: nessun blocco permanente.
+    Solo requester == "isola" (R-P5). Episodi di Emi intatti.
+  Invariati: motore azioni, UI Qt, prompt esterni, Fase 1, Fase 3,
+  resoconti, TAB Azioni, saluto di ricongiungimento, gate.
 
 0.5.1 — SEZIONE CRITICA TRA INVIO E AVANZAMENTO (H24 Fase 2, passo 2b)
   Race corretta: il thread di invio (segnala_attivita_chat) e il thread
@@ -262,6 +292,12 @@ INIZIATIVA_RIPOSO_S = 300
 # ogni tick (il tick gira ogni 500 ms).
 INIZIATIVA_INTERVALLO_S = 240
 
+# H24 Fase 2, passo 3 — silenzio continuo di Emi prima di valutare la
+# ripresa di un'attivita' autonoma sospesa. 60 s e' un valore INIZIALE,
+# da tarare sui test di PC: deve restare maggiore del gap tipico fra due
+# messaggi, altrimenti l'attivita' riattiverebbe in mezzo alla chat.
+ATTESA_RIPRESA_S = 60.0
+
 # --- SINTESI DEI DESIDERI (opzione B, provata a v1.19.0) ---
 # Il modello esprime in PRIMA PERSONA cio' che Isola vuole, non cio' che
 # ha capito: la nota di progresso (traccia_nota) descrive il lavoro
@@ -429,6 +465,13 @@ class Controllore:
         # per compensare _azione_scadenza alla ripresa.
         self._sospeso = False
         self._sospeso_da = 0.0
+        # 2c — latch dell'ARRIVO del messaggio: scritto SENZA lock in
+        # segnala_attivita_chat(), cosi' e' visibile al thread Qt anche
+        # quando il thread Qt ha gia' _mx_avanzamento in mano. Azzerato
+        # alla fine della conversazione e alla ripresa.
+        self._messaggio_arrivato = 0.0
+        # 3 — un solo verdetto di ripresa alla volta; azzerato in finally.
+        self._ripresa_in_corso = False
         # Sezione critica condivisa fra il thread di invio (che alza
         # _sospeso) e il thread Qt (che legge il flag e fa begin/complete).
         # NON rientrante: va presa solo da questi due punti, e _avanza_azioni
@@ -627,6 +670,13 @@ class Controllore:
         # _ultimo_messaggio (il contatore del silenzio): _sospeso resta
         # gia' True e _sospeso_da NON viene azzerato, cosi' la durata
         # della sospensione conta dall'INIZIO della conversazione.
+        #
+        # 2c — LATCH PRIMA DI OGNI LOCK: _sospendi_se_autonomo() deve
+        # attendere _mx_avanzamento, e se il thread Qt sta gia'
+        # completando un passo l'attesa farebbe finire il passo DOPO
+        # l'arrivo del messaggio. Il latch e' un float: scrittura
+        # atomica, visibile subito, senza attendere nessuno.
+        self._messaggio_arrivato = time.monotonic()
         self._sospendi_se_autonomo()
 
     def _sospendi_se_autonomo(self) -> None:
@@ -1021,12 +1071,39 @@ class Controllore:
         # passo in corso, e da quando torna nessun passo parte piu'.
         evento = None
         with self._mx_avanzamento:
+            # Lettura dell'episodio PRIMA di tutto: serve per capire se
+            # e' un'attivita' autonoma (R-P5) e resta consistente perche'
+            # il solo thread Qt lo muta.
+            letto = getattr(azioni, "episode", None)
+            autonomo = (
+                isinstance(letto, dict)
+                and str(letto.get("requester") or "emi") == "isola"
+                and str(letto.get("status") or "")
+                not in ("COMPLETATO", "ANNULLATO")
+            )
+            if not autonomo and not self.cognizione.chat_attiva:
+                # Nessuna attivita' autonoma da fermare e conversazione
+                # finita: il latch non deve restare appeso per ore, o il
+                # prossimo episodio partirebbe gia' sospeso a distanza.
+                self._messaggio_arrivato = 0.0
+            # 2c — CONTROLLO A FILO: se il messaggio e' ARRIVATO mentre
+            # stavamo dentro questa sezione, non si comincia e non si
+            # completa. E' il latch, non _sospeso: _sospeso puo' non
+            # essere ancora scritto perche' l'invio attende il lock.
+            if autonomo and self._messaggio_arrivato and not self._sospeso:
+                self._sospeso = True
+                self._sospeso_da = self._messaggio_arrivato
+                LOGGER.info("attivita' autonoma sospesa al messaggio (latch)")
+                return
             if self._sospeso:
                 return
             if self._sospeso_da:
                 # Prima ripresa dopo una sospensione: il tempo passato a
                 # conversare non deve essere sottratto al passo in corso,
                 # altrimenti complete_current_step() scatterebbe subito.
+                # (Fallback: _libera_sospensione() compensa gia' in
+                # fretta; questo ramo copre i percorsi che non passano
+                # di li, come una ripresa impostata a mano.)
                 scarto = time.monotonic() - self._sospeso_da
                 if self._azione_scadenza:
                     self._azione_scadenza += scarto
@@ -1034,7 +1111,7 @@ class Controllore:
                 self._sospeso_da = 0.0
             if vista.get("status") != "IN_CORSO":
                 return
-            episodio = getattr(azioni, "episode", None) or {}
+            episodio = letto or {}
             indice = int(episodio.get("current_index", 0))
             piano = episodio.get("plan") or []
             if not (0 <= indice < len(piano)):
@@ -1042,6 +1119,9 @@ class Controllore:
             passo = piano[indice]
 
             if not episodio.get("step_started"):
+                # 2c — ultimo controllo, a filo con la chiamata
+                if autonomo and self._messaggio_arrivato:
+                    return
                 try:
                     evento = azioni.begin_current_step()
                 except Exception:  # noqa: BLE001
@@ -1058,6 +1138,9 @@ class Controllore:
 
             if time.monotonic() < self._azione_scadenza:
                 return                      # il passo sta ancora durando
+            # 2c — ultimo controllo, a filo con la chiamata
+            if autonomo and self._messaggio_arrivato:
+                return
             try:
                 evento = azioni.complete_current_step()
             except Exception:  # noqa: BLE001
@@ -1304,6 +1387,171 @@ class Controllore:
             LOGGER.exception("Resoconto azione non salvato")
 
     # ------------------------------------------------------------------
+    # H24 FASE 2, PASSO 3 — RIPRESA / ABBANDONO DI UN'ATTIVITA' SOSPESA
+    # ------------------------------------------------------------------
+    def _libera_sospensione(self) -> None:
+        """Riavvia l'avanzamento: compensa il tempo sospeso e riapre.
+
+        Chiamato dal thread "isola-ripresa" (e in via di fallback da
+        _avanza_azioni). Prende _mx_avanzamento per non interferire con
+        il thread Qt mentre compensa la scadenza. L'ordine e' fisso:
+        compensa -> azzera il latch -> abbassa _sospeso, cosi' il thread
+        Qt non puo' rientrare nella ramo del latch fra le due.
+        """
+        with self._mx_avanzamento:
+            if self._sospeso_da:
+                scarto = time.monotonic() - self._sospeso_da
+                if self._azione_scadenza:
+                    self._azione_scadenza += scarto
+                LOGGER.info("ripresa dopo %.0f s di sospensione", scarto)
+                self._sospeso_da = 0.0
+            self._messaggio_arrivato = 0.0
+            self._sospeso = False
+
+    def _valuta_ripresa_autonoma(self) -> None:
+        """Al riposo, decide se riprendere o abbandonare (una volta).
+
+        Condizioni, in ordine: sospeso · nessuna valutazione gia' in
+        corso · Isola non sta scrivendo · ATTESA_RIPRESA_S di silenzio
+        continuo (un messaggio rinfresca _ultimo_messaggio) · episodio
+        autonomo ancora vivo. requester != "isola" -> R-P5, fuori.
+        """
+        if not self._sospeso or self._ripresa_in_corso:
+            return
+        if self.sta_scrivendo:
+            return
+        if time.monotonic() - self._ultimo_messaggio < ATTESA_RIPRESA_S:
+            return
+        azioni = getattr(self, "azioni", None)
+        if azioni is None:
+            return
+        episodio = getattr(azioni, "episode", None)
+        if not isinstance(episodio, dict):
+            self._libera_sospensione()
+            return
+        if str(episodio.get("requester") or "emi") != "isola":
+            self._libera_sospensione()      # R-P5: non e' nostro caso
+            return
+        if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
+            self._libera_sospensione()      # niente da riprendere
+            return
+        pianificatore = getattr(self, "pianificatore", None)
+        prenota = getattr(self, "prenota_pianificatore", None)
+        if (pianificatore is None or not callable(prenota)
+                or not hasattr(pianificatore, "valuta_ripresa")):
+            # Nessun modo di decidere -> default "riprendi": un errore
+            # non deve mai bloccare l'autonomia (R-P1).
+            LOGGER.info("ripresa senza valutazione: pianificatore assente")
+            self._libera_sospensione()
+            return
+        self._ripresa_in_corso = True
+        threading.Thread(
+            target=self._esegui_valutazione, args=(dict(episodio),),
+            daemon=True, name="isola-ripresa",
+        ).start()
+
+    def _esegui_valutazione(self, episodio: dict) -> None:
+        """Thread: chiede al Pianificatore e applica l'esito.
+
+        Il planner viene prenotato e rilasciato qui (mai mentre Emi
+        scrive: la priorita' 0 della chat lo annullerebbe comunque), e
+        _ripresa_in_corso viene azzerato in un finally annidato: un
+        errore non deve mai lasciare la ripresa bloccata.
+        """
+        esito = None
+        prenotato = False
+        try:
+            prenota = getattr(self, "prenota_pianificatore", None)
+            try:
+                if callable(prenota):
+                    prenotato = bool(prenota())
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Prenotazione del pianificatore fallita")
+                prenotato = False
+            if prenotato:
+                try:
+                    esito = self._chiedi_ripresa(episodio)
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("valuta_ripresa fallita")
+                    esito = None
+        finally:
+            if prenotato:
+                rilascia = getattr(self, "rilascia_pianificatore", None)
+                if callable(rilascia):
+                    try:
+                        rilascia()
+                    except Exception:  # noqa: BLE001
+                        LOGGER.exception("Rilascio del pianificatore fallito")
+            try:
+                self._applica_esito_ripresa(esito, episodio)
+            finally:
+                self._ripresa_in_corso = False
+
+    def _chiedi_ripresa(self, episodio: dict):
+        """Costruisce gli argomenti e chiama IsolaPlanner.valuta_ripresa."""
+        piano = list(episodio.get("plan") or [])
+        storico = list(episodio.get("completed_steps") or [])
+        indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
+
+        def display(p: Any) -> str:
+            return str((p or {}).get("display") or "").strip()
+
+        fatti = [x for x in (display(p) for p in (storico + piano[:indice])) if x]
+        mancanti = [x for x in (display(p) for p in piano[indice:]) if x]
+        conversazione = ""
+        try:
+            conv = getattr(self, "conversazione", None)
+            if conv is not None:
+                conversazione = "\n".join(
+                    ("Emi: " if m.get("role") == "user" else "Isola: ")
+                    + str(m.get("content") or "")
+                    for m in conv.storia()
+                )
+        except Exception:  # noqa: BLE001 — la conversazione e' contesto, non vincolo
+            LOGGER.debug("Cronologia non leggibile per la ripresa", exc_info=True)
+        return self.pianificatore.valuta_ripresa(
+            obiettivo=str(episodio.get("goal") or episodio.get("obiettivo") or ""),
+            passi_fatti=fatti,
+            passi_mancanti=mancanti,
+            conversazione=conversazione,
+        )
+
+    def _applica_esito_ripresa(self, esito: Any, episodio: dict) -> None:
+        """Riprende, abbandona o rimanda — con i quattro esiti concordati."""
+        scelta, motivo = "riprendi", ""
+        if isinstance(esito, dict):
+            valore = str(esito.get("esito") or "").strip().lower()
+            if valore in ("riprendi", "abbandona"):
+                scelta = valore
+            motivo = str(esito.get("motivo") or "").strip()
+        # esito None / invalido -> "riprendi" (default concordato, R-P1)
+        attuale = getattr(self.azioni, "episode", None) if getattr(self, "azioni", None) else None
+        if (not isinstance(attuale, dict)
+                or str(attuale.get("id") or "") != str(episodio.get("id") or "")):
+            # L'episodio e' cambiato nel frattempo: non si annulla mai
+            # qualcosa che non e' piu' quello che abbiamo valutato.
+            LOGGER.info("ripresa: episodio cambiato, nessuna azione")
+            self._libera_sospensione()
+            return
+        if scelta == "abbandona":
+            # C-4: applicato SUBITO, anche se Emi sta scrivendo.
+            LOGGER.info("attivita' autonoma abbandonata: %s", motivo or "nessun motivo")
+            try:
+                self.azioni.cancel(
+                    ("Attivita' autonoma non piu' pertinente: " + motivo)[:200])
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Annullamento dell'attivita' autonoma fallito")
+            self._libera_sospensione()
+            return
+        if self.cognizione.chat_attiva:
+            # Emi ha ricominciato durante la valutazione: RESTA SOSPESO
+            # e si rivaluta al prossimo riposo. Mai una ripresa a meta'
+            # conversazione.
+            LOGGER.info("ripresa rimandata: Emi sta di nuovo scrivendo")
+            return
+        self._libera_sospensione()
+
+    # ------------------------------------------------------------------
     # SALUTO DI RICONGIUNGIMENTO — Isola entra nella stanza di Emi
     # ------------------------------------------------------------------
     def _saluta_ricongiungimento(self) -> None:
@@ -1386,6 +1634,13 @@ class Controllore:
             if time.monotonic() - self._ultimo_messaggio >= self._attesa_riposo:
                 self.segnala_riposo_chat()
             return False
+        # H24 Fase 2, passo 3 — RIPRESA. Si entra qui solo con
+        # chat_attiva False (cioe' almeno ATTESA_RIPOSO dall'ultimo
+        # messaggio): la soglia vera e' ATTESA_RIPRESA_S, dentro.
+        try:
+            self._valuta_ripresa_autonoma()
+        except Exception:  # noqa: BLE001 — mai fermare il tick
+            LOGGER.exception("Valutazione di ripresa fallita")
         if self._in_corso.is_set():
             return False
         # --- PENSIERO AUTONOMO ---
