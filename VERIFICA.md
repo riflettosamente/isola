@@ -1,239 +1,215 @@
-# VERIFICA — H24 Fase 2: integrazione delle decisioni
+# VERIFICA — H24 Fase 2: revisione finale prima dell'implementazione
 
 **Data:** 16-12-2026 · **SOLO ANALISI STATICA — NESSUN FILE MODIFICATO.**
-**In attesa di approvazione: nessuna implementazione avviata.**
+**In attesa dell'approvazione finale: nessuna implementazione avviata.**
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
 ---
 
-## 1. Requisito 1 — valutazione della pertinenza
+## 1. Correzione fondamentale: sospensione immediata
 
-### 1.1 La soluzione: un metodo sul Pianificatore **esistente**
+### 1.1 I due momenti, separati
 
-Non uso `judge_reply()` né `plan_next_phase()`: sono nati per un altro scopo, come
-giusto rilevate. La soluzione minima è **un metodo in più sulla stessa classe**,
-che riusa *integralmente* la meccanica già presente:
-
-```
-IsolaPlanner.valuta_ripresa(*, obiettivo, passi_fatti, passi_mancanti,
-                            motivo_sospensione, conversazione)
-   → {"esito": "riprendi" | "abbandona", "motivo": "<breve>"}
-```
-
-| pezzo riusato | dove | perché è lo stesso meccanismo |
+| momento | cosa | dove |
 |---|---|---|
-| `_ask_json(system, user, budgets, temperature)` | `isola_pianificatore:409` | unica porta verso il modello, con lock e coda |
-| `self._request_lock` | `:359` | serializza con rumori, iniziative e chat |
-| coda a priorità `IsolaLLM` (chat 0, pianificatore 1) | `isola_llm` | la chat **prende la precedenza** e annulla la valutazione in corso → non si blocca mai Emi |
-| stile del prompt in codice | `PLAN_SYSTEM_PROMPT` (`:55`), `JUDGE_SYSTEM_PROMPT` (`:129`) | costante nel file, **non** un prompt esterno |
-| sanitizzazione dell'output | `sanitize_judgement` (`:322`) | stesso schema: si chiude con una funzione di pulizia piccola |
+| **SOSPENSIONE** | arriva il messaggio di Emi → `_sospeso = True` | `Controllore.segnala_attivita_chat()` (prima riga di `_inoltra`) |
+| **VALUTAZIONE** | silenzio continuo ≥ `ATTESA_RIPRESA_S` → `valuta_ripresa()` | `Controllore.tick()`, ogni 500 ms |
 
-**Non è un nuovo motore cognitivo**: nessun nuovo modulo, nessuna nuova classe,
-nessuna nuova coda, nessun nuovo archivio. È il quarto metodo sulla stessa
-classe, che fa una singola chiamata JSON con una domanda breve.
+Prima mettevo la sospensione al riposo: **sbagliato**, perché tra un messaggio e
+l'altro l'attività sarebbe ripartita. Ora la sospensione è un **latch** che si
+alza col messaggio e si abbassa **solo** con il verdetto.
 
-Costante nuova, nel file: `RIPRESA_SYSTEM_PROMPT` (una decina di righe):
-*«Isola stava svolgendo un'attività quando Emi è tornato. Decidi se vale la
-pena riprenderla: rispondi `riprendi` se è ancora coerente con la situazione
-attuale, `abbandona` se non ha più senso. Non decidi tu se è stata completata:
-quello lo sa il motore.»* + `{"esito": ..., "motivo": ...}`.
-
-**Regola di fallimento (importante):** se la chiamata fallisce, è occupata,
-annullata dalla chat o restituisce un JSON invalido → **`riprendi`**.
-Motivo: un errore non deve mai distruggere lavoro reale, e riprendere è
-**auto-guariente** — l'attività prosegue e finisce, quindi il tappo
-dell'autonomia si toglie da solo. Un `abbandona` sbagliato, invece, perderebbe
-i progressi per sempre.
-
-### 1.2 Come il Controllore gestisce ripresa e annullamento
-
-Nuovi attributi in `Controllore.__init__` (nessun sistema nuovo, solo stato):
+### 1.2 Macchina a stati (solo `Controllore`, nessuno stato nuovo nel motore)
 
 ```
-_attesa_ripresa: bool          # episodio sospeso in attesa del verdetto
-_ripresa_in_corso: bool        # un solo verdetto alla volta
+_sospeso: bool          attività autonoma sospesa per la conversazione
+_ripresa_in_corso: bool un solo verdetto alla volta
+
+Emi scrive (gate aperto) + episodio IN_CORSO requester=="isola"
+      → _sospeso = True                       ← SOSPENSIONE IMMEDIATA
+Emi scrive ancora (N messaggi consecutivi)
+      → _sospeso è già True: nessun cambi      ← RESTA SOSPESA
+silenzio ≥ ATTESA_RIPRESA_S, _sospeso, non _ripresa_in_corso
+      → thread: prenota_pianificatore → valuta_ripresa()
+verdetto "riprendi"  e chat_attiva == False  → _sospeso = False   ← RIPRESA
+verdetto "riprendi"  e chat_attiva == True   → RESTA SOSPESO, si rivaluta al prossimo riposo
+verdetto "abbandona"                         → azioni.cancel() → ANNULLATO; _sospeso = False
+errore / annullato dalla priorità della chat  → default "riprendi"; _ripresa_in_corso = False (finally)
 ```
 
-**Sospensione** — in `_avanza_azioni()`, *dopo* il ramo `IN_ATTESA_DI_DECISIONE`
-e *prima* di `IN_CORSO`:
+**Punto di controllo:** `_avanza_azioni()`, **dopo** il ramo
+`IN_ATTESA_DI_DECISIONE` e **prima** di `IN_CORSO`:
 
 ```
-if self._attesa_ripresa: return          # niente avanzamento finché non si decide
+if self._sospeso: return        # niente begin/complete finché non si decide
 ```
 
-Il motore **non viene toccato**: l'episodio resta `IN_CORSO`, `plan` e
-`current_index` restano dov'erano → **nessun progresso perduto, nessuna ripetizione**.
+Il motore **non viene toccato**: episodio resta `IN_CORSO`, `plan` e
+`current_index` dov'erano → nessun progresso perduto, nessuna ripetizione.
+Più la **compensazione di `_azione_scadenza`** alla ripresa (altrimenti il passo
+in corso scatta al primo tick).
 
-**Scadenza compensata** — alla ripresa, `_azione_scadenza` viene spostato in
-avanti della durata della sospensione: altrimenti il passo in corso si
-completerebbe al primo tick senza aver durato.
+### 1.3 Messaggi consecutivi — verificato
 
-**Verdetto** — in `segnala_riposo_chat()` (è il momento esatto in cui la
-conversazione finisce):
+`_sospeso` viene **imposto** a ogni messaggio e **cancellato solo dal verdetto**:
+tre messaggi a 5 s di distanza lo lasciano `True` per tutto. Non c'è alcun percorso
+che lo abbassi in mezzo alla conversazione — l'unico che lo tocca è il ramo
+`riprendi`, e quello è vincolato a `chat_attiva == False`.
 
-```
-1. se c'è un episodio IN_CORSO con requester != "emi":
-      _attesa_ripresa = True
-      thread "isola-ripresa": prenota_pianificatore() → valuta_ripresa()
-2. esito "riprendi"    → _attesa_ripresa = False  (il motore riparte da solo)
-3. esito "abbandona"   → azioni.cancel("non più pertinente")
-                         → _salva_resoconto → ANNULLATO, MAI COMPLETATO
-4. qualunque esito / errore → _attesa_ripresa = False in finally
-```
+Il dubbio era: `segnala_riposo_chat()` scatta a **8 s** (`ATTESA_RIPOSO_MS`) fra
+due messaggi e spegne `chat_attiva`. Se la ripresa dipendesse da `chat_attiva`,
+con messaggi ogni 10 s l'attività riattiverebbe più volte.
+**Per questo la ripresa non guarda `chat_attiva`: guarda il silenzio continuo
+≥ `ATTESA_RIPRESA_S` (propongo 60 s).** Fino a 60 s di silenzio l'attività
+resta sospesa, anche se `chat_attiva` si è già spento a 8 s.
 
-Il `finally` è obbligatorio: senza, un errore lascerebbe `_attesa_ripresa`
-per sempre e **l'autonomia resterebbe bloccata** (rischio R3 dell'analisi
-precedente).
+### 1.4 `ATTESA_RIPRESA_S` — una sola costante, da tarare
 
-## 2. Requisito 2 — il resoconto spontaneo dell'assenza
+`60 s` è una proposta, non un numero misurato. Deve essere **maggiore del gap
+tipico fra due messaggi di Emi**; più è grande, più l'attività resta ferma dopo
+una conversazione. È l'unico parametro nuovo del piano.
 
-### 2.1 Come Isola riceve il contesto
+## 2. Decisioni recepite
 
-**Fonte: i resoconti già in SQLite, letti con una finestra temporale.**
-Niente nuovo da scrivere — `_salva_resoconto` continua a produrre il resoconto
-completo, invariato.
+**R-D1 → Opzione A confermata.** `storia()` **non** viene modificata e
+`origine="azione"` **non** viene filtrato dalla cronologia. Il contesto del
+resoconto spontaneo passa **solo** dal nuovo `contesto_assenza()`. Comportamento
+della memoria invariato.
 
-Nuovo, nel Controllore:
+**R-P5 → fuori scope confermato.** La sospensione riguarda **esclusivamente**
+`requester != "emi"`. Gli episodi richiesti da Emi mantengono il comportamento
+attuale (avanzano durante la conversazione, come oggi). Di conseguenza la
+condizione in `segnala_attivita_chat()` è:
 
-```
-contesto_assenza(dal: str) -> str
-```
-
-Legge `memoria.messaggi(origine="azione", limite=5, recenti=True)` e **tiene solo
-i resoconti con `ts > dal`**, estraendo **solo** ciò che è narrativo:
-
-```
-- Origine: iniziativa autonoma di Isola
-- Obiettivo: Preparare una tazza di te
-- Passi completati: Vado in cucina; Prendo la teiera; …
-- Esito: annullata, non conclusa          ← onesto, mai "COMPLETATO" se non lo è
+```python
+if episodio IN_CORSO non terminato and requester != "emi":
+    self._sospeso = True
 ```
 
-**Escluso esplicitamente:** `ID episodio`, `Passi pianificati`, la dicitura
-`Esito verificato dal motore`, i numeri di passo. (Il grezzo resta in SQLite per
-il TAB Azioni; qui non entra.)
+## 3. Finestra dei resoconti (limite 5)
 
-### 2.2 Il punto esatto del flusso in cui Isola decide
+### 3.1 Il limite attuale
 
+`contesto_assenza()` era pensato su `memoria.messaggi(origine="azione", limite=5,
+recenti=True)`: con un'assenza lunga e **più di 5 episodi**, i più vecchi
+verrebbero tagliati **arbitrariamente**.
+
+### 3.2 Soluzione minima proposta
+
+**(a) Un parametro di lettura, non una modifica ai dati.** `Memoria.messaggi()`
+accetta già `origine`, `data`, `limite`, `recenti`; la sua `WHERE` è costruita
+per clausole (`isola_memoria:378-393`). Basta un parametro in più:
+
+```python
+if da_ts:
+    clausole.append("ts > ?")
+    param.append(da_ts)
 ```
-FinestraQt → invia_in_thread → _inoltra(testo)
-   │  ★ PRIMA di segnala_attivita_chat(): dal = self._ultimo_messaggio   (finestra)
-   │     (dopo: _ultimo_messaggio si aggiorna → la finestra si CHIUDE da sola)
-   ├─ … gate, interrupt, episodio …
-   └─ _chat(testo, assenza=contesto_assenza(dal))
-        └─ conversazione.rispondi(..., contesto_assenza=…)
-             └─ system_prompt()  +=  blocco [Cosa hai fatto mentre Emi era assente]
-                                        + istruzione: opzionale, naturale, niente ID
-             └─ GEMMA GENERA  ← ★ è qui che Isola decide se raccontare
-        └─ _mostra_risposta(risposta)
-```
 
-- **Il Pianificatore e il Controllore non scrivono in chat**: passano solo un
-  contesto, esattamente come già fanno con `contesto_decisione`.
-- **Isola decide liberamente**: il blocco è materiale, non un ordine.
-- **Non è obbligatorio a ogni ritorno**: la finestra si chiude al primo messaggio
-  (perché `_ultimo_messaggio` viene aggiornato all'inizio di `_inoltra`), quindi
-  il blocco compare **una volta sola** per ogni assenza. Se tace, tace.
-- **Linguaggio naturale**: il blocco contiene frasi già in italiano (i `display`
-  dei passi sono testo narrativo del motore), non strutture.
+L'`ORDER BY id DESC` + `LIMIT` + `reverse()` esistente già garantisce **ordine
+cronologico** nel risultato. **Nessuna scrittura, nessuna tabella, nessun
+resoconto toccato.**
 
-### 2.3 Due dettagli di implementazione da non sbagliare
+⚠️ **Tocca `isola_memoria.py`** (una riga in un metodo di lettura). Se preferite
+non toccarlo nemmeno, esiste la variante (b) senza modifiche: leggere
+`limite=60, recenti=True` e filtrare `ts > da_ts` nel Controllore — ma in un'assenza
+con più di 60 episodi **perderebbe i più vecchi**, che è esattamente il problema
+che state sollevando. **Propongo (a).**
 
-1. **`monotonic` vs orologio.** I `ts` in SQLite sono orologio di parete
-   (`"%Y-%m-%d %H:%M:%S"`); `_ultimo_messaggio` è `time.monotonic()`. **Non sono
-   confrontabili.** Serve un marcatore a orologio di parete (es.
-   `_ultimo_messaggio_orologio`), altrimenti la finestra non filtra niente.
-2. **Primo messaggio della sessione**: `_ultimo_messaggio` parte da `0.0` → la
-   finestra ingloberebbe *tutto* lo storico. Va limitata all'avvio della
-   sessione (`avvia()` registra l'orologio di partenza).
+**(b) Tre vincoli sul contenuto, per non superare il contesto:**
 
-## 3. Modifiche necessarie, per modulo
-
-| file | modifica | tipo |
+| vincolo | valore proposto | effetto |
 |---|---|---|
-| `isola_pianificatore.py` | **+1 metodo** `valuta_ripresa` · **+1 costante** `RIPRESA_SYSTEM_PROMPT` · **+1** funzione di sanitizzazione | versione `0.11.3 → 0.11.4` |
-| `isola_controllore.py` | `_avanza_azioni` (fermo su `_attesa_ripresa`) · `segnala_riposo_chat` (thread di valutazione) · **+1** `_valuta_ripresa_autonoma()` · **+1** `contesto_assenza()` · finestra a orologio in `_inoltra` · `_chat` passa l'assenza | versione `0.4.9 → 0.5.0` |
-| `isola_conversazione.py` | `rispondi(..., contesto_assenza="")` + blocco in `system_prompt()` | versione `0.4.9 → 0.5.0` |
-| `isola_azioni.py` | **nessuna** — ripresa = smettere di bloccare; annullamento = `cancel()` già esistente | invariato |
-| `isola_memoria.py` · resoconti · TAB Azioni | **nessuna** | invariato |
-| UI Qt · prompt esterni · Fase 1 · Fase 3 | **nessuna** | invariato |
+| `RESOCONTI_ASSENZA_N` | 30 | massimo episodi dettagliati (i **più recenti** dell'assenza, riportati in ordine cronologico) |
+| `MAX_CHAR_ASSENZA` | 2500 caratteri | tetto sul blocco intero: se si supera, si ferma e si conta il resto |
+| taglio per voce | 400 caratteri | un passo narrativo lunghissimo non occupa da solo il blocco |
 
-**Nota (fuori scope, solo segnalazione):** `PLANNER_VERSION = "v0.11.1-progressivo"`
-(`isola_pianificatore:35`) non coincide più col banner `0.11.3-decision-only`.
-Da allineare quando toccherete quel file.
+**Se l'assenza supera i limiti, non si perde in silenzio:** viene aggiunta **una
+riga onesta**, es.
+`…e altre 7 attività nell'assenza (4 completate, 3 annullate), non elencate.`
+Così Isola sa che *qualcosa* c'è stato senza ricevere centinaia di righe, e il
+conto resta vero.
 
-## 4. Rischi
+**Ordine:** sempre cronologico (l'assenza si racconta dall'inizio alla fine).
+**SQLite:** invariato — si legge, non si scrive.
 
-### Duplicazione
-- **R-D1 · tre rappresentazioni dello stesso episodio.** Oggi il resoconto
-  completo compare (a) in `storia()` come **parole di Isola** (`label="Isola"`),
-  (b) in `registro_azioni()` come riepilogo sintetico con ID, e (c) — col nuovo
-  requisito — nel blocco dell'assenza in forma narrativa. Isola potrebbe
-  mescolarle.
-  *Opzione A (minima, proposta):* nessuna modifica, si affida all'istruzione
-  «niente ID, niente elenchi». *Opzione B:* filtrare `origine="azione"` da
-  `storia()` — tocca però anche `judge_reply` (`storia_attesa`) e
-  `_rivaluta_fase`, quindi **esce dal vincolo «non modificare la memoria»** e la
-  propongo solo come decisione vostra separata.
-- **R-D2 · doppio racconto nella stessa conversazione:** evitato dalla finestra
-  che si chiude al primo messaggio.
-- **R-D3 · con il TAB Azioni:** canali distinti (TAB = engine diretto, chat =
-  contesto) → **nessuna duplicazione di visualizzazione**.
+## 4. Verifica del flusso completo
 
-### Sovrapposizione
-- **R-S1** la valutazione occupa il pianificatore → se Emi scrive, la chat
-  (priorità 0) **annulla** la valutazione → esito `None` → default `riprendi` →
-  niente blocco per Emi.
-- **R-S2** thread: valutazione in thread dedicato (stesso schema di
-  `isola-pianificatore`), `_avanza_azioni` resta nel thread Qt → nessuna corsa.
-- **R-S3** due verdetto contemporanei: impedito da `_ripresa_in_corso`.
-
-### Perdita d'informazione
-- **R-P1** errore di valutazione → default `riprendi` (auto-guariente).
-- **R-P2** `finally` che ripulisce `_attesa_ripresa` → altrimenti l'autonomia
-  resta bloccata per sempre.
-- **R-P3** `abbandona` su un'attività in realtà ancora valida → perdita dei
-  progressi. *Mitigazione:* la domanda al modello è deliberatamente prudente
-  («abbandona solo se non ha più senso»), e `motivo` viene salvato in log.
-- **R-P4** finestra sbagliata (monotonic vs orologio) → o resoconti mai offerti
-  o tutto lo storico offerto. Punto 2.3.
-- **R-P5** episodio con `requester="emi"`: **fuori scope**, non viene valutato
-  né sospeso diversamente da oggi.
-
-## 5. Passaggi implementativi (ciascuno verificabile da solo)
-
-| # | passo | verifica |
+| # | scenario | esito atteso |
 |---|---|---|
-| **1** | `isola_pianificatore.py`: `valuta_ripresa()` + `RIPRESA_SYSTEM_PROMPT` + sanitizzatore | test con LLM finto: `riprendi` / `abbandona` / JSON invalido → default |
-| **2** | `isola_controllore.py`: `_attesa_ripresa` in `_avanza_azioni` + compensazione `_azione_scadenza` | chat lunga → `current_view().progress_current` **fermo**, nessun passo perso, nessun passo che scatta alla ripresa |
-| **3** | `isola_controllore.py`: valutazione al riposo → ripresa / `cancel()` | attività pertinente → riprende dal passo giusto; non pertinente → resoconto **`ANNULLATO`**, mai `COMPLETATO`; errore → riprende comunque |
-| **4** | `isola_customtkinter.pyw`: blocco del rumore durante `chat_attiva` (Passo 3 dell'analisi precedente) | durante la chat nessun `start_generated` da rumore; col gate chiuso il ricongiungimento **funziona ancora** |
-| **5** | `contesto_assenza()` + kwarg in `rispondi`/`system_prompt` | blocco presente al **primo** messaggio dopo l'assenza e **assente** al secondo; senza ID né elenchi; senza nulla da raccontare → blocco non presente |
-| **6** | Verifica integrata sul PC | scenario completo: Emi va via → Isola agisce → Emi torna → risposta naturale (o silenzio) → al riposo l'attività riprende o viene annullata correttamente |
+| **S1** | Emi torna mentre Isola sta eseguendo un passo | `_sospeso=True` **al messaggio**: `begin`/`complete` non partono più, il passo resta dov'era; alla ripresa `_azione_scadenza` è compensato → **nessun passo che scatta, nessuno ripetuto** |
+| **S2** | Emi invia più messaggi | `_sospeso` già `True` → nessun cambi; **nessuna riattivazione intermedia** (basta `ATTESA_RIPRESA_S`) |
+| **S3** | Emi torna proprio mentre parte un'iniziativa | ⚠️ corsa fra `tick` (controllo `chat_attiva`) e `_inoltra`. **Chiusa con due controlli:** in `CicloPonte.richiedi_iniziativa()` e **subito prima** di `start_generated()` in `_iniziativa`. In più la chat (priorità 0) **annulla** `plan_action` in corso → `outcome=None` → nessun episodio |
+| **S4** | Emi scrive durante una valutazione di ripresa | verdetto `riprendi` con `chat_attiva=True` → **resta sospeso**, si rivaluta al prossimo riposo (nessuna ripresa a metà conversazione). `abbandona` si applica comunque: non riprende nulla, e toglie un episodio obsoleto |
+| **S5** | La valutazione fallisce o viene annullata dalla priorità della chat | default **`riprendi`** + `_ripresa_in_corso = False` in `finally` → **nessun blocco permanente** |
+| **S6** | L'attività non è più pertinente | `abbandona` → `azioni.cancel()` → `_salva_resoconto` → **`ANNULLATO`, mai `COMPLETATO`** |
+| **S7** | Assenza lunga, molti episodi | finestra `da_ts` + i tre vincoli del §3 → **nessuna perdita arbitraria**, ordine cronologico, contesto bounded |
 
-**Ordine consigliato:** 1 → 2 → 3 → 4 → 5. I passi 1–3 sono il cuore del
-requisito 1; il 4 è il buco già individuato; il 5 è il requisito 2 e **dipende
-dal 3** (senza finestra di sospensione, l'assenza da raccontare non è ben
-definita).
+### Contro i sei rischi richiesti
 
-## 6. Vincoli rispettati
+| rischio | come è coperto |
+|---|---|
+| **passi autonomi durante la conversazione** | `_sospeso` su `begin/complete` **+** rumore bloccato da `chat_attiva` **+** due controlli su `richiedi_iniziativa`/`start_generated` (S3) **+** `start_generated` rifiuta se `_episodio_attivo()` |
+| **perdita dei progressi** | il motore non viene toccato: `plan` + `current_index` restano; il verdetto `riprendi` non scrive nulla |
+| **ripetizione di passi** | idem: si ricomincia da `current_index`, mai da 0; `completed_steps` degli episodi staged intatti |
+| **completamenti errati** | `abbandona` → `cancel()` → `ANNULLATO`; `riprendi` → l'episodio continua e `COMPLETATO` sarà **vero**; errore → `riprendi`, mai un `COMPLETATO` finto |
+| **duplicazione del resoconto in chat** | R-D1 (Opzione A): `storia()` invariata · il blocco dell'assenza compare **una volta sola** (la finestra si chiude al messaggio successivo) · contenuto solo narrativo, **senza ID né elenchi** · canali distinti dal TAB Azioni |
+| **blocchi permanenti dell'autonomia** | `finally` che ripulisce `_ripresa_in_corso` · default `riprendi` · `abbandona` rilascia subito il tappo (`_episodio_attivo()` → False → `richiedi_iniziativa` torna possibile) |
 
-- ✅ Solo analisi, nessun file modificato
-- ✅ Nessun nuovo motore cognitivo: il Pianificatore resta l'unico, con un
-  metodo in più che riusa `_ask_json`, il lock e la coda esistenti
-- ✅ Nessun nuovo sistema di memoria: si leggono i resoconti già in SQLite
+## 5. Ulteriori criticità emerse
+
+- **C-1 · La corsa dell'iniziativa (S3)** non era nel piano precedente: il
+  controllo `chat_attiva` nel `tick` è **prima** di `_iniziativa_autonoma`, ma fra
+  i due può arrivare un messaggio. Servono i **due** controlli aggiuntivi.
+- **C-2 · `segnala_riposo_chat` a 8 s** non è un segnale di «conversazione
+  finita»: va usato solo per i pensieri, non per la ripresa. Da qui
+  `ATTESA_RIPRESA_S`.
+- **C-3 · Ripresa durante una conversazione che ricomincia**: coperta da
+  `verdetto "riprendi" e chat_attiva → resta sospeso` (S4). Senza questa riga,
+  un verdetto arrivato in ritardo avrebbe riaperto l'attività sotto le mani di Emi.
+- **C-4 · `abbandona` durante una conversazione**: applicato comunque. Non è un
+  rischio di coerenza (non produce chat) ma va deciso: se preferite **rimandarlo
+  al prossimo riposo**, basta una riga in più. **Propongo di applicarlo subito.**
+- **C-5 · `da_ts` tocca `isola_memoria.py`** (§3.2a): vi serve l'ok esplicito,
+  visto il vincolo storico sulla memoria.
+- **C-6 · soglia `ATTESA_RIPRESA_S` non misurata** (§1.4).
+- **C-7 (fuori scope, sola segnalazione)** `PLANNER_VERSION = "v0.11.1-progressivo"`
+  non coincide col banner `0.11.3-decision-only`.
+
+## 6. Piano implementativo definitivo
+
+Sei passaggi, **ciascuno verificabile da solo**, nessuno tocca i precedenti.
+
+| # | file | cosa | verifica |
+|---|---|---|---|
+| **1** | `isola_pianificatore.py` | `valuta_ripresa()` + `RIPRESA_SYSTEM_PROMPT` + sanitizzatore (riusa `_ask_json`, `_request_lock`, coda priorità) | LLM finto: `riprendi` / `abbandona` / JSON invalido → default `riprendi` |
+| **2** | `isola_controllore.py` | **sospensione immediata**: `_sospeso` in `segnala_attivita_chat()` (solo `requester != "emi"`), hold in `_avanza_azioni` dopo `IN_ATTESA_DI_DECISIONE`, compensazione `_azione_scadenza` | messaggio → `current_view().progress_current` **fermo**; ripresa → nessun passo che scatta, nessuno ripetuto; episodio `requester="emi"` **non** sospeso |
+| **3** | `isola_controllore.py` | **valutazione al riposo**: `ATTESA_RIPRESA_S` + thread con `prenota_pianificatore` + 4 esiti + `finally` | pertinente → riprende · non pertinente → `ANNULLATO` · errore → riprende · nuovo messaggio durante il verdetto → resta sospeso |
+| **4** | `isola_customtkinter.pyw` | **blocco rumore** su `chat_attiva` + due controlli in `richiedi_iniziativa` / `_iniziativa` (C-1) | durante la chat nessun `start_generated` · col gate chiuso il **ricongiungimento funziona ancora** |
+| **5** | `isola_controllore.py` + `isola_conversazione.py` | **`contesto_assenza(da_ts)`** + `da_ts` in `Memoria.messaggi` (se approvato) + kwarg `contesto_assenza` in `rispondi`/`system_prompt` | blocco **sì** al primo messaggio dell'assenza, **no** al secondo · ordine cronologico · >30 episodi → riga `…e altre N` · senza ID/elenchi · niente da raccontare → blocco assente |
+| **6** | PC | verifica integrata sui 7 scenari S1–S7 | — |
+
+**Ordine:** 1 → 2 → 3 → 4 → 5. I passi 2 e 3 sono il cuore della correzione
+richiesta (sospensione immediata / valutazione al riposo) e **non dipendono dal 5**.
+
+## 7. Vincoli rispettati
+
+- ✅ Solo analisi, nessun file modificato · ✅ nessun nuovo motore cognitivo
+- ✅ nessun nuovo sistema di memoria (§3.2 è una `WHERE` su una lettura esistente)
 - ✅ UI Qt non toccata · ✅ prompt esterni non toccati
-- ✅ resoconti e TAB Azioni **invariati** (`_salva_resoconto` non si avvicina)
-- ✅ Fase 1 non toccata · ✅ Fase 3 non toccata
+- ✅ resoconti e TAB Azioni invariati · ✅ **Fase 1 non toccata** (`segnala_riposo_chat`,
+  pensieri, iniziativa, soglie `INIZIATIVA_*` restano come sono; si aggiunge un
+  controllo, non si cambia un comportamento)
+- ✅ **Fase 3 non toccata** · ✅ R-D1 (Opzione A) e R-P5 (solo `requester="isola"`) recepiti
 
-## 7. Due decisioni che servono da voi
+## 8. In attesa dell'approvazione finale
 
-1. **R-D1 — cosa fare di `storia()`**: Opzione A (nessuna modifica, solo
-   istruzione) o Opzione B (filtrare `origine="azione"` da `storia()`, che però
-   tocca `judge_reply` e `_rivaluta_fase` ed esce dal vincolo sulla memoria)?
-   **Propongo l'A** per questa fase.
-2. **R-P5 — episodi richiesti da Emi**: restano fuori dalla sospensione (come
-   oggi) o vogliamo trattarli allo stesso modo?
+Tre punti richiedono il vostro sì **prima** del codice:
 
-In attesa del vostro via sui passi 1–5.
+1. **C-5** — va bene aggiungere `da_ts` a `Memoria.messaggi()` (una riga, sola
+   lettura), oppure preferite la variante (b) senza toccare `isola_memoria.py`?
+2. **C-4** — `abbandona` si applica **subito** o si rimanda al prossimo riposo?
+3. **§1.4** — `ATTESA_RIPRESA_S = 60 s` va bene come partenza?
+
+Con queste tre risposte il piano è definitivo e si parte dal passo 1.
