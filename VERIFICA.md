@@ -1,7 +1,7 @@
-# VERIFICA — H24 Fase 2, PASSO 1: `valuta_ripresa()` nel Pianificatore
+# VERIFICA — H24 Fase 2, PASSO 2: sospensione immediata
 
-**Data:** 16-12-2026 · **Passo 1 di 5 — COMPLETATO**
-**Test: 29/29** · Nessun altro file toccato · UI Qt, prompt esterni, Fase 1 e Fase 3 intatti.
+**Data:** 16-12-2026 · **Passo 2 di 5 — COMPLETATO** (passo 1 approvato)
+**Test: 33/33** · Un file modificato · UI Qt, prompt esterni, Fase 1 e Fase 3 intatti.
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
@@ -9,99 +9,121 @@
 
 ## 1. File modificato
 
-**`isola_pianificatore.py`** — versione `0.11.3-decision-only → 0.11.4-ripresa`
-(con blocco di changelog nel banner, come da convenzione).
+**`isola_controllore.py`** — versione `0.4.9 → 0.5.0` (changelog nel docstring).
 
-| aggiunta | dove |
+| dove | cosa |
 |---|---|
-| `RIPRESA_SYSTEM_PROMPT` | dopo `JUDGE_SYSTEM_PROMPT` |
-| `sanitize_ripresa(raw)` | dopo `sanitize_judgement` |
-| `IsolaPlanner.valuta_ripresa(...)` | dopo `judge_reply` |
+| `__init__` | `_sospeso: bool` · `_sospeso_da: float` |
+| `segnala_attivita_chat()` | chiama **`_sospendi_se_autonomo()`** — al arrivo del messaggio, non al riposo |
+| **nuova** `_sospendi_se_autonomo()` | alza il flag, solo per `requester == "isola"` e stati **non terminali** |
+| `_avanza_azioni()` | **hold** dopo il ramo `IN_ATTESA_DI_DECISIONE` e prima di `IN_CORSO` + **compensazione** della scadenza alla prima ripresa |
+| docstring | `0.5.0` + changelog |
 
-**Non toccato:** `plan_action`, `judge_reply`, `plan_next_phase`,
-`PLAN_SYSTEM_PROMPT`, `JUDGE_SYSTEM_PROMPT`, `_ask_json`, `_request_lock`.
-(Nota: `PLANNER_VERSION = "v0.11.1-progressivo"` resta invariato — è la C-7,
-fuori scope.)
+**Non toccato:** `segnala_riposo_chat`, `_iniziativa_autonoma`, `INIZIATIVA_*`,
+`_saluta_ricongiungimento`, `_salva_resoconto`, `_parla_in_chat`,
+`gate_presenza`, `valuta_ripresa` (passo 1), memoria, resoconti, TAB Azioni.
 
-## 2. Cosa fa
+## 2. Come funziona
 
-```python
-valuta_ripresa(*, obiettivo, passi_fatti, passi_mancanti, conversazione="")
-  → {"esito": "riprendi" | "abbandona", "motivo": "<una riga per Isola>"}
-  → None  quando la decisione non è utilizzabile
+```
+Emi scrive → invia_in_thread → gate → _inoltra → segnala_attivita_chat()
+                                              └→ _sospendi_se_autonomo()
+                                                   _sospeso = True
+                                                   _sospeso_da = ora     ← PRIMO messaggio
+
+tick → _avanza_azioni():
+         status == IN_ATTESA_DI_DECISIONE → _richiedi_decisione_progressiva()   ← NON bloccato
+         if _sospeso: return                    ← niente begin/complete
+         if _sospeso_da: _azione_scadenza += (ora - _sospeso_da); _sospeso_da = 0
+         status != IN_CORSO → return
+         … begin / complete come prima …
 ```
 
-- **Una sola chiamata**, con lo stesso `_ask_json` di `plan_action`/`judge_reply`,
-  lo stesso `_request_lock` (un turno planner alla volta) e la stessa coda a
-  priorità: la chat (priorità 0) la annulla → torna `None` → `riprendi`.
-  **Nessun nuovo motore cognitivo, nessun nuovo sistema decisionale.**
-- Budget `(300, 600)`, `temperature=0.2` — risposta minuscola, quasi deterministica.
-- **Non decide se l'attività è completata**: lo sa il motore. Decide solo se vale
-  la pena riprenderla.
-- `motivo` è **per Isola, non per la chat**: il prompt vieta dialoghi, ID, numeri
-  di passo e termini tecnici.
-- **`None` = il chiamante assume `riprendi`**: un errore di valutazione non deve
-  mai distruggere un lavoro realmente in corso (era R-P1).
-- Le eccezioni **non escono mai** da qui (`try/except` + `LOGGER.exception` →
-  `None`): altrimenti la morte del thread potrebbe lasciare `_ripresa_in_corso`
-  acceso per sempre.
+- **Il motore non viene toccato**: `plan` e `current_index` restano dov'erano →
+  nessun progresso perduto, nessun passo ripetuto.
+- **`requester == "isola"`** (correzione su `!= "emi"`): gli episodi di Emi non
+  vengono nemmeno valutati (test 2.3).
+- **Stati non terminali**: qualsiasi stato tranne `COMPLETATO`/`ANNULLATO`
+  → se l'episodio esce da un'attesa e torna `IN_CORSO` durante la conversazione,
+  il hold è già al posto giusto.
+- **`_sospeso_da` non viene azzerato** dai messaggi successivi: la durata della
+  sospensione conta dall'inizio della conversazione, mentre `_ultimo_messaggio`
+  (il silenzio) si rinfresca a ogni messaggio — i due contatori sono separati,
+  come richiesto.
+- **Compensazione**: alla prima ripresa `_azione_scadenza` viene spostato in
+  avanti della durata della sospensione, **una volta sola** (`_sospeso_da = 0`).
 
-Il prompt è deliberatamente prudente su `abbandona` («solo se non ha più senso,
-o se la situazione è cambiata a tal punto che portarla a termine sarebbe
-sbagliato o fuorviante»).
+## 3. Test eseguiti ✅ — 33/33
 
-## 3. Test eseguiti ✅ — 29/29
+**2.1 sospensione al arrivo (4)** — autonomo → `_sospeso` + `_sospeso_da` ·
+`chat_attiva` alzata · `_ultimo_messaggio` aggiornato
+**2.2 messaggi consecutivi (3)** — `_sospeso` resta `True` · **`_sospeso_da`
+NON azzerato (Δ = 0,000000 s)** · silenzio rinfrescato
+**2.3 R-P5 (4)** — episodio di Emi → **non** sospeso · terminato → nessuna
+sospensione · `IN_ATTESA_DI_EMI` → sospeso · nessun episodio → nessuna
+**2.4 motore intatto (4)** — 5 tick sospesi: `begin = 0`, `complete = 0`,
+`current_index` invariato, `plan` invariato
+**2.5 decisioni progressive (1)** — `_sospeso = True` ma la richiesta parte
+**2.6 compensazione (5)** — nessun complete durante la sospensione ·
+**alla ripresa non completa subito** · scadenza spostata di **60,0 s** ·
+`_sospeso_da` azzerato (una volta sola) · secondo tick ancora fermo
+**2.7 controllo (2)** — scadenza passata **senza** sospensione → `complete = 1`
+(Comportamento preesistente invariato) · passo non iniziato → `begin` + nuova scadenza
+**2.8 episodio di Emi (2)** — completa **anche in chat** e produce la sua battuta
+**2.9 invarianze (9)** — `segnala_riposo_chat` · iniziativa H24 (300/240 s) ·
+saluto di ricongiungimento · resoconti (`label="Isola"`) · `_parla_in_chat` ·
+`gate_presenza` · versione `0.5.0` · `py_compile` 24 file
 
-**1.1 `sanitize_ripresa` (6)** — `RIPRENDI` normalizzato · `abbandona` valido ·
-esito sconosciuto → `None` · non-dict → `None` · `motivo` tagliato a 300 ·
-motivo assente → stringa vuota
+**Progetto:** `tsc --noEmit` ✅ · `npm run build` ✅ (1.720 kB)
 
-**1.2 prompt e meccanica (9)** — ritorna l'esito · usa `RIPRESA_SYSTEM_PROMPT`
-(≠ `JUDGE`, ≠ `PLAN`) · obiettivo e passi nel prompt · conteggi
-`Passi già completati (2)` / `Passi ancora da eseguire (2)` · contesto
-conversazione presente · budget `(300,600)` e `temperature 0.2` ·
-**gira con `_request_lock` preso**
+## 4. Un difetto trovato dal test (corretto)
 
-**1.3 nessuna decisione utilizzabile (3)** — risposta senza JSON → `None` ·
-esito non previsto → `None` · eccezione → `None`
+Il test 2.3 inizialmente **falliva**: un episodio autonomo in
+`IN_ATTESA_DI_EMI` (caso dell'imprevisto, dove Isola chiede aiuto a Emi) **non
+veniva sospeso** perché il filtro era `status ∈ {IN_CORSO, IN_ATTESA_DI_DECISIONE}`.
 
-**1.4 onestà del prompt (4)** — vieta ID e dialoghi · non decide la
-completazione («lo sa il motore») · JSON con i due soli esiti ·
-**nessuna etichetta tecnica** nel prompt (`RESOCONTO`, `id=` assenti)
+Contenuto reale: se l'episodio esce da quell'attesa e torna `IN_CORSO` mentre
+Emi sta ancora scrivendo, sarebbe ripartito da solo.
+**Correzione:** si sospende **ogni stato non terminale** (solo `COMPLETATO` e
+`ANNULLATO` sono esclusi). Rieseguito: 33/33.
 
-**1.5 non sostituisce gli altri (4)** — `judge_reply`, `plan_action`,
-`plan_next_phase` intatti · `JUDGE_SYSTEM_PROMPT` invariato
+## 5. Effetti collaterali controllati
 
-**1.6 (3)** — `py_compile` sui **24 file** · banner `0.11.4-ripresa` ·
-nessuna altra funzione toccata
+- **R-P5 rispettato**: episodi `requester="emi"` → nessun flag, avanzano e
+  parlano come prima (test 2.8).
+- **Nessuna modifica al motore**: `isola_azioni.py` intatto, la sospensione è un
+  flag del Controllore.
+- **Nessuna corsa**: `_sospeso` è scritto solo dal thread di invio
+  (`segnala_attivita_chat`) e letto dal thread Qt (`_avanza_azioni`); in CPython
+  l'assegnazione di un bool è atomica. `_sospeso_da` viene azzerato solo dal
+  lettore.
+- **H24 non toccata**: `richiedi_iniziativa` rifiuta già se `_episodio_attivo()`
+  → nessuna nuova iniziativa sovrapposta (verificato: l'episodio sospeso resta
+  `IN_CORSO`).
 
-**Progetto:** `tsc --noEmit` ✅ · `npm run build` ✅ (1.724 kB)
+## 6. ⚠️ Stato intermedio — da conoscere prima del passo 3
 
-## 4. Effetti collaterali controllati
+**Con il solo passo 2, un'attività autonoma sospesa NON riprende mai.**
 
-- Nessun altro modulo importato o modificato (il Pianificatore è già autonomo).
-- Nessun prompt esterno toccato: `RIPRESA_SYSTEM_PROMPT` è una costante in
-  codice, stesso schema di `PLAN_SYSTEM_PROMPT` e `JUDGE_SYSTEM_PROMPT`.
-- Nessuna modifica a memoria, resoconti, TAB Azioni, UI Qt.
-- Nessun comportamento esistente alterato: i tre metodi precedenti hanno le
-  stesse firme e le stesse chiamate.
+- `_sospeso` si alza al messaggio e **nessun codice lo abbassa ancora** (lo farà
+  il passo 3 con `valuta_ripresa()`).
+- Di conseguenza, fino al passo 3: un'attività sospesa resta ferma, e poiché
+  l'episodio è ancora `IN_CORSO`, **anche le nuove iniziative autonome sono
+  bloccate** (`richiedi_iniziativa` → `_episodio_attivo()` → rifiuta).
 
-## 5. Criticità / note per i passi successivi
+È **atteso** dall'ordine che avete approvato (passo 3 dopo nuova verifica), non
+un difetto: è il prezzo di non introdurre la valutazione prima di averla
+testata. Nessun dato viene perso e il comportamento è reversibile.
 
-1. **`valuta_ripresa` non è ancora chiamato da nessuno.** Finché il passo 3 non
-   è fatto, è codice inattivo: nessun effetto sul runtime.
-2. **Il `motivo` va da qualche parte?** Al passo 3 andrà in `LOGGER.info` (mai in
-   chat) — se preferite vederlo nel TAB Azioni, ditemelo: sarebbe una modifica
-   alla UI, quindi fuori dai vincoli attuali.
-3. **Soglia di budget**: `(300,600)` è una stima. Se in prova il modello arriva
-   a troncare, si alza — da tarare sul PC con LM Studio, come `ATTESA_RIPRESA_S`.
-4. **`PLANNER_VERSION`** resta `v0.11.1-progressivo` (C-7): lo allineo se me lo
-   chiedete, altrimenti resta fuori scope.
+**In questo stato la preview non è utilizzabile per una sessione H24 reale**:
+consiglio di non fare prove di autonomia finché il passo 3 non è approvato.
 
-## 6. Prossimo passo
+## 7. Prossimo passo
 
-**Passo 2 — `isola_controllore.py`: sospensione immediata e conservazione dei progressi**
-(`_sospeso` con `requester == "isola"` **solo**, hold in `_avanza_azioni` dopo
-`IN_ATTESA_DI_DECISIONE`, compensazione di `_azione_scadenza`).
+**Passo 3 — `isola_controllore.py`: valutazione della ripresa e gestione dei
+quattro esiti** — `ATTESA_RIPRESA_S = 60 s`, thread con `prenota_pianificatore`,
+`riprendi` / `abbandona` (`cancel()` → `ANNULLATO`) / errore → `riprendi` /
+nuovo messaggio durante il verdetto → resta sospeso, `finally` su
+`_ripresa_in_corso`. È il passo che chiude lo stato intermedio del §6.
 
-In attesa del vostro via per procedere — o ditemi «continua» e vado al passo 2.
+**Mi fermo qui, come richiesto.** In attesa della vostra verifica per il passo 3.
