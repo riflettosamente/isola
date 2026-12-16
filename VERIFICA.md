@@ -1,167 +1,141 @@
-# VERIFICA — Rapporti tecnici degli episodi autonomi in chat: diagnosi
+# VERIFICA — Rapporti tecnici in chat: correzione applicata
 
-**Data:** 16-12-2026 · **Solo analisi statica: nessun file modificato.**
-**Esito T1–T7:** tutti e sette **SUPERATI** (registrato).
-**Osservazione separata:** al ricongiungimento Isola non saluta spontaneamente →
-**funzionalità distinta da A1, A1 non è fallita.**
+**Data:** 16-12-2026 · **Intervento: 2 file, nell'ordine richiesto**
+**Test: 28/28** · Invariati: resoconti completi in SQLite, etichetta `Isola`, TAB Azione, H24.
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
 ---
 
-## 1. Il componente che invia i rapporti
+## 1. Modifica 1 — `Controllore.registro_azioni()` (`isola_controllore.py`, `0.4.8 → 0.4.9`)
 
-**`Controllore._salva_resoconto()`** — `isola_controllore.py:1002`. È lì che il
-testo che hai visto prende forma, parola per parola:
-
+**PRIMA**
+```python
+for record in archivio:
+    testo = " ".join(str(record.get("testo") or "").split())
+    if testo:
+        righe.append(f"RESOCONTO ARCHIVIATO: {testo[:900]}")
 ```
-ID episodio: …
-Origine: iniziativa autonoma di Isola          ← il campo requester
-Richiesta di Emi: …
-Obiettivo: …
-Passi pianificati (N): 1) muovi -> camera; …
-Passi completati (N): …
-Passi non eseguiti (N): …
-Esito verificato dal motore: COMPLETATO — …
-```
+→ nel prompt finiva l'intero resoconto, display narrativi compresi.
 
-Viene salvato con `memoria.aggiungi(label="Isola", origine="azione")` e poi
-`memoria.rigenera_proiezione()`.
-
-## 2. Il flusso completo, passo per passo
-
-```
-1. _avanza_azioni() → complete_current_step() → _complete_episode()
-2. _salva_resoconto(episodio)            isola_controllore:1002
-      └─ SQLite: label="Isola", origine="azione"      ← ruolo "isola"
-3. registro_azioni()                     isola_controllore:936
-      └─ memoria.messaggi(origine="azione", limite=5, recenti=True)
-      └─ "RESOCONTO ARCHIVIATO: " + testo[:900]
-4. Conversazione.system_prompt()         isola_conversazione:268-285
-      └─ fonte_azioni()  (collegato a isola_controllore:273)
-      └─ base += "[Registro delle azioni: fonte verificata dal motore]\n" + registro
-5. Emi scrive "ciao" → rispondi() → Gemma riceve il registro NEL SYSTEM PROMPT
-6. Gemma riproduce il blocco → _chat() → _mostra_risposta() → fumetto in chat
+**DOPO**
+```python
+for record in archivio:
+    # Il testo ORIGINALE, riga per riga: la normalizzazione in
+    # una riga sola serve solo a capire se c'e' qualcosa.
+    grezzo = str(record.get("testo") or "")
+    if not grezzo.strip():
+        continue
+    riepilogo = _riepilogo_resoconto(grezzo)      # ← nuovo helper
+    if riepilogo:
+        righe.append(f"RESOCONTO ARCHIVIATO: {riepilogo}")
 ```
 
-**Il passo 6 è il punto in cui il rapporto diventa visibile**: nessuno lo
-scrive direttamente in chat, **lo riscrive Isola**, perché le righe gli stanno
-davanti come contesto.
+**Nuovo helper `_riepilogo_resoconto()`** (modulo, prima di `class Controllore`)
+legge il resoconto **riga per riga** e restituisce **solo**:
 
-### Perché lo riscrive così fedelmente
+```
+id=a1b2c3d4-1111; stato=COMPLETATO; passi completati=4/5
+```
 
-Perché le stesse righe sono **anche nella sua cronologia come sue parole**:
+Conserva gli stati che servono alla regola anti-illusionismo —
+`COMPLETATO` · `ANNULLATO` · **`NON_AVVIATO`** (quest'ultimo è importante: è
+l'esito di `_salva_azione_non_avviata` e impedisce di dichiarare un'azione che
+non è nemmeno partita). Se il formato non è riconosciuto → `""`, **meglio non
+esporre che esporre mezzo testo**.
 
-- `storia()` (`isola_conversazione:477`) legge `memoria.messaggi()` **senza
-  filtro su `origine`** e tiene `ruolo in ("emi","isola")` → il resoconto, con
-  `label="Isola"`, **entra come un turno di Isola**;
-- la proiezione `isola_conversazione_ctk.txt` contiene la stessa riga con
-  l'etichetta `Isola`;
-- e nel system prompt compare di nuovo, fra virgolette, come `RESOCONTO ARCHIVIATO:`.
+Le costanti regex `_RP_*` sono state **rimosse** (l'helper ora fa parsing
+lineare).
 
-Tre ingressi, stesso testo: il modello non fa che continuare ciò che gli pare
-suo. **Il rapporto tecnico è stato scritto con la voce di Isola.**
+## 2. Modifica 2 — `Conversazione.system_prompt()` (`isola_conversazione.py`, `0.4.8 → 0.4.9`)
 
-## 3. La separazione chat / TAB Azioni / Pensieri — esiste, ma ha un buco
+**DOPO** la regola esistente, aggiunto:
 
-C'è ed è documentata in `isola_controllore.py:920` (`_parla_in_chat`):
+```
+IMPORTANTE: questo registro e' CONTESTO OPERATIVO INTERNO. Non e' un messaggio
+tuo ne' di Emi, non e' parte della conversazione: non mostrarlo, non citarlo e
+non riportarne il contenuto in chat. Se un dato serve, parafrazialo con le tue
+parole, senza elenchi tecnici, ID o numeri di passo.
+```
 
-> *«le attivita' con requester="isola" (iniziativa autonoma H24 e reazioni ai
-> rumori) restano completamente silenziose nella chat, ne' all'avvio, ne' ai
-> singoli passi, ne' alla conclusione o all'annullamento. L'avanzamento resta
-> visibile nel **TAB AZIONE**, che legge il motore, e il resoconto fedele finisce
-> comunque in **SQLite**.»*
+La regola precedente (`dichiara un'azione come compiuta SOLO se… COMPLETATO`)
+è **invariata**. Prompt esterni in `prompts/` **non toccati**.
 
-| destinazione | canale | stato |
-|---|---|---|
-| **Pannello Pensieri** | `Controllore.svuota_pensieri()` → callback `_cb_pensiero` | ✅ separato |
-| **TAB Azione** | `FinestraQt` SEZ-07, legge `azioni.current_view()` | ✅ separato |
-| **Chat (fumetti)** | `_mostra_risposta()` — solo `_voce_isola` e `_mostra_in_chat` | ✅ separato **per la visualizzazione** |
-| **Chat (contesto)** | `system_prompt()` ← `registro_azioni()` ← resoconti `origine="azione"` | ❌ **qui passa tutto** |
+## 3. Test eseguiti ✅ — 28/28
 
-**Il buco:** `_parla_in_chat` filtra l'*output*, non il *contesto*. Il resoconto
-autonomo non viene mostrato — viene **messo nel prompt**, e da lì rientra.
+**P1 — riepilogo sintetico (10)**
+ID presente · stato presente · passi `4/5` · **nessun testo narrativo dei passi**
+(niente `teiera`, `bollitore`, `->`) · **nessun obiettivo narrativo** · nessun
+`ID episodio:`/`Passi pianificati` grezzo · `NON_AVVIATO` conservato e senza
+narrativa · testo non riconosciuto → `""` → vuoto → `""`
 
-### Il secondo canale (non è quello del tuo caso)
+**P1 — `registro_azioni()` (4)**
+riepiloghi sintetici presenti · **registro senza narrativa** ·
+regola anti-illusionismo ancora presente · nessuna riga vuota
+Output osservato: `RESOCONTO ARCHIVIATO: id=…; stato=COMPLETATO; passi completati=4/5`
 
-`CicloPonte._mostra` → `_mostra_in_chat` (`isola_customtkinter:1446`) porta in
-chat solo `event.display` con il prefisso di `_ETICHETTE_EVENTO`
-(*Azione rifiutata / Rifiuto / Errore / Non e' un'azione / Da valutare*).
-I rapporti che hai visto **non hanno** quei prefissi né la struttura breve:
-**non passano da qui**. Ma è un secondo punto in cui un evento autonomo può
-apparire in chat (lo usa `_pianifica_rumore` con `intent="azione"`): da tenere
-d'occhio.
+**P2 — `system_prompt()` (5)**
+riepilogo sintetico presente · **system prompt senza narrativa** ·
+nuova regola presente · divieto di citare esplicito · regola anti-illusionismo intatta
 
-## 4. Il Pianificatore, il Controllore, il Ponte — chi è
+**Invarianze richieste (6)**
+- **`storia()`** → ruoli `['user','assistant','assistant']` ✓ e contiene **ancora
+  il resoconto completo** (la `label="Isola"` non è stata toccata) ✓
+- `memoria.rigenera_proiezione()` → proiezione rigenerata ✓
+- **`latest_isola_message()`** → `('ciao Emi!', 'fdf646a89243dbb5')` ✓
+- `py_compile` sui **24 file** ✓
 
-| componente | colpevole? |
-|---|---|
-| **Pianificatore** | **No.** Produce solo il piano (`plan_action`). Non scrive in chat. |
-| **Ponte chat** | **No.** Legge la proiezione e inoltra; i suoi messaggi passano da `_valuta`, e i resoconti non sono righe `Utente`. |
-| **Controllore** | **Sì, in parte**: scrive il resoconto con `label="Isola"` (`_salva_resoconto`) e lo espone nel prompt (`registro_azioni`). |
-| **Conversazione** | **Sì, è il punto esatto**: `system_prompt()` inietta il registro nel system prompt (`isola_conversazione:268-285`). |
+**Non toccati (4)** — `_salva_resoconto` con `label="Isola", origine="azione"`
+invariato · `_parla_in_chat` invariato · `INIZIATIVA_RIPOSO_S = 300` e
+`_iniziativa_autonoma` invariati · `isola_pianificatore.py` non importato da
+questo intervento.
 
-**Il problema riguarda `Conversazione.system_prompt()` + `Controllore.registro_azioni()`.**
+## 4. Criticità incontrate — **separate** dall'intervento
 
-## 5. Perché può dichiarare completate azioni fisiche non verificate
+**C-a · Un errore mio, trovato dal test (corretto).**
+La prima versione dell'helper usava regex ancorate `^…$`. Ma
+`registro_azioni()` normalizza il testo con `" ".join(testo.split())`, quindi il
+resoconto diventava **una riga sola** e `^ID episodio:\s*(.+?)\s*$` catturava
+*l'intero resoconto* come se fosse l'ID: il riepilogo conteneva comunque la
+narrativa. Il test l'ha scoperto (`FAIL registro SENZA narrativa`).
+**Correzione:** parsing riga per riga sul testo originale + difesa che taglia il
+campo al successivo (`Origine:` / `Richiesta` / `Obiettivo:` / `Passi `) nel caso
+il testo arrivi normalizzato. Rieseguito: 28/28.
 
-Tre livelli, e l'inganno è nel primo:
+**C-b · La regola anti-illusionismo perde un pezzo (da decidere voi).**
+Prima il resoconto archiviato conteneva `Richiesta di Emi: …`, quindi il modello
+poteva abbinare *quella* richiesta a *quello* stato. Ora ha solo
+`id / stato / passi`. L'abbinamento resta disponibile per l'episodio più recente
+attraverso `ULTIMO EPISODIO: …; richiesta=…; stato=…` (che è invariato), ma per
+episodi più vecchi Isola non può più dire *quale* richiesta è stata completata.
+**Effetto possibile:** affermazioni generiche tipo «l'ho fatto» senza poterle
+riferire — oppure, al contrario, maggiore prudenza. **Non ho aggiunto la
+richiesta al riepilogo perché l'ordine diceva «soltanto ID, stato e numero di
+passi»**: se in prova vedessi affermazioni non supportate, l'aggiunta è in una
+riga (una `origine=` o una `richiesta=` abbreviata).
 
-1. **Il motore verifica la *simulazione*, non il mondo.** `isola_azioni.py` dice
-   testualmente: *«Le azioni NON verificano uno stato fisico reale: vengono
-   raccontate. Il motore è GENERICO… niente caffè cablato»* e *«nessun
-   inventario del mondo, nessuna persistenza di oggetti»*. `complete_current_step`
-   avanza solo un timer; `_complete_episode` scrive `COMPLETATO`. **Nessuno
-   controlla che la tazza di tè esista.**
-2. **Il piano è testo del modello.** I `display` dei passi nascono da Gemma, e
-   finiscono in `Passi completati (N): …` senza distinzione fra "il passo è
-   scaduto" e "l'oggetto è stato preso".
-3. **L'etichetta esagera.** `Esito verificato dal motore: COMPLETATO` dice
-   *verificato*, mentre la verifica è procedurale. Coerente con il docstring di
-   `registro_azioni` (*«Nessun testo generato dal modello viene promosso a prova
-   di esecuzione»*) **solo se si legge come "nessun testo *inventato a valle*"**:
-   ma il contenuto dei passi è comunque generato, e viene copiato integralmente.
+**C-c · Non verificabile qui.** Se i rapporti in chat **non** sparissero, il
+secondo canale già individuato resta in piedi: `CicloPonte._mostra` →
+`_mostra_in_chat` porta in chat `event.display` con i prefissi di
+`_ETICHETTE_EVENTO`. Quella strada non è stata toccata (fuori ordine).
 
-Il registro è pensato per **impedire** a Isola di inventare esecuzioni; nel
-formato attuale le fornisce invece un blocco pronto da rileggere.
+## 5. Da verificare sul PC ⚠️
 
-## 6. Proposta minima di correzione — **non implementata**
+1. **Che i rapporti tecnici non compaiono più** dopo un messaggio di Emi (era
+   il sintomo). Fotografare la risposta a «ciao».
+2. Che Isola continui a **non** dichiarare azioni non completate: leggere una
+   richiesta di un'attività autonoma e vedere se la risposta è prudente.
+3. Che il **TAB Azione** mostri ancora tutto come prima (non dovrebbe cambiare:
+   legge il motore, non il prompt).
+4. Che le **attività H24** restino silenti in chat e che il **saluto di
+   ricongiungimento** (0.4.8) funzioni ancora.
+5. Che `latest_isola_message()` continui a dare all'audit l'ultimo messaggio di
+   Isola (testato qui solo in forma unitaria).
 
-**Priorità 1 — non far arrivare il rapporto nella voce di Isola.**
-`registro_azioni()` (`isola_controllore:936`) restituisce i resoconti come
-`RESOCONTO ARCHIVIATO: <testo completo fino a 900 char>`. Basterebbe ridurlo a
-una riga **non citabile**: `RESOCONTO: id=… stato=COMPLETATO passi=4/5`.
-Resta la regola anti-illusionismo (che è il senso del registro), sparisce il
-materiale da copiare. **Un solo metodo, nessun nuovo componente.**
+## 6. Vincoli rispettati
 
-**Priorità 2 — una frase nel blocco di `system_prompt()`.**
-Accanto a «Regola: dichiara un'azione come compiuta SOLO se…», aggiungere che il
-registro è **contesto operativo e non va riportato in chat**. È codice interno
-di `isola_conversazione.py`, **non** un prompt esterno in `prompts/` (non toccato).
-
-**Da discutere, NON proposto come primo passo — cambia la memoria:**
-scrivere il resoconto con un `label` diverso da `Isola` lo toglierebbe da
-`storia()` e dalla proiezione, ma cambierebbe anche `latest_isola_message()`
-(usato dall'audit di posizione) e il ruolo nella cronologia. Va valutato a parte.
-
-**Non toccare:** `_parla_in_chat`, `_salva_resoconto` (il resoconto in SQLite è
-corretto e utile), il Pianificatore, il Ponte, i prompt esterni, H24.
-
-## 7. Vincoli rispettati
-
-- ✅ Nessun file modificato · ✅ nessun motore cognitivo o sistema di memoria nuovo
-- ✅ nessun componente OWUI ripristinato (il flusso è tutto PySide6/Qt)
-- ✅ nessun prompt esterno toccato
-- ✅ rapporti tecnici **non** confusi con i messaggi di Isola: sono separati nel
-  paragrafo 3, ed è proprio la loro confusione la causa
-- ✅ nessuna correzione applicata prima di aver individuato la causa
-
-## 8. Da verificare sul PC (dopo il vostro via)
-
-1. Confermare che i rapporti compaiono **insieme a un turno di chat** (dopo un
-   messaggio di Emi) e non da soli: se compaiono **senza** nessun messaggio,
-   il percorso è un altro e va riletto in `CicloPonte._mostra`.
-2. Leggere il system prompt effettivo (`Conversazione.carica_prompt()` +
-   `fonte_azioni()`) e contare quante volte il resoconto ci finisce.
-3. Verificare se la risposta di Emi «ciao» conteneva già il rapporto: la riga in
-   chat è la prova.
+- ✅ `isola_pianificatore.py` non toccato · ✅ `_parla_in_chat` non toccato
+- ✅ `_salva_resoconto` non toccato (resoconti completi in SQLite, etichetta `Isola`)
+- ✅ prompt esterni in `prompts/` non toccati · ✅ struttura della memoria invariata
+- ✅ TAB Azione e autonomia H24 invariati
+- ✅ intervento non ampliato ad altri problemi (il secondo canale è solo segnalato)

@@ -1,6 +1,15 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.4.8
+version: 0.4.9
+
+0.4.9 — REGISTRO AZIONI: RIEPILOGO SINTETICO (docs/VERIFICA.md)
+  registro_azioni() inserisce nel prompt solo ID, stato e numero di
+  passi di ogni resoconto archiviato. Prima incolava il testo completo
+  (fino a 900 caratteri, con i display narrativi dei passi): quel
+  blocco finiva nel system prompt e Isola lo riscriveva in chat come
+  se fosse una sua battuta.
+  INVARIATI: _salva_resoconto (resoconti completi in SQLite con label
+  "Isola"), _parla_in_chat, TAB Azione, autonomia H24.
 
 0.4.8 — SALUTO DI RICONGIUNGIMENTO (docs/VERIFICA.md)
   Isola parla quando entra nella stanza di Emi dopo un movimento.
@@ -243,6 +252,67 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
         return out
     except OSError:
         return []
+
+# ---------------------------------------------------------------------
+# RIEPILOGO DEI RESOCONTI per il prompt (docs/VERIFICA.md)
+# Il resoconto COMPLETO resta in SQLite con label "Isola" ed e' letto
+# da _salva_resoconto(). Qui non deve mai entrare il testo narrativo:
+# finiva nel system prompt e Isola lo riscriveva in chat come battuta.
+# ---------------------------------------------------------------------
+def _riepilogo_resoconto(testo: str) -> str:
+    """ID, stato e numero di passi — mai il contenuto dei passi.
+
+    Conserva cio' che serve alla regola anti-illusionismo (stato
+    COMPLETATO / ANNULLATO / NON_AVVIATO) senza lasciare un blocco
+    pronto da rileggere in chat.
+
+    Si legge RIGA PER RIGA sul testo ORIGINALE: registro_azioni()
+    normalizza gli spazi in una riga sola, e con le ancore ^...$ su
+    quella riga il campo "ID episodio" avrebbe inghiottito tutto il
+    resto (errore trovato in prova). Se il formato non e' riconosciuto
+    restituisce "": meglio non esporre che esporre mezzo testo.
+    """
+    if not testo:
+        return ""
+    id_ep = esito = None
+    n_p = n_c = None
+    for riga in testo.replace("\r\n", "\n").split("\n"):
+        r = riga.strip()
+        if r.startswith("ID episodio:"):
+            valore = r.split(":", 1)[1].strip()
+            # difesa: se il testo e' arrivato normalizzato in una riga
+            # sola, il campo finisce al campo successivo
+            for fine in (" Origine:", " Richiesta", " Obiettivo:", " Passi "):
+                if fine in valore:
+                    valore = valore.split(fine, 1)[0].strip()
+                    break
+            id_ep = valore or id_ep
+        elif r.startswith("Esito verificato dal motore:"):
+            for stato in ("COMPLETATO", "ANNULLATO", "NON_AVVIATO"):
+                if stato in r:
+                    esito = stato
+                    break
+        elif r.startswith("Passi pianificati ("):
+            m = re.match(r"Passi pianificati \((\d+)\)", r)
+            if m:
+                n_p = m.group(1)
+        elif r.startswith("Passi completati ("):
+            m = re.match(r"Passi completati \((\d+)\)", r)
+            if m:
+                n_c = m.group(1)
+    if not id_ep and not esito:
+        return ""
+    parti: list[str] = []
+    if id_ep:
+        parti.append(f"id={id_ep}")
+    if esito:
+        parti.append(f"stato={esito}")
+    if n_p or n_c:
+        parti.append(
+            "passi completati=" + (n_c if n_c else "0") + "/" + (n_p or "?")
+        )
+    return "; ".join(parti)
+
 
 class Controllore:
     """Coordinazione dei motori + lettura degli archivi. Nessun widget."""
@@ -976,9 +1046,18 @@ class Controllore:
             LOGGER.exception("Registro azioni SQLite non leggibile")
             archivio = []
         for record in archivio:
-            testo = " ".join(str(record.get("testo") or "").split())
-            if testo:
-                righe.append(f"RESOCONTO ARCHIVIATO: {testo[:900]}")
+            # Il testo ORIGINALE, riga per riga: la normalizzazione in
+            # una riga sola serve solo a capire se c'e' qualcosa.
+            grezzo = str(record.get("testo") or "")
+            if not grezzo.strip():
+                continue
+            # RIEPILOGO SINTETICO, mai il testo narrativo: ID, stato e
+            # passi bastano alla regola qui sotto, mentre il resoconto
+            # completo (con i display dei passi) finiva riletto in chat
+            # come una battuta di Isola (docs/VERIFICA.md).
+            riepilogo = _riepilogo_resoconto(grezzo)
+            if riepilogo:
+                righe.append(f"RESOCONTO ARCHIVIATO: {riepilogo}")
         if not righe:
             return ("Nessun episodio di azione registrato. Non affermare di "
                     "aver eseguito azioni fisiche non documentate.")

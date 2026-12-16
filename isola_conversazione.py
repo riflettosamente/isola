@@ -1,6 +1,13 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.4.8
+version: 0.4.9
+
+0.4.9 — REGISTRO AZIONI: CONTESTO, NON CHAT (docs/VERIFICA.md)
+  Aggiunta una regola esplicita nel blocco del registro: e' contesto
+  operativo interno, non e' un messaggio di Isola e non va mai
+  riprodotto o citato in chat. Il registro continua a servire alla
+  regola anti-illusionismo (nessuna azione dichiarata senza episodio
+  COMPLETATO). Prompt esterni in prompts/ NON toccati.
 
 Gestisce il turno di chat: prompt DNA + storia da SQLite + chiamata a
 Gemma + salvataggio del turno in SQLite.
@@ -282,6 +289,12 @@ class Conversazione:
                     "ANNULLATO significa che non e' stata completata; se non "
                     "esiste un episodio corrispondente, non affermare di averla "
                     "eseguita. Distingui sempre intenzioni, piani e fatti."
+                    "\nIMPORTANTE: questo registro e' CONTESTO OPERATIVO "
+                    "INTERNO. Non e' un messaggio tuo ne' di Emi, non e' "
+                    "parte della conversazione: non mostrarlo, non citarlo e "
+                    "non riportarne il contenuto in chat. Se un dato serve, "
+                    "parafrazialo con le tue parole, senza elenchi tecnici, "
+                    "ID o numeri di passo."
                 )
         dove = self._stato_corporeo()
         if not dove:
