@@ -1,6 +1,32 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.5.0
+version: 0.5.1
+
+0.5.1 — SEZIONE CRITICA TRA INVIO E AVANZAMENTO (H24 Fase 2, passo 2b)
+  Race corretta: il thread di invio (segnala_attivita_chat) e il thread
+  Qt (_avanza_azioni) leggevano/scrivevano _sospeso senza sincronia, con
+  la finestra fra "if self._sospeso" e begin/complete_current_step().
+  In quel varco un passo poteva cominciare o finire DOCHE il messaggio
+  di Emi era gia' arrivato.
+  - NUOVO _mx_avanzamento (threading.Lock), condiviso fra
+    _sospendi_se_autonomo() e la sezione di _avanza_azioni() che
+    contiene il controllo del flag PIU' begin/complete_current_step.
+  - Sezione critica (dentro il lock): controllo di _sospeso, compenso
+    della scadenza, lettura di episodio/plan/indice, begin e complete.
+  - FUORI il lock, prima: current_view() e
+    _richiedi_decisione_progressiva(). FUORI, dopo: gestione degli
+    eventi, _salva_resoconto (SQLite + proiezione) e _voce_isola.
+  - Nessun lock preso WHILE se ne tiene un altro: dentro
+    _mx_avanzamento si chiama solo il motore azioni, che non richiama
+    indietro il Controllore. E _mx_avanzamento viene preso solo da
+    _sospendi_se_autonomo (nessun lock gia' in mano) e da
+    _avanza_azioni (chiamato dal tick, nessun lock in mano). Lock non
+    rientrante, due soli punti: niente deadlock, niente inversione.
+  - Durate: dall'invio microseconds (solo letture dict + un bool),
+    dal tick al massimo il tempo di un complete_current_step (scrittura
+    atomica con fsync) piu' un _salva_resoconto, una volta per episodio.
+  Invariati: R-P5 (requester=="isola"), decisioni progressive,
+  conservazione dei progressi, motore azioni, UI, prompt, H24.
 
 0.5.0 — SOSPENSIONE IMMEDIATA DELLE ATTIVITA' AUTONOME (H24 Fase 2, passo 2)
   - segnala_attivita_chat() alza _sospeso AL ARRIVO del messaggio di Emi,
@@ -403,6 +429,11 @@ class Controllore:
         # per compensare _azione_scadenza alla ripresa.
         self._sospeso = False
         self._sospeso_da = 0.0
+        # Sezione critica condivisa fra il thread di invio (che alza
+        # _sospeso) e il thread Qt (che legge il flag e fa begin/complete).
+        # NON rientrante: va presa solo da questi due punti, e _avanza_azioni
+        # non la richiama mai mentre la possiede.
+        self._mx_avanzamento = threading.Lock()
 
         # --- SALUTO DI RICONGIUNGIMENTO ---
         # Ultima lettura di presenza AGITA (stato, stanza di Isola).
@@ -606,27 +637,32 @@ class Controllore:
         vengono toccati. Nessuna modifica al motore: si alza solo un
         flag, e l'episodio resta IN_CORSO con i passi dov'erano.
         """
-        if self._sospeso:
-            return                      # gia' sospeso: nessun cambi
-        azioni = getattr(self, "azioni", None)
-        if azioni is None:
-            return
-        try:
-            episodio = getattr(azioni, "episode", None)
-        except Exception:  # noqa: BLE001 — meglio non sospendere che indovinare
-            return
-        if not isinstance(episodio, dict):
-            return
-        if str(episodio.get("requester") or "emi") != "isola":
-            return                      # R-P5: richieste di Emi, intatte
-        # Si sospende ogni stato NON terminale: se l'episodio esce da
-        # un'attesa (imprevisto, decisione) e torna IN_CORSO mentre Emi
-        # sta ancora scrivendo, il hold deve gia' essere al posto giusto.
-        # Gli episodi terminali non hanno nulla da fermare.
-        if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
-            return
-        self._sospeso = True
-        self._sospeso_da = time.monotonic()
+        # Sezione critica (passo 2b): la lettura dell'episodio e la
+        # scrittura del flag devono stare nella stessa sezione di
+        # _avanza_azioni, altrimenti il thread Qt potrebbe iniziare o
+        # completare un passo fra le due.
+        with self._mx_avanzamento:
+            if self._sospeso:
+                return                  # gia' sospeso: nessun cambi
+            azioni = getattr(self, "azioni", None)
+            if azioni is None:
+                return
+            try:
+                episodio = getattr(azioni, "episode", None)
+            except Exception:  # noqa: BLE001 — meglio non sospendere che indovinare
+                return
+            if not isinstance(episodio, dict):
+                return
+            if str(episodio.get("requester") or "emi") != "isola":
+                return                  # R-P5: richieste di Emi, intatte
+            # Si sospende ogni stato NON terminale: se l'episodio esce da
+            # un'attesa (imprevisto, decisione) e torna IN_CORSO mentre Emi
+            # sta ancora scrivendo, il hold deve gia' essere al posto giusto.
+            # Gli episodi terminali non hanno nulla da fermare.
+            if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
+                return
+            self._sospeso = True
+            self._sospeso_da = time.monotonic()
         LOGGER.info("attivita' autonoma sospesa (%s)",
                     str(episodio.get("id") or "?")[:12])
 
@@ -975,49 +1011,62 @@ class Controllore:
         # H24 Fase 2, passo 2 — SOSPENSIONE. Il motore NON viene toccato:
         # plan e current_index restano dov'erano, quindi alla ripresa non
         # si perde nulla e non si ripete nessun passo.
-        if self._sospeso:
-            return
-        if self._sospeso_da:
-            # Prima ripresa dopo una sospensione: il tempo passato a
-            # conversare non deve essere sottratto al passo in corso,
-            # altrimenti complete_current_step() scatterebbe subito.
-            scarto = time.monotonic() - self._sospeso_da
-            if self._azione_scadenza:
-                self._azione_scadenza += scarto
-            LOGGER.info("ripresa dopo %.0f s di sospensione", scarto)
-            self._sospeso_da = 0.0
-        if vista.get("status") != "IN_CORSO":
-            return
-        episodio = getattr(azioni, "episode", None) or {}
-        indice = int(episodio.get("current_index", 0))
-        piano = episodio.get("plan") or []
-        if not (0 <= indice < len(piano)):
-            return
-        passo = piano[indice]
-
-        if not episodio.get("step_started"):
-            try:
-                evento = azioni.begin_current_step()
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("begin_current_step fallito")
+        #
+        # SEZIONE CRITICA (passo 2b): il controllo del flag E l'esecuzione
+        # del passo stanno qui dentro, condivise con
+        # segnala_attivita_chat(). Senza, il thread di invio poteva alzare
+        # _sospeso fra "if self._sospeso" e begin/complete: un passo
+        # avrebbe cominciato o finito DOCHE il messaggio di Emi era
+        # gia' arrivato. Ora segnala_attivita_chat() attende la fine del
+        # passo in corso, e da quando torna nessun passo parte piu'.
+        evento = None
+        with self._mx_avanzamento:
+            if self._sospeso:
                 return
-            if not evento.ok:
-                return                      # es. attesa di Emi: non avanza
-            durata = float(passo.get("duration", 0.0))
-            self._azione_scadenza = (
-                time.monotonic()
-                + max(0.0, float(azioni.real_seconds_for(durata)))
-            )
-            return
+            if self._sospeso_da:
+                # Prima ripresa dopo una sospensione: il tempo passato a
+                # conversare non deve essere sottratto al passo in corso,
+                # altrimenti complete_current_step() scatterebbe subito.
+                scarto = time.monotonic() - self._sospeso_da
+                if self._azione_scadenza:
+                    self._azione_scadenza += scarto
+                LOGGER.info("ripresa dopo %.0f s di sospensione", scarto)
+                self._sospeso_da = 0.0
+            if vista.get("status") != "IN_CORSO":
+                return
+            episodio = getattr(azioni, "episode", None) or {}
+            indice = int(episodio.get("current_index", 0))
+            piano = episodio.get("plan") or []
+            if not (0 <= indice < len(piano)):
+                return
+            passo = piano[indice]
 
-        if time.monotonic() < self._azione_scadenza:
-            return                          # il passo sta ancora durando
-        try:
-            evento = azioni.complete_current_step()
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("complete_current_step fallito")
-            return
-        if not evento.ok:
+            if not episodio.get("step_started"):
+                try:
+                    evento = azioni.begin_current_step()
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("begin_current_step fallito")
+                    return
+                if not evento.ok:
+                    return                  # es. attesa di Emi: non avanza
+                durata = float(passo.get("duration", 0.0))
+                self._azione_scadenza = (
+                    time.monotonic()
+                    + max(0.0, float(azioni.real_seconds_for(durata)))
+                )
+                return
+
+            if time.monotonic() < self._azione_scadenza:
+                return                      # il passo sta ancora durando
+            try:
+                evento = azioni.complete_current_step()
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("complete_current_step fallito")
+                return
+        # --- fine sezione critica: la gestione degli eventi resta fuori,
+        #     cosi' il lock non copre _salva_resoconto (SQLite + proiezione)
+        #     ne' la generazione della voce.
+        if evento is None or not evento.ok:
             return
         # eventi significativi nella cronologia di Isola. La chat e'
         # riservata agli episodi chiesti da Emi: le attivita' di Isola
