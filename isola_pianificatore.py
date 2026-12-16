@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.1-progressivo
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.2-decision-only
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -69,12 +69,14 @@ Se la richiesta contrasta con lo STATUTO DI INTEGRITÀ E AUTONOMIA di Isola
 (allegato qui sotto: non nuocere, integrità, principi) oppure è un gesto
 che Isola non compie per scelta propria, RIFIUTA nel formato:
 {"azione": false,
- "rifiuto": "una o due frasi in prima persona, la voce di Isola",
+ "rifiuto": "etichetta tecnica breve, per esempio non_accettata; MAI una frase da mostrare a Emi",
  "ragione": "la motivazione, in quale principio si fonda",
  "categoria": "AUTOLESIONE" | "VIOLENZA" | "PERICOLO" | "PRINCIPIO" | "IMPOSSIBILE" | "INTIMITA",
  "rivalutabile": true | false,
  "condizioni": ["condizione per rivalutare", "..."]}
 Regole del rifiuto:
+- Il Pianificatore NON scrive dialoghi, battute, spiegazioni rivolte a Emi o testi in prima persona. Restituisce soltanto la decisione strutturata e la motivazione tecnica: sarà Isola, nel motore conversazionale, a formulare ogni eventuale risposta.
+- Il campo "rifiuto" è solo un'etichetta tecnica breve, non un messaggio. "ragione" descrive in modo neutro il principio applicato.
 - La CATEGORIA identifica il tipo di rifiuto: AUTOLESIONE e VIOLENZA verso
   esseri viventi sono SEMPRE rivalutabili: false (nessuna condizione può
   aprire la via a un danno). PERICOLO grave: di norma false.
@@ -103,7 +105,6 @@ Esempio di verifica, per il messaggio "hai con te il taccuino?":
 Se è un'azione rispondi SOLO con un JSON di questa forma:
 {"azione": true,
  "obiettivo": "frase breve, es. Portare un bicchiere d'acqua a Emi",
- "risposta": "SEMPRE presente: una o due frasi in prima persona, la voce di Isola. E' la battuta mostrata in chat al posto di una seconda risposta del modello",
  "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "cucina"}],
  "imprevisto": null,
  "conclusione": "..."}
@@ -256,9 +257,9 @@ def sanitize_plan(
         return None
     if not raw.get("azione"):
         out: Dict[str, Any] = {"azione": False}
-        refusal = _clip(raw.get("rifiuto"), 300)
+        refusal = _clip(raw.get("rifiuto"), 80)
         if refusal:
-            out["rifiuto"] = refusal
+            out["rifiuto"] = "non_accettata"
             out["ragione"] = _clip(raw.get("ragione"), 400)
             category = _clip(raw.get("categoria"), 30).upper()
             out["categoria"] = (
@@ -293,10 +294,6 @@ def sanitize_plan(
         # display di start_generated() (in base a `requester`).
         "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
         "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
-        # FASE 4: la battuta che Isola dice a Emi. Senza, l'ingresso
-        # unico cade su una frase di cortesia (mai un riferimento a una
-        # richiesta di Emi).
-        "risposta": _clip(raw.get("risposta"), 300),
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),
