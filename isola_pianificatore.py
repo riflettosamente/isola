@@ -119,8 +119,8 @@ Regole:
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione.
-- "imprevisto": usalo solo se è naturale per questa azione (manca qualcosa, qualcosa è chiuso o rotto...). Forma: {"dopo_passo": 3, "probabilita": 0.3, "domanda": "...", "passi_dopo": [ ...da 2 a 5 passi come sopra... ]}. "dopo_passo" è il numero del passo dopo cui Isola si accorge del problema. "domanda" è ciò che Isola chiede a Emi, in prima persona, breve. "passi_dopo" sostituiscono i passi successivi a "dopo_passo" una volta che Emi ha risolto il problema. Altrimenti "imprevisto": null.
-- "conclusione": una frase in cui Isola ha finito e consegna il risultato o dà la risposta trovata (es. "Il taccuino ce l'avevo in tasca.").
+- "imprevisto": usalo solo se è naturale per questa azione (manca qualcosa, qualcosa è chiuso o rotto...). Forma: {"dopo_passo": 3, "probabilita": 0.3, "domanda": "...", "passi_dopo": [ ...da 2 a 5 passi come sopra... ]}. "dopo_passo" è il numero del passo dopo cui emerge il problema. "domanda" descrive in modo neutro e sintetico quale informazione manca: NON formulare una frase rivolta a Emi. "passi_dopo" sostituiscono i passi successivi a "dopo_passo" una volta che Emi ha risolto il problema. Altrimenti "imprevisto": null.
+- "conclusione": un riepilogo fattuale e neutro dell'esito, destinato soltanto al motore e alla memoria; NON scrivere una battuta, un dialogo o una frase in prima persona da mostrare a Emi.
 - Per una verifica decidi tu l'esito (di solito positivo; l'oggetto può stare in un posto buffo o inatteso) e la voce può essere ironica o autoironica se si adatta a Isola.
 - Non inventare azioni pericolose o che escano dalla casa senza che Emi l'abbia chiesto.
 - Se una richiesta va contro lo Statuto o contro la tua integrità, rifiuta con il formato rifiuto: il tuo no non è negoziabile con l'insistenza.
@@ -640,12 +640,13 @@ Decidi UNA sola cosa:
 2. "completato": l'obiettivo complessivo è stato raggiunto nella
    simulazione. Fornisci una conclusione coerente con i fatti disponibili.
 Se manca un'informazione indispensabile, non inventare: usa l'esito
-"chiarimento" e formula una sola domanda breve a Emi.
+"chiarimento" e indica in modo neutro quale informazione manca. NON formulare
+la domanda da rivolgere a Emi: la scriverà Isola nel motore conversazionale.
 
 Rispondi SOLO con uno dei JSON:
 {"esito":"continua","obiettivo_fase":"...","passi":[{"testo":"...","durata":3,"intent":"muovi","oggetto":"","luogo":""}]}
-{"esito":"completato","conclusione":"..."}
-{"esito":"chiarimento","domanda":"una sola domanda breve a Emi"}
+{"esito":"completato","conclusione":"riepilogo fattuale neutro dell'esito"}
+{"esito":"chiarimento","domanda":"informazione necessaria, descritta in modo neutro e non rivolta a Emi"}
 La fase può contenere da 1 a 3 passi. Per gli spostamenti usa intent
 "muovi" e una destinazione valida in "luogo". Per azioni locali non
 inventare cambi di stanza. Non dichiarare completato un compito solo
