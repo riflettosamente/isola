@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.11.4-ripresa
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.12.0-condivisa
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -34,6 +34,17 @@
 #   lavoro realmente in corso.
 #   NON sostituisce ne' judge_reply ne' plan_next_phase: restano per i
 #   loro scopi originali.
+#
+# 0.12.0 — ATTIVITA' CONDIVISA (docs/VERIFICA.md, sez. 2.1)
+#   Campo OPZIONALE "condivisa" nell'output di plan_action(): {"azione":
+#   true, "obiettivo": "...", "condivisa": false, "passi": [...]}.
+#   true SOLO se il messaggio di Emi dichiara esplicitamente che lo fanno
+#   INSIEME ("insieme", "tu e io", "a due", "per entrambi", "continuiamo
+#   la nostra ..."). Da una richiesta ordinaria -> false. DEFAULT false
+#   se il campo manca: nessuna classificazione automatica, quindi un
+#   piano vecchio o un modello che non lo produce resta comunque valido.
+#   Il campo serve al motore azioni per far sopravvivere l'attivita'
+#   alla fine dell'episodio: qui il Pianificatore si limita a esprimerlo.
 # =====================================================================
 
 from __future__ import annotations
@@ -121,6 +132,7 @@ Esempio di verifica, per il messaggio "hai con te il taccuino?":
 Se è un'azione rispondi SOLO con un JSON di questa forma:
 {"azione": true,
  "obiettivo": "frase breve, es. Portare un bicchiere d'acqua a Emi",
+ "condivisa": false,
  "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "cucina"}],
  "imprevisto": null,
  "conclusione": "..."}
@@ -136,6 +148,7 @@ Regole:
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione.
 - "imprevisto": usalo solo se è naturale per questa azione (manca qualcosa, qualcosa è chiuso o rotto...). Forma: {"dopo_passo": 3, "probabilita": 0.3, "domanda": "...", "passi_dopo": [ ...da 2 a 5 passi come sopra... ]}. "dopo_passo" è il numero del passo dopo cui emerge il problema. "domanda" descrive in modo neutro e sintetico quale informazione manca: NON formulare una frase rivolta a Emi. "passi_dopo" sostituiscono i passi successivi a "dopo_passo" una volta che Emi ha risolto il problema. Altrimenti "imprevisto": null.
+- "condivisa": TRUE soltanto se il messaggio di Emi dice ESPRESSAMENTE che lo fate INSIEME ("insieme", "tu e io", "a due", "per entrambi", "continuiamo la nostra ..."). Una richiesta ordinaria, anche lunga o coinvolta, NON è un'attività condivisa: in caso di dubbio FALSE. Se il campo manca vale false. NON dedurlo da solo: nessuna classificazione automatica.
 - "conclusione": un riepilogo fattuale e neutro dell'esito, destinato soltanto al motore e alla memoria; NON scrivere una battuta, un dialogo o una frase in prima persona da mostrare a Emi.
 - Per una verifica decidi tu l'esito (di solito positivo; l'oggetto può stare in un posto buffo o inatteso) e la voce può essere ironica o autoironica se si adatta a Isola.
 - Non inventare azioni pericolose o che escano dalla casa senza che Emi l'abbia chiesto.
@@ -321,6 +334,11 @@ def sanitize_plan(
         # display di start_generated() (in base a `requester`).
         "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
         "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
+        # 0.12.0 — attivita' condivisa: SOLO un valore booleano esplicito.
+        # Default False: un piano senza il campo (modello vecchio, campo
+        # omesso, dubbio) NON viene mai promosso a condiviso. Nessuna
+        # classificazione automatica (docs/VERIFICA.md sez. 2.1).
+        "condivisa": bool(raw.get("condivisa", False)),
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),

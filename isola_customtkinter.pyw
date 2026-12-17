@@ -1,6 +1,20 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.3.4
+version: 1.4.0
+
+1.4.0 — H24 RISPETTOSA DI UN'ATTIVITA' CONDIVISA APERTA
+  (docs/VERIFICA.md, sez. 2.3)
+  - Nuovo CicloPonte._attivita_condivisa(): legge (sola lettura) la
+    chiave "attivita_condivisa" di isola_azione_stato.json tramite
+    isola_azioni.leggi_attivita_condivisa(). File mancante o corrotto ->
+    {} -> comportamento IDENTICO a prima.
+  - richiedi_iniziativa() (la porta unica): se un'attivita' condivisa
+    con Emi e' ancora aperta, rifiuta l'iniziativa estranea. Le attivita'
+    individuali e il rumore restano invariati.
+  - _iniziativa(): stesso rifiuto PRIMA di plan_action (nessuno spreco
+    di chiamata) e di nuovo DOPO, accanto al controllo su Emi.
+  Non toccati: sospensione/riprresa, racconto d'assenza, motore azioni,
+  resoconti, memoria, finestra Qt, prompt esterni.
 
 1.3.4 — RECUPERO DEI RICORDI (H24, quattro fonti)
   ~ strumento 'ricordi': nuovo parametro query (ricerca per argomento
@@ -899,6 +913,21 @@ class CicloPonte:
         except Exception:  # noqa: BLE001 — in dubbio, nessun blocco
             return False
 
+    def _attivita_condivisa(self) -> dict:
+        """Residuo dell'attivita' condivisa con Emi ancora aperta, o {}.
+
+        1.4.0 — sola lettura di isola_azione_stato.json (il file e' gia'
+        la matrice delle azioni). Un file assente o corrotto torna {} e
+        l'H24 si comporta esattamente come prima della modifica.
+        """
+        try:
+            from isola_azioni import leggi_attivita_condivisa
+            return leggi_attivita_condivisa(
+                getattr(self.cognizione, "uploads_dir", None))
+        except Exception:  # noqa: BLE001 — il residuo e' opzionale
+            LOGGER.debug("Attivita' condivisa non leggibile", exc_info=True)
+            return {}
+
     def richiedi_iniziativa(self) -> bool:
         """Unica porta dell'iniziativa autonoma. True se la richiesta parte.
 
@@ -907,6 +936,11 @@ class CicloPonte:
         gia' un episodio attivo: mai due richieste concorrenti.
         """
         if not (self.pianificatore and self.azioni and self.cognizione):
+            return False
+        # 1.4.0 — ATTIVITA' CONDIVISA APERTA: H24 non avvia un'iniziativa
+        # estranea a un lavoro che Isola e Emi hanno lasciato a meta'.
+        if self._attivita_condivisa():
+            LOGGER.info("iniziativa rifiutata: attivita' condivisa aperta")
             return False
         # PASSO 4 — porta unica delle iniziative autonome: se Emi sta (o
         # ha appena finito di) scrivere, nessuna nuova iniziativa. Chiude
@@ -938,6 +972,11 @@ class CicloPonte:
     def _iniziativa(self) -> None:
         """Thread: Gemma sceglie (o non sceglie) un'attivita' autonoma."""
         try:
+            # 1.4.0 — controllo anche QUI (non solo alla porta): fra
+            # l'ingresso in thread e plan_action possono passare secondi.
+            if self._attivita_condivisa():
+                LOGGER.info("iniziativa non avviata: attivita' condivisa aperta")
+                return
             esito = None
             try:
                 from isola_posizioni import leggi_presenza
@@ -979,6 +1018,11 @@ class CicloPonte:
             # decine di secondi): se Emi ha scritto nel frattempo,
             # nessun avvio autonomo a conversazione in corso. Il finally
             # qui sotto libera comunque i flag.
+            # 1.4.0 — dopo plan_action (decine di secondi) l'attivita'
+            # condivisa puo' essere appena aperta: stessa regola.
+            if self._attivita_condivisa():
+                LOGGER.info("iniziativa non avviata: attivita' condivisa aperta")
+                return
             if self._emi_attivo():
                 LOGGER.info("iniziativa non avviata: Emi sta scrivendo")
                 return

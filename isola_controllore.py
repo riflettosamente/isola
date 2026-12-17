@@ -1,6 +1,44 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.7.1
+version: 0.8.1
+
+0.8.1 — CICLO DI VITA: TRE CASI, LA CHIUSURA SOLO ESPLICITA
+  Chiarimento di Emi sul ciclo di vita: una NUOVA AZIONE nel suo
+  messaggio NON chiude piu' l'attivita' condivisa. Distinzione in
+  _inoltra():
+    (1) PROSECUZIONE/AMPLIAMENTO — il piano arriva con condivisa=true:
+        l'attivita' resta aperta, nessun segnale; il residuo lo
+        riscrive il motore al completamento;
+    (2) CAMBIO DI ATTIVITA' — il piano arriva con condivisa=false:
+        _segna_passaggio_attivita() aggiunge "passaggio" al residuo
+        CONSERVANDO tutto il contesto precedente (segna_passaggio_
+        attivita in isola_azioni). L'attivita' resta aperta e la riga
+        di contesto lo dice a Emi, in chat e al Pianificatore;
+    (3) CONCLUSIONE — solo dichiarazione esplicita di Emi
+        (dichiara_conclusione, all'inizio di _inoltra): li' e solo li'
+        la chiave viene rimossa e H24 torna libera.
+  Rimossa la regola precedente "nuova azione non condivisa -> chiusura":
+  era una chiusura silenziosa. Nessun altro cambi: contesto in
+  `conversation`, registro_azioni(), contesto_assenza(), H24.
+
+0.8.0 — ATTIVITA' CONDIVISA: CONTESTO E CONCLUSIONE (docs/VERIFICA.md, sez. 2.4)
+  Legge (sola lettura) la chiave "attivita_condivisa" di
+  isola_azione_stato.json — scritta dal motore alla fine di un episodio
+  condiviso — tramite isola_azioni.leggi_attivita_condivisa().
+  - _inoltra(): se un'attivita' condivisa e' aperta, il messaggio di Emi
+    arriva a plan_action CON IL CONTESTO dell'attivita' (obiettivo +
+    avanzamento): il Pianificatore prosegue quella invece di aprirne un
+   'altra. Contesto passato in `conversation`, nessun nuovo parametro.
+  - Chiusura (l'UNICA via: chiave rimossa, nessun altro stato toccato):
+    (a) Emi dichiara esplicitamente la conclusione (frasi conservative,
+    nessun tentativo di interpretazione), oppure (b) Emi avvia una NUOVA
+    azione esplicita che NON e' a sua volta condivisa: quella vecchia e'
+    superata. Un'attivita' condivisa che prosegue (condivisa=true) non si
+    chiude — la riscrive il motore al prossimo completamento.
+  - registro_azioni() e contesto_assenza() menzionano l'attivita' aperta
+    -> al ritorno Emi ritrova il filo.
+  NESSUNA azione o mossa viene attribuita a Emi: il residuo contiene
+  soltanto passi realmente eseguiti dal motore.
 
 0.7.1 — PASSO 5: due correzioni (A e B)
   A — _attivita_autonoma_in_corso(dal_orologio) verifica ORA che
@@ -227,8 +265,82 @@ from isola_posizioni import (
     avviso_blocco,
     leggi_presenza,
 )
+# 0.8.0 — stato residuo dell'attivita' condivisa: il file e' scritto dal
+# motore azioni, qui si legge e si toglie la chiave. Un solo
+# implementatore del formato (isola_azioni), nessuna duplicazione.
+from isola_azioni import (
+    chiudi_attivita_condivisa,
+    leggi_attivita_condivisa,
+    segna_passaggio_attivita,
+)
 
 LOGGER = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------
+# ATTIVITA' CONDIVISA (docs/VERIFICA.md sez. 2.4)
+# ---------------------------------------------------------------------
+# Frasi con cui Emi DICHIARA la conclusione. Scelta conservativa: solo
+# formulazioni esplicite di chiusura, mai una classificazione implicita.
+# Il riconoscimento testuale e' fragile (rischio 3 della proposta): per
+# questo non e' l'unica via — la regola deterministica e' "nuova azione
+# esplicita di Emi". Fra le due vale la PRIMA che scatta.
+FRASI_CONCLUSIONE = (
+    "abbiamo finito", "ci siamo", "l'abbiamo finita", "abbiamo chiuso",
+    "possiamo chiuderla", "puoi chiuderla", "chiudila", "chiusa così",
+    "chiusa cosi", "e finita", "è finita", "basta così", "basta cosi",
+    "lascia perdere", "puoi lasciar perdere", "non serve continuare",
+    "non serve più", "non serve piu", "hai finito", "abbiamo finito insieme",
+    "giochiamo dopo", "ci torniamo dopo", "fine dell'attivita",
+    "fine dell'attività", "attivita conclusa", "attività conclusa",
+)
+
+
+def dichiara_conclusione(testo: str) -> bool:
+    """True SOLO su una dichiarazione esplicita di chiusura da Emi."""
+    t = str(testo or "").lower().replace("’", "'").strip()
+    if not t:
+        return False
+    return any(frase in t for frase in FRASI_CONCLUSIONE)
+
+
+def riga_attivita_condivisa(residuo: dict) -> str:
+    """Riga di contesto (per il system prompt) sull'attivita' aperta.
+
+    Contiene SOLO cio' che e' scritto nel residuo: nessun passo, nessuna
+    mossa e nessuna decisione vengono attribuiti a Emi qui.
+    """
+    if not isinstance(residuo, dict) or not residuo:
+        return ""
+    obiettivo = str(residuo.get("obiettivo") or "").strip()
+    fatti = [str(x) for x in (residuo.get("passi_fatti") or [])
+             if str(x or "").strip()]
+    rimanenti = [str(x) for x in (residuo.get("passi_rimanenti") or [])
+                 if str(x or "").strip()]
+    riga = ("ATTIVITA' CONDIVISA CON EMI, APERTA (non conclusa): "
+            + (obiettivo or "obiettivo non dichiarato"))
+    if fatti:
+        riga += f"; gia' fatti {len(fatti)} passi"
+    if rimanenti:
+        riga += f"; ne restano {len(rimanenti)}"
+    elif fatti:
+        riga += "; nessun passo residuo registrato"
+    if residuo.get("ultimo"):
+        riga += f"; ultimo aggiornamento {residuo.get('ultimo')}"
+    passaggio = residuo.get("passaggio")
+    if isinstance(passaggio, dict) and str(passaggio.get("nuova") or "").strip():
+        # Caso (2): Emi ha proposto un'attivita' diversa, ma NON ha
+        # concluso questa. Il contesto precedente resta, e va detto.
+        riga += (". Emi ha nel frattempo avviato un'ATTIVITA' DIVERSA ("
+                 + str(passaggio.get("nuova"))[:160]
+                 + f", da {passaggio.get('dal') or 'momento non indicato'})"
+                 + ": quello NON e' una conclusione, questa attivita' "
+                 "resta APERTA. Non confondere le due, non dare per "
+                 "conclusa questa attivita' e non attribuire a Emi la "
+                 "decisione di chiuderla.")
+    riga += (". Se il messaggio di Emi riguarda questa attivita', "
+             "prosegui QUELLA: non aprirne un'altra. Non inventare passi "
+             "o decisioni di Emi: i passi sono quelli del motore.")
+    return riga
 
 # ---------------------------------------------------------------------
 # RITORNO AL PUNTO DI PARTENZA (solo azioni chieste da Emi)
@@ -1393,6 +1505,48 @@ class Controllore:
         except Exception:  # noqa: BLE001 — mai zittire Emi per un dubbio
             return True
 
+    # -----------------------------------------------------------------
+    # ATTIVITA' CONDIVISA (0.8.0) — sola lettura + chiusura per rimozione
+    # -----------------------------------------------------------------
+    def _attivita_condivisa(self) -> dict:
+        """Residuo dell'attivita' condivisa aperta, oppure {}.
+
+        Nessuna scrittura, nessuna interpretazione: un file mancante o
+        corrotto torna {} e il comportamento resta identico a prima.
+        """
+        try:
+            uploads = getattr(getattr(self, "cognizione", None),
+                              "uploads_dir", None)
+            return leggi_attivita_condivisa(uploads)
+        except Exception:  # noqa: BLE001 — il residuo e' opzionale
+            LOGGER.exception("Lettura attivita' condivisa fallita")
+            return {}
+
+    def _chiudi_attivita_condivisa(self, motivo: str = "") -> bool:
+        """Rimuove la chiave: l'unica via di chiusura (docs/VERIFICA.md)."""
+        try:
+            uploads = getattr(getattr(self, "cognizione", None),
+                              "uploads_dir", None)
+            return chiudi_attivita_condivisa(uploads, motivo)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Chiusura attivita' condivisa fallita")
+            return False
+
+    def _segna_passaggio_attivita(self, nuova: str) -> bool:
+        """Caso (2): Emi ha proposto un'attivita' DIVERSA (0.8.1).
+
+        Conserva il contesto precedente e segna il passaggio: NON e' una
+        chiusura, l'attivita' condivisa resta aperta finche' Emi non la
+        dichiara conclusa.
+        """
+        try:
+            uploads = getattr(getattr(self, "cognizione", None),
+                              "uploads_dir", None)
+            return segna_passaggio_attivita(uploads, nuova)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Passaggio attivita' condivisa non registrato")
+            return False
+
     def registro_azioni(self) -> str:
         """Vista breve e verificabile delle azioni per il prompt chat.
 
@@ -1449,6 +1603,12 @@ class Controllore:
             riepilogo = _riepilogo_resoconto(grezzo)
             if riepilogo:
                 righe.append(f"RESOCONTO ARCHIVIATO: {riepilogo}")
+        # 0.8.0 — l'attivita' condivisa aperta NON e' un episodio: non ha
+        # piu' un episodio in RAM ma non e' conclusa. Va detta al
+        # Pianificatore, altrimenti Emi al ritorno non ritrova il filo.
+        riga_condivisa = riga_attivita_condivisa(self._attivita_condivisa())
+        if riga_condivisa:
+            righe.append(riga_condivisa)
         if not righe:
             return ("Nessun episodio di azione registrato. Non affermare di "
                     "aver eseguito azioni fisiche non documentate.")
@@ -2088,6 +2248,12 @@ class Controllore:
         corso = self._attivita_autonoma_in_corso(dal_orologio)
         if corso:
             voci.append(corso)
+        # 0.8.0 — l'attivita' condivisa non finisce con l'episodio: se e'
+        # ancora aperta va detta qui (anche da sola), cosi' al ritorno
+        # Emi ritrova il filo senza che si inventi nulla.
+        riga_condivisa = riga_attivita_condivisa(self._attivita_condivisa())
+        if riga_condivisa:
+            voci.append(riga_condivisa)
         if not voci:
             return ""
         adesso = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -2294,6 +2460,21 @@ class Controllore:
         # assorbita automaticamente da un'attività già in corso.
         episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
         attesa = (episodio_attivo or {}).get("waiting") or {}
+
+        # 0.8.0 — ATTIVITA' CONDIVISA: letta una volta, all'inizio.
+        # La chiusura per dichiarazione avviene SOLO quando nessun
+        # episodio e' aperto: un episodio in corso riscriverebbe il
+        # residuo al completamento e la chiave tornerebbe viva.
+        attivita = self._attivita_condivisa()
+        episodio_aperto = (
+            isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("status") or "")
+            not in ("COMPLETATO", "ANNULLATO")
+        )
+        if attivita and not episodio_aperto and dichiara_conclusione(testo):
+            self._chiudi_attivita_condivisa(
+                "dichiarazione esplicita di Emi: " + str(testo)[:80])
+            attivita = {}
         if (
             isinstance(episodio_attivo, dict)
             and episodio_attivo.get("staged")
@@ -2422,6 +2603,13 @@ class Controllore:
                 "può essere risposta direttamente in conversazione: non "
                 "pianificare un'azione per verificare una presenza già accertata."
             )
+        # 0.8.0 — se un'attivita' condivisa e' aperta, il messaggio di Emi
+        # arriva al Pianificatore CON il suo contesto (obiettivo +
+        # avanzamento): prosegue quella invece di aprirne un'altra.
+        # Passa in `conversation`: nessun parametro nuovo in plan_action.
+        riga_condivisa = riga_attivita_condivisa(attivita)
+        if riga_condivisa:
+            contesto += "\n" + riga_condivisa
         prenotato = False
         prenota = getattr(self, "prenota_pianificatore", None)
         rilascia = getattr(self, "rilascia_pianificatore", None)
@@ -2485,7 +2673,8 @@ class Controllore:
                 event = self.azioni.start_staged(
                     str(outcome.get("obiettivo") or "Completare la richiesta di Emi"),
                     requester="emi", richiesta=testo, partenza=pos,
-                    posizione_emi=posizione_emi, ritorno=ritorno)
+                    posizione_emi=posizione_emi, ritorno=ritorno,
+                    condivisa=bool(outcome.get("condivisa")))
                 if event.ok:
                     fase = self.azioni.append_phase(outcome)
                     if not fase.ok:
@@ -2496,6 +2685,26 @@ class Controllore:
                 # prima fase: rumori e iniziative non possono inserirsi.
                 _rilascia_planner()
             if event.ok:
+                # 0.8.1 — UNA NUOVA AZIONE DI Emi NON CHIUDE (chiarimento).
+                #   (1) condivisa=true  -> prosecuzione/ampliamento:
+                #       resta aperta, nessun segnale;
+                #   (2) condivisa=false -> CAMBIO DI ATTIVITA': si segna
+                #       il passaggio conservando il residuo, e si dice a
+                #       Emi in chat che l'attivita' condivisa e' ancora
+                #       aperta;
+                #   (3) conclusione     -> solo dichiarazione esplicita
+                #       di Emi, gestita all'inizio di _inoltra().
+                nota_passaggio = ""
+                if attivita and not outcome.get("condivisa"):
+                    nuova = str(outcome.get("obiettivo") or "").strip()
+                    if self._segna_passaggio_attivita(nuova):
+                        attivita = self._attivita_condivisa()
+                        nota_passaggio = (
+                            " Nota: l'attività condivisa con Emi è ancora "
+                            "APERTA — non è stata conclusa: questa nuova "
+                            "attività non la chiude. Non dichiarare finita "
+                            "né chiusa l'attività precedente."
+                        )
                 self._decisione_sospesa = False
                 self._decisione_ritenta = 0.0
                 self._decisione_richiesta_id = ""
@@ -2529,7 +2738,7 @@ class Controllore:
                     "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
                     "La prima fase è stata accettata e compare nel pannello AZIONI. "
                     "Rispondi a Emi con parole tue, senza dire che l'attività è "
-                    "già terminata."
+                    "già terminata." + nota_passaggio
                 ),
             )
             esito_chat.update({
