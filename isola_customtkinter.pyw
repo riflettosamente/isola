@@ -1,6 +1,18 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.3.2
+version: 1.3.3
+
+1.3.3 — H24 FASE 3, PASSO 6: spunto cognitivo per l'iniziativa
+  CicloPonte._iniziativa() recupera il contesto da
+  Cognizione.contesto_iniziativa_autonoma() e lo passa allo STESSO
+  plan_action(), mantenendo origine="iniziativa" e la posizione di Isola.
+  Nessun secondo motore decisionale: orario, fascia, posizione e spunti
+  cognitivi arrivano tutti nello stesso prompt, e la scelta resta al
+  Pianificatore (che puo' rispondere "azione": false).
+  Se il contesto e' vuoto o il motore non e' disponibile, si usa il
+  messaggio di prima: comportamento di fallback invariato.
+  Invariati: ciclo dei pensieri, pannello PENSIERI, H24, sospensione/
+  ripresa, racconto d'assenza, motore azioni, resoconti, memoria.
 
 1.3.2 — PASSO 4: NESSUNA ATTIVITA' AUTONOMA DURANTE LA CONVERSAZIONE
   Nuovo CicloPonte._emi_attivo(): delega a Controllore.emi_attivo()
@@ -922,9 +934,27 @@ class CicloPonte:
                 from isola_posizioni import leggi_presenza
 
                 pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+                # H24 Fase 3, passo 6: lo spunto non e' piu' solo
+                # l'orario. Il Motore Cognitivo fornisce un riepilogo
+                # delle sue fonti (memorie, intuizioni aperte, temi,
+                # ricordi visivi, ricerche) e lo passiamo allo STESSO
+                # plan_action, con origine="iniziativa" e la posizione
+                # di Isola invariati. Se il motore non ha nulla da dire,
+                # si riprende il messaggio di prima.
+                spunto = ""
+                try:
+                    contesto = getattr(self.cognizione,
+                                       "contesto_iniziativa_autonoma", None)
+                    if callable(contesto):
+                        spunto = str(contesto() or "").strip()
+                except Exception:  # noqa: BLE001 — una fonte che fallisce
+                    LOGGER.debug("Contesto cognitivo non disponibile",
+                                 exc_info=True)
+                if not spunto:
+                    spunto = ("Ho tempo libero e nessuno mi ha chiesto "
+                              "niente: c'e' qualcosa che va fatto adesso?")
                 esito = self.pianificatore.plan_action(
-                    "Ho tempo libero e nessuno mi ha chiesto niente: "
-                    "c'e' qualcosa che va fatto adesso?",
+                    spunto,
                     origine="iniziativa",
                     posizione=pos,
                 )

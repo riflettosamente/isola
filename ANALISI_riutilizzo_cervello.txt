@@ -415,3 +415,92 @@ Verificati nel codice OGGI (non ripresi da analisi vecchie).
 FINE — documento operativo. Storico in
 ANALISI_riutilizzo_cervello_storico.txt
 ==============================================================
+
+==============================================================
+H24 FASE 3 — PASSO 6: SPUNTO COGNITIVO PER L'INIZIATIVA AUTONOMA
+16-12-2026 · docs/VERIFICA.md (parte X)
+==============================================================
+
+MODIFICHE EFFETTIVATE (2 file, nessun altro toccato)
+
+  isola_cognitive_engine.py            0.6.3 -> 0.7.0
+    + _riga_attivita(testo)            obiettivo + esito di un resoconto
+    + contesto_iniziativa_autonoma()   nuovo punto di accesso agli spunti
+
+  isola_customtkinter.pyw              1.3.2 -> 1.3.3
+    ~ CicloPonte._iniziativa()         spunto = contesto cognitivo,
+                                       con fallback al messaggio di prima
+
+COSA FA contesto_iniziativa_autonoma()
+
+  Raccoglie un riepilogo breve (<= 560 caratteri, canale "Spunto di Isola"
+  con limite 600) dalle fonti disponibili e lo restituisce al Pianificatore
+  attraverso il percorso GIA' ESISTENTE plan_action(origine="iniziativa"),
+  con la posizione di Isola invariata. Nessun secondo motore decisionale:
+  orario, fascia, posizione e spunti cognitivi arrivano nello stesso prompt
+  e la scelta (inclusa "azione": false) resta al Pianificatore.
+
+ISOLAMENTO DAL CICLO DEI PENSIERI (verificato con test)
+
+  - nessun update_focus(): focus_path, focus_cycles, source_cooldown e
+    _source_last_used restano IDENTICI prima e dopo;
+  - nessun get_internal_memory_context(): latest_thought* invariati;
+  - nessuna scrittura negli archivi: mtime + contenuto di tutti gli
+    .jsonl identici, nessun file .tmp;
+  - random.getstate() IDENTICO dopo il recupero: la selezione usa un
+    random.Random() INDIPENDENTE, il RNG globale del motore non tocca nulla.
+
+FONTI INTEGRATE
+
+  riusate senza effetti collaterali:
+      get_recent_discussion()          chat recente
+      get_memoryvision_context()       ricordi visivi
+      _stato_corporeo()                dove si trova Isola
+      load_dna()                       identita' (dove disponibile)
+
+  adattamenti isolati (stessi percorsi di lettura, scelta deterministica,
+  nessun random globale):
+      isola_intuizioni.jsonl           intuizioni/desideri APERTI
+                                       (status != ARCHIVED)
+      isola_stato_interiore.txt        tracce aperte
+      isola_thoughts.jsonl             temi ricorrenti
+      isola_actions.jsonl              ultima azione registrata
+      isola_web_searches.jsonl         ultime ricerche web
+
+  memorie storiche, DISTINTE e in sola lettura:
+      isola.db   -> via self.memoria.messaggi(...)      (attuale, persistente)
+      webui.db   -> via isola_webui.ricordi_webui()     (precedenti, mode=ro,
+                     import lazy, solo se il file esiste; MAI fuso con isola.db)
+
+SELEZIONE
+
+  Fino a 3 fonti su priorita' + rumore indipendente: non e' una sequenza
+  rigida. In 30 prove di laboratorio sono uscite 7 etichette diverse.
+  Priorita' 0: tracce/intuizioni aperte, resoconti di attivita' autonoma.
+  Priorita' 1: ricordi recenti, ricordi visivi, temi.
+  Priorita' 2: ricerche web, conversazioni precedenti, chat recente.
+  Contesto stabile sempre presente: [Dove sono] e [Chi sono] (corti).
+
+NON MODIFICATO
+
+  ciclo dei pensieri e pannello PENSIERI DI ISOLA · regole H24 ·
+  sospensione/riprresa · racconto d'assenza · motore azioni e resoconti ·
+  distinzione iniziative di Isola / richieste di Emi · memoria e database ·
+  prompt esterni · UI PySide6/Qt.
+
+TEST
+
+  tools/test_p6.py   37 OK  (recupero fonti, intuizioni aperte, stato del
+                             ciclo pensieri, RNG globale, nessuna scrittura,
+                             trasmissione al Pianificatore, "azione": false,
+                             invarianze, py_compile 24 file)
+  tools/test_h24.py  64 OK  (regressione passi 1, 2, 2b, 3, 4)
+  tools/test_p5.py   69 OK  (passo 5 + correzioni A e B)
+
+  NESSUN test manuale su Windows: da verificare in produzione.
+
+DA VERIFICARE SU PC
+  - che lo spunto arrivi effettivamente nel prompt di plan_action e che
+    Gemma proponga attivita' coerenti con le fonti;
+  - che un'iniziativa con contesto vuoto riprenda il messaggio di prima;
+  - che il ciclo dei pensieri non mostri variazioni di focus/cooldown.

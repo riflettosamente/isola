@@ -1,7 +1,24 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.6.3
+version: 0.7.0
+
+0.7.0 — H24 FASE 3, PASSO 6: contesto_iniziativa_autonoma()
+  Nuovo punto di accesso che raccoglie gli spunti cognitivi per le
+  iniziative autonome, SENZA toccare il ciclo dei pensieri:
+    - nessun update_focus (focus_path, focus_cycles, cooldown);
+    - nessun get_internal_memory_context (latest_thought*);
+    - nessuna scrittura negli archivi;
+    - selezione con random.Random() INDIPENDENTE: il RNG globale del
+      motore resta invariato (verificato con random.getstate()).
+  Fonti riusate dove pure: get_recent_discussion, get_memoryvision_context,
+  _stato_corporeo, load_dna. Adattamenti isolati (stessi percorsi di
+  lettura, scelta deterministica) per tracce, temi, azioni e ricerche web.
+  Memorie storiche: isola.db via self.memoria (sola lettura) e webui.db via
+  isola_webui.ricordi_webui (mode=ro, import lazily, solo se il file
+  esiste). Archivi DISTINTI, non fusi.
+  Output: stringa corta, <= 560 caratteri, per il canale "Spunto di Isola"
+  (limite 600) di IsolaPlanner.plan_action(origine="iniziativa").
 
 ESTRATTO da isola_pensiero.pyw (FASE 4, punto 4-B) con uno script di
 taglio: le funzioni NON sono state riscritte, sono le stesse righe.
@@ -1738,6 +1755,194 @@ class IsolaCognitiveEngine:
         return " ".join(parti)
 
     @staticmethod
+    # =================================================================
+    # H24 FASE 3, PASSO 6 — SPUNTO PER L'INIZIATIVA AUTONOMA
+    # =================================================================
+    def _riga_attivita(self, testo: str) -> str:
+        """Obiettivo + esito di un resoconto, in una riga. Solo lettura."""
+        righe = [r.strip() for r in str(testo or "").replace("\r\n", "\n").split("\n")]
+        obiettivo = next((r.split(":", 1)[1].strip()
+                          for r in righe if r.startswith("Obiettivo:")), "")
+        if not obiettivo:
+            return ""
+        esito = next((r.split(":", 1)[1].strip()
+                      for r in righe if r.startswith("Esito verificato")), "")
+        stato = ("compleata" if "COMPLETATO" in esito.upper()
+                 else "annullata" if "ANNULLATO" in esito.upper()
+                 else "in corso")
+        return f"{obiettivo[:120]} — {stato}"
+
+    def contesto_iniziativa_autonoma(self, max_caratteri: int = 560) -> str:
+        """Spunto cognitivo per un'iniziativa autonoma (H24 Fase 3, passo 6).
+
+        ISOLAMENTO — qui NON si tocca il ciclo dei pensieri:
+          * nessun update_focus (cambia focus_path, focus_cycles e i
+            cooldown delle fonti);
+          * nessun get_internal_memory_context (scrive latest_thought e
+            latest_thought_emotion e pesca col RNG globale);
+          * nessuna scrittura negli archivi (_save_thought,
+            _atomic_write_jsonl, _mark_intuition_used, write_interior_state);
+          * la selezione usa un generatore INDIPENDENTE (random.Random()):
+            il random globale del motore resta esattamente dov'era.
+
+        Le letture riusate sono solo quelle senza effetti collaterali
+        (discussione, memoria visiva, stato corporeo, DNA); per le altre
+        qui ci sono adattamenti isolati che riusano gli STESSI percorsi di
+        recupero (_read_jsonl, i file di archivio) con scelta
+        deterministica, senza pescare col RNG globale.
+
+        Ritorna una stringa corta, compatibile col limite di 600
+        caratteri di "Spunto di Isola" in IsolaPlanner.plan_action().
+        "" se non c'e' nulla: e' il Pianificatore a decidere se fare
+        qualcosa o no, non questo metodo.
+        """
+        rng = random.Random()          # INDIPENDENTE: non tocca il globale
+        candidati: list[tuple[int, str, str]] = []
+
+        def aggiungi(priorita: int, etichetta: str, testo: Any, limite: int = 190):
+            pulito = " ".join(str(testo or "").split())
+            if len(pulito) < 12:        # niente di raccontabile
+                return
+            candidati.append((priorita, etichetta, pulito[:limite]))
+
+        def primo(records, chiavi=("text", "thought", "intuition", "content", "message")):
+            for r in records or []:
+                for k in chiavi:
+                    v = str(r.get(k) or "").strip()
+                    if v:
+                        return v
+            return ""
+
+        # --- TRACCIA: intuizioni e desideri ancora APERTI (priorita' 0)
+        try:
+            aperte = [r for r in self._read_jsonl(self.intuitions_file)
+                      if str(r.get("status") or "").upper() != "ARCHIVED"]
+            for r in aperte[-3:]:
+                categoria = str(r.get("category") or r.get("category_free") or "").strip()
+                etichetta = ("Desiderio aperto" if categoria.upper() == "DESIDERIO"
+                             else "Intuizione aperta")
+                testo = primo([r])
+                if categoria and testo:
+                    testo = f"{categoria}: {testo}"
+                aggiungi(0, etichetta, testo)
+        except Exception:  # noqa: BLE001 — una fonte che fallisce non blocca
+            LOGGER.debug("Traccia non leggibile per l'iniziativa", exc_info=True)
+        try:
+            for riga in (self.interior_state_file.read_text(
+                    encoding="utf-8", errors="replace").splitlines())[-3:]:
+                aggiungi(0, "Traccia aperta", riga)
+        except OSError:
+            pass
+
+        # --- MEMORIA: isola.db, sola lettura (priorita' 0 e 1)
+        memoria = getattr(self, "memoria", None)
+        if memoria is not None:
+            try:
+                for r in memoria.messaggi(origine="azione", limite=2, recenti=True):
+                    aggiungi(0, "Cosa ho gia' fatto", self._riga_attivita(r.get("testo")))
+            except Exception:  # noqa: BLE001
+                LOGGER.debug("Resoconti non leggibili per l'iniziativa", exc_info=True)
+            try:
+                for r in memoria.messaggi(limite=2, recenti=True):
+                    aggiungi(1, "Ricordo recente", r.get("testo"))
+            except Exception:  # noqa: BLE001
+                LOGGER.debug("Memoria non leggibile per l'iniziativa", exc_info=True)
+
+        # --- MEMORIA VISIVA (priorita' 1) — lettura pura, riusata
+        try:
+            aggiungi(1, "Ricordo visivo", self.get_memoryvision_context())
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Memoria visiva non disponibile", exc_info=True)
+
+        # --- TEMI ricorrenti (priorita' 1) — adattamento isolato
+        try:
+            temi = [str(r.get("theme") or "").strip()
+                    for r in self._read_jsonl(self.thoughts_file)]
+            temi = [t for t in temi if t]
+            if temi:
+                # "Tema: <nome>" e non il solo nome: un tema e' corto di
+                # per se e il filtro di lunghezza lo scarterebbe sempre.
+                aggiungi(1, "Tema ricorrente", f"Tema: {temi[-1]}")
+                if len(set(temi[-3:])) == 1:
+                    aggiungi(1, "Tema che si ripete",
+                             f"Tema ricorrente: {temi[-1]}")
+        except Exception:  # noqa: BLE001
+            pass
+
+        # --- ATTIVITA' AUTONOME COMPLETATE gia' nella memoria (priorita' 0)
+        # (coperta sopra da origine="azione"; qui le azioni archiviate del motore)
+        try:
+            azioni = self._read_jsonl(self.actions_file)
+            if azioni:
+                ultimo = azioni[-1]
+                aggiungi(0, "Ultima azione registrata",
+                         primo([ultimo], ("display", "text", "goal", "obiettivo")))
+        except Exception:  # noqa: BLE001
+            pass
+
+        # --- RICERCHE WEB recenti (priorita' 2) — adattamento isolato
+        try:
+            ricerche = self._read_jsonl(self.web_searches_file)
+            if ricerche:
+                snippets = ricerche[-1].get("snippets") or []
+                aggiungi(2, "Qualcosa che avevo cercato",
+                         " | ".join(s for s in snippets[:2] if s))
+        except Exception:  # noqa: BLE001
+            pass
+
+        # --- CONVERSAZIONI PRECEDENTI: webui.db, SOLO LETTURA (priorita' 2)
+        # Archivio DISTINTO da isola.db: non si fondono, non si copiano.
+        try:
+            db = self.base_dir / "data" / "webui.db"
+            if db.exists():
+                from isola_webui import ricordi_webui   # mode=ro, mai scrittura
+                aggiungi(2, "Conversazioni precedenti (webui.db)",
+                         ricordi_webui(db, limite=3))
+        except Exception:  # noqa: BLE001 — file assente o schema diverso
+            LOGGER.debug("webui.db non leggibile per l'iniziativa", exc_info=True)
+
+        # --- CHAT recente (priorita' 2) — lettura pura, riusata
+        try:
+            aggiungi(2, "Conversazione recente", self.get_recent_discussion())
+        except Exception:  # noqa: BLE001
+            pass
+
+        # --- Contesto stabile: stato corporeo e DNA (sempre, ma corti)
+        stabili: list[str] = []
+        try:
+            corpo = self._stato_corporeo()
+            if corpo:
+                stabili.append(f"[Dove sono] {corpo[:130]}")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            load_dna = getattr(self, "load_dna", None)
+            if callable(load_dna):
+                dna = load_dna()
+                if dna:
+                    stabili.append(f"[Chi sono] {dna[:90]}")
+        except Exception:  # noqa: BLE001
+            pass
+
+        if not candidati and not stabili:
+            return ""
+        # --- SELEZIONE: fino a 3 fonti, priorita' + rumore INDIPENDENTE.
+        # Non e' una sequenza rigida: la priorita' pesa, il rumore lascia
+        # emergere fonti diverse a ogni iniziativa.
+        scelti = sorted(candidati, key=lambda c: c[0] + rng.random() * 1.6)[:3]
+        parti = stabili + [f"[{etichetta}] {testo}" for _, etichetta, testo in scelti]
+        blocco = "\n".join(parti)
+        if len(blocco) > max_caratteri:
+            righe = blocco.split("\n")
+            out, tot = [], 0
+            for riga in righe:
+                if tot + len(riga) + 1 > max_caratteri:
+                    break
+                out.append(riga)
+                tot += len(riga) + 1
+            blocco = "\n".join(out)
+        return blocco
+
     def _budgeti_pensiero(modalita: str, max_pensiero: int,
                           default: int, retry: int) -> tuple:
         """Budget dei tentativi, rispettando il tetto della modalita'.
