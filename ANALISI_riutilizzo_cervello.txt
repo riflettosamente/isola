@@ -578,3 +578,79 @@ NON MODIFICATO
   UI PySide6/Qt · prompt esterni · regole H24 · resoconti · memoria.
 
 NESSUN TEST MANUALE SU WINDOWS ESEGUITO.
+
+==============================================================
+SEPARAZIONE: ARCHIVIO AZIONI / CRONOLOGIA CONVERSAZIONALE
+16-12-2026 · docs/VERIFICA.md (parte Z)
+==============================================================
+
+PROBLEMA
+
+  Conversazione.storia() filtrava solo per ruolo: i resoconti
+  (origine="azione") entravano nella cronologia inviata a Gemma come
+  parole di Isola.
+  Memoria.rigenera_proiezione() li metteva anche in
+  isola_conversazione_ctk.txt, che leggono leggi_conversazione() e
+  isola_chat_ponte (latest_isola_message -> audit di posizione).
+
+MODIFICHE (2 file sorgenti)
+
+  isola_conversazione.py      0.5.0 -> 0.5.1
+    ~ storia(): esclude origine="azione" PRIMA di max_storia.
+      Le battute di Emi e Isola si recuperano come prima.
+
+  isola_memoria.py            0.2.2 -> 0.2.3
+    ~ rigenera_proiezione(): esclude origine="azione" dal file DERIVATO,
+      prima del tetto di righe. SQLite viene letto per intero
+      (totale_sqlite invariato).
+
+  NOTA: questa modifica REVoca la scelta R-D1 ("niente filtri su
+  origine=azione dalla cronologia") approvata al passo 5. La revoca e'
+  voluta e documentata: i resoconti restano in isola.db e arrivano a
+  Gemma SOLO tramite registro_azioni() (system prompt) e
+  contesto_assenza() (passo 5).
+
+INVARIAIT
+
+  tutti i record delle azioni in isola.db (nessuna cancellazione,
+  migrazione o modifica di schema) · registro_azioni() e il contesto
+  operativo nel system prompt · contesto_assenza del passo 5 ·
+  TAB Azioni, motore azioni, sospensione e ripresa H24 · Pensieri ·
+  passo 6.
+
+TEST — tools/test_separazione.py, 30 OK
+
+  1 storia()        nessuna riga origine=azione; battute di Emi e Isola
+                    presenti; ruoli OpenAI invariati; tetto sulle battute
+  2 proiezione      nessun resoconto; battute presenti; formato
+                    "[ts] Etichetta: testo" invariato; totale_sqlite = 3
+  3 SQLite          stesso numero di record, record IDENTICI, resoconto
+                    ancora presente e testo integro
+  4 registro_azioni RESOCONTO ARCHIVIATO: id=…; stato=…; passi… (sintetico)
+  5 contesto_assenza recupera l'attivita' autonoma, con esito, senza ID
+  6 leggi_conversazione battute si, resoconti no
+  7 ponte           latest_isola_message torna la battuta vera, mai un
+                    resoconto: l'audit di posizione non lo legge piu'
+                    come battuta di Isola
+  8 invarianze      versioni, filtro in storia() e proiezione e NON in
+                    messaggi(), nessuna DELETE/UPDATE, H24/Pensieri/pass6
+
+REGRESSIONE (totale 210 OK)
+
+  tools/test_separazione.py   30 OK
+  tools/test_p6.py            47 OK
+  tools/test_h24.py           64 OK
+  tools/test_p5.py            69 OK
+
+CRITICHE RILEVATE
+
+  - time.monotonic() e' il tempo di BOOT: in un test con -3600 s su una
+    macchina accesa da meno di un'ora il valore diventa negativo e
+    contesto_assenza() ritorna "". In produzione non accade (il valore
+    viene da _ultimo_messaggio, sempre positivo), ma e' un vincolo da
+    ricordare per i test.
+  - La proiezione gia' scritta con i resoconti al suo interno viene
+    riscritta senza, alla PROSSIMA rigenerazione permessa dal guard di
+    digest: nessuna migrazione dei file esistenti.
+
+NESSUN TEST MANUALE SU WINDOWS ESEGUITO.

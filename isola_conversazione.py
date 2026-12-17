@@ -1,6 +1,16 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.0
+version: 0.5.1
+
+0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
+  storia() esclude origine="azione" PRIMA di applicare max_storia.
+  Le battute di Emi e Isola si recuperano come prima.
+  INVARIAIT: isola.db intatto (nessuna migrazione, nessuna cancellazione),
+  registro_azioni() e il suo contesto nel system prompt,
+  contesto_assenza (passo 5), TAB Azioni, motore azioni, sospensione/
+  ripresa H24, Pensieri, passo 6.
+  Nota: revoca la scelta R-D1 ("niente filtri su origine=azione") che
+  avevo proposto e voi avevate approvato al passo 5.
 
 0.5.0 — CONTESTO DELL'ASSENZA (H24 Fase 2, passo 5)
   - rispondi() e system_prompt() accettano il parametro facoltativo
@@ -509,6 +519,15 @@ class Conversazione:
         """Ultime battute in formato OpenAI-compatible."""
         n = self.max_storia if limite is None else int(limite)
         record = self.memoria.messaggi()
+        # SEPARAZIONE archivio azioni / cronologia conversazionale
+        # (decisione di Emi, 16-12-2026): i resoconti (origine="azione")
+        # NON sono battute. Escono PRIMA di max_storia, altrimenti
+        # occuperebbero il posto di vere battute e Gemma le rileggerebbe
+        # come parole sue. Restano INTEGRI in isola.db e arrivano a lui
+        # solo tramite registro_azioni() (system prompt) e
+        # contesto_assenza() (passo 5).
+        record = [r for r in record
+                  if str(r.get("origine") or "") != "azione"]
         if n > 0:
             record = record[-n:]
         return [

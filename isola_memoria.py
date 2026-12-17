@@ -1,6 +1,15 @@
 """
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.2
+version: 0.2.3
+
+0.2.3 — SEPARAZIONE: archivio azioni FUORI dalla proiezione (16-12-2026)
+  rigenera_proiezione() esclude origine="azione" dal file DERIVATO
+  isola_conversazione_ctk.txt, prima del tetto di righe.
+  SQLite viene sempre letto per intero (totale_sqlite invariato): nessuna
+  cancellazione, nessuna migrazione, nessuna modifica di schema.
+  INVARIAIT: tutti i record delle azioni restano in isola.db,
+  registro_azioni() e contesto_assenza() continuano a leggerli, TAB Azioni
+  e motore azioni invariati.
 
 0.2.2 — LETTURA FILTRATA PER DATA (H24 Fase 2, passo 5)
   messaggi() accetta il parametro facoltativo da_ts: aggiunge la clausola
@@ -558,15 +567,26 @@ class Memoria:
         archivio = self.messaggi()
         totale_sqlite = len(archivio)
 
+        # SEPARAZIONE archivio azioni / cronologia conversazionale
+        # (decisione di Emi, 16-12-2026): la proiezione e' la CRONOLOGIA
+        # CONVERSAZIONALE, non l'archivio. I resoconti (origine="azione")
+        # non ci entrano: li leggono il tool leggi_conversazione e
+        # isola_chat_ponte, e non devono essere battute di Isola.
+        # Il filtro agisce SOLO su questo file DERIVATO: SQLite viene
+        # letto per intero (totale_sqlite invariato) e non viene toccato,
+        # migrato ne' cancellato.
+        cronologia = [r for r in archivio
+                      if str(r.get("origine") or "") != "azione"]
+
         # TETTO applicato SOLO qui, alla proiezione. Prendiamo la CODA
         # (le piu' recenti), non la testa: la memoria temporanea deve
         # contenere le battute piu' vicine, esattamente come faceva
         # _truncate della Function (che teneva le ultime N righe).
         limite = self.max_righe_proiezione
         if limite > 0:
-            selezione = archivio[-limite:]
+            selezione = cronologia[-limite:]
         else:
-            selezione = archivio
+            selezione = cronologia
 
         righe = [formatta_riga(r["ts"], r["label"], r["testo"]) for r in selezione]
         # Fine riga CRLF ESPlicitA: la diagnostica ha confermato che
