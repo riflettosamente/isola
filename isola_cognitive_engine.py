@@ -1996,6 +1996,7 @@ class IsolaCognitiveEngine:
             blocco = "\n".join(out)
         return blocco
 
+    @staticmethod
     def _budgeti_pensiero(modalita: str, max_pensiero: int,
                           default: int, retry: int) -> tuple:
         """Budget dei tentativi, rispettando il tetto della modalita'.
