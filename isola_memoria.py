@@ -1,6 +1,13 @@
 """
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.3
+version: 0.2.4
+
+0.2.4 — RICERCA PER ARGOMENTO (H24 recupero ricordi)
+  messaggi() accetta anche q: filtro di lettura "instr(lower(testo),
+  lower(?)) > 0" aggiunto alla WHERE esistente. Nessun jolly (no LIKE),
+  nessuno schema toccato, nessuna migrazione, nessuna cancellazione:
+  i record origine="azione" restano selezionabili come gli altri.
+  Comportamento senza q IDENTICO a prima.
 
 0.2.3 — SEPARAZIONE: archivio azioni FUORI dalla proiezione (16-12-2026)
   rigenera_proiezione() esclude origine="azione" dal file DERIVATO
@@ -385,10 +392,14 @@ class Memoria:
         data: str = "",
         recenti: bool = False,
         da_ts: str = "",
+        q: str = "",
     ) -> list[dict]:
         """Legge i messaggi dalla FONTE (isola.db).
 
-        :param origine: filtro su origine ("chat", "proiezione", ...).
+        :param origine: filtro su origine ("chat", "proiezione", "azione"...).
+        :param q: ricerca per argomento/parola chiave nel testo (case
+                  insensitive, senza jolly). I record origine="azione"
+                  restano selezionabili come gli altri: non si perde nulla.
         :param data: "GG-MM-AAAA" oppure "AAAA-MM-GG" -> solo quel giorno.
         :param recenti: True -> ultime N (le piu' recenti), riportate poi
                         in ordine cronologico. False -> prime N, come
@@ -413,6 +424,12 @@ class Memoria:
         if da_ts:
             clausole.append("ts > ?")
             param.append(str(da_ts))
+        # RICERCA PER ARGOMENTO (H24 recupero ricordi). SOLO LETTURA,
+        # nessuna migrazione: instr() e non LIKE, cosi' i caratteri
+        # jolly dell'utente (% e _) non alterano la ricerca.
+        if q:
+            clausole.append("instr(lower(testo), lower(?)) > 0")
+            param.append(str(q))
         if clausole:
             sql += " WHERE " + " AND ".join(clausole)
         sql += " ORDER BY id DESC" if recenti else " ORDER BY id"

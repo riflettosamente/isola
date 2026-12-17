@@ -1,6 +1,12 @@
 """
 isola_webui.py — lettore in SOLA LETTURA delle chat precedenti di OWUI
-version: 0.1.0
+version: 0.1.1
+
+0.1.1 — RICERCA PER ARGOMENTO (H24 recupero ricordi)
+  ricordi_webui() accetta query: cerca nel testo, nelle risposte e
+  nel titolo della chat (instr, senza jolly). SOLO LETTURA:
+  nessuno schema toccato, nessuna migrazione, webui.db invariato.
+  L'intestazione di chat riporta titolo e, se manca, l'id.
 
 Perche' esiste
     Prima della migrazione, le conversazioni con Emi vivevano in
@@ -100,6 +106,7 @@ def ricordi_webui(
     percorso: Path | str,
     limite: int = 50,
     data: str = "",
+    query: str = "",
 ) -> str:
     """Le conversazioni PRECEDENTI (OWUI), stessa forma di 'ricordi'.
 
@@ -131,10 +138,25 @@ def ricordi_webui(
             " LEFT JOIN chat AS c ON c.id = m.chat_id"
         )
         param: list[Any] = []
+        condizioni: list[str] = []
         giorno = _giorno_iso(data)
         if giorno:
-            sql += " WHERE substr(m.created_at, 1, 10) = ?"
+            condizioni.append("substr(m.created_at, 1, 10) = ?")
             param.append(giorno)
+        # RICERCA PER ARGOMENTO (H24 recupero ricordi). SOLO LETTURA:
+        # la query non tocca lo schema e non migra nulla. instr() e non
+        # LIKE, cosi' i caratteri jolly dell'utente non alterano la
+        # ricerca. Copre testo, risposta e titolo della chat.
+        termine = str(query or "").strip()
+        if termine:
+            condizioni.append(
+                "(instr(lower(m.content), lower(?)) > 0"
+                " OR instr(lower(coalesce(m.output, '')), lower(?)) > 0"
+                " OR instr(lower(coalesce(c.title, '')), lower(?)) > 0)"
+            )
+            param.extend([termine, termine, termine])
+        if condizioni:
+            sql += " WHERE " + " AND ".join(condizioni)
         sql += " ORDER BY m.created_at DESC LIMIT ?"
         param.append(conta)
         righe = con.execute(sql, param).fetchall()
@@ -162,7 +184,9 @@ def ricordi_webui(
         chat_id = str(riga["chat_id"] or "")
         if chat_id != ultima_chat:
             titolo = str(riga["title"] or "").strip() or "senza titolo"
-            uscite.append(f"--- chat: {titolo} ---")
+            # titolo + identificativo: se il titolo manca, resta l'id
+            suffisso = f" [{chat_id[:8]}]" if not str(riga["title"] or "").strip() else ""
+            uscite.append(f"--- chat: {titolo}{suffisso} ---")
             ultima_chat = chat_id
         testo = _testo(riga)
         if not testo:

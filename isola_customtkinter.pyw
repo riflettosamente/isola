@@ -1,6 +1,15 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.3.3
+version: 1.3.4
+
+1.3.4 — RECUPERO DEI RICORDI (H24, quattro fonti)
+  ~ strumento 'ricordi': nuovo parametro query (ricerca per argomento
+    su isola.db, finestra allargata a 300 righe quando c'e'); ogni
+    riga riporta data e ruolo e marca i record [azione] per non farli
+    passare per battute di chat.
+  ~ strumento 'ricordi_webui': nuovo parametro query (testo, risposte
+    e titolo della chat), sempre in sola lettura.
+  Non toccati: cronologia, Pensieri, H24, Pianificatore, Azioni.
 
 1.3.3 — H24 FASE 3, PASSO 6: spunto cognitivo per l'iniziativa
   CicloPonte._iniziativa() recupera il contesto da
@@ -1368,16 +1377,23 @@ def costruisci(
     # --- 5e. STRUMENTO: RICORDI da isola.db (la FONTE) ---
     # leggi_conversazione legge la PROIEZIONE (tetto 400 righe): qui no.
     # Registrato qui come gli altri strumenti, senza file nuovi.
-    def _ricordi(limite: int = 50, data: str = "") -> str:
+    def _ricordi(limite: int = 50, data: str = "", query: str = "") -> str:
         """Ogni errore diventa STRINGA: il turno non muore mai."""
         try:
             conta = int(limite)
         except (TypeError, ValueError):
             conta = 50
         conta = max(1, min(conta, 100))
+        # RICERCA PER ARGOMENTO (H24 recupero ricordi): con una parola
+        # chiave si allarga la finestra, perche' la ricerca e' SQL-side
+        # (isola_memoria.messaggi(q=...)) e non vuole essere limitata
+        # alle ultime N battute. Solo lettura: nessuna migrazione.
+        termine = str(query or "").strip()
+        if termine:
+            conta = max(conta, 300)
         try:
             righe = memoria.messaggi(
-                limite=conta, data=str(data or ""), recenti=True
+                limite=conta, data=str(data or ""), recenti=True, q=termine
             )
         except Exception as e:  # noqa: BLE001
             return f"Memoria non leggibile: {type(e).__name__}: {e}"
@@ -1391,21 +1407,36 @@ def costruisci(
                 "La memoria conversazionale e' ancora vuota: non ho nulla "
                 "da ricordare."
             )
-        testo = "\n".join(
-            f"[{r['ts']}] {r['label']}: {r['testo']}" for r in righe
-        )
+        # data + ruolo in ogni riga; i record delle AZIONI restano
+        # distinti dalle battute conversazionali (origine != "chat"):
+        # non si cancellano, non si perdono, ma non si fanno passare per
+        # parole dette in chat.
+        def riga(r) -> str:
+            origine = str(r.get("origine") or "chat")
+            prefisso = "" if origine in ("chat", "proiezione") else f"[{origine}] "
+            return f"[{r['ts']}] {prefisso}{r['label']}: {r['testo']}"
+
+        testo = "\n".join(riga(r) for r in righe)
         return testo[:4000]
 
     conversazione.registra_strumento(
         "ricordi",
         "Memoria completa di Isola (isola.db), senza il tetto delle 400 "
-        "righe. Usala per 'ti ricordi', 'cosa abbiamo parlato', 'riprendiamo' "
-        "e per le date precise. Rispondi SOLO su cio' che hai letto: se non "
-        "c'e', dillo e non ricostruire a sensazione.",
+        "righe. Usala per 'ti ricordi', 'cosa abbiamo parlato', 'riprendiamo', "
+        "per le date precise E per ARGOMENTI: con query cerca nel testo "
+        "senza limitarti alle ultime battute. Ritorna data e ruolo per "
+        "ogni riga; i record [azione] sono resoconti, non battute di chat. "
+        "Rispondi SOLO su cio' che hai letto: se non c'e', dillo e non "
+        "ricostruire a sensazione.",
         {"limite": {"type": "integer",
                     "description": "Quante battute, 1-100 (default 50)."},
          "data": {"type": "string",
-                  "description": "Opzionale: GG-MM-AAAA o AAAA-MM-GG."}},
+                  "description": "Opzionale: GG-MM-AAAA o AAAA-MM-GG."},
+         "query": {"type": "string",
+                   "description": "Ricerca per argomento o parola chiave "
+                                  "nel testo dei ricordi (case insensitive). "
+                                  "Usala quando Emi chiede un argomento "
+                                  "preciso invece di una data."}},
         _ricordi,
     )
     strumenti_registrati.append("ricordi")
@@ -1420,8 +1451,10 @@ def costruisci(
 
         _webui_db = base / "data" / "webui.db"
 
-        def _ricordi_precedenti(limite: int = 50, data: str = "") -> str:
-            return ricordi_webui(_webui_db, limite=limite, data=data)
+        def _ricordi_precedenti(limite: int = 50, data: str = "",
+                                query: str = "") -> str:
+            return ricordi_webui(_webui_db, limite=limite, data=data,
+                                 query=query)
 
         conversazione.registra_strumento(
             "ricordi_webui",
@@ -1433,7 +1466,11 @@ def costruisci(
             {"limite": {"type": "integer",
                         "description": "Quante battute, 1-100 (default 50)."},
              "data": {"type": "string",
-                      "description": "Opzionale: GG-MM-AAAA o AAAA-MM-GG."}},
+                      "description": "Opzionale: GG-MM-AAAA o AAAA-MM-GG."},
+             "query": {"type": "string",
+                       "description": "Ricerca per argomento o parola chiave "
+                                      "nel testo, nelle risposte o nel titolo "
+                                      "della chat (case insensitive)."}},
             _ricordi_precedenti,
         )
         strumenti_registrati.append("ricordi_webui")

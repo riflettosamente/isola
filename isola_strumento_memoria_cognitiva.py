@@ -1,6 +1,12 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.0
+version: 0.3.1
+
+0.3.1 — RICORDO PIU' LEGGIBILE (H24 recupero ricordi)
+  + _data_di(nome_file): data dal nome discussione_DD-MM-YYYY_N.md
+  ~ find_memory_by_keyword(): ogni frammento riporta nome file E data
+  ~ list_memories(): ogni file riporta la data accanto al nome
+  Nessun nuovo archivio, nessuna scrittura, nessun cambio di firma.
 
 0.3.0 — DIARIO UNO PER GIORNATA: il criterio e' solo il calendario. La
 stessa giornata riusa lo stesso file (anche dopo pause lunghe, senza
@@ -136,6 +142,15 @@ class Tools:
         # FASE 4-C: il NOSTRO file di proiezione, non quello di OWUI.
         # Derivato da ISOLA_DIR come prima: un solo Valves, un solo percorso.
         return self.isola_dir / "isola_conversazione_ctk.txt"
+
+    @staticmethod
+    def _data_di(nome_file: str) -> str:
+        """Data da un nome come discussione_28-11-2026_1.md -> 28-11-2026.
+
+        Nessun accesso ai file: solo parsing del nome. "" se assente.
+        """
+        m = re.search(r"_(\d{2}-\d{2}-\d{4})(?:_\d+)?\.", str(nome_file or ""))
+        return m.group(1) if m else ""
 
     @staticmethod
     def _normalizza_data(data) -> str:
@@ -356,7 +371,13 @@ class Tools:
             )
             if not files:
                 return "Nessun file di log trovato."
-            return f"File di memoria disponibili:\n" + "\n".join(files)
+            # nome file + DATA: il modello puo' scegliere senza conoscere
+            # il nome in anticipo, e puo' passare la data a read_log_file.
+            righe = [
+                f"{n}" + (f"  (data {self._data_di(n)})" if self._data_di(n) else "")
+                for n in files
+            ]
+            return "File di memoria disponibili:\n" + "\n".join(righe)
         except Exception as e:
             return f"Errore nel recupero della lista: {str(e)}"
 
@@ -381,7 +402,18 @@ class Tools:
                     for i, line in enumerate(lines):
                         if query_lower in line:
                             following = lines[i + 1] if i + 1 < len(lines) else ""
-                            results.append(f"In {file.name}:\n" f"{line}\n{following}")
+                            # nome file + DATA (dal nome
+                            # discussione_DD-MM-YYYY_N.md): il modello
+                            # puo' poi richiamare read_log_file() senza
+                            # dover conoscere il nome in anticipo.
+                            data = self._data_di(file.name)
+                            risultato = (
+                                f"In {file.name}"
+                                + (f" (data {data})" if data else "")
+                                + f":\n{line}\n{following}"
+                            )
+                            if risultato not in results:
+                                results.append(risultato)
             if not results:
                 return f"Nessun ricordo trovato per " f"la parola chiave: '{query}'."
             return "Ecco i frammenti di memoria trovati:\n\n" + "\n\n".join(results)
