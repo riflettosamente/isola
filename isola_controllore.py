@@ -1,6 +1,24 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.8.2
+version: 0.8.3
+
+0.8.3 — FALSI POSITIVI DELLA CONCLUSIONE (correzione mirata)
+  dichiara_conclusione() perdeva frasi che NON dichiarano conclusa
+  l'attivita'. FRASI_CONCLUSIONE e' diventata una tupla (pattern, tipo)
+  con tre guardie nuove, nessuna regola in piu':
+    - "intera"       «ci siamo» vale SOLO come frase intera:
+                     «ci siamo capiti», «ci siamo intesi» non chiudono,
+                     «Ci siamo.» chiude;
+    - "con_oggetto"  «abbiamo chiuso / abbiamo finito» seguiti da un
+                     oggetto estraneo (finestra, porta, gas, gelato,
+                     cena, ...) non chiudono: «abbiamo chiuso il libro»
+                     e «abbiamo finito» restano conclusioni;
+    - "con_soggetto" «è finita» vale solo con un soggetto d'attivita'
+                     (partita, lettura, serata, ...) o in principio di
+                     frase: «la partita è finita» chiude,
+                     «la batteria è finita» no.
+  In caso di dubbio l'attivita' resta aperta. Nessun altro modulo e'
+  toccato.
 
 0.8.2 — CONTINUITA' E CHIUSURA SICURA (correzione mirata)
   (1) PROSECUZIONE: istruzione_proseguimento() viene aggiunta al
@@ -316,26 +334,58 @@ LOGGER = logging.getLogger(__name__)
 # L'unica via di chiusura resta QUESTA: la regola "nuova azione
 # esplicita di Emi" e' stata REVOCATA (0.8.1). In caso di dubbio
 # l'attivita' RESTA APERTA, che e' la scelta prudente.
+# (pattern, tipo) — i TIPI servono a togliere i FALSI POSITIVI effettivi
+# senza rendere piu' severa la regola generale (0.8.3):
+#   "semplice"    nessun controllo aggiuntivo;
+#   "intera"      la frase DEVE essere l'espressione e nient'altro
+#                 («ci siamo capiti» non chiude, «Ci siamo.» sì);
+#   "con_oggetto" se subito dopo c'e' un oggetto estraneo all'attivita'
+#                 («abbiamo chiuso la finestra», «abbiamo finito il
+#                 gelato») la frase non vale come conclusione;
+#   "con_soggetto" il soggetto prima del verbo deve essere un'attivita'
+#                 o una parola piccola («la partita è finita» sì,
+#                 «la batteria è finita» no).
 FRASI_CONCLUSIONE = (
-    r"abbiamo finit[oa]",
-    r"l'abbiamo finit[oa]",
-    r"abbiamo chiuso",
-    r"ci siamo",
-    r"\be finita\b",
-    r"basta cosi",
-    r"chiusa cosi",
-    r"possiamo chiuderla",
-    r"puoi chiuderla",
-    r"chiudila",
-    r"lascia perdere",
-    r"puoi lasciar perdere",
-    r"giochiamo dopo",
-    r"ci torniamo dopo",
-    r"fine dell'attivita",
-    r"attivita conclusa",
-    r"non serve piu",
-    r"non serve continuare",
+    (r"abbiamo finit[oa]", "con_oggetto"),
+    (r"l'abbiamo finit[oa]", "con_oggetto"),
+    (r"abbiamo chiuso", "con_oggetto"),
+    (r"ci siamo", "intera"),
+    (r"\be finita\b", "con_soggetto"),
+    (r"basta cosi", "semplice"),
+    (r"chiusa cosi", "semplice"),
+    (r"possiamo chiuderla", "semplice"),
+    (r"puoi chiuderla", "semplice"),
+    (r"chiudila", "semplice"),
+    (r"lascia perdere", "semplice"),
+    (r"puoi lasciar perdere", "semplice"),
+    (r"giochiamo dopo", "semplice"),
+    (r"ci torniamo dopo", "semplice"),
+    (r"fine dell'attivita", "semplice"),
+    (r"attivita conclusa", "semplice"),
+    (r"non serve piu", "semplice"),
+    (r"non serve continuare", "semplice"),
 )
+# Oggetti che rendono la frase un'azione diversa dall'attivita' aperta.
+_OGGETTI_ESTRANEI = {
+    "finestra", "finestre", "porta", "porte", "gas", "luce", "luci",
+    "frigo", "gelato", "cena", "pranzo", "colazione", "caffe", "birra",
+    "acqua", "doccia", "piatti", "macchina", "auto", "serranda",
+    "cancelli", "piastra", "forno", "scaldabagno", "tappo",
+}
+# Soggetti che, davanti a «è finita», parlano DELL'ATTIVITA'.
+_SOGGETTI_OK = {
+    "partita", "attivita", "storia", "film", "episodio", "capitolo",
+    "lettura", "giornata", "serata", "sessione", "puntata", "scena",
+    "video", "traccia", "canzone", "discussione", "conversazione",
+    "chat", "gara", "pagina", "raccolta", "prova", "esercizio",
+    "visita", "passeggiata", "lezione", "riunione",
+}
+# Parole piccole ammesse prima di «è finita» (principio di frase: nessuna).
+_PAROLE_PICCOLE = {
+    "ci", "siamo", "e", "ora", "ormai", "proprio", "davvero",
+    "finalmente", "tutto", "tutti", "tutta", "si", "quasi",
+    "qui", "li", "poi", "già", "gia", "adesso", "solo", "proprio",
+}
 _NEGAZIONI = (
     "non", "mai", "niente", "nessun", "nessuna", "nessuno",
     "nemmeno", "neppure", "mica", "senza",
@@ -359,6 +409,18 @@ def _normalizza(testo: str) -> str:
     for chiave, valore in ACCENTI.items():
         t = t.replace(chiave, valore)
     return t
+
+
+_ARTICOLI = {"la", "il", "lo", "i", "le", "gli", "un", "una", "uno"}
+
+
+def _soggetto_dopo(dopo: list) -> bool:
+    """True se dopo il verbo non c'e' un soggetto estraneo all'attivita'."""
+    for token in dopo[:3]:
+        if token in _ARTICOLI:
+            continue
+        return token in _SOGGETTI_OK or token in _PAROLE_PICCOLE
+    return True                          # nessun sostantivo: frase nuda
 
 
 def dichiara_conclusione(testo: str) -> bool:
@@ -385,14 +447,32 @@ def dichiara_conclusione(testo: str) -> bool:
         delimitatore = parti[i + 1] if i + 1 < len(parti) else ""
         if not frase or "?" in delimitatore:
             continue                       # domanda: non chiude
-        for pattern in FRASI_CONCLUSIONE:
+        for pattern, tipo in FRASI_CONCLUSIONE:
             m = re.search(pattern, frase)
             if not m:
                 continue
-            parole = frase[:m.start()].split()
-            if any(p in _NEGAZIONI for p in parole[-4:]):
+            prima = re.findall(r"[a-z']+", frase[:m.start()])
+            dopo = re.findall(r"[a-z']+", frase[m.end():])
+            # (e) FALSI POSITIVI effettivi: la forma della frase deve
+            # davvero dichiarare la conclusione (0.8.3).
+            if tipo == "intera":
+                if frase != m.group(0):
+                    continue               # «ci siamo capiti» no
+            elif tipo == "con_oggetto":
+                if any(o in _OGGETTI_ESTRANEI for o in dopo[:3]):
+                    continue               # «abbiamo chiuso la finestra»
+            elif tipo == "con_soggetto":
+                # Soggetto prima («la partita è finita»), in principio di
+                # frase («È finita.») o inverso dopo («è finita la
+                # serata»): tutto il resto non parla dell'attivita'.
+                if prima and prima[-1] not in _SOGGETTI_OK \
+                        and prima[-1] not in _PAROLE_PICCOLE:
+                    continue               # «la batteria è finita»
+                if not _soggetto_dopo(dopo):
+                    continue               # «è finita la batteria»
+            if any(p in _NEGAZIONI for p in prima[-4:]):
                 break                      # (b) negato nella stessa frase
-            if any(c in frase[m.end():].split()[:2] for c in _INCERTI):
+            if any(c in dopo[:2] for c in _INCERTI):
                 break                      # (c) incerto dopo il match
             return True
     return False
