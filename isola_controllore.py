@@ -1,6 +1,24 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.7.0
+version: 0.7.1
+
+0.7.1 — PASSO 5: due correzioni (A e B)
+  A — _attivita_autonoma_in_corso(dal_orologio) verifica ORA che
+    l'episodio sia INIZIATO DURANTE l'assenza: legge created_at (ISO
+    UTC, scritto da utc_now() sia in start_generated sia in
+    start_staged), lo converte su epoch (mai stringa UTC contro orario
+    locale) e lo confronta con la finestra locale. Prima di inizio
+    assenza -> fuori; created_at mancante o illeggibile -> fuori.
+  B — _salva_resoconto(): "autonoma" non e' piu' requester != "emi" ma
+    requester == "isola". Tre etichette distinte: iniziativa autonoma di
+    Isola / richiesta di Emi / richiedente non specificato. Un requester
+    sconosciuto non entra piu' nel contesto dell'assenza.
+  Compatibilita': i percorsi reali passano SOLO "isola" (rumore,
+  iniziativa) o "emi" (ponte, staged) — verificato su tutti i
+  start_generated/start_staged. I resoconti gia' registrati non vengono
+  riscritti: resta valida l'etichetta con cui sono stati salvati.
+  Invariati: motore azioni, sospensione/riprresa, cronologia e storia(),
+  UI Qt, prompt esterni, H24, ricongiungimento.
 
 0.7.0 — CONTESTO DELL'ASSENZA (H24 Fase 2, passo 5)
   - NUOVO contesto_assenza(dal_orologio, dal_monotonic): costruisce un
@@ -190,6 +208,7 @@ import random
 import re
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -392,6 +411,44 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
 # da _salva_resoconto(). Qui non deve mai entrare il testo narrativo:
 # finiva nel system prompt e Isola lo riscriveva in chat come battuta.
 # ---------------------------------------------------------------------
+def _epoch_da_iso(valore: Any) -> Optional[float]:
+    """created_at (ISO, UTC) -> secondi epoch assoluti. None se illeggibile.
+
+    NON si confronta mai una stringa UTC con un orario locale: qui si
+    converte tutto su epoch, che non dipende dal fuso. Se il motore non
+    ha dichiarato il fuso (naive), si assume UTC: e' quello che scrive
+    utc_now() in isola_azioni.py.
+    """
+    testo = str(valore or "").strip()
+    if not testo:
+        return None
+    try:
+        momento = datetime.fromisoformat(testo.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=timezone.utc)
+    try:
+        return momento.timestamp()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _epoch_da_locale(testo: Any) -> Optional[float]:
+    """"%Y-%m-%d %H:%M:%S" (locale, come time.strftime) -> epoch.
+
+    datetime.strptime restituisce un datetime NAIVE, e .timestamp() lo
+    interpreta come ora LOCALE: e' esattamente il formato con cui
+    _ultimo_messaggio_orologio viene scritto, quindi il confronto e'
+    corretto.
+    """
+    try:
+        return datetime.strptime(
+            str(testo or "").strip(), "%Y-%m-%d %H:%M:%S").timestamp()
+    except (ValueError, TypeError):
+        return None
+
+
 def _clip_testo(valore: Any, limite: int = 160) -> str:
     """Una riga compatta, spazi compattati. Nessuna inventione."""
     return " ".join(str(valore or "").split())[:limite].strip()
@@ -1436,18 +1493,28 @@ class Controllore:
                 int(episodio.get("current_index", 0)), len(piano_corrente)))
             piano = storico + piano_corrente
             completati = len(storico) + indice_corrente
-            autonomo = str(episodio.get("requester") or "emi") != "emi"
+            # Passo 5, correzione B — autonoma SOLO requester=="isola".
+            # Prima era requester != "emi": qualsiasi altro valore veniva
+            # etichettato "iniziativa autonoma di Isola" ed entrava nel
+            # contesto dell'assenza. Ora i tre casi sono distinti.
+            richiedente = str(episodio.get("requester") or "").strip().lower()
+            autonomo = richiedente == "isola"
             richiesta = str(episodio.get("richiesta") or "").strip()
-            if not richiesta and not autonomo:
+            if not richiesta and richiedente == "emi":
                 for r in reversed(self.memoria.messaggi()):
                     if str(r.get("ruolo") or "") == "emi":
                         richiesta = str(r.get("testo") or "")
                         break
 
             righe = [f"ID episodio: {episodio.get('id') or 'non disponibile'}"]
-            righe.append(
-                "Origine: iniziativa autonoma di Isola"
-                if autonomo else "Origine: richiesta di Emi")
+            # Tre etichette, non due: un requester sconosciuto (o assente)
+            # NON diventa un'iniziativa autonoma di Isola.
+            if autonomo:
+                righe.append("Origine: iniziativa autonoma di Isola")
+            elif richiedente == "emi":
+                righe.append("Origine: richiesta di Emi")
+            else:
+                righe.append("Origine: richiedente non specificato")
             if richiesta:
                 righe.append(f"Richiesta di Emi: {richiesta}")
             obiettivo = str(episodio.get("goal") or "").strip()
@@ -2018,7 +2085,7 @@ class Controllore:
         voci = [v for v in (_voce_assenza(str(r.get("testo") or ""))
                             for r in righe) if v]
         troncato = len(righe) >= 40
-        corso = self._attivita_autonoma_in_corso()
+        corso = self._attivita_autonoma_in_corso(dal_orologio)
         if corso:
             voci.append(corso)
         if not voci:
@@ -2046,12 +2113,25 @@ class Controllore:
         ]
         return "\n".join(righe_blocco)
 
-    def _attivita_autonoma_in_corso(self) -> str:
+    def _attivita_autonoma_in_corso(self, dal_orologio: str) -> str:
         """Riga per l'attivita' autonoma ancora in corso (nessun resoconto).
 
         Un episodio non terminato non ha ancora un resoconto in SQLite:
         qui lo si descrive SENZA presentarlo come concluso.
+
+        Passo 5, correzione A: deve essere INIZIATO DURANTE l'assenza.
+        Il motore registra created_at in ISO UTC (utc_now() in
+        isola_azioni.py, sia per start_generated sia per start_staged):
+        qui si converte su epoch e si confronta con la finestra locale,
+        mai stringa UTC contro orario locale. Se created_at manca o non
+        e' interpretabile, l'attivita' NON viene inclusa: meglio un
+        silenzio che un'affermazione non verificata.
         """
+        if not dal_orologio:
+            return ""                        # finestra ignota: non si indovina
+        inizio_assenza = _epoch_da_locale(dal_orologio)
+        if inizio_assenza is None:
+            return ""                        # finestra illeggibile: nessun rischio
         azioni = getattr(self, "azioni", None)
         if azioni is None:
             return ""
@@ -2061,10 +2141,15 @@ class Controllore:
             return ""
         if not isinstance(episodio, dict):
             return ""
-        if str(episodio.get("requester") or "emi") != "isola":
-            return ""                        # R-P5: richieste di Emi
+        if str(episodio.get("requester") or "") != "isola":
+            return ""                        # solo autonomo (R-P5 + correz. B)
         if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
             return ""                        # gia' nel resoconto
+        creato = _epoch_da_iso(episodio.get("created_at"))
+        if creato is None:
+            return ""                        # mancante o illeggibile: fuori
+        if creato < inizio_assenza:
+            return ""                        # iniziata PRIMA dell'assenza
         obiettivo = str(episodio.get("goal") or "").strip()
         if not obiettivo:
             return ""                        # niente da dire senza inventare
