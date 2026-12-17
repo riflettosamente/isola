@@ -1,11 +1,10 @@
-# VERIFICA — Attività condivise: ciclo di vita (chiarimento) e test
+# VERIFICA — Attività condivise: continuità della prosecuzione e sicurezza della conclusione
 
-**Data:** 16-12-2026 · **2 file sorgente modificati in questo giro · 60/60 verdi nella suite dedicata · 386/386 nelle suite eseguite.**
+**Data:** 16-12-2026 · **3 file sorgente toccati in questo giro · `test_condivisa` 91/91 verdi · 417 verifiche nelle suite eseguite, 0 FAIL (più 13 FAIL preesistenti in `test_pannelli`).**
 
-> **Archivio.** In `docs/VERIFICA_archivio.md`: la proposta iniziale (sola
-> analisi) e la **prima** versione dell'implementazione — quella in cui una nuova
-> azione di Emi chiudeva l'attività. **Quella regola è revocata** (chiarimento di
-> Emi): vedi sez. 2.4 e 5. Il resto dell'archivio è invariato.
+> **Archivio.** In `docs/VERIFICA_archivio.md`: proposta iniziale, prima
+> implementazione (con la chiusura per nuova azione, revocata) e implementazione
+> col ciclo di vita a tre casi. Il resto dell'archivio è invariato.
 
 ---
 
@@ -13,191 +12,184 @@
 
 | file | da | a | cosa |
 |---|---|---|---|
-| `isola_pianificatore.py` | `0.11.4-ripresa` | **`0.12.0-condivisa`** | campo `condivisa` nel prompt in-codice e in `sanitize_plan()` *(invariato in questo giro)* |
-| `isola_azioni.py` | `0.10.0` | **`0.10.1`** | + `segna_passaggio_attivita()`; changelog del ciclo di vita |
-| `isola_controllore.py` | `0.8.0` | **`0.8.1`** | **revocata** la chiusura per nuova azione; + `_segna_passaggio_attivita()`, caso (2) e nota in chat; riga di contesto col passaggio |
-| `isola_customtkinter.pyw` | `1.3.4` | **`1.4.0`** | H24 rifiuta con un'attività aperta *(invariato in questo giro)* |
-| `tools/test_condivisa.py` | — | **nuovo** | **60 verifiche**, 7 scenari + invarianze |
-| `tools/test_h24.py`, `test_p5.py` | asserzioni di versione | allineate a `0.8.1` | erano le uniche che leggono `version:` dei due file |
+| `isola_controllore.py` | `0.8.1` | **`0.8.2`** | `dichiara_conclusione()` riscritta (più sottostringhe) · + `coerente_con_attivita_aperta()` · + `istruzione_proseguimento()` · promozione a `condivisa` in `_inoltra()` · changelog 0.8.0 corretto |
+| `isola_azioni.py` | `0.10.1` | **`0.10.2`** | `ACTION_ENGINE_VERSION` allineato · changelog 0.10.0 corretto (citava la chiusura revocata) |
+| `isola_pianificatore.py` | `0.12.0-condivisa` | **`0.12.0-condivisa`** (invariato) | `PLANNER_VERSION` `v0.11.1-progressivo` → **`v0.12.0-condivisa`** · nota nel changelog su dove vive l'istruzione di prosecuzione |
+| `tools/test_condivisa.py` | 60 verifiche | **91 verifiche** | sezioni P (prosecuzione/ampliamento), C (cambio), D (conclusioni false/vere) |
+| `tools/test_h24.py`, `tools/test_p5.py` | asserzioni `0.8.1` | **`0.8.2`** | allineamento versioni |
 
-Modificati in totale da questa verifica: **4 file sorgente** (pianificatore, azioni, controllore, shell) **+ 3 file di test**. Nessun altro file toccato: prompt esterni, UI, memoria, archivi, `src/` (la preview) **intatti**.
+**Invariati in questo giro:** `isola_customtkinter.pyw` `1.4.0`, tutta la UI (`isola_finestra_qt_modificato.py`, `isola_ui.py`), `isola_memoria.py`, `isola_conversazione.py`, i Pensieri (`isola_cognitive_engine.py`, `isola_cognizione.py`), Desideri/Intuizioni (`impulsi_isola.py`), `archivi/`, `src/` (la preview). **Nessun componente non coinvolto è stato toccato.**
 
 ---
 
 ## 2. Comportamento introdotto
 
-**In una riga:** il Pianificatore può dire che un'attività la fanno **insieme**
-(`condivisa`), il motore la fa **sopravvivere** alla fine dell'episodio scrivendone
-lo stato residuo in `isola_azione_stato.json` (file **già esistente**), H24
-**non avvia un'iniziativa estranea** finché è aperta, e il Controllore passa a Emi
-**il contesto** di quell'attività. **La chiusura ha una sola via: la dichiarazione
-esplicita di Emi.**
+### 2.1 Prosecuzione riconosciuta senza ripetere «insieme»
 
-Residuo (stesso file, stessa chiave `attivita_condivisa`, nessun sistema nuovo):
+Due meccanismi, in ordine:
 
-```json
-"attivita_condivisa": {
-  "obiettivo": "…", "passi_fatti": [...], "passi_rimanenti": [...],
-  "intent": ["guarda", …], "inizio": "…", "ultimo": "…",
-  "passaggio": {"nuova": "…", "dal": "…"}
-}
-```
+1. **Istruzione al Pianificatore** — quando un'attività condivisa è già aperta,
+   `_inoltra()` aggiunge al contesto di `plan_action` la nuova
+   `istruzione_proseguimento(residuo)`: *interpreta il messaggio IN QUEL CONTESTO;
+   se lo fa proseguire, riprendere o ampliare QUESTA attività — anche SENZA
+   ripetere «insieme», per esempio «continuiamo a leggere il prossimo capitolo»,
+   «andiamo avanti con la partita», «guardiamo il film fino alla fine» — rispondi
+   `"condivisa": true`; cambio effettivo → `false`.* Vale per tutti e tre gli
+   esempi indicati: la classificazione la fa il modello **sul contesto**, non la
+   parola «insieme». L'istruzione entra **solo** in `conversation` (prompt del
+   Pianificatore): non tocca `registro_azioni()` né `contesto_assenza()`, che sono
+   prompt della chat.
+2. **Rete di sicurezza** — se il modello omette `condivisa` ma il nuovo obiettivo
+   è **semanticamente coerente** con quello aperto, `coerente_con_attivita_aperta()`
+   promuove il piano a condiviso **prima** di `start_staged()`: nessun `passaggio`
+   marcato, nessuna chiusura, la fase parte con `condivisa=True`. Il confronto è
+   su **prefissi di 4 caratteri** di obiettivo + `intent` del residuo contro il
+   nuovo obiettivo, con le parole comuni escluse (`insieme`, `attività`, articoli,
+   pronomi…): tollera le desinenze (`leggere`/`leggiamo`, `guardare`/`guardiamo`).
 
-`passaggio` è **facoltativo**: compare solo nel caso (2) qui sotto.
+Le **tre categorie restano distinte**:
 
-Punti di intervento: `PLAN_SYSTEM_PROMPT` + `sanitize_plan()` (esprimere «insieme») ·
-`start_generated()` / `start_staged(condivisa=…)` / `append_phase()` (copiare il
-campo sull'episodio) · `_salva_attivita_condivisa()` (scrivere il residuo **prima**
-di chiudere, da entrambi i percorsi: `GENERATA` e progressivo, che è quello di Emi) ·
-`richiedi_iniziativa()` + `_iniziativa()` (H24 rispettosa) · `_inoltra()` (contesto,
-passaggio, conclusione) · `registro_azioni()` e `contesto_assenza()` (al ritorno Emi
-ritrova il filo).
-
----
-
-## 3. Gestione dei tre casi (chiarimento di Emi)
-
-**Regola assente: la presenza di una nuova azione nel messaggio NON chiude più
-l'attività.** La vecchia regola («nuova azione non condivisa → chiusura») è stata
-**rimossa** da `_inoltra()` e revocata in archivio.
-
-| caso | come è riconosciuto | cosa succede |
+| | riconoscimento | esito |
 |---|---|---|
-| **(1) Prosecuzione / ampliamento** | il piano di Emi arriva con `condivisa: true` (prosegue, aggiunge una fase, riprende) | l'attività **resta aperta**, **nessun** segnale, **nessun** campo `passaggio`; al completamento il motore riscrive il residuo. In chat **nessun** avvertimento di passaggio |
-| **(2) Cambio di attività** | il piano arriva con `condivisa: false` ed esiste un'attività aperta | **non si chiude**: `_segna_passaggio_attivita()` aggiunge `passaggio {nuova, dal}` **conservando per intero** il contesto precedente (obiettivo, passi fatti, intent, date). La riga di contesto lo dice **al Pianificatore** («Emi ha nel frattempo avviato un'ATTIVITA' DIVERSA …: quello NON è una conclusione, questa attività resta APERTA») e **in chat** Isola riceve l'istruzione di **non** dare per conclusa quella precedente. H24 resta bloccata |
-| **(3) Conclusione** | **solo** dichiarazione esplicita di Emi (`dichiara_conclusione()`, lista conservativa di frasi) rilevata in `_inoltra()` quando **nessun episodio è aperto** | **solo allora** la chiave viene rimossa: H24 torna libera |
+| **prosecuzione** | `condivisa: true` (o rete) e obiettivo equivalente | aperta, nessun `passaggio`, residuo riscritto al completamento |
+| **ampliamento** | `condivisa: true` con obiettivo esteso / nuova fase | aperta, nessun `passaggio`, fase marcata condivisa |
+| **cambio effettivo** | `condivisa: false` **e** nessuna corrispondenza | `passaggio {nuova, dal}` registrato, contesto conservato, **nessuna chiusura**, H24 resta bloccata |
 
-Distingue (1) e (2) il campo `condivisa` prodotto dal Pianificatore — che a sua
-volta dipende dalla regola del prompt («insieme» dichiarato esplicitamente), con
-default `false`. **Nessuna classificazione automatica, nessun confronto di obiettivi
-fatto qui**: invece di chiudere male, nel dubbio si **segna** il passaggio (caso 2),
-che è l'opzione che conserva il contesto.
+### 2.2 Conclusione riconosciuta in sicurezza
+
+`dichiara_conclusione()` **non è più una corrispondenza di sottostringa**. Un
+match conta solo se, nella frase in cui cade:
+
+- **(a)** è una frase **dichiarativa** — nessun `?` nel delimitatore della frase
+  (le frasi si separano tenendo il delimitatore, così «basta così» senza punto
+  resta una frase);
+- **(b)** non è **negato** nelle 4 parole precedenti della stessa frase;
+- **(c)** non è seguito da un **incerto** (`quasi`, `manca`, `poco`, `potevamo`,
+  `stiamo per`);
+- **(d)** in tutto il messaggio **non c'è intenzione di continuare**
+  (`continuiamo`, `continua`, `proseguiamo`, `andiamo avanti`, `ancora`,
+  `un altro`, `di nuovo`, …).
+
+Testo normalizzato (minuscole, accenti tolti, apostrofi uniti) e frasi in regex con
+bordo di parola. **In caso di dubbio l'attività resta aperta.**
+
+| non chiude | chiude |
+|---|---|
+| «Non abbiamo finito» · «Hai finito?» · «Non credo che abbiamo finito» · «Possiamo continuare?» · «non è ancora finita» · «Abbiamo finito? no, aspetta» · «Ci siamo quasi» · «Abbiamo finito, poi continuiamo» | «Abbiamo finito, possiamo chiuderla» · «ci siamo: è finita» · «basta così» · «lascia perdere» · «fine dell'attività» · «non serve più» · «Abbiamo chiuso il libro.» |
+
+La chiusura resta **una sola via** (nessuna nuova): la chiave la toglie solo
+`chiudi_attivita_condivisa()`, chiamata solo da `dichiara_conclusione()` in
+`_inoltra()`.
+
+### 2.3 Pulizia delle versioni e dei commenti
+
+- `PLANNER_VERSION` `v0.11.1-progressivo` → `v0.12.0-condivisa` (allineato alla
+  testata; la costante non è usata da nessuna parte).
+- `ACTION_ENGINE_VERSION` `v0.9.6` → `v0.10.2`.
+- Commenti che citavano la **vecchia regola di chiusura automatica** corretti:
+  changelog `0.8.0` di `isola_controllore.py` (citava «o su una nuova azione
+  esplicita di Emi») e changelog `0.10.0` di `isola_azioni.py` (stessa citazione);
+  il commento sopra `FRASI_CONCLUSIONE` citava «la regola deterministica è "nuova
+  azione esplicita di Emi"» → ora dice che è **revocata**. Aggiunta la nota in
+  `isola_pianificatore.py` su dove vive l'istruzione di prosecuzione.
 
 ---
 
-## 4. Test effettivamente eseguiti e risultati
+## 3. Test effettivamente eseguiti e risultati
 
-Eseguiti in questa sessione, con `python3` dalla radice del progetto, **stub, nessun
-LM Studio, nessuna finestra reale**:
+Eseguiti in questa sessione con `python3`, **stub, nessun LM Studio, nessuna
+finestra reale**:
 
 | suite | esito |
 |---|---|
-| `tools/test_condivisa.py` (nuova) | **60 OK, 0 FAIL** |
+| `tools/test_condivisa.py` | **91 OK, 0 FAIL** |
 | `tools/test_h24.py` | **64 OK, 0 FAIL** |
 | `tools/test_p5.py` | **69 OK, 0 FAIL** |
-| `tools/test_p6.py` | **47 OK, 0 FAIL** |
+| `tools/test_p6.py` | **47 OK, 0 FAIL** su 3 esecuzioni su 4 · **1 esecuzione 46 OK, 1 FAIL** |
 | `tools/test_separazione.py` | **30 OK, 0 FAIL** |
 | `tools/test_diag.py` | **37 OK, 0 FAIL** |
 | `tools/test_ricordi.py` | **79 OK, 0 FAIL** |
-| **totale suite** | **386 OK, 0 FAIL** |
+| **totale suite (esecuzioni verdi)** | **417 OK, 0 FAIL** |
 | `tools/test_pannelli.py` (statica, da radice) | **833 OK, 13 FAIL — gli stessi 13 del repository di partenza** |
-| `python3 -m py_compile` sui 4 file toccati | **OK** |
+| `python3 -m py_compile` sui file toccati | **OK** |
 
-**`test_condivisa.py` — i 7 scenari:**
+**I test richiesti, tutti eseguiti e verdi:**
 
-| # | scenario | esito |
+| richiesto | verifica | esito |
 |---|---|---|
-| 1 | lettura condivisa + assenza + prosecuzione coerente | **OK** — residuo scritto e non chiuso · contesto in `conversation` · fase riparte con `condivisa=True` · filo in `contesto_assenza()` |
-| 2 | visione condivisa, nessuna iniziativa estranea | **OK** — con chiave aperta `richiedi_iniziativa()` → `False`, zero chiamate a `plan_action` · **cambio di attività: la chiave resta, `passaggio` registrato, contesto conservato, chat avvertita** · **prosecuzione: nessun `passaggio`** |
-| 3 | scacchi, nessuna mossa di Emi inventata | **OK** — chiavi del residuo solo quelle del motore · `passi_fatti` = display reali · riga di contesto senza passi inventati |
-| 4 | attività di entrambi, nessuna sostituzione | **OK** — `_iniziativa()` non arriva a `plan_action` · flag rilasciati · firma vecchia di `start_staged` valida |
-| 5 | conclusione esplicita → H24 libera | **OK** — dichiarazione → chiave rimossa · senza chiave la porta unica riparte e chiama `plan_action` |
-| 6 | conversazione normale + assenza → H24 invariata | **OK** — senza chiave: nessun contesto, `contesto_assenza()` → `""`, `registro_azioni()` senza la riga |
-| 7 | richiesta individuale di Emi → **non** condivisa | **OK** — senza campo → `false` · `false` esplicito → `false` · rifiuto senza campo · default `false` nel codice |
+| **prosecuzione senza «insieme»** | P1 — residuo «Leggere il capitolo», messaggio «continuiamo a leggere il prossimo capitolo»: resta aperta, **nessun `passaggio`**, l'istruzione «SENZA ripetere la parola «insieme»» arriva in `conversation`, la fase parte con `condivisa=True`, nessun avvertimento in chat | **OK (4)** |
+| **rete di sicurezza** | P2 — modello che **omette** `condivisa` su obiettivo coerente: promosso, nessun `passaggio`, fase `condivisa=True`; la rete **non** promuove «Sistemare la cucina» né un obiettivo estraneo; promuove «Rivediamo le mosse della partita a scacchi» su «Giocare a scacchi» | **OK (3)** |
+| **ampliamento** | P3 — obiettivo esteso con `condivisa: true`: aperta, nessun `passaggio`, nuova fase condivisa | **OK (2)** |
+| **cambio effettivo senza chiusura automatica** | C1 — «Riordinare la soffitta» su «Guardare il film insieme»: contesto conservato per intero, `passaggio` registrato, **chiave ancora presente**, **H24 bloccata** (`richiedi_iniziativa()` → `False`, 0 chiamate al Pianificatore), chat avvertita | **OK (4)** |
+| **conclusione esplicita** | D2 — 8 frasi di chiusura → tutte `True`; più la chiusura in flusso (chiave rimossa, H24 libera) | **OK (8 + flusso)** |
+| **negazioni e domande** | D1 — «Non abbiamo finito» · «Hai finito?» · «Non credo che abbiamo finito» · «Possiamo continuare?» + «non è ancora finita» · «Abbiamo finito? no, aspetta» · «Ci siamo quasi» · «Abbiamo finito, poi continuiamo» · «come stai oggi?» · «siamo insieme a leggere» → tutte `False` | **OK (10)** |
+| **mantenimento del blocco H24** | C1 (con `passaggio`) + sezione 2 (con residuo aperto) + sezione 4 (`_iniziativa()` non chiama nemmeno il Pianificatore) | **OK (3)** |
 
-Più le invarianze: versioni · `py_compile` · **archivi `.jsonl` intatti** (mtime +
-dimensione) · nessun file nuovo in `uploads` · nessuna tabella, worker o archivio ·
-chiusura **solo** per rimozione della chiave.
+Più i 7 scenari precedenti e le invarianze: versioni · `py_compile` · **archivi
+`.jsonl` intatti** (mtime + dimensione) · nessun file nuovo in `uploads` · nessuna
+tabella, worker o archivio · chiusura **solo** per rimozione della chiave.
 
-**Aggiornamenti ai test esistenti:** 6 asserzioni di versione (`test_h24`,
-`test_p5`, `test_p6`, `test_separazione`) allinate ai numeri veri — nello stesso
-colpo le etichette di h24/p6/separazione, che continuavano a dire `1.3.3 / 0.2.3`
-mentre controllavano `1.3.4 / 0.2.4`.
-
-**Nota di onestà su `test_p6` 9b** («desiderio aperto riconosciuto come tale»): in
-questa esecuzione **47/0**, ma l'asserzione è **aleatoria** —
-`contesto_iniziativa_autonoma()` scegge le fonti con un `random.Random()`
-indipendente — ed è **fallita sul repository di partenza** (baseline: 46 OK, 1 FAIL).
-Non la dichiaro stabile.
+**Nota di onestà su `test_p6` 9b** («desiderio aperto riconosciuto come tale»):
+asserzione **aleatoria** — `contesto_iniziativa_autonoma()` sceglie le fonti con un
+`random.Random()` indipendente. In questa sessione: **3 esecuzioni su 4 a 47/0**,
+1 a 46/1 con **solo** 9b in fallimento; la stessa asserzione è fallita **anche sul
+repository di partenza**. Non è una regressione di questa correzione e **non la
+dichiaro stabile**.
 
 ---
 
-## 5. Deviazioni dalla proposta (dichiarate)
+## 4. Limiti ancora presenti
 
-**5.1 — Revocata la chiusura per nuova azione.** La proposta (sez. 2.4) chiudeva
-l'attività «su dichiarazione esplicita di Emi *o* su una nuova azione esplicita di
-Emi». Il chiarimento di Emi toglie la seconda via: ora c'è **una sola** via di
-chiusura. Al suo posto il **passaggio esplicito** (caso 2), che conserva il contesto.
-
-**5.2 — Lo stato residuo si scrive anche nel percorso progressivo.** La proposta
-indicava `_complete_episode()`, che le richieste di Emi **non attraversano mai**
-(passano da `start_staged` + `append_phase`). Senza il secondo punto (ramo
-`fase_finale`) la proposta non avrebbe mai scritto lo stato nel caso reale.
-
-**5.3 — La chiusura per dichiarazione scatta solo con nessun episodio aperto.**
-Se Emi dichiara conclusa l'attività mentre un episodio è in corso, la chiusura
-aspetta il primo messaggio successivo alla fine dell'episodio: chiudere subito
-farebbe riscrivere il residuo dall'episodio in corso e la chiave tornerebbe viva.
-
-**5.4 — Il contesto passa in `conversation`**, non con un parametro nuovo di
-`plan_action` (firma intatta, verificata con `inspect.signature`).
-
----
-
-## 6. Limiti ancora presenti
-
-1. **Chiusura solo testuale, e fragile** (rischio 3 della proposta, confermato):
-   se Emi non dichiara mai con parole esplicite di aver concluso, **H24 resta
-   bloccata per sempre**. È la scelta della proposta (G5), ma è il limite più
-   duro: va verificato in provini che Emi abbia modo di chiuderla.
-2. **Dichiarazione fatta a metà episodio**: non chiude in quel momento (5.3);
-   se Emi poi non scrive più, l'attività resta aperta.
-3. **Il passaggio si registra DOPO `plan_action` e `start_staged`** (è
-   l'accettazione del motore a confermarlo): quindi il Pianificatore lo legge dal
-   **turno successivo**, non da quello in cui avvia la nuova attività. Nello stesso
-   turno il contesto è quello di prima — corretto, ma non è ancora informato del
-   passaggio.
-4. **Il caso (2) è riconosciuto solo come «piano non condivisa»**: non c'è
-   confronto fra obiettivi. Una richiesta breve e incidentale («passami il sale»)
-   viene comunque segnata come passaggio. Preferibile a chiudere male, ma è rumoroso.
-5. **`condivisa` dipende da Gemma su un prompt in-codice**: può classificare troppo
-   o troppo poco. Default `false` → un falso negativo è solo un'attività che non
-   sopravvive; un falso positivo tiene H24 bloccata fino a una dichiarazione.
-   **Da tarare su PC.**
-6. **`isola_azione_stato.json` cancellato a mano** → l'attività si perde (come
-   già `room`/`emi_room`). Nessuna copia, nessuna ricostruzione.
-7. **Tutto qui eseguito è con stub**: nessuna prova con Gemma reale, nessuna
-   finestra, nessun LM Studio. Restano aperte **tutte** le prove pratiche di
-   `ANALISI` sez. 4 (chat end-to-end, finestra Qt, iniziativa autonoma a video),
-   a cui si aggiungono: i 7 scenari **dal vivo**, il tarocco del campo `condivisa`
-   e il comportamento di H24 dopo 5 minuti con un'attività aperta.
-8. **`ANALISI_riutilizzo_cervello.txt` non aggiornato**: la sua tabella delle
-   versioni era già arretrata prima di questo intervento (vi diceva controllore
-   `0.4.2`, il file è `0.8.1`) e va riscritta al prossimo aggiornamento del
-   documento, non in corsa.
+1. **Il riconoscimento della prosecuzione dipende da Gemma.** Il primo meccanismo
+   è un'istruzione nel prompt: non è provato con il modello vivo. Esempio limite:
+   «Andiamo avanti con la partita» su un'attività «Giocare a scacchi» **non** è
+   coerente lessicalmente (nessuna parola in comune): se il modello omette
+   `condivisa` lì, viene marcato come **passaggio** — che **non chiude nulla** e
+   conserva il contesto, ma è una classificazione sbagliata. Da verificare in
+   provini.
+2. **La rete di sicurezza è lessicale, non semantica.** Può promuovere per errore
+   un obiettivo che condivide una parola (`leggere` in due compiti diversi): in
+   quel caso l'episodio diventa condiviso e al completamento **riscrive il
+   residuo** con il nuovo obiettivo. Rischio contenuto ma reale.
+3. **La conclusione resta testuale**, con quattro guardie conservative. I falsi
+   negativi sono voluti («Abbiamo finito, poi continuiamo» resta aperta) ma
+   significano che **se Emi non dichiara mai la chiusura, H24 resta bloccata**:
+   è la scelta della proposta (G5), ed è il limite più duro.
+4. **Un `?` nella frase blocca la chiusura** anche quando è una retorica
+   («Abbiamo finito, no?»): preferibile a chiudere male.
+5. **Dichiarazione fatta a metà episodio**: non chiude in quel momento (la
+   riscrittura del residuo la vanificherebbe); aspetta il messaggio successivo
+   senza episodio aperto.
+6. **Il passaggio si registra dopo `plan_action` e `start_staged`**: il
+   Pianificatore lo legge dal turno successivo, non da quello in cui avvia la
+   nuova attività.
+7. **Tutto eseguito è con stub**: nessuna prova con LM Studio reale, nessuna
+   finestra. Restano aperte **tutte** le prove pratiche di `ANALISI` sez. 4, i
+   7 scenari dal vivo e il tarocco del campo `condivisa`.
+8. **`ANALISI_riutilizzo_cervello.txt` non aggiornato** (tabella versioni già
+   arretrata prima di questi interventi: vi dice controllore `0.4.2`, ora `0.8.2`).
 
 ---
 
-## 7. Vincoli rispettati
+## 5. Vincoli rispettati
 
-- ✅ **nessun secondo motore, nessun worker, nessun thread, nessun file nuovo**: il residuo vive in `isola_azione_stato.json`, che esisteva già; `room` e gli altri campi **non vengono toccati**
-- ✅ nessuna tabella, nessuna migrazione, nessun archivio `.jsonl` scritto o letto
-- ✅ **nessuna chiusura silenziosa**: la chiave la toglie solo `dichiara_conclusione()`
-- ✅ **nessuna azione, mossa o decisione attribuita a Emi** (il residuo contiene solo passi del motore; il passaggio registra l'**obiettivo** dichiarato dal Pianificatore, non mosse di Emi)
-- ✅ **TAB Azioni, Pensieri, Intuizioni, Desideri, Memoria, recupero dei ricordi, Statuto, prompt esterni, cronologia, `webui.db`, UI Qt** intatti
-- ✅ sospensione/riprresa, rumore, ricongiungimento **invariati**: il rifiuto di H24 scatta **solo** con un'attività condivisa aperta
-- ✅ riuso dei moduli esistenti: le due nuove funzioni stanno in `isola_azioni.py` (dove vive già il formato del file), il Controllore le importa, la shell le legge
+- ✅ **nessuna chiusura automatica**: la chiave la toglie solo `dichiara_conclusione()`; una nuova azione, un cambio di attività o un passaggio **non** chiudono
+- ✅ **nessun secondo motore, nessun worker, nessun file nuovo, nessuna tabella**: residuo in `isola_azione_stato.json` (già esistente), `room` e gli altri campi intatti
+- ✅ **nessuna azione, mossa o decisione attribuita a Emi**
+- ✅ archivi `.jsonl`, memoria, cronologia, `webui.db`, Statuto, prompt esterni **intatti**
+- ✅ **UI, Pensieri, Desideri, Intuizioni non toccati**
+- ✅ H24, sospensione/riprresa, rumore, ricongiungimento **invariati**
+- ✅ modifiche circoscritte ai moduli esistenti: due nuove funzioni pure in `isola_controllore.py`, nessun parametro nuovo in `plan_action()` (firma verificata), `start_staged` retrocompatibile
 
 ---
 
-## 8. Stato
+## 6. Stato
 
-**Chiarimento sul ciclo di vita implementato: 2 file sorgente (`isola_azioni.py`
-`0.10.1`, `isola_controllore.py` `0.8.1`), regola revocata e archiviata, 6 suite
-eseguite verdi (386/386) + `test_condivisa` 60/60 + pannelli invariato.**
+**Correzione mirata completata: `isola_controllore.py 0.8.2`, `isola_azioni.py
+0.10.2`, `PLANNER_VERSION`/`ACTION_ENGINE_VERSION` allineati, commenti della regola
+revocata corretti, `test_condivisa` 91/91, regressione 417/417 + `test_pannelli`
+invariato.**
 
 **Non eseguito e quindi non dichiarato superato:** i 7 scenari **con LM Studio
-acceso**, il comportamento reale di Gemma sul campo `condivisa`, la finestra reale,
-e tutte le prove pratiche di `ANALISI` sez. 4. Qui è provato solo che il
-meccanismo, da solo, non rompe nulla — e che **una nuova azione di Emi non chiude
-più niente**.
+acceso**, il comportamento reale di Gemma su prosecuzione/ampliamento/cambio, la
+finestra reale, e tutte le prove pratiche di `ANALISI` sez. 4.

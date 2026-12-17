@@ -45,6 +45,17 @@
 #   piano vecchio o un modello che non lo produce resta comunque valido.
 #   Il campo serve al motore azioni per far sopravvivere l'attivita'
 #   alla fine dell'episodio: qui il Pianificatore si limita a esprimerlo.
+#   PLANNER_VERSION era rimasto a "v0.11.1-progressivo": allineato al
+#   valore di questa testata ("v0.12.0-condivisa"). Nessun cambi di
+#   logica: la costante non viene usata da nessuna parte.
+#
+# NOTA (0.12.0) — RICONOSCIMENTO DELLA PROSECUZIONE: quando un'attivita'
+#   condivisa e' gia' aperta, l'istruzione che dice al modello di
+#   interpretare il messaggio in quel contesto (e di rispondere
+#   "condivisa": true anche SENZA ripetere "insieme") non sta qui: e'
+#   costruita a runtime dal Controllore e finisce in `conversation`
+#   (isola_controllore.istruzione_proseguimento). Qui resta la regola
+#   generale, usata quando non c'e' nessuna attivita' aperta.
 # =====================================================================
 
 from __future__ import annotations
@@ -59,7 +70,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.11.1-progressivo"
+PLANNER_VERSION = "v0.12.0-condivisa"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per

@@ -1,6 +1,6 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.10.1
-version: 0.10.1
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.10.2
+version: 0.10.2
 
 0.10.1 — CICLO DI VITA: IL PASSAGGIO NON E' UNA CHIUSURA
   Chiarimento di Emi: una NUOVA AZIONE non chiude l'attivita' condivisa.
@@ -21,8 +21,10 @@ version: 0.10.1
   "attivita_condivisa" di isola_azione_stato.json — il file gia'
   esistente, nessun file nuovo, nessuna tabella, nessun worker.
   La conclusione di un episodio operativo NON chiude l'attivita'
-  condivisa: la chiude solo il Controllore (dichiarazione esplicita
-  di Emi o nuova azione esplicita di Emi), togliendo la chiave.
+  condivisa: la chiude SOLO il Controllore, e soltanto su dichiarazione
+  ESPPLICITA di Emi, togliendo la chiave. (La seconda via che questa
+  riga citava in origine — "o nuova azione esplicita di Emi" — e' stata
+  REVOCATA: vedi 0.10.1 e docs/VERIFICA.md sez. 3.)
   Nuove funzioni di modulo: leggi_attivita_condivisa(),
   chiudi_attivita_condivisa() (scrittura atomica temp + os.replace).
 
@@ -199,7 +201,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.9.6"
+ACTION_ENGINE_VERSION = "v0.10.2"
 
 
 def utc_now() -> str:

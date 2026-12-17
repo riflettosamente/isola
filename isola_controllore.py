@@ -1,6 +1,31 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.8.1
+version: 0.8.2
+
+0.8.2 — CONTINUITA' E CHIUSURA SICURA (correzione mirata)
+  (1) PROSECUZIONE: istruzione_proseguimento() viene aggiunta al
+      contesto del Pianificatore quando un'attivita' condivisa e' gia'
+      aperta: il messaggio di Emi va interpretato IN QUEL CONTESTO e una
+      prosecuzione/ampliamento («continuiamo a leggere», «andiamo avanti
+      con la partita», «guardiamo il film fino alla fine») va segnalato
+      con condivisa=true ANCHE SENZA ripetere «insieme».
+      Rete di sicurezza: coerente_con_attivita_aperta() confronta
+      obiettivo + intent del residuo con l'obiettivo nuovo (prefissi di
+      4 caratteri, parole comuni escluse). Se il messaggio e' coerente
+      il piano viene promosso a condivisa anche quando il modello ha
+      omesso il campo: NON viene marcato come cambio di attivita'.
+      Restano distinti: prosecuzione (stesso obiettivo), ampliamento
+      (obiettivo esteso, condivisa=true) e cambio effettivo (nessuna
+      corrispondenza -> passaggio marcato).
+  (2) CONCLUSIONE SICURA: dichiara_conclusione() non e' piu' una
+      corrispondenza di sottostringa. Un match vale SOLO se cade in una
+      frase dichiarativa (nessun "?"), non e' negato nelle 4 parole
+      precedenti e non e' accompagnato da un'intenzione di continuare.
+      «Non abbiamo finito», «Hai finito?», «Non credo che abbiamo
+      finito», «Possiamo continuare?» NON chiudono. In caso di dubbio
+      l'attivita' resta aperta.
+  (3) La chiusura resta UNA sola via: dichiarazione esplicita. Nessuna
+      nuova via, nessun nuovo stato, nessun file.
 
 0.8.1 — CICLO DI VITA: TRE CASI, LA CHIUSURA SOLO ESPLICITA
   Chiarimento di Emi sul ciclo di vita: una NUOVA AZIONE nel suo
@@ -279,28 +304,172 @@ LOGGER = logging.getLogger(__name__)
 # ---------------------------------------------------------------------
 # ATTIVITA' CONDIVISA (docs/VERIFICA.md sez. 2.4)
 # ---------------------------------------------------------------------
-# Frasi con cui Emi DICHIARA la conclusione. Scelta conservativa: solo
-# formulazioni esplicite di chiusura, mai una classificazione implicita.
-# Il riconoscimento testuale e' fragile (rischio 3 della proposta): per
-# questo non e' l'unica via — la regola deterministica e' "nuova azione
-# esplicita di Emi". Fra le due vale la PRIMA che scatta.
+# RICONOSCIMENTO DELLA CONCLUSIONE — conservativo (0.8.2).
+# Prima era una semplice corrispondenza di sottostringa: «Non abbiamo
+# finito», «Hai finito?» e «Non credo che abbiamo finito» chiudevano
+# l'attivita' per FALSO POSITIVO. Ora un match vale SOLO se:
+#   (a) cade in una frase DICHIARATIVA (nessun "?" nella frase);
+#   (b) non e' negato nelle 4 parole precedenti della stessa frase;
+#   (c) non e' seguito da un incerto («ci siamo quasi»);
+#   (d) il messaggio non esprime intenzione di continuare
+#       («continuiamo», «possiamo continuare», «andiamo avanti», …).
+# L'unica via di chiusura resta QUESTA: la regola "nuova azione
+# esplicita di Emi" e' stata REVOCATA (0.8.1). In caso di dubbio
+# l'attivita' RESTA APERTA, che e' la scelta prudente.
 FRASI_CONCLUSIONE = (
-    "abbiamo finito", "ci siamo", "l'abbiamo finita", "abbiamo chiuso",
-    "possiamo chiuderla", "puoi chiuderla", "chiudila", "chiusa così",
-    "chiusa cosi", "e finita", "è finita", "basta così", "basta cosi",
-    "lascia perdere", "puoi lasciar perdere", "non serve continuare",
-    "non serve più", "non serve piu", "hai finito", "abbiamo finito insieme",
-    "giochiamo dopo", "ci torniamo dopo", "fine dell'attivita",
-    "fine dell'attività", "attivita conclusa", "attività conclusa",
+    r"abbiamo finit[oa]",
+    r"l'abbiamo finit[oa]",
+    r"abbiamo chiuso",
+    r"ci siamo",
+    r"\be finita\b",
+    r"basta cosi",
+    r"chiusa cosi",
+    r"possiamo chiuderla",
+    r"puoi chiuderla",
+    r"chiudila",
+    r"lascia perdere",
+    r"puoi lasciar perdere",
+    r"giochiamo dopo",
+    r"ci torniamo dopo",
+    r"fine dell'attivita",
+    r"attivita conclusa",
+    r"non serve piu",
+    r"non serve continuare",
 )
+_NEGAZIONI = (
+    "non", "mai", "niente", "nessun", "nessuna", "nessuno",
+    "nemmeno", "neppure", "mica", "senza",
+)
+_NON_CONTINUA = (
+    "continuiamo", "continua", "continuare", "proseguiamo", "prosegui",
+    "andiamo avanti", "ancora", "un altro", "un'altra", "di nuovo",
+    "ripetiamo", "ripeti", "proseguire",
+)
+_INCERTI = ("quasi", "manca", "poco", "potevamo", "stiamo per")
+
+
+ACCENTI = {
+    "à": "a", "è": "e", "é": "e", "ì": "i", "ò": "o", "ù": "u", "ï": "i",
+}
+
+
+def _normalizza(testo: str) -> str:
+    """Minuscole, apostrofi uniti, accenti tolti: le frasi sono ASCII."""
+    t = str(testo or "").lower().replace("’", "'")
+    for chiave, valore in ACCENTI.items():
+        t = t.replace(chiave, valore)
+    return t
 
 
 def dichiara_conclusione(testo: str) -> bool:
-    """True SOLO su una dichiarazione esplicita di chiusura da Emi."""
-    t = str(testo or "").lower().replace("’", "'").strip()
+    """True SOLO su una dichiarazione esplicita, dichiarativa, non negata.
+
+    0.8.2 — nessuna corrispondenza di sottostringa grezza: ogni guardia
+    che non passa tiene l'attivita' APERTA. «Non abbiamo finito»,
+    «Hai finito?», «Non credo che abbiamo finito» e «Possiamo
+    continuare?» restano tutti False.
+    """
+    t = _normalizza(testo).strip()
     if not t:
         return False
-    return any(frase in t for frase in FRASI_CONCLUSIONE)
+    # (d) nessuna intenzione di continuare, in tutto il messaggio
+    if any(segnale in t for segnale in _NON_CONTINUA):
+        return False
+    # (a) si guardano SOLO le frasi dichiarative: il delimitatore tiene
+    # l'informazione, per questo non lo si butta via con un split secco.
+    parti = re.split(r"([.!?\n;]+)", t)
+    # indici pari = frasi, dispari = delimitatori; l'ULTIMA frase puo'
+    # non avere delimitatore ("basta così" non finisce per punto).
+    for i in range(0, len(parti), 2):
+        frase = parti[i].strip()
+        delimitatore = parti[i + 1] if i + 1 < len(parti) else ""
+        if not frase or "?" in delimitatore:
+            continue                       # domanda: non chiude
+        for pattern in FRASI_CONCLUSIONE:
+            m = re.search(pattern, frase)
+            if not m:
+                continue
+            parole = frase[:m.start()].split()
+            if any(p in _NEGAZIONI for p in parole[-4:]):
+                break                      # (b) negato nella stessa frase
+            if any(c in frase[m.end():].split()[:2] for c in _INCERTI):
+                break                      # (c) incerto dopo il match
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------
+# PROSECUZIONE vs CAMBIO (0.8.2) — due ausili, nessun classificatore
+# ---------------------------------------------------------------------
+# Parole comuni escluse dal confronto (prefissi di 4 caratteri, come
+# li produce _prefissi): se contassero, due obiettivi qualsiasi
+# sembrerebbero coerenti.
+_PAROLE_ARRESTATE = {
+    "atti", "inse", "insi", "ques", "quel", "dell", "dall", "nell",
+    "degl", "esse", "stat", "star", "stess", "cosa", "fare", "fatt",
+    "esser", "stato", "avant", "insi",
+}
+
+
+def _prefissi(*pezzi: str) -> set:
+    """Prefissi di 4 caratteri delle parole contenuto (desinenze tolte)."""
+    out = set()
+    for pezzo in pezzi:
+        for token in re.findall(r"[a-z0-9']+", _normalizza(str(pezzo or ""))):
+            if len(token) < 4:
+                continue
+            prefisso = token[:4]
+            if prefisso in _PAROLE_ARRESTATE:
+                continue
+            out.add(prefisso)
+    return out
+
+
+def coerente_con_attivita_aperta(residuo: dict, obiettivo: str) -> bool:
+    """True se il nuovo obiettivo e' coerente con l'attivita' aperta.
+
+    Rete di SICUREZZA, non un classificatore: serve solo a non marc come
+    «cambio di attivita» una prosecuzione semanticamente coerente.
+    Confronta obiettivo + intent del residuo contro il nuovo obiettivo
+    (prefissi di 4 caratteri: leggere/leggiamo, guardare/guardiamo si
+    riconoscono). Conservativo in entrambe le direzioni: senza
+    corrispondenza si segna il passaggio, che NON chiude nulla.
+    """
+    if not isinstance(residuo, dict) or not residuo:
+        return False
+    intenti = [str(i) for i in (residuo.get("intent") or [])
+               if str(i or "").strip()]
+    vecchi = _prefissi(residuo.get("obiettivo"), *intenti)
+    nuovi = _prefissi(obiettivo)
+    if not vecchi or not nuovi:
+        return False
+    return bool(vecchi & nuovi)
+
+
+def istruzione_proseguimento(residuo: dict) -> str:
+    """Istruzione al Pianificatore quando un'attivita' e' gia' aperta.
+
+    Va SOLO nel `conversation` di plan_action: non entra in
+    registro_azioni() ne' in contesto_assenza(), che sono prompt della
+    chat e non del Pianificatore.
+    """
+    if not isinstance(residuo, dict) or not residuo:
+        return ""
+    obiettivo = str(residuo.get("obiettivo") or "").strip()
+    return (
+        "\nATTIVITA' CONDIVISA APERTA (obiettivo: "
+        + (obiettivo or "non dichiarato")
+        + "). Interpreta questo messaggio IN QUESTO CONTESTO: se lo fa "
+          "proseguire, riprendere o ampliare QUESTA attività — anche "
+          "SENZA ripetere la parola «insieme», per esempio «continuiamo "
+          "a leggere il prossimo capitolo», «andiamo avanti con la "
+          "partita», «guardiamo il film fino alla fine» — rispondi con "
+          '"condivisa": true. Cambio effettivo di attività (altro '
+          "argomento, altro obiettivo) → "
+          '"condivisa": false. Se il messaggio è anche solo in parte '
+          "una ripresa di questa attività, scegli true: tenerla aperta "
+          "è la scelta prudente."
+    )
 
 
 def riga_attivita_condivisa(residuo: dict) -> str:
@@ -2609,7 +2778,12 @@ class Controllore:
         # Passa in `conversation`: nessun parametro nuovo in plan_action.
         riga_condivisa = riga_attivita_condivisa(attivita)
         if riga_condivisa:
-            contesto += "\n" + riga_condivisa
+            # 0.8.2 — con l'attivita' aperta il Pianificatore riceve
+            # anche l'istruzione di interpretare il messaggio in quel
+            # contesto: una prosecuzione vale come condivisa anche senza
+            # ripetere «insieme».
+            contesto += ("\n" + riga_condivisa
+                         + istruzione_proseguimento(attivita))
         prenotato = False
         prenota = getattr(self, "prenota_pianificatore", None)
         rilascia = getattr(self, "rilascia_pianificatore", None)
@@ -2649,6 +2823,15 @@ class Controllore:
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
+            # 0.8.2 — RETE DI SICUREZZA SULLA PROSECUZIONE: se esiste un'
+            # attivita' condivisa aperta e il nuovo obiettivo le e'
+            # coerente, non e' un cambio di attivita' — anche se il
+            # modello ha omesso "condivisa". Si promuove il piano a
+            # condiviso (resta aperta, nessun "passaggio" marcato).
+            if (attivita and not outcome.get("condivisa")
+                    and coerente_con_attivita_aperta(
+                        attivita, str(outcome.get("obiettivo") or ""))):
+                outcome["condivisa"] = True
             # Il motore deve accettare l'episodio PRIMA che Isola dichiari
             # di aver iniziato. La decisione del pianificatore, da sola,
             # non prova che l'azione sia partita.
