@@ -504,3 +504,77 @@ DA VERIFICARE SU PC
     Gemma proponga attivita' coerenti con le fonti;
   - che un'iniziativa con contesto vuoto riprenda il messaggio di prima;
   - che il ciclo dei pensieri non mostri variazioni di focus/cooldown.
+
+==============================================================
+H24 FASE 3 — PASSO 6: CORREZIONI MIRATE
+16-12-2026 · docs/VERIFICA.md (parte Y)
+==============================================================
+
+MODIFICA (1 file sorgente)
+
+  isola_cognitive_engine.py        0.7.0 -> 0.7.1
+    ~ _riga_attivita()             ora e' davvero @staticmethod e la
+                                   firma NON contiene piu' self:
+                                   self._riga_attivita(testo) passa un
+                                   solo argomento.
+    ~ primo()                      chiavi ora con intuition_desire in
+                                   testa (il campo REALE del contenuto)
+    ~ filtro "aperto"              esclude anche i record con
+                                   archived_at valorizzato
+    ~ refuso                       "compleata" -> "completata"
+
+DIFETTO 1 — STATICO CON self
+
+  Nel codice consegnato al passo 6 il metodo era un metodo d'istanza
+  SENZA decoratore (def _riga_attivita(self, testo)), quindi la chiamata
+  funzionava: il TypeError descritto in revisione NON si era verificato
+  nella forma descritta. Resta vero che il metodo non usa self: portato
+  a @staticmethod con firma senza self, che e' la forma corretta in
+  entrambi i casi.
+
+DIFETTO 2 — intuition_desire (REALE, confermato)
+
+  Verificato su archivi/isola_intuizioni.jsonl del backup (50 record):
+    chiavi: id, timestamp, source, category, category_free,
+            intuition_desire, status, use_count, score, ...
+    status: RESTING (49), AVAILABLE (1)
+    category: IMMAGINAZIONE (38), DESIDERIO (7), CURIOSITA (4), DUBBIO (1)
+  Il contenuto sta TUTTO in intuition_desire: con la vecchia lista di
+  chiavi (text/thought/intuition/content/message) ogni intuizione aperta
+  veniva recuperata VUOTA e scartata dal filtro di lunghezza. Le
+  intuizioni e i desideri non entravano mai nel contesto.
+
+TEST (tools/test_p6.py, sezione 9) — 47 OK totali
+
+  9a resoconto di isola.db con origine="azione" -> spunto
+     "[Cosa ho gia' fatto] sistemare la biblioteca — completata"
+     senza ID, senza "Passi completati", senza "Esito verificato"
+  9b record REALI con intuition_desire -> contenuto recuperato;
+     category DESIDERIO riconosciuta come "Desiderio aperto";
+     record con status=ARCHIVED escluso;
+     nessun record o archivio modificato (mtime + contenuto identici)
+  9c ciclo dei pensieri invariato, RNG globale invariato, nessun .tmp
+
+REGRESSIONE
+
+  tools/test_h24.py  64 OK   passi 1, 2, 2b, 3, 4
+  tools/test_p5.py   69 OK   passo 5 + correzioni A e B
+  tools/test_p6.py   47 OK   passo 6 + correzioni mirate
+  TOTALE            180 OK
+
+TEST NEL REPOSITORY
+
+  I tre file sono nel repository, in tools/: non sono locali ad ARENA.
+  Esecuzione:  python3 tools/test_h24.py
+               python3 tools/test_p5.py
+               python3 tools/test_p6.py
+  Nessuna dipendenza esterna, nessun LM Studio. Non entrano nel bundle
+  (Vite parte da src/).
+
+NON MODIFICATO
+
+  isola_pianificatore.py · isola_controllore.py · isola_azioni.py ·
+  isola_conversazione.py · isola_memoria.py · isola_posizioni.py ·
+  UI PySide6/Qt · prompt esterni · regole H24 · resoconti · memoria.
+
+NESSUN TEST MANUALE SU WINDOWS ESEGUITO.

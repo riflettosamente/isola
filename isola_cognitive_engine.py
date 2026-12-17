@@ -1,7 +1,22 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.0
+version: 0.7.1
+
+0.7.1 — CORREZIONI MIRATE A contesto_iniziativa_autonoma()
+  1) _riga_attivita() ora e' davvero @staticmethod con firma SENZA self:
+     la chiamata self._riga_attivita(testo) passa un solo argomento. (La
+     forma con @staticmethod + self avrebbe dato TypeError, intercettato
+     dal try/except: il resoconto diventava uno spunto vuoto.)
+  2) primo() considera ora anche intuition_desire, che e' il campo REALE
+     del contenuto in isola_intuizioni.jsonl. Senza, tutte le intuizioni
+     aperte venivano recuperate vuote e scartate dal filtro di lunghezza.
+  3) Un record con archived_at e' considerato archiviato anche se lo
+     status non dice ARCHIVED (stesso intento di esclusione).
+  Verificato su record reali del formato (50 record del backup):
+  category DEsIDIERIO/CURIOSITA/IMMAGINAZIONE/DUBBIO, status
+  RESTING/AVAILABLE, campo intuition_desire. Nessun record o archivio
+  modificato.
 
 0.7.0 — H24 FASE 3, PASSO 6: contesto_iniziativa_autonoma()
   Nuovo punto di accesso che raccoglie gli spunti cognitivi per le
@@ -1758,8 +1773,13 @@ class IsolaCognitiveEngine:
     # =================================================================
     # H24 FASE 3, PASSO 6 — SPUNTO PER L'INIZIATIVA AUTONOMA
     # =================================================================
-    def _riga_attivita(self, testo: str) -> str:
-        """Obiettivo + esito di un resoconto, in una riga. Solo lettura."""
+    @staticmethod
+    def _riga_attivita(testo: str) -> str:
+        """Obiettivo + esito di un resoconto, in una riga. Solo lettura.
+
+        STATIC: non tocca l'istanza, e la chiamata resta
+        self._riga_attivita(r.get("testo")) — un solo argomento.
+        """
         righe = [r.strip() for r in str(testo or "").replace("\r\n", "\n").split("\n")]
         obiettivo = next((r.split(":", 1)[1].strip()
                           for r in righe if r.startswith("Obiettivo:")), "")
@@ -1767,7 +1787,7 @@ class IsolaCognitiveEngine:
             return ""
         esito = next((r.split(":", 1)[1].strip()
                       for r in righe if r.startswith("Esito verificato")), "")
-        stato = ("compleata" if "COMPLETATO" in esito.upper()
+        stato = ("completata" if "COMPLETATO" in esito.upper()
                  else "annullata" if "ANNULLATO" in esito.upper()
                  else "in corso")
         return f"{obiettivo[:120]} — {stato}"
@@ -1805,7 +1825,13 @@ class IsolaCognitiveEngine:
                 return
             candidati.append((priorita, etichetta, pulito[:limite]))
 
-        def primo(records, chiavi=("text", "thought", "intuition", "content", "message")):
+        # intuition_desire e' il campo REALE del contenuto in
+        # isola_intuizioni.jsonl (verificato su archivi/isola_intuizioni
+        # del backup: 50 record, chiavi id/timestamp/source/category/
+        # category_free/intuition_desire/status/use_count/...). Senza,
+        # ogni intuizione aperta veniva recuperata vuota e scartata.
+        def primo(records, chiavi=("intuition_desire", "text", "thought",
+                                  "intuition", "content", "message")):
             for r in records or []:
                 for k in chiavi:
                     v = str(r.get(k) or "").strip()
@@ -1815,8 +1841,15 @@ class IsolaCognitiveEngine:
 
         # --- TRACCIA: intuizioni e desideri ancora APERTI (priorita' 0)
         try:
-            aperte = [r for r in self._read_jsonl(self.intuitions_file)
-                      if str(r.get("status") or "").upper() != "ARCHIVED"]
+            # "aperto" = status != ARCHIVED (stesso criterio di
+            # Controllore.desideri()) E senza archived_at: un record con
+            # il timestamp di archiviazione e' archiviato, anche se lo
+            # status non lo dice.
+            aperte = [
+                r for r in self._read_jsonl(self.intuitions_file)
+                if str(r.get("status") or "").upper() != "ARCHIVED"
+                and not str(r.get("archived_at") or "").strip()
+            ]
             for r in aperte[-3:]:
                 categoria = str(r.get("category") or r.get("category_free") or "").strip()
                 etichetta = ("Desiderio aperto" if categoria.upper() == "DESIDERIO"
