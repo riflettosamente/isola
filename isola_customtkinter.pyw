@@ -1,6 +1,12 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.4.0
+version: 1.4.1
+
+1.4.1 — FASE 1 MEMORYVISION: iniezione del worker nel tool visivo
+  _memoria_visiva.llm = llm: la richiesta multimodale passa da
+  IsolaLLM.interprete() invece che da una chiamata HTTP diretta.
+  Nessun altro cambi: Valves, registrazione degli strumenti,
+  motore, H24 e UI invariati.
 
 1.4.0 — H24 RISPETTOSA DI UN'ATTIVITA' CONDIVISA APERTA
   (docs/VERIFICA.md, sez. 2.3)
@@ -1143,6 +1149,11 @@ def costruisci(
         _memoria_visiva.valves.VISUAL_DIR = str(uploads / "memoryvision")
         _memoria_visiva.valves.LMSTUDIO_API_URL = llm.chat_url
         _memoria_visiva.valves.VISION_MODEL = llm.model
+        # FASE 1 MEMORYVISION: la richiesta multimodale passa dal worker
+        # unico (IsolaLLM.interprete) invece che da una chiamata HTTP
+        # diretta. Il payload con image_url va invariato: nessuna modifica
+        # a isola_llm.py. Senza questa iniezione il tool resta standalone.
+        _memoria_visiva.llm = llm
 
         _elenco = [
             (
