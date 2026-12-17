@@ -1,7 +1,27 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.1
+version: 0.7.2
+
+0.7.2 — DIAGNOSTICA PENSIERI (Isola Pensiero, nessun cambio di logica)
+  generate_thought_via_lm_studio(): il ramo
+  except (ValueError, KeyError, TypeError) SCARTAVA l'eccezione in
+  silenzio, mentre il pannello diceva "Controlla il log" — che non
+  conteneva nulla. Ora:
+    - inizializzazione SICURA prima del try: fase, tentativo (nasce
+      dentro il ciclo e potrebbe non essere mai assegnato), finish_reason,
+      choice;
+    - LOGGER.exception con tipo, messaggio e TRACEBACK COMPLETO;
+    - marcatore di fase a ogni passaggio (preparazione, richiesta,
+      stream, estrazione, interpretazione, salvataggio);
+    - guard annidato: la diagnostica non puo' generare una seconda
+      eccezione ne' sostituire quella reale.
+  Registrati SOLO fase, tentativo, trigger, finish_reason, tipo e
+  messaggio: NESSUN prompt, NESSUN DNA, NESSUNA cronologia della chat.
+  Messaggio mostrato in UI INVARIATO, letteralmente.
+  Non toccati: logica di generazione, _stream_chat_completion(),
+  isola_cognizione.py, isola_llm.py, chat, memoria, desideri, intuizioni,
+  azioni, autonomia H24.
 
 0.7.1 — CORREZIONI MIRATE A contesto_iniziativa_autonoma()
   1) _riga_attivita() ora e' davvero @staticmethod con firma SENZA self:
@@ -2220,6 +2240,17 @@ class IsolaCognitiveEngine:
             "stream": True,
         }
 
+        # --- DIAGNOSTICA PENSIERI (Isola Pensiero, 16-12-2026) ---
+        # Inizializzata PRIMA del try, come richiesto: "tentativo" nasce
+        # dentro il ciclo for e potrebbe non essere mai assegnato se
+        # l'eccezione arriva prima del primo giro; "fase" dice a che
+        # punto siamo arrivati. Si registra SOLO tipo, messaggio, fase,
+        # tentativo e finish_reason: MAI prompt, DNA, cronologia della
+        # chat o altri contenuti personali.
+        fase = "preparazione"
+        tentativo: int = 0
+        finish_reason = None
+        choice = None
         try:
             choice = None
             # Il ciclo dei tentativi deve RISPETTARE il tetto della
@@ -2230,11 +2261,16 @@ class IsolaCognitiveEngine:
             budgets = self._budgeti_pensiero(
                 modalita, max_pensiero, self.max_tokens, self.retry_max_tokens)
 
+            fase = "richiesta"
             for attempt, token_budget in enumerate(budgets, start=1):
                 payload["max_tokens"] = token_budget
+                tentativo = attempt
                 choice = self._stream_chat_completion(payload, cancel_check)
                 if choice is None:
                     return None
+                fase = "stream"
+                if isinstance(choice, dict):
+                    finish_reason = choice.get("finish_reason")
                 if choice.get("finish_reason") != "length":
                     break
 
@@ -2250,6 +2286,7 @@ class IsolaCognitiveEngine:
                     None,
                 )
 
+            fase = "estrazione"
             message = choice.get("message") or {}
             thought_text = self._extract_final_content(message)
             thought_text = fix_mojibake(thought_text)
@@ -2298,6 +2335,7 @@ class IsolaCognitiveEngine:
             trace_context = None
             if top_intuition and intuition_id:
                 trace_context = {"id": intuition_id, "text": top_intuition}
+            fase = "interpretazione"
             interpretation = self.interpret_thought_semantically(
                 thought_text, cancel_check, trace_context=trace_context
             )
@@ -2325,6 +2363,7 @@ class IsolaCognitiveEngine:
 
             has_internal_memory = bool(last_thought or top_intuition)
 
+            fase = "salvataggio"
             self._save_thought(
                 thought_text,
                 emotion,
@@ -2408,7 +2447,32 @@ class IsolaCognitiveEngine:
                 None,
                 None,
             )
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError) as errore:
+            # DIAGNOSTICA (Isola Pensiero, 16-12-2026): prima questa
+            # eccezione veniva SCARTATA in silenzio e il pannello diceva
+            # "Controlla il log" senza che ci fosse nulla da leggere.
+            # Ora il traceback ARRIVA nel log.
+            # Contenuti registrati: fase, tentativo, trigger, finish_reason,
+            # tipo e messaggio dell'eccezione. NESSUN prompt, NESSUN DNA,
+            # NESSUNA cronologia della chat.
+            # Il try/except garantisce che la diagnostica non possa mai
+            # generare una seconda eccezione e sostituire l'errore reale.
+            try:
+                LOGGER.exception(
+                    "Pensiero non generato | fase=%s | tentativo=%d | "
+                    "trigger=%s | finish=%s | %s: %s",
+                    fase, tentativo, trigger_source,
+                    finish_reason if finish_reason is not None else "-",
+                    type(errore).__name__, errore,
+                )
+            except Exception:  # noqa: BLE001 — la diagnostica non deve mai rompere
+                try:
+                    LOGGER.error(
+                        "Pensiero non generato: diagnostica non disponibile "
+                        "(fase=%s, tentativo=%d)", fase, tentativo,
+                    )
+                except Exception:  # noqa: BLE001 — nemmeno il log di riserva
+                    pass
             return (
                 "Errore",
                 "#ff4a4a",

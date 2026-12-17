@@ -1,171 +1,163 @@
-# VERIFICA — Isola Pensiero: diagnosi mirata del malfunzionamento
+# VERIFICA — Isola Pensiero: strumentazione diagnostica applicata
 
-**Data:** 16-12-2026 · **SOLA ANALISI — NESSUN FILE MODIFICATO, nessuna correzione applicata.**
-**Sintomo:** il pannello «Isola Pensiero» mostra di continuo *«LM Studio ha restituito una risposta non valida. Controlla il log.»* · chat, desideri, intuizioni, memoria, azioni e H24 funzionano.
+**Data:** 16-12-2026 · **Modifica diagnostica applicata · `isola_cognitive_engine.py 0.7.1 → 0.7.2`**
+**Test: 234/234** (24 diagnostica · 30 separazione · 47 passo 6 · 64 passi 1–4 · 69 passo 5 + A + B)
+`tsc` ✅ · `build` ✅ · **La causa NON è stata corretta** (come richiesto).
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
 
 ---
 
-## 1. Punto esatto in cui nasce il problema
+## 1. Modifica esatta — `isola_cognitive_engine.py`, `generate_thought_via_lm_studio()`
 
-**`isola_cognitive_engine.py` → `generate_thought_via_lm_studio()`**, ramo finale del grande `try`:
-
-```python
-except (ValueError, KeyError, TypeError):
-    return ("Errore", "#ff4a4a",
-            "LM Studio ha restituito una risposta non valida. Controlla il log.",
-            None, None)          # ← nessun LOGGER, nessun str(error)
-```
-
-**Perché è l'unico punto che può produrre quel testo** (dimostrato leggendo i percorsi):
-
-| dove | cosa succede | il pannello vedrebbe |
-|---|---|---|
-| `IsolaLLM._lavoratore` (`isola_llm.py`) | `except Exception` → **`LOGGER.exception("Errore non gestito in %s", req)`** → `req.risultato = None` | **nulla** (il worker ignora `None`) |
-| `IsolaLLM._esegui` | solo `requests.RequestException` → log + `return None` | **nulla** |
-| `Controllore._genera` | `except Exception` → **`LOGGER.exception("Generazione del pensiero fallita")`** | **nulla** |
-| `generate_thought_via_lm_studio` | `except (ValueError, KeyError, TypeError)` → **nessun log** | **il messaggio generico** ✅ |
-
-Quindi: **il messaggio che vedi è prodotto esclusivamente dal ramo che non
-registra nulla.** Il consiglio «Controlla il log» è inapplicabile **per
-costruzione**: in quel ramo non c'è traceback da leggere.
-
-**Seconda conseguenza:** il `return` è **prima** di `_save_thought` → il pensiero
-non viene archiviato, il ciclo riprova alla scadenza successiva e ricasca →
-per questo «continua ad uscire».
-
-*(Correzione alla mia ipotesi precedente: avevo indicato come primo sospetto
-`isola_llm.py:453`, `raise ValueError(f"Errore stream LM Studio: …")`. **È
-escluso**: quella eccezione nasce nel thread worker, viene catturata da
-`_lavoratore` con log, e l'esito è `None` → silenzio, non questo messaggio.)*
-
-## 2. Percorso della richiesta e della risposta, fase per fase
-
-| # | fase | dove | esito possibili | traccia nel log |
-|---|---|---|---|---|
-| **1** | costruzione della richiesta | `generate_thought_via_lm_studio` (thread chiamante): `payload` con `model`, system+user prompt, `stream: True` | — | no |
-| **2** | coda e worker | `Cognizione._stream_chat_completion` → `IsolaLLM.pensiero` → `esegui` → `PriorityQueue` → `_lavoratore` → `_esegui` → `_post_stream` | `requests.RequestException` → log + `None` | **sì** (`Richiesta a LM Studio fallita`) |
-| **3** | HTTP + streaming | `raise_for_status` · `_forza_utf8` · `iter_lines` · `data:` · `[DONE]` | `HTTPError`/`Timeout` → come sopra | **sì** |
-| **4** | frame SSE | `json.loads(line)` → **`JSONDecodeError` catturato a parte** (`isola_llm.py:448`) → DEBUG + `continue` | non arriva al chiamante | **sì** (DEBUG) |
-| **5** | errore nel frame | `chunk.get("error")` → `raise ValueError` (`:453`) → catturato dal worker | → `None` → silenzio | **sì** (`Errore non gestito in …`) |
-| **6** | estrazione contenuto | `choice.get("message")` · `_extract_final_content` (difensivo: str/lista/altro → `""`) · `fix_mojibake` (cattura `UnicodeEncode/DecodeError`) | `AttributeError` se `choice` non è un dict → esce dal ramo → log di `_genera` | **sì** |
-| **7** | anti-duplicato | `_read_jsonl` (cattura `JSONDecodeError`/`OSError`) · `_normalized_similarity` | `AttributeError` se un campo non è stringa | sì (altrove) |
-| **8** | classificazione | `_classify_emotion`, `_detect_intuition_type` (regex su stringa) | sicuri | — |
-| **9** | **interpretazione semantica** | `interpret_thought_semantically` (`isola_cognizione`): **seconda chiamata** a LM Studio (`llm.interprete`, non-stream, priorità bassa) → `_extract_json_object` → campi | qui dentro c'è più codice che altrove; nessun log specifico del ramo | solo «nessun JSON nella risposta» (INFO) |
-| **10** | salvataggio | `_save_thought` → `_atomic_write_jsonl` | `TypeError` da `json.dumps` → **nel ramo che non logga** | no |
-| **11** | post-salvataggio | `try` interno con `except Exception` → `LOGGER.exception("Finalizzazione pensiero fallita…")` | tutto loggato | **sì** |
-
-**Letture fatte prima del `try`** (quindi, se esplodono, finiscono nel log di
-`_genera` e **non** producono il messaggio generico): `load_dna`,
-`get_internal_memory_context`, `update_focus`, `get_recent_discussion`,
-`get_memoryvision_context`, `perform_web_search`, `get_recent_actions_context`,
-`get_websearch_memory`, `get_theme_context`, `_stato_corporeo`,
-`build_temporal_directive`, `_budgeti_pensiero`.
-
-**Esclusi con il codice davanti:**
-
-- `random.choices` con pesi a zero → i pesi sono `1.0/(i+1) × recency`
-  (recency ∈ 0,8–3,0) e `1.0/count`: **sempre positivi**; i pool vuoti escono prima.
-- `int(record.get("use_count"/"reinforcement_count"))` → quelle chiamate stanno
-  in `get_internal_memory_context`, **fuori** dal `try`.
-- `json.loads` sullo SSE → catturato a parte.
-- `json.loads` dell'interprete → dentro `_esegui`, catturato → `None`.
-- **modello/URL**: coincidono (motore `gemma4-12b-qat-uncensored-hauhaucs-balanced`
-  = default di `IsolaLLM`; la shell non passa né `url` né `modello`).
-
-## 3. Causa dimostrata o ipotesi?
-
-**Non ancora dimostrata — e questa è la risposta onesta.**
-
-Quello che **è dimostrato**:
-1. il messaggio nasce solo in un ramo che **non registra l'eccezione**;
-2. **nessun altro percorso** può produrre quel testo;
-3. quindi **i log attuali non consentono** di risalire alla causa: non per un
-   difetto di lettura mio, ma perché l'informazione viene **scartata**.
-
-**Ipostesi ancora da verificare** (in ordine, tutte dentro il `try`):
-
-| # | ipotesi | come si esclude |
-|---|---|---|
-| **H1** | `_save_thought` → `json.dumps` su un valore non serializzabile (`TypeError`) | log con la nuova strumentazione |
-| **H2** | `interpret_thought_semantically` su una risposta dalla forma inattesa (`esito` non-dict → `AttributeError`, o campo mancante) | idem |
-| **H3** | un campo non-stringa in un record degli archivi dentro `_normalized_similarity`/`_classify_emotion` (`AttributeError`) | idem |
-| **H4** | `choice` con una forma diversa da `{finish_reason, message}` | idem |
-
-Nota: `AttributeError` **non** è fra le tre eccezioni catturate → andrebbe a
-`_genera` con traceback. Se quindi il pannello mostra il messaggio generico,
-**H3 e H4 sono probabilmente escluse**: restano **H1 e H2**.
-
-## 4. Strumentazione diagnostica minima proposta (nessun cambio di comportamento)
-
-**Punto unico** — lo stesso `except`, che oggi butta via tutto:
+### 1.1 Inizializzazione sicura **prima** del `try`
 
 ```python
-except (ValueError, KeyError, TypeError):
-    LOGGER.exception(
-        "Pensiero non generato | fase=generazione | modalita=%s | "
-        "tentativo=%s | trigger=%s | finish=%s | choice=%s",
-        modalita, attempt, trigger_source,
-        locals().get("finish_reason"), repr(choice)[:200])
-    return ("Errore", "#ff4a4a",
-            "LM Studio ha restituito una risposta non valida. Controlla il log.",
-            None, None)
+        # --- DIAGNOSTICA PENSIERI (Isola Pensiero, 16-12-2026) ---
+        fase = "preparazione"
+        tentativo: int = 0          # nasce dentro il for: potrebbe non
+        finish_reason = None        # essere mai assegnato se l'eccezione
+        choice = None               # arriva prima del primo giro
+        try:
+            choice = None
+            …
 ```
 
-- **fase** e **tipo/messaggio dell'eccezione** → `LOGGER.exception` porta il
-  traceback completo;
-- **risposta malformata in forma sicura**: `repr(choice)[:200]` — solo la
-  struttura di risposta, **mai** il system prompt (contiene il DNA), mai la
-  cronologia, mai percorsi o identificativi oltre al `trigger_source` che è già
-  nel log;
-- **il testo mostrato in pannello non cambia** → nessun cambio di
-  comportamento del motore Pensieri.
+`tentativo` è inizializzato a `0` **prima** del ciclo: se l'eccezione arriva
+prima del primo tentativo, nel log compare `tentativo=0` invece di un
+`NameError` nella diagnostica stessa.
 
-**Facoltativo, solo se H1/H2 non bastano** — due log di passaggio, sempre INFO,
-con lo stesso criterio di sicurezza:
+### 1.2 Marcatore di fase (5 punti, nessuna modifica di logica)
 
-```python
-LOGGER.info("Pensiero: risposta ricevuta | finish=%s | len=%d",
-            choice.get("finish_reason"), len(thought_text))
-LOGGER.info("Pensiero: interpretazione | json=%s | len=%d",
-            bool(interpretation), len(thought_text))
+| fase | dove |
+|---|---|
+| `preparazione` | inizializzazione |
+| `richiesta` | prima del `for` — quindi anche durante la chiamata a LM Studio |
+| `stream` | dopo la risposta ricevuta |
+| `estrazione` | prima di `choice.get("message")` / `_extract_final_content` |
+| `interpretazione` | prima di `interpret_thought_semantically` |
+| `salvataggio` | prima di `_save_thought` |
+
+Più `tentativo = attempt` e `finish_reason = choice.get("finish_reason")`
+dentro il ciclo (solo se `choice` è un dict).
+
+### 1.3 Il ramo che taceva
+
+```diff
+-        except (ValueError, KeyError, TypeError):
++        except (ValueError, KeyError, TypeError) as errore:
++            try:
++                LOGGER.exception(
++                    "Pensiero non generato | fase=%s | tentativo=%d | "
++                    "trigger=%s | finish=%s | %s: %s",
++                    fase, tentativo, trigger_source,
++                    finish_reason if finish_reason is not None else "-",
++                    type(errore).__name__, errore)
++            except Exception:
++                try:
++                    LOGGER.error("…diagnostica non disponibile (fase=%s, tentativo=%d)", …)
++                except Exception:
++                    pass
+             return ( "Errore", "#ff4a4a",
+                       "LM Studio ha restituito una risposta non valida. Controlla il log.",
+                       None, None )
 ```
 
-**Non propongo** di salvare l'intero payload o il prompt: eccederebbe il bisogno
-e metterebbe il DNA e la cronologia in chiaro nel log.
+- **`LOGGER.exception` dentro l'`except`** → registra **tipo, messaggio e
+  traceback completo** (`exc_info`).
+- **Guard annidato**: se anche solo `LOGGER.exception` dovesse fallire, il
+  fallback è a sua volta protetto → **la diagnostica non può generare una seconda
+  eccezione** né sostituire quella reale.
+- **Messaggio UI invariato, letteralmente** (testato).
 
-## 5. Proposta di correzione circoscritta — **non applicata**
+### 1.4 Cosa NON viene registrato
 
-| # | cosa | file | rischio |
-|---|---|---|---|
-| **1** | `LOGGER.exception` + contesto nel ramo che oggi tace | `isola_cognitive_engine.py` | nessuno: solo log |
-| **2** | *(se serve)* i due log di passaggio della sez. 4 | `isola_cognitive_engine.py` | nessuno: solo log |
-| **3** | *(dopo la diagnosi)* la correzione funzionale reale, che dipenderà da H1/H2 | da decidere | da decidere |
+Solo `fase`, `tentativo`, `trigger_source`, `finish_reason`, tipo e messaggio
+dell'eccezione. **Nessun prompt, nessun DNA, nessuna cronologia della chat,**
+nessun `system_prompt`/`user_content` — verificato da test (sez. D4).
 
-**Nessuna modifica al ciclo cognitivo, ai prompt, a LM Studio, alla chat, alla
-memoria, ai desideri, alle intuizioni, alle azioni o all'autonomia H24.**
-Nessun nuovo motore, classificatore o sistema alternativo. Nessun refactoring.
+**Non toccati:** logica di generazione · `_stream_chat_completion()` ·
+`isola_cognizione.py` · `isola_llm.py` · chat · memoria · desideri · intuizioni ·
+azioni · autonomia H24 · prompt · configurazioni LM Studio.
+
+## 2. Verifiche richieste ✅
+
+| richiesta | esito |
+|---|---|
+| **traceback registrato** | ✅ `exc_info` presente nel record, con `ValueError` e il messaggio dell'eccezione |
+| **fase e tentativo registrati** | ✅ `fase=richiesta · tentativo=1` (eccezione nel ciclo) e `fase=preparazione · tentativo=0` (eccezione prima del ciclo) |
+| **la diagnostica non genera una seconda eccezione** | ✅ con `LOGGER.exception` **e** `LOGGER.error` forzati a esplodere, il metodo **non lancia nulla** e restituisce comunque la tupla UI |
+| **messaggio UI invariato** | ✅ identico anche con il log rotto: `("Errore", "#ff4a4a", "LM Studio ha restituito una risposta non valida. Controlla il log.", None, None)` |
+| **nessun contenuto personale** | ✅ nel log non compaiono `system_prompt`, `user_content`, `storia`, `Tracce di conversazione`, `Il tuo corpo` |
+
+## 3. Test — 234/234 ✅
+
+| suite | esiti |
+|---|---|
+| **`tools/test_diag.py`** (nuova) | **24** — D1 traccia completa · D2 eccezione prima del ciclo · D3 nessuna seconda eccezione · D4 nessun contenuto personale · D5 invarianze |
+| `tools/test_separazione.py` | 30 |
+| `tools/test_p6.py` | 47 |
+| `tools/test_h24.py` | 64 |
+| `tools/test_p5.py` | 69 |
+
+`tsc --noEmit` ✅ · `npm run build` ✅ (1.794 kB) · **27 sorgenti** · 5 file di
+test in `tools/`, tutti eseguibili senza LM Studio.
+
+## 4. ⚠️ Risultato emerso dagli stessi test: la causa è probabilmente individuata
+
+Il test **D2** non applica nessun patch: lascia esplodere il codice reale. Ed esplode qui:
+
+```
+TypeError: IsolaCognitiveEngine._budgeti_pensiero() takes 4 positional arguments but 5 were given
+```
+
+**Perché:** `def _budgeti_pensiero(modalita, max_pensiero, default, retry)` è
+definito **senza `self` e senza `@staticmethod`** (riga 1999), ma viene chiamato
+come `self._budgeti_pensiero(modalita, max_pensiero, …)` → Python passa `self` →
+**5 argomenti contro 4** → `TypeError`.
+
+**Perché spiega tutto il sintomo:**
+
+- la chiamata è **la prima istruzione dentro il `try`** → l'eccezione viene
+  catturata dal ramo che **non loggava** → messaggio generico, log vuoto ✅
+- avviene **a ogni tentativo** di pensiero → «continua ad uscire» ✅
+- nessun altro percorso la usa → chat, desideri, intuizioni, memoria, azioni e
+  H24 **funzionano tutti** ✅
+- il `return` è prima di `_save_thought` → **nessun pensiero viene mai salvato** ✅
+
+**Non è una mia regressione:** ho scaricato l'originale da
+`github.com/riflettosamente/isola` e il difetto c'è **anche lì**, con la stessa
+forma (`def _budgeti_pensiero` senza decoratore, chiamato con `self`, 17
+`@staticmethod` in entrambi i file).
+
+**Stato: NON CORRETTO** — come richiesto, in questa fase si ottiene prima
+l'errore reale dai log. La strumentazione ora lo renderà visibile **alla prima
+esecuzione**: nel log comparirà
+`Pensiero non generato | fase=preparazione | tentativo=0 | … | TypeError: …_budgeti_pensiero()…`
+con il traceback completo.
+
+## 5. Cosa serve da voi
+
+1. **Un giro su PC** col pannello Pensieri → il log deve contenere la riga di
+   cui sopra. Se c'è, la causa è confermata e passiamo alla correzione
+   (`@staticmethod`, una riga).
+2. Se la riga **non** c'è o riporta un'eccezione diversa, quella è la causa
+   reale e la diagnostica l'ha già isolata con `fase`, `tentativo` e traceback.
+3. `curl http://localhost:1234/v1/models` per l'id del modello (coincidenza col
+   codice verificata, sul server no).
 
 ## 6. Vincoli rispettati
 
-- ✅ Solo analisi: **nessun file modificato**
-- ✅ comportamento del motore Pensieri invariato
-- ✅ ciclo cognitivo, chat, memoria, desideri, intuizioni, azioni, H24 invariati
-- ✅ prompt e configurazioni LM Studio non toccati
-- ✅ nessun nuovo motore/classificatore/sistema
-- ✅ nessun refactoring
+- ✅ logica di generazione dei Pensieri **invariata**
+- ✅ `_stream_chat_completion()` non toccato
+- ✅ `isola_cognizione.py` e `isola_llm.py` non toccati
+- ✅ chat, memoria, desideri, intuizioni, azioni, H24 non toccati
+- ✅ nessun refactoring né modifica collaterale: **un solo blocco** (`except …`)
+  più i marcatori di fase e l'inizializzazione, tutti diagnostici
+- ✅ **causa non corretta** in questa fase
 
-## 7. Cosa serve da voi per chiudere la diagnosi
+## 7. Prossimo passo
 
-1. **Una riga del log** dopo il prossimo tentativo fallito: se c'è
-   `Errore non gestito in …` o `Richiesta a LM Studio fallita: …` → il problema è
-   nel worker (silenzio, **non** questo messaggio). Se **non c'è nulla** → è
-   confermato che siamo nel ramo che non logga, e serve l'item 1.
-2. **`curl http://localhost:1234/v1/models`** → l'id caricato deve essere
-   `gemma4-12b-qat-uncensored-hauhaucs-balanced` (coincidenza verificata nel
-   codice, ma non sul vostro server).
-3. Il log di **LM Studio** per eventuali frame `{"error": …}`.
-
-**In attesa della vostra approvazione per l'item 1** (e dell'esito del punto 1
-sopra, che potrebbe bastare da solo).
+In attesa dell'esito del giro su PC per procedere — se confermato, la correzione
+di `_budgeti_pensiero` è **una riga** (`@staticmethod`), con test di regressione
+sulle cinque suite.
