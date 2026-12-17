@@ -396,11 +396,14 @@ class Tools:
             for file in self.discussions_dir.iterdir():
                 if not (file.is_file() and file.name.startswith("discussione_")):
                     continue
-                content = file.read_text(encoding="utf-8").lower()
-                if query_lower in content:
+                # il FILE si legge ORIGINALE: la ricerca e' case
+                # insensitive (query_lower) ma i frammenti restano come
+                # scritti, con maiuscole, nomi propri e formattazione.
+                content = file.read_text(encoding="utf-8")
+                if query_lower in content.lower():
                     lines = content.split("\n")
                     for i, line in enumerate(lines):
-                        if query_lower in line:
+                        if query_lower in line.lower():
                             following = lines[i + 1] if i + 1 < len(lines) else ""
                             # nome file + DATA (dal nome
                             # discussione_DD-MM-YYYY_N.md): il modello

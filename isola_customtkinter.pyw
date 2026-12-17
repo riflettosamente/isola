@@ -1398,6 +1398,27 @@ def costruisci(
         except Exception as e:  # noqa: BLE001
             return f"Memoria non leggibile: {type(e).__name__}: {e}"
         if not righe:
+            # TRE CASI DISTINTI (H24 recupero ricordi): archivio vuoto,
+            # archivio presente ma nessuna corrispondenza, errore di
+            # lettura (gestito sopra). Non si dichiara mai "vuoto" quando
+            # in realta' la ricerca non ha trovato nulla.
+            vuoto = None
+            try:
+                vuoto = not memoria.messaggi(limite=1, recenti=True)
+            except Exception:  # noqa: BLE001 — non saputo: non si inventa
+                vuoto = None
+            if termine:
+                if vuoto:
+                    return (
+                        "La memoria di Isola e' vuota: non c'e' nulla da "
+                        f"cercare per '{termine}'."
+                    )
+                return (
+                    f"Nessuna corrispondenza per '{termine}' nella memoria "
+                    "conversazionale. Prova con un'altra parola o con un "
+                    "argomento piu' ampio; senza query tornano le ultime "
+                    "battute."
+                )
             if data:
                 return (
                     f"Nessun ricordo per {data}. Prova senza data, oppure "

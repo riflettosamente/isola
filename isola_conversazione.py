@@ -682,8 +682,9 @@ class Conversazione:
                 payload.pop("tools", None)
                 payload["stream"] = True
                 LOGGER.warning(
-                    "Turno con %d chiamate a strumenti: limite raggiunto",
-                    giri_strumenti,
+                    "Turno con %d giri di strumenti (%d chiamate totali): "
+                    "limite raggiunto",
+                    giri_strumenti, out.get("strumenti", 0),
                 )
 
         else:
