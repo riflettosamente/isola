@@ -1,113 +1,171 @@
-# VERIFICA — Separazione: archivio azioni / cronologia conversazionale
+# VERIFICA — Isola Pensiero: diagnosi mirata del malfunzionamento
 
-**Data:** 16-12-2026 · **Correzione circoscritta applicata · 2 file sorgente**
-**Test: 210/210** (30 separazione · 47 passo 6 · 64 passi 1–4 · 69 passo 5 + A + B)
-`tsc` ✅ · `build` ✅ · **Nessun test manuale su Windows eseguito.**
+**Data:** 16-12-2026 · **SOLA ANALISI — NESSUN FILE MODIFICATO, nessuna correzione applicata.**
+**Sintomo:** il pannello «Isola Pensiero» mostra di continuo *«LM Studio ha restituito una risposta non valida. Controlla il log.»* · chat, desideri, intuizioni, memoria, azioni e H24 funzionano.
 
 > **Archivio.** Risposte precedenti in `docs/VERIFICA_archivio.md`, invariate.
-> Anche `isola/ANALISI_riutilizzo_cervello.txt` è stato aggiornato.
 
 ---
 
-## 1. Il problema, confermato
+## 1. Punto esatto in cui nasce il problema
 
-| punto | fatto |
-|---|---|
-| `Conversazione.storia()` | leggeva **tutti** i record SQLite e filtrava **solo per ruolo** → un resoconto (`label="Isola"`) entrava nella cronologia come battuta di Isola |
-| `Memoria.rigenera_proiezione()` | inseriva **tutti** i record in `isola_conversazione_ctk.txt` |
-| `leggi_conversazione()` (tool) | legge quella proiezione → mostrava i resoconti come conversazione |
-| `isola_chat_ponte.latest_isola_message()` | legge quella proiezione → l'**audit di posizione** (passo 3) poteva prendere un resoconto per l'ultimo messaggio di Isola |
+**`isola_cognitive_engine.py` → `generate_thought_via_lm_studio()`**, ramo finale del grande `try`:
 
-## 2. Modifiche — 2 file
-
-**`isola_conversazione.py` `0.5.0 → 0.5.1`**
-
-```diff
-  record = self.memoria.messaggi()
-+ record = [r for r in record
-+           if str(r.get("origine") or "") != "azione"]   # PRIMA di max_storia
-  if n > 0:
-      record = record[-n:]
+```python
+except (ValueError, KeyError, TypeError):
+    return ("Errore", "#ff4a4a",
+            "LM Studio ha restituito una risposta non valida. Controlla il log.",
+            None, None)          # ← nessun LOGGER, nessun str(error)
 ```
 
-**`isola_memoria.py` `0.2.2 → 0.2.3`**
+**Perché è l'unico punto che può produrre quel testo** (dimostrato leggendo i percorsi):
 
-```diff
-  archivio = self.messaggi()
-  totale_sqlite = len(archivio)                # invariato: prova che SQLite è intatto
-+ cronologia = [r for r in archivio
-+               if str(r.get("origine") or "") != "azione"]
-  if limite > 0:
--     selezione = archivio[-limite:]
-+     selezione = cronologia[-limite:]
+| dove | cosa succede | il pannello vedrebbe |
+|---|---|---|
+| `IsolaLLM._lavoratore` (`isola_llm.py`) | `except Exception` → **`LOGGER.exception("Errore non gestito in %s", req)`** → `req.risultato = None` | **nulla** (il worker ignora `None`) |
+| `IsolaLLM._esegui` | solo `requests.RequestException` → log + `return None` | **nulla** |
+| `Controllore._genera` | `except Exception` → **`LOGGER.exception("Generazione del pensiero fallita")`** | **nulla** |
+| `generate_thought_via_lm_studio` | `except (ValueError, KeyError, TypeError)` → **nessun log** | **il messaggio generico** ✅ |
+
+Quindi: **il messaggio che vedi è prodotto esclusivamente dal ramo che non
+registra nulla.** Il consiglio «Controlla il log» è inapplicabile **per
+costruzione**: in quel ramo non c'è traceback da leggere.
+
+**Seconda conseguenza:** il `return` è **prima** di `_save_thought` → il pensiero
+non viene archiviato, il ciclo riprova alla scadenza successiva e ricasca →
+per questo «continua ad uscire».
+
+*(Correzione alla mia ipotesi precedente: avevo indicato come primo sospetto
+`isola_llm.py:453`, `raise ValueError(f"Errore stream LM Studio: …")`. **È
+escluso**: quella eccezione nasce nel thread worker, viene catturata da
+`_lavoratore` con log, e l'esito è `None` → silenzio, non questo messaggio.)*
+
+## 2. Percorso della richiesta e della risposta, fase per fase
+
+| # | fase | dove | esito possibili | traccia nel log |
+|---|---|---|---|---|
+| **1** | costruzione della richiesta | `generate_thought_via_lm_studio` (thread chiamante): `payload` con `model`, system+user prompt, `stream: True` | — | no |
+| **2** | coda e worker | `Cognizione._stream_chat_completion` → `IsolaLLM.pensiero` → `esegui` → `PriorityQueue` → `_lavoratore` → `_esegui` → `_post_stream` | `requests.RequestException` → log + `None` | **sì** (`Richiesta a LM Studio fallita`) |
+| **3** | HTTP + streaming | `raise_for_status` · `_forza_utf8` · `iter_lines` · `data:` · `[DONE]` | `HTTPError`/`Timeout` → come sopra | **sì** |
+| **4** | frame SSE | `json.loads(line)` → **`JSONDecodeError` catturato a parte** (`isola_llm.py:448`) → DEBUG + `continue` | non arriva al chiamante | **sì** (DEBUG) |
+| **5** | errore nel frame | `chunk.get("error")` → `raise ValueError` (`:453`) → catturato dal worker | → `None` → silenzio | **sì** (`Errore non gestito in …`) |
+| **6** | estrazione contenuto | `choice.get("message")` · `_extract_final_content` (difensivo: str/lista/altro → `""`) · `fix_mojibake` (cattura `UnicodeEncode/DecodeError`) | `AttributeError` se `choice` non è un dict → esce dal ramo → log di `_genera` | **sì** |
+| **7** | anti-duplicato | `_read_jsonl` (cattura `JSONDecodeError`/`OSError`) · `_normalized_similarity` | `AttributeError` se un campo non è stringa | sì (altrove) |
+| **8** | classificazione | `_classify_emotion`, `_detect_intuition_type` (regex su stringa) | sicuri | — |
+| **9** | **interpretazione semantica** | `interpret_thought_semantically` (`isola_cognizione`): **seconda chiamata** a LM Studio (`llm.interprete`, non-stream, priorità bassa) → `_extract_json_object` → campi | qui dentro c'è più codice che altrove; nessun log specifico del ramo | solo «nessun JSON nella risposta» (INFO) |
+| **10** | salvataggio | `_save_thought` → `_atomic_write_jsonl` | `TypeError` da `json.dumps` → **nel ramo che non logga** | no |
+| **11** | post-salvataggio | `try` interno con `except Exception` → `LOGGER.exception("Finalizzazione pensiero fallita…")` | tutto loggato | **sì** |
+
+**Letture fatte prima del `try`** (quindi, se esplodono, finiscono nel log di
+`_genera` e **non** producono il messaggio generico): `load_dna`,
+`get_internal_memory_context`, `update_focus`, `get_recent_discussion`,
+`get_memoryvision_context`, `perform_web_search`, `get_recent_actions_context`,
+`get_websearch_memory`, `get_theme_context`, `_stato_corporeo`,
+`build_temporal_directive`, `_budgeti_pensiero`.
+
+**Esclusi con il codice davanti:**
+
+- `random.choices` con pesi a zero → i pesi sono `1.0/(i+1) × recency`
+  (recency ∈ 0,8–3,0) e `1.0/count`: **sempre positivi**; i pool vuoti escono prima.
+- `int(record.get("use_count"/"reinforcement_count"))` → quelle chiamate stanno
+  in `get_internal_memory_context`, **fuori** dal `try`.
+- `json.loads` sullo SSE → catturato a parte.
+- `json.loads` dell'interprete → dentro `_esegui`, catturato → `None`.
+- **modello/URL**: coincidono (motore `gemma4-12b-qat-uncensored-hauhaucs-balanced`
+  = default di `IsolaLLM`; la shell non passa né `url` né `modello`).
+
+## 3. Causa dimostrata o ipotesi?
+
+**Non ancora dimostrata — e questa è la risposta onesta.**
+
+Quello che **è dimostrato**:
+1. il messaggio nasce solo in un ramo che **non registra l'eccezione**;
+2. **nessun altro percorso** può produrre quel testo;
+3. quindi **i log attuali non consentono** di risalire alla causa: non per un
+   difetto di lettura mio, ma perché l'informazione viene **scartata**.
+
+**Ipostesi ancora da verificare** (in ordine, tutte dentro il `try`):
+
+| # | ipotesi | come si esclude |
+|---|---|---|
+| **H1** | `_save_thought` → `json.dumps` su un valore non serializzabile (`TypeError`) | log con la nuova strumentazione |
+| **H2** | `interpret_thought_semantically` su una risposta dalla forma inattesa (`esito` non-dict → `AttributeError`, o campo mancante) | idem |
+| **H3** | un campo non-stringa in un record degli archivi dentro `_normalized_similarity`/`_classify_emotion` (`AttributeError`) | idem |
+| **H4** | `choice` con una forma diversa da `{finish_reason, message}` | idem |
+
+Nota: `AttributeError` **non** è fra le tre eccezioni catturate → andrebbe a
+`_genera` con traceback. Se quindi il pannello mostra il messaggio generico,
+**H3 e H4 sono probabilmente escluse**: restano **H1 e H2**.
+
+## 4. Strumentazione diagnostica minima proposta (nessun cambio di comportamento)
+
+**Punto unico** — lo stesso `except`, che oggi butta via tutto:
+
+```python
+except (ValueError, KeyError, TypeError):
+    LOGGER.exception(
+        "Pensiero non generato | fase=generazione | modalita=%s | "
+        "tentativo=%s | trigger=%s | finish=%s | choice=%s",
+        modalita, attempt, trigger_source,
+        locals().get("finish_reason"), repr(choice)[:200])
+    return ("Errore", "#ff4a4a",
+            "LM Studio ha restituito una risposta non valida. Controlla il log.",
+            None, None)
 ```
 
-Il filtro agisce **solo sul file derivato**: `messaggi()` (la lettura di
-SQLite) **non** contiene il filtro — verificato da test. Nessuna `DELETE`,
-`UPDATE` o `DROP`.
+- **fase** e **tipo/messaggio dell'eccezione** → `LOGGER.exception` porta il
+  traceback completo;
+- **risposta malformata in forma sicura**: `repr(choice)[:200]` — solo la
+  struttura di risposta, **mai** il system prompt (contiene il DNA), mai la
+  cronologia, mai percorsi o identificativi oltre al `trigger_source` che è già
+  nel log;
+- **il testo mostrato in pannello non cambia** → nessun cambio di
+  comportamento del motore Pensieri.
 
-## 3. Intatto, come richiesto
+**Facoltativo, solo se H1/H2 non bastano** — due log di passaggio, sempre INFO,
+con lo stesso criterio di sicurezza:
 
-| cosa | stato |
-|---|---|
-| tutti i record delle azioni in `isola.db` | ✅ **record identici, testo integro** (test 3a–3d) |
-| `registro_azioni()` + contesto operativo nel system prompt | ✅ `RESOCONTO ARCHIVIATO: id=…; stato=…; passi…` |
-| `contesto_assenza` (passo 5) | ✅ recupera l'attività autonoma con l'esito, senza ID |
-| TAB Azioni, motore azioni, sospensione/riprresa H24 | ✅ invariati |
-| Pensieri e passo 6 | ✅ invariati |
+```python
+LOGGER.info("Pensiero: risposta ricevuta | finish=%s | len=%d",
+            choice.get("finish_reason"), len(thought_text))
+LOGGER.info("Pensiero: interpretazione | json=%s | len=%d",
+            bool(interpretation), len(thought_text))
+```
 
-**Nota:** questa modifica **revoca la scelta R-D1** («niente filtri su
-`origine="azione"` dalla cronologia») che avevo proposto e voi avevate approvato
-al passo 5. La revoca è voluta e documentata in `ANALISI_riutilizzo_cervello.txt`.
+**Non propongo** di salvare l'intero payload o il prompt: eccederebbe il bisogno
+e metterebbe il DNA e la cronologia in chiaro nel log.
 
-## 4. Test eseguiti — 210/210 ✅
+## 5. Proposta di correzione circoscritta — **non applicata**
 
-**`tools/test_separazione.py` — 30 OK** (file nuovo)
+| # | cosa | file | rischio |
+|---|---|---|---|
+| **1** | `LOGGER.exception` + contesto nel ramo che oggi tace | `isola_cognitive_engine.py` | nessuno: solo log |
+| **2** | *(se serve)* i due log di passaggio della sez. 4 | `isola_cognitive_engine.py` | nessuno: solo log |
+| **3** | *(dopo la diagnosi)* la correzione funzionale reale, che dipenderà da H1/H2 | da decidere | da decidere |
 
-| blocco | casi |
-|---|---|
-| **1 `storia()`** | nessuna riga `origine=azione` · battuta di Emi presente · battuta di Isola presente · ruoli OpenAI `["user","assistant"]` · tetto `max_storia` applicato alle battute vere |
-| **2 proiezione** | scritta · **nessun resoconto** · battute presenti · formato `[ts] Etichetta: testo` invariato · `totale_sqlite = 3` |
-| **3 SQLite** | stesso numero di record · **record identici** (nessuna cancellazione/migrazione) · resoconto ancora presente · testo integro |
-| **4 `registro_azioni()`** | `RESOCONTO ARCHIVIATO: id=…; stato=COMPLETATO; passi completati=3/3` · sintetico, non il rapporto |
-| **5 `contesto_assenza`** | attività autonoma recuperata con esito · nessun ID |
-| **6 `leggi_conversazione`** | battute **sì**, resoconti **no** |
-| **7 ponte** | `latest_isola_message()` torna la battuta vera, **mai** un resoconto → l'audit di posizione non lo legge più come battuta di Isola |
-| **8 invarianze** | versioni · filtro in `storia()` e proiezione e **NON** in `messaggi()` · nessuna `DELETE/UPDATE` · H24/Pensieri/passo 6 · `py_compile` 24 file |
+**Nessuna modifica al ciclo cognitivo, ai prompt, a LM Studio, alla chat, alla
+memoria, ai desideri, alle intuizioni, alle azioni o all'autonomia H24.**
+Nessun nuovo motore, classificatore o sistema alternativo. Nessun refactoring.
 
-**Regressione:** `test_p6` **47** · `test_h24` **64** · `test_p5` **69** → **totale 210**.
+## 6. Vincoli rispettati
 
-**`tsc --noEmit` ✅ · `npm run build` ✅ (1.784 kB) · 27 sorgenti.**
+- ✅ Solo analisi: **nessun file modificato**
+- ✅ comportamento del motore Pensieri invariato
+- ✅ ciclo cognitivo, chat, memoria, desideri, intuizioni, azioni, H24 invariati
+- ✅ prompt e configurazioni LM Studio non toccati
+- ✅ nessun nuovo motore/classificatore/sistema
+- ✅ nessun refactoring
 
-## 5. Criticità riscontrate
+## 7. Cosa serve da voi per chiudere la diagnosi
 
-1. **`time.monotonic()` è tempo di BOOT.** In un test con finestra `-3600 s`
-   su una macchina accesa da meno di un'ora il valore diventa **negativo** e
-   `contesto_assenza()` ritorna `""`. In produzione non accade (il valore viene
-   da `_ultimo_messaggio`, sempre positivo), ma è un vincolo da ricordare nei
-   test: da qui la finestra del test è a 120 s.
-2. **La proiezione esistente** contiene ancora i resoconti finché non viene
-   riscritta: la rimozione avviene **alla prossima rigenerazione permessa** dal
-   guard di digest. Nessuna migrazione manuale dei file, ma fino ad allora
-   `leggi_conversazione` e il ponte leggono ancora il vecchio contenuto.
-3. **`righe` nel resoconto della proiezione** ora conta solo le battute
-   (`righe: 2` con `totale_sqlite: 3`): è coerente con il nuovo significato,
-   ma è un valore che cambia rispetto a prima — se qualcosa lo leggesse come
-   «quanti record ci sono in SQLite», sbaglierebbe. `totale_sqlite` resta la
-   cifra giusta.
-4. **Nessun test manuale su Windows**: da verificare che la chat e il ponte
-   si comportino come atteso con i resoconti già presenti nei file reali.
+1. **Una riga del log** dopo il prossimo tentativo fallito: se c'è
+   `Errore non gestito in …` o `Richiesta a LM Studio fallita: …` → il problema è
+   nel worker (silenzio, **non** questo messaggio). Se **non c'è nulla** → è
+   confermato che siamo nel ramo che non logga, e serve l'item 1.
+2. **`curl http://localhost:1234/v1/models`** → l'id caricato deve essere
+   `gemma4-12b-qat-uncensored-hauhaucs-balanced` (coincidenza verificata nel
+   codice, ma non sul vostro server).
+3. Il log di **LM Studio** per eventuali frame `{"error": …}`.
 
-## 6. File modificati
-
-| file | versione |
-|---|---|
-| `isola_conversazione.py` | `0.5.0 → 0.5.1` |
-| `isola_memoria.py` | `0.2.2 → 0.2.3` |
-| `tools/test_separazione.py` | **nuovo** |
-| `isola/ANALISI_riutilizzo_cervello.txt` | aggiornato |
-
-**Non toccati:** pianificatore · Controllore · motore azioni · cognitive engine ·
-shell · posizioni · UI Qt · prompt esterni · H24 · passi 5 e 6.
-
-**Nessuna architettura introdotta, nessuna modifica estranea alla separazione.**
+**In attesa della vostra approvazione per l'item 1** (e dell'esito del punto 1
+sopra, che potrebbe bastare da solo).
