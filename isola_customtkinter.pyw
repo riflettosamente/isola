@@ -1,6 +1,16 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.4.1
+version: 1.4.2
+
+1.4.2 — MEMORYVISION: SCHEMA save_visual_note ALLINEATO (test 1)
+  Lo schema registrato per Gemma non esponeva `impressione` e
+  descriveva `description` come «cosa si vede, cosa si prova»:
+  il modello non aveva dove separare e il file restava nel
+  formato vecchio (TITOLO/DESCRIZIONE/EMOZIONE). Ora lo schema
+  ha i parametri ESATTI della funzione e le due description
+  dicono OSSERVAZIONE = solo pixel, IMPRESSIONE = voce poetica.
+  Nessun cambi a _PROMPT_ANALISI, alla logica del tool e ai
+  vecchi ricordi.
 
 1.4.1 — FASE 1 MEMORYVISION: iniezione del worker nel tool visivo
   _memoria_visiva.llm = llm: la richiesta multimodale passa da
@@ -1175,10 +1185,11 @@ def costruisci(
             ),
             (
                 "save_visual_note",
-                "Salva o aggiorna la nota di un ricordo visivo: titolo, "
-                "descrizione ed emozione nel file .txt associato "
-                "all'immagine. Usala quando un'immagine ha un valore e "
-                "vuoi poterci tornare.",
+                "Salva o aggiorna la nota di un ricordo visivo nel file "
+                ".txt associato all'immagine, in DUE sezioni distinte: "
+                "OSSERVAZIONE (solo i pixel) e IMPRESSIONE DI ISOLA (la "
+                "tua lettura personale), piu' titolo ed emozione. Usala "
+                "quando un'immagine ha un valore e vuoi poterci tornare.",
                 {
                     "image_name": {
                         "type": "string",
@@ -1189,8 +1200,22 @@ def costruisci(
                     "description": {
                         "type": "string",
                         "description": (
-                            "Il testo completo della descrizione: cosa "
-                            "si vede, cosa si prova."
+                            "OSSERVAZIONE: solo cio' che si vede nei "
+                            "pixel — persone, animali, oggetti, posizioni, "
+                            "posture, abiti, colori, scritte, numeri, "
+                            "dettagli piccoli; segnala cio' che e' incerto. "
+                            "Nessuna interpretazione, nessuna poesia, "
+                            "nessun riferimento personale."
+                        ),
+                    },
+                    "impressione": {
+                        "type": "string",
+                        "description": (
+                            "IMPRESSIONE DI ISOLA: atmosfera, sensazioni "
+                            "ed emozioni, associazioni personali, "
+                            "significati evocativi. La tua voce poetica "
+                            "va SOLO qui, mai dentro l'osservazione "
+                            "(facoltativo)."
                         ),
                     },
                     "title": {

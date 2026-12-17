@@ -1,6 +1,14 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.10.2
-version: 0.10.2
+version: 0.10.3
+
+0.10.3 — GOAL_MISMATCH SU RIFORMULAZIONE (test 2)
+  _phase_matches_goal(): dopo il confronto esatto dei token,
+  confronto dei PREFISSI di 4 caratteri. «osservazione» vs
+  «osservare», «immagini» vs «immagine» non sono piu' un
+  disallineamento: la fase che riformula il compito passa.
+  Una fase davvero estranea resta rifiutata (nessun prefisso in
+  comune). _phase_similarity (repeated_phase) INVARIATA.
 
 0.10.1 — CICLO DI VITA: IL PASSAGGIO NON E' UNA CHIUSURA
   Chiarimento di Emi: una NUOVA AZIONE non chiude l'attivita' condivisa.
@@ -269,7 +277,18 @@ def _phase_matches_goal(goal: str, request: str, phase: str,
         if isinstance(meta, dict):
             dettagli.extend(str(meta.get(k) or "") for k in ("oggetto", "luogo"))
     proposta = _phase_tokens(" ".join(dettagli))
-    return not proposta or bool(obiettivo & proposta)
+    if not proposta:
+        return True
+    if obiettivo & proposta:
+        return True
+    # 0.10.3 — TOLLERANZA MORFOLOGICA (disallineamento obiettivo/fase):
+    # _phase_tokens non fa stemming, quindi «osservazione» e «osservare»
+    # (o «immagini» e «immagine») sono token diversi e una fase che
+    # RIFORMULA il compito veniva rifiutata con goal_mismatch, azzerando
+    # l'attivita'. Confronto dei prefissi di 4 caratteri: la riformulazione
+    # passa, una fase davvero estranea no (nessun prefisso in comune).
+    return bool({t[:4] for t in obiettivo if len(t) >= 4}
+                & {t[:4] for t in proposta if len(t) >= 4})
 
 
 @dataclass

@@ -1,6 +1,16 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.8.3
+version: 0.8.4
+
+0.8.4 — DOPPIA RISPOSTA IN CHAT (tre problemi reali, test 3)
+  _inoltra registra l'episodio in _risposte_chat quando la chat
+  risponde all'avvio; _avanza_azioni NON invia piu' l'eco di
+  STEP_COMPLETED/EPISODE_COMPLETED per quegli episodi: una sola
+  risposta a Emi, il TAB AZIONE resta la fonte di stato/esito.
+  WAITING_EMI resta parlando (e' una domanda). _salva_resoconto
+  svuota la memoria in un solo punto. Nessun cambi ad H24,
+  ai Pensieri, alla memoria o al worker.
+
 
 0.8.3 — FALSI POSITIVI DELLA CONCLUSIONE (correzione mirata)
   dichiara_conclusione() perdeva frasi che NON dichiarano conclusa
@@ -1006,6 +1016,11 @@ class Controllore:
         self._decisione_ritenta = 0.0
         self._decisione_fallimenti: dict[str, int] = {}
         self._decisione_sospesa = False
+        # DOPPIA RISPOSTA (0.8.4): episodi per cui la chat ha GIA'
+        # risposto all'avvio (ramo azione di _inoltra). L'avanzamento e
+        # l'esito restano nel TAB AZIONE: nessun secondo messaggio.
+        # Svuotato in _salva_resoconto (episodio terminale).
+        self._risposte_chat: set[str] = set()
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
@@ -1689,6 +1704,20 @@ class Controllore:
         # riservata agli episodi chiesti da Emi: le attivita' di Isola
         # (requester="isola") restano silenti e finiscono nel log.
         parla = self._parla_in_chat(episodio)
+        # DOPPIA RISPOSTA (0.8.4): la chat ha gia' risposto all'avvio di
+        # QUESTO episodio -> avanzamento e completamento restano nel TAB
+        # AZIONE. WAITING_EMI resta invece parlando: e' una DOMANDA, non
+        # un secondo eco della stessa richiesta.
+        if (
+            parla
+            and evento.event_type in ("EPISODE_COMPLETED", "STEP_COMPLETED")
+            and str((episodio or {}).get("id") or "") in self._risposte()
+        ):
+            parla = False
+            LOGGER.info(
+                "eco %s non inviato in chat (risposta gia' data all'avvio)",
+                evento.event_type,
+            )
         if evento.event_type == "EPISODE_COMPLETED":
             if parla:
                 self._voce_isola(
@@ -1736,6 +1765,19 @@ class Controllore:
     # ------------------------------------------------------------------
     # FASE H24 — silenzio in chat per le attivita' di Isola
     # ------------------------------------------------------------------
+    def _risposte(self) -> set:
+        """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
+
+        Accesso difensivo: le sottoclassi di test costruiscono il
+        Controllore senza passare da __init__, quindi il campo puo'
+        mancare. Lo si crea al primo uso, senza mai farlo fallire.
+        """
+        valore = self.__dict__.get("_risposte_chat")
+        if valore is None:
+            valore = set()
+            self.__dict__["_risposte_chat"] = valore
+        return valore
+
     @staticmethod
     def _parla_in_chat(episodio: Any) -> bool:
         """True se gli eventi di QUESTO episodio possono parlare a Emi.
@@ -1890,6 +1932,9 @@ class Controllore:
         """
         if not isinstance(episodio, dict):
             return
+        # DOPPIA RISPOSTA (0.8.4): episodio terminale -> la memoria di
+        # "gia' risposto" si svuota qui, in un solo punto.
+        self._risposte().discard(str((episodio or {}).get("id") or ""))
         if episodio.get("_resoconto_salvato"):
             return
         stato = str(episodio.get("status") or "")
@@ -3004,6 +3049,10 @@ class Controllore:
                     "già terminata." + nota_passaggio
                 ),
             )
+            # DOPPIA RISPOSTA (0.8.4): QUI la chat risponde, una volta.
+            # L'esito e l'avanzamento li mostra il TAB AZIONE.
+            if event.episode_id:
+                self._risposte().add(str(event.episode_id))
             esito_chat.update({
                 "tipo": "azione", "episode_id": event.episode_id,
                 "ritorno": ritorno,
