@@ -1,6 +1,14 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.1.0
+version: 1.2.0
+
+1.2.0 — I CHIARIMENTI TORNANO NEL TURNO DI ISOLA
+  Rimossa la chiamata a IsolaPlanner.judge_reply() dal percorso chat.
+  Quando un'attività progressiva attende Emi, la domanda, l'obiettivo
+  e lo stato vengono forniti come contesto a Conversazione. Isola può
+  usare gestisci_chiarimento_attivita per risolvere o annullare l'attesa;
+  un messaggio non pertinente resta una normale battuta e non sblocca
+  l'attività. Il Controllore conserva soltanto le transizioni del motore.
 
 1.1.0 — LA DECISIONE FISICA ENTRA NEL TURNO DI ISOLA
   Il normale messaggio di Emi non passa più da plan_action() prima della
@@ -2849,6 +2857,85 @@ class Controllore:
             "nota": "Il motore ha accettato l'attività. Non dichiararla già completata.",
         }, ensure_ascii=False)
 
+    def gestisci_chiarimento_attivita(self, esito: str = "") -> str:
+        """Applica l'esito del chiarimento deciso da Isola nel turno chat.
+
+        La valutazione del significato della risposta appartiene a Isola.
+        Questo handler non chiama modelli: verifica lo stato atteso e
+        applica la transizione richiesta al motore delle azioni.
+        """
+        if not getattr(self, "_azione_chat_abilitata", False):
+            return json.dumps({
+                "applicato": False,
+                "motivo": "Strumento disponibile solo durante un turno chat di Emi.",
+            }, ensure_ascii=False)
+        if self.azioni is None:
+            return json.dumps({
+                "applicato": False,
+                "motivo": "Motore delle azioni non disponibile.",
+            }, ensure_ascii=False)
+
+        scelta = str(esito or "").strip().lower()
+        if scelta not in {"risolto", "annulla"}:
+            return json.dumps({
+                "applicato": False,
+                "motivo": "Esito non valido: scegliere risolto oppure annulla.",
+            }, ensure_ascii=False)
+
+        richiesta = str(getattr(self, "_richiesta_corrente", "") or "")
+        episodio = None
+        with self._mx_avanzamento:
+            episodio = getattr(self.azioni, "episode", None)
+            attesa = (episodio or {}).get("waiting") or {}
+            valido = (
+                isinstance(episodio, dict)
+                and episodio.get("staged")
+                and episodio.get("status") == "IN_ATTESA_DI_EMI"
+                and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
+            )
+            if not valido:
+                return json.dumps({
+                    "applicato": False,
+                    "motivo": "Non c'è un chiarimento progressivo in attesa.",
+                }, ensure_ascii=False)
+
+            if scelta == "risolto":
+                evento = self.azioni.resume_staged_decision(richiesta)
+                if evento.ok:
+                    episode_id = str(episodio.get("id") or "")
+                    self._decisione_richiesta_id = ""
+                    self._decisione_ritenta = 0.0
+                    self._decisione_fallimenti.pop(episode_id, None)
+                    self._decisione_sospesa = False
+            else:
+                evento = self.azioni.cancel(
+                    "Emi ha deciso di interrompere l'attività"
+                )
+                if evento.ok:
+                    self._decisione_sospesa = False
+
+        if not evento.ok:
+            return json.dumps({
+                "applicato": False,
+                "motivo": str(evento.display or evento.reason or "Transizione rifiutata."),
+            }, ensure_ascii=False)
+
+        if scelta == "annulla":
+            self._salva_resoconto(episodio)
+            return json.dumps({
+                "applicato": True,
+                "esito": "annulla",
+                "stato": "ANNULLATO",
+                "nota": "L'attività è stata annullata e il resoconto è stato salvato.",
+            }, ensure_ascii=False)
+
+        return json.dumps({
+            "applicato": True,
+            "esito": "risolto",
+            "stato": "IN_ATTESA_DI_DECISIONE",
+            "nota": "La risposta di Emi è stata registrata. Isola può ora decidere come proseguire.",
+        }, ensure_ascii=False)
+
     def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
         # Il contesto dell'assenza e quello operativo sono indipendenti.
@@ -3019,70 +3106,10 @@ class Controllore:
         # dalla mente di Isola nel turno chat, non da un classificatore
         # operativo separato.
 
-        # Un chiarimento progressivo è una risposta solo se riguarda davvero
-        # la domanda posta da Isola. I messaggi su altri argomenti restano chat
-        # ordinaria e NON sbloccano né consumano il chiarimento.
-        if (
-            isinstance(episodio_attivo, dict)
-            and episodio_attivo.get("staged")
-            and episodio_attivo.get("status") == "IN_ATTESA_DI_EMI"
-            and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
-        ):
-            pianificatore_attesa = getattr(self, "pianificatore", None)
-            giudizio = None
-            prenotato_attesa = False
-            prenota_attesa = getattr(self, "prenota_pianificatore", None)
-            rilascia_attesa = getattr(self, "rilascia_pianificatore", None)
-            try:
-                disponibile = True
-                if callable(prenota_attesa):
-                    prenotato_attesa = bool(prenota_attesa())
-                    disponibile = prenotato_attesa
-                if disponibile and pianificatore_attesa is not None:
-                    try:
-                        storia_attesa = "\n".join(
-                            ("Emi: " if m.get("role") == "user" else "Isola: ")
-                            + str(m.get("content") or "")
-                            for m in self.conversazione.storia()
-                        )
-                    except Exception:  # noqa: BLE001
-                        storia_attesa = ""
-                    giudizio = pianificatore_attesa.judge_reply(
-                        testo,
-                        question=str(attesa.get("display") or ""),
-                        goal=str(episodio_attivo.get("goal") or ""),
-                        conversation=storia_attesa,
-                    )
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Valutazione del chiarimento progressivo fallita")
-            finally:
-                if prenotato_attesa and callable(rilascia_attesa):
-                    try:
-                        rilascia_attesa()
-                    except Exception:  # noqa: BLE001
-                        LOGGER.exception("Rilascio Pianificatore dopo chiarimento fallito")
-
-            esito_chiarimento = str((giudizio or {}).get("esito") or "")
-            if esito_chiarimento == "risolto":
-                evento = self.azioni.resume_staged_decision(testo)
-                if evento.ok:
-                    self._decisione_richiesta_id = ""
-                    self._decisione_ritenta = 0.0
-                    self._decisione_fallimenti.pop(
-                        str(episodio_attivo.get("id") or ""), None)
-                    self._decisione_sospesa = False
-                return self._chat(testo)
-            if esito_chiarimento == "annulla":
-                evento = self.azioni.cancel("Emi ha deciso di interrompere l'attività")
-                if evento.ok:
-                    self._salva_resoconto(episodio_attivo)
-                return self._chat(testo)
-
-            LOGGER.info(
-                "Messaggio non pertinente al chiarimento progressivo: "
-                "mantengo l'episodio in attesa e passo alla chat."
-            )
-            return self._chat(testo)
+        # Se Isola attende un chiarimento, la valutazione semantica avviene
+        # nello stesso turno cognitivo della risposta. Il runtime fornisce
+        # domanda e obiettivo; applica soltanto l'esito scelto da Isola
+        # tramite il tool gestisci_chiarimento_attivita.
 
         # La richiesta viene interpretata UNA SOLA VOLTA dalla mente di
         # Isola, dentro Conversazione.rispondi(). Se decide un'azione,
@@ -3099,6 +3126,28 @@ class Controllore:
                 + ". Se la nuova battuta è conversazione, continua a parlarne "
                   "senza avviare un'altra azione. Se desideri cambiare attività, "
                   "usa avvia_azione_fisica: il runtime gestirà la sostituzione."
+            )
+        if (
+            isinstance(episodio_attivo, dict)
+            and episodio_attivo.get("staged")
+            and episodio_attivo.get("status") == "IN_ATTESA_DI_EMI"
+            and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
+        ):
+            contesto_operativo.append(
+                "CHIARIMENTO DI UN'ATTIVITÀ IN ATTESA: "
+                + "la domanda posta da Isola è: "
+                + str(attesa.get("display") or "domanda non disponibile")
+                + ". L'obiettivo dell'attività è: "
+                + str(episodio_attivo.get("goal") or "non specificato")
+                + ". Valuta TU, nel tuo turno, se il messaggio appena ricevuto "
+                  "da Emi risponde davvero alla domanda e fornisce "
+                  "l'informazione necessaria. Se la risposta risolve il "
+                  "chiarimento, usa gestisci_chiarimento_attivita con esito "
+                  "'risolto'. Se Emi dichiara chiaramente di voler interrompere "
+                  "questa attività, usa lo stesso strumento con esito 'annulla'. "
+                  "Se il messaggio parla d'altro, è una battuta, o non risolve "
+                  "la domanda, NON usare lo strumento: rispondi normalmente "
+                  "e lascia l'attività in attesa. Non inventare informazioni."
             )
         if attivita:
             contesto_operativo.append(
