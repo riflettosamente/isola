@@ -1079,17 +1079,12 @@ class IsolaActionEngine:
             return begin
         return self.complete_current_step()
 
-    def run_until_blocked(self, max_steps: int = 200) -> List[ActionEvent]:
-        events: List[ActionEvent] = []
-        for _ in range(max_steps):
-            episode = self._episode
-            if not episode or episode.get("status") != EpisodeStatus.IN_PROGRESS.value:
-                break
-            event = self.advance()
-            events.append(event)
-            if not event.ok or event.status != EpisodeStatus.IN_PROGRESS.value:
-                break
-        return events
+    # PULIZIA CONTROLLATA — LOTTO 1 (16-12-2026):
+    # rimosso run_until_blocked(max_steps): nessuna chiamata diretta o
+    # indiretta nel repository (0 riferimenti in isola/, tools/, src/,
+    # archivi/; solo menzioni storiche in ANALISI e negli archivi di
+    # VERIFICA, piu' la copia scaricabile in public/files/).
+    # advance() resta INVARIATO ed e' ancora usato da tools/test_condivisa.
 
     def _salva_attivita_condivisa(self, episode: Dict[str, Any]) -> bool:
         """Stato residuo dell'attivita' condivisa -> isola_azione_stato.json.
