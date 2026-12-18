@@ -1,128 +1,127 @@
-# VERIFICA — Fase AFK 1.5.0: due correzioni mirate
+# VERIFICA — Inventario comandi e funzioni legacy (Fase 1)
 
-**Data:** 16-12-2026 · **3 file sorgente modificati · `test_afk` 62/62 (era 49) · totale 578 verifiche, 0 FAIL (più i 13 FAIL preesistenti di `test_pannelli`).**
+**Data:** 16-12-2026 · **sola analisi statica · nessun file modificato, nessuna cancellazione.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. File modificati e versioni
+## 0. Metodo e perimetro
 
-| file | da → a | correzione |
-|---|---|---|
-| `isola/isola_pianificatore.py` | `0.13.0-afk` → **`0.13.1`** | **(2)** `sanitize_afk()` rigorosa |
-| `isola/isola_customtkinter.pyw` | `1.5.0` → **`1.5.1`** | **(1)** `_iniziativa()`: motore **prima**, memoria **poi** + difesa sulle risposte malformate |
-| `isola/isola_controllore.py` | `0.9.0` → **`0.9.1`** | **(1)** `registra_decisione_afk(..., avviata, motivo)`: stato mai anticipato |
-| `tools/test_afk.py` | 49 → **62 verifiche** | nuove sezioni 8 (stato di avvio) e controlli 1j2-1j5 (validazione) |
-| 8 file di test | asserzioni | solo allineamento versioni |
-
-**Non toccati:** flusso delle richieste dirette di Emi (`plan_action`, `plan_next_phase`, `append_phase`, `start_generated`, `start_staged`), Pensieri (`isola_cognitive_engine.py 0.7.2`), H24, sospensione/riprresa, memoria esistente (formato dei record AFK **invariato**), `isola_llm.py 0.1.2` (worker e priorità), nessuna nuova chiamata a Gemma.
+- **Corpus esaminato:** `isola/*.py`, `isola/*.pyw`, `tools/*.py` (39.807 righe di codice sorgente).
+- **Esclusi dal conteggio delle chiamate:** `public/files/*` (copie **statiche** scaricabili dalla preview: non sono codice eseguito) e `isola_pensiero.pyw` (archetipo, **nessun modulo lo importa**) — letti ma segnalati a parte.
+- **Per ogni candidato:** import, chiamate dirette (`nome(`), riferimenti indiretti (`getattr`, `importlib`, `connect`, argomenti di default, callback), registrazioni/schemi degli strumenti per Gemma, uso in `tools/test_*`, uso CLI (`__main__`, `sys.argv`), dipendenze.
+- **Nessuna modifica al codice.** Non toccati `isola_pensiero.pyw`, `systemprompt_Isola.txt`, `tools/test_pannelli.py`, `isola_ui.py` e gli strumenti registrati.
 
 ---
 
-## 2. Correzione 1 — memoria della decisione e avvio effettivo
+## 1. Confronti richiesti
 
-**Prima (difetto):** in `_iniziativa()` `avviata` veniva calcolato come `azione and attivita` e la memoria/TAB venivano scritti **prima** di `start_afk()`: se il motore rifiutava, il registro diceva «avviata» e il TAB «attività avviata».
+### 1.1 `isola_finestra_qt.py` vs `isola_finestra_qt_modificato.py`
 
-**Ora (`isola_customtkinter.pyw 1.5.1`, `isola_controllore.py 0.9.1`):**
-
-```
-1. validazione della risposta (azione booleana, decisione nei due valori)
-2. controlli Emi / episodio attivo          → come prima
-3. PRIMA  start_afk()  → event.ok
-4. POI    registra_decisione_afk(decisione, attivita, frase,
-                                avviata=event.ok, motivo=event.reason)
-```
-
-| esito | memoria (riga `Avvio:`) | TAB AZIONI (`stato`) |
+| | `isola_finestra_qt.py` | `isola_finestra_qt_modificato.py` |
 |---|---|---|
-| motore accetta | `Avvio: si` | **attività avviata** |
-| motore rifiuta | `Avvio: non partita (active_episode)` | **attività non partita** |
-| Gemma non sceglie nulla | `Avvio: nessuna attivita` | **nessuna attività** |
+| import nel progetto | **0** (nessun file lo importa) | shell `isola_customtkinter.pyw:1907` → `avvia_applicazione()` |
+| `def` | 33 | 74 |
+| ingresso | `main()` + `if __name__ == "__main__"` → **eseguibile a mano** | solo come finestra lanciata dalla shell |
+| funzioni duplicate | `componi_stato` (:95), `scrivi_posizione` (:126) — **presenti anche** in `_modificato` (:525, :556) | versioni correnti |
+| docstring ANALISI | «v0.2.2, superata dalla `_modificato`» | «percorso principale, PySide6» |
 
-- La **decisione resta sempre registrata** (anche quando non si fa nulla).
-- **Mai** «avviata» prima della conferma del motore: l'ordine è verificato da test (`["start_afk", "registra"]`).
-- **Formato della memoria AFK invariato**: stesse quattro etichette (`Decisione AFK:` · `Attivita':` · `Isola:` · `Avvio:`); cambia **solo** il valore della riga `Avvio:`, che è lo strettamente necessario a correggere lo stato di avvio.
-- Doppia difesa: una risposta con `azione` non booleana o `decisione` fuori campo **non avvia nulla e non viene registrata**.
+**Nota sul falso positivo:** `_passo_animazione` sembra senza chiamate, ma è collegato con
+`self._anim_timer.timeout.connect(self._passo_animazione)` → **callback Qt, indiretta**.
+
+### 1.2 I tre `owui_tool_*.py` vs `isola_strumento_*.py`
+
+| vecchio (OWUI) | nuovo (nostro) | import dei vecchi |
+|---|---|---|
+| `owui_tool_memoria_cognitiva.py` (660 righe) | `isola_strumento_memoria_cognitiva.py` (784) | **0** |
+| `owui_tool_memoria_visiva.py` (210) | `isola_strumento_memoria_visiva.py` (396) | **0** |
+| `owui_tool_visione_web.py` (1325) | `isola_strumento_visione_web.py` (1333) | **0** |
+
+- La shell registra **solo** i moduli `isola_strumento_*` (`test_pannelli:1675` verifica che lo shell abbia **zero** import `owui_*`).
+- I vecchi sono **copie di migrazione**: i commenti dei nuovi dicono «FASE 4-C: migrato da owui_tool_…».
+- **Attenzione:** `tools/test_pannelli.py:1650-1663` importa 5 nomi e si aspetta `ModuleNotFoundError`. I 3 `owui_tool_*` esistono in `isola/` **e** in `public/files/` (più `owui_filter_systemprompt_txt.py` e `isola_owui_function.py`, presenti **solo** in `public/files/`) → da lì nascono **5 dei 13 FAIL preesistenti** di `test_pannelli`. Eliminare i file da `isola/` **da solo non basta**: va verificato anche il path di import del test e le copie in `public/files/` (area di download della preview) → **DA APPROFONDIRE**.
+
+### 1.3 `ispeziona_webui.py` e `impulsi_isola.py`
+
+| file | import | uso | note |
+|---|---|---|---|
+| `ispeziona_webui.py` (36 righe) | **0** | **CLI**: `sys.argv[1]` come percorso, modulo-level (nessun `__main__`) | nessuna funzione; legge `webui.db` in sola lettura; nessuna dipendenza interna |
+| `impulsi_isola.py` (335) | `tools/test_pannelli.py` **4 volte** (`Impulsi`, `frase_desiderio`, `LIMITE_FRASE`, `frasi`, `ESPRESSIONI_DESIDERIO`, `_contieni`) | **CLI**: `python impulsi_isola.py --una-volta` | shell `:1743-1744`: «resta INTATTO ed e' usabile solo in manuale»; **non** registrato tra gli strumenti di Gemma (pubblicazione automatica rimossa in FASE 4c) |
 
 ---
 
-## 3. Correzione 2 — validazione rigorosa di `sanitize_afk()`
+## 2. Inventario dei candidati
 
-**Prima (difetto):** `azione = bool(raw.get("azione", …))` → `bool("false")` è **True** (avvierebbe un'attività che il modello aveva negato); una `decisione` mancante o fuori campo veniva **trasformata in `tempo_libero`**.
+| percorso | funzione/comando | riferimenti trovati | categoria | motivazione | rischio di rimozione |
+|---|---|---|---|---|---|
+| `isola/isola_finestra_qt.py` | **modulo intero** | 0 import; duplica `componi_stato`/`scrivi_posizione`; `main()` standalone | **LEGACY** | finestra precedente, superata da `_modificato` (shell:1907) | **medio**: è l'unico altro ingresso CLI della finestra; `componi_stato` è già replicato e verificato in `_modificato` |
+| `isola/owui_tool_memoria_cognitiva.py` | modulo | 0 import; sostituito da `isola_strumento_memoria_cognitiva` | **LEGACY** | migrazione FASE 4-C completata | **basso**, ma vedi §1.2: 5 FAIL di `test_pannelli` e copie in `public/files/` |
+| `isola/owui_tool_memoria_visiva.py` | modulo | idem | **LEGACY** | idem | idem |
+| `isola/owui_tool_visione_web.py` | modulo | idem | **LEGACY** | idem | idem |
+| `isola/ispeziona_webui.py` | modulo/CLI | 0 import; uso manuale | **DA PRESERVARE** | unico strumento di lettura di `webui.db` per ispezione | **alto**: si perderebbe la diagnostica manuale |
+| `isola/impulsi_isola.py` | modulo/CLI | 4 import in `test_pannelli`; CLI `--una-volta`; citato nella shell | **DA PRESERVARE** (runtime: non nel flusso) | test + uso manuale | **alto**: rompe 6+ asserzioni di `test_pannelli` |
+| `isola/isola_webui.py:202` | `statistiche_webui()` | **1 chiamata**: `tools/test_pannelli.py:955` | **DA PRESERVARE** | usata solo dai test | **alto** per i test, **basso** per il runtime |
+| `isola/isola_memoria.py:770` | `verifica_webui_db_non_toccato()` | **0 chiamate** in tutto il repo | **NON REFERENZIATO** (DA PRESERVARE come diagnostica) | è la prova che `webui.db` non viene mai toccato; nessuno la esegue | **basso** (nessuna chiamata), ma si perde la garanzia dimostrabile |
+| `isola/isola_azioni.py:807` | `resume_generated(note)` | 2 chiamate, **solo** in `isola_pensiero.pyw` (archetipo non caricato) | **LEGACY** | percorso pre-migrazione dell'episodio GENERATA con imprevisto (ANALISI §6.1) | **medio-alto**: è la sola via di ripresa di un episodio con imprevisto; se il ciclo viene completato serve di nuovo |
+| `isola/isola_azioni.py:1082` | `run_until_blocked(max_steps)` | **0 chiamate** | **NON REFERENZIATO** | comodità sostituita da `advance()` | **basso** |
+| `isola/isola_ui.py:175,214` | `diagnostica_emoji()`, `_mostra_prova_emoji()` | chiamate da `isola_ui` stesso (`finestra.after(900, …)`) e da `test_pannelli:3850,3857` | **DA PRESERVARE** | prova manuale con `ISOLA_PROVA_EMOJI=1` + test | **alto** (test) |
+| `isola/isola_emoji_prototipo.py:…` | `disegna_fumetto()` | import in `isola_ui:224` (gated dall'env) + `test_pannelli:3906,3908` | **DA PRESERVARE** | prototipo PNG usato dalla prova emoji | **alto** (test + prova) |
+| `isola/isola_ui.py` (finestra CTk interni) | `_chiudi`, `_programma_ridimensiona`, `_ridimensiona_fumetti`, `_giu` | 0 chiamate | **LEGACY** (funzioni) / **DA PRESERVARE** (modulo) | finestra CTk **retirata**; il modulo resta perché la shell ne importa `TICK_MS` (`:168`) e `test_pannelli` ne verifica 173 asserzioni | **alto** sul modulo; **basso** sulle 4 funzioni |
+| `isola/isola_posizioni.py:76` | `Presenza.stessa_stanza()` | **0 chiamate** | **NON REFERENZIATO** | predicato mai usato (il gate usa `consentita`) | **basso** |
+| `isola/isola_chat_ponte.py` | `diagnostics()` | 1 chiamata, **solo** in `isola_pensiero.pyw` | **LEGACY / DA APPROFONDIRE** | diagnostica del ponte usata solo dall'archetipo | **basso-medio** |
 
-**Ora (`isola_pianificatore.py 0.13.1`):**
+### 2.1 Funzioni interne «senza chiamate» — falsi positivi corretti
 
-| campo | regola | esito |
-|---|---|---|
-| `decisione` | stringa **e** ∈ {`condivisa`, `tempo_libero`} | altrimenti **`None`** (mai conversione automatica) |
-| `azione` | **booleano JSON effettivo** (`isinstance(…, bool)`) | `"true"`, `"false"`, `1`, assente → **`None`** |
-| `attivita` / `frase` | clip come prima; `azione=true` senza attività → `azione=false` | invariato |
-| risposta malformata | `None` | `_iniziativa()` esce: **nessun avvio, nessuna registrazione** |
+Lo scan (`def X(` presenti una sola volta) ha prodotto questi **falsi positivi**, tutti da tenere:
 
-La distinzione **condivisa / tempo_libero** resta intatta e i due valori sono gli unici ammessi.
-
----
-
-## 4. Test eseguiti e risultati
-
-### 4.1 Automatici (eseguiti qui, stub, **nessun LM Studio**)
-
-| suite | esito |
+| funzione | perché è in realtà usata |
 |---|---|
-| **`tools/test_afk.py`** | **62 OK, 0 FAIL** (era 49 → **+13**) |
-| `tools/test_problemi.py` | **35 OK, 0 FAIL** |
-| `tools/test_condivisa.py` | **111 OK, 0 FAIL** |
-| `tools/test_memvisiva.py` | **44 OK, 0 FAIL** |
-| `tools/test_ricordi.py` | **79 OK, 0 FAIL** |
-| `tools/test_h24.py` | **64 OK, 0 FAIL** |
-| `tools/test_p5.py` | **69 OK, 0 FAIL** |
-| `tools/test_p6.py` | **47 OK, 0 FAIL** (1 esecuzione su 2 a 46/1 con `9b`, nota aleatoria già documentata) |
-| `tools/test_separazione.py` | **30 OK, 0 FAIL** |
-| `tools/test_diag.py` | **37 OK, 0 FAIL** |
-| **totale suite** | **578 OK, 0 FAIL** |
-| `tools/test_pannelli.py` (statica) | **833 OK, 13 FAIL — identici al repository di partenza** |
-| `py_compile` dei 3 file toccati | **OK** |
-
-**Test nuovi per la correzione 1 (sezione 8, con Controllore e Memoria REALI):**
-
-| # | verifica | esito |
-|---|---|---|
-| 8a | avvio rifiutato → la decisione resta e la riga dice `Avvio: non partita (active_episode)` | **OK** |
-| 8b | TAB: `stato == "attività non partita"` | **OK** |
-| 8c | ordine **motore poi memoria** (`["start_afk", "registra"]`) — mai anticipato | **OK** |
-| 8d | l'attività rifiutata non compare fra quelle avviate | **OK** |
-| 8e | avvio riuscito → `Avvio: si` + `attività avviata` | **OK** |
-| 8f | Gemma non sceglie → decisione conservata con `nessuna attivita` | **OK** |
-| 8g | `azione` = stringa `"true"` → **nessun avvio, nessuna registrazione** | **OK** |
-| 8h | `decisione` fuori campo → **nessun avvio, nessuna registrazione** | **OK** |
-| 8i | nessuna decisione utilizzabile → nessun avvio, nessuna registrazione | **OK** |
-
-**Test nuovi per la correzione 2 (1j-1j5, più quelli preesistenti):** decisione fuori campo → `None` · decisione mancante → `None` · `azione` stringa (`"false"`, `"true"`) → `None` · `azione` assente o numerica → `None` · distinzione condivisa/tempo libero intatta · `None`/stringa di risposta → `None` (1i) · senza attività → `azione=false` (1h) · distinzione fra le due situazioni nel prompt (1k).
-
-**Invariati e rieseguiti verdi:** i 9 casi della Fase AFK (lettura condivisa proseguita, tempo libero, residuo non più bloccato, Emi torna durante l'elaborazione → nessun avvio e **nessuna registrazione**, sospensione, richieste di Emi invariate, nessun episodio vuoto, decisione fuori dalla cronologia, TAB), più le invarianze 4j-4p.
-
-### 4.2 Verifiche runtime con LM Studio — **NON ESEGUITE**
-
-**Non eseguito:** nessuna prova con LM Studio in questa sessione (nessuna nuova chiamata a Gemma, nessuna finestra). Quindi **non dichiaro verificato** il comportamento reale del modello su `decisione`/`azione`/`frase`, né l'AFK a finestra accesa. Restano aperte tutte le prove pratiche di `ANALISI` sez. 4.
+| `isola_finestra_qt._passo_animazione` | `timeout.connect(...)` (callback Qt) |
+| `isola_finestra_qt_modificato._segmenti_locali` | **fallback**: `SEGMENTI = getattr(_ui, "_segmenti", _segmenti_locali)` + `test_pannelli:4629,4977,4985` |
+| `isola_finestra_qt_modificato.addItem / itemAt / expandingDirections / hasHeightForWidth / heightForWidth` | **override di `QLayout`/`QWidget`**, chiamati da Qt |
+| `isola_azioni.episode`, `isola_azioni.sim_seconds` | **`@property`**, accedute senza parentesi |
+| `impulsi_isola._pubblica_secco` | passato come argomento di default: `pubblica=_pubblica_secco` |
 
 ---
 
-## 5. Limiti residui
+## 3. Cosa resta ATTIVO (inventario sintetico)
 
-1. La riga `Avvio:` è l'unico campo della memoria AFK cambiato: i record **vecchi** (`Avvio: si/nessuna attivita`) restano leggibili e non vengono riscritti.
-2. Se il motore rifiuta, **la decisione viene registrata ma l'attività non resta tracciata altrove** (nessun retry): il TAB e la memoria dicono «non partita», la ripresa resta manuale.
-3. `sanitize_afk` è ora severa: una risposta di Gemma con `decisione` scritta diversamente (es. `shared`) viene **scartata** → nessun avvio, nessuna registrazione (comportamento sicuro, ma può silenziare un errore di formato del modello: va osservato in provini).
-4. Nessuna prova runtime con LM Studio (vedi 4.2).
-5. `test_p6` 9b resta aleatoria; `ANALISI_riutilizzo_cervello.txt` non aggiornato.
+- **Finestra:** `isola_finestra_qt_modificato.py` (shell `:1907`).
+- **Strumenti registrati a Gemma:** i tre `isola_strumento_*` + `isola_webui` (`ricordi_webui`) + `impulsi`/`memoria_cognitiva`/`pensiero`/`posizioni` come da `_elenco` della shell (nessuna modifica in questa fase).
+- **Flusso corrente:** `isola_customtkinter.pyw`, `isola_controllore.py`, `isola_pianificatore.py`, `isola_azioni.py`, `isola_conversazione.py`, `isola_memoria.py`, `isola_cognizione.py`, `isola_cognitive_engine.py`, `isola_llm.py`, `isola_posizioni.py`, `isola_chat_ponte.py`, `isola_finestra_qt_modificato.py`, `isola_strumento_*`.
+- **Solo test/manuali:** `isola_ui.py`, `isola_emoji_prototipo.py`, `impulsi_isola.py`, `ispeziona_webui.py`, `isola_webui.statistiche_webui`, `owui_tool_*` (solo come copie).
+
+---
+
+## 4. Limiti dell'analisi
+
+1. **Statica**: l'assenza di chiamate dirette **non** certifica l'inutilità (`getattr`, `importlib`, callback, plugin, uso esterno al repo non esclusi). Ogni voce è stata verificata su tutti i riferimenti indiretti individuabili, ma resta un giudizio di probabilità, non una prova.
+2. **`public/files/*`** sono copie scaricabili: un eventuale rimozione da `isola/` **non** tocca quelle, e il test che le conta vive in `tools/test_pannelli.py` (**non toccato**, come da vincolo).
+3. **`isola_pensiero.pyw`** non è caricato da nessuno, ma è la fonte dell'estrazione del motore: i suoi riferimenti (`resume_generated`, `diagnostics`) segnalano dipendenze di un percorso attualmente spento, non codice morto con certezza.
+4. **Nessun file è stato modificato o cancellato in questa fase.**
+
+---
+
+## 5. CANDIDATI per una successiva rimozione controllata
+
+(Ordinati per rischio crescente; nessuno è stato rimosso.)
+
+1. `isola/owui_tool_memoria_cognitiva.py` · `owui_tool_memoria_visiva.py` · `owui_tool_visione_web.py` — **LEGACY**, 0 import, migrati. *Prerequisito:* verificare il path di `test_pannelli` e le copie in `public/files/` (5 FAIL preesistenti).
+2. `isola/isola_azioni.py → run_until_blocked()` — **NON REFERENZIATO**, 0 chiamate. *Prerequisito:* nessuno (basso rischio).
+3. `isola/isola_posizioni.py → Presenza.stessa_stanza()` — **NON REFERENZIATO**. *Prerequisito:* nessuno.
+4. `isola/impulsi_isola.py → _carica_stato()` — **NON REFERENZIATO** (interno al modulo da preservare).
+5. `isola/isola_chat_ponte.py → diagnostics()` — **LEGACY** (solo archetipo). *Prerequisito:* decidere il destino di `isola_pensiero.pyw`.
+6. `isola/isola_memoria.py → verifica_webui_db_non_toccato()` — **NON REFERENZIATO** ma è la garanzia dimostrabile su `webui.db`: *valutare* di spostarla in `ispeziona_webui.py` **prima** di rimuoverla.
+7. `isola/isola_finestra_qt.py` — **LEGACY** (modulo intero). *Prerequisito:* conferma che nessuno usi `python isola_finestra_qt.py` e che `componi_stato`/`scrivi_posizione` siano coperte dai test in `_modificato`.
+8. `isola/isola_azioni.py → resume_generated()` — **LEGACY** con **rischio medio-alto**: unica via di ripresa di un episodio con imprevisto (ANALISI §6.1, ancora aperto). *Non valutare finché §6.1 non è chiuso.*
+9. `isola/isola_ui.py` → `_chiudi`, `_programma_ridimensiona`, `_ridimensiona_fumetti`, `_giu` — **LEGACY** (finestra retirata), ma **il modulo `isola_ui.py` non è rimovibile** (vincolo + `TICK_MS` + 173 asserzioni di `test_pannelli`).
+
+**Fuori dalla lista (non rimuovere):** `ispeziona_webui.py`, `impulsi_isola.py`, `statistiche_webui()`, `diagnostica_emoji()`, `_mostra_prova_emoji()`, `disegna_fumetto()`, `isola_emoji_prototipo.py`, `isola_ui.py`, tutti gli override Qt, `_segmenti_locali`, `_passo_animazione`, gli strumenti registrati.
 
 ---
 
 ## 6. Stato
 
-**Due correzioni mirate completate: `isola_pianificatore.py 0.13.1` (validazione rigorosa),
-`isola_customtkinter.pyw 1.5.1` + `isola_controllore.py 0.9.1` (stato di avvio coerente
-col motore). `test_afk` 62/62, regressione 578/578, `test_pannelli` invariato,
-formato della memoria AFK invariato.**
-
-**Non eseguito e quindi non dichiarato verificato:** qualsiasi prova runtime con LM Studio.
+**Inventario completato su richiesta, senza modifiche.** Classificati: 2 moduli **LEGACY** finestrina Qt + 3 moduli **LEGACY** OWUI, 1 funzione **LEGACY** chiamata solo dall'archetipo (`resume_generated`), 1 **LEGACY** interna a `isola_ui`, 4 **NON REFERENZIATE**, 6+ voci **DA PRESERVARE** (test, CLI, diagnostica, prova emoji), 2 **DA APPROFONDIRE** (path di import dei test OWUI; `diagnostics`).
+**Nessun file modificato, nessuna cancellazione, nessun runtime con LM Studio eseguito.**
