@@ -196,6 +196,9 @@ non vengono più rivalutati automaticamente.
   cancellazione dell'episodio precedente.
 - Il Pianificatore imposta `imprevisto: null`: nessun episodio operativo
   apre un secondo ciclo di decisione o resta sospeso in attesa di una fase.
+- Quando una nuova richiesta sostituisce un'iniziativa AFK, il Controllore
+  azzera il latch di sospensione precedente: la nuova azione di Emi può
+  iniziare subito e non eredita il blocco dell'attività autonoma.
 - L'ID dell'episodio viene marcato come già risposto prima della chiamata
   chat, così il tick non può anticipare una seconda battuta mentre Gemma
   sta ancora formulando la risposta.
