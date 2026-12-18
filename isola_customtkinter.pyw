@@ -1,10 +1,12 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 2.1.0
+version: 2.2.0
 
-2.1.0 — TOOL PER LA DECISIONE DI RIPRESA DELLE ATTIVITÀ
-  Registra decidi_ripresa_attivita nella Conversazione. Il tool è
-  disponibile soltanto nel turno interno avviato dal Controllore.
+2.2.0 — PULIZIA DELLE DECISIONI LEGACY
+  Rimosse dal Pianificatore le decisioni AFK, progressive e di ripresa,
+  trasferite ai turni cognitivi di Isola. Conservati plan_action() come
+  fallback del CicloPonte e judge_reply() per il vecchio motore OWUI.
+  Eliminato l'helper condiviso del Ponte rimasto senza utilizzi.
 
 
 2.0.0 — H24 E PERCEZIONI DECISI DA ISOLA
@@ -827,21 +829,6 @@ class CicloPonte:
             return True
         return stato not in ("", "NESSUNA_AZIONE", "COMPLETATO", "ANNULLATO")
 
-    def _attivita_condivisa(self) -> dict:
-        """Residuo dell'attivita' condivisa con Emi ancora aperta, o {}.
-
-        1.4.0 — sola lettura di isola_azione_stato.json (il file e' gia'
-        la matrice delle azioni). Un file assente o corrotto torna {} e
-        l'H24 si comporta esattamente come prima della modifica.
-        """
-        try:
-            from isola_azioni import leggi_attivita_condivisa
-            return leggi_attivita_condivisa(
-                getattr(self.cognizione, "uploads_dir", None))
-        except Exception:  # noqa: BLE001 — il residuo e' opzionale
-            LOGGER.debug("Attivita' condivisa non leggibile", exc_info=True)
-            return {}
-
     def avvia(self) -> None:
         self._chiuso.clear()
 
@@ -1663,10 +1650,9 @@ def costruisci(
 
     # Il Controllore conserva gate, timer e coordinamento del runtime.
     # La mente di Isola decide in Conversazione: chat, iniziative H24,
-    # reazioni alle percezioni e fasi progressive. Il Pianificatore resta
-    # soltanto per i percorsi legacy non ancora migrati (Ponte e riprese).
+    # reazioni alle percezioni, fasi progressive e ripresa AFK. Il
+    # Pianificatore resta soltanto nel fallback del CicloPonte.
     controllore.ponte = ponte
-    controllore.pianificatore = pianificatore
     controllore.registra_rifiuto = ciclo_ponte._registra_rifiuto
     # P4: un tentativo di Emi con il gate chiuso riapre la finestra del
     # rumore. Stesso schema di sopra: hook iniettato dopo la costruzione,
