@@ -412,7 +412,13 @@ class CicloPonte:
         # Un turno interno (iniziativa o percezione) sta usando il
         # worker decisionale: non consumare messaggi del Ponte finché
         # non è libero, così nessun fallback viene scartato.
-        if self._pianificatore_occupato:
+        if (
+            self._pianificatore_occupato
+            or (
+                self._controllore is not None
+                and self._controllore.decisione_interna_in_corso
+            )
+        ):
             return []
         try:
             # defer_unknown=True se c'e' un pianificatore: il ponte e'
