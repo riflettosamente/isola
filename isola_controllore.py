@@ -1331,7 +1331,8 @@ class Controllore:
         rivalutazioni dopo una pausa. Nessun secondo calcolo altrove:
         la soglia sta qui, una volta sola.
 
-        I RUMORI non la usano: vedi docs/VERIFICA.md (Passo 4) — il loro
+        Le percezioni sonore non usano questa soglia: vedi docs/VERIFICA.md
+        (Passo 4) — il loro
         stimolo va riconvalidato, non temporizzato, per non ritardare il
         ricongiungimento.
         """
@@ -2017,7 +2018,7 @@ class Controllore:
         if (
             not stimolo or not isinstance(evento, dict)
             or not self.azioni or self.sta_scrivendo
-            or self.cognizione.chat_attiva or self.emi_attivo()
+            or self.cognizione.chat_attiva
             or self._in_corso.is_set()
             or self._voce_in_corso.is_set() or self._chiuso.is_set()
         ):
@@ -2138,7 +2139,7 @@ class Controllore:
             return json.dumps({"applicata": True, "esito": "ignorato",
                                "nota": "Isola ha scelto di non reagire."},
                               ensure_ascii=False)
-        if self.sta_scrivendo or self.cognizione.chat_attiva or self.emi_attivo():
+        if self.sta_scrivendo or self.cognizione.chat_attiva:
             return json.dumps({"applicata": False,
                                "motivo": "Emi è tornato attivo: reazione annullata."},
                               ensure_ascii=False)
