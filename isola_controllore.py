@@ -1073,8 +1073,10 @@ class Controllore:
         self._iniziativa_in_corso = False
         self._iniziativa_abilitata = False
         self._iniziativa_thread_id: Optional[int] = None
+        self._iniziativa_tool_applicata = False
         self._percezione_abilitata = False
         self._percezione_thread_id: Optional[int] = None
+        self._percezione_tool_applicata = False
         self._percezione_evento: Optional[dict] = None
         self._percezione_stimolo = ""
         # Le fasi progressive vengono decise da Isola in un turno
@@ -1913,6 +1915,7 @@ class Controllore:
         def valuta() -> None:
             self._iniziativa_abilitata = True
             self._iniziativa_thread_id = threading.get_ident()
+            self._iniziativa_tool_applicata = False
             try:
                 esito = self.conversazione.rispondi(
                     "", origine="decisione_afk", solo_isola=True,
@@ -1927,6 +1930,7 @@ class Controllore:
             finally:
                 self._iniziativa_abilitata = False
                 self._iniziativa_thread_id = None
+                self._iniziativa_tool_applicata = False
                 self._iniziativa_in_corso = False
                 self._voce_in_corso.clear()
                 rilascia = getattr(self, "rilascia_pianificatore", None)
@@ -1952,6 +1956,7 @@ class Controllore:
         if (
             not self._iniziativa_abilitata
             or self._iniziativa_thread_id != threading.get_ident()
+            or self._iniziativa_tool_applicata
         ):
             return json.dumps({"applicata": False,
                                "motivo": "Tool disponibile solo nel turno interno di iniziativa."},
@@ -1975,6 +1980,7 @@ class Controllore:
             return json.dumps({"applicata": False,
                                "motivo": "Decisione o valore azione non valido."},
                               ensure_ascii=False)
+        self._iniziativa_tool_applicata = True
         attivita = str(attivita or "").strip()[:240]
         frase = str(frase or "").strip()[:300]
         if azione and not attivita:
@@ -2051,6 +2057,7 @@ class Controllore:
         def valuta() -> None:
             self._percezione_abilitata = True
             self._percezione_thread_id = threading.get_ident()
+            self._percezione_tool_applicata = False
             try:
                 esito = self.conversazione.rispondi(
                     "", origine="percezione_ambientale", solo_isola=True,
@@ -2065,6 +2072,7 @@ class Controllore:
             finally:
                 self._percezione_abilitata = False
                 self._percezione_thread_id = None
+                self._percezione_tool_applicata = False
                 self._percezione_evento = None
                 self._percezione_stimolo = ""
                 self._voce_in_corso.clear()
@@ -2091,6 +2099,7 @@ class Controllore:
         if (
             not self._percezione_abilitata
             or self._percezione_thread_id != threading.get_ident()
+            or self._percezione_tool_applicata
         ):
             return json.dumps({"applicata": False,
                                "motivo": "Tool disponibile solo nel turno interno di percezione."},
@@ -2124,6 +2133,7 @@ class Controllore:
                                "motivo": "Il valore azione deve essere booleano."},
                               ensure_ascii=False)
         if not azione:
+            self._percezione_tool_applicata = True
             consuma_evento_ambientale(evento)
             return json.dumps({"applicata": True, "esito": "ignorato",
                                "nota": "Isola ha scelto di non reagire."},
@@ -2167,6 +2177,7 @@ class Controllore:
             return json.dumps({"applicata": False,
                                "motivo": str(evento_azione.display or evento_azione.reason)},
                               ensure_ascii=False)
+        self._percezione_tool_applicata = True
         consuma_evento_ambientale(evento)
         return json.dumps({
             "applicata": True, "esito": "movimento_avviato",
