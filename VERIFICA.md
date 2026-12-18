@@ -163,7 +163,9 @@ senza fasi, liste o contatori.
 - `isola_controllore.py` — versione 1.0.0: non avvia più episodi staged
   per le richieste normali; rilegge le posizioni dopo Gemma; una nuova
   richiesta operativa sostituisce l'episodio precedente sotto il lock
-  di avanzamento. I messaggi conversazionali lasciano proseguire l'attività.
+  di avanzamento. La posizione di Isola viene riletta dopo Gemma; nessun
+  rientro automatico viene aggiunto al piano. I messaggi conversazionali
+  lasciano proseguire l'attività.
 - `isola_finestra_qt_modificato.py` — versione 1.0.0: TAB Azioni compatto,
   con una sola attività e la frase di Gemma; registra i cambi stanza di Emi.
 - `isola_posizioni.py` — versione 0.5.0: un solo evento di movimento
