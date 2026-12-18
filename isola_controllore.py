@@ -3112,7 +3112,7 @@ class Controllore:
                     else:
                         event = self.azioni.start_generated(
                             outcome, requester="emi", richiesta=testo)
-                if (episodio_precedente and event.ok
+                if (episodio_precedente
                         and str(episodio_precedente.get("status") or "") == "ANNULLATO"):
                     self._salva_resoconto(episodio_precedente)
             finally:
