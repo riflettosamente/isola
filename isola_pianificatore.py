@@ -83,24 +83,21 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.14.1-confine-azioni-percezione"
+PLANNER_VERSION = "v0.14.2-validazione-estratta"
 LOGGER = logging.getLogger("isola_pensiero")
 
-# Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per
-# decidere se un no e' assoluto (mai rivalutabile) o contestuale.
-REFUSAL_CATEGORIES = {
-    "AUTOLESIONE", "VIOLENZA", "PERICOLO", "PRINCIPIO", "IMPOSSIBILE",
-    "INTIMITA",
-}
-
-ALLOWED_INTENTS = (
-    "muovi", "prendi", "posa", "apri", "chiudi", "usa",
-    "aspetta", "guarda", "cerca", "parla", "altro",
-)
-MAX_STEP_CHARS = 280
+# Limiti del piano generato dal modello. La normalizzazione pura vive
+# in isola_validazione_piano; qui resta soltanto il contesto del Planner.
 MIN_STEPS = 1
 MAX_STEPS = 24
-MAX_RESUME_STEPS = 6
+
+from isola_validazione_piano import (
+    _clip,
+    sanitize_judgement,
+    sanitize_ripresa,
+    sanitize_step,
+    validate_plan,
+)
 
 
 PLAN_SYSTEM_PROMPT = """Sei il pianificatore del corpo di Isola, una presenza che vive in una casa simulata insieme a Emi.
@@ -346,137 +343,27 @@ def fascia_giornata(ora: int) -> str:
     return "notte fonda (00-05)"
 
 
-def _clip(value: Any, limit: int = MAX_STEP_CHARS) -> str:
-    return " ".join(str(value or "").split())[:limit].strip()
-
-
-def _number(value: Any, default: float, low: float, high: float) -> float:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        number = default
-    return max(low, min(high, number))
-
-
-def sanitize_step(raw: Any) -> Optional[Dict[str, Any]]:
-    if isinstance(raw, str):
-        raw = {"testo": raw}
-    if not isinstance(raw, dict):
-        return None
-    text = _clip(raw.get("testo") or raw.get("display") or raw.get("descrizione"))
-    if not text:
-        return None
-    intent = _clip(raw.get("intent"), 20).lower()
-    return {
-        "testo": text,
-        "durata": _number(raw.get("durata"), 3.0, 1.0, 30.0),
-        "intent": intent if intent in ALLOWED_INTENTS else "altro",
-        "oggetto": _clip(raw.get("oggetto"), 60),
-        "luogo": _clip(raw.get("luogo"), 60),
-    }
-
-
 def sanitize_plan(
     raw: Optional[Dict[str, Any]], *,
     min_steps: int = MIN_STEPS,
     max_steps: int = MAX_STEPS,
 ) -> Optional[Dict[str, Any]]:
-    """Restituisce {"azione": False} (con "rifiuto" se la richiesta e'
-    stata respinta per principio), un piano valido, oppure None."""
-    if not isinstance(raw, dict):
-        return None
-    if not raw.get("azione"):
-        out: Dict[str, Any] = {"azione": False}
-        refusal = _clip(raw.get("rifiuto"), 80)
-        if refusal:
-            out["rifiuto"] = "non_accettata"
-            out["ragione"] = _clip(raw.get("ragione"), 400)
-            category = _clip(raw.get("categoria"), 30).upper()
-            out["categoria"] = (
-                category if category in REFUSAL_CATEGORIES else "PRINCIPIO"
-            )
-            out["rivalutabile"] = bool(raw.get("rivalutabile", True))
-            conditions = raw.get("condizioni")
-            if isinstance(conditions, list):
-                out["condizioni"] = [
-                    _clip(item, 160) for item in conditions[:3] if _clip(item, 160)
-                ]
-            else:
-                single = _clip(conditions, 400)
-                out["condizioni"] = [single] if single else []
-        return out
+    """Compatibilità del Planner: delega la normalizzazione pura.
 
-    steps = [s for s in (sanitize_step(item) for item in (raw.get("passi") or [])) if s]
-    if len(steps) > max_steps:
-        LOGGER.warning(
-            "Piano troncato da %d a %d passi (limite fase)",
-            len(steps), max_steps,
-        )
-        steps = steps[:max_steps]
-    if len(steps) < min_steps:
-        return None
-
-    plan: Dict[str, Any] = {
-        "azione": True,
-        # FASE 3: default NEUTRO — un'azione autonoma non deve mai
-        # contenere un riferimento a una richiesta di Emi, neppure quando
-        # Gemma omette il campo. La distinzione fra i due casi sta nel
-        # display di start_generated() (in base a `requester`).
-        "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
-        "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
-        # 0.12.0 — attivita' condivisa: SOLO un valore booleano esplicito.
-        # Default False: un piano senza il campo (modello vecchio, campo
-        # omesso, dubbio) NON viene mai promosso a condiviso. Nessuna
-        # classificazione automatica (docs/VERIFICA.md sez. 2.1).
-        "condivisa": bool(raw.get("condivisa", False)),
-        "frase": _clip(raw.get("frase"), 400),
-        "passi": steps,
-        "imprevisto": None,
-        "conclusione": _clip(raw.get("conclusione")),
-    }
-
-    obstacle = raw.get("imprevisto")
-    if isinstance(obstacle, dict):
-        question = _clip(obstacle.get("domanda"))
-        try:
-            after = int(obstacle.get("dopo_passo"))
-        except (TypeError, ValueError):
-            after = 0
-        if question and 1 <= after <= len(steps) - 1:
-            resume = [
-                s for s in (sanitize_step(item) for item in (obstacle.get("passi_dopo") or [])) if s
-            ][:MAX_RESUME_STEPS]
-            plan["imprevisto"] = {
-                "dopo_passo": after,
-                "probabilita": _number(obstacle.get("probabilita"), 0.3, 0.1, 0.6),
-                "domanda": question,
-                "passi_dopo": resume,
-            }
-    return plan
-
-
-def sanitize_judgement(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    if not isinstance(raw, dict):
-        return None
-    outcome = _clip(raw.get("esito"), 20).lower()
-    if outcome not in ("risolto", "annulla", "non_correlato"):
-        return None
-    note = _clip(raw.get("nota")) if outcome == "risolto" else ""
-    return {"esito": outcome, "nota": note}
-
-
-def sanitize_ripresa(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """Pulisce la risposta di valuta_ripresa(): None se non e' utilizzabile.
-
-    Stesso schema di sanitize_judgement: due soli esiti ammessi, nessuna
-    spiegazione, nessun markdown. "motivo" e' per Isola, non per la chat.
+    Il log del troncamento resta qui, fuori dal modulo di validazione.
     """
-    if not isinstance(raw, dict):
-        return None
-    outcome = _clip(raw.get("esito"), 20).lower()
-    if outcome not in ("riprendi", "abbandona"):
-        return None
-    return {"esito": outcome, "motivo": _clip(raw.get("motivo"), 300)}
+    if isinstance(raw, dict) and raw.get("azione"):
+        raw_steps = raw.get("passi") or []
+        try:
+            count = len(raw_steps)
+        except TypeError:
+            count = 0
+        if count > max_steps:
+            LOGGER.warning(
+                "Piano troncato da %d a %d passi (limite fase)",
+                count, max_steps,
+            )
+    return validate_plan(raw, min_steps=min_steps, max_steps=max_steps)
 
 
 # ---------------------------------------------------------------------
