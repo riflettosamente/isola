@@ -2,6 +2,11 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.6.0
 
+1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
+  La UI Qt registra il cambio stanza di Emi. Il rumore è associato
+  alla stanza di arrivo, rivalidato dopo Gemma e consumato una volta.
+  Un'attività già in corso assorbe lo stimolo: nessun secondo movimento.
+
 1.5.1 — STATO DI AVVIO COERENTE COL MOTORE
   In _iniziativa() la memoria NON viene piu' scritta prima di
   start_afk(): prima si avvia, poi si registra con event.ok.
