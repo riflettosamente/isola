@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.5.1
+version: 1.6.0
 
 1.5.1 — STATO DI AVVIO COERENTE COL MOTORE
   In _iniziativa() la memoria NON viene piu' scritta prima di
@@ -787,15 +787,15 @@ class CicloPonte:
         if not (self.pianificatore and self.azioni and self.cognizione):
             return
         try:
-            from isola_posizioni import (percezione_sonora,
-                                         ultimo_evento_ambientale)
+            from isola_posizioni import (
+                percezione_sonora, ultimo_evento_ambientale,
+                consuma_evento_ambientale,
+            )
 
-            # FASE 3b: il rumore nasce da un MOVIMENTO REALE registrato
-            # dalla UI (provenienza + momento). Nessuna simulazione di
-            # Emi: se la UI non ha registrato nulla, non c'e' evento.
+            # Un solo evento reale, associato al cambio stanza più recente.
+            evento = ultimo_evento_ambientale()
             stimolo = percezione_sonora(
-                self.cognizione.uploads_dir,
-                evento=ultimo_evento_ambientale())
+                self.cognizione.uploads_dir, evento=evento)
         except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
             return
         if not stimolo:
@@ -809,7 +809,15 @@ class CicloPonte:
         # P3: con lo stesso stimolo si riprova solo quando e' scaduto il
         # backoff — cosi' un rifiuto non blocca il sistema per sempre.
         # Un episodio in corso non viene disturbato: sta gia' muovendosi.
-        if self._pianificatore_occupato or self._episodio_attivo():
+        if self._episodio_attivo():
+            # Un'attività già in corso ha la precedenza: il rumore del
+            # click non deve partire dopo e generare un secondo movimento.
+            try:
+                consuma_evento_ambientale(evento)
+            except Exception:  # noqa: BLE001
+                pass
+            return
+        if self._pianificatore_occupato:
             return
         with self._lock_pianificatore:
             if self._pianificatore_occupato:
@@ -822,13 +830,13 @@ class CicloPonte:
             self._rumore_ripresa_da = time.monotonic() + RIPROVA_RUMORE_S
         threading.Thread(
             target=self._pianifica_rumore,
-            args=(stimolo,),
+            args=(stimolo, evento),
             daemon=True,
             name="isola-rumore",
         ).start()
 
-    def _pianifica_rumore(self, stimolo: str) -> None:
-        """Thread: il pianificatore decide se raggiungere il rumore."""
+    def _pianifica_rumore(self, stimolo: str, evento=None) -> None:
+        """Thread: una decisione sul singolo movimento reale registrato."""
         # Anche per il rumore: SOLO la posizione di Isola (punto di
         # partenza). Quella di Emi non viene mai passata.
         try:
@@ -847,8 +855,12 @@ class CicloPonte:
             with self._lock_pianificatore:
                 self._pianificatore_occupato = False
         try:
-            if not outcome or not outcome.get("azione"):
-                return     # Isola ha sentito e non e' andata: nessun moto
+            if outcome is None:
+                return     # errore del Pianificatore: lo stimolo resta ritentabile
+            if not outcome.get("azione"):
+                from isola_posizioni import consuma_evento_ambientale
+                consuma_evento_ambientale(evento)
+                return     # Gemma ha deciso di non muoversi
             # PASSO 4 — RIVALIDAZIONE DELLO STIMOLO. Fra l'invio e qui
             # sono passati decine di secondi (plan_action): le posizioni
             # possono essere tornate uguali e allora il rumore non c'e'
@@ -856,9 +868,12 @@ class CicloPonte:
             # ricongiungimento: se sono ancora diverse, si parte come
             # sempre.
             try:
-                from isola_posizioni import percezione_sonora
-                if not percezione_sonora(self.cognizione.uploads_dir):
+                from isola_posizioni import (
+                    percezione_sonora, consuma_evento_ambientale,
+                )
+                if not percezione_sonora(self.cognizione.uploads_dir, evento=evento):
                     LOGGER.info("rumore non avviato: stimolo non piu' presente")
+                    consuma_evento_ambientale(evento)
                     return
             except Exception:  # noqa: BLE001 — in dubbio si procede come prima
                 LOGGER.debug("rivalutazione dello stimolo fallita", exc_info=True)
@@ -868,6 +883,8 @@ class CicloPonte:
             # deve far tornare Isola da qualche parte (prepara_ritorno e'
             # solo nel percorso di chat di Emi).
             event = self.azioni.start_generated(outcome, requester="isola")
+            from isola_posizioni import consuma_evento_ambientale
+            consuma_evento_ambientale(evento)
             if not event.ok:
                 LOGGER.info("rumore: azione non avviata (%s): %s",
                             event.reason, event.display)
