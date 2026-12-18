@@ -3185,7 +3185,6 @@ class Controllore:
             )
             esito_chat.update({
                 "tipo": "azione", "episode_id": event.episode_id,
-                "ritorno": ritorno,
             })
             return esito_chat
 
