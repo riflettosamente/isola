@@ -55,8 +55,8 @@ non vengono mostrate né salvate come battute della cronologia.
 
 ## Percorsi non ancora migrati
 
-Questa modifica riguarda esclusivamente il percorso ordinario della chat.
-Restano da migrare in fasi successive:
+Questa verifica copre il percorso ordinario della chat e la decisione sulle
+fasi progressive. Restano da migrare in fasi successive:
 
 - iniziativa autonoma H24 e percezioni ambientali nel CicloPonte;
 - scelta di ripresa o abbandono delle attività AFK.
@@ -68,7 +68,7 @@ al percorso runtime delle fasi progressive.
 
 ## Limiti della verifica
 
-La modifica è stata controllata staticamente sul branch. Non sono stati
+Le modifiche sono state controllate staticamente su main. Non sono stati
 eseguiti test automatici o prove con LM Studio/Gemma4 reale. La verifica
-funzionale del tool, dell'audit e del movimento fisico resta da fare
+funzionale dei tool e del comportamento progressivo resta da fare
 nell'ambiente locale di Isola.
