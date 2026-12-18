@@ -830,45 +830,6 @@ class CicloPonte:
             LOGGER.debug("Attivita' condivisa non leggibile", exc_info=True)
             return {}
 
-    def richiedi_iniziativa(self) -> bool:
-        """Unica porta dell'iniziativa autonoma. True se la richiesta parte.
-
-        Si rifiuta da sola se il pianificatore e' gia' impegnato (Emi o
-        un rumore), se un'attivita' autonoma e' gia' in corso o se c'e'
-        gia' un episodio attivo: mai due richieste concorrenti.
-        """
-        if not (self.pianificatore and self.azioni and self.cognizione):
-            return False
-        # 1.5.0 — L'ATTIVITA' CONDIVISA NON BLOCCA PIU' LA PORTA: e' Gemma
-        # a valutarla, dentro la SUA unica decisione AFK (vedi _iniziativa).
-        # Il residuo viene passato come contesto, non usato come divieto.
-        # PASSO 4 — porta unica delle iniziative autonome: se Emi sta (o
-        # ha appena finito di) scrivere, nessuna nuova iniziativa. Chiude
-        # la corsa fra il controllo di chat_attiva nel tick e questo
-        # punto. In condizioni normali non cambia nulla: _iniziativa_
-        # _autonoma() esige gia' INIZIATIVA_RIPOSO_S (300 s) di silenzio,
-        # che implica emi_attivo() == False.
-        if self._emi_attivo():
-            return False
-        if self._pianificatore_occupato or self._iniziativa_in_corso:
-            return False
-        if self._episodio_attivo():
-            return False
-        if self._chiuso.is_set():
-            return False
-        with self._lock_pianificatore:
-            if self._pianificatore_occupato:
-                return False
-            self._iniziativa_in_corso = True
-            self._pianificatore_occupato = True
-        self._thread_pianificatore = threading.Thread(
-            target=self._iniziativa,
-            daemon=True,
-            name="isola-pianificatore",
-        )
-        self._thread_pianificatore.start()
-        return True
-
     def avvia(self) -> None:
         self._chiuso.clear()
 
