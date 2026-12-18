@@ -111,10 +111,11 @@ Restano da migrare:
 - percorso di riserva del CicloPonte per messaggi non intercettati dal
   Controllore, che continua temporaneamente a usare `IsolaPlanner`.
 
-Il metodo legacy `IsolaPlanner.plan_next_phase()` resta nel codice, ma non
-è più collegato al percorso runtime delle fasi progressive. La decisione
-`decidi_afk()` non è più usata dal percorso H24; `plan_action()` resta
-soltanto nel percorso di riserva del Ponte.
+I metodi legacy `IsolaPlanner.plan_next_phase()` e
+`IsolaPlanner.valuta_ripresa()` restano nel codice, ma non sono più
+collegati ai rispettivi percorsi runtime. La decisione `decidi_afk()`
+non è più usata dal percorso H24; `plan_action()` resta soltanto nel
+percorso di riserva del Ponte.
 
 ## Limiti della verifica
 
