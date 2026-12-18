@@ -1,6 +1,17 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.0
+version: 1.5.0
+
+1.5.0 — LA RIPRESA DELLE ATTIVITÀ È DECISA DA ISOLA
+  Il Controllore conserva soglia di silenzio, sospensione e serializzazione
+  del worker. Quando Emi torna e termina di scrivere, raccoglie fatti
+  dell'episodio e della conversazione e apre un turno interno silenzioso
+  di Conversazione. Isola sceglie riprendi o abbandona tramite
+  decidi_ripresa_attivita; il Controllore applica la transizione al motore.
+  Il Pianificatore non decide più la ripresa AFK. Errori o turni senza tool
+  mantengono il fallback prudente di ripresa, con verifica atomica del
+  messaggio di Emi prima di riattivare il corpo.
+
 
 1.4.0 — INIZIATIVA H24 E PERCEZIONI NEL TURNO DI ISOLA
   Il Controllore conserva soglie, timer, presenza e validazione degli
@@ -1053,6 +1064,11 @@ class Controllore:
         self._messaggio_arrivato = 0.0
         # 3 — un solo verdetto di ripresa alla volta; azzerato in finally.
         self._ripresa_in_corso = False
+        # Turno cognitivo silenzioso: Isola decide riprendi/abbandona.
+        self._ripresa_abilitata = False
+        self._ripresa_thread_id: Optional[int] = None
+        self._ripresa_episode_id = ""
+        self._ripresa_tool_applicata = False
         # Sezione critica condivisa fra il thread di invio (che alza
         # _sospeso) e il thread Qt (che legge il flag e fa begin/complete).
         # NON rientrante: va presa solo da questi due punti, e _avanza_azioni
@@ -2517,16 +2533,11 @@ class Controllore:
             self._sospeso = False
 
     def _valuta_ripresa_autonoma(self) -> None:
-        """Al riposo, decide se riprendere o abbandonare (una volta).
-
-        Condizioni, in ordine: sospeso · nessuna valutazione gia' in
-        corso · Isola non sta scrivendo · ATTESA_RIPRESA_S di silenzio
-        continuo (un messaggio rinfresca _ultimo_messaggio) · episodio
-        autonomo ancora vivo. requester != "isola" -> R-P5, fuori.
-        """
-        if not self._sospeso or self._ripresa_in_corso:
+        """Gestisce i gate temporali; la scelta appartiene a Isola."""
+        if (not self._sospeso or self._ripresa_in_corso
+                or self._voce_in_corso.is_set()):
             return
-        if self.sta_scrivendo:
+        if self.sta_scrivendo or self.cognizione.chat_attiva:
             return
         if time.monotonic() - self._ultimo_messaggio < ATTESA_RIPRESA_S:
             return
@@ -2538,134 +2549,240 @@ class Controllore:
             self._libera_sospensione()
             return
         if str(episodio.get("requester") or "emi") != "isola":
-            self._libera_sospensione()      # R-P5: non e' nostro caso
+            self._libera_sospensione()
             return
         if str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO"):
-            self._libera_sospensione()      # niente da riprendere
+            self._libera_sospensione()
             return
-        pianificatore = getattr(self, "pianificatore", None)
-        prenota = getattr(self, "prenota_pianificatore", None)
-        if (pianificatore is None or not callable(prenota)
-                or not hasattr(pianificatore, "valuta_ripresa")):
-            # Nessun modo di decidere -> default "riprendi": un errore
-            # non deve mai bloccare l'autonomia (R-P1). Stesso controllo
-            # finale atomico del verdetto "riprendi".
-            LOGGER.info("ripresa senza valutazione: pianificatore assente")
+        if not callable(getattr(self, "prenota_pianificatore", None)):
+            # Il worker condiviso non è disponibile: non lasciare il corpo
+            # sospeso indefinitamente. In assenza di una decisione valida
+            # si conserva il comportamento prudente precedente: riprendere.
+            LOGGER.info("ripresa senza worker cognitivo: ripresa tecnica")
             self._libera_sospensione(verifica_messaggio=True)
             return
         self._ripresa_in_corso = True
         threading.Thread(
-            target=self._esegui_valutazione, args=(dict(episodio),),
+            target=self._esegui_turno_ripresa, args=(dict(episodio),),
             daemon=True, name="isola-ripresa",
         ).start()
 
-    def _esegui_valutazione(self, episodio: dict) -> None:
-        """Thread: chiede al Pianificatore e applica l'esito.
+    def _contesto_ripresa(self, episodio: dict) -> str:
+        """Raccoglie fatti dell'episodio e della conversazione, senza interpretarli."""
+        piano = list(episodio.get("plan") or [])
+        storico = list(episodio.get("completed_steps") or [])
+        try:
+            indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
+        except (TypeError, ValueError):
+            indice = 0
 
-        Il planner viene prenotato e rilasciato qui (mai mentre Emi
-        scrive: la priorita' 0 della chat lo annullerebbe comunque), e
-        _ripresa_in_corso viene azzerato in un finally annidato: un
-        errore non deve mai lasciare la ripresa bloccata.
-        """
-        esito = None
+        def descrizioni(voci: list) -> list[str]:
+            out = []
+            for voce in voci:
+                if isinstance(voce, dict):
+                    testo = str(voce.get("display") or voce.get("text") or "").strip()
+                else:
+                    testo = str(voce or "").strip()
+                if testo:
+                    out.append(testo[:220])
+            return out
+
+        fatti = descrizioni(storico + piano[:indice])
+        residui = descrizioni(piano[indice:])
+        cronologia = []
+        ultimo_emi = ""
+        try:
+            messaggi = list(self.conversazione.storia() or [])
+            for messaggio in messaggi:
+                if not isinstance(messaggio, dict):
+                    continue
+                ruolo = str(messaggio.get("role") or "")
+                testo = str(messaggio.get("content") or "").strip()
+                if not testo:
+                    continue
+                if ruolo == "user":
+                    ultimo_emi = testo
+                cronologia.append(
+                    ("Emi: " if ruolo == "user" else "Isola: ") + testo
+                )
+        except Exception:  # noqa: BLE001 — la cronologia è solo contesto
+            LOGGER.debug("Cronologia non disponibile per la ripresa", exc_info=True)
+
+        condivisa = ""
+        try:
+            residuo = leggi_attivita_condivisa(
+                getattr(self.cognizione, "uploads_dir", None)
+            )
+            if isinstance(residuo, dict) and residuo:
+                condivisa = (
+                    "ATTIVITÀ CONDIVISA ANCORA APERTA: "
+                    + str(residuo.get("obiettivo") or "")[:240]
+                    + "\nPassi registrati: "
+                    + "; ".join(str(x)[:140] for x in
+                                (residuo.get("passi_fatti") or [])[-5:])
+                )
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Residuo condiviso non disponibile", exc_info=True)
+
+        posizione = ""
+        try:
+            presenza = leggi_presenza(getattr(self.cognizione, "uploads_dir", None))
+            posizione = str(getattr(presenza, "isola", "") or "")
+        except Exception:  # noqa: BLE001
+            pass
+
+        attesa = episodio.get("waiting") or {}
+        sospensione = max(0, int(time.monotonic() - self._sospeso_da)) if self._sospeso_da else 0
+        return (
+            "Devi decidere se riprendere oppure abbandonare una tua attività "
+            "autonoma che era già in corso prima che Emi tornasse a scrivere. "
+            "Il corpo è fermo: durante la sospensione non è stato eseguito "
+            "nessun passo. Questa è una decisione silenziosa, non una risposta "
+            "da inviare in chat.\n\n"
+            f"OBIETTIVO ORIGINARIO: {str(episodio.get('goal') or episodio.get('obiettivo') or 'non disponibile')[:400]}\n"
+            f"POSIZIONE ATTUALE DI ISOLA: {posizione or 'non disponibile'}\n"
+            f"PASSI COMPLETATI ({len(fatti)}): " + ("; ".join(fatti) or "nessuno registrato") + "\n"
+            f"PASSI RESIDUI ({len(residui)}): " + ("; ".join(residui) or "nessuno") + "\n"
+            f"STATO DI ATTESA REGISTRATO: {str(attesa.get('display') or attesa.get('type') or 'nessuno')[:240]}\n"
+            f"DURATA DELLA SOSPENSIONE: circa {sospensione} secondi\n"
+            + (condivisa + "\n" if condivisa else "")
+            + (f"ULTIMO MESSAGGIO DI EMI: {ultimo_emi[:700]}\n" if ultimo_emi else "")
+            + "CONVERSAZIONE RECENTE:\n"
+            + ("\n".join(cronologia[-8:])[-1800:] or "nessuna battuta disponibile")
+            + "\n\nValuta se l'attività conserva senso e coerenza dopo ciò che Emi "
+              "ha detto. Se sì, scegli riprendi. Se non è più pertinente o sarebbe "
+              "sbagliato proseguirla, scegli abbandona. Non inventare eventi, "
+              "progressi o intenzioni di Emi. Usa una sola volta il tool "
+              "decidi_ripresa_attivita. Non scrivere una risposta conversazionale."
+        )
+
+    def _esegui_turno_ripresa(self, episodio: dict) -> None:
+        """Avvia il turno cognitivo silenzioso e libera sempre i gate."""
         prenotato = False
+        voce_acquisita = False
         try:
             prenota = getattr(self, "prenota_pianificatore", None)
-            try:
-                if callable(prenota):
-                    prenotato = bool(prenota())
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Prenotazione del pianificatore fallita")
-                prenotato = False
-            if prenotato:
-                try:
-                    esito = self._chiedi_ripresa(episodio)
-                except Exception:  # noqa: BLE001
-                    LOGGER.exception("valuta_ripresa fallita")
-                    esito = None
+            if callable(prenota):
+                prenotato = bool(prenota())
+            if not prenotato:
+                LOGGER.info("Ripresa rinviata: worker cognitivo occupato")
+                return
+            if self._voce_in_corso.is_set():
+                return
+            self._voce_in_corso.set()
+            voce_acquisita = True
+            if (self.sta_scrivendo or self.cognizione.chat_attiva
+                    or time.monotonic() - self._ultimo_messaggio < ATTESA_RIPRESA_S):
+                return
+
+            self._ripresa_episode_id = str(episodio.get("id") or "")
+            self._ripresa_abilitata = True
+            self._ripresa_thread_id = threading.get_ident()
+            self._ripresa_tool_applicata = False
+            contesto = self._contesto_ripresa(episodio)
+            esito = self.conversazione.rispondi(
+                "", origine="decisione_ripresa", solo_isola=True,
+                contesto_decisione=contesto, salva_risposta=False,
+                strumenti_consentiti=["decidi_ripresa_attivita"],
+            )
+            if not esito.get("eseguito"):
+                LOGGER.info("Turno di ripresa senza esito: %s",
+                            esito.get("motivo") or "nessuna risposta")
+            if not self._ripresa_tool_applicata:
+                # Errore, tool non chiamato o risposta non interpretabile:
+                # non bloccare per sempre un'attività già valida.
+                self._libera_sospensione(verifica_messaggio=True)
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Turno cognitivo di ripresa fallito")
+            self._libera_sospensione(verifica_messaggio=True)
         finally:
+            self._ripresa_abilitata = False
+            self._ripresa_thread_id = None
+            self._ripresa_episode_id = ""
+            self._ripresa_tool_applicata = False
+            if voce_acquisita:
+                self._voce_in_corso.clear()
             if prenotato:
                 rilascia = getattr(self, "rilascia_pianificatore", None)
                 if callable(rilascia):
                     try:
                         rilascia()
                     except Exception:  # noqa: BLE001
-                        LOGGER.exception("Rilascio del pianificatore fallito")
-            try:
-                self._applica_esito_ripresa(esito, episodio)
-            finally:
-                self._ripresa_in_corso = False
+                        LOGGER.exception("Rilascio worker ripresa fallito")
+            self._ripresa_in_corso = False
 
-    def _chiedi_ripresa(self, episodio: dict):
-        """Costruisce gli argomenti e chiama IsolaPlanner.valuta_ripresa."""
-        piano = list(episodio.get("plan") or [])
-        storico = list(episodio.get("completed_steps") or [])
-        indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
-
-        def display(p: Any) -> str:
-            return str((p or {}).get("display") or "").strip()
-
-        fatti = [x for x in (display(p) for p in (storico + piano[:indice])) if x]
-        mancanti = [x for x in (display(p) for p in piano[indice:]) if x]
-        conversazione = ""
-        try:
-            conv = getattr(self, "conversazione", None)
-            if conv is not None:
-                conversazione = "\n".join(
-                    ("Emi: " if m.get("role") == "user" else "Isola: ")
-                    + str(m.get("content") or "")
-                    for m in conv.storia()
-                )
-        except Exception:  # noqa: BLE001 — la conversazione e' contesto, non vincolo
-            LOGGER.debug("Cronologia non leggibile per la ripresa", exc_info=True)
-        return self.pianificatore.valuta_ripresa(
-            obiettivo=str(episodio.get("goal") or episodio.get("obiettivo") or ""),
-            passi_fatti=fatti,
-            passi_mancanti=mancanti,
-            conversazione=conversazione,
+    def decidi_ripresa_attivita(self, esito: str = "riprendi",
+                                motivo: str = "") -> str:
+        """Applica la scelta di Isola all'attività autonoma sospesa."""
+        if (
+            not self._ripresa_abilitata
+            or self._ripresa_thread_id != threading.get_ident()
+            or self._ripresa_tool_applicata
+        ):
+            return json.dumps({
+                "applicata": False,
+                "motivo": "Tool disponibile soltanto nel turno interno di ripresa.",
+            }, ensure_ascii=False)
+        scelta = str(esito or "").strip().lower()
+        if scelta not in {"riprendi", "abbandona"}:
+            return json.dumps({
+                "applicata": False,
+                "motivo": "Scelta non valida: usa riprendi oppure abbandona.",
+            }, ensure_ascii=False)
+        if (self.sta_scrivendo or self.cognizione.chat_attiva
+                or time.monotonic() - self._ultimo_messaggio < ATTESA_RIPRESA_S):
+            return json.dumps({
+                "applicata": False,
+                "motivo": "Emi è tornato attivo: l'attività resta sospesa.",
+            }, ensure_ascii=False)
+        episodio = getattr(self.azioni, "episode", None) if self.azioni else None
+        if (
+            not isinstance(episodio, dict)
+            or str(episodio.get("id") or "") != self._ripresa_episode_id
+            or str(episodio.get("requester") or "") != "isola"
+            or str(episodio.get("status") or "") in ("COMPLETATO", "ANNULLATO")
+        ):
+            return json.dumps({
+                "applicata": False,
+                "motivo": "L'attività non è più quella sospesa da valutare.",
+            }, ensure_ascii=False)
+        self._ripresa_tool_applicata = True
+        risultato = self._applica_esito_ripresa(
+            {"esito": scelta, "motivo": str(motivo or "").strip()[:240]},
+            dict(episodio),
         )
+        return json.dumps(risultato, ensure_ascii=False)
 
-    def _applica_esito_ripresa(self, esito: Any, episodio: dict) -> None:
-        """Riprende, abbandona o rimanda — con i quattro esiti concordati."""
-        scelta, motivo = "riprendi", ""
-        if isinstance(esito, dict):
-            valore = str(esito.get("esito") or "").strip().lower()
-            if valore in ("riprendi", "abbandona"):
-                scelta = valore
-            motivo = str(esito.get("motivo") or "").strip()
-        # esito None / invalido -> "riprendi" (default concordato, R-P1)
-        attuale = getattr(self.azioni, "episode", None) if getattr(self, "azioni", None) else None
-        if (not isinstance(attuale, dict)
-                or str(attuale.get("id") or "") != str(episodio.get("id") or "")):
-            # L'episodio e' cambiato nel frattempo: non si annulla mai
-            # qualcosa che non e' piu' quello che abbiamo valutato.
-            LOGGER.info("ripresa: episodio cambiato, nessuna azione")
-            self._libera_sospensione()
-            return
+    def _applica_esito_ripresa(self, esito: Any, episodio: dict) -> dict:
+        """Applica la scelta di Isola; non contiene logica decisionale."""
+        scelta = str((esito or {}).get("esito") or "").strip().lower()
+        motivo = str((esito or {}).get("motivo") or "").strip()
+        attuale = getattr(self.azioni, "episode", None) if self.azioni else None
+        if (
+            not isinstance(attuale, dict)
+            or str(attuale.get("id") or "") != str(episodio.get("id") or "")
+        ):
+            return {"applicata": False, "motivo": "L'episodio è cambiato."}
         if scelta == "abbandona":
-            # C-4: applicato SUBITO, anche se Emi sta scrivendo.
-            LOGGER.info("attivita' autonoma abbandonata: %s", motivo or "nessun motivo")
-            try:
-                self.azioni.cancel(
-                    ("Attivita' autonoma non piu' pertinente: " + motivo)[:200])
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Annullamento dell'attivita' autonoma fallito")
+            evento = self.azioni.cancel(
+                ("Attività autonoma abbandonata da Isola: " + motivo)[:240]
+            )
+            if not evento.ok:
+                return {"applicata": False,
+                        "motivo": str(evento.display or evento.reason or "Annullamento rifiutato.")}
             self._libera_sospensione()
-            return
-        # Emi ha potuto scrivere durante la valutazione. NON basta che
-        # chat_attiva sia spenta: quella si spegne a 8 s (ATTESA_RIPOSO)
-        # anche fra due messaggi consecutivi. Servono ATTESA_RIPRESA_S
-        # secondi CONSECUTIVI dall'ultimo messaggio, stessa soglia
-        # dell'attivazione: finche' non ci sono, l'episodio RESTA
-        # sospeso. Nessuna nuova valutazione puo' partire prima
-        # (lo stesso controllo c'e' in _valuta_ripresa_autonoma), quindi
-        # non ci sono cicli a vuoto.
-        silenzio = time.monotonic() - self._ultimo_messaggio
-        # RIPRENDI: il controllo finale NON sta piu' qui (fuori dal lock,
-        # con la finestra descritta in _libera_sospensione) ma DENTRO
-        # _libera_sospensione(verifica_messaggio=True), insieme alla
-        # liberazione: controllo e rilascio sono ora atomici.
-        self._libera_sospensione(verifica_messaggio=True)
+            LOGGER.info("Attività autonoma abbandonata da Isola: %s",
+                        motivo or "nessun motivo indicato")
+            return {"applicata": True, "esito": "abbandonata",
+                    "nota": "Il corpo ha chiuso l'attività come annullata."}
+        if scelta == "riprendi":
+            self._libera_sospensione(verifica_messaggio=True)
+            if self._sospeso:
+                return {"applicata": True, "esito": "rinviata",
+                        "nota": "È arrivato un nuovo messaggio: l'attività resta sospesa."}
+            return {"applicata": True, "esito": "ripresa",
+                    "nota": "Il corpo ha riattivato l'attività dal passo residuo."}
+        return {"applicata": False, "motivo": "Scelta non riconosciuta."}
 
     # ------------------------------------------------------------------
     # SALUTO DI RICONGIUNGIMENTO — Isola entra nella stanza di Emi
