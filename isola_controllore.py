@@ -1819,6 +1819,7 @@ class Controllore:
         if (
             self._iniziativa_in_corso or self._voce_in_corso.is_set()
             or self.sta_scrivendo or self.cognizione.chat_attiva
+            or self.emi_attivo()
             or self._in_corso.is_set() or self._chiuso.is_set()
         ):
             return False
@@ -1957,7 +1958,7 @@ class Controllore:
                               ensure_ascii=False)
         if (
             self.sta_scrivendo or self.cognizione.chat_attiva
-            or self.azioni is None
+            or self.emi_attivo() or self.azioni is None
         ):
             return json.dumps({"applicata": False,
                                "motivo": "Iniziativa non applicabile mentre Emi è attivo o il motore manca."},
@@ -2010,7 +2011,8 @@ class Controllore:
         if (
             not stimolo or not isinstance(evento, dict)
             or not self.azioni or self.sta_scrivendo
-            or self.cognizione.chat_attiva or self._in_corso.is_set()
+            or self.cognizione.chat_attiva or self.emi_attivo()
+            or self._in_corso.is_set()
             or self._voce_in_corso.is_set() or self._chiuso.is_set()
         ):
             return False
@@ -2126,7 +2128,7 @@ class Controllore:
             return json.dumps({"applicata": True, "esito": "ignorato",
                                "nota": "Isola ha scelto di non reagire."},
                               ensure_ascii=False)
-        if self.sta_scrivendo or self.cognizione.chat_attiva:
+        if self.sta_scrivendo or self.cognizione.chat_attiva or self.emi_attivo():
             return json.dumps({"applicata": False,
                                "motivo": "Emi è tornato attivo: reazione annullata."},
                               ensure_ascii=False)
