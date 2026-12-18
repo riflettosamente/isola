@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.1
+version: 1.7.0
 
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
@@ -1750,6 +1750,54 @@ def costruisci(
         cognizione, conversazione, memoria, azioni=azioni
     )
 
+    # La decisione fisica nasce nella mente conversazionale di Isola.
+    # Questo strumento è soltanto il ponte esecutivo verso il corpo:
+    # valida il piano e lo consegna al motore, senza una seconda chiamata
+    # al Pianificatore.
+    conversazione.registra_strumento(
+        "avvia_azione_fisica",
+        "Avvia un'azione fisica nel corpo e nella casa di Isola. Usalo SOLO "
+        "quando hai deciso autonomamente di compiere un gesto o un'attività "
+        "fisica, non per rispondere a una domanda o conversare. Fornisci un "
+        "obiettivo e passi concreti, in ordine, che il motore possa eseguire. "
+        "Ogni passo deve descrivere un movimento o un'azione osservabile; "
+        "indica luogo e oggetto quando servono. Non dichiarare l'attività "
+        "completata: lo stato reale arriverà dal motore.",
+        {
+            "obiettivo": {
+                "type": "string",
+                "description": "Obiettivo fisico complessivo, breve e concreto."
+            },
+            "passi": {
+                "type": "array",
+                "description": "Sequenza ordinata di 1-24 passi fisici.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "testo": {"type": "string", "description": "Azione concreta."},
+                        "durata": {"type": "number", "description": "Durata simulata in secondi, 1-30."},
+                        "intent": {"type": "string", "description": "muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla oppure altro."},
+                        "oggetto": {"type": "string", "description": "Oggetto coinvolto, se presente."},
+                        "luogo": {"type": "string", "description": "Stanza reale della casa, se serve."}
+                    }
+                }
+            },
+            "condivisa": {
+                "type": "boolean",
+                "description": "True solo se l'attività viene svolta insieme a Emi."
+            },
+            "conclusione": {
+                "type": "string",
+                "description": "Esito atteso, non una dichiarazione di completamento."
+            },
+            "frase": {
+                "type": "string",
+                "description": "Breve descrizione narrativa facoltativa dell'avvio."
+            }
+        },
+        controllore.avvia_azione_fisica,
+    )
+
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
     # (FASE 4c) I desideri restano parte della vita cognitiva di Isola:
     # la categoria DESIDERIO, il pannello SEZ-11, le intuizioni e gli
@@ -1788,10 +1836,10 @@ def costruisci(
     controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
     controllore.rilascia_pianificatore = ciclo_ponte.rilascia_pianificatore
 
-    # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22): il messaggio
-    # di Emi viene valutato UNA volta, nel Controllore. Gli servono il
-    # pianificatore (decisione), il ponte (marcatore + annullamento) e
-    # la registrazione dei rifiuti, che resta quella di prima.
+    # Il Controllore conserva i gate e la coordinazione del runtime.
+    # Le richieste chat vengono invece interpretate dalla mente di Isola
+    # in Conversazione; il Pianificatore resta per i percorsi legacy
+    # ancora da migrare (ponte, percezioni, H24 e riprese).
     controllore.ponte = ponte
     controllore.pianificatore = pianificatore
     controllore.registra_rifiuto = ciclo_ponte._registra_rifiuto
