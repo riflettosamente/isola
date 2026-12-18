@@ -62,6 +62,15 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 - [x] Registro delle azioni utilizzato per evitare che la conversazione dichiari completate azioni mai eseguite.
 - [x] Controlli di coerenza e limiti contro sequenze progressive ripetitive o non pertinenti.
 
+### Semplificazione della validazione dei piani
+
+- [ ] **Rimuovere `isola_validazione_piano.py`**: Emi ritiene questo livello di validazione un controllo aggiuntivo non necessario e preferisce osservare il comportamento effettivo di Isola, segnalando eventuali anomalie quando si presentano.
+- [ ] Prima della rimozione, individuare tutti gli import e gli utilizzi del modulo in `isola_controllore.py`, `isola_pianificatore.py` e nei test.
+- [ ] Eliminare il modulo e i relativi richiami senza sostituirli con un nuovo validatore o un ulteriore livello decisionale. Conservare soltanto le verifiche minime indispensabili a evitare errori tecnici o crash, senza introdurre filtri aggiuntivi sulle decisioni e sui gesti scelti da Isola.
+- [ ] Aggiornare i test interessati e verificare che il flusso delle azioni continui a funzionare. La rimozione non deve cambiare chi decide: Isola continua a scegliere, il Controllore coordina l'esecuzione.
+
+**Stato:** attività concordata, non ancora implementata. Non cancellare il file finché non sono stati individuati e aggiornati tutti i suoi utilizzatori.
+
 ### Da verificare sul PC
 
 - [ ] Eseguire richieste reali composte da più fasi e controllare che ogni fase venga rivalutata correttamente.
