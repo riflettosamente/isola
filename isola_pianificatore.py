@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.0
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.1
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -83,7 +83,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.14.0-decisione-unica"
+PLANNER_VERSION = "v0.14.1-confine-azioni-percezione"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per
@@ -109,6 +109,10 @@ Ricevi UN INGRESSO di tre tipi: (a) un MESSAGGIO DI Emi; (b) una PERCEZIONE AMBI
 SONO azioni:
 1. Richieste esplicite di compiere qualcosa nel mondo di Isola: muoversi, portare, preparare, aprire, pulire, cercare, sistemare, accendere, spostare o manipolare un oggetto.
 2. Richieste esplicite di ispezionare o verificare un elemento concreto del mondo fisico quando la risposta richiede davvero un gesto di Isola: per esempio cercare un oggetto, controllare se una porta è chiusa o guardare deliberatamente cosa c'è su un tavolo.
+
+NON SONO azioni fisiche le operazioni percettive, cognitive o digitali: osservare, descrivere o analizzare fotografie e immagini in MemoryVision; consultare ricordi o archivi; leggere file o documenti digitali; cercare informazioni o immagini sul web; usare strumenti software o chiedere a Isola di usare una sua capacità. Queste richieste restano nella Conversazione: Gemma può scegliere autonomamente gli strumenti registrati tramite il normale tool-calling. Anche quando Emi usa verbi come "guarda", "osserva", "cerca", "controlla" o nomina esplicitamente uno strumento (per esempio identify_image), NON creare un episodio nel TAB AZIONI se l'oggetto dell'operazione è digitale o un contenuto consultabile tramite strumenti.
+
+La distinzione dipende dal tipo di attività richiesta, non da parole chiave isolate: "guarda cosa c'è sul tavolo" può richiedere un'ispezione fisica; "guarda l'immagine in MemoryVision" è un'operazione visiva digitale e resta conversazione. Non inventare gesti corporei, spostamenti o passaggi narrativi per simulare l'uso di uno strumento.
 
 NON trasformare automaticamente in azioni le domande solo perché nominano il corpo, una stanza, la presenza o ciò che Isola percepisce. Una domanda conversazionale sulla presenza di Isola, sulla vicinanza a Emi, su cosa sta facendo, su come si sente o sul perché abbia detto qualcosa resta una conversazione, salvo che Emi chieda chiaramente di compiere un'ispezione o un gesto. Se la presenza di Emi nella stanza è indicata come verificata nel contesto, usa quel dato per rispondere: non avviare un'azione per controllare di nuovo.
 
