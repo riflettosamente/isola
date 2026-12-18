@@ -3111,6 +3111,14 @@ class Controllore:
                         if not annullamento.ok:
                             event = annullamento
                         else:
+                            # Se viene sostituita un'iniziativa AFK, la
+                            # nuova attività richiesta da Emi non deve
+                            # ereditare il latch di sospensione precedente.
+                            if str(episodio_precedente.get("requester") or "") == "isola":
+                                self._sospeso = False
+                                self._sospeso_da = 0.0
+                                self._messaggio_arrivato = 0.0
+                                self._azione_scadenza = 0.0
                             event = self.azioni.start_generated(
                                 outcome, requester="emi", richiesta=testo)
                     else:
