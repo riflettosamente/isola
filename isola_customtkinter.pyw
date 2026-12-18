@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 2.0.0
+version: 2.1.0
+
+2.1.0 — TOOL PER LA DECISIONE DI RIPRESA DELLE ATTIVITÀ
+  Registra decidi_ripresa_attivita nella Conversazione. Il tool è
+  disponibile soltanto nel turno interno avviato dal Controllore.
+
 
 2.0.0 — H24 E PERCEZIONI DECISI DA ISOLA
   L'iniziativa autonoma e la reazione ai rumori vengono valutate da
@@ -1565,6 +1570,29 @@ def costruisci(
             "frase": {"type": "string", "description": "Breve descrizione in prima persona dell'attività."}
         },
         controllore.decidi_iniziativa_autonoma,
+    )
+
+    # Ripresa di un'attività autonoma sospesa: Isola decide, il runtime applica.
+    conversazione.registra_strumento(
+        "decidi_ripresa_attivita",
+        "Registra la TUA decisione su una tua attività autonoma sospesa dopo " 
+        "il ritorno di Emi. Valuta obiettivo, passi completati e residui, " 
+        "conversazione recente e possibile cambiamento di contesto. Scegli " 
+        "'riprendi' se l'attività conserva senso, oppure 'abbandona' se non " 
+        "è più pertinente o sarebbe sbagliato proseguirla. Non dichiarare " 
+        "completato ciò che il motore non ha completato. Motivo breve, in " 
+        "prima persona e non rivolto a Emi. È un turno interno: non scrivere in chat.",
+        {
+            "esito": {
+                "type": "string", "enum": ["riprendi", "abbandona"],
+                "description": "La tua scelta sull'attività sospesa."
+            },
+            "motivo": {
+                "type": "string",
+                "description": "Breve motivo della scelta, senza dialogo con Emi."
+            }
+        },
+        controllore.decidi_ripresa_attivita,
     )
 
     # Reazione a una percezione: Isola sceglie se ignorare o indagare.
