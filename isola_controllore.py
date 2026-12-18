@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.0
+version: 1.1.0
 
 1.0.0 — AZIONI A DECISIONE SINGOLA
   Le richieste di Emi usano una sola plan_action() e start_generated().
@@ -332,6 +332,7 @@ from isola_cognizione import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import Memoria
+from isola_validazione_piano import validate_plan
 from isola_posizioni import (
     CONSENTITA,
     DIVERSE,
@@ -2730,25 +2731,102 @@ class Controllore:
             return ""                        # niente da dire senza inventare
         return f"«{_clip_testo(obiettivo, 160)}»: ancora in corso."
 
+    def avvia_azione_fisica(
+        self,
+        obiettivo: str = "",
+        passi: Optional[list] = None,
+        condivisa: bool = False,
+        conclusione: str = "",
+        frase: str = "",
+    ) -> str:
+        """Esegue una decisione fisica presa da Isola durante il turno chat.
+
+        Non interpreta la richiesta e non chiama un modello: valida i dati,
+        aggiorna lo stato operativo e crea l'episodio nel motore.
+        """
+        if self.azioni is None:
+            return json.dumps({"avviata": False,
+                               "motivo": "Il motore delle azioni non è disponibile."},
+                              ensure_ascii=False)
+
+        richiesta = str(getattr(self, "_richiesta_corrente", "") or "")
+        piano = validate_plan({
+            "azione": True, "obiettivo": obiettivo,
+            "passi": passi if isinstance(passi, list) else [],
+            "condivisa": bool(condivisa), "conclusione": conclusione,
+            "frase": frase,
+        }, min_steps=1, max_steps=24)
+        if not piano or not piano.get("azione"):
+            self._salva_azione_non_avviata(richiesta, "piano non valido")
+            return json.dumps({"avviata": False,
+                               "motivo": "Il piano non contiene passi fisici validi."},
+                              ensure_ascii=False)
+
+        episodio_precedente = None
+        episodio_sostituito = False
+        with self._mx_avanzamento:
+            episodio_precedente = getattr(self.azioni, "episode", None)
+            if (isinstance(episodio_precedente, dict)
+                    and str(episodio_precedente.get("status") or "")
+                    not in ("COMPLETATO", "ANNULLATO")):
+                annullamento = self.azioni.cancel(
+                    "Sostituita da una nuova decisione di Isola")
+                if not annullamento.ok:
+                    return json.dumps({
+                        "avviata": False,
+                        "motivo": str(annullamento.display or annullamento.reason
+                                      or "L'attività precedente non può essere interrotta."),
+                    }, ensure_ascii=False)
+                episodio_sostituito = True
+                self._sospeso = False
+                self._sospeso_da = 0.0
+                self._messaggio_arrivato = 0.0
+                self._azione_scadenza = 0.0
+
+            evento = self.azioni.start_generated(
+                piano, requester="emi", richiesta=richiesta)
+            if evento.ok:
+                self._sospeso = False
+                self._sospeso_da = 0.0
+                self._messaggio_arrivato = 0.0
+                self._azione_scadenza = 0.0
+
+        if episodio_sostituito and episodio_precedente:
+            self._salva_resoconto(episodio_precedente)
+
+        if not evento.ok:
+            motivo = str(evento.reason or evento.display or "avvio non riuscito")
+            self._salva_azione_non_avviata(richiesta, evento.reason)
+            return json.dumps({"avviata": False, "motivo": motivo},
+                              ensure_ascii=False)
+
+        attivita = self._attivita_condivisa()
+        if attivita and not piano.get("condivisa"):
+            self._segna_passaggio_attivita(
+                str(piano.get("obiettivo") or "").strip())
+
+        if evento.episode_id:
+            self._risposte().add(str(evento.episode_id))
+        return json.dumps({
+            "avviata": True, "episode_id": evento.episode_id,
+            "obiettivo": str(piano.get("obiettivo") or ""),
+            "stato": "IN_CORSO",
+            "nota": "Il motore ha accettato l'attività. Non dichiararla già completata.",
+        }, ensure_ascii=False)
+
     def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
-        # H24 Fase 2, passo 5 — il contesto dell'assenza entra SOLO nel
-        # turno normale: con contesto_decisione (messaggi di servizio,
-        # planner occupato, errore) non ha senso e non va inquinato.
+        # Il contesto dell'assenza e quello operativo sono indipendenti.
         assenza = ""
-        if not contesto_decisione.strip():
-            try:
-                assenza = self.contesto_assenza(*self._finestra_assenza)
-            except Exception:  # noqa: BLE001 — il contesto e' opzionale
-                LOGGER.exception("Contesto dell'assenza non disponibile")
-                assenza = ""
-        if contesto_decisione.strip():
-            esito = self.conversazione.rispondi(
-                testo, contesto_decisione=contesto_decisione
-            )
-        else:
-            esito = self.conversazione.rispondi(
-                testo, contesto_assenza=assenza)
+        try:
+            assenza = self.contesto_assenza(*self._finestra_assenza)
+        except Exception:  # noqa: BLE001 — il contesto e' opzionale
+            LOGGER.exception("Contesto dell'assenza non disponibile")
+            assenza = ""
+        esito = self.conversazione.rispondi(
+            testo, contesto_decisione=contesto_decisione,
+            contesto_assenza=assenza,
+        )
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
@@ -2976,300 +3054,34 @@ class Controllore:
             )
             return self._chat(testo)
 
-        pianificatore = getattr(self, "pianificatore", None)
-        if pianificatore is None:
-            return self._chat(testo)      # nessun pianificatore: chat
-
-        # FASE 6: al pianificatore va SOLO la posizione di Isola (punto di
-        # partenza). Quella di Emi resta fuori: lui non deve saperla.
-        presenza = None
-        try:
-            presenza = leggi_presenza(
-                getattr(self.cognizione, "uploads_dir", None))
-            pos = presenza.isola or ""
-        except Exception:  # noqa: BLE001
-            pos = ""
-        # FASE 7: contesto conversazionale al pianificatore. La richiesta
-        # CORRENTE non e' ancora nello storico (viene registrata dopo, in
-        # _registra_turno/_chat): nessuna duplicazione fra `message` e
-        # `conversation`.
-        # il contesto e' FACOLTATIVO: se non si puo' costruire (storia
-        # non leggibile), il pianificatore lavora comunque sul messaggio
-        # singolo invece di non essere nemmeno chiamato.
-        try:
-            contesto = "\n".join(
-                ("Emi: " if m.get("role") == "user" else "Isola: ")
-                + str(m.get("content") or "")
-                for m in self.conversazione.storia())
-        except Exception:  # noqa: BLE001
-            contesto = ""
-        if presenza is not None and getattr(presenza, "consentita", False):
-            contesto += (
-                "\nSTATO ATTUALE VERIFICATO: Emi e Isola sono nella stessa "
-                f"stanza ({presenza.isola}). Una domanda come 'sei qui con me?' "
-                "può essere risposta direttamente in conversazione: non "
-                "pianificare un'azione per verificare una presenza già accertata."
+        # La richiesta viene interpretata UNA SOLA VOLTA dalla mente di
+        # Isola, dentro Conversazione.rispondi(). Se decide un'azione,
+        # Gemma invoca avvia_azione_fisica; il Controllore non formula un
+        # secondo verdetto e non anticipa la decisione.
+        self._richiesta_corrente = testo
+        contesto_operativo = []
+        if episodio_aperto and isinstance(episodio_attivo, dict):
+            contesto_operativo.append(
+                "ATTIVITÀ FISICA IN CORSO: "
+                + str(episodio_attivo.get("goal") or "obiettivo non specificato")
+                + ". Stato: "
+                + str(episodio_attivo.get("status") or "sconosciuto")
+                + ". Se la nuova battuta è conversazione, continua a parlarne "
+                  "senza avviare un'altra azione. Se desideri cambiare attività, "
+                  "usa avvia_azione_fisica: il runtime gestirà la sostituzione."
             )
-        # 0.8.0 — se un'attivita' condivisa e' aperta, il messaggio di Emi
-        # arriva al Pianificatore CON il suo contesto (obiettivo +
-        # avanzamento): prosegue quella invece di aprirne un'altra.
-        # Passa in `conversation`: nessun parametro nuovo in plan_action.
-        riga_condivisa = riga_attivita_condivisa(attivita)
-        if riga_condivisa:
-            # 0.8.2 — con l'attivita' aperta il Pianificatore riceve
-            # anche l'istruzione di interpretare il messaggio in quel
-            # contesto: una prosecuzione vale come condivisa anche senza
-            # ripetere «insieme».
-            contesto += ("\n" + riga_condivisa
-                         + istruzione_proseguimento(attivita))
-        prenotato = False
-        prenota = getattr(self, "prenota_pianificatore", None)
-        rilascia = getattr(self, "rilascia_pianificatore", None)
-
-        def _rilascia_planner() -> None:
-            nonlocal prenotato
-            if prenotato and rilascia is not None:
-                try:
-                    rilascia()
-                finally:
-                    prenotato = False
-
-        if prenota is not None:
-            try:
-                prenotato = bool(prenota())
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Prenotazione Pianificatore fallita")
-                prenotato = False
-            if not prenotato:
-                return self._chat(
-                    testo,
-                    contesto_decisione=(
-                        "Stai già valutando un'altra attività e non puoi avviare "
-                        "questa nuova richiesta adesso. Dillo a Emi con parole "
-                        "tue, chiedendole di attendere un momento."
-                    ),
-                ) | {"tipo": "planner_occupato"}
-        # Durante la decisione, congela temporaneamente un episodio
-        # richiesto da Emi: il piano non deve partire da una posizione
-        # di Isola che cambia mentre Gemma sta ancora elaborando.
-        episodio_in_pausa = ""
-        if (
-            episodio_aperto
-            and isinstance(episodio_attivo, dict)
-            and str(episodio_attivo.get("requester") or "emi") == "emi"
-            and str(episodio_attivo.get("status") or "") == "IN_CORSO"
-        ):
-            try:
-                with self._mx_avanzamento:
-                    corrente = getattr(self.azioni, "episode", None)
-                    if (
-                        isinstance(corrente, dict)
-                        and corrente.get("id") == episodio_attivo.get("id")
-                        and str(corrente.get("status") or "") == "IN_CORSO"
-                    ):
-                        self._sospeso = True
-                        self._sospeso_da = time.monotonic()
-                        episodio_in_pausa = str(corrente.get("id") or "")
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Pausa temporanea dell'episodio fallita")
-        if episodio_in_pausa:
-            # La posizione di partenza va letta dopo aver fermato il passo
-            # corrente, non prima dell'acquisizione del lock.
-            try:
-                pos = leggi_presenza(
-                    getattr(self.cognizione, "uploads_dir", None)).isola or pos
-            except Exception:  # noqa: BLE001
-                LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
-        try:
-            outcome = pianificatore.plan_action(
-                testo, posizione=pos, conversation=contesto,
-                fase_progressiva=False)
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
-            outcome = None
-        if outcome is None:
-            _rilascia_planner()
-            if episodio_in_pausa:
-                self._libera_sospensione()
-            return self._chat(testo)      # non raggiungibile: chat
-
-        if outcome.get("azione"):
-            # 0.8.2 — RETE DI SICUREZZA SULLA PROSECUZIONE: se esiste un'
-            # attivita' condivisa aperta e il nuovo obiettivo le e'
-            # coerente, non e' un cambio di attivita' — anche se il
-            # modello ha omesso "condivisa". Si promuove il piano a
-            # condiviso (resta aperta, nessun "passaggio" marcato).
-            if (attivita and not outcome.get("condivisa")
-                    and coerente_con_attivita_aperta(
-                        attivita, str(outcome.get("obiettivo") or ""))):
-                outcome["condivisa"] = True
-            # Il motore deve accettare l'episodio PRIMA che Isola dichiari
-            # di aver iniziato. La decisione del pianificatore, da sola,
-            # non prova che l'azione sia partita.
-            if self.azioni is None:
-                _rilascia_planner()
-                self._salva_azione_non_avviata(testo, "motore azioni assente")
-                return self._chat(
-                    testo,
-                    contesto_decisione=(
-                        "Il motore delle azioni non è disponibile, quindi non "
-                        "puoi avviare la richiesta. Spiega a Emi il limite con "
-                        "parole tue, senza fingere di aver compiuto l'azione."
-                    ),
-                ) | {"tipo": "azione_non_avviata",
-                     "motivo": "motore azioni assente"}
-
-            # La posizione di Isola viene riletta DOPO Gemma: il
-            # piano parte dal luogo in cui si trova davvero al momento
-            # dell'avvio. Non viene pianificato un rientro automatico.
-            try:
-                presenza_corrente = leggi_presenza(
-                    getattr(self.cognizione, "uploads_dir", None))
-                pos = presenza_corrente.isola or pos
-            except Exception:  # noqa: BLE001
-                LOGGER.debug("Posizioni non rileggibili dopo il piano", exc_info=True)
-
-            episodio_precedente = None
-            episodio_sostituito = False
-            try:
-                # Sostituzione atomica rispetto al tick che avanza i passi.
-                # La vecchia attività viene archiviata solo dopo la cancellazione.
-                with self._mx_avanzamento:
-                    episodio_precedente = getattr(self.azioni, "episode", None)
-                    if (
-                        isinstance(episodio_precedente, dict)
-                        and str(episodio_precedente.get("status") or "")
-                        not in ("COMPLETATO", "ANNULLATO")
-                    ):
-                        annullamento = self.azioni.cancel(
-                            "Sostituita da una nuova richiesta operativa di Emi")
-                        if not annullamento.ok:
-                            event = annullamento
-                        else:
-                            episodio_sostituito = True
-                            # L'episodio precedente è terminale: non deve
-                            # lasciare latch o scadenze attivi anche se il
-                            # nuovo avvio viene rifiutato.
-                            self._sospeso = False
-                            self._sospeso_da = 0.0
-                            self._messaggio_arrivato = 0.0
-                            self._azione_scadenza = 0.0
-                            event = self.azioni.start_generated(
-                                outcome, requester="emi", richiesta=testo)
-                    else:
-                        event = self.azioni.start_generated(
-                            outcome, requester="emi", richiesta=testo)
-                    if event.ok:
-                        # L'episodio appena creato parte sempre da uno stato
-                        # temporale pulito, anche se il precedente è terminato
-                        # durante l'elaborazione di Gemma.
-                        self._sospeso = False
-                        self._sospeso_da = 0.0
-                        self._messaggio_arrivato = 0.0
-                        self._azione_scadenza = 0.0
-                if episodio_sostituito and episodio_precedente:
-                    self._salva_resoconto(episodio_precedente)
-            finally:
-                _rilascia_planner()
-            if not event.ok and episodio_in_pausa:
-                self._libera_sospensione()
-            if event.ok:
-                # 0.8.1 — UNA NUOVA AZIONE DI Emi NON CHIUDE (chiarimento).
-                #   (1) condivisa=true  -> prosecuzione/ampliamento:
-                #       resta aperta, nessun segnale;
-                #   (2) condivisa=false -> CAMBIO DI ATTIVITA': si segna
-                #       il passaggio conservando il residuo, e si dice a
-                #       Emi in chat che l'attivita' condivisa e' ancora
-                #       aperta;
-                #   (3) conclusione     -> solo dichiarazione esplicita
-                #       di Emi, gestita all'inizio di _inoltra().
-                nota_passaggio = ""
-                if attivita and not outcome.get("condivisa"):
-                    nuova = str(outcome.get("obiettivo") or "").strip()
-                    if self._segna_passaggio_attivita(nuova):
-                        attivita = self._attivita_condivisa()
-                        nota_passaggio = (
-                            " Nota: l'attività condivisa con Emi è ancora "
-                            "APERTA — non è stata conclusa: questa nuova "
-                            "attività non la chiude. Non dichiarare finita "
-                            "né chiusa l'attività precedente."
-                        )
-                self._decisione_sospesa = False
-                self._decisione_ritenta = 0.0
-                self._decisione_richiesta_id = ""
-                if event.episode_id:
-                    self._decisione_fallimenti.pop(event.episode_id, None)
-            if not event.ok:
-                # Nessuna frase del piano viene mostrata come azione
-                # iniziata se il motore l'ha rifiutata.
-                dettaglio = str(event.display or event.reason or "avvio non riuscito").strip()
-                LOGGER.info("azione non avviata (%s): %s",
-                            event.reason, dettaglio)
-                self._salva_azione_non_avviata(testo, event.reason)
-                return self._chat(
-                    testo,
-                    contesto_decisione=(
-                        "Il motore non è riuscito ad avviare l'attività. "
-                        "Dettaglio tecnico: " + dettaglio + ". "
-                        "Spiega a Emi che non sei riuscita a iniziare, con parole "
-                        "tue. Non dire o lasciare intendere che l'azione sia "
-                        "stata eseguita."
-                    ),
-                ) | {"tipo": "azione_non_avviata", "motivo": event.reason}
-
-            # Il Pianificatore ha deciso e il motore ha accettato l'azione,
-            # ma non scrive battute. È Isola a rispondere in chat, sapendo
-            # che l'episodio è stato realmente avviato.
-            # Segna subito l'episodio prima della chiamata chat: il tick
-            # può completare uno o più passi mentre Gemma formula la risposta.
-            # Così nessun avanzamento produce una seconda battuta in chat.
-            if event.episode_id:
-                self._risposte().add(str(event.episode_id))
-            esito_chat = self._chat(
-                testo,
-                contesto_decisione=(
-                    "Il motore delle azioni ha accettato e avviato l'attività. "
-                    "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
-                    "L'attività è stata accettata e compare nel pannello AZIONI. "
-                    "Rispondi a Emi con parole tue, senza dire che l'attività è "
-                    "già terminata." + nota_passaggio
-                ),
+        if attivita:
+            contesto_operativo.append(
+                riga_attivita_condivisa(attivita)
+                + " L'attività condivisa resta aperta finché Emi non ne dichiara "
+                  "esplicitamente la conclusione."
             )
-            esito_chat.update({
-                "tipo": "azione", "episode_id": event.episode_id,
-            })
-            return esito_chat
-
-        _rilascia_planner()
-        if episodio_in_pausa:
-            self._libera_sospensione()
-        rifiuto = bool(outcome.get("rifiuto"))
-        if rifiuto:
-            motivo = str(outcome.get("ragione") or "").strip()
-            cb = getattr(self, "registra_rifiuto", None)
-            if cb is not None:            # registro della decisione, non di una battuta
-                try:
-                    cb(testo, "non_accettata", motivo,
-                       category=str(outcome.get("categoria") or "PRINCIPIO"),
-                       rivalutabile=bool(outcome.get("rivalutabile", True)),
-                       conditions=outcome.get("condizioni"))
-                except Exception:  # noqa: BLE001
-                    LOGGER.debug("rifiuto non registrato", exc_info=True)
-            # La decisione resta vincolante, ma la spiegazione a Emi la
-            # formula il motore conversazionale con la voce di Isola.
+        if contesto_operativo:
             return self._chat(
-                testo,
-                contesto_decisione=(
-                    "Decisione operativa: la richiesta non viene accolta. "
-                    "Motivazione: " + motivo + ". "
-                    "Categoria: " + str(outcome.get("categoria") or "PRINCIPIO") + ". "
-                    "La decisione è vincolante: non proporre di eseguire il gesto "
-                    "rifiutato. Spiega a Emi la tua scelta in prima persona, "
-                    "con naturalezza e senza linguaggio burocratico."
-                ),
-            ) | {"tipo": "rifiuto", "motivo": motivo}
+                testo, contesto_decisione="\n".join(contesto_operativo)
+            )
+        return self._chat(testo)
 
-        return self._chat(testo)          # nessuna azione: chat
 
     def invia_in_thread(self, testo: str) -> None:
         # FASE 1: gate PRIMA del thread — il percorso asincrono non deve
