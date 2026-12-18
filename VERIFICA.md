@@ -1,171 +1,152 @@
-# VERIFICA — Regressione strumenti: due correzioni (commit storico e stato reale dei test)
+# VERIFICA — Soluzione alla concorrenza T3b/T3c: analisi delle alternative
 
-**Data:** 18-12-2026 · **nessun codice applicativo modificato · nessuna soluzione applicata · 21 verifiche eseguite localmente, 0 FAIL.**
+**Data:** 18-12-2026 · **sola analisi: nessun codice, prompt o configurazione modificato · nessuna soluzione applicata.**
+**`save_visual_note` resta un problema SEPARATO e NON è risolto da questa analisi.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. Correzione 1 — confronto Git sul commit corretto
+## 1. Anatomia del problema (fatti, dal codice)
 
-### 1.1 Il commit
+### 1.1 Chi scrive e chi legge
 
-| | |
-|---|---|
-| **hash completo** | **`da7e08b9eb037546a0f96d04fff26a62c884187c`** |
-| soggetto | *«Correggere il routing tra MemoryVision e azioni fisiche»* |
-| data | 2026-12-18 16:58:57 +0100 |
-| esiste? | **SÌ** — verificato con `git log -1 <hash>` (clone completo, 260 commit) |
-| relazione con HEAD | **ancestro diretto** (`git merge-base --is-ancestor` → vero) |
-| distanza | **63 commit** fino a HEAD (`248b2d3`) |
-
-**Correzione della correzione:** nella versione precedente avevo usato `9590128`
-(«Estrarre la validazione pura dei piani (#5)») come sostituto. Quel commit è in
-realtà **il figlio immediato di `da7e08b9`** (è il primo della lista
-`da7e08b9..HEAD`): il mio confronto partiva quindi **un commit dopo** quello
-richiesto e ne saltava uno solo. Ora il confronto parte da `da7e08b9`.
-
-### 1.2 `git diff --stat da7e08b9…HEAD`
-
-```
-ROADMAP_ISOLA.md                      |   21 +-
-VERIFICA.md                           |  329 +++---
-docs/VERIFICA_MENTE_CORPO_CHAT.md     |  163 ++   (nuovo)
-isola_controllore.py                  | 1979 ++++++++++------------------
-isola_conversazione.py                |   66 +-
-isola_customtkinter.pyw               |  664 ++++--------
-isola_pianificatore.py                |  616 +------
-isola_validazione_piano.py            |  149 ++   (nuovo)
-tests/test_isola_validazione_piano.py |  123 ++   (nuovo)
-9 files changed, 2197 insertions(+), 1913 deletions(-)
-```
-
-**Il Controllore è il file più toccato (1979 righe cambiate)**: la finestra
-temporale della regressione coincide con la migrazione «mente-corpo».
-
-### 1.3 Attribuzione delle regressioni — baseline corretta (`da7e08b9…HEAD`)
-
-| regressione | commit introduttivo (verificato con `git log -S`) | riferimenti |
+| campo | scrittori | lettori |
 |---|---|---|
-| **D1** — gate che rifiuta il tool fisico con flag `False` | **`be2434b`** *«Portare la decisione delle azioni nel turno di Isola (#6)»*, raffinato da **`f5e0dae`** | `isola_controllore.py:3258`, `:3354`, `:3799`, `:3807` |
-| **D2** — `_voce_isola` offre tutti i tool con flag `False` | **`be2434b`** (nasce il flag) + filtro **mai introdotto** nel resto della finestra | `:3599` |
-| **D3** — system prompt cambiato (blocco «[Decisione ed esecuzione delle azioni fisiche]») | **`4dc800f`** *«Rendi esplicito il passaggio dalla decisione fisica al tool»* (unico commit che lo introduce, dentro la finestra) | `isola_conversazione.py:316` |
-| **D4** — `_richiesta_corrente` campo singolo, senza lock | **`be2434b`** (`+self._richiesta_corrente = testo`, `+flag = True`) | `:3759`, `:3799`, `:3807` |
-| **D5** — +3 thread e 4 turni interni a priorità chat (`threading.Thread` **8 → 11**) | **`07f0e2a`**, **`131e81c`**, **`d5ac76a`**, **`2aa1986`**, **`7bf7ec2`** (tutti con `strumenti_consentiti`) · **`c849c41`/`0481594`** (decisioni progressive nel turno) · **`087c7b8`/`6fbd11f`** (serializzazione) | filtri `:1568, :1968, :2115, :2693` |
-| (nota) | **`71b413d`** *«Rimuove l'ingresso H24 legacy del CicloPonte»* → causa il crash delle nostre suite (`CicloPonte` senza `richiedi_iniziativa`) | — |
-| (nota) | **`9590128`** estrae `isola_validazione_piano.py` (−616 righe dal Pianificatore) | — |
+| `_richiesta_corrente` | **solo `_inoltra()`** (`:3759`, azzerato `:3808`) | `avvia_azione_fisica:3264`, `gestisci_chiarimento_attivita:3372` |
+| `_azione_chat_abilitata` | **solo `_inoltra()`** (`:3799`, azzerato `:3807`) | `avvia_azione_fisica:3258`, `gestisci_chiarimento_attivita:3354` |
+
+Sono **stato di turno** (nascono e muoiono con un turno) conservato su un
+**oggetto singleton** (il Controllore), letto da handler che possono girare in un
+turno diverso da quello che li ha scritti.
+
+### 1.2 Thread effettivi
+
+| thread | cosa esegue |
+|---|---|
+| `_thread_invio` (`:3823`) | `_invia_sotto()` → `_inoltra()` — **unico percorso di produzione** (`invia()` **non ha chiamanti**: verificato) |
+| thread della finestra | `tick()` (`isola_finestra_qt_modificato:1622`) → `_avanza_azioni` → `_voce_isola` |
+| thread dedicati | `_esegui_turno_ripresa` (`:2570`), iniziativa (`:1988`), percezioni (`:2136`), decisione progressiva (`:1612`) |
+| worker LLM | `isola_llm` (unico) |
+
+### 1.3 Raggiungibilità: cosa chiude oggi la corsa
+
+- **`invia_in_thread:3821`** → `if self._thread_invio and self._thread_invio.is_alive(): return` → un secondo messaggio durante un turno **viene SCARTATO** (non accodato): i due `_inoltra` **non si sovrappongono** per questa via.
+- I turni interni e `_voce_isola` girano su thread **diversi** e **non scrivono** questi due campi: condividono solo `Conversazione` (test C1: sicuro).
+- **Conclusione:** T3b/T3c sono **difetti reali del disegno dello stato**, ma con gli ingressi attuali la sovrascrizione **non è raggiungibile dalla finestra** — lo è solo se: (a) si wiresse `invia()`, (b) un percorso futuro chiamasse `_inoltra` direttamente, (c) il test sintetico che l'ha dimostrata.
+- **Nota collaterale:** il guard **perde** i messaggi concorrenti: è una serializzazione accidentale con un effetto collaterale (messaggio di Emi perso), non una coda.
 
 ---
 
-## 2. Correzione 2 — stato reale della suite dei 21 test
+## 2. Alternative a confronto
 
-**La suite NON è disponibile su GitHub.** Fatti verificati:
+| | **A — Serializzare i turni** | **B — Contesto per richiesta (stato non condiviso)** | **C — Richiesta come parametro del tool** | **D — Rimuovere il gate** |
+|---|---|---|---|---|
+| **idea** | un lock/coda attorno al turno (`_inoltra` → `rispondi`) | i due campi diventano **per-thread** (`threading.local()`): ogni turno ha il suo slot, impostato e azzerato in `try/finally` | la richiesta passa nello **schema** del tool e torna nei parametri | niente gate |
+| **garanzia 1 (nessuna sovrascrizione)** | ✅ | ✅ (slot separati per costruzione) | ✅ | ❌ |
+| **garanzia 2 (richiesta giusta per `avvia_azione_fisica`)** | ✅ (turno unico) | ✅ (letta dallo stesso thread che ha eseguito `rispondi`) | ⚠️ dipende dal modello (può ometterla o sbagliarla) | ❌ |
+| **garanzia 3 (chat vs turni interni)** | ✅ ma **accodandoli** | ✅ per costruzione: i turni interni hanno un thread e slot vuoto → gate rifiuta come oggi | ⚠️ serve un altro criterio | ❌ |
+| **rischio principale** | il lock avvolge `rispondi()` (LLM, decine di secondi) → **tick/UI in attesa**, iniziativa H24 e percezioni in coda, rischio di stallo con la preemzione della chat | se un giorno un turno girasse su un thread riusato, lo slot andrebbe azzerato comunque dal `finally` (mitigato); stato meno ispezionabile da `self` | cambia **schema e prompt** (vincolo: non toccare), il modello potrebbe non restituirlo, e il vincolo «solo in chat» andrebbe riformulato | perde il vincolo «solo durante una richiesta chat di Emi» |
+| **impatto sui moduli** | `isola_controllore.py` (+lock/attesa), probabili test più fragili, possibile interazione con H24 | **solo `isola_controllore.py`** (definizione slot + 2 gate + `_inoltra`) | shell (schema) + handler | shell + handler |
+| **impatto su H24/AFK/percezioni/memoria** | **alto** (ritardi e code) | **nessuno** | nessuno | nessuno |
+| **secondo sistema decisionale** | no | no | no | no |
 
-| verifica | esito |
-|---|---|
-| `tools/test_diagnosi_tool.py` esiste **nel workspace** | **SÌ** — 419 righe, 15.013 byte, Python 3.11.2 |
-| il workspace è un repository git? | **NO** — `git rev-parse --show-toplevel` → *fatal: not a git repository*; **nessun remote** configurato |
-| cosa è tracciato su GitHub | **32 file**; l'unico test è `tests/test_isola_validazione_piano.py` — **la cartella `tools/` non esiste affatto nel repository** |
-| è stato committato? | **NO** — e **non è committabile da qui** (niente `.git`, niente remote, niente credenziali) |
+**Perché A è meno adatta di quanto sembri:** la serializzazione **esiste già**
+(guard `:3821`) e il suo effetto collaterale è che i messaggi concorrenti
+**vengono persi**. Formalizzarla significherebbe scegliere tra: (i) tenere lo
+scarto (nessun guadagno per T3b/T3c, che restano coperti solo se un nuovo
+ingresso chiama `_inoltra`) o (ii) mettere una coda vera, cambiando il
+comportamento di H24 (i messaggi non verrebbero più persi) — una modifica
+comportamentale **fuori perimetro**. Inoltre il lock su `rispondi()` rischia di
+bloccare il tick mentre aspetta l'LLM.
 
-**Dichiarazione esplicita:** `tools/test_diagnosi_tool.py` **non è riproducibile
-dal repository GitHub**. Chi clona `riflettosamente/isola` **non la trova**.
+---
 
-### 2.1 Come sono stati eseguiti i 21 test (riproducibili solo in questo workspace)
+## 3. Soluzione raccomandata: **B — contesto per richiesta (slot per thread)**
 
-```bash
-# ambiente: Python 3.11.2, dipendenze esterne STUBATE nel test
-# (pydantic, requests, PySide6, bs4, duckduckgo_search) — nessuna rete, nessun LM Studio
-python3 tools/test_diagnosi_tool.py
-# atteso:  DIAGNOSI TOOL — RISULTATO: 21 OK, 0 FAIL
+### 3.1 Disegno
+
+```python
+# isola_controllore.py, __init__
+self._turno = threading.local()          # slot per-thread, nessun lock
+
+# _inoltra()  (unico scrittore, come oggi)
+self._turno.richiesta = testo
+self._turno.chat = True
+try:
+    ...                                   # _chat → rispondi → ciclo tool
+finally:
+    self._turno.richiesta = ""
+    self._turno.chat = False              # azzeramento SEMPRE, come oggi
+
+# gate nei due handler (sostituisce getattr(self, "_azione_chat_abilitata", False))
+if not getattr(self._turno, "chat", False):  → rifiuto
+richiesta = str(getattr(self._turno, "richiesta", "") or "")
 ```
 
-Il file (419 righe) fa, in ordine: **T2** gate di `avvia_azione_fisica` con
-flag `False`/`True` su un `Controllore` costruito con `__new__` + attributi finti ·
-**T3** `_inoltra()` con `_chat` intercettato (turno singolo e **due thread** sullo
-stesso Controllore, per la sovrascrizione di `_richiesta_corrente`) · **T4**
-`Conversazione.rispondi()` reale con LLM finto e 3 strumenti registrati ·
-**T5** corpo di `_voce_isola` (statico) + rifiuto del handler con flag `False` ·
-**C1** due thread sulla **stessa** `Conversazione` · **C2** coda `IsolaLLM` reale
-con `requests.post` finto e 6 thread (serializzazione, payload, echi).
+### 3.2 Perché soddisfa i quattro obiettivi
 
-**Per renderla riproducibile da GitHub** serve committare e pushare il file —
-operazione che **non posso eseguire da questo workspace** (nessun repository git).
-Finché non avviene, i risultati dei 21 test vanno letti come **eseguiti qui, non
-verificabili da chi clona**. *(Da decidere: aggiungere `tools/` al repository, o
-spostare la suite in `tests/` accanto a `test_isola_validazione_piano.py`.)*
+1. **Nessuna sovrascrizione**: lo slot è del thread, non dell'istanza → due
+   turni concorrenti non possono più leggersi l'un l'altro (la prova T3b diventa
+   impossibile per costruzione).
+2. **Richiesta giusta**: `avvia_azione_fisica` legge la richiesta **del thread
+   in cui sta girando il ciclo tool**, che è lo stesso thread di `_inoltra` che
+   l'ha scritta → associazione garantita, non sperata.
+3. **Chat vs turni interni**: i turni interni girano su thread propri → il loro
+   slot è vuoto → il gate rifiuta **esattamente come oggi**; nessuna coda, nessun
+   lock, nessun ritardo per iniziativa autonoma, percezioni o ripresa.
+4. **Nessun secondo decisore**: la decisione resta di Isola in `Conversazione`;
+   non si aggiunge logica, solo la **sede** dello stato.
 
----
+### 3.3 Cosa NON cambia
 
-## 3. Risultati (eseguiti in questo workspace)
+`invia_in_thread` (guard `:3821`, scarto dei messaggi concorrenti) · priorità e
+worker `isola_llm` · `plan_action`, movimento, posizioni · iniziativa AFK
+(`start_afk`, `decidi_afk` remoto), percezioni, memoria, attività condivisa ·
+prompt e schema degli strumenti · `_voce_isola` e i turni interni.
 
-**`python3 tools/test_diagnosi_tool.py` → 21 OK, 0 FAIL**
+### 3.4 Rischi residui della scelta B
 
-| blocco | esito |
-|---|---|
-| **T2a** flag `False` → `{"avviata": false, "motivo": "Lo strumento è disponibile solo durante una richiesta chat di Emi."}` · **T2b** flag `True` → gate non scatta | **OK** |
-| **T3a** entrambe le `_chat()` con flag `True` e richiesta corretta · **T3b sovrascrizione di `_richiesta_corrente` fra due turni concorrenti** · **T3c flag azzerato da un altro turno** | **OK** |
-| **T4a-c** payload con tutti i tool, nessun filtro, blocco prompt presente | **OK** |
-| **T5a-e** `_voce_isola`: no flag, no filtro, `rispondi(solo_isola=True)`, handler rifiutato | **OK** |
-| **C1a-c** stessa `Conversazione` su 2 thread: 0 eccezioni, nessun incrocio | **OK** |
-| **C2a-e** coda `IsolaLLM` con 6 thread: max parallelo **1**, payload invariati, 6 echi = 6 richieste | **OK** |
-
-**T3b/T3c restano confermati tra i problemi dimostrati** (come richiesto): campi
-singoli senza lock, `_richiesta_corrente` (`:3759`) e `_azione_chat_abilitata`
-(`:3799`) azzerati dal `finally` (`:3807`) alla fine del turno altrui; i gate
-(`:3258`, `:3354`) possono leggere il valore di un altro turno.
-
-**Altre suite locali (allineate al workspace):** `test_condivisa 111` ·
-`test_afk 62` · `test_problemi 35` · `test_memvisiva 44` · `test_ricordi 79` ·
-`test_h24 64` · `test_p5 69` · `test_p6 47` · `test_separazione 30` ·
-`test_diag 37` · `test_pannelli 833 OK / 13 FAIL` (identici al baseline).
-**Anche queste suite vivono solo nel workspace**: su GitHub esiste solo
-`tests/test_isola_validazione_piano.py`.
+1. Stato **meno ispezionabile**: i test che leggono `self._azione_chat_abilitata`
+   vanno aggiornati (oggi: solo `tools/test_diagnosi_tool.py`).
+2. Se un handler venisse invocato **fuori** da un turno (test, percorso futuro),
+   lo slot è vuoto → rifiuto, come il default attuale: **comportamento sicuro**.
+3. Se in futuro i turni girassero su un **pool di thread riusati**, il `finally`
+   resta l'unica garanzia: va mantenuto (come già oggi).
+4. Non risolve ciò che il guard **nasconde**: il messaggio concorrente viene
+   comunque **scartato** da `:3821` — è una questione separata (H24), non toccata.
 
 ---
 
-## 4. Sintesi: dimostrato vs ipotesi
+## 4. Test necessari PRIMA dell'implementazione
 
-**Dimostrato:** D1 (gate con flag `False`) · D2 (offerta senza filtro in
-`_voce_isola`) · **D4/T3b-T3c (concorrenza sui campi di stato)** · T4 (nessun
-filtro nella chat ordinaria) · C1 (istanza `Conversazione` condivisa sicura) ·
-C2 (coda `IsolaLLM` serializzata e non alterata).
-**D3 e D5** sono fatti di codice (commit e conteggi), il loro **effetto sul
-modello** resta un'ipotesi.
-
-**Ipotesi aperte (richiedono il PC):** P1 nessun `tool_calls` · P2 il prompt
-(`4dc800f`) altera il comportamento · P3 i nuovi thread ritardano la coda ·
-P4 `max_tokens=1024` tronca gli argomenti · P5 il rifiuto di D1 si verifica in
-esecuzione reale.
-
-**Esclusi:** registrazione strumenti · filtro `strumenti_consentiti` sulla chat
-ordinaria · flag `False` nella risposta a Emi · perdita di `tool_calls` nel
-formato standard · blocco di `save_visual_note` (non legge il flag) · rilascio
-del flag (`try/finally`) · annullamento reciproco chat/turni interni · struttura
-del ciclo dei tool.
-
-**Per `save_visual_note`:** D1-D5 **non** lo spiegano → causa resta P1/P2.
+| # | test | verifica |
+|---|---|---|
+| **B1** | due thread, ciascuno con il proprio turno, handler intercettato | ogni handler legge la **propria** richiesta → T3b diventa impossibile |
+| **B2** | `avvia_azione_fisica` dentro il turno A e dentro il turno B | richiesta di A rispettivamente di B, **mai incrociata** (garanzia 2) |
+| **B3** | chiamata **fuori** da un turno (slot vuoto) | rifiuto identico all'attuale («solo durante una richiesta chat») |
+| **B4** | turno interno con `strumenti_consentiti=[...]` | slot vuoto → tool fisico **rifiutato**, come oggi |
+| **B5** | `_voce_isola` (flag assente) | rifiuto invariato |
+| **B6** | invariati: iniziativa AFK, percezioni sonore, memoria/`ORIGINE_AFK`, attività condivisa, priorità chat, guard `:3821` | nessun cambi di comportamento |
+| **B7** | regressione completa (`test_diagnosi_tool` con asserzioni aggiornate, `test_condivisa`, `test_afk`, `test_problemi`, `test_h24`, `test_p6`, `test_pannelli` 833/13) | 0 FAIL |
+| **B8** | **PC (da dichiarare)**: messaggio vero → tool eseguito, riga in `isola_tool_audit.jsonl` con la richiesta corretta | prova reale |
 
 ---
 
-## 5. Soluzioni e limiti
+## 5. Fuori perimetro
 
-**Nessuna soluzione applicata**, come richiesto (nessun codice applicativo
-modificato in questo giro). Restano in attesa della conferma di **P1/P5**:
-B1 (`tool_calls` in entrambe le posizioni), B2 (`max_tokens` dedicato con i
-tool), allineamento offerta/flag.
-
-**Limiti:** prove con oggetti/LLM finto, **nessuna con LM Studio o finestra
-reale**; suite **non disponibili su GitHub** (vedi sez. 2); concorrenza esercitata
-con 2 e 6 thread; le suite `test_condivisa/afk/problemi/h24/p6` restano non
-allineate al codice importato (lacuna già documentata).
+- **`save_visual_note`**: problema **separato**, **non risolto** da questa
+  analisi (le cause restano P1/P2 del report precedente: modello o posizione dei
+  `tool_calls`).
+- Nessuna modifica a prompt, schema degli strumenti, `isola_llm.py`, H24, AFK,
+  percezioni, memoria, attività condivise.
+- Nessuna coda, nessun lock, nessun secondo sistema decisionale introdotti.
 
 ---
 
 ## 6. Stato
 
-**Due correzioni applicate: confronto Git rifatto su `da7e08b9eb037546a0f96d04fff26a62c884187c`
-(63 commit fino a HEAD) con attribuzione aggiornata; stato reale della suite
-documentato (locale, non su GitHub, non riproducibile da chi clona). 21/21 verifiche
-eseguite localmente. T3b/T3c confermati come problema dimostrato. Nessun codice
-modificato, nessuna soluzione applicata.**
+**Analisi conclusa: alternative A/B/C/D confrontate con garanzie, rischi e
+impatto sui moduli; raccomandata la soluzione B (stato per richiesta, slot per
+thread) con i suoi 4 rischi residui; 8 test (B1-B8) definiti per prima
+dell'implementazione. Nessuna modifica applicata.**
