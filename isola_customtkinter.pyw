@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 2.2.0
+version: 2.3.0
+
+2.3.0 — ISTRUZIONI ESPLICITE PER LE AZIONI FISICHE
+  La descrizione di avvia_azione_fisica chiarisce che il tool va usato
+  quando Isola decide di eseguire un'azione concreta, non per narrare
+  uno spostamento come già compiuto.
 
 2.2.0 — PULIZIA DELLE DECISIONI LEGACY
   Rimosse dal Pianificatore le decisioni AFK, progressive e di ripresa,
@@ -1428,13 +1433,16 @@ def costruisci(
     # al Pianificatore.
     conversazione.registra_strumento(
         "avvia_azione_fisica",
-        "Avvia un'azione fisica nel corpo e nella casa di Isola. Usalo SOLO "
-        "quando hai deciso autonomamente di compiere un gesto o un'attività "
-        "fisica, non per rispondere a una domanda o conversare. Fornisci un "
-        "obiettivo e passi concreti, in ordine, che il motore possa eseguire. "
-        "Ogni passo deve descrivere un movimento o un'azione osservabile; "
-        "indica luogo e oggetto quando servono. Non dichiarare l'attività "
-        "completata: lo stato reale arriverà dal motore.",
+        "Esegue nel corpo un'azione fisica che TU, Isola, hai deciso di "
+        "compiere. Se accetti una richiesta concreta di Emi e scegli di "
+        "eseguirla, DEVI usare questo strumento: non limitarti a raccontare "
+        "lo spostamento in chat. Non usarlo per modi di dire, ipotesi o "
+        "semplice conversazione, né se decidi di rifiutare o chiedere "
+        "chiarimenti. Fornisci obiettivo e passi concreti, in ordine; ogni "
+        "passo deve descrivere un movimento o un'azione osservabile e "
+        "indicare luogo e oggetto quando servono. Il risultato avviata=true "
+        "conferma solo l'avvio, non il completamento: non dichiarare "
+        "l'attività conclusa finché il motore non lo conferma.",
         {
             "obiettivo": {
                 "type": "string",
