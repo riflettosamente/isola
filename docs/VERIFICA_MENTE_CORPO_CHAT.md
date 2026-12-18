@@ -37,6 +37,21 @@ motore. La validazione rifiuta fasi prive di passi validi, fuori obiettivo,
 ripetitive o oltre il limite. Per le attività silenziose il turno cognitivo
 non pubblica una battuta e non aggiunge la risposta interna alla cronologia.
 
+## Coerenza tra decisione fisica e narrazione
+
+Quando lo strumento `avvia_azione_fisica` è registrato, il system prompt
+ricorda a Isola che una richiesta fisica concreta può essere accettata,
+rifiutata o chiarita secondo la sua decisione. Se sceglie di eseguirla,
+deve invocare il tool con un piano concreto: una frase narrativa come
+"mi sposto in cucina" non aggiorna il corpo né la posizione. La risposta
+conversazionale non deve anticipare l'avvio e deve rispettare l'esito
+restituito dal motore. Un avvio riuscito non equivale a completamento.
+
+Il vincolo non trasforma ogni frase di movimento in un comando: modi di
+dire, ipotesi, conversazione ordinaria e richieste che Isola decide di
+non eseguire non richiedono il tool. La scelta resta di Isola; il
+Controllore valida e applica soltanto il piano scelto.
+
 ## Responsabilità
 
 - **Isola / Gemma4:** interpreta il messaggio, decide se agire, compone
