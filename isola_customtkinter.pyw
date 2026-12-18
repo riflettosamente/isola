@@ -837,69 +837,50 @@ class CicloPonte:
 
     def _pianifica_rumore(self, stimolo: str, evento=None) -> None:
         """Thread: una decisione sul singolo movimento reale registrato."""
-        # Anche per il rumore: SOLO la posizione di Isola (punto di
-        # partenza). Quella di Emi non viene mai passata.
         try:
-            from isola_posizioni import leggi_presenza
+            from isola_posizioni import (
+                leggi_presenza, percezione_sonora,
+                consuma_evento_ambientale,
+            )
 
+            # Anche per il rumore Gemma riceve soltanto la posizione di Isola.
             pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-        except Exception:  # noqa: BLE001
-            pos = ""
-        try:
             outcome = self.pianificatore.plan_action(
                 stimolo, origine="percezione ambientale", posizione=pos)
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Pianificatore sul rumore fallito")
-            outcome = None
-        finally:
-            with self._lock_pianificatore:
-                self._pianificatore_occupato = False
-        try:
+
+            # Un errore non consuma l'evento: può essere ritentato dopo il backoff.
             if outcome is None:
-                return     # errore del Pianificatore: lo stimolo resta ritentabile
+                LOGGER.info("rumore non valutato: nessuna risposta del Pianificatore")
+                return
             if not outcome.get("azione"):
-                from isola_posizioni import consuma_evento_ambientale
                 consuma_evento_ambientale(evento)
-                return     # Gemma ha deciso di non muoversi
-            # PASSO 4 — RIVALIDAZIONE DELLO STIMOLO. Fra l'invio e qui
-            # sono passati decine di secondi (plan_action): le posizioni
-            # possono essere tornate uguali e allora il rumore non c'e'
-            # piu'. Questo NON temporizza nulla e non tocca il
-            # ricongiungimento: se sono ancora diverse, si parte come
-            # sempre.
-            try:
-                from isola_posizioni import (
-                    percezione_sonora, consuma_evento_ambientale,
-                )
-                if not percezione_sonora(self.cognizione.uploads_dir, evento=evento):
-                    LOGGER.info("rumore non avviato: stimolo non piu' presente")
-                    consuma_evento_ambientale(evento)
-                    return
-            except Exception:  # noqa: BLE001 — in dubbio si procede come prima
-                LOGGER.debug("rivalutazione dello stimolo fallita", exc_info=True)
-            # il motore azioni ESISTENTE (episodio attivo -> rifiuto) e'
-            # lui a scrivere la posizione passo per passo.
-            # NESSUN ritorno: un'iniziativa autonoma nata da un rumore non
-            # deve far tornare Isola da qualche parte (prepara_ritorno e'
-            # solo nel percorso di chat di Emi).
+                return
+
+            # La decisione può richiedere tempo: lo stimolo deve essere ancora
+            # attuale e riferirsi alla stanza in cui Emi si trova adesso.
+            if not percezione_sonora(self.cognizione.uploads_dir, evento=evento):
+                LOGGER.info("rumore non avviato: stimolo non più presente")
+                consuma_evento_ambientale(evento)
+                return
+
+            # Un episodio già partito nel frattempo ha la precedenza.
+            if self._episodio_attivo():
+                consuma_evento_ambientale(evento)
+                return
+
             event = self.azioni.start_generated(outcome, requester="isola")
-            from isola_posizioni import consuma_evento_ambientale
             consuma_evento_ambientale(evento)
             if not event.ok:
                 LOGGER.info("rumore: azione non avviata (%s): %s",
                             event.reason, event.display)
-                if event.reason == "active_episode":
-                    # stava gia' facendo qualcosa: nessun messaggio in
-                    # chat, il rumore si ripresenta al prossimo tick.
-                    # P3: non si brucia la finestra per un rifiuto di
-                    # coerenza — l'episodio e' gia' in corso.
-                    with self._lock_pianificatore:
-                        self._rumore_ripresa_da = 0.0
-                    return
-            self._mostra(str(event.display or ""),
-                         "azione" if event.ok else "azione_rifiutata")
+                return
+            # Il movimento autonomo resta nel TAB AZIONI, non nella chat.
+            LOGGER.info("rumore: iniziativa avviata: %s", event.display)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Movimento verso il rumore fallito")
+        finally:
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
 
     # ------------------------------------------------------------------
     # P4 — RICONGIUNGIMENTO: il tentativo di Emi con il gate chiuso
