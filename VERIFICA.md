@@ -1,229 +1,116 @@
-# VERIFICA — Revisione architetturale TAB Azioni: analisi preliminare (nessuna modifica)
+# VERIFICA — Controllo delle modifiche dall'ultimo aggiornamento e valutazione
 
-**Data:** 16-12-2026 · **SOLO ANALISI — nessun file sorgente modificato, nessun test eseguito per questa revisione.**
-**In attesa del via per procedere alle modifiche** (come richiesto: non si inizia finché questa analisi non è presentata).
+**Data:** 18-12-2026 · **solo analisi e verifica: nessun sorgente modificato in questo giro · nessuna prova runtime con LM Studio.**
 
-> **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
+> **Archivio.** I report precedenti (analisi TAB Azioni inclusa) sono in
+> `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 0. Sistema progressivo attuale — flusso ricostruito dal codice
+## 0. Perimetro del controllo
 
-```
-_inoltra()                                    [isola_controllore.py:3049]
-  plan_action(..., fase_progressiva=True)     ← chiamata 1 a Gemma
-  prepara_ritorno(..., aggiungi=False)        ← rientro RINVIATO a una "fase finale"
-  start_staged(goal, requester="emi", posizione_emi, ritorno)
-  append_phase(outcome)                       ← prima fase (controllo _phase_matches_goal)
-      │
-      ▼  passi eseguiti (begin/complete_current_step, durata reale)
-PHASE_COMPLETED → _richiedi_decisione_progressiva()      [controllore]
-      → controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione  [shell:1773]
-      → thread: plan_next_phase()                         ← chiamata 2, 3, … a Gemma
-      → coda _decisioni_progressive
-      → _applica_decisioni_progressive()                  [controllore:1438,1529]
-            ├─ continua  → append_phase()  (repeated_phase / phase_limit / goal_mismatch → cancel)
-            ├─ completato → finish_after_phase → COMPLETATO
-            └─ invalido  → retry (max 3) → "attività in sospeso"
-      │
-      ▼
-TAB AZIONI: _aggiorna_azione() ramo progressivo  [finestra Qt:1754-1866]
-  phase_number, phase_goal, completed_steps, contatore "x/y", "attesa di decisione"
-```
+| cosa | esito |
+|---|---|
+| Nuovi commit upstream rispetto all'import (`248b2d3`) | **nessuno** — HEAD invariato |
+| Fedeltà dell'import: albero del repo vs `isola/` | **identico** per tutti i 22 moduli (`diff -rq`: differiscono solo `VERIFICA.md`, `ROADMAP_ISOLA.md`, `docs/`, `tests/`, che ho mappato nei percorsi del progetto) |
+| Storia disponibile | 30 commit, da `a0a06b6` a `248b2d3` |
+| Fonti usate per la valutazione | `docs/ROADMAP_ISOLA.md` (registro operativo), `docs/VERIFICA_MENTE_CORPO_CHAT.md`, `VERIFICA_MEMORYVISION_JFIF.md`, `VERIFICA_MEMORYVISION_ROUTING.md`, lettura diretta dei sorgenti, `git log` |
 
-**Conteggio dei richiami (tutto il repository):**
+---
 
-| simbolo | def | chiamate |
+## 1. Cosa è cambiato rispetto al mio ultimo report
+
+### 1.1 Migrazione «mente-corpo» (tema dominante, 9 commit)
+
+- **Il Controllore è il decisore; il Pianificatore è solo fallback.** `isola_controllore.py:44` — *«Il normale messaggio di Emi non passa più da `plan_action()` prima della…»*; `:55` — *«Le richieste di Emi usano una sola `plan_action()` e `start_generated()`»*; `isola_pianificatore.py:10` — *«…del CicloPonte non intercettati dal Controllore»*. Coerente con la ROADMAP §3: *«Nel runtime Qt il Pianificatore non è il decisore di Isola»*.
+- **Le decisioni AFK/H24 sono uscite dalla shell.** Non esistono più `def richiedi_iniziativa`, `def decidi_afk`, `def _iniziativa` **nessuna** in `isola_customtkinter.pyw` (0 def). Nuove porte nel Controllore: `_avvia_turno_iniziativa()` (`:1843`), `decidi_iniziativa_autonoma()` (`:1993`), `_iniziativa_autonoma()` (`:2936`). La decisione avviene **nel turno cognitivo interno di `Conversazione`** (ora locale, fascia, posizione, contesto), come da ROADMAP §1.
+- **Le fasi progressive non passano più dal Pianificatore.** `plan_next_phase()` **non è più chiamato** (solo 2 occorrenze, entrambe in commenti: `isola_controllore.py:25`, shell `:26`). Al suo posto: **strumento `decidi_prossima_fase`** registrato in shell `:1504` → `controllore.decidi_prossima_fase` (`:3426`). **`_applica_decisioni_progressive` è sparito del tutto** (0 def, 0 chiamate); `_richiedi_decisione_progressiva()` **resta** (`:1462`, chiamato `:1796` e `:2878`).
+
+### 1.2 Due miei rilievi risolti (quelli della mia analisi)
+
+| mio rilievo | correzione trovata | evidenza |
 |---|---|---|
-| `start_staged` | 1 | 7 |
-| `append_phase` | 1 | 9 |
-| `plan_next_phase` | 1 | 1 |
-| `_richiedi_decisione_progressiva` | 1 | 3 |
-| `_applica_decisioni_progressive` | 1 | 1 |
-| `_phase_matches_goal` / `_phase_similarity` | 1 / 1 | 6 / 2 |
-| `wait_staged_for_emi` / `resume_staged_decision` | 1 / 1 | 1 / 1 |
-| stato/decisioni nel Controllore (`_decisione*`) | — | **38 occorrenze** |
-| stati `IN_ATTESA_DI_DECISIONE` / `WAITING_EMI` / `decision_display` in `isola_azioni` | — | 17 |
+| **UI Qt non registrava i movimenti di Emi** → `percezione_sonora()` cadeva sul fallback | la finestra Qt ora chiama `registra_spostamento_emi()` | `isola_finestra_qt_modificato.py:1455-1456` |
+| **Percezioni duplicate/obsolete** (un evento riemesso a ogni tick) | **un solo evento pendente**, con lock | `isola_posizioni.py:201` *«un solo movimento reale ancora percepibile»*, `:224-225` `_EVENTI[:] = [evento]` + `_EVENTI_LOCK`, versione `0.5.0` |
+
+### 1.3 Altre modifiche
+
+- **Nuovo modulo** `isola/isola_validazione_piano.py` (`validate_plan`, `sanitize_step`, `sanitize_ripresa`, `sanitize_judgement`) estratto da Pianificatore/Controllore, con test dedicato `tests/test_isola_validazione_piano.py` (unittest).
+- **Pulizia legacy**: `1bdf35b` rimuove le decisioni legacy dal Pianificatore · `ebc5439` pulisce il fallback del CicloPonte · `e0deff3` completa la rimozione del vecchio corpo di ripresa · `e79446c` chiarisce i metodi legacy non più usati.
+- **Ripresa AFK**: `3cf7651` backoff fra tentativi ravvicinati · `7bf7ec2`/`4e78966`/`19093c0` decisione di ripresa trasferita a Isola e registrata come strumento · `d298e6b` correzione di una decisione AFK non valida · `4e7a399` tool delle decisioni autonome monouso.
+- **Turni interni serializzati**: `087c7b8`/`6fbd11f` serializzazione del Ponte e dei turni cognitivi · `fa72128` stato dei turni esposto al runtime · `6b9f248` contesto completo preservato nei turni interni · `fc3794a`/`e26e376` messaggi Ponte non consumati durante i turni autonomi.
+- **Escaping**: `248b2d3` (ultimo commit) corregge l'escaping delle istruzioni sulle azioni fisiche in `isola_conversazione.py` (2 righe).
+- **Documenti nuovi**: `docs/ROADMAP_ISOLA.md` (registro operativo con legenda che distingue test automatici / verifica statica / LM Studio / PC di Emi), `docs/VERIFICA_MENTE_CORPO_CHAT.md`, `docs/VERIFICA_MEMORYVISION_JFIF.md`, `docs/VERIFICA_MEMORYVISION_ROUTING.md`.
+- **Reintegrità**: `isola_finestra_qt.py` è di nuovo presente; `motivo_blocco()` è tornato in `isola_cognizione.py`; restano assenti `run_until_blocked()` e i tre `owui_tool_*` (pulizie confermate).
+
+### 1.4 Cosa è sopravvissuto del mio lavoro (verificato)
+
+| mio intervento | stato |
+|---|---|
+| doppia risposta in chat (`_risposte_chat`, gate in `_avanza_azioni`) | **presente** (4 occorrenze in `isola_controllore.py`) |
+| attività condivisa (`leggi_attivita_condivisa`, `chiudi_attivita_condivisa`, `segna_passaggio_attivita`, `dichiara_conclusione`) | **presente** |
+| memoria AFK (`ORIGINE_AFK`, `registra_decisione_afk`) | **presente** |
+| `start_afk()` (decisione singola AFK) | **presente** (2 occorrenze in `isola_azioni.py`) |
+| rimozioni (`run_until_blocked`, 3 `owui_tool_*`) | **confermate assenti** |
 
 ---
 
-## 1. Funzioni da SOSTITUIRE (sistema progressivo)
+## 2. Valutazioni
 
-| funzione | file:riga | ruolo oggi | test che la citano |
+### 2.1 Punti di forza
+
+1. **La direzione è esattamente quella dell'analisi**: un solo decisore (Controllore + turno cognitivo), Pianificatore ridotto a fallback, decisioni AFK/H24 fuori dalla shell. Riduce i due problemi che avevo segnalato (doppio decisore, chiamate ripetute a Gemma per fase).
+2. **I miei due rilievi su movimento e rumore sono stati risolti** (registrazione movimenti dalla Qt, unico evento pendente) — erano i punti che avevo classificati come «collegamento mancante» e «percezioni duplicate».
+3. **Modulo di validazione estratto e testato** (`isola_validazione_piano.py` + `tests/`): separazione dei vincoli di piano dal decisore, con test unitari propri.
+4. **La ROADMAP adotta la disciplina richiesta**: legenda che distingue test automatici / verifica statica / LM Studio / PC, divieto di segnare «completato» solo perché i test stub sono verdi, regola «aggiornare questo stesso documento» — coerente col metodo che avevo ereditato.
+5. **Le pulizie confermate** (nessun ritorno di codice morto) e i miei interventi sopravvissuti senza conflitti.
+
+### 2.2 Criticità e rischi
+
+| # | criticità | evidenza | gravità |
 |---|---|---|---|
-| `start_staged()` | `isola_azioni.py:604` | episodio a fasi con `posizione_emi`, `ritorno`, `staged` | `test_afk`, `test_condivisa`, `test_pannelli`, `test_problemi` |
-| `append_phase()` | `isola_azioni.py` | aggiunge la fase successiva + gate `_phase_matches_goal`/`_phase_similarity`/`phase_limit` | `test_afk`, `test_condivisa`, `test_pannelli`, `test_problemi` |
-| `wait_staged_for_emi()`, `resume_staged_decision()` | `isola_azioni.py` | chiarimento progressivo (attesa di Emi) | nessuno |
-| `plan_next_phase()` | `isola_pianificatore.py` | chiamata 2+ a Gemma per la fase seguente | `test_afk`, `test_h24` |
-| `_richiedi_decisione_progressiva()` | `isola_controllore.py` | accoda la richiesta di rivalutazione | `test_h24` |
-| `_applica_decisioni_progressive()` | `isola_controllore.py:1356` | applica la decisione (cancel su `goal_mismatch`) | `test_pannelli` |
-| coda `_decisioni_progressive` + `_decisione_sospesa/_richiesta_id/_fallimenti/_ritenta` | `isola_controllore.py` | stato di attesa fra una fase e l'altra | (statici in `test_h24`, `test_problemi`) |
-| ramo progressivo di `_inoltra()` | `isola_controllore.py:3085-3100` | `prepara_ritorno(aggiungi=False)` + `start_staged` + `append_phase` | `test_condivisa` (sez. 1) |
-| ramo progressivo di `_aggiorna_azione()` | `isola_finestra_qt_modificato.py:1754-1880` | fasi, numerazione, contatori `x/y`, passaggi completati | `test_fumetti` (6a-6d), `test_pannelli` |
-| stati/campi `staged`, `phase_number`, `phase_goal`, `completed_phases`, `finish_after_phase`, `decision_display`, `IN_ATTESA_DI_DECISIONE` | `isola_azioni.py` | ciclo di vita per fasi | — |
-| branca «chiarimento progressivo» di `_inoltra()` (`judge_reply`) | `isola_controllore.py:~3020` | domanda di Emi nel mezzo di una fase | `test_afk`, `test_h24` (solo presenza) |
+| C1 | **Documentazione stantia nella shell**: lo changelog `1.5.0`/`1.5.1` (testo mio) descrive `_iniziativa()` + `decidi_afk()`, funzioni **non più presenti** (0 `def` in tutta la shell). Chi legge la testata della shell descrive un flusso che non esiste più. | `isola_customtkinter.pyw` (5 occorrenze di `decidi_afk`/`richiedi_iniziativa`, tutte in commenti) | **alta** (inganna chi legge il codice) |
+| C2 | **Le nostre 7 suite su 11 non sono allineate**: 4 crash (`AttributeError: 'CicloPonte' object has no attribute 'richiedi_iniziativa'`), 6 falli su stringhe di versione, 2 falli comportamentali (`test_problemi 3a/3b`, `test_p5 T4c`) | esecuzione di `tools/test_*.py` | **alta** (verifica automatica parzialmente cieca) |
+| C3 | **1 test del repo fallito**: `test_isola_validazione_piano.test_refusal_is_normalized_and_category_is_allowlisted` si aspetta `condizioni: ['una','due','tre']`, il codice restituisce `['una','due']` | `tests/test_isola_validazione_piano.py:53` | **media** (difetto del repo importato, non dell'import) |
+| C4 | **`public/files/` non sincronizzato**: il registro stampa `isola_strumento_memoria_visiva v0.1.0` mentre il codice è `0.3.0`; i download servono i byte vecchi | `tools/registro.py` legge `public/files/`, l'indice sorgenti legge `isola/` | **media** (preview incoerente) |
+| C5 | **4 criticità aperte dichiarate nella ROADMAP** e non risolte: C1 gate di presenza senza via di ritorno, C2 gate non uniforme Qt/Ponte OWUI, A1 posizione iniziale di Isola, C3 risposta a episodio in attesa | `docs/ROADMAP_ISOLA.md` §8 | **alta** (bloccanti dichiarati) |
+| C6 | **Nessuna prova con LM Studio o sul PC** su nessuno dei cambi di questa serie | ROADMAP §1-§3: tutte le voci restano in «Da verificare sul PC» | **da dichiarare sempre** |
 
-## 2. Funzioni da MANTENERE
+### 2.3 Stato dei test (distinzione esplicita)
 
-| area | funzioni | motivo |
-|---|---|---|
-| **chat / ingresso unico** | `_inoltra()` (nel suo insieme), `_chat()`, `gate_presenza()`, `_voce_isola()`, `_parla_in_chat()` | flussi di Emi invariati |
-| **motore azioni (nucleo)** | `start_generated()`, `begin_current_step()`, `complete_current_step()`, `advance()`, `_complete_episode()`, `_step_from_plan()`, `current_view()`, `_aggiorna_stanza()`, `_aggiorna_matrice()` | esecuzione reale con durate vere; è già «un passo alla volta» |
-| **AFK** | `start_afk()` (0.11.0), `_iniziativa()`, `decidi_afk()` | **è già il modello a decisione singola**: va Riusato, non duplicato |
-| **posizioni** | `leggi_presenza()`, `componi_stato()`, `scrivi_posizione()`, `percezione_sonora()`, `registra_spostamento_emi()`, `resolve_house_room()` | regole della casa intatte |
-| **memoria** | `_salva_resoconto()`, `registro_azioni()`, `contesto_assenza()`, `ORIGINE_AFK` + `registra_decisione_afk()` | resoconti e decisioni AFK |
-| **H24 / autonomia** | `richiedi_iniziativa()`, `_emi_attivo()`, `_sospendi_se_autonomo()`, `_avanza_azioni()`, sospensione/riprresa | invariati |
-| **attività condivisa** | `leggi_attivita_condivisa()`, `chiudi_attivita_condivisa()`, `segna_passaggio_attivita()`, `dichiara_conclusione()`, `_salva_attivita_condivisa()` | il residuo si scrive **alla fine dell'episodio**: funziona anche con decisione singola |
-| **rumore** | `_pianifica_rumore()` + rivalivazione dello stimolo | già autonomo, con doppio controllo |
+**Automatici (eseguiti qui, stub):**
 
-## 3. Funzioni obsolete ELIMINABILI (dopo la migrazione e l'aggiornamento dei test)
+| gruppo | esito |
+|---|---|
+| `tools/test_ricordi.py` · `tools/test_diag.py` | **79/0 · 37/0** |
+| `tools/test_pannelli.py` | **833 OK, 13 FAIL — identici al repository di partenza** |
+| `tools/test_fumetti` · `test_memvisiva` · `test_p5` · `test_problemi` · `test_separazione` | falli su **stringhe di versione** (6) + **2 comportamentali** (`test_problemi 3a/3b` sull'avvio in chat, `test_p5 T4c`) |
+| `tools/test_afk` · `test_condivisa` · `test_h24` · `test_p6` | **crash**: `richiedi_iniziativa()` non esiste più in `CicloPonte` |
+| `tests/test_isola_validazione_piano.py` (repo) | **11 eseguiti, 1 fallito** (C3) |
 
-`append_phase()` · `_phase_matches_goal()` · `_phase_similarity()` · `MAX_PROGRESSIVE_PHASES` · `_richiedi_decisione_progressiva()` · `_applica_decisioni_progressive()` · coda `_decisioni_progressive` + i 4 flag `_decisione_*` · `wait_staged_for_emi()` · `resume_staged_decision()` · `plan_next_phase()` · campi `staged/phase_number/phase_goal/completed_phases/finish_after_phase/decision_display` · stato `IN_ATTESA_DI_DECISIONE` · `start_staged()` (se sostituito dal nuovo avvio a decisione singola) · branca «chiarimento progressivo» + `judge_reply()` (se non serve ad altro).
-
-**Impatto sui test (da aggiornare, non da cancellare):** `test_condivisa` (2d-2f, 4h), `test_problemi` (2a-2f), `test_afk` (4h, 4i), `test_h24` (`plan_next_phase`, `_richiedi_decisione_progressiva`, `IN_ATTESA_DI_DECISIONE`), `test_p6` (`plan_next_phase`), `test_pannelli` (molte asserzioni statiche sul ramo progressivo e su `_applica_decisioni_progressive`).
-
-**Non eliminare:** `isola_azioni.py` e `isola_controllore.py` restano **necessari** (nucleo del motore, chat, memoria, H24): si rimuovono solo i metodi della tabella sopra.
-
-## 4. Nuovo flusso proposto
-
-```
-richiesta di Emi / rumore / iniziativa AFK
-  └─ UNA sola chiamata a Gemma:
-        • Emi   → plan_action(fase_progressiva=FALSE)  [o equivalente a decisione unica]
-        • rumore→ plan_action(origine="percezione ambientale")
-        • AFK   → decidi_afk()                          [già fatto]
-     Gemma restituisce: {azione, obiettivo, passi[…], frase?}  oppure {azione:false}
-  └─ avvio: start_decisione(goal, descrizione/frase, condivisa, posizione_emi)
-            (un solo passo corrente — come start_afk, generalizzato)
-  └─ esecuzione: begin/complete_current_step (durata reale) → _complete_episode
-  └─ NIENTE fase successiva, NIENTE rivalutazione, NIENTE coda decisioni
-  └─ nuova richiesta di Emi: l'episodio corrente viene annullato o messo in
-     sospeso (come già avviene per i messaggi durante un'azione) e la NUOVA
-     decisione sostituisce quella precedente nel TAB
-TAB AZIONI: una sola riga compiuta — attività attuale + frase di Gemma.
-            Nessuna numerazione, nessun contatore, nessun passaggio in attesa.
-```
-
-## 5. Rischi individuati
-
-**Movimento / posizione (§3 del richiesto)**
-1. **`posizione_emi` letta una sola volta**: `isola_controllore.py:2982` la legge **prima** di `plan_action` (decine di secondi) e la usa a `:3086` (`prepara_ritorno`) e `:3091` (`start_staged`). Se Emi si muove durante l'elaborazione, il valore è **superato** → è la causa più probabile del **ritorno automatico a una stanza non più giusta**. *Correzione minima:* rileggere `leggi_presenza()` **dopo** `plan_action`, subito prima di decidere il rientro.
-2. **`prepara_ritorno(aggiungi=False)`** (riga 661): in modalità progressiva restituisce la stanza di ritorno **senza inserirla** («ritorno rinviato a fase finale»). Con decisione singola **non esiste più una fase finale**: bisogna scegliere esplicitamente (inserire il rientro nel piano unico **oppure** non prevederlo) — altrimenti il ritorno non avverrebbe mai, oppure resterebbe un `ritorno` orfano nello stato.
-3. **Un solo spostamento per richiesta**: oggi il rientro è un passo `muovi` aggiunto; con decisione singola il piano è composto da una volta sola → verificare che **non** parta un secondo movimento (rientro duplicato).
-4. **Percezioni obsolete/duplicate**: `_pianifica_rumore` (shell:830) **già rivalida** lo stimolo dopo `plan_action` (`percezione_sonora()` deve ancora dare stimolo) e c'è la finestra `_rumore_ripresa_da`. Rischio residuo: **un solo stimolo per movimento** — va verificato che `ultimo_evento_ambientale()` non riemetta lo stesso evento a ogni tick.
-
-**Percezione sonora / collegamento UI (§4 del richiesto) — VERIFICATO**
-- `registra_spostamento_emi()` è chiamato **solo** da `isola_ui.py:1103-1105`, cioè dalla finestra **CustomTkinter RETIRATA**. La **finestra Qt non lo chiama**: scrive la posizione (`scrivi_posizione`, Qt:1443) ma **non registra l'evento di movimento** → `eventi_ambientali()` resta vuoto e `percezione_sonora()` cade sul fallback `p.emi` (stanza **attuale** di Emi) invece della **provenienza**. **Collegamento UI Qt → `registra_spostamento_emi` MANCANTE.**
-- Conseguenza: con click di Emi, la provenienza del rumore non è disponibile e ogni movimento può essere percepito due volte (provenienza attuale + evento successivo).
-- Classificazione richiesta: **movimento volontario di Emi** = click Qt → `scrivi_posizione` (+ `registra_spostamento_emi`, da aggiungere); **rumore ambientale reale** = `percezione_sonora()` solo se `stato == DIVERSE` e c'è un evento/stimolo valido; **iniziativa autonoma** = `start_generated/requester="isola"` (nessun rumore).
-
-**AFK (§5)** — `start_afk()` + `decidi_afk()` **sono già il modello a decisione singola**: il rischio è solo di **non duplicarli** (riusare lo stesso percorso) e di non rompere la registrazione `ORIGINE_AFK`.
-
-**Attività condivise (§5)** — `_salva_attivita_condivisa()` scrive il residuo **alla fine di ogni episodio** (sia `GENERATA` sia il ramo `fase_finale`): con decisione singola lo scrittorio va **spostato/unificato** su un unico punto di fine episodio, altrimenti il residuo smette di essere aggiornato e `contesto_assenza()`/`registro_azioni()` perdono l'avanzamento. Il `passaggio` e la chiusura esplicita restano invariati.
-
-**Rischi minori:** perdita del gate `_phase_matches_goal` (più nessun controllo di pertinenza fra fasi — non serve più, ma va compensato dal fatto che la decisione è unica); `judge_reply`/chiarimento progressivo diventa orfano; 4 suite di test da aggiornare.
-
-## 6. Test previsti (preparati, NON eseguiti)
-
-| # | scenario | cosa verificherà |
-|---|---|---|
-| T1 | Emi e Isola in cucina, richiesta «andiamo in soggiorno» | **uno** spostamento, posizione aggiornata una volta, nessun ritorno automatico non richiesto, **una** risposta in chat |
-| T2 | Emi cambia stanza **mentre Gemma sta elaborando** | la posizione di Emi riletta **dopo** `plan_action`: nessun rientro su stanza superata |
-| T3 | movimento autonomo di Isola dopo un rumore | stimolo rivalidato, **nessun** movimento aggiuntivo da percezione duplicata, saluto spontaneo invariato |
-| T4 | attività condivisa fra Emi e Isola | residuo riscritto a fine episodio con decisione singola, H24/`contesto_assenza` invariati |
-| T5 | iniziativa autonoma AFK | `decidi_afk` + `start_afk` invariati, registrazione `ORIGINE_AFK` invariata |
-| T6 | nuova attività che sostituisce quella precedente nel TAB | il TAB mostra **solo** la decisione corrente, senza numerazione/contatori/cronologia |
-
-## 7. Cosa NON verrà toccato (vincoli confermati)
-
-Nessun nuovo motore cognitivo, nessun livello di pianificazione, nessun prompt
-della chat modificato, `isola_llm.py` e le priorità intatti, regole della casa e
-aggiornamento reale della posizione conservati, H24/AFK/memoria/desideri/
-intuizioni/conversazione preservati. `isola_azioni.py` e `isola_controllore.py`
-**non** vengono eliminati: solo i metodi della sez. 1, e **dopo** l'aggiornamento
-dei test che li citano.
+**Prove reali con LM Studio / finestra / PC di Emi: NON ESEGUITE in questa sessione**
+(e la ROADMAP le dichiara tutte ancora aperte). **Non dichiaro quindi verificato
+nessun comportamento reale** dei cambi importati.
 
 ---
 
-## 8. Stato dell'implementazione
+## 3. Raccomandazioni (nessuna eseguita in questo giro)
 
-**Implementazione preparata sul ramo `fix/tab-azioni-decisione-unica`.**
-Non è stata modificata `main`. Il flusso standard delle richieste di Emi
-usa ora una sola decisione di `plan_action()` e avvia il piano completo con
-`start_generated()`. I passi restano nel motore soltanto per l'esecuzione
-fisica simulata; il TAB Azioni mostra la frase completa di Gemma e l'attività,
-senza fasi, liste o contatori.
+1. **Riallineare le 7 suite** ai nuovi API: versioni (controllore `1.5.0`, shell `2.3.0`, azioni `0.12.0`, finestra `1.0.0`, posizioni `0.5.0`, pianificatore `0.15.0`), porta H24 nel Controllore (`_avvia_turno_iniziativa`/`decidi_iniziativa_autonoma`), doppia risposta. È il lavoro che rende di nuovo verde la verifica automatica.
+2. **Aggiornare il changelog della shell** (C1): le voci `1.5.0`/`1.5.1` vanno riscritte o spostate in archivio, perché descrivono funzioni rimosse.
+3. **Sincronizzare `public/files/`** con `isola/` (C4) — attenzione: una copia indiscriminata creerebbe `public/files/isola_finestra_qt.py`, che `test_pannelli:4225` pretende **assente**; serve una sincronizzazione mirata.
+4. **Chiudere il test fallito** del modulo di validazione (C3): decidere se `MAX_CONDIZIONI` debba essere 3 (codice) o 2 (test).
+5. **Riprendere le 4 criticità della ROADMAP** (C5), in particolare il gate di presenza senza via di ritorno, che blocca la comunicazione quando le stanze differiscono.
 
-### File modificati
+---
 
-- `isola_pianificatore.py` — versione 0.14.0: campo `frase` nel piano,
-  validazione con minimo di un passo e frase destinata al TAB Azioni.
-- `isola_azioni.py` — versione 0.12.0: conserva `frase` nell'episodio;
-  `cancel()` salva prima il residuo dell'attività condivisa.
-- `isola_controllore.py` — versione 1.0.0: non avvia più episodi staged
-  per le richieste normali; rilegge le posizioni dopo Gemma; una nuova
-  richiesta operativa sostituisce l'episodio precedente sotto il lock
-  di avanzamento. La posizione di Isola viene riletta dopo Gemma; nessun
-  rientro automatico viene aggiunto al piano. I messaggi conversazionali
-  lasciano proseguire l'attività.
-- `isola_finestra_qt_modificato.py` — versione 1.0.0: TAB Azioni compatto,
-  con una sola attività e la frase di Gemma; registra i cambi stanza di Emi.
-- `isola_posizioni.py` — versione 0.5.0: un solo evento di movimento
-  pendente; evento superato o consumato non viene riproposto; lo stimolo
-  sonoro è localizzato nella stanza di arrivo.
-- `isola_customtkinter.pyw` — versione 1.6.0: rivalida e consuma l'evento
-  sonoro una sola volta; se esiste già un episodio attivo, il rumore non
-  avvia un secondo movimento.
+## 4. Stato
 
-### Codice progressivo legacy
+**Controllo completato: nessun nuovo commit upstream; import fedele al 100% sui 22
+moduli; analisi delle modifiche fatta sul codice e sulla ROADMAP; miei due rilievi
+su movimento/rumore risolti; miei interventi sopravvissuti senza conflitti.
+Nessun sorgente modificato in questo giro.**
 
-Le funzioni `start_staged()`, `append_phase()`, `plan_next_phase()`,
-`_applica_decisioni_progressive()` e i relativi campi sono ancora presenti
-per compatibilità con i vecchi episodi e con le suite statiche. Il nuovo
-percorso standard non li invoca. La rimozione definitiva è rinviata a una
-pulizia successiva, dopo aver aggiornato e verificato le suite che li
-riferiscono. Gli episodi staged legacy in stato `IN_ATTESA_DI_DECISIONE`
-non vengono più rivalutati automaticamente.
-
-### Verifiche e limiti
-
-- Verificata staticamente la presenza del nuovo avvio `start_generated()`
-  e l'assenza di `start_staged()` nel ramo standard di `_inoltra()`.
-- Verificata la rilettura della posizione dopo la chiamata a Gemma.
-- Un episodio richiesto da Emi viene sospeso durante la classificazione di
-  un nuovo messaggio; se Gemma riconosce conversazione, viene ripreso con
-  compensazione del tempo. Se riconosce una nuova azione, viene sostituito.
-- Verificato il collegamento Qt → `registra_spostamento_emi()`.
-- Verificato il consumo dell'evento sonoro dopo decisione, stimolo scaduto
-  o presenza di un episodio già attivo.
-- Verificato che il residuo condiviso venga aggiornato prima di passare
-  il contesto della nuova decisione a Gemma e conservato anche alla
-  cancellazione dell'episodio precedente.
-- Il Pianificatore imposta `imprevisto: null`: nessun episodio operativo
-  apre un secondo ciclo di decisione o resta sospeso in attesa di una fase.
-- Quando una nuova richiesta sostituisce un'iniziativa AFK, il Controllore
-  azzera il latch di sospensione precedente: la nuova azione di Emi può
-  iniziare subito e non eredita il blocco dell'attività autonoma.
-- L'ID dell'episodio viene marcato come già risposto prima della chiamata
-  chat, così il tick non può anticipare una seconda battuta mentre Gemma
-  sta ancora formulando la risposta.
-- Nessun workflow GitHub Actions è configurato per questo commit.
-- **Non eseguiti** `py_compile`, test automatici locali o prove con LM Studio.
-  I numeri delle suite precedenti (612 verifiche verdi e 833/13 in
-  `test_pannelli`) non sono attribuibili a questa implementazione.
-
-### Prove PC ancora necessarie
-
-| # | scenario | risultato atteso |
-|---|---|---|
-| T1 | Emi e Isola in cucina, richiesta «andiamo in soggiorno» | un solo episodio, nessun ritorno automatico |
-| T2 | Emi cambia stanza mentre Gemma elabora | nessun uso della posizione precedente |
-| T3 | click stanza durante un'attività già avviata | evento consumato, nessun secondo movimento |
-| T4 | Emi si sposta senza chiedere un'azione | un solo stimolo verso la stanza di arrivo, se Isola è altrove |
-| T5 | attività condivisa interrotta da una nuova richiesta | residuo precedente conservato |
-| T6 | messaggio conversazionale durante un'attività | chat normale, attività invariata |
-| T7 | nuova richiesta operativa durante un'attività | episodio precedente annullato e sostituito |
-| T8 | iniziativa AFK | decisione AFK, memoria e silenzio in chat invariati |
-
-**Stato:** implementazione sul ramo dedicato, in attesa di revisione e prove
-automatiche/runtime. Nessuna dichiarazione di test superati per questa fase.
+**Limiti:** valutazione basata su lettura statica, `git log` e test con stub;
+**nessuna prova con LM Studio, finestra reale o PC di Emi** — quindi nessun
+comportamento dei cambi importati è dichiarato verificato in esecuzione.
