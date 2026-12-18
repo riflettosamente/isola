@@ -3150,6 +3150,14 @@ class Controllore:
                     else:
                         event = self.azioni.start_generated(
                             outcome, requester="emi", richiesta=testo)
+                    if event.ok:
+                        # L'episodio appena creato parte sempre da uno stato
+                        # temporale pulito, anche se il precedente è terminato
+                        # durante l'elaborazione di Gemma.
+                        self._sospeso = False
+                        self._sospeso_da = 0.0
+                        self._messaggio_arrivato = 0.0
+                        self._azione_scadenza = 0.0
                 if episodio_sostituito and episodio_precedente:
                     self._salva_resoconto(episodio_precedente)
             finally:
