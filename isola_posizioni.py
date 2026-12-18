@@ -194,10 +194,9 @@ def avviso_blocco(p: Optional[Presenza]) -> str:
 
 # ---------------------------------------------------------------------
 # EVENTI AMBIENTALI REALI (FASE 3 - secondo comportamento)
-# Registro SOLO cio' che la UI ha effettivamente registrato: un click su
-# una stanza gia' occupata non produce evento, e nessun movimento viene
-# simulato. Qui dentro c'e' solo la PROVENIENZA e il MOMENTO: mai
-# l'identita' di Emi, mai una posizione consegnata a Gemma.
+# Registro SOLO il cambio stanza che la UI ha effettivamente scritto.
+# Conserviamo provenienza e arrivo, ma il suono viene localizzato nella
+# stanza di arrivo. Nessuna identità o posizione di Emi viene consegnata a Gemma.
 # ---------------------------------------------------------------------
 _EVENTI: list = []          # un solo movimento reale ancora percepibile
 _EVENTI_LOCK = threading.Lock()
