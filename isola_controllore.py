@@ -1,6 +1,14 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.0
+version: 1.4.0
+
+1.4.0 — INIZIATIVA H24 E PERCEZIONI NEL TURNO DI ISOLA
+  Il Controllore conserva soglie, timer, presenza e validazione degli
+  stimoli. Le decisioni autonome H24 e la reazione ai rumori vengono
+  prese da Isola in Conversazione tramite strumenti interni dedicati.
+  Il corpo operativo applica soltanto la decisione, registra lo stato e
+  verifica che lo stimolo sia ancora valido. Nessuna risposta interna
+  entra nella cronologia o nella chat.
 
 1.3.0 — LE FASI PROGRESSIVE TORNANO NEL TURNO DI ISOLA
   Rimossa la chiamata a IsolaPlanner.plan_next_phase() dal percorso
@@ -1016,10 +1024,8 @@ class Controllore:
         self._finestra_assenza: tuple[str, float] = ("", 0.0)
         self._prossimo_pensiero = 0.0
         # --- FASE H24-1: iniziativa autonoma ---
-        # Il "come" non sta qui: viene eseguito dal CicloPonte, che possiede
-        # gia' pianificatore, motore azioni e mutex. Senza callback, nessuna
-        # iniziativa viene mai richiesta.
-        self.iniziativa: Optional[Callable[[], bool]] = None
+        # Il Controllore gestisce solo soglie e cadenza; la scelta è
+        # generata da Isola in Conversazione e applicata dal tool interno.
         self._ultima_iniziativa = 0.0
         self._riposo_da = 0.0
         self._thread: Optional[threading.Thread] = None
@@ -1062,6 +1068,15 @@ class Controllore:
         self._ricongiungimento_prev: Optional[tuple[str, str]] = None
         # Una sola voce alla volta (vedi _voce_isola).
         self._voce_in_corso = threading.Event()
+        # Turni decisionali interni: il tool è abilitato soltanto nel
+        # thread che ha avviato la specifica valutazione.
+        self._iniziativa_in_corso = False
+        self._iniziativa_abilitata = False
+        self._iniziativa_thread_id: Optional[int] = None
+        self._percezione_abilitata = False
+        self._percezione_thread_id: Optional[int] = None
+        self._percezione_evento: Optional[dict] = None
+        self._percezione_stimolo = ""
         # Le fasi progressive vengono decise da Isola in un turno
         # conversazionale interno; il Controllore raccoglie fatti e applica.
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
@@ -1799,6 +1814,353 @@ class Controllore:
             "quando": ts,
         }
 
+    def _avvia_turno_iniziativa(self) -> bool:
+        """Avvia un turno interno: Isola decide se desidera un'attività."""
+        if (
+            self._iniziativa_in_corso or self._voce_in_corso.is_set()
+            or self.sta_scrivendo or self.cognizione.chat_attiva
+            or self._in_corso.is_set() or self._chiuso.is_set()
+        ):
+            return False
+        episodio = getattr(self.azioni, "episode", None) if self.azioni else None
+        if isinstance(episodio, dict) and str(episodio.get("status") or "") not in (
+            "COMPLETATO", "ANNULLATO"
+        ):
+            return False
+        prenota = getattr(self, "prenota_pianificatore", None)
+        prenotato = False
+        if callable(prenota):
+            try:
+                prenotato = bool(prenota())
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Prenotazione turno iniziativa fallita")
+                return False
+            if not prenotato:
+                return False
+
+        ora = datetime.now().strftime("%Y-%m-%d %H:%M")
+        ora_locale = datetime.now().hour
+        fascia = (
+            "notte" if ora_locale < 6 else
+            "mattina" if ora_locale < 12 else
+            "pomeriggio" if ora_locale < 18 else
+            "sera"
+        )
+        posizione = ""
+        try:
+            posizione = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None)
+            ).isola or ""
+        except Exception:  # noqa: BLE001
+            pass
+        conversazione = ""
+        try:
+            conversazione = "\n".join(
+                ("Emi: " if m.get("role") == "user" else "Isola: ")
+                + str(m.get("content") or "")
+                for m in list(self.conversazione.storia() or [])[-8:]
+                if isinstance(m, dict)
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Cronologia non disponibile per iniziativa", exc_info=True)
+        condivisa = ""
+        try:
+            residuo = leggi_attivita_condivisa(
+                getattr(self.cognizione, "uploads_dir", None)
+            )
+            if isinstance(residuo, dict) and residuo:
+                condivisa = (
+                    "ATTIVITÀ CONDIVISA ANCORA APERTA:\n"
+                    + str(residuo.get("obiettivo") or "")[:240]
+                    + "\nPassi già registrati: "
+                    + "; ".join(str(x) for x in (residuo.get("passi_fatti") or [])[-5:])
+                )
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Attività condivisa non leggibile", exc_info=True)
+        spunto = ""
+        try:
+            fonte = getattr(self.cognizione, "contesto_iniziativa_autonoma", None)
+            if callable(fonte):
+                spunto = str(fonte() or "").strip()
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Contesto cognitivo non disponibile", exc_info=True)
+
+        contesto = (
+            "È un momento di autonomia nella tua giornata. Emi non ti sta "
+            "chiedendo nulla e non devi inventare una richiesta da parte sua. "
+            "Decidi TU se desideri iniziare una piccola attività oppure se "
+            "preferisci non fare nulla e continuare a pensare/riposare. "
+            "Considera la fascia oraria, il tuo stato, la posizione e la "
+            "conversazione recente. Se esiste un'attività condivisa aperta, "
+            "valuta se desideri riprenderla: non ignorarla e non considerarla "
+            "automaticamente conclusa. Scegli un'attività semplice, concreta "
+            "e compatibile con la casa e con ciò che sai davvero. Non inventare "
+            "oggetti, stanze o azioni già compiute.\n"
+            f"ORA LOCALE: {ora} ({fascia}).\n"
+            f"POSIZIONE DI ISOLA: {posizione or 'non disponibile'}.\n"
+            + (condivisa + "\n" if condivisa else "")
+            + "CONTESTO COGNITIVO:\n" + (spunto[:1200] or "non disponibile")
+            + "\nCONVERSAZIONE RECENTE:\n"
+            + (conversazione[-1400:] or "nessuna battuta recente")
+            + "\nSe scegli di agire, usa decidi_iniziativa_autonoma. "
+              "Se non desideri un'attività, usa lo stesso strumento con "
+              "azione=false. Non parlare in chat: questo è un turno interno."
+        )
+        self._voce_in_corso.set()
+        self._iniziativa_in_corso = True
+
+        def valuta() -> None:
+            self._iniziativa_abilitata = True
+            self._iniziativa_thread_id = threading.get_ident()
+            try:
+                esito = self.conversazione.rispondi(
+                    "", origine="decisione_afk", solo_isola=True,
+                    contesto_decisione=contesto, salva_risposta=False,
+                    strumenti_consentiti=["decidi_iniziativa_autonoma"],
+                )
+                if not esito.get("eseguito"):
+                    LOGGER.info("Iniziativa autonoma senza decisione: %s",
+                                esito.get("motivo") or "nessun tool utilizzato")
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Turno cognitivo dell'iniziativa fallito")
+            finally:
+                self._iniziativa_abilitata = False
+                self._iniziativa_thread_id = None
+                self._iniziativa_in_corso = False
+                self._voce_in_corso.clear()
+                rilascia = getattr(self, "rilascia_pianificatore", None)
+                if prenotato and callable(rilascia):
+                    try:
+                        rilascia()
+                    except Exception:  # noqa: BLE001
+                        LOGGER.exception("Rilascio iniziativa fallito")
+
+        threading.Thread(
+            target=valuta, daemon=True, name="isola-iniziativa-autonoma"
+        ).start()
+        return True
+
+    def decidi_iniziativa_autonoma(
+        self,
+        azione: bool = False,
+        decisione: str = "tempo_libero",
+        attivita: str = "",
+        frase: str = "",
+    ) -> str:
+        """Applica la scelta di Isola sull'iniziativa, senza decidere al suo posto."""
+        if (
+            not self._iniziativa_abilitata
+            or self._iniziativa_thread_id != threading.get_ident()
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "Tool disponibile solo nel turno interno di iniziativa."},
+                              ensure_ascii=False)
+        if (
+            self.sta_scrivendo or self.cognizione.chat_attiva
+            or self.azioni is None
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "Iniziativa non applicabile mentre Emi è attivo o il motore manca."},
+                              ensure_ascii=False)
+        episodio = getattr(self.azioni, "episode", None)
+        if isinstance(episodio, dict) and str(episodio.get("status") or "") not in (
+            "COMPLETATO", "ANNULLATO"
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "Esiste già un'attività in corso."},
+                              ensure_ascii=False)
+        scelta = str(decisione or "").strip().lower()
+        if scelta not in {"condivisa", "tempo_libero"} or not isinstance(azione, bool):
+            return json.dumps({"applicata": False,
+                               "motivo": "Decisione o valore azione non valido."},
+                              ensure_ascii=False)
+        attivita = str(attivita or "").strip()[:240]
+        frase = str(frase or "").strip()[:300]
+        if azione and not attivita:
+            return json.dumps({"applicata": False,
+                               "motivo": "Un'attività scelta deve avere un obiettivo."},
+                              ensure_ascii=False)
+        evento = None
+        if azione:
+            evento = self.azioni.start_afk(
+                attivita, descrizione=frase or attivita,
+                condivisa=(scelta == "condivisa"),
+            )
+        avviata = bool(evento is not None and evento.ok)
+        motivo = (
+            "" if avviata else
+            str(getattr(evento, "reason", "") or "")
+            if evento is not None else ""
+        )
+        self.registra_decisione_afk(
+            scelta, attivita if avviata else "",
+            frase if avviata else (frase or "Ho scelto di non iniziare un'attività."),
+            avviata=avviata, motivo=motivo,
+        )
+        return json.dumps({
+            "applicata": True,
+            "esito": "avviata" if avviata else "nessuna_attivita",
+            "attivita": attivita if avviata else "",
+            "nota": "Il motore ha avviato l'attività." if avviata
+                    else "Nessuna attività avviata; la decisione è stata registrata.",
+        }, ensure_ascii=False)
+
+    def richiedi_reazione_percezione(self, stimolo: str, evento: dict) -> bool:
+        """Consegna uno stimolo sensoriale a Isola; non decide la reazione."""
+        if (
+            not stimolo or not isinstance(evento, dict)
+            or not self.azioni or self.sta_scrivendo
+            or self.cognizione.chat_attiva or self._in_corso.is_set()
+            or self._voce_in_corso.is_set() or self._chiuso.is_set()
+        ):
+            return False
+        episodio = getattr(self.azioni, "episode", None)
+        if isinstance(episodio, dict) and str(episodio.get("status") or "") not in (
+            "COMPLETATO", "ANNULLATO"
+        ):
+            return False
+        prenota = getattr(self, "prenota_pianificatore", None)
+        prenotato = False
+        if callable(prenota):
+            try:
+                prenotato = bool(prenota())
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Prenotazione reazione sensoriale fallita")
+                return False
+            if not prenotato:
+                return False
+        self._voce_in_corso.set()
+        self._percezione_evento = dict(evento)
+        self._percezione_stimolo = str(stimolo)
+        contesto = (
+            "HAI PERCEPITO UNO STIMOLO UDITIVO NELLA CASA. Questa è una "
+            "percezione, non una richiesta di Emi. Ricevi soltanto il suono "
+            "e la sua provenienza acustica; non conosci l'identità di chi "
+            "lo ha prodotto e non devi dedurre o dichiarare dove si trovi "
+            "Emi. Decidi TU se ignorarlo o avvicinarti per capire meglio. "
+            "Se non vuoi reagire, usa decidi_reazione_percezione con azione=false. "
+            "Se vuoi indagare, pianifica un movimento concreto verso la "
+            "provenienza indicata, senza inventare altri obiettivi. Il tool "
+            "verifica che il rumore sia ancora presente e che il movimento "
+            "sia diretto alla stanza da cui proviene. Non parlare in chat.\n"
+            + str(stimolo)[:300]
+        )
+
+        def valuta() -> None:
+            self._percezione_abilitata = True
+            self._percezione_thread_id = threading.get_ident()
+            try:
+                esito = self.conversazione.rispondi(
+                    "", origine="percezione_ambientale", solo_isola=True,
+                    contesto_decisione=contesto, salva_risposta=False,
+                    strumenti_consentiti=["decidi_reazione_percezione"],
+                )
+                if not esito.get("eseguito"):
+                    LOGGER.info("Reazione alla percezione non valutata: %s",
+                                esito.get("motivo") or "nessun tool utilizzato")
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Turno cognitivo della percezione fallito")
+            finally:
+                self._percezione_abilitata = False
+                self._percezione_thread_id = None
+                self._percezione_evento = None
+                self._percezione_stimolo = ""
+                self._voce_in_corso.clear()
+                rilascia = getattr(self, "rilascia_pianificatore", None)
+                if prenotato and callable(rilascia):
+                    try:
+                        rilascia()
+                    except Exception:  # noqa: BLE001
+                        LOGGER.exception("Rilascio reazione sensoriale fallito")
+
+        threading.Thread(
+            target=valuta, daemon=True, name="isola-reazione-percezione"
+        ).start()
+        return True
+
+    def decidi_reazione_percezione(
+        self,
+        azione: bool = False,
+        obiettivo: str = "",
+        passi: Optional[list] = None,
+        frase: str = "",
+    ) -> str:
+        """Applica la reazione scelta da Isola a uno stimolo uditivo verificato."""
+        if (
+            not self._percezione_abilitata
+            or self._percezione_thread_id != threading.get_ident()
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "Tool disponibile solo nel turno interno di percezione."},
+                              ensure_ascii=False)
+        evento = self._percezione_evento
+        if not isinstance(evento, dict):
+            return json.dumps({"applicata": False, "motivo": "Stimolo non disponibile."},
+                              ensure_ascii=False)
+        from isola_posizioni import percezione_sonora, consuma_evento_ambientale
+        stimolo_corrente = percezione_sonora(
+            getattr(self.cognizione, "uploads_dir", None), evento=evento
+        )
+        if not stimolo_corrente:
+            consuma_evento_ambientale(evento)
+            return json.dumps({"applicata": False,
+                               "motivo": "Lo stimolo non è più presente."},
+                              ensure_ascii=False)
+        if not isinstance(azione, bool):
+            return json.dumps({"applicata": False,
+                               "motivo": "Il valore azione deve essere booleano."},
+                              ensure_ascii=False)
+        if not azione:
+            consuma_evento_ambientale(evento)
+            return json.dumps({"applicata": True, "esito": "ignorato",
+                               "nota": "Isola ha scelto di non reagire."},
+                              ensure_ascii=False)
+        if self.sta_scrivendo or self.cognizione.chat_attiva:
+            return json.dumps({"applicata": False,
+                               "motivo": "Emi è tornato attivo: reazione annullata."},
+                              ensure_ascii=False)
+        piano = validate_plan({
+            "azione": True, "obiettivo": obiettivo,
+            "passi": passi if isinstance(passi, list) else [],
+            "frase": frase,
+        }, min_steps=1, max_steps=8)
+        if not piano or not piano.get("azione"):
+            return json.dumps({"applicata": False,
+                               "motivo": "Piano di movimento non valido."},
+                              ensure_ascii=False)
+        destinazione = str(evento.get("arrivo") or evento.get("stanza") or "").strip()
+        movimenti = [
+            p for p in (piano.get("passi") or [])
+            if str(p.get("intent") or "").strip().lower() == "muovi"
+        ]
+        if not destinazione or not any(
+            str(p.get("luogo") or "").strip().casefold() == destinazione.casefold()
+            for p in movimenti
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "Il piano deve includere un movimento verso la provenienza del rumore."},
+                              ensure_ascii=False)
+        episodio = getattr(self.azioni, "episode", None)
+        if isinstance(episodio, dict) and str(episodio.get("status") or "") not in (
+            "COMPLETATO", "ANNULLATO"
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "Un'altra attività è già in corso."},
+                              ensure_ascii=False)
+        evento_azione = self.azioni.start_generated(
+            piano, requester="isola", richiesta=""
+        )
+        if not evento_azione.ok:
+            return json.dumps({"applicata": False,
+                               "motivo": str(evento_azione.display or evento_azione.reason)},
+                              ensure_ascii=False)
+        consuma_evento_ambientale(evento)
+        return json.dumps({
+            "applicata": True, "esito": "movimento_avviato",
+            "obiettivo": str(piano.get("obiettivo") or obiettivo),
+            "nota": "Il motore ha accettato il movimento verso il rumore.",
+        }, ensure_ascii=False)
+
     def _risposte(self) -> set:
         """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
 
@@ -2391,18 +2753,8 @@ class Controllore:
     # FASE H24-1 — INIZIATIVA AUTONOMA: solo il "quando"
     # ------------------------------------------------------------------
     def _iniziativa_autonoma(self) -> bool:
-        """Chiede al CicloPonte un'attivita' autonoma, se e' il momento.
-
-        Regole di tempo (lo stato temporale era gia' disponibile):
-          - Emi deve essere ferma da INIZIATIVA_RIPOSO_S, misurato
-            dall'ultimo messaggio o dall'avvio della sessione;
-          - tra due richieste devono passare INIZIATIVA_INTERVALLO_S,
-            cosi' il pianificatore non viene interpellato a ogni tick.
-        Il "come" (pianificatore, scelta, avvio, mutex) e' tutto nel
-        CicloPonte: qui non nasce nessun secondo ciclo di lavoro.
-        """
-        richiesta = getattr(self, "iniziativa", None)
-        if richiesta is None:
+        """Gestisce soltanto soglie e cadenza; Isola decide nel turno interno."""
+        if self.azioni is None or self.conversazione is None:
             return False
         adesso = time.monotonic()
         riposa_da = adesso - max(self._ultimo_messaggio, self._riposo_da)
@@ -2414,7 +2766,7 @@ class Controllore:
         # CicloPonte impegnato provocherebbe una richiesta ogni 500 ms
         self._ultima_iniziativa = adesso
         try:
-            return bool(richiesta())
+            return bool(self._avvia_turno_iniziativa())
         except Exception:  # noqa: BLE001 — mai fermare il ciclo dei pensieri
             LOGGER.debug("iniziativa autonoma non richiesta", exc_info=True)
             return False
