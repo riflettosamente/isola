@@ -1,6 +1,17 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.2.0
+version: 1.3.0
+
+1.3.0 — LE FASI PROGRESSIVE TORNANO NEL TURNO DI ISOLA
+  Rimossa la chiamata a IsolaPlanner.plan_next_phase() dal percorso
+  delle attività progressive. Dopo una fase completata, il Controllore
+  fornisce a Conversazione obiettivo, richiesta originaria, passi
+  completati, posizione e contesto pertinente. Isola sceglie continua,
+  chiarimento o completato tramite decidi_prossima_fase. Il tool applica
+  soltanto la transizione al motore; i limiti di fase, coerenza e
+  ripetizione restano controlli del corpo operativo. Anche le decisioni
+  silenziose usano il turno cognitivo di Isola senza aggiungere battute
+  alla cronologia o alla chat.
 
 1.2.0 — I CHIARIMENTI TORNANO NEL TURNO DI ISOLA
   Rimossa la chiamata a IsolaPlanner.judge_reply() dal percorso chat.
@@ -1057,6 +1068,8 @@ class Controllore:
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
         self._decisioni_progressive: "queue.Queue[tuple[str, Optional[dict]]]" = queue.Queue()
+        self._decisione_progressiva_abilitata = False
+        self._decisione_progressiva_episode_id = ""
         self._decisione_richiesta_id = ""
         self._decisione_ritenta = 0.0
         self._decisione_fallimenti: dict[str, int] = {}
@@ -1601,6 +1614,12 @@ class Controllore:
             LOGGER.warning("Esito progressivo sconosciuto: %s", esito)
 
     def _richiedi_decisione_progressiva(self) -> None:
+        """Chiede a Isola di rivalutare la fase nel proprio turno cognitivo.
+
+        Il Controllore raccoglie fatti e coordina il worker; non formula
+        l'esito. La scelta arriva tramite il tool decidi_prossima_fase,
+        che applica una transizione già validata dal motore.
+        """
         episodio = getattr(self.azioni, "episode", None) if self.azioni else None
         if (
             not isinstance(episodio, dict)
@@ -1609,19 +1628,137 @@ class Controllore:
         ):
             return
         episode_id = str(episodio.get("id") or "")
-        if not episode_id or self._decisione_richiesta_id == episode_id:
+        if (
+            not episode_id
+            or self._decisione_richiesta_id == episode_id
+            or self._decisione_sospesa
+            or time.monotonic() < self._decisione_ritenta
+            or self._voce_in_corso.is_set()
+        ):
             return
-        if time.monotonic() < self._decisione_ritenta:
-            return
-        callback = self.rivalutatore
-        if callback is None or self._decisione_sospesa:
-            return
+
+        # Snapshot fattuale: il worker non interpreta questi dati.
+        snapshot = dict(episodio)
         try:
-            if callback(episode_id):
-                self._decisione_richiesta_id = episode_id
+            from isola_posizioni import leggi_presenza
+            posizione = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None)
+            ).isola or ""
         except Exception:  # noqa: BLE001
-            LOGGER.exception("Richiesta di rivalutazione progressiva fallita")
-            self._decisione_ritenta = time.monotonic() + 5.0
+            posizione = ""
+        completati = [
+            str(p.get("display") or "")
+            for p in (snapshot.get("completed_steps") or [])
+            if isinstance(p, dict) and str(p.get("display") or "").strip()
+        ]
+        conversazione = ""
+        try:
+            righe = list(self.conversazione.storia() or [])[-12:]
+            conversazione = "\n".join(
+                ("Emi: " if m.get("role") == "user" else "Isola: ")
+                + str(m.get("content") or "")
+                for m in righe if isinstance(m, dict)
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Cronologia non disponibile per fase progressiva",
+                         exc_info=True)
+        memoria_azioni = ""
+        try:
+            records = self.memoria.messaggi(
+                origine="azione", limite=5, recenti=True
+            )
+            memoria_azioni = "\n".join(
+                str(item.get("testo") or "")
+                for item in records if isinstance(item, dict)
+            )
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Memoria azioni non disponibile", exc_info=True)
+
+        contesto = (
+            "DECISIONE SU UN'ATTIVITÀ PROGRESSIVA GIÀ ACCETTATA. "
+            "Non è una nuova richiesta di Emi. Devi decidere TU, Isola, "
+            "come proseguire usando decidi_prossima_fase.\n"
+            + "OBIETTIVO COMPLESSIVO: "
+            + str(snapshot.get("goal") or "")[:300]
+            + "\nRICHIESTA ORIGINALE: "
+            + str(snapshot.get("richiesta") or "")[:600]
+            + "\nPOSIZIONE ATTUALE DI ISOLA: "
+            + (posizione or "non disponibile")
+            + "\nPASSI GIÀ COMPLETATI (fatti della simulazione):\n- "
+            + ("\n- ".join(completati[-30:]) if completati else "nessuno registrato")
+            + "\nCHIARIMENTO SUCCESSIVO DI EMI: "
+            + str(snapshot.get("decision_note") or "nessuno")
+            + "\nCONVERSAZIONE RECENTE:\n"
+            + (conversazione[-1600:] or "non disponibile")
+            + "\nMEMORIA DELLE AZIONI:\n"
+            + (memoria_azioni[-1200:] or "non disponibile")
+            + "\nScegli una sola opzione: continua con una fase di 1-3 passi "
+              "necessari all'obiettivo; chiarimento se manca un'informazione "
+              "indispensabile; completato solo se l'obiettivo è davvero "
+              "raggiunto nei fatti registrati. Non inventare passi, oggetti, "
+              "destinazioni o verifiche. La richiesta e l'obiettivo originali "
+              "sono il confine del compito. Dopo il tool, racconta l'esito "
+              "solo se il turno è rivolto a Emi."
+        )
+        parla = self._parla_in_chat(snapshot)
+        self._decisione_richiesta_id = episode_id
+        self._voce_in_corso.set()
+
+        def valuta() -> None:
+            esito = None
+            try:
+                self._decisione_progressiva_abilitata = True
+                self._decisione_progressiva_episode_id = episode_id
+                esito = self.conversazione.rispondi(
+                    "",
+                    origine="decisione_progressiva",
+                    contesto_decisione=contesto,
+                    solo_isola=True,
+                    salva_risposta=False,
+                )
+                corrente = getattr(self.azioni, "episode", None)
+                applicata = (
+                    isinstance(corrente, dict)
+                    and corrente.get("id") == episode_id
+                    and corrente.get("status") != "IN_ATTESA_DI_DECISIONE"
+                )
+                if applicata:
+                    self._decisione_fallimenti.pop(episode_id, None)
+                    self._decisione_sospesa = False
+                    if parla and esito and esito.get("eseguito"):
+                        risposta = str(esito.get("risposta") or "").strip()
+                        if risposta:
+                            self._mostra_risposta(risposta)
+                else:
+                    tentativi = self._decisione_fallimenti.get(episode_id, 0) + 1
+                    self._decisione_fallimenti[episode_id] = tentativi
+                    LOGGER.warning(
+                        "Isola non ha applicato una decisione progressiva "
+                        "(%s/3): %s", tentativi,
+                        (esito or {}).get("motivo", "nessuna transizione"),
+                    )
+                    if tentativi >= 3:
+                        self._decisione_sospesa = True
+                        self._mostra_stato(
+                            "Attività progressiva in sospeso: la decisione "
+                            "non è riuscita dopo tre tentativi."
+                        )
+                    else:
+                        self._decisione_ritenta = (
+                            time.monotonic() + 10.0 * tentativi
+                        )
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Decisione progressiva di Isola fallita")
+                self._decisione_ritenta = time.monotonic() + 10.0
+            finally:
+                self._decisione_progressiva_abilitata = False
+                self._decisione_progressiva_episode_id = ""
+                self._decisione_richiesta_id = ""
+                self._voce_in_corso.clear()
+
+        threading.Thread(
+            target=valuta, daemon=True, name="isola-decisione-progressiva"
+        ).start()
 
     def _avanza_azioni(self) -> None:
         """Fa avanzare l'episodio di azione (PARTE AC, sez.89).
@@ -2935,6 +3072,153 @@ class Controllore:
             "stato": "IN_ATTESA_DI_DECISIONE",
             "nota": "La risposta di Emi è stata registrata. Isola può ora decidere come proseguire.",
         }, ensure_ascii=False)
+
+    def decidi_prossima_fase(
+        self,
+        esito: str = "",
+        obiettivo_fase: str = "",
+        passi: Optional[list] = None,
+        conclusione: str = "",
+        domanda: str = "",
+    ) -> str:
+        """Applica al motore la scelta di Isola sulla fase successiva.
+
+        Questo strumento non chiama modelli e non sceglie l'esito:
+        controlla il perimetro della decisione e applica la transizione.
+        """
+        if not self._decisione_progressiva_abilitata:
+            return json.dumps({
+                "applicata": False,
+                "motivo": "Strumento disponibile solo durante la valutazione progressiva di Isola.",
+            }, ensure_ascii=False)
+        episodio = getattr(self.azioni, "episode", None) if self.azioni else None
+        episode_id = self._decisione_progressiva_episode_id
+        if (
+            not isinstance(episodio, dict)
+            or episodio.get("id") != episode_id
+            or not episodio.get("staged")
+            or episodio.get("status") != "IN_ATTESA_DI_DECISIONE"
+        ):
+            return json.dumps({
+                "applicata": False,
+                "motivo": "L'episodio non è più in attesa di una decisione.",
+            }, ensure_ascii=False)
+
+        scelta = str(esito or "").strip().lower()
+        if scelta not in {"continua", "chiarimento", "completato"}:
+            return json.dumps({"applicata": False,
+                               "motivo": "Esito non riconosciuto."},
+                              ensure_ascii=False)
+
+        with self._mx_avanzamento:
+            episodio = getattr(self.azioni, "episode", None)
+            if (
+                not isinstance(episodio, dict)
+                or episodio.get("id") != episode_id
+                or episodio.get("status") != "IN_ATTESA_DI_DECISIONE"
+            ):
+                return json.dumps({"applicata": False,
+                                   "motivo": "Lo stato dell'episodio è cambiato."},
+                                  ensure_ascii=False)
+
+            episodio["decision_note"] = ""
+            if scelta == "continua":
+                piano = validate_plan({
+                    "azione": True,
+                    "obiettivo": obiettivo_fase,
+                    "passi": passi if isinstance(passi, list) else [],
+                }, min_steps=1, max_steps=3)
+                if not piano or not piano.get("azione"):
+                    return json.dumps({"applicata": False,
+                                       "motivo": "La fase non contiene passi validi."},
+                                      ensure_ascii=False)
+                evento = self.azioni.append_phase({
+                    "obiettivo_fase": piano.get("obiettivo") or obiettivo_fase,
+                    "passi": piano.get("passi") or [],
+                })
+                if not evento.ok:
+                    if evento.reason in ("repeated_phase", "phase_limit", "goal_mismatch"):
+                        fermata = self.azioni.cancel(evento.display)
+                        if fermata.ok:
+                            if evento.reason == "goal_mismatch":
+                                messaggio = (
+                                    "Mi fermo: la fase proposta non è collegata "
+                                    "con sufficiente chiarezza all'obiettivo originale."
+                                )
+                            elif evento.reason == "phase_limit":
+                                messaggio = "Mi fermo: è stato raggiunto il limite di fasi."
+                            else:
+                                messaggio = "Mi fermo: la fase proposta ripete un'attività già svolta."
+                            episodio["final_display"] = messaggio
+                            self._salva_resoconto(episodio)
+                            return json.dumps({
+                                "applicata": True, "esito": "interrotta",
+                                "motivo": messaggio,
+                            }, ensure_ascii=False)
+                    return json.dumps({"applicata": False,
+                                       "motivo": str(evento.display or evento.reason)},
+                                      ensure_ascii=False)
+                return json.dumps({
+                    "applicata": True, "esito": "continua",
+                    "fase": str(episodio.get("phase_goal") or obiettivo_fase),
+                    "nota": "La fase è stata accettata dal motore e può iniziare.",
+                }, ensure_ascii=False)
+
+            if scelta == "chiarimento":
+                evento = self.azioni.wait_staged_for_emi(str(domanda or "").strip())
+                if not evento.ok:
+                    return json.dumps({"applicata": False,
+                                       "motivo": str(evento.display or evento.reason)},
+                                      ensure_ascii=False)
+                return json.dumps({
+                    "applicata": True, "esito": "chiarimento",
+                    "domanda": str(evento.display or domanda),
+                }, ensure_ascii=False)
+
+            # completato: il runtime verifica solo l'eventuale rientro
+            # già previsto dall'episodio, senza inventare una nuova meta.
+            ritorno = str(episodio.get("ritorno") or "").strip()
+            partenza = str(episodio.get("partenza") or "").strip()
+            posizione = ""
+            try:
+                from isola_posizioni import leggi_presenza
+                posizione = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None)
+                ).isola or ""
+            except Exception:  # noqa: BLE001
+                pass
+            if ritorno and partenza and posizione and posizione.lower() != partenza.lower():
+                evento = self.azioni.append_phase({
+                    "_finale": True,
+                    "obiettivo_fase": f"Rientrare in {partenza}",
+                    "conclusione": str(conclusione or "Ho completato l'attività."),
+                    "passi": [{
+                        "testo": f"Torno in {partenza}.",
+                        "durata": 3.0, "intent": "muovi",
+                        "oggetto": "", "luogo": partenza,
+                    }],
+                })
+                if not evento.ok:
+                    return json.dumps({"applicata": False,
+                                       "motivo": str(evento.display or evento.reason)},
+                                      ensure_ascii=False)
+                return json.dumps({
+                    "applicata": True, "esito": "rientro",
+                    "nota": f"Obiettivo completato. Ora il motore esegue il rientro in {partenza}.",
+                }, ensure_ascii=False)
+
+            evento = self.azioni.finish_staged(
+                str(conclusione or "Ho completato l'attività.")
+            )
+            if not evento.ok:
+                return json.dumps({"applicata": False,
+                                   "motivo": str(evento.display or evento.reason)},
+                                  ensure_ascii=False)
+            self._salva_resoconto(episodio)
+            return json.dumps({
+                "applicata": True, "esito": "completato",
+                "nota": str(evento.display or conclusione),
+            }, ensure_ascii=False)
 
     def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
