@@ -2779,6 +2779,19 @@ class Controllore:
                                "motivo": "Il piano non contiene passi fisici validi."},
                               ensure_ascii=False)
 
+        # Se il nuovo obiettivo prosegue chiaramente l'attività condivisa,
+        # non basta un campo "condivisa" omesso dal modello per trasformarlo
+        # in un passaggio a un'attività diversa.
+        attivita_precedente = self._attivita_condivisa()
+        if (
+            attivita_precedente
+            and not piano.get("condivisa")
+            and coerente_con_attivita_aperta(
+                attivita_precedente, str(piano.get("obiettivo") or "")
+            )
+        ):
+            piano["condivisa"] = True
+
         episodio_precedente = None
         episodio_sostituito = False
         with self._mx_avanzamento:
@@ -2807,6 +2820,11 @@ class Controllore:
                 self._sospeso_da = 0.0
                 self._messaggio_arrivato = 0.0
                 self._azione_scadenza = 0.0
+                self._decisione_sospesa = False
+                self._decisione_ritenta = 0.0
+                self._decisione_richiesta_id = ""
+                if evento.episode_id:
+                    self._decisione_fallimenti.pop(evento.episode_id, None)
 
         if episodio_sostituito and episodio_precedente:
             self._salva_resoconto(episodio_precedente)
@@ -2817,7 +2835,7 @@ class Controllore:
             return json.dumps({"avviata": False, "motivo": motivo},
                               ensure_ascii=False)
 
-        attivita = self._attivita_condivisa()
+        attivita = attivita_precedente
         if attivita and not piano.get("condivisa"):
             self._segna_passaggio_attivita(
                 str(piano.get("obiettivo") or "").strip())
