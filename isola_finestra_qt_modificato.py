@@ -1789,6 +1789,52 @@ class FinestraQt(QMainWindow):
                     "Isola", frase_afk or "—", "", QT_ACCENTO))
                 lay.addStretch()
             return
+
+        # TAB AZIONI a decisione singola: mostra soltanto l'attività
+        # scelta da Gemma. I passi restano nel motore per l'esecuzione,
+        # ma non diventano una cronologia o una lista di fasi nella UI.
+        obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
+        frase = str(episodio.get("frase") or "").strip()
+        if stato in ("COMPLETATO", "ANNULLATO"):
+            frase = str(episodio.get("final_display") or frase or obiettivo).strip()
+        if not frase:
+            frase = obiettivo or display_raw
+        autonoma = requester != "emi"
+        origine = "Iniziativa autonoma di Isola" if autonoma else "Richiesta di Emi"
+        self.etichetta_azione.setText(frase)
+        firma_unica = (
+            "decisione_unica", vista.get("episode_id"), stato,
+            obiettivo, frase, origine,
+        )
+        if not forza and getattr(self, "_firma_azione", None) == firma_unica:
+            return
+        self._firma_azione = firma_unica
+        self._svuota(lay)
+        if stato == "IN_CORSO":
+            col_stato = QT_ACCENTO
+        elif stato == "IN_ATTESA_DI_EMI":
+            col_stato = QT_WARN
+        elif stato == "COMPLETATO":
+            col_stato = QT_VERDE
+        elif stato == "ANNULLATO":
+            col_stato = QT_OFF
+        else:
+            col_stato = QT_OFF
+        lay.addWidget(self._titolo_gruppo("ATTIVITÀ", col_stato))
+        if stato == "NESSUNA_AZIONE" and not obiettivo:
+            lay.addWidget(self._scheda(
+                "Nessuna attività fisica in corso.", QT_OFF,
+                "In attesa di Emi o di una decisione autonoma di Isola.",
+                spenta=True))
+        else:
+            lay.addWidget(self._riga_memoria(
+                obiettivo or origine, origine, stato_leggibile, col_stato))
+            lay.addWidget(self._scheda(
+                frase, col_stato,
+                "Decisione di Isola" if autonoma else "Attività scelta da Isola"))
+        lay.addStretch()
+        return
+
         richiesta = str(episodio.get("richiesta") or "").strip()
         obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
         idx_corr = int(episodio.get("current_index") or 0)
