@@ -1062,8 +1062,8 @@ class Controllore:
         self._ricongiungimento_prev: Optional[tuple[str, str]] = None
         # Una sola voce alla volta (vedi _voce_isola).
         self._voce_in_corso = threading.Event()
-        # FASE 2: le rivalutazioni vengono calcolate in background dal
-        # CicloPonte e applicate soltanto nel tick del Controllore.
+        # Le fasi progressive vengono decise da Isola in un turno
+        # conversazionale interno; il Controllore raccoglie fatti e applica.
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
         self._decisione_progressiva_abilitata = False
@@ -1596,9 +1596,8 @@ class Controllore:
             LOGGER.exception("current_view fallito")
             return
         if vista.get("status") == "IN_ATTESA_DI_DECISIONE":
-            # Stato legacy: il flusso a decisione singola non genera più
-            # episodi in attesa di una nuova valutazione di Gemma.
-            # Non si avvia alcun secondo ciclo decisionale.
+            # L'episodio progressivo attende la decisione di Isola,
+            # richiesta fuori da qui dal tick. Nessun passo fisico avanza.
             return
         # H24 Fase 2, passo 2 — SOSPENSIONE. Il motore NON viene toccato:
         # plan e current_index restano dov'erano, quindi alla ripresa non
