@@ -1,6 +1,8 @@
-# Verifica: decisione fisica nel turno conversazionale
+# Verifica: decisioni nel turno conversazionale
 
 ## Modifica
+
+### Decisione fisica e chiarimenti progressivi
 
 Il percorso ordinario dei messaggi di Emi non chiama più
 `IsolaPlanner.plan_action()` prima della chat.
@@ -15,6 +17,15 @@ il piano a `IsolaActionEngine.start_generated()`.
 La risposta conversazionale viene formulata dopo il risultato del tool,
 nello stesso turno di Isola. L'esecuzione effettiva continua a essere
 registrata da `Conversazione.esegui_strumento()` nell'audit strumenti.
+
+Quando un'attività progressiva è in attesa di un chiarimento, il Controllore
+passa a Conversazione la domanda originaria e l'obiettivo. Isola valuta la
+risposta nel proprio turno e, se necessario, invoca
+`gestisci_chiarimento_attivita` con esito `risolto` o `annulla`.
+Il runtime controlla che l'episodio sia davvero in attesa e applica la
+transizione al motore. Se il messaggio non risponde alla domanda, Isola non
+chiama il tool e l'attività resta in attesa. Il percorso chat non chiama più
+`IsolaPlanner.judge_reply()`.
 
 ## Responsabilità
 
@@ -38,7 +49,7 @@ Restano da migrare in fasi successive:
 
 - iniziativa autonoma H24 e percezioni ambientali nel CicloPonte;
 - decisioni progressive e rivalutazioni delle fasi;
-- interpretazione dei chiarimenti progressivi;
+- decisioni progressive sulle fasi già avviate;
 - scelta di ripresa o abbandono delle attività AFK.
 
 Questi percorsi continuano temporaneamente a usare il Pianificatore. Non
