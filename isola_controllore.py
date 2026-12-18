@@ -2326,6 +2326,12 @@ class Controllore:
             self._avanza_azioni()
         except Exception:  # noqa: BLE001
             LOGGER.exception("Avanzamento azioni fallito")
+        # Se una voce precedente era ancora in corso quando la fase è
+        # terminata, il prossimo tick riprova qui senza perdere la decisione.
+        try:
+            self._richiedi_decisione_progressiva()
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Richiesta decisione progressiva fallita")
         # --- SALUTO DI RICONGIUNGIMENTO: subito dopo l'avanzamento, cosi'
         # il fronte e' letto DOPO che complete_current_step() ha scritto
         # la posizione, e PRIMA del ritorno per "Isola sta scrivendo"
@@ -2934,6 +2940,10 @@ class Controllore:
 
             episodio["decision_note"] = ""
             if scelta == "continua":
+                if not str(obiettivo_fase or "").strip():
+                    return json.dumps({"applicata": False,
+                                       "motivo": "Manca l'obiettivo della nuova fase."},
+                                      ensure_ascii=False)
                 piano = validate_plan({
                     "azione": True,
                     "obiettivo": obiettivo_fase,
