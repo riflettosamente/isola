@@ -754,13 +754,14 @@ class CicloPonte:
                     pass
             return
 
+        evento_id = str(evento.get("id") or stimolo)
         with self._lock_pianificatore:
             if self._pianificatore_occupato:
                 return
-            if (stimolo == self._rumore_percepito
+            if (evento_id == self._rumore_percepito
                     and time.monotonic() < self._rumore_ripresa_da):
                 return
-            self._rumore_percepito = stimolo
+            self._rumore_percepito = evento_id
             self._rumore_ripresa_da = time.monotonic() + RIPROVA_RUMORE_S
 
         try:
