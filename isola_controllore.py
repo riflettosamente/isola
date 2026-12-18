@@ -3164,6 +3164,11 @@ class Controllore:
             # Il Pianificatore ha deciso e il motore ha accettato l'azione,
             # ma non scrive battute. È Isola a rispondere in chat, sapendo
             # che l'episodio è stato realmente avviato.
+            # Segna subito l'episodio prima della chiamata chat: il tick
+            # può completare uno o più passi mentre Gemma formula la risposta.
+            # Così nessun avanzamento produce una seconda battuta in chat.
+            if event.episode_id:
+                self._risposte().add(str(event.episode_id))
             esito_chat = self._chat(
                 testo,
                 contesto_decisione=(
@@ -3174,10 +3179,6 @@ class Controllore:
                     "già terminata." + nota_passaggio
                 ),
             )
-            # DOPPIA RISPOSTA (0.8.4): QUI la chat risponde, una volta.
-            # L'esito e l'avanzamento li mostra il TAB AZIONE.
-            if event.episode_id:
-                self._risposte().add(str(event.episode_id))
             esito_chat.update({
                 "tipo": "azione", "episode_id": event.episode_id,
                 "ritorno": ritorno,
