@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.13.1
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.0
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -83,7 +83,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.12.0-condivisa"
+PLANNER_VERSION = "v0.14.0-decisione-unica"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per
