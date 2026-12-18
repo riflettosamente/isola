@@ -2987,10 +2987,8 @@ class Controllore:
             presenza = leggi_presenza(
                 getattr(self.cognizione, "uploads_dir", None))
             pos = presenza.isola or ""
-            posizione_emi = presenza.emi or ""
         except Exception:  # noqa: BLE001
             pos = ""
-            posizione_emi = ""
         # FASE 7: contesto conversazionale al pianificatore. La richiesta
         # CORRENTE non e' ancora nello storico (viene registrata dopo, in
         # _registra_turno/_chat): nessuna duplicazione fra `message` e
@@ -3127,7 +3125,6 @@ class Controllore:
                 presenza_corrente = leggi_presenza(
                     getattr(self.cognizione, "uploads_dir", None))
                 pos = presenza_corrente.isola or pos
-                posizione_emi = presenza_corrente.emi or ""
             except Exception:  # noqa: BLE001
                 LOGGER.debug("Posizioni non rileggibili dopo il piano", exc_info=True)
 
