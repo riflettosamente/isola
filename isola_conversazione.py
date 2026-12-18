@@ -559,6 +559,7 @@ class Conversazione:
         solo_isola: bool = False,
         contesto_assenza: str = "",
         salva_risposta: bool = True,
+        strumenti_consentiti: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -615,6 +616,13 @@ class Conversazione:
         ] + storia
 
         strumenti = self._elenco_strumenti()
+        if strumenti_consentiti is not None:
+            consentiti = {str(nome) for nome in strumenti_consentiti}
+            strumenti = [
+                strumento for strumento in (strumenti or [])
+                if str((strumento.get("function") or {}).get("name") or "")
+                in consentiti
+            ]
         usa_strumenti = bool(strumenti)
 
         payload: dict[str, Any] = {
