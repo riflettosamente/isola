@@ -2867,16 +2867,20 @@ class Controllore:
         episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
         attesa = (episodio_attivo or {}).get("waiting") or {}
 
-        # 0.8.0 — ATTIVITA' CONDIVISA: letta una volta, all'inizio.
-        # La chiusura per dichiarazione avviene SOLO quando nessun
-        # episodio e' aperto: un episodio in corso riscriverebbe il
-        # residuo al completamento e la chiave tornerebbe viva.
-        attivita = self._attivita_condivisa()
+        # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
+        # dall'episodio operativo corrente, poi lo passa a Gemma.
         episodio_aperto = (
             isinstance(episodio_attivo, dict)
             and str(episodio_attivo.get("status") or "")
             not in ("COMPLETATO", "ANNULLATO")
         )
+        if episodio_aperto and episodio_attivo.get("condivisa"):
+            try:
+                with self._mx_avanzamento:
+                    self.azioni._salva_attivita_condivisa(episodio_attivo)
+            except Exception:  # noqa: BLE001 — il contesto condiviso è facoltativo
+                LOGGER.exception("Aggiornamento del residuo condiviso fallito")
+        attivita = self._attivita_condivisa()
         if attivita and not episodio_aperto and dichiara_conclusione(testo):
             self._chiudi_attivita_condivisa(
                 "dichiarazione esplicita di Emi: " + str(testo)[:80])
