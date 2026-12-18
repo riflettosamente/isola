@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.0
+version: 1.9.0
 
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
@@ -1818,6 +1818,56 @@ def costruisci(
         controllore.gestisci_chiarimento_attivita,
     )
 
+    # La decisione sulle fasi successive appartiene a Isola.
+    # Il Controllore controlla lo stato e applica la transizione al motore.
+    conversazione.registra_strumento(
+        "decidi_prossima_fase",
+        "Registra la TUA decisione su un'attività progressiva già accettata. "
+        "Usalo una sola volta dopo aver considerato obiettivo complessivo, "
+        "richiesta originale, passi completati e posizione. Scegli: "
+        "'continua' con una fase necessaria di 1-3 passi concreti; "
+        "'chiarimento' se manca un'informazione indispensabile; "
+        "'completato' soltanto se l'obiettivo è stato davvero raggiunto. "
+        "Non proporre attività estranee, non ripetere passi e non inventare "
+        "fatti. Il runtime rifiuta fasi fuori obiettivo, ripetitive o oltre "
+        "il limite. Dopo il risultato, racconta l'esito solo se il turno "
+        "è rivolto a Emi.",
+        {
+            "esito": {
+                "type": "string",
+                "enum": ["continua", "chiarimento", "completato"],
+                "description": "La tua scelta per la fase successiva."
+            },
+            "obiettivo_fase": {
+                "type": "string",
+                "description": "Obiettivo breve della prossima fase, obbligatorio per continua."
+            },
+            "passi": {
+                "type": "array",
+                "description": "Da 1 a 3 passi concreti, solo per continua.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "testo": {"type": "string"},
+                        "durata": {"type": "number"},
+                        "intent": {"type": "string"},
+                        "oggetto": {"type": "string"},
+                        "luogo": {"type": "string"}
+                    }
+                }
+            },
+            "conclusione": {
+                "type": "string",
+                "description": "Conclusione fattuale, solo per completato."
+            },
+            "domanda": {
+                "type": "string",
+                "description": "Informazione mancante, solo per chiarimento."
+            }
+        },
+        controllore.decidi_prossima_fase,
+    )
+
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
     # (FASE 4c) I desideri restano parte della vita cognitiva di Isola:
     # la categoria DESIDERIO, il pannello SEZ-11, le intuizioni e gli
@@ -1852,7 +1902,8 @@ def costruisci(
         mostra=_mostra_in_chat,
     )
     ciclo_ponte._controllore = controllore
-    controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione
+    # Le fasi progressive sono rivalutate dal turno cognitivo di Isola;
+    # il CicloPonte non riceve più questa decisione.
     controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
     controllore.rilascia_pianificatore = ciclo_ponte.rilascia_pianificatore
 
