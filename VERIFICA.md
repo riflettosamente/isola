@@ -1,164 +1,156 @@
-# VERIFICA — Regressione degli strumenti dopo le modifiche al Controllore
+# VERIFICA — Regressione strumenti: test T2-T5, concorrenza e confronto Git
 
-**Data:** 18-12-2026 · **sola diagnosi: nessun codice, prompt, schema o configurazione modificato · nessun tool_choice forzato · nessuna chiamata LLM aggiunta.**
+**Data:** 18-12-2026 · **21 verifiche eseguite, 0 FAIL · nessun codice, prompt, schema o configurazione modificato · nessuna soluzione applicata.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
+> Nuova suite: `tools/test_diagnosi_tool.py`.
 
 ---
 
-## 0. Confronto versioni (Git)
+## 0. Confronto Git — nota preliminare sul commit richiesto
+
+**`7e08b9` NON ESISTE.** Ricerca effettuata su:
+
+| dove | esito |
+|---|---|
+| `isola` — tutti i commit (`git log --all`, **259 commit**, 7 branch: `main`, `architettura/mente-corpo-ingresso-chat`, `fix/memoryvision-jfif`, `fix/memoryvision-routing`, `fix/tab-azioni-decisione-unica`, `refactor/decisione-azioni-nella-chat`, `refactor/validazione-piani-pura`) | **non trovato** |
+| `git cat-file -t 7e08b9` (anche per prefisso parziale) | `Not a valid object name` |
+| `BACKUP_ISOLA` (tutti i rami) | **non trovato** |
+
+**Sostituto usato (il più vicino disponibile):** `9590128` *«Estrarre la
+validazione pura dei piani (#5)»* = **`be2434b~1`**, cioè letteralmente la
+versione precedente a `be2434b`. Da `9590128` a HEAD ci sono **61 commit**.
 
 | riferimento | valore |
 |---|---|
-| **prima** | `be2434b` *«Portare la decisione delle azioni nel turno di Isola (#6)»* — è il commit che introduce `_azione_chat_abilitata`/`_richiesta_corrente` |
-| **dopo (corrente)** | `248b2d3` *«Correggi escaping delle istruzioni sulle azioni fisiche»* (= HEAD, identico a `isola/`) |
-| metodo | `git show be2434b:isola_controllore.py` / `:isola_conversazione.py` confrontati con i file attuali, più `git log -S` su ogni simbolo |
+| prima | `9590128` (= `be2434b~1`) |
+| modifica chiave | **`be2434b`** *«Portare la decisione delle azioni nel turno di Isola (#6)»*: `isola_controllore.py` **481 righe riscritte** (269+ / 322−), `isola_customtkinter.pyw` +58, nuovo `docs/VERIFICA_MENTE_CORPO_CHAT.md` |
+| dopo (corrente) | `248b2d3` = HEAD = `isola/` |
 
-**Commit intermedi rilevanti:** `f5e0dae` (chiarimenti progressivi nel turno) ·
-`07f0e2a` (**+`strumenti_consentiti`**) · `4dc800f` (**+blocco di system prompt
-sulle azioni fisiche**) · `6b9f248` (contesto completo nei turni interni) ·
-`2aa1986` (+370 righe: iniziativa H24 e reazioni sensoriali nel turno) ·
-`c849c41` (+295: decisioni progressive nel turno) · `571c00d`, `131e81c`
-(gate fra decisioni progressive e chat) · `087c7b8`, `6fbd11f` (**serializzazione
-Ponte/turni interni**) · `7bf7ec2`, `4e78966`, `3cf7651` (riprresa AFK).
+---
 
-**Contatori prima/dopo (isola_controllore.py / isola_conversazione.py):**
+## 1. Test eseguiti — `tools/test_diagnosi_tool.py`: **21 OK, 0 FAIL**
 
-| simbolo | prima | dopo |
+| blocco | verifica | esito |
 |---|---|---|
-| `_azione_chat_abilitata` | 3 | 4 |
-| `_richiesta_corrente` | 3 | 4 |
-| `contesto_operativo` | 5 | 6 |
-| `_voce_isola` (chiamate) | 15 | 9 |
-| `threading.Thread` | 8 | **11** |
-| `_mx_avanzamento` | 15 | 17 |
-| `strumenti_consentiti` (conv.) | **0** | **4** |
-| `Decisione ed esecuzione` (conv.) | **0** | **1** |
-| `contesto_decisione` (conv.) | 3 | 4 |
-| `usa_strumenti`, `MAX_GIRI_STRUMENTI`, `payload.pop`, `tool_calls` | 3/3/1/3 | **3/3/1/3 — invariati** |
+| **T2a** | `avvia_azione_fisica` con `_azione_chat_abilitata=False` | **rifiuto**: `{"avviata": false, "motivo": "Lo strumento è disponibile solo durante una richiesta chat di Emi."}` |
+| **T2b** | con flag `True` il gate **non scatta** (si entra nel corpo del metodo) | **OK** |
+| **T3a** | `_inoltra` → **entrambe** le `self._chat()` con flag `True` e `_richiesta_corrente` corretta | **OK** |
+| **T3b** | due turni concorrenti sullo stesso Controllore → `_richiesta_corrente` **sovrascritto** durante il turno | **OK** — osservato: da `("messaggio lungo di Emi", True, "messaggio lungo di Emi")` a `("dopo", False, "ALTRO_TURNO")` |
+| **T3c** | il flag diventa `False` mentre il primo turno è ancora in corso | **OK** |
+| **T4a** | payload di un turno chat → **tutti** gli strumenti (`avvia_azione_fisica`, `save_visual_note`, `check_visual_memories`) | **OK** |
+| **T4b** | nessun filtro (`strumenti_consentiti` assente) e turno eseguito | **OK** |
+| **T4c** | system prompt con il blocco sulle azioni fisiche | **OK** |
+| **T5a-c** | `_voce_isola` **non** imposta il flag, **non** passa `strumenti_consentiti`, chiama `rispondi(..., solo_isola=True)` | **OK** |
+| **T5d** | con flag `False` il handler fisico viene rifiutato (la scena di `_voce_isola`) | **OK** |
+| **T5e** | i siti di `_voce_isola` sono narrativi | **OK** |
+| **C1a-c** | **stessa istanza di `Conversazione` su 2 thread**: nessuna eccezione, ogni risposta alla propria richiesta, strumenti intatti | **OK** |
+| **C2a-e** | **coda `IsolaLLM`**: 6 thread · **mai 2 richieste in parallelo (max=1)** · payload **invariati** (confronto profondo) · 6 risposte = gli echi delle 6 richieste · messaggi dei payload non riscritti | **OK** |
 
 ---
 
-## 1. Ordine effettivo delle chiamate (ricostruito)
+## 2. Risposte alle quattro domande
 
-```
-finestra Qt  _invia()
-  └─ Controllore.invia_in_thread()                      isola_controllore.py:3811
-       └─ _inoltra(testo)                               :3670
-            ├─ gate/annullamento/episodio (nessun lock intorno a _chat)
-            ├─ self._richiesta_corrente = testo         :3759
-            ├─ costruzione contesto_operativo[]         :3761-3797
-            ├─ self._azione_chat_abilitata = True       :3799
-            ├─ self._chat(...)                          :3802 / :3805   ← UNA USCITA
-            │    └─ Conversazione.rispondi()            :3580
-            │         ├─ strumenti = _elenco_strumenti()  (29 registrati, NESSUN filtro)
-            │         ├─ payload["tools"], stream=False
-            │         ├─ ciclo: llm.esegui(PRIORITA_CHAT) → _post_json → tool_calls
-            │         │        → esegui_strumento() → handler → isola_tool_audit.jsonl
-            │         └─ nessuna tool_calls → contenuto narrativo → break
-            └─ finally: _azione_chat_abilitata=False; _richiesta_corrente=""  :3807-3808
+### 2.1 `_voce_isola()` può ricevere e tentare di usare `avvia_azione_fisica` con il flag `False`?
 
-handler fisici: avvia_azione_fisica → gate a :3258   |   gestisci_chiarimento_attivita → gate a :3354
-```
+**SÌ (dimostrato).**
+- `_voce_isola` (`isola_controllore.py:3599`) chiama `Conversazione.rispondi(..., solo_isola=True)` **senza** `strumenti_consentiti` → **tutti gli strumenti registrati finiscono nel payload** (T5b/T5c).
+- Nel suo corpo **non compare mai** `_azione_chat_abilitata = True` (T5a) → il flag resta `False`.
+- Con flag `False` il handler restituisce **rifiuto** (T2a/T5d): la chiamata *viene tentata* e *respinta*, non eseguita.
+- Siti narrativi: `EPISODE_COMPLETED` (`:1756`), `WAITING_EMI` (`:1774`), `STEP_COMPLETED` (`:1785`), saluto di ricongiungimento (`:2857`).
 
-**Verificato:** le **due sole** chiamate `self._chat()` di tutto il modulo stanno
-**dopo** il set del flag (`3802, 3805 > 3799`) → nella risposta ordinaria a Emi
-il flag è **True**.
+→ **Conseguenza:** in quei turni il modello **può** chiamare uno strumento fisico che verrà rifiutato: è il meccanismo di **D1/D2**.
+
+### 2.2 Due turni concorrenti possono sovrascrivere `_richiesta_corrente` o interferire con il flag?
+
+**SÌ (dimostrato, T3b/T3c).** `_richiesta_corrente` (`:3759`) e `_azione_chat_abilitata` (`:3799`) sono **campi singoli senza lock**; il `finally` (`:3807-3808`) li azzera alla **fine** del proprio turno. Nella prova, mentre il primo turno era dentro `_chat`, un secondo turno ha scritto `ALTRO_TURNO` e ha azzerato il flag: il primo ha osservato `("dopo", False, "ALTRO_TURNO")`. Il gate (`:3258`, `:3354`) legge quindi un valore che **può appartenere a un altro turno**.
+
+### 2.3 La stessa istanza di `Conversazione` può essere usata da più thread?
+
+**SÌ, senza errori e senza incrocio nelle prove (C1a-C1c).** Due thread sullo stesso oggetto: nessuna eccezione; ogni `rispondi()` restituisce esito vero; i payload sono distinti; `self.strumenti` resta invariato. Perché regge: `rispondi()` costruisce `messaggi`/`payload` **locali**, `self.strumenti` è in lettura, la scrittura passa da `memoria` (lock rientrante su SQLite). **Limite:** il test copre 2 thread × 1 turno con LLM finto — non prova l'intera catena (storia + proiezione + prompt cache) sotto carico reale.
+
+### 2.4 La coda di `IsolaLLM` serializza senza alterare nulla?
+
+**SÌ (C2a-C2e).** 6 thread, `stream=False` (il percorso dei tool):
+- **mai due richieste in parallelo** (`max parallelo = 1`, contatore nel fake);
+- **payload identici** al confronto profondo pre/post;
+- **6 risposte = gli echi delle 6 richieste**, nessun incrocio;
+- **messaggi dei payload non riscritti** durante il giro.
+
+**Limite:** coperto solo il percorso **non-streaming** (`_post_json`); `_post_stream` (chat senza tool) non è stato esercitato in questa prova.
 
 ---
 
-## 2. Regressioni DIMOSTRATE (dal codice del repo)
+## 3. Attribuzione delle regressioni ai commit
 
-| # | regressione | prova |
+Poiché `7e08b9` non esiste, il confronto è su `9590128` (= `be2434b~1`).
+
+| regressione | commit introduttivo | righe/simboli |
 |---|---|---|
-| **D1** | **Durante le narrazioni interne `_voce_isola()` il flag è `False`, ma il payload contiene comunque `avvia_azione_fisica`**: se il modello lo chiama lì, il handler lo **rifiuta** («disponibile solo durante una richiesta chat di Emi») e il modello continua **narrando** | `_voce_isola` (`:3599`) chiama `rispondi(..., solo_isola=True)` **senza** `strumenti_consentiti` → tutti i29 tool; gate a `:3258` con `getattr(..., False)`. Siti: `EPISODE_COMPLETED:1756`, `WAITING_EMI:1774`, `STEP_COMPLETED:1785`, saluto `:2857` |
-| **D2** | **Filtraggio incoerente**: i turni interni hanno **1 solo** tool, le narrazioni interne **tutti i29** pur avendo lo stesso flag=False | `strumenti_consentiti` solo a `:1568, :1968, :2115, :2693`; `_voce_isola` non lo passa |
-| **D3** | **System prompt cambiato dopo `be2434b`**: + blocco *«[Decisione ed esecuzione delle azioni fisiche]… non sostituire la chiamata con una descrizione narrativa»* (`4dc800f`) e + blocchi `contesto_operativo` («ATTIVITÀ FISICA IN CORSO…», «CHIARIMENTO…», «attività condivisa…») → il contesto visto dal modello non è più quello di prima | `git diff be2434b → HEAD` su `isola_conversazione.py` e `isola_controllore.py:3761-3797` |
-| **D4** | **`_richiesta_corrente` è un campo singolo sovrascrivibile** (nessun lock): due turni concorrenti (interno + chat) si sovrappongono e il gate può leggere la richiesta di un altro turno | `:3759` set, `:3807` clear, nessuna sezione critica |
-| **D5** | **+3 thread** (`8 → 11`) e 4 nuovi turni interni a **priorità chat** (`2aa1986`, `c849c41`, `087c7b8`, `6fbd11f`): non cancellano la chat (si annullano solo le priorità > CHAT) ma **possono ritardarla in coda** | `threading.Thread` 8→11; `esegui()` annulla solo `priorita > PRIORITA_CHAT` |
+| **D1** — gate che rifiuta lo strumento fisico nei turni con flag `False` | **`be2434b`** (diff: `+if not getattr(self, "_azione_chat_abilitata", False):` nel handler; riscrittura di 481 righe in `isola_controllore.py`) | gate `:3258`, `:3354`; flag `:3799`, `:3807` |
+| **D2** — offerta incoerente (`_voce_isola` offre tutti i tool con flag `False`) | **`be2434b`** (nato il flag) + **assenza** di un filtro in `_voce_isola`, mai introdotto dai commit successivi | `_voce_isola:3599`, nessun `strumenti_consentiti` |
+| **D3** — system prompt cambiato (blocco «[Decisione ed esecuzione delle azioni fisiche]») | **`4dc800f`** *«Rendi esplicito il passaggio dalla decisione fisica al tool»* — **dopo** `be2434b` (`git log -S` lo indica come unico commit che lo introduce) | `isola_conversazione.py:316` |
+| **D4** — `_richiesta_corrente` campo singolo sovrascrivibile | **`be2434b`** (`+self._richiesta_corrente = testo`, `+self._azione_chat_abilitata = True`, nessun lock) | `:3759`, `:3799`, `:3807` |
+| **D5** — +3 thread e 4 turni interni a priorità chat | **`c849c41`/`0481594`** (decisioni progressive nel turno), **`2aa1986`** (iniziativa H24 + percezioni nel turno), **`087c7b8`/`6fbd11f`** (serializzazione), **`07f0e2a`** (+`strumenti_consentiti`), **`71b413d`** (rimuove l'ingresso H24 legacy `richiedi_iniziativa`) | `threading.Thread` 8→11; filtri `:1568, :1968, :2115, :2693` |
+| (nota) | **`71b413d`** spiega il crash delle nostre suite (`CicloPonte` senza `richiedi_iniziativa`) | — |
 
-**Nota:** D1-D2 spiegano «chiamate narrate ma non eseguite» **per le azioni
-fisiche**. Per **`save_visual_note`** il gate non c'è (il suo handler non legge
-`_azione_chat_abilitata`) → la causa di quel tool resta **fuori** da D1/D2: vedi §4.
-
----
-
-## 3. Possibili, ma NON dimostrati
-
-| # | ipotesi | perché non è dimostrata qui |
-|---|---|---|
-| **P1** | Il modello **non produce `tool_calls`** (o li produce in una posizione non letta da `_post_json:398`) | serve il JSON grezzo della risposta (PC) |
-| **P2** | Il **system prompt cambiato (D3)** ha alterato il comportamento del modello, spingendolo a narrare | serve un A/B con lo stesso messaggio (PC) |
-| **P3** | I **nuovi thread/turni** (D5) ritardano o interrompono un turno chat in coda | serve il log della coda (PC) |
-| **P4** | `max_tokens=1024` **tronca** gli argomenti della chiamata → `json.loads` fallisce → `argomenti={}` → rifiuto | serve `finish_reason` + righe `ERROR` in audit (PC) |
-| **P5** | Il turno di `_voce_isola` in cui il tool viene rifiutato si verifica davvero in esecuzione | serve una prova con LM Studio |
+**Se `7e08b9` è un commit di un branch non pubblicato**, va fornito (clone o
+hash completo): finché non esiste, l'attribuzione resta quella sopra.
 
 ---
 
-## 4. Problemi ESCLUSI
+## 4. Sintesi: dimostrato vs ipotesi
 
-| # | escluso | prova |
-|---|---|---|
-| **E1** | strumento non registrato / schema invalido | payload dinamico: `tools = [avvia_azione_fisica, …]` · 29 registrazioni contate |
-| **E2** | `strumenti_consentiti` che toglie i tool dalla chat ordinaria | `_chat()` **non lo passa**; i 4 filtri stanno solo in turni interni (`:1568, :1968, :2115, :2693`) |
-| **E3** | flag `False` nella risposta ordinaria a Emi | entrambe le `self._chat()` di `_inoltra` sono **dopo** il set (`3802/3805 > 3799`) |
-| **E4** | `_post_json` perde `tool_calls` nel formato standard | `:398` passa l'oggetto **intero** (id, nome, argomenti) |
-| **E5** | `save_visual_note` bloccata dal flag | il suo handler è nel modulo del tool: **non legge** `_azione_chat_abilitata` |
-| **E6** | flag/lock non rilasciati | `try/finally` a `:3807-3808` |
-| **E7** | annullamento reciproco fra chat e turni interni | `esegui()` annulla solo `priorita > PRIORITA_CHAT`; i turni interni sono a priorità chat → **si accodano, non si annullano** |
-| **E8** | il ciclo dei tool strutturalmente cambiato | `usa_strumenti`, `MAX_GIRI_STRUMENTI`, `payload.pop`, `tool_calls`: conteggi **identici** prima/dopo |
+**Dimostrato (eseguito qui):** D1 (rifiuto del gate con flag `False`) · D2
+(offerta senza filtro in `_voce_isola`) · D4 (sovrascrizione del campo fra turni
+concorrenti) · T4 (nessun filtro nella chat ordinaria) · C1 (istanza
+`Conversazione` condivisa sicura) · C2 (coda `IsolaLLM` serializzata e non
+alterata). **D3 e D5** sono **fatti di codice** (commit e conteggi), ma il loro
+**effetto sul comportamento del modello** resta un'ipotesi.
 
----
+**Ipotesi aperte (non provate):** P1 il modello non produce `tool_calls` · P2 il
+prompt cambiato (D3) altera il comportamento · P3 i nuovi thread ritardano la coda
+(chat) · P4 `max_tokens=1024` tronca gli argomenti · P5 il rifiuto di D1 si
+verifica in esecuzione reale. Tutte richiedono il PC.
 
-## 5. Test minimi necessari per confermare la causa
+**Esclusi:** registrazione strumenti · filtro `strumenti_consentiti` sulla chat
+ordinaria · flag `False` nella risposta ordinaria a Emi · perdita di `tool_calls`
+nel formato standard · blocco di `save_visual_note` (non legge il flag) ·
+rilascio del flag (`try/finally`) · annullamento reciproco chat/turni interni ·
+struttura del ciclo dei tool.
 
-| # | test | dove | discrimina |
-|---|---|---|---|
-| **T1** | JSON **grezzo** della risposta al messaggio «Isola, vai in Cucina…» | **PC** | `tool_calls` assente → **P1**; in `choices[0].tool_calls` → P1 (posizione) |
-| **T2** | handler `avvia_azione_fisica` con `_azione_chat_abilitata=False` → atteso `{"avviata": false, "motivo": "…solo durante una richiesta chat…"}`; con `True` → prosegue nella validazione | unit, eseguibile **ora** | **conferma D1** |
-| **T3** | `_inoltra` imposta e azzera il flag attorno a **entrambe** le `_chat` | unit, ora | integrità di E3 |
-| **T4** | payload di un turno chat → contiene **tutti e 29** gli strumenti | unit, ora (già fatto in parte) | conferma E1/E2 |
-| **T5** | turno `_voce_isola` con il flag False + tool fisico nel payload → il handler rifiuta | unit, ora | **conferma D1/D2** |
-| **T6** | `isola_tool_audit.jsonl` della sessione reale: righe per `avvia_azione_fisica` e `save_visual_note` | **PC** | assente → P1 · `ERROR` → P4 |
+**Per `save_visual_note`:** D1-D5 **non** lo spiegano (il suo handler non legge
+il flag). La causa resta **P1/P2** (modello o posizione dei `tool_calls`).
 
 ---
 
-## 6. Proposta (solo perché esiste una causa plausibile documentata)
+## 5. Soluzioni
 
-**Causa plausibile per le azioni fisiche:** D1 + D2 (il tool viene **offerto** in
-turni dove il gate lo **rifiuta**) affiancata da D3 (prompt cambiato).
-**Causa plausibile per `save_visual_note`:** resta P1/P2 (modello o parser), non
-toccata da D1-D5.
-
-Soluzione proposta, **in ordine, da approvare prima di applicarla**:
-
-1. **Allineare l'offerta allo stato del flag** (1 riga per chiamata): nei turni
-   con flag `False` (`_voce_isola`) passare `strumenti_consentiti` **senza** i
-   tool fisici — così il modello non riceve più uno strumento che verrà rifiutato.
-   Alternativa equivalente: nei due gate restituire un motivo **leggibile dal
-   modello** (oggi è una frase chiusa) e registrarlo in audit.
-2. Per P1/P2: procedere con **B1** (leggere `tool_calls` in entrambe le
-   posizioni) e **B2** (`max_tokens` dedicato con i tool) della sez. 8 precedente.
-3. Per P4: verificare `finish_reason` e le righe `ERROR` dell'audit.
-
-**Non proposto:** `tool_choice` forzato, un secondo decisore, chiamate LLM
-aggiuntive, modifiche a `plan_action`, al movore del movimento o alla memoria.
+**Nessuna applicata**, come richiesto. Le proposte della sezione precedente (B1
+`tool_calls` in entrambe le posizioni, B2 `max_tokens` dedicato, allineamento
+dell'offerta al flag) restano **in attesa** della conferma di **P1/P5** (JSON
+grezzo + audit della sessione reale su PC).
 
 ---
 
-## 7. Limiti
+## 6. Limiti
 
-1. Diagnosi **statica + confronto Git + payload dinamico**: **nessuna** prova con
-   LM Studio, finestra o PC di Emi → P1-P5 restano aperti.
-2. Il confronto usa `be2434b` come «prima»: se le modifiche al Controllore che
-   intendi sono **precedenti** a quel commit, i commit da riesaminare sono
-   `2aa1986`, `c849c41`, `f5e0dae` (tutti elencati in sez. 0).
-3. Nessun file sorgente, prompt, schema o configurazione modificato in questa fase.
+1. Tutte le prove sono con **oggetti finto/LLM finto**: **nessuna** con LM Studio,
+   finestra o PC di Emi → P1-P5 aperti.
+2. `7e08b9` **irreperibile**: confronto fatto su `9590128` (`be2434b~1`).
+3. La concorrenza è stata esercitata con 2 thread (Controllore) e 6 thread
+   (`IsolaLLM`): copre l'interleaving, non il carico reale.
+4. `tools/test_condivisa`, `test_afk`, `test_problemi`, `test_h24`, `test_p6`
+   restano **non allineati** al codice importato (crash su `richiedi_iniziativa` /
+   `AFK_SYSTEM_PROMPT`, asserzioni di versione): è la lacuna già documentata,
+   **non una nuova regressione**.
 
 ---
 
-## 8. Stato
+## 7. Stato
 
-**Diagnosi consegnata: 5 regressioni dimostrate (D1-D5), 5 ipotesi aperte
-(P1-P5), 8 problemi esclusi (E1-E8), 6 test minimi (T1-T6). Nessuna soluzione
-applicata: si procede solo dopo la conferma di T1/T5.**
+**Diagnosi completata: 21/21 verifiche eseguite (T2, T3, T4, T5, C1, C2), 4
+risposte fornite con riferimenti a file e righe, attribuzione delle regressioni a
+`be2434b` / `4dc800f` / `c849c41`-`2aa1986`-`087c7b8`-`6fbd11f`-`07f0e2a`-`71b413d`,
+distinzione fra dimostrato e ipotesi. Nessuna soluzione applicata, nessun codice
+modificato.**
