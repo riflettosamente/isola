@@ -1064,12 +1064,11 @@ class Controllore:
         self._voce_in_corso = threading.Event()
         # FASE 2: le rivalutazioni vengono calcolate in background dal
         # CicloPonte e applicate soltanto nel tick del Controllore.
-        self.rivalutatore: Optional[Callable[[str], bool]] = None
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
-        self._decisioni_progressive: "queue.Queue[tuple[str, Optional[dict]]]" = queue.Queue()
         self._decisione_progressiva_abilitata = False
         self._decisione_progressiva_episode_id = ""
+        self._decisione_progressiva_thread_id: Optional[int] = None
         self._decisione_richiesta_id = ""
         self._decisione_ritenta = 0.0
         self._decisione_fallimenti: dict[str, int] = {}
@@ -1420,199 +1419,6 @@ class Controllore:
     # ------------------------------------------------------------------
     # Ciclo
     # ------------------------------------------------------------------
-    def accoda_decisione_progressiva(
-        self, episode_id: str, decisione: Optional[dict]
-    ) -> None:
-        """Riceve dal worker una decisione senza toccare il motore."""
-        self._decisioni_progressive.put((str(episode_id or ""), decisione))
-
-    def _applica_decisioni_progressive(self) -> None:
-        """Applica nel tick le decisioni prodotte da Gemma."""
-        while True:
-            try:
-                episode_id, decisione = self._decisioni_progressive.get_nowait()
-            except queue.Empty:
-                return
-            episodio = getattr(self.azioni, "episode", None) if self.azioni else None
-            if (
-                not isinstance(episodio, dict)
-                or episodio.get("id") != episode_id
-                or not episodio.get("staged")
-                or episodio.get("status") != "IN_ATTESA_DI_DECISIONE"
-            ):
-                continue
-            self._decisione_richiesta_id = ""
-            # FASE H24: anche qui la chat segue l'origine dell'episodio.
-            parla = self._parla_in_chat(episodio)
-            if not isinstance(decisione, dict):
-                tentativi = self._decisione_fallimenti.get(episode_id, 0) + 1
-                self._decisione_fallimenti[episode_id] = tentativi
-                LOGGER.warning(
-                    "Rivalutazione episodio %s senza esito valido (%s/3)",
-                    episode_id[:12], tentativi,
-                )
-                if tentativi >= 3:
-                    # L'episodio resta IN_ATTESA_DI_DECISIONE: nessun
-                    # completamento inventato e nessuna chiamata infinita.
-                    self._decisione_sospesa = True
-                    messaggio = (
-                        "La valutazione si è interrotta perché non ricevo "
-                        "una risposta valida. L'attività resta in sospeso. "
-                        "Scrivimi «riprova» quando vuoi che continui."
-                    )
-                    if parla:
-                        self._voce_isola(
-                            "La valutazione della prossima fase non ha prodotto "
-                            "una decisione valida dopo tre tentativi. L'attività "
-                            "resta in sospeso. Spiega a Emi la situazione e dille "
-                            "che può chiederti di riprovare."
-                        )
-                    else:
-                        LOGGER.info("iniziativa silente: %s", messaggio[:60])
-                else:
-                    self._decisione_ritenta = time.monotonic() + (10.0 * tentativi)
-                continue
-            esito = str(decisione.get("esito") or "")
-            episodio["decision_note"] = ""
-            if esito == "continua":
-                self._decisione_fallimenti.pop(episode_id, None)
-                self._decisione_sospesa = False
-                evento = self.azioni.append_phase({
-                    "obiettivo_fase": decisione.get("obiettivo_fase", ""),
-                    "passi": decisione.get("passi", []),
-                })
-                if not evento.ok:
-                    LOGGER.warning("Nuova fase rifiutata: %s", evento.reason)
-                    if evento.reason in ("repeated_phase", "phase_limit", "goal_mismatch"):
-                        # Arresto sicuro: non eseguire fasi ripetitive,
-                        # oltre il limite o estranee alla richiesta originale.
-                        fermata = self.azioni.cancel(evento.display)
-                        if fermata.ok:
-                            if evento.reason == "goal_mismatch":
-                                messaggio = (
-                                    "Mi fermo: la fase proposta non è collegata "
-                                    "con sufficiente chiarezza alla richiesta iniziale. "
-                                    "Non l'ho eseguita e il compito resta incompleto."
-                                )
-                            elif evento.reason == "phase_limit":
-                                messaggio = (
-                                    "Mi fermo: ho raggiunto il limite di fasi. "
-                                    "Il compito non viene dichiarato completato."
-                                )
-                            else:
-                                messaggio = (
-                                    "Mi fermo: la prossima fase ripete un'attività "
-                                    "già svolta. Il compito non viene dichiarato completato."
-                                )
-                            episodio["final_display"] = messaggio
-                            if parla:
-                                self._voce_isola(
-                                    "L'attività è stata interrotta perché la nuova "
-                                    "fase non supera un controllo di sicurezza: "
-                                    + messaggio
-                                    + " Spiega a Emi in modo naturale che cosa è "
-                                      "successo, senza presentare come compiuto ciò "
-                                      "che non è stato eseguito."
-                                )
-                            else:
-                                LOGGER.info("iniziativa silente: %s",
-                                            messaggio[:60])
-                            self._salva_resoconto(episodio)
-                        self._decisione_fallimenti.pop(episode_id, None)
-                    else:
-                        self._decisione_ritenta = time.monotonic() + 15.0
-                else:
-                    messaggio = (
-                        f"Proseguo: {decisione.get('obiettivo_fase') or episodio.get('goal')}"
-                    )
-                    if parla:
-                        self._voce_isola(
-                            "La nuova attività è stata accettata dal "
-                            "motore. Obiettivo della fase: "
-                            + str(decisione.get("obiettivo_fase") or episodio.get("goal") or "")
-                            + ". Comunica a Emi che stai proseguendo, con parole "
-                              "tue e senza ripetere una formula tecnica."
-                        )
-                    else:
-                        LOGGER.info("iniziativa silente: %s", messaggio[:60])
-                continue
-            if esito == "chiarimento":
-                self._decisione_fallimenti.pop(episode_id, None)
-                evento = self.azioni.wait_staged_for_emi(
-                    str(decisione.get("domanda") or "Mi serve un chiarimento per proseguire.")
-                )
-                if evento.ok:
-                    if parla:
-                        self._voce_isola(
-                            "Per proseguire l'attività ti serve un chiarimento da "
-                            "Emi. La domanda necessaria è: "
-                            + str(decisione.get("domanda") or "")
-                            + ". Formula tu una sola domanda breve e naturale, "
-                              "nella tua voce. Non parlare del Pianificatore."
-                        )
-                    else:
-                        LOGGER.info("iniziativa silente (chiarimento): %s",
-                                    evento.display)
-                continue
-            if esito == "completato":
-                self._decisione_fallimenti.pop(episode_id, None)
-                # L'eventuale ritorno viene gestito come ultima fase, non
-                # confuso con il completamento del compito principale.
-                ritorno = str(episodio.get("ritorno") or "").strip()
-                partenza = str(episodio.get("partenza") or "").strip()
-                posizione = ""
-                try:
-                    posizione = leggi_presenza(
-                        getattr(self.cognizione, "uploads_dir", None)
-                    ).isola or ""
-                except Exception:  # noqa: BLE001
-                    pass
-                if ritorno and partenza and posizione and posizione.lower() != partenza.lower():
-                    evento = self.azioni.append_phase({
-                        "_finale": True,
-                        "obiettivo_fase": f"Rientrare in {partenza}",
-                        "conclusione": str(
-                            decisione.get("conclusione") or "Ho completato l'attività."
-                        ),
-                        "passi": [{
-                            "testo": f"Torno in {partenza}.",
-                            "durata": 3.0, "intent": "muovi",
-                            "oggetto": "", "luogo": partenza,
-                        }],
-                    })
-                    if evento.ok:
-                        messaggio = f"Ho concluso il compito. Ora torno in {partenza}."
-                        if parla:
-                            self._voce_isola(
-                                "L'attività principale è stata completata nella "
-                                "simulazione. Ora devi rientrare nella stanza "
-                                + partenza
-                                + ". Dillo a Emi con parole tue, chiarendo che "
-                                  "stai tornando e non che sei già arrivata."
-                            )
-                        else:
-                            LOGGER.info("iniziativa silente: %s", messaggio)
-                        continue
-                evento = self.azioni.finish_staged(
-                    str(decisione.get("conclusione") or "Ho completato l'attività.")
-                )
-                if evento.ok:
-                    if parla:
-                        self._voce_isola(
-                            "L'obiettivo dell'attività è stato raggiunto e il "
-                            "motore ha registrato il completamento. Dettaglio "
-                            "interno: "
-                            + str(decisione.get("conclusione") or "")
-                            + ". Racconta a Emi il risultato con parole tue, "
-                              "in modo naturale e senza inventare dettagli."
-                        )
-                    else:
-                        LOGGER.info("iniziativa silente (completata): %s",
-                                    evento.display)
-                    self._salva_resoconto(episodio)
-                continue
-            LOGGER.warning("Esito progressivo sconosciuto: %s", esito)
-
     def _richiedi_decisione_progressiva(self) -> None:
         """Chiede a Isola di rivalutare la fase nel proprio turno cognitivo.
 
@@ -1709,6 +1515,7 @@ class Controllore:
             try:
                 self._decisione_progressiva_abilitata = True
                 self._decisione_progressiva_episode_id = episode_id
+                self._decisione_progressiva_thread_id = threading.get_ident()
                 esito = self.conversazione.rispondi(
                     "",
                     origine="decisione_progressiva",
@@ -1753,6 +1560,7 @@ class Controllore:
             finally:
                 self._decisione_progressiva_abilitata = False
                 self._decisione_progressiva_episode_id = ""
+                self._decisione_progressiva_thread_id = None
                 self._decisione_richiesta_id = ""
                 self._voce_in_corso.clear()
 
@@ -2511,8 +2319,8 @@ class Controllore:
     def tick(self) -> bool:
         if self._chiuso.is_set():
             return False
-        # Le decisioni Gemma vengono applicate nel thread UI, mai dal worker.
-        self._applica_decisioni_progressive()
+        # Le decisioni progressive vengono applicate dal tool dedicato
+        # durante il turno cognitivo interno di Isola.
         # --- AZIONI: avanzano SEMPRE, anche mentre Isola scrive ---
         try:
             self._avanza_azioni()
@@ -3086,7 +2894,10 @@ class Controllore:
         Questo strumento non chiama modelli e non sceglie l'esito:
         controlla il perimetro della decisione e applica la transizione.
         """
-        if not self._decisione_progressiva_abilitata:
+        if (
+            not self._decisione_progressiva_abilitata
+            or self._decisione_progressiva_thread_id != threading.get_ident()
+        ):
             return json.dumps({
                 "applicata": False,
                 "motivo": "Strumento disponibile solo durante la valutazione progressiva di Isola.",
