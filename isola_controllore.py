@@ -2,6 +2,17 @@
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
 version: 1.1.0
 
+1.1.0 — LA DECISIONE FISICA ENTRA NEL TURNO DI ISOLA
+  Il normale messaggio di Emi non passa più da plan_action() prima della
+  chat. Gemma interpreta la richiesta una sola volta nel turno DNA +
+  cronologia + strumenti. Se Isola decide di agire, invoca
+  avvia_azione_fisica: il Controllore valida il piano, coordina la
+  sostituzione atomica dell'episodio e lo consegna al motore.
+  Il tool è abilitato solo durante un turno chat originato da Emi.
+  Gate di presenza, annullamento, memoria, TAB Azioni e motore restano
+  nel runtime. Le decisioni di chiarimento progressivo, H24, percezioni
+  e CicloPonte restano ancora sul Pianificatore: migrazione successiva.
+
 1.0.0 — AZIONI A DECISIONE SINGOLA
   Le richieste di Emi usano una sola plan_action() e start_generated().
   Una nuova richiesta operativa sostituisce l'episodio attivo; una battuta
