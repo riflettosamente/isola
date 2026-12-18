@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.0
+version: 1.6.1
 
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
@@ -1499,11 +1499,17 @@ def costruisci(
             _vw.read_web_page),
             ("list_memory_images",
              "Elenca i nomi dei file immagine presenti nella cartella "
-             "memoryvision.",
+             "memoryvision. Usalo quando Emi chiede quali immagini sono "
+             "disponibili o quando non identifica un'immagine precisa.",
              {}, _vw.list_memory_images),
             ("identify_image",
-             "Osserva un'immagine (nome file in memoryvision, oppure un "
-             "URL http/https) e la descrive.",
+             "Osserva davvero i pixel di un'immagine e restituisce "
+             "un'analisi visiva. Usalo quando Emi chiede di guardare, "
+             "osservare, riconoscere o descrivere un'immagine specifica "
+             "presente in memoryvision (nome file) o indicata da URL. "
+             "Non sostituire questa osservazione con descrizioni ricordate "
+             "o supposizioni. Se il file non è identificabile, usa prima "
+             "list_memory_images.",
              {"target": {"type": "string",
                          "description": "Nome del file oppure URL."},
               "domanda": {"type": "string",
