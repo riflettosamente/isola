@@ -15,9 +15,9 @@ Il SISTEMA puo' conoscere entrambe; qui esce solo cio' che serve.
 PRINCIPI
   1. NON inventa mai una posizione mancante: file assente, frase
      assente o etichetta vuota -> posizione IGNOTA.
-  2. Per le POSIZIONI nessuno stato proprio, nessuna scrittura: si
-     legge e basta. Gli EVENTI ambientali (FASE 3b) sono una coda di
-     sola aggiunta IN MEMORIA: nessun file, nessun archivio.
+  2. Le posizioni si leggono dal file; gli eventi ambientali sono
+     in memoria e conservano un solo movimento reale ancora attuale.
+     Uno stimolo consumato o superato non viene riproposto.
   3. Tre condizioni esplicite:
         consentita          stessa stanza -> si puo' parlare
         stanze_diverse      stanze diverse -> comunicazione bloccata
@@ -50,7 +50,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.5.0"   # riallineato all'intestazione (version: 0.2.0)
+VERSION = "0.5.0"
 
 FILE_STATO = "isola_stato_corporeo.txt"
 
