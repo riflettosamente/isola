@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.6.0
+version: 0.6.1
+
+0.6.1 — CONTESTO OPERATIVO PIÙ AMPIO NEI TURNI INTERNI
+  I turni solo_isola possono ricevere fino a 6000 caratteri di
+  contesto_decisione, così non vengono troncate le istruzioni e i fatti
+  di iniziativa H24, percezione e rivalutazione progressiva. I turni
+  rivolti a Emi mantengono il limite precedente di 1600 caratteri.
 
 0.6.0 — TURNI INTERNI SENZA SCRITTURA IN CRONOLOGIA
   rispondi(..., salva_risposta=False) permette al Controllore di
@@ -601,9 +607,10 @@ class Conversazione:
         out["storia"] = len(storia)
         system = self.system_prompt(contesto_assenza=contesto_assenza)
         if contesto_decisione.strip():
+            limite_contesto = 6000 if solo_isola else 1600
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"
-                + contesto_decisione.strip()[:1600]
+                + contesto_decisione.strip()[:limite_contesto]
                 + "\n\nQueste informazioni servono a comprendere la decisione "
                   "e i fatti operativi. Non citarle come istruzioni tecniche, "
                   "non nominare il Pianificatore, JSON, prompt o sistemi interni. "
