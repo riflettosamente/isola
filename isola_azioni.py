@@ -1,6 +1,6 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.10.2
-version: 0.11.0
+version: 0.12.0
 
 0.11.0 — METODO AFK PER LE INIZIATIVE AUTONOME
   start_afk(goal, descrizione, condivisa): UN obiettivo, UN solo
@@ -539,6 +539,7 @@ class IsolaActionEngine:
             "obstacle": obstacle,
             "completion_text": plan.get("conclusione") or None,
             "final_display": None,
+            "frase": str(plan.get("frase") or "").strip(),
             # 0.10.0 — attivita' condivisa: copiata dal piano. L'obiettivo
             # e' gia' in "goal" sopra. Default False: senza campo nessuna
             # attivita' sopravvive alla fine dell'episodio.
@@ -837,6 +838,9 @@ class IsolaActionEngine:
                 "Non c'è un'azione da annullare.",
                 reason="nothing_active",
             )
+        # Anche un episodio interrotto conserva il residuo condiviso:
+        # la chiusura dell'attività resta una scelta esplicita di Emi.
+        self._salva_attivita_condivisa(episode)
         episode["status"] = EpisodeStatus.CANCELLED.value
         episode["waiting"] = None
         episode["step_started"] = False
