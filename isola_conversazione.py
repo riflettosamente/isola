@@ -1,6 +1,13 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.2
+version: 0.6.0
+
+0.6.0 — TURNI INTERNI SENZA SCRITTURA IN CRONOLOGIA
+  rispondi(..., salva_risposta=False) permette al Controllore di
+  avviare un turno cognitivo interno con strumenti, senza salvare
+  la risposta generata come battuta di Isola né rigenerare la
+  proiezione della conversazione. Il default resta True: il normale
+  comportamento della chat non cambia.
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
