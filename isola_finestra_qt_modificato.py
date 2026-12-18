@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.9.0
+version: 0.9.1
 
 0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
   scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
@@ -252,27 +252,65 @@ PREPARA_BLOCCHI = getattr(
 
 
 def _blocchi_markup(testo) -> list:
-    """Testo -> [[(pezzo, tag)], ...] con i delimitatori gia' rimossi.
+    """Testo -> [[(pezzo, tag)], ...] con gli a capo ORIGINALI conservati.
 
-    tollera entrambi i formati che arrivano dai due percorsi possibili:
-    _prepara_blocchi (che segmenta gia' lui) e uno splitter grezzo che
-    restituisce stringhe. Le righe vuute si scartano: un segmento vuoto
-    a schermo non serve.
+    0.9.1 — non passa piu' da PREPARA_BLOCCHI: quello strip i paragrafi
+    (re.split su blank line + .strip()) e, nelle frasi piu' lunghe dei
+    300 caratteri, rifonde i pezzi con uno SPAZIO — quindi i ritorni a
+    capo di Gemma sparivano e la scrittura del fumetto compensava
+    inserendo \\n\\n ARTIFICIALI fra blocchi consecutivi (spazi vuoti
+    che nel testo originale non c'erano).
+
+    Ora il testo viene spezzato solo dove e' spezzato davvero:
+      1) ai paragrafi, con il separatore ATTACCATO in coda al blocco;
+      2) alle frasi oltre i 300 caratteri, per tagli sull'ORIGINALE:
+         l'unione dei pezzi e' il testo di partenza, carattere per
+         carattere (nessuna aggiunta, nessuna rimozione).
+    Le righe vuote si scartano; il markup (*grassetto*, *corsivo*) resta
+    gestito da SEGMENTI come prima.
     """
-    try:
-        grezzi = list(PREPARA_BLOCCHI(testo))
-    except Exception:  # noqa: BLE001
-        grezzi = []
+    import re                                    # locale: il modulo viene
+    grezzo = str(testo or "")                    # estratto a parte dai
+    if not grezzo.strip():                       # test statici
+        return []
+
+    # 1) paragrafi, con il separatore originale in coda al blocco
+    parti = re.split(r"(\n[ \t]*\n)", grezzo)
+    paragrafi: list[str] = []
+    for i in range(0, len(parti), 2):
+        blocco = parti[i]
+        if i + 1 < len(parti):
+            blocco += parti[i + 1]               # "\n\n" originale
+        if blocco.strip():
+            paragrafi.append(blocco)
+
+    # 2) frasi lunghe: tagli sull'originale, mai riscritture
+    def _spezza(paragrafo: str, max_chars: int = 300) -> list[str]:
+        if len(paragrafo) <= max_chars:
+            return [paragrafo]
+        pezzi, resto = [], paragrafo
+        while len(resto) > max_chars:
+            finestra, taglio = resto[:max_chars], None
+            for i, ch in enumerate(finestra):
+                if ch in ".!?…" and (i + 1 >= len(finestra)
+                                     or finestra[i + 1].isspace()):
+                    taglio = i + 1
+            if taglio is None or taglio < max_chars // 2:
+                taglio = max_chars              # nessuna frase: taglio netto
+            pezzi.append(resto[:taglio])
+            resto = resto[taglio:]
+        if resto:
+            pezzi.append(resto)
+        return pezzi
+
     out: list[list] = []
-    for b in grezzi:
-        if isinstance(b, list) and b and isinstance(b[0], tuple):
-            pezzi = b                      # gia' [(testo, tag)]
-        else:
-            pezzi = SEGMENTI(b)            # stringa grezza (o fallback)
-        if pezzi:
-            out.append(pezzi)
+    for paragrafo in paragrafi:
+        for pezzo in _spezza(paragrafo):
+            segmenti = SEGMENTI(pezzo)
+            if segmenti:
+                out.append(segmenti)
     if not out:
-        out = [s for s in (SEGMENTI(x) for x in SPEZZA_FRASI(testo)) if s]
+        out = [s for s in (SEGMENTI(x) for x in SPEZZA_FRASI(grezzo)) if s]
     return out
 
 
@@ -1228,7 +1266,9 @@ class FinestraQt(QMainWindow):
         # l'animazione (si rivelano segmenti gia' senza * e __).
         blocchi = _blocchi_markup(testo)
         usa_html = any(tag is not None for b in blocchi for _, tag in b)
-        testo_pieno = "\n\n".join("".join(t for t, _ in b) for b in blocchi) or testo
+        # 0.9.1 — i blocchi contengono gia' i separatori originali:
+        # concatenarli con "" ricostruisce il testo di Gemma per intero.
+        testo_pieno = "".join(t for b in blocchi for t, _ in b) or testo
         f._testo_pieno = testo_pieno
         f._usa_html = usa_html
         f._segmenti_visibili = []
@@ -1236,10 +1276,8 @@ class FinestraQt(QMainWindow):
         f.setTextFormat(
             Qt.TextFormat.RichText if usa_html else Qt.TextFormat.PlainText)
         if not anima:
-            for idx, b in enumerate(blocchi):
-                if idx > 0:
-                    f._segmenti_visibili.append(("\n\n", None))
-                    f._testo_visibile += "\n\n"
+            # 0.9.1 — come sopra: nessun "\n\n" artificiale fra blocchi.
+            for b in blocchi:
                 for pezzo, tag in b:
                     f._segmenti_visibili.append((pezzo, tag))
                     f._testo_visibile += pezzo
@@ -1363,9 +1401,9 @@ class FinestraQt(QMainWindow):
         totale = LUNGHEZZA(segmenti)
         fine = min(totale, pos + ANIM_PASSO)
         try:
-            if pos == 0 and indice > 0:
-                fumetto._segmenti_visibili.append(("\n\n", None))
-                fumetto._testo_visibile += "\n\n"
+            # 0.9.1 — NESSUN separatore artificiale fra blocchi: i paragrafi
+            # e gli a capo originali viaggiano dentro i blocchi (vedi
+            # _blocchi_markup), quindi qui si scrive solo il testo.
             for pezzo, tag in _fetta_segmenti(segmenti, pos, fine):
                 fumetto._segmenti_visibili.append((pezzo, tag))
                 fumetto._testo_visibile += pezzo
