@@ -1,7 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.9.0
+version: 0.9.1
 
+0.9.1 — STATO DELLA DECISIONE: MAI ANTICIPATO
+  registra_decisione_afk(..., avviata, motivo): la riga 'Avvio:'
+  dice 'si' SOLO dopo event.ok, 'non partita (motivo)' se il motore
+  ha rifiutato, 'nessuna attivita' se Gemma non ha scelto nulla.
+  Formato della memoria INVARIATO (stesse quattro etichette).
 0.9.0 — MEMORIA DELLE DECISIONI AFK
   ORIGINE_AFK = "decisione_afk" + registra_decisione_afk():
   decisione, attivita', frase di Gemma, data e ora. Stato corrente
@@ -1777,7 +1782,8 @@ class Controllore:
     # FASE H24 — silenzio in chat per le attivita' di Isola
     # ------------------------------------------------------------------
     def registra_decisione_afk(self, decisione: str, attivita: str,
-                               frase: str, avviata: bool = False) -> None:
+                               frase: str, avviata: bool = False,
+                               motivo: str = "") -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
 
         Conserva: decisione (condivisa | tempo libero), attivita' scelta,
@@ -1789,10 +1795,19 @@ class Controllore:
         etichetta = ("attivita' condivisa" if str(decisione) == "condivisa"
                      else "tempo libero")
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        # STATO coerente con il motore, mai anticipato: "si" SOLO dopo
+        # event.ok. Se l'avvio e' stato rifiutato lo si DICE.
+        if avviata:
+            stato, riga_avvio = "attività avviata", "si"
+        elif motivo:
+            stato, riga_avvio = ("attività non partita",
+                                 f"non partita ({str(motivo)[:60]})")
+        else:
+            stato, riga_avvio = "nessuna attività", "nessuna attivita"
         testo = (f"Decisione AFK: {etichetta}\n"
                  f"Attivita': {str(attivita or 'nessuna').strip()}\n"
                  f"Isola: {str(frase or '').strip()}\n"
-                 f"Avvio: {'si' if avviata else 'nessuna attivita'}")
+                 f"Avvio: {riga_avvio}")
         try:
             self.memoria.aggiungi(ts=ts, label="Isola", testo=testo,
                                   origine=ORIGINE_AFK, riga=None)
@@ -1804,7 +1819,7 @@ class Controllore:
             "decisione": str(decisione or "tempo_libero"),
             "attivita": str(attivita or ""),
             "frase": str(frase or ""),
-            "stato": ("attività avviata" if avviata else "nessuna attività"),
+            "stato": stato,
             "quando": ts,
         }
 

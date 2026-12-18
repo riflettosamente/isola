@@ -1,7 +1,15 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.5.0
+version: 1.5.1
 
+1.5.1 — STATO DI AVVIO COERENTE COL MOTORE
+  In _iniziativa() la memoria NON viene piu' scritta prima di
+  start_afk(): prima si avvia, poi si registra con event.ok.
+  Avvio rifiutato -> memoria e TAB dicono 'attivita' non partita'
+  (riga Avvio: non partita (motivo)). La decisione resta SEMPRE
+  registrata, anche quando Gemma non sceglie nulla. Doppia difesa:
+  una risposta malformata (azione non booleana, decisione fuori
+  campo) non avvia nulla e non viene registrata.
 1.5.0 — RIORGANIZZAZIONE AUTONOMIA AFK
   _iniziativa(): UNA sola decisione con decidi_afk() che riceve le
   ultime battute reali (nuovo _ultime_battute()), l'eventuale
@@ -1074,6 +1082,14 @@ class CicloPonte:
             if not esito:
                 LOGGER.info("AFK: nessuna decisione utilizzabile")
                 return
+            # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
+            # (Doppia difesa rispetto a sanitize_afk: qui si controlla
+            # anche il caso di un chiamante che bypassi il validatore.)
+            if (not isinstance(esito.get("azione"), bool)
+                    or str(esito.get("decisione") or "")
+                    not in ("condivisa", "tempo_libero")):
+                LOGGER.info("AFK: risposta malformata, nessun avvio")
+                return
             # EMI È TORNATA DURANTE L'ELABORAZIONE: nessuna attività
             # autonoma parte, e la decisione NON viene registrata (era
             # presa su un contesto ormai superato). Il finally libera i
@@ -1085,37 +1101,42 @@ class CicloPonte:
                 LOGGER.info("AFK: episodio gia' attivo, nessun avvio")
                 return
 
-            decisione = str(esito.get("decisione") or "tempo_libero")
+            decisione = str(esito.get("decisione"))
             attivita = str(esito.get("attivita") or "").strip()
             frase = str(esito.get("frase") or "").strip() or attivita
-            # NESSUN EPISODIO VUOTO: senza attivita' non si avvia nulla,
-            # e la registrazione dichiara "nessuna attivita".
-            avviata = bool(esito.get("azione")) and bool(attivita)
+            # NESSUN EPISODIO VUOTO: senza attivita' non si avvia nulla.
+            vuole_avviare = esito.get("azione") is True and bool(attivita)
 
-            # MEMORIA BREVE: registrata SEMPRE, con origine distinguibile
-            # dalle battute della chat (vedi ORIGINE_AFK).
+            # 1) PRIMA il motore: l'avvio vale SOLO se event.ok.
+            event = None
+            if vuole_avviare:
+                event = self.azioni.start_afk(
+                    attivita,
+                    descrizione=frase,
+                    condivisa=(decisione == "condivisa"),
+                )
+                if not event.ok:
+                    LOGGER.info("AFK non avviata (%s): %s",
+                                event.reason, event.display)
+
+            # 2) POI la memoria, con lo stato COERENTE con event.ok:
+            #    mai registrare "avviata" prima della conferma del motore.
+            avviata = bool(event is not None and event.ok)
+            motivo = ("" if avviata else
+                      str(getattr(event, "reason", "") or "")
+                      if event is not None else "")
             ctrl = getattr(self, "_controllore", None)
             if ctrl is not None and hasattr(ctrl, "registra_decisione_afk"):
                 try:
                     ctrl.registra_decisione_afk(
-                        decisione, attivita, frase, avviata=avviata)
+                        decisione, attivita, frase,
+                        avviata=avviata, motivo=motivo)
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
             if not avviata:
-                # tempo libero senza attivita': esito valido, nessun
-                # episodio vuoto, nessun errore.
-                LOGGER.info("AFK: nessuna attività avviata (%s)", decisione)
-                return
-
-            event = self.azioni.start_afk(
-                attivita or frase,
-                descrizione=frase,
-                condivisa=(decisione == "condivisa"),
-            )
-            if not event.ok:
-                LOGGER.info("AFK non avviata (%s): %s",
-                            event.reason, event.display)
+                LOGGER.info("AFK: attività non avviata (%s%s)",
+                            decisione, f", {motivo}" if motivo else "")
                 return
             # NESSUN self._mostra(...): l'attività autonoma non entra
             # nella chat di Emi. La mostra il TAB AZIONE.

@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.13.0-afk
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.13.1
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -48,6 +48,12 @@
 #   PLANNER_VERSION era rimasto a "v0.11.1-progressivo": allineato al
 #   valore di questa testata ("v0.12.0-condivisa"). Nessun cambi di
 #   logica: la costante non viene usata da nessuna parte.
+#
+# 0.13.1 — sanitize_afk() RIGOROSA
+#   decisione mancata o fuori dai due valori ammessi -> None (non
+#   piu' tempo_libero automatico); azione solo booleano JSON
+#   EFFETTIVO (mai bool("false"), che e' True); risposta malformata
+#   -> None -> nessun avvio.
 #
 # 0.13.0 — NUOVO FLUSSO AFK: UNA sola decisione autonoma
 #   AFK_SYSTEM_PROMPT + sanitize_afk() + decidi_afk(): riceve battute
@@ -207,12 +213,22 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     """
     if not isinstance(raw, dict):
         return None
-    decisione = str(raw.get("decisione") or "").strip().lower()
+    # DECISIONE: solo i due valori ammessi. Mancante o diversa -> None:
+    # una risposta malformata NON viene mai trasformata in tempo_libero.
+    decisione = raw.get("decisione")
+    if not isinstance(decisione, str):
+        return None
+    decisione = decisione.strip().lower()
     if decisione not in ("condivisa", "tempo_libero"):
-        decisione = "tempo_libero"
+        return None
+    # AZIONE: booleano JSON EFFETTIVO. "true"/"false"/1 non valgono:
+    # bool("false") e' True e avvierebbe un'attivita' che il modello
+    # aveva negato. Mancante o non booleano -> None.
+    azione = raw.get("azione")
+    if not isinstance(azione, bool):
+        return None
     attivita = _clip(raw.get("attivita"), 160)
     frase = _clip(raw.get("frase"), 400) or attivita
-    azione = bool(raw.get("azione", bool(attivita)))
     if not attivita:
         azione = False
     return {
