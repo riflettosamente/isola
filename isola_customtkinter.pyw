@@ -2,6 +2,14 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.9.0
 
+1.9.0 — DECISIONI PROGRESSIVE NEL TURNO DI ISOLA
+  Il Controllore non invoca più il worker del CicloPonte per
+  plan_next_phase(). Registra decidi_prossima_fase come strumento
+  interno e lascia a Isola la scelta tra continua, chiarimento e
+  completato. Rimossi il worker e il lock dedicati alla vecchia
+  rivalutazione progressiva. Il Pianificatore resta per gli altri
+  percorsi non ancora migrati.
+
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
   alla stanza di arrivo, rivalidato dopo Gemma e consumato una volta.
