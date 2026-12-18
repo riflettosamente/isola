@@ -196,3 +196,98 @@ condizionale del system prompt** (`isola_conversazione.py:316`) — quest'ultima
    non costringe a eseguire).
 
 **Stato: nessuna fase applicata.** In attesa di A1-A3 (o del via per B1/B2).
+
+---
+
+## 9. Approfondimento: compatibilità Gemma 4 / LM Studio 0.4.28 Build 2
+
+**Dati reali forniti:** modello `gemma4-12b-qat-uncensored-hauhaucs-balanced` ·
+architettura `gemma4` · stato `loaded` · **API nativa LM Studio:
+`capabilities: {tool_use}`**.
+
+**Metodo:** lettura del codice (`isola_llm.py`, `isola_conversazione.py`) e della
+documentazione tecnica del repo (`ROADMAP_ISOLA.md`, archivio `VERIFICA`,
+`ANALISI_riutilizzo_cervello.txt`). **Nessuna modifica** a codice, prompt,
+template o impostazioni; nessuna proposta di chiamata forzata.
+
+### 9.1 FATTI (dimostrati dal codice o dai dati forniti)
+
+| # | fatto | evidenza |
+|---|---|---|
+| **F1** | **Il parser non conosce il formato nativo Gemma**: legge esclusivamente la forma OpenAI — `choices[0].finish_reason` e `choices[0].message.{content, reasoning_content, tool_calls, role}` | `isola_llm.py:381-401` |
+| **F2** | **`tool_calls` viene conservato per intero** (id, nome funzione, argomenti come stringa): l'oggetto passa **in blocco**, non è ricostruito | `isola_llm.py:398` `messaggio.get("tool_calls") or None` |
+| **F3** | **Il repo non contiene alcun template** (`chat_template`, `jinja`, `tool_use`, `capabilities`: **0 occorrenze** in `isola/` e `docs/`) → il template è di LM Studio/GGUF, **non ispezionabile da qui** | grep su tutto il repository |
+| **F4** | **`tool_choice` è assente in tutto il codice** → la chiamata usa il default del server (modalità *auto*) | grep `tool_choice` → 0 |
+| **F5** | **La dichiarazione `capabilities: {tool_use}` è del SERVER**, non del codice: LM Studio dichiara che il modello supporta l'uso degli strumenti | dato fornito |
+| **F6** | **Il conteggio documentato (24) non corrisponde al registro effettivo** | vedi 9.4 |
+| **F7** | **La documentazione tecnica non contiene alcuna affermazione di compatibilità** su LM Studio/Gemma: ogni voce è in «Da verificare sul PC» | `ROADMAP_ISOLA.md:15, 47, 222` |
+
+### 9.2 IPOTESI (non dimostrate, ordinare per probabilità)
+
+| # | ipotesi | perché è compatibile con i sintomi | la discrimina |
+|---|---|---|---|
+| **H1** | LM Studio 0.4.28 restituisce `tool_calls` in una posizione che il parser non legge (es. `choices[0].tool_calls` invece di `choices[0].message.tool_calls`) | il campo viene **perso silenziosamente** → il ciclo vede una risposta narrativa finale: audit vuoto, TAB spento | **P1** |
+| **H2** | Il template Gemma 4 produce una chiamata che LM Studio **non riesce a mappare** in `tool_calls` (marcatore non riconosciuto) → la risposta torna come **testo** con `finish_reason=stop` | stessi sintomi; `capabilities:{tool_use}` dichiara la *capacità*, non la correttezza del template per ogni richiesta | **P2** |
+| **H3** | Il modello, in modalità *auto*, **sceglie di non chiamare** lo strumento (o la chiamata viene troncata da `max_tokens=1024`) | narrativa + audit vuoto; in alternativa audit con riga `ERROR` | **P3** |
+
+### 9.3 `_post_json()`: cosa può PERDERE della risposta originale
+
+**Conservato:** `finish_reason`, `message.content`, `message.reasoning_content`,
+`message.tool_calls` (oggetti interi), `message.role`, con `fix_mojibake` applicato.
+
+**Perso (mai propagato a valle):**
+
+| dato | impatto |
+|---|---|
+| `choices[0].tool_calls` (**posizione alternativa**) | **CRITICO** — è H1: senza quel campo il ciclo finisce in narrativa |
+| `usage` (token), `id`, `model`, `created`, `system_fingerprint` | nessuno li usa nel repo |
+| `choices[0].logprobs`, `message.refusal`, `message.annotations` | nessuno li usa |
+| `message.content` che **non** è `str` né lista di blocchi `type:"text"` | **`_coerce` restituisce `""`** → contenuto silenziosamente vuoto (es. dict, o parti non-testuali) |
+| parti di `content` con `type != "text"` | scartate da `_coerce` |
+
+→ **Risposta: SÌ, può perdere informazioni.** Per il tool-calling l'unica perdita
+che conta è la posizione alternativa (H1); le altre sono campi non utilizzati.
+
+### 9.4 Il conteggio degli strumenti: **24 documentato ≠ 29 effettivi**
+
+| sorgente | conteggio |
+|---|---|
+| `docs/VERIFICA_archivio.md:192` — *«4.2 Registrazione nella shell: 24 tool»* (report del **09-12-2026**) | **24** |
+| **Registro effettivo attuale** (conteggio statico dei siti di registrazione della shell) | **29** |
+
+Scomposizione attuale: `_strumenti_mc` **11** + `_strumenti_vw` **7** +
+`_elenco` **3** + 8 chiamate dirette (`ricordi`, `ricordi_webui`,
+`avvia_azione_fisica`, `gestisci_chiarimento_attivita`, `decidi_prossima_fase`,
+`decidi_iniziativa_autonoma`, `decidi_ripresa_attivita`,
+`decidi_reazione_percezione`) = **29** (nessun doppione).
+
+**Delta = 6 strumenti decisionali** introdotti dopo il 09-12; la cifra «24» del
+documento storico **non descrive più il registro corrente**. Per riconciliare
+esattamente servirebbe lo snapshot del 09-12 (non presente nel repo): è probabile
+che un nome sia stato rimosso/ridenominato nel frattempo, oppure che il conteggio
+di allora contenesse un falso positivo — la stessa sezione dell'archivio infatti
+elenca tre falsi positivi già noti.
+**Nessun test dipende da 24** (verificato: nessun `== 24` in `tools/`), quindi
+non è una rottura: è un **documento da aggiornare**.
+
+### 9.5 Verifiche che richiedono il PC (nessuna eseguita)
+
+| # | verifica | cosa risponde |
+|---|---|---|
+| **P1** | JSON **grezzo** di una risposta a messaggio con `tools` (log del body di LM Studio) | `tool_calls` in `message` → H1 **esclusa**; in `choices[0]` → H1 **confermata** (corrisponde a B1) |
+| **P2** | Log/errore di LM Studio durante la chiamata + prova con `tools` disabilitati/riabilitati | se la stessa richiesta con `tool_use` dichiarato produce testo → H2 |
+| **P3** | `finish_reason` della risposta + righe di `isola_tool_audit.jsonl` | `length` o `ERROR` → H3 (corrisponde a B2); righe **assenti** → H1/H2 |
+| **P4** | `GET /v1/models` e impostazioni del modello in LM Studio 0.4.28 Build 2 | conferma che `capabilities:{tool_use}` sia attivo per **quel** modello e che nessuna impostazione disattivi i tool |
+
+**Distinzione:** F1-F7 sono **fatti** (codice/dati forniti); H1-H3 sono
+**ipotesi**; P1-P4 sono **verifiche non eseguite**. **Nessun comportamento di
+Gemma 4 con LM Studio è dichiarato verificato in questa sessione.**
+
+### 9.6 Impatto sulle fasi precedenti
+
+- **A1** (JSON grezzo) = **P1** → resta il passo decisivo prima di qualsiasi modifica.
+- **B1** (leggere `tool_calls` in entrambe le posizioni) resta la correzione
+  difensiva più economica per H1: **additiva, retrocompatibile, non forza nulla**.
+- **B2** (`max_tokens` dedicato con i tool) copre la parte «troncamento» di H3.
+- Nessuna proposta cambia: **nessuna chiamata forzata, nessun secondo sistema
+  decisionale, nessuna chiamata LLM aggiunta.**
