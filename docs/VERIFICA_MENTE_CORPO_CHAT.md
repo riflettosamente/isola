@@ -2,7 +2,7 @@
 
 ## Modifica
 
-### Decisione fisica e chiarimenti progressivi
+### Decisione fisica, chiarimenti e fasi progressive
 
 Il percorso ordinario dei messaggi di Emi non chiama più
 `IsolaPlanner.plan_action()` prima della chat.
@@ -27,20 +27,31 @@ transizione al motore. Se il messaggio non risponde alla domanda, Isola non
 chiama il tool e l'attività resta in attesa. Il percorso chat non chiama più
 `IsolaPlanner.judge_reply()`.
 
+Quando una fase progressiva termina, il Controllore raccoglie i fatti
+dell'episodio (obiettivo, richiesta originaria, passi completati, posizione
+e contesto) e avvia un turno interno di Conversazione. Isola sceglie
+`continua`, `chiarimento` o `completato` e invoca
+`decidi_prossima_fase`. Il tool non chiama modelli e non decide: verifica
+che l'episodio sia ancora quello in attesa e applica la transizione al
+motore. La validazione rifiuta fasi prive di passi validi, fuori obiettivo,
+ripetitive o oltre il limite. Per le attività silenziose il turno cognitivo
+non pubblica una battuta e non aggiunge la risposta interna alla cronologia.
+
 ## Responsabilità
 
-- **Isola / Gemma4:** interpreta il messaggio, decide se agire e compone
-  l'obiettivo e i passi.
-- **Controllore:** applica gate e coordinamento, valida i dati, protegge
-  lo stato dell'episodio e inoltra la decisione al motore.
+- **Isola / Gemma4:** interpreta il messaggio, decide se agire, compone
+  l'obiettivo e i passi, e decide come proseguire un'attività progressiva.
+- **Controllore:** applica gate e coordinamento, raccoglie fatti, controlla
+  lo stato dell'episodio e applica la transizione scelta da Isola.
 - **Motore azioni:** accetta o rifiuta l'episodio e ne aggiorna avanzamento,
   posizione e stato.
 - **Conversazione:** registra la chiamata effettiva del tool e permette a
   Isola di formulare la risposta finale.
 
-Il tool è abilitato soltanto nel turno chat avviato da Emi. Non è disponibile
-nelle voci autonome di Isola o in altri turni interni, evitando che una
-risposta di servizio avvii un'azione usando una richiesta precedente.
+Il tool `avvia_azione_fisica` è abilitato soltanto nel turno chat avviato da Emi.
+Il tool `decidi_prossima_fase` è abilitato soltanto nel turno interno avviato
+dal Controllore per un episodio progressivo specifico. Le decisioni silenziose
+non vengono mostrate né salvate come battute della cronologia.
 
 ## Percorsi non ancora migrati
 
@@ -48,12 +59,12 @@ Questa modifica riguarda esclusivamente il percorso ordinario della chat.
 Restano da migrare in fasi successive:
 
 - iniziativa autonoma H24 e percezioni ambientali nel CicloPonte;
-- decisioni progressive e rivalutazioni delle fasi;
-- decisioni progressive sulle fasi già avviate;
 - scelta di ripresa o abbandono delle attività AFK.
 
 Questi percorsi continuano temporaneamente a usare il Pianificatore. Non
-sono stati rimossi né alterati in questa fase.
+sono stati rimossi né alterati in questa fase. Il metodo legacy
+`IsolaPlanner.plan_next_phase()` resta nel codice, ma non è più collegato
+al percorso runtime delle fasi progressive.
 
 ## Limiti della verifica
 
