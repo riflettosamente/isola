@@ -188,6 +188,9 @@ non vengono più rivalutati automaticamente.
 - Verificata staticamente la presenza del nuovo avvio `start_generated()`
   e l'assenza di `start_staged()` nel ramo standard di `_inoltra()`.
 - Verificata la rilettura della posizione dopo la chiamata a Gemma.
+- Un episodio richiesto da Emi viene sospeso durante la classificazione di
+  un nuovo messaggio; se Gemma riconosce conversazione, viene ripreso con
+  compensazione del tempo. Se riconosce una nuova azione, viene sostituito.
 - Verificato il collegamento Qt → `registra_spostamento_emi()`.
 - Verificato il consumo dell'evento sonoro dopo decisione, stimolo scaduto
   o presenza di un episodio già attivo.
