@@ -1325,9 +1325,9 @@ class Controllore:
         messaggio ogni 10 s la conversazione resta aperta per tutto il
         blocco, invece di aprirsi e richiudersi a ogni pausa.
 
-        Chi la usa: CicloPonte, per le iniziative autonome
-        (richiedi_iniziativa e _iniziativa). Nessun secondo calcolo
-        altrove: la soglia sta qui, una volta sola.
+        Chi la usa: il Controllore, per iniziative autonome e
+        rivalutazioni dopo una pausa. Nessun secondo calcolo altrove:
+        la soglia sta qui, una volta sola.
 
         I RUMORI non la usano: vedi docs/VERIFICA.md (Passo 4) — il loro
         stimolo va riconvalidato, non temporizzato, per non ritardare il
