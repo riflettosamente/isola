@@ -1,127 +1,142 @@
-# VERIFICA — Lotto 2: analisi moduli OWUI legacy (nessuna cancellazione)
+# VERIFICA — Lotto 3: rimozione moduli OWUI legacy
 
-**Data:** 16-12-2026 · **sola analisi · nessun file eliminato, nessun file modificato · `test_pannelli` invariato (13 FAIL preesistenti).**
+**Data:** 16-12-2026 · **3 file eliminati da `isola/` · nessun altro file toccato · 578 verifiche, 0 FAIL · i 13 errori preesistenti di `test_pannelli` identici.**
 
-> **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
-
----
-
-## 0. Metodo
-
-Riferimenti **concreti**, non solo assenza di import: ricerche su `isola/`, `tools/`, `src/`, `public/`, `docs/`, `archivi/`; confronto funzione-per-funzione fra vecchio e nuovo modulo; lettura del `sys.path` dei test; lettura della rota di download della preview; verifica delle copie in `public/preview.html`.
+> **Archivio.** I report precedenti (analisi Lotto 2 inclusa) sono in
+> `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. Tabella dei tre moduli
+## 1. File eliminati (esclusivamente questi tre)
 
-| modulo | righe | strumenti pubblici (`Tools`) | dipendenze | import nel repo | stato |
-|---|---|---|---|---|---|
-| `isola/owui_tool_memoria_cognitiva.py` (`version: 3.2.0`) | 660 | `leggi_conversazione`, `save_or_update_log`, `read_log_file`, `list_memories`, `find_memory_by_keyword`, `check_awakening` + **5 `async def`** (`leggi_ultimi_pensieri`, `leggi_ultime_intuizioni`, `marca_intuizione_esplorata`, `semina_pensiero`, `battito_finestra`) | `pydantic`, `requests` | **0** | **LEGACY — sostituito** |
-| `isola/owui_tool_memoria_visiva.py` (`version: 1.2.0`) | 210 | `save_visual_note`, `rename_visual_memory`, `check_visual_memories` (3) | `pydantic`, `requests` | **0** | **LEGACY — sostituito** (scrive il formato **pre-Fase 1**) |
-| `isola/owui_tool_visione_web.py` (`version: 2.10.0`) | 1325 | `search_web`, `read_web_page`, `list_memory_images`, `identify_image`, `visual_search`, `identify_reverse_image`, `search_and_save_image` (7) | `pydantic`, `requests`, `bs4`, `duckduckgo_search` | **0** | **LEGACY — sostituito** |
+| file | righe | byte | versione dichiarata | sostituito da |
+|---|---|---|---|---|
+| `isola/owui_tool_memoria_cognitiva.py` | 660 | 27.733 | `3.2.0` | `isola_strumento_memoria_cognitiva.py` |
+| `isola/owui_tool_memoria_visiva.py` | 210 | 8.504 | `1.2.0` | `isola_strumento_memoria_visiva.py` |
+| `isola/owui_tool_visione_web.py` | 1.325 | 52.031 | `2.10.0` | `isola_strumento_visione_web.py` |
 
-**Import diretti e indiretti su tutto il repository: 0.** Nessun `import owui_` / `from owui_` in `isola/`, `tools/`, `src/`. Nessun `getattr("owui_…")`, nessuna stringa di quel tipo nei test, negli schemi degli strumenti o nei callback.
-L'unico riferimento testuale in `tools/` è **negativo**: `test_pannelli:1675` → `ok("from owui_tool_" not in _shell, "shell: zero import owui_*")`.
+**Totale: 2.195 righe / ~88 KB.** Verifica post-rimozione: i tre nomi non compaiono più in `isola/` (elenco cartella controllato); **21 file Python** restano nella cartella.
 
-> Nota: importare i vecqui da `isola/` in questo ambiente fallisce per `No module named 'pydantic'` (non installato; i test lo stubano) — **non** per un problema dei moduli.
-
----
-
-## 2. Sostituzioni effettive nei moduli attuali
-
-| vecchio | nuovo | strumenti pubblici | funzioni/strumenti **mancanti nel nuovo** |
-|---|---|---|---|
-| `owui_tool_memoria_cognitiva` (18 `def` + 5 `async`) | `isola_strumento_memoria_cognitiva.py` (22 `def` + 5 `async`, 784 righe) | **uguali** (6 + 5 async) | **nessuna** |
-| `owui_tool_memoria_visiva` (6 `def`) | `isola_strumento_memoria_visiva.py` (12 `def`, 468 righe, `0.2.0`) | **uguali** (3) | **nessuna** |
-| `owui_tool_visione_web` (23 `def`) | `isola_strumento_visione_web.py` (23 `def`, 1333 righe) | **uguali** (7) | **nessuna** |
-
-**Differenze funzionali (tutte a favore del nuovo):**
-
-- `isola_strumento_memoria_cognitiva`: **+** `identita_discussione` e 4 helper privati (`_data_di`, `_file_del_giorno`, `_nome_discussione`) — diario con data ricavata dal nome file.
-- `isola_strumento_memoria_visiva`: **+** `_chiama_llm` (worker unico), **+** Fase 1 (due sezioni `OSSERVAZIONE`/`IMPRESSIONE DI ISOLA`, `formatta_nota`, `leggi_nota`, `normalizza_analisi`, `_contenuto_da_worker`). Il vecchio (`1.2.0`) produce ancora il formato **`TITOLO/DESCRIZIONE/EMOZIONE`** → **tenerlo in giro è un rischio concreto**: un uso manuale di quel file rigenererebbe note nel formato vecchio.
-- `isola_strumento_visione_web`: **insieme di funzioni identico** (nessuna perdita né aggiunta).
-- I nuovi dichiarano l'origine nei docstring: «FASE 4-C: migrato da owui_tool_…».
-
-**Conclusione funzionale: i tre nuovi sono un soprainsieme esatto dei vecchi.**
+**Non eliminato e non modificato (vincoli):** `public/files/` (**5 file OWUI intatti**, verificati byte), `tools/test_pannelli.py`, i tre `isola_strumento_*`, ogni altro sorgente, prompt, memoria, configurazioni, `isola_pensiero.pyw`, `isola_ui.py`.
 
 ---
 
-## 3. I 13 errori preesistenti di `test_pannelli` e i moduli OWUI
+## 2. Verifiche eseguite
 
-**Come risolve i path il test** (`tools/test_pannelli.py:21-24`):
+### 2.1 Riferimenti residui ai tre moduli
 
-```python
-ROOT = Path(__file__).resolve().parent.parent
-FILES = ROOT / "public" / "files"
-sys.path.insert(0, str(FILES))       # ← si importa da public/files, NON da isola/
+| dove | esito |
+|---|---|
+| codice (`isola/*.py`, `*.pyw`) | **0** |
+| test (`tools/*.py`) | **0 chiamate/import**; restano solo le **stringhe** in `test_pannelli:1655-1657` (lista `spariti`, file non toccato per vincolo) |
+| `src/` (preview) | **0** |
+| commenti nei moduli attuali | **3**, solo documentari: «FASE 4-C: migrato da owui_tool_…» nei docstring di `isola_strumento_*` (file non modificabili) |
+| esclusi per vincolo | `public/files/*` (copie scaricabili), `docs/VERIFICA_archivio.md`, `public/preview.html` |
+
+Nessun `getattr`, nessuna stringa dinamica, nessuno schema per Gemma, nessun callback che richiami i tre nomi.
+
+### 2.1.b Effetto sulla preview (verificato, non previsto dall'analisi)
+
+`src/data/isola.ts:5` usa **`import.meta.glob("../../isola/*.{py,pyw,txt}")`**:
+l'indice della scheda **sorgenti** legge la cartella `isola/` **a ogni build**.
+Conseguenze verificate:
+
+- i tre file **spariscono dall'indice della preview** (comportamento voluto:
+  l'indice riflette `isola/`, come recita il commento «cambio un .py → rinfresca»);
+- **nessun errore** di build o di runtime: il glob non richiede che tutti i
+  file esistano;
+- il bundle è passato da 1.881 kB a **1.789 kB** (−92 kB ≈ le 88 kB dei tre
+  file): conferma che il contenuto veniva incorporato in build;
+- **le copie in `public/files/` restano** e restano scaricabili da
+  `/api/download?nome=…` (non sono mai state nell'indice);
+- **`public/preview.html`** (artefatto di una build precedente, non rigenerata
+  in questo lotto) contiene ancora l'indice vecchio con i tre nomi: si allinea
+  alla prossima `tools/build_preview.sh`.
+
+### 2.2 Verifica sintattica dei moduli attuali
+
+`python3 -m py_compile isola/*.py isola/*.pyw` → **TUTTI OK (21 file)**.
+
+### 2.3 Test pertinenti
+
+| suite | esito |
+|---|---|
+| `test_ricordi.py` (legge `isola_strumento_memoria_visiva`, `owui_tool_*` nel §4) | **79 OK, 0 FAIL** |
+| `test_memvisiva.py` (Fase 1 memoria visiva) | **44 OK, 0 FAIL** |
+| `test_condivisa.py` (motore azioni) | **111 OK, 0 FAIL** |
+| `test_afk.py` | **62 OK, 0 FAIL** |
+| `test_problemi.py` | **35 OK, 0 FAIL** |
+| **sottototale** | **331 OK, 0 FAIL** |
+
+### 2.4 Regressione
+
+| suite | esito |
+|---|---|
+| `test_h24.py` | **64 OK, 0 FAIL** |
+| `test_p5.py` | **69 OK, 0 FAIL** |
+| `test_p6.py` | **47 OK, 0 FAIL** |
+| `test_separazione.py` | **30 OK, 0 FAIL** |
+| `test_diag.py` | **37 OK, 0 FAIL** |
+| **totale (incluse le pertinenti)** | **578 OK, 0 FAIL** |
+| `test_pannelli.py` | **833 OK, 13 FAIL** |
+
+### 2.5 I 13 errori preesistenti: **invariati, uno per uno**
+
+```
+owui_tool_memoria_cognitiva: doveva essere eliminato, ma e' importabile
+owui_tool_memoria_visiva: doveva essere eliminato, ma e' importabile
+owui_tool_visione_web: doveva essere eliminato, ma e' importabile
+owui_filter_systemprompt_txt: doveva essere eliminato, ma e' importabile
+isola_owui_function: doveva essere eliminato, ma e' importabile
+chat: la posizione di Emi NON entra nel system prompt
+FASE 7 continuita': AttributeError: 'Controllore' object has no attribute 'azioni'
+tab memoria: AttributeError: 'types.SimpleNamespace' object has no attribute 'Ignored'
+ritorno e active_episode: AttributeError: 'types.SimpleNamespace' object has no attribute 'episode_id'
+piano: 0 righe (solo intent=muovi)
+telemetria muovi: IndexError: list index out of range
+tab Azione colonna destra: NameError: name 'QSizePolicy' is not defined
+FASE 1 presenza: AttributeError: 'Controllore' object has no attribute 'azioni'
 ```
 
-**I 13 errori:**
+**Confermata la previsione del Lotto 2:** i 5 fallimenti OWUI nascono dalle copie
+in `public/files/` (il test fa `sys.path.insert(0, public/files)`), **non** dai
+file di `isola/`: rimuovendo questi ultimi **nessuno dei 13 è cambiato**.
 
-| # | errore | dipende dai moduli OWUI? |
-|---|---|---|
-| 1 | `owui_tool_memoria_cognitiva: doveva essere eliminato, ma e' importabile` | **SÌ** — ma la copia importata è `public/files/owui_tool_memoria_cognitiva.py` |
-| 2 | `owui_tool_memoria_visiva: …` | **SÌ** — `public/files/` |
-| 3 | `owui_tool_visione_web: …` | **SÌ** — `public/files/` |
-| 4 | `owui_filter_systemprompt_txt: …` | **SÌ** — file **solo** in `public/files/` (non esiste in `isola/`) |
-| 5 | `isola_owui_function: …` | **Sì** — idem, solo in `public/files/` |
-| 6 | `chat: la posizione di Emi NON entra nel system prompt` | no |
-| 7 | `FASE 7 continuita': 'Controllore' object has no attribute 'azioni'` | no |
-| 8 | `tab memoria: SimpleNamespace … 'Ignored'` | no |
-| 9 | `ritorno e active_episode: SimpleNamespace … 'episode_id'` | no |
-| 10 | `piano: 0 righe (solo intent=muovi)` | no |
-| 11 | `telemetria muovi: IndexError` | no |
-| 12 | `tab Azione colonna destra: NameError QSizePolicy` | no |
-| 13 | `FASE 1 presenza: 'Controllore' object has no attribute 'azioni'` | no |
+### 2.6Nota su due esecuzioni fallite (ambiente, non regressione)
 
-**Test che importano i vecchi moduli: nessuno.** L'unico uso è la lista `spariti` (`test_pannelli:1650-1663`) che si aspetta `ModuleNotFoundError`.
-
-**Simulazione dell'eliminazione:**
-
-- **Eliminando `isola/owui_tool_*.py` → nessuno dei 13 cambia** (il test non ha `isola/` nel `sys.path`; i fallimenti nascono da `public/files/`). Verificato: da `isola/` i tre moduli non sono importabili in questo ambiente solo per `pydantic` assente, e il test non li raggiunge comunque.
-- **Eliminando le copie in `public/files/` → quei 5 diventerebbero `OK`** (il test accetta `ModuleNotFoundError`), ma: (a) il test **non va toccato** in questa fase, (b) quelle copie sono una **risorsa distribuita** (vedi §4).
+Al primo giro `test_p5` e `test_separazione` (5a, 5b) sono falliti. Causa
+verificata: `time.monotonic() = 75,5 s` → i test chiamano
+`contesto_assenza(…, time.monotonic() - 120)` → valore **negativo** → la funzione
+torna `""` **per disegno** (vincolo già documentato: `time.monotonic()` è il
+tempo di boot). **Atteso che l'uptime superasse i 120 s, entrambe le suite sono
+tornate verdi** (`test_p5 69/0`, `test_separazione 30/0`, ripetute). Nessun
+sorgente era cambiato fra le due esecuzioni.
 
 ---
 
-## 4. Codice eseguibile vs test vs copie statiche vs documentazione
+## 3. Cosa NON è stato fatto
 
-| livello | dove | cosa c'è | è usato? |
-|---|---|---|---|
-| **codice eseguibile** | `isola/owui_tool_*.py` (3 file) | moduli legacy completi | **NO**: 0 import, 0 riferimento indiretto, non registrati nella shell, non negli schemi per Gemma |
-| **test** | `tools/test_pannelli.py:1650-1675` | lista `spariti` + asserzione negativa sullo shell | **SÌ**, ma importa da `public/files/`, non da `isola/` |
-| **copie statiche** | `public/files/owui_tool_memoria_cognitiva.py`, `owui_tool_memoria_visiva.py`, `owui_tool_visione_web.py`, `owui_filter_systemprompt_txt.py`, `isola_owui_function.py` | 5 copie scaricabili | **SÌ, come risorse distribuite**: `src/app/api/download/route.ts` legge `public/files/<nome>` (con difesa traversal) e lo serve con `Content-Disposition: attachment`; inoltre Next serve `public/` anche come file statici (`/files/…`). **Non** risultano nell'indice della preview (`src/data/isola.ts`, `src/data/registro.ts` non li nominano) |
-| **documentazione** | `docs/VERIFICA_archivio.md`, `isola/ANALISI_riutilizzo_cervello*.txt`, `public/preview.html` (1 occorrenza: «migrato da owui_tool_…» nel bundle di un vecchio report) | menzioni storiche | solo testo |
-
-**`src/`: zero riferimenti a `owui_tool_`.** Gli unici `owui` in `src/data/registro.ts` sono i **prompt** `01..05_owui_prompt_*.txt` (file di testo, non questi moduli) — cose diverse da non confondere.
+- ❌ nessuna modifica a `public/files/` (le 5 copie OWUI restano, come da vincolo)
+- ❌ nessuna modifica a `tools/test_pannelli.py`
+- ❌ nessuna modifica ai `isola_strumento_*`, ad altri sorgenti, ai prompt, alla memoria, alle configurazioni
+- ❌ nessuna altra pulizia in questo lotto (gli altri candidati dell'inventario — `isola_finestra_qt.py`, `stessa_stanza()`, `diagnostics()`, `verifica_webui_db_non_toccato()`, `_carica_stato()`, `resume_generated()`, le funzioni della finestra CTk — **restano al loro posto**)
+- ❌ nessuna esecuzione con LM Studio (non necessaria: rimozione di codice non registrato e non importato)
 
 ---
 
-## 5. Raccomandazione finale per ciascun modulo
+## 4. Limiti residui
 
-| modulo (in `isola/`) | raccomandazione | motivazione | rischio di rimozione |
-|---|---|---|---|
-| `owui_tool_memoria_cognitiva.py` | **ELIMINABILE** | 0 import, soprainsieme esatto in `isola_strumento_memoria_cognitiva`, nessun test lo importa | **basso**; nessuno dei 13 FAIL cambia |
-| `owui_tool_memoria_visiva.py` | **ELIMINABILE** (con una nota di merito) | idem; in più conserva il **formato pre-Fase 1**: tenerlo espone a note nel formato vecchio | **basso**; nessuno dei 13 FAIL cambia |
-| `owui_tool_visione_web.py` | **ELIMINABILE** | idem; insieme di funzioni identico al nuovo | **basso**; nessuno dei 13 FAIL cambia |
-| `public/files/owui_tool_*.py` (3) + `owui_filter_systemprompt_txt.py` + `isola_owui_function.py` | **DA APPROFONDIRE** | **risorse distribuite** lette da `/api/download`; sono la **causa** dei 5 FAIL OWUI; non sono codice eseguito | decisione di **consegna** (preview), non di pulizia del codice: richiede il via sia per il contenuto scaricabile sia per l'effetto sui 13 FAIL |
-
-**Prerequisito comunque consigliato prima di un Lotto 3:** decidere il destino delle copie in `public/files/` (e solo poi valutare se allineare o meno l'indice della preview). Finché restano lì, i 5 fallimenti OWUI **non cambiano**.
+1. **`public/files/owui_tool_*.py` + `owui_filter_systemprompt_txt.py` + `isola_owui_function.py` restano**: sono risorse servite da `/api/download` e sono la causa dei 5 FAIL OWUI. Il loro destino è una decisione di **consegna** (Lotto 2, §5), non di pulizia del codice.
+2. I 3 commenti «migrato da owui_tool_…» nei docstring dei moduli attuali restano (file non modificabili in questo lotto): sono storici, non riferimenti funzionali.
+3. L'assenza di riferimenti è una prova di repository: non esclude usi esterni al backup.
+4. `test_p6 9b` resta aleatoria (47/0 in questa sessione, nota già documentata).
 
 ---
 
-## 6. Limiti
+## 5. Stato
 
-1. **Nessuna cancellazione e nessuna modifica** in questa fase: nessun file sorgente, nessun test, nessuna copia statica toccati (i 13 FAIL sono ancora esattamente gli stessi).
-2. L'assenza di import è una prova di repository: non esclude usi esterni al backup (script non presenti nel repo).
-3. Le copie in `public/files/` sono state analizzate per riferimenti e per il consumatore (`/api/download`), **non** aperte o rigenerate.
-4. **Nessuna esecuzione con LM Studio** in questa fase (non necessaria: analisi puramente statica su file e test già esistenti).
-
----
-
-## 7. Stato
-
-**Lotto 2 completato come sola analisi: i tre `owui_tool_*.py` in `isola/` sono
-ELIMINABILI (0 import, soprainsieme esatto nei `isola_strumento_*`, nessun test
-li importa, nessuno dei 13 FAIL dipende da loro); le copie in `public/files/`
-restano DA APPROFONDIRE perché sono risorse servite da `/api/download` e sono
-la causa di 5 dei 13 FAIL. Nessun file eliminato o modificato.**
+**Lotto 3 completato: rimossi esclusivamente `isola/owui_tool_memoria_cognitiva.py`,
+`isola/owui_tool_memoria_visiva.py`, `isola/owui_tool_visione_web.py` (2.195 righe).
+Zero riferimenti residui nel codice, `py_compile` OK sui 21 file rimanenti,
+578/578 verifiche verdi, i 13 errori di `test_pannelli` invariati.
+Nessun file in `public/files/`, nessun test, nessun altro sorgente modificato.**
