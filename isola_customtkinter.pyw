@@ -238,7 +238,7 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
 # originale (_check_chat_commands: root.after(2500)).
 INTERVALLO_PONTE_S = 2.5
 
-# P3 — ritentativo del rumore: un rifiuto del pianificatore non deve
+# P3 — ritentativo del rumore: una decisione non applicata non deve
 # lasciare il ricongiungimento bloccato. Scelto 60 s il 16-12-2026.
 RIPROVA_RUMORE_S = 60.0
 # P4 — accorciamento del backoff quando Emi tenta di scrivere con il
