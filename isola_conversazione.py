@@ -713,7 +713,7 @@ class Conversazione:
         })
 
         # 5. proiezione: SOLO se attivata esplicitamente.
-        if self._proiezione_attiva:
+        if self._proiezione_attiva and salva_risposta:
             out["proiezione"] = self.memoria.rigenera_proiezione()
 
         return out
