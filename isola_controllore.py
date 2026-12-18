@@ -3074,6 +3074,14 @@ class Controllore:
                         episodio_in_pausa = str(corrente.get("id") or "")
             except Exception:  # noqa: BLE001
                 LOGGER.exception("Pausa temporanea dell'episodio fallita")
+        if episodio_in_pausa:
+            # La posizione di partenza va letta dopo aver fermato il passo
+            # corrente, non prima dell'acquisizione del lock.
+            try:
+                pos = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None)).isola or pos
+            except Exception:  # noqa: BLE001
+                LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, conversation=contesto,
