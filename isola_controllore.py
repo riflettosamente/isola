@@ -1069,6 +1069,7 @@ class Controllore:
         self._ripresa_thread_id: Optional[int] = None
         self._ripresa_episode_id = ""
         self._ripresa_tool_applicata = False
+        self._ripresa_ritenta = 0.0
         # Sezione critica condivisa fra il thread di invio (che alza
         # _sospeso) e il thread Qt (che legge il flag e fa begin/complete).
         # NON rientrante: va presa solo da questi due punti, e _avanza_azioni
@@ -2539,7 +2540,10 @@ class Controllore:
             return
         if self.sta_scrivendo or self.cognizione.chat_attiva:
             return
-        if time.monotonic() - self._ultimo_messaggio < ATTESA_RIPRESA_S:
+        adesso = time.monotonic()
+        if adesso - self._ultimo_messaggio < ATTESA_RIPRESA_S:
+            return
+        if adesso < self._ripresa_ritenta:
             return
         azioni = getattr(self, "azioni", None)
         if azioni is None:
@@ -2562,6 +2566,7 @@ class Controllore:
             self._libera_sospensione(verifica_messaggio=True)
             return
         self._ripresa_in_corso = True
+        self._ripresa_ritenta = adesso + 10.0
         threading.Thread(
             target=self._esegui_turno_ripresa, args=(dict(episodio),),
             daemon=True, name="isola-ripresa",
@@ -2632,6 +2637,8 @@ class Controllore:
             pass
 
         attesa = episodio.get("waiting") or {}
+        if not isinstance(attesa, dict):
+            attesa = {}
         sospensione = max(0, int(time.monotonic() - self._sospeso_da)) if self._sospeso_da else 0
         return (
             "Devi decidere se riprendere oppure abbandonare una tua attività "
