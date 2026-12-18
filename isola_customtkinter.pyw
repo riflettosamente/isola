@@ -409,6 +409,11 @@ class CicloPonte:
                 except Exception:  # noqa: BLE001 — mai fermare il ciclo
                     LOGGER.exception("Consumo con gate chiuso fallito")
                 return []
+        # Un turno interno (iniziativa o percezione) sta usando il
+        # worker decisionale: non consumare messaggi del Ponte finché
+        # non è libero, così nessun fallback viene scartato.
+        if self._pianificatore_occupato:
+            return []
         try:
             # defer_unknown=True se c'e' un pianificatore: il ponte e'
             # generico (l'unico caso deterministico e' l'interruzione),
