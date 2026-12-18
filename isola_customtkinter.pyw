@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.7.0
+version: 1.8.0
 
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
@@ -1796,6 +1796,26 @@ def costruisci(
             }
         },
         controllore.avvia_azione_fisica,
+    )
+
+    # Il giudizio su una risposta a un chiarimento appartiene a Isola.
+    # Questo tool applica soltanto la transizione scelta nel turno chat.
+    conversazione.registra_strumento(
+        "gestisci_chiarimento_attivita",
+        "Gestisce un chiarimento che Isola aveva chiesto durante un'attività "
+        "fisica progressiva. Usalo SOLO se il messaggio appena ricevuto da Emi "
+        "risponde davvero alla domanda in attesa oppure se Emi dichiara "
+        "chiaramente di voler interrompere quell'attività. Non usarlo per "
+        "messaggi non pertinenti o conversazione ordinaria.",
+        {
+            "esito": {
+                "type": "string",
+                "enum": ["risolto", "annulla"],
+                "description": "'risolto' se la risposta fornisce l'informazione richiesta; "
+                               "'annulla' se Emi interrompe esplicitamente l'attività."
+            }
+        },
+        controllore.gestisci_chiarimento_attivita,
     )
 
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
