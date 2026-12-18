@@ -1440,7 +1440,14 @@ class FinestraQt(QMainWindow):
             return                      # id sconosciuto: nessuna scrittura
         try:
             uploads = Path(self.ctrl.cognizione.uploads_dir)
+            precedente_emi = ""
+            if str(chi or "").strip().lower() == "emi":
+                from isola_posizioni import leggi_presenza
+                precedente_emi = leggi_presenza(uploads).emi or ""
             scrivi_posizione(uploads, chi, etichetta)
+            if str(chi or "").strip().lower() == "emi":
+                from isola_posizioni import registra_spostamento_emi
+                registra_spostamento_emi(precedente_emi, etichetta)
         except Exception:  # noqa: BLE001
             return
         self._aggiorna_pannelli(forza=True)
