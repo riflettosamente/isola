@@ -1522,6 +1522,7 @@ class Controllore:
                     contesto_decisione=contesto,
                     solo_isola=True,
                     salva_risposta=False,
+                    strumenti_consentiti=["decidi_prossima_fase"],
                 )
                 corrente = getattr(self.azioni, "episode", None)
                 applicata = (
