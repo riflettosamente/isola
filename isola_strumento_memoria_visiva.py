@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.2.0
+version: 0.3.0
+
+0.3.0 — SUPPORTO JFIF
+  check_visual_memories() include .jfif e invia i byte JPEG con MIME
+  image/jpeg (non image/jfif), cosi' l'analisi automatica raggiunge Gemma.
 
 0.2.0 — FASE 1 MEMORYVISION: OSSERVAZIONE E IMPRESSIONE SEPARATE
   _analyze_image_in_background() chiede a Gemma DUE contenuti distinti
@@ -269,7 +273,7 @@ class Tools:
         b64_img = self._encode_image(image_path)
 
         ext = image_path.suffix.lower().replace(".", "")
-        mime = "jpeg" if ext in ["jpg", "jpeg"] else ext
+        mime = "jpeg" if ext in ["jpg", "jpeg", "jfif"] else ext
 
         payload = {
             "model": self.valves.VISION_MODEL,
@@ -411,7 +415,7 @@ class Tools:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
             folder_path.mkdir(parents=True, exist_ok=True)
 
-            valid_extensions = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+            valid_extensions = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif"}
             all_images = [
                 f
                 for f in folder_path.iterdir()
