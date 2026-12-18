@@ -267,7 +267,6 @@ class CicloPonte:
         self._pianificatore_occupato = False
         self._lock_pianificatore = threading.Lock()
         self._thread_pianificatore: Optional[threading.Thread] = None
-        self._rivalutazione_in_corso: set[str] = set()
         self._controllore: Optional[Any] = None
         # FASE H24-1: una sola iniziativa autonoma per volta.
         self._iniziativa_in_corso = False
@@ -287,89 +286,6 @@ class CicloPonte:
     def rilascia_pianificatore(self) -> None:
         with self._lock_pianificatore:
             self._pianificatore_occupato = False
-
-    def richiedi_rivalutazione(self, episode_id: str) -> bool:
-        """Avvia una rivalutazione per episodio usando il planner condiviso."""
-        episode_id = str(episode_id or "")
-        if (
-            not episode_id or not self.pianificatore or not self.azioni
-            or not self.cognizione or self._chiuso.is_set()
-        ):
-            return False
-        with self._lock_pianificatore:
-            if self._pianificatore_occupato or episode_id in self._rivalutazione_in_corso:
-                return False
-            episodio = self.azioni.episode or {}
-            if episodio.get("id") != episode_id or episodio.get("status") != "IN_ATTESA_DI_DECISIONE":
-                return False
-            self._pianificatore_occupato = True
-            self._rivalutazione_in_corso.add(episode_id)
-        threading.Thread(
-            target=self._rivaluta_fase,
-            args=(episode_id,),
-            daemon=True,
-            name="isola-rivalutazione",
-        ).start()
-        return True
-
-    def _rivaluta_fase(self, episode_id: str) -> None:
-        """Gemma rivaluta obiettivo e contesto; il worker non tocca l'engine."""
-        decisione = None
-        try:
-            episodio = dict(self.azioni.episode or {})
-            if episodio.get("id") != episode_id:
-                return
-            from isola_posizioni import leggi_presenza
-            posizione = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-            completati = [
-                str(p.get("display") or "")
-                for p in (episodio.get("completed_steps") or [])
-                if isinstance(p, dict)
-            ]
-            decision_note = str(episodio.get("decision_note") or "").strip()
-            richiesta = str(episodio.get("richiesta") or "")
-            if decision_note:
-                richiesta += "\nChiarimento successivo di Emi: " + decision_note
-            conversazione = ""
-            memoria = None
-            if self._controllore is not None:
-                try:
-                    conversazione = "\n".join(
-                        ("Emi: " if m.get("role") == "user" else "Isola: ")
-                        + str(m.get("content") or "")
-                        for m in self._controllore.conversazione.storia()
-                    )
-                except Exception:
-                    LOGGER.debug("Cronologia non disponibile per rivalutazione", exc_info=True)
-                memoria = self._controllore.memoria
-            memory_context = ""
-            if memoria is not None:
-                try:
-                    records = memoria.messaggi(origine="azione", limite=5, recenti=True)
-                    memory_context = "\n".join(
-                        str(item.get("testo") or "") for item in records
-                    )
-                except Exception:
-                    LOGGER.debug("Contesto azioni non leggibile", exc_info=True)
-            decisione = self.pianificatore.plan_next_phase(
-                goal=str(episodio.get("goal") or ""),
-                original_request=richiesta,
-                completed_steps=completati,
-                position=posizione,
-                conversation=conversazione,
-                memory_context=memory_context,
-            )
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Rivalutazione fase fallita")
-        finally:
-            # Accoda l'esito prima di liberare il planner: una nuova
-            # richiesta non deve inserirsi tra decisione e consegna.
-            if self._controllore is not None:
-                self._controllore.accoda_decisione_progressiva(
-                    episode_id, decisione)
-            with self._lock_pianificatore:
-                self._pianificatore_occupato = False
-                self._rivalutazione_in_corso.discard(episode_id)
 
     def _audit_posizione(self) -> None:
         """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
