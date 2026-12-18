@@ -2749,6 +2749,12 @@ class Controllore:
                                "motivo": "Il motore delle azioni non è disponibile."},
                               ensure_ascii=False)
 
+        if not getattr(self, "_azione_chat_abilitata", False):
+            return json.dumps({
+                "avviata": False,
+                "motivo": "Lo strumento è disponibile solo durante una richiesta chat di Emi.",
+            }, ensure_ascii=False)
+
         richiesta = str(getattr(self, "_richiesta_corrente", "") or "")
         piano = validate_plan({
             "azione": True, "obiettivo": obiettivo,
@@ -2915,11 +2921,8 @@ class Controllore:
             self._ultimo_messaggio_orologio, self._ultimo_messaggio)
         self.segnala_attivita_chat()
 
-        # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
-        # plan_action, che richiede decine di secondi, cosi' il polling
-        # di CicloPonte.tick() non puo' intercettare il messaggio durante
-        # l'elaborazione — e va fatta ANCHE quando si cade sulla chat
-        # normale (pianificatore assente o irraggiungibile).
+        # MARCATURA PRIMA DI TUTTO: il polling di CicloPonte.tick() non
+        # deve intercettare un messaggio già preso in carico dal Controllore.
         # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
         # con il thread del ponte (docs/VERIFICA.md sez.23).
         self._segna_ponte(testo)
@@ -2983,11 +2986,9 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "ripresa_decisione"}
 
-        # Un messaggio durante un'attività viene comunque interpretato
-        # dal Pianificatore: se è conversazione, l'episodio prosegue; se
-        # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
-        # Nessun messaggio viene classificato come comando solo perché
-        # Isola sta già facendo qualcosa.
+        # La distinzione tra conversazione e nuova azione viene fatta
+        # dalla mente di Isola nel turno chat, non da un classificatore
+        # operativo separato.
 
         # Un chiarimento progressivo è una risposta solo se riguarda davvero
         # la domanda posta da Isola. I messaggi su altri argomenti restano chat
@@ -3076,11 +3077,16 @@ class Controllore:
                 + " L'attività condivisa resta aperta finché Emi non ne dichiara "
                   "esplicitamente la conclusione."
             )
-        if contesto_operativo:
-            return self._chat(
-                testo, contesto_decisione="\n".join(contesto_operativo)
-            )
-        return self._chat(testo)
+        self._azione_chat_abilitata = True
+        try:
+            if contesto_operativo:
+                return self._chat(
+                    testo, contesto_decisione="\n".join(contesto_operativo)
+                )
+            return self._chat(testo)
+        finally:
+            self._azione_chat_abilitata = False
+            self._richiesta_corrente = ""
 
 
     def invia_in_thread(self, testo: str) -> None:
