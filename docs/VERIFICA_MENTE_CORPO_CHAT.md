@@ -111,11 +111,12 @@ Restano da migrare:
 - percorso di riserva del CicloPonte per messaggi non intercettati dal
   Controllore, che continua temporaneamente a usare `IsolaPlanner`.
 
-I metodi legacy `IsolaPlanner.plan_next_phase()` e
-`IsolaPlanner.valuta_ripresa()` restano nel codice, ma non sono più
-collegati ai rispettivi percorsi runtime. La decisione `decidi_afk()`
-non è più usata dal percorso H24; `plan_action()` resta soltanto nel
-percorso di riserva del Ponte.
+Le decisioni `decidi_afk()`, `plan_next_phase()` e `valuta_ripresa()`
+sono state rimosse da `IsolaPlanner`: H24, fasi progressive e ripresa
+sono gestite dai turni cognitivi di Isola. `plan_action()` resta soltanto
+nel percorso di riserva del Ponte. `judge_reply()` è mantenuto per
+compatibilità con il vecchio `isola_pensiero.pyw`, che non fa parte del
+runtime Qt attivo.
 
 ## Limiti della verifica
 
@@ -123,3 +124,25 @@ Le modifiche sono state controllate staticamente su main. Non sono stati
 eseguiti test automatici o prove con LM Studio/Gemma4 reale. La verifica
 funzionale dei tool e del comportamento progressivo resta da fare
 nell'ambiente locale di Isola.
+
+
+## Punto 5 — pulizia delle decisioni obsolete
+
+Rimosse da `isola_pianificatore.py` le decisioni autonome H24
+(`decidi_afk`), progressive (`plan_next_phase`) e di ripresa AFK
+(`valuta_ripresa`), insieme ai rispettivi prompt, validatori dedicati
+e alla funzione di fascia oraria ormai inutilizzata. Il Pianificatore
+non è più un secondo decisore nel runtime Qt.
+
+Rimane `plan_action` esclusivamente come fallback del CicloPonte per
+messaggi che non siano stati intercettati dal Controllore. Rimane anche
+`judge_reply` per compatibilità con il vecchio motore OWUI
+`isola_pensiero.pyw`, che è fuori dal runtime Qt e non è stato modificato.
+Rimossa dal CicloPonte la funzione privata `_attivita_condivisa`, non
+più richiamata dopo il trasferimento dell'iniziativa H24 a Isola. Rimosso
+anche il collegamento dinamico `controllore.pianificatore`, che non
+aveva più lettori nel Controllore.
+
+La verifica di questo punto è statica: i percorsi runtime residui sono
+stati mantenuti intenzionalmente. Non sono stati eseguiti test automatici
+o prove con LM Studio/Gemma4.
