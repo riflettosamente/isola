@@ -708,14 +708,9 @@ class CicloPonte:
 
     # ------------------------------------------------------------------
     # FASE 3 — PERCEZIONE E MOVIMENTO VERSO IL RUMORE
-    # (docs/VERIFICA.md sez.18)
-    #
-    # Vincoli rispettati:
-    #  - Isola riceve un SUONO, mai la posizione di Emi
-    #  - nessun segnale dal tentativo di Emi di scrivere in chat
-    #  - nessun messaggio o contenuto di Emi prima dell'incontro
-    #  - movimento con il pianificatore e il motore azioni ESISTENTI
-    #  - nessuna esplorazione autonoma: si va solo verso il rumore
+    # Il CicloPonte rileva lo stimolo acustico; Isola decide nel proprio
+    # turno cognitivo se ignorarlo o indagarlo. Il Controllore verifica
+    # evento, destinazione e stato del corpo prima di applicare il piano.
     # ------------------------------------------------------------------
     def _percezione_e_movimento(self) -> None:
         """Rileva un rumore reale e lo consegna a Isola per la decisione."""
