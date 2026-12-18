@@ -1459,6 +1459,7 @@ class Controllore:
             or time.monotonic() < self._decisione_ritenta
             or self.sta_scrivendo
             or self.cognizione.chat_attiva
+            or self._iniziativa_in_corso
             or self._voce_in_corso.is_set()
         ):
             return
@@ -1841,6 +1842,8 @@ class Controllore:
                 return False
             if not prenotato:
                 return False
+        self._voce_in_corso.set()
+        self._iniziativa_in_corso = True
 
         ora = datetime.now().strftime("%Y-%m-%d %H:%M")
         ora_locale = datetime.now().hour
@@ -1916,9 +1919,9 @@ class Controllore:
             rilascia = getattr(self, "rilascia_pianificatore", None)
             if prenotato and callable(rilascia):
                 rilascia()
+            self._iniziativa_in_corso = False
+            self._voce_in_corso.clear()
             return False
-        self._voce_in_corso.set()
-        self._iniziativa_in_corso = True
 
         def valuta() -> None:
             self._iniziativa_abilitata = True
