@@ -193,6 +193,11 @@ non vengono più rivalutati automaticamente.
   o presenza di un episodio già attivo.
 - Verificato che `cancel()` conservi il residuo condiviso prima di chiudere
   l'episodio e che l'avanzamento continui a usare il motore esistente.
+- Il Pianificatore imposta `imprevisto: null`: nessun episodio operativo
+  apre un secondo ciclo di decisione o resta sospeso in attesa di una fase.
+- L'ID dell'episodio viene marcato come già risposto prima della chiamata
+  chat, così il tick non può anticipare una seconda battuta mentre Gemma
+  sta ancora formulando la risposta.
 - Nessun workflow GitHub Actions è configurato per questo commit.
 - **Non eseguiti** `py_compile`, test automatici locali o prove con LM Studio.
   I numeri delle suite precedenti (612 verifiche verdi e 833/13 in
