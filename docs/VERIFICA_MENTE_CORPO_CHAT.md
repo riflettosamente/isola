@@ -42,7 +42,8 @@ non pubblica una battuta e non aggiunge la risposta interna alla cronologia.
 - **Isola / Gemma4:** interpreta il messaggio, decide se agire, compone
   l'obiettivo e i passi, e decide come proseguire un'attività progressiva.
 - **Controllore:** applica gate e coordinamento, raccoglie fatti, controlla
-  lo stato dell'episodio e applica la transizione scelta da Isola.
+  lo stato dell'episodio e applica la transizione scelta da Isola, inclusa
+  la ripresa o l'abbandono di un'attività autonoma sospesa.
 - **Motore azioni:** accetta o rifiuta l'episodio e ne aggiorna avanzamento,
   posizione e stato.
 - **Conversazione:** registra la chiamata effettiva del tool e permette a
@@ -79,11 +80,34 @@ Entrambi i turni sono interni: usano il DNA e le capacità di Conversazione,
 ma non salvano la risposta generata come battuta e consentono soltanto il
 tool previsto per quella decisione.
 
+### Ripresa delle attività autonome sospese
+
+Quando Emi torna a scrivere, il Controllore sospende subito l'avanzamento
+dell'episodio autonomo e conserva i progressi. Dopo il silenzio previsto,
+raccoglie obiettivo, passi completati e residui, stato di attesa, posizione,
+eventuale attività condivisa e conversazione recente. Questi sono fatti,
+non un verdetto.
+
+La decisione avviene in un turno interno silenzioso di
+`Conversazione.rispondi()`. Isola sceglie `riprendi` oppure `abbandona`
+tramite `decidi_ripresa_attivita`. Il tool è abilitato soltanto nel thread
+della valutazione e una sola volta. Il Controllore verifica che sia ancora
+lo stesso episodio autonomo e applica la scelta:
+- `riprendi`: riattiva il corpo dal passo residuo e compensa il tempo
+  trascorso in sospensione; se nel frattempo Emi ha scritto, resta sospeso;
+- `abbandona`: annulla l'episodio nel motore, senza marcarlo come completato.
+
+Se il turno cognitivo fallisce o non produce una decisione utilizzabile,
+resta il fallback prudente precedente: riprendere, ma soltanto dopo il
+controllo atomico che verifica che Emi non abbia scritto nel frattempo.
+La risposta interna non viene salvata come battuta e non appare in chat.
+`IsolaPlanner.valuta_ripresa()` resta temporaneamente nel codice legacy,
+ma non è più chiamato dal percorso runtime.
+
 ## Percorsi non ancora migrati
 
 Restano da migrare:
 
-- scelta di ripresa o abbandono delle attività AFK sospese;
 - percorso di riserva del CicloPonte per messaggi non intercettati dal
   Controllore, che continua temporaneamente a usare `IsolaPlanner`.
 
