@@ -551,6 +551,7 @@ class Conversazione:
         contesto_decisione: str = "",
         solo_isola: bool = False,
         contesto_assenza: str = "",
+        salva_risposta: bool = True,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -699,10 +700,11 @@ class Conversazione:
             return out
 
         # 4. la risposta di Isola entra nello storico.
-        self.memoria.aggiungi(
-            ts=_timestamp(), label="Isola", testo=contenuto,
-            origine=origine, riga=None,
-        )
+        if salva_risposta:
+            self.memoria.aggiungi(
+                ts=_timestamp(), label="Isola", testo=contenuto,
+                origine=origine, riga=None,
+            )
 
         out.update({
             "eseguito": True,
