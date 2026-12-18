@@ -191,8 +191,9 @@ non vengono più rivalutati automaticamente.
 - Verificato il collegamento Qt → `registra_spostamento_emi()`.
 - Verificato il consumo dell'evento sonoro dopo decisione, stimolo scaduto
   o presenza di un episodio già attivo.
-- Verificato che `cancel()` conservi il residuo condiviso prima di chiudere
-  l'episodio e che l'avanzamento continui a usare il motore esistente.
+- Verificato che il residuo condiviso venga aggiornato prima di passare
+  il contesto della nuova decisione a Gemma e conservato anche alla
+  cancellazione dell'episodio precedente.
 - Il Pianificatore imposta `imprevisto: null`: nessun episodio operativo
   apre un secondo ciclo di decisione o resta sospeso in attesa di una fase.
 - L'ID dell'episodio viene marcato come già risposto prima della chiamata
