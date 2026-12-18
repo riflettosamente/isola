@@ -3138,13 +3138,6 @@ class Controllore:
                             event = annullamento
                         else:
                             episodio_sostituito = True
-                            # La nuova attività non deve ereditare
-                            # alcuna sospensione o scadenza dell'episodio
-                            # precedente, autonomo oppure richiesto da Emi.
-                            self._sospeso = False
-                            self._sospeso_da = 0.0
-                            self._messaggio_arrivato = 0.0
-                            self._azione_scadenza = 0.0
                             event = self.azioni.start_generated(
                                 outcome, requester="emi", richiesta=testo)
                     else:
