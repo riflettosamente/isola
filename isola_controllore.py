@@ -1485,7 +1485,7 @@ class Controllore:
                     )
                     if parla:
                         self._voce_isola(
-                            "La nuova fase dell'attività è stata accettata dal "
+                            "La nuova attività è stata accettata dal "
                             "motore. Obiettivo della fase: "
                             + str(decisione.get("obiettivo_fase") or episodio.get("goal") or "")
                             + ". Comunica a Emi che stai proseguendo, con parole "
@@ -1618,10 +1618,9 @@ class Controllore:
             LOGGER.exception("current_view fallito")
             return
         if vista.get("status") == "IN_ATTESA_DI_DECISIONE":
-            # Prima della sospensione: le decisioni progressive devono
-            # continuare a essere richieste anche durante la chat
-            # (non e' un passo, e il motore le applica comunque in tick).
-            self._richiedi_decisione_progressiva()
+            # Stato legacy: il flusso a decisione singola non genera più
+            # episodi in attesa di una nuova valutazione di Gemma.
+            # Non si avvia alcun secondo ciclo decisionale.
             return
         # H24 Fase 2, passo 2 — SOSPENSIONE. Il motore NON viene toccato:
         # plan e current_index restano dov'erano, quindi alla ripresa non
@@ -2893,15 +2892,11 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "ripresa_decisione"}
 
-        # Se Isola sta eseguendo un'attività, Emi può continuare a parlarle.
-        # Solo l'annullamento esplicito (gestito sopra) interrompe l'episodio.
-        if (
-            isinstance(episodio_attivo, dict)
-            and episodio_attivo.get("status") in {
-                "IN_CORSO", "IN_ATTESA_DI_DECISIONE"
-            }
-        ):
-            return self._chat(testo)
+        # Un messaggio durante un'attività viene comunque interpretato
+        # dal Pianificatore: se è conversazione, l'episodio prosegue; se
+        # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
+        # Nessun messaggio viene classificato come comando solo perché
+        # Isola sta già facendo qualcosa.
 
         # Un chiarimento progressivo è una risposta solo se riguarda davvero
         # la domanda posta da Isola. I messaggi su altri argomenti restano chat
@@ -3046,7 +3041,7 @@ class Controllore:
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, conversation=contesto,
-                fase_progressiva=True)
+                fase_progressiva=False)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
@@ -3080,24 +3075,41 @@ class Controllore:
                 ) | {"tipo": "azione_non_avviata",
                      "motivo": "motore azioni assente"}
 
-            # Il ritorno viene conservato come possibile fase finale,
-            # mai aggiunto in anticipo alla prima fase.
-            ritorno = prepara_ritorno(
-                testo, outcome, pos, posizione_emi, aggiungi=False)
+            # La posizione viene riletta DOPO l'elaborazione di Gemma:
+            # nessuna decisione usa uno snapshot di Emi ormai superato.
             try:
-                event = self.azioni.start_staged(
-                    str(outcome.get("obiettivo") or "Completare la richiesta di Emi"),
-                    requester="emi", richiesta=testo, partenza=pos,
-                    posizione_emi=posizione_emi, ritorno=ritorno,
-                    condivisa=bool(outcome.get("condivisa")))
-                if event.ok:
-                    fase = self.azioni.append_phase(outcome)
-                    if not fase.ok:
-                        self.azioni.cancel("Prima fase progressiva non valida")
-                        event = fase
+                presenza_corrente = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None))
+                pos = presenza_corrente.isola or pos
+                posizione_emi = presenza_corrente.emi or ""
+            except Exception:  # noqa: BLE001
+                LOGGER.debug("Posizioni non rileggibili dopo il piano", exc_info=True)
+
+            episodio_precedente = None
+            try:
+                # Sostituzione atomica rispetto al tick che avanza i passi.
+                # La vecchia attività viene archiviata solo dopo la cancellazione.
+                with self._mx_avanzamento:
+                    episodio_precedente = getattr(self.azioni, "episode", None)
+                    if (
+                        isinstance(episodio_precedente, dict)
+                        and str(episodio_precedente.get("status") or "")
+                        not in ("COMPLETATO", "ANNULLATO")
+                    ):
+                        annullamento = self.azioni.cancel(
+                            "Sostituita da una nuova richiesta operativa di Emi")
+                        if not annullamento.ok:
+                            event = annullamento
+                        else:
+                            event = self.azioni.start_generated(
+                                outcome, requester="emi", richiesta=testo)
+                    else:
+                        event = self.azioni.start_generated(
+                            outcome, requester="emi", richiesta=testo)
+                if (episodio_precedente and event.ok
+                        and str(episodio_precedente.get("status") or "") == "ANNULLATO"):
+                    self._salva_resoconto(episodio_precedente)
             finally:
-                # La prenotazione resta attiva fino all'accettazione della
-                # prima fase: rumori e iniziative non possono inserirsi.
                 _rilascia_planner()
             if event.ok:
                 # 0.8.1 — UNA NUOVA AZIONE DI Emi NON CHIUDE (chiarimento).
@@ -3151,7 +3163,7 @@ class Controllore:
                 contesto_decisione=(
                     "Il motore delle azioni ha accettato e avviato l'attività. "
                     "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
-                    "La prima fase è stata accettata e compare nel pannello AZIONI. "
+                    "L'attività è stata accettata e compare nel pannello AZIONI. "
                     "Rispondi a Emi con parole tue, senza dire che l'attività è "
                     "già terminata." + nota_passaggio
                 ),
