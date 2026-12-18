@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.5.1
+version: 1.5.2
 
 1.5.0 — LA RIPRESA DELLE ATTIVITÀ È DECISA DA ISOLA
   Il Controllore conserva soglia di silenzio, sospensione e serializzazione
@@ -65,6 +65,17 @@ version: 1.5.1
   dice 'si' SOLO dopo event.ok, 'non partita (motivo)' se il motore
   ha rifiutato, 'nessuna attivita' se Gemma non ha scelto nulla.
   Formato della memoria INVARIATO (stesse quattro etichette).
+1.5.2 — SLOT NATO NEL COSTRUTTORE (osservazione di Emi)
+  Il riferimento thread-local nasceva pigramente alla prima chiamata:
+  due thread che arrivavano insieme sul ramo pigro potevano creare due
+  threading.local() distinti e sovrascrivere self._turno (misurato:
+  25/600 round divergenti con il pattern get->set). Correzione minima:
+  self._turno = threading.local() in __init__ (percorso di produzione)
+  + ramo di compatibilita' per i test costruito con dict.setdefault,
+  che per una dict ordinaria e' un'unica operazione in C senza rilascio
+  del GIL -> sempre lo stesso oggetto (0/600 round divergenti). Nessun
+  lock, nessuna coda, nessun cambi al resto della soluzione B.
+
 0.9.1 — CONTESTO PER RICHIESTA (SOLUZIONE B, T3b/T3c)
   Eliminati i campi condivisi _richiesta_corrente e
   _azione_chat_abilitata: lo stato del turno vive in uno slot
@@ -1122,6 +1133,11 @@ class Controllore:
         # l'esito restano nel TAB AZIONE: nessun secondo messaggio.
         # Svuotato in _salva_resoconto (episodio terminale).
         self._risposte_chat: set[str] = set()
+        # CONTESTO PER RICHIESTA (1.5.2, soluzione B): lo slot del turno
+        # nasce QUI, non pigramente: due thread che chiamano
+        # _slot_turno() per la prima volta nello stesso istante non
+        # possono piu' creare due threading.local() distinti.
+        self._turno = threading.local()
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
@@ -3688,14 +3704,20 @@ class Controllore:
         (_invia_sotto, tick della finestra, thread interni), quindi lo
         slot e' DEL TURNO e non dell'istanza: due turni concorrenti non
         possono piu' sovrascrivere la richiesta o il flag l'uno con
-        l'altro. Creato pigramente perche' i test costruiscono il
-        Controllore senza passare da __init__.
+        l'altro.
+
+        1.5.2 — il riferimento nasce in __init__ (percorso di produzione).
+        Qui resta solo il ramo di compatibilita' per gli oggetti costruiti
+        senza __init__ (test): la creazione usa setdefault, che per una
+        dict ordinaria e' un'unica operazione in C senza releasing del GIL
+        => due thread che arrivano insieme sul ramo pigro ricevono LO
+        STESSO oggetto, mai due threading.local() distinti.
         """
         slot = self.__dict__.get("_turno")
-        if slot is None:
-            slot = threading.local()
-            self.__dict__["_turno"] = slot
-        return slot
+        if slot is not None:
+            return slot
+        # Atomico: nessun lock, nessuna finestra fra lettura e scrittura.
+        return self.__dict__.setdefault("_turno", threading.local())
 
     def _inoltra(self, testo: str) -> dict[str, Any]:
         """Unica valutazione del messaggio di Emi (gate gia' fatto).

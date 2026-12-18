@@ -1,111 +1,162 @@
-# VERIFICA — Soluzione B implementata: contesto per richiesta con `threading.local()`
+# VERIFICA — `threading.local()` pigro: rischio confermato e correzione 1.5.2
 
-**Data:** 18-12-2026 · **1 sorgente modificato · `test_diagnosi_tool` 27/27 · B7: nessun fallimento introdotto.**
-**`save_visual_note` resta un problema SEPARATO, non toccato.**
+**Data:** 18-12-2026 · **1 sorgente modificato (`isola_controllore.py 1.5.1 → 1.5.2`) · `test_diagnosi_tool` 35/35 · nessun fallimento introdotto.**
+**Nessun test con LM Studio: rimandato, come richiesto, a una sessione separata sul PC.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. File modificati e versioni
+## 1. La domanda di Emi e la conclusione
 
-| file | da → a | cosa |
-|---|---|---|
-| `isola/isola_controllore.py` | `1.5.0` → **`1.5.1`** | rimossi `_richiesta_corrente` e `_azione_chat_abilitata`; + **`_slot_turno()`** (slot `threading.local`, creato pigramente) · `_inoltra()` diventa wrapper che imposta/azzera lo slot in `finally`, corpo spostato in **`_inoltra_turno()`** · i **2 handler** leggono solo lo slot |
-| `tools/test_diagnosi_tool.py` | 21 → **27 verifiche** | T3 riscritto come **due `_inoltra` reali concorrenti**; nuova sezione **B2**; T5a/T5a2 sul wrapper |
-| `tools/test_afk · test_condivisa · test_h24 · test_p5 · test_problemi` | asserzioni | solo allineamento `version: 1.5.1` del Controllore |
+> Due thread che accedono contemporaneamente per la prima volta a `_slot_turno()`
+> potrebbero creare due oggetti distinti e sovrascrivere il riferimento `_turno`?
 
-**Non modificati:** prompt, schema degli strumenti, `isola_llm.py`, `isola_conversazione.py`, `isola_azioni.py`, `isola_pianificatore.py`, `isola_memoria.py`, `isola_customtkinter.pyw`, `isola_finestra_qt_modificato.py`, `isola_cognitive_engine.py`, `save_visual_note`, **guard `invia_in_thread():3821` (scarto invariato)**, H24, AFK, percezioni, attività condivise.
+**SÌ: il rischio è concreto.** Misurato, non ipotizzato.
 
----
-
-## 2. Soluzione applicata
+Il ramo pigro era un check-then-set su `self.__dict__`:
 
 ```python
-# __init__ (pigro, come _risposte()) — NESSUN lock, NESSUNA coda
-def _slot_turno(self) -> threading.local: ...
-
-# _inoltra(): ingresso/uscita del turno
-slot = self._slot_turno(); slot.richiesta = testo; slot.chat = True
-try:    return self._inoltra_turno(testo)      # corpo invariato
-finally: slot.richiesta = ""; slot.chat = False
-
-# i due handler: lettura SOLO dal proprio thread
-if not getattr(self._slot_turno(), "chat", False):  → rifiuto
-richiesta = str(getattr(self._slot_turno(), "richiesta", "") or "")
+slot = self.__dict__.get("_turno")
+if slot is None:
+    slot = threading.local()
+    self.__dict__["_turno"] = slot   # <-- l'ultimo scrive, il primo perde il riferimento
+return slot
 ```
 
-- **Inizializzazione all'inizio del percorso e azzeramento sempre nel `finally`**, vale anche per le uscite anticipate (gate, rifiuti, episodio attivo).
-- **Ogni handler legge esclusivamente il contesto del proprio turno chat**: lo slot è del thread che esegue `rispondi()`, lo stesso di `_inoltra()` che lo ha scritto.
-- **Nessun lock, nessuna coda, nessun secondo decisore**: la decisione resta di Isola in `Conversazione`; è cambiata solo la *sede* dello stato.
-- **Invariati per costruzione:** turni interni su thread propri → slot vuoto → entrambi gli handler rifiutano; `_voce_isola` idem; H24, AFK, percezioni, memoria, attività condivise, priorità worker senza cambi.
+Tra il `get` (entrambi vedono `None`) e i due `set` il GIL può passare il
+controllo: l'ultimo `set` **vince**, e il thread che ha creato l'altro oggetto
+continua a scrivere in uno `threading.local()` **orfano**, mentre gli handler —
+che richiamano `_slot_turno()` — leggono il **vincitore**. Conseguenza: la
+richiesta scritta dal turno perdente **non è visibile**, e il gate si comporta
+come se non ci fosse un turno di chat (rifiuto o valore vuoto).
+
+**Misura (600 round × 8 thread, `sys.setswitchinterval(1e-6)` per forzare
+l'interleaving):**
+
+| pattern | round con oggetti distinti |
+|---|---|
+| pigro `get → set` (il precedente) | **25 / 600** |
+| in quei 25 round, scrittura non raggiungibile tramite il riferimento finale | **25 / 25** |
+| corretto (`setdefault`) | **0 / 600** |
 
 ---
 
-## 3. Test eseguiti — risultati effettivi
+## 2. Correzione minima applicata
 
-### 3.1 `tools/test_diagnosi_tool.py` → **27 OK, 0 FAIL**
+1. **`__init__`**: il riferimento nasce lì, come proposto —
+   `self._turno = threading.local()`. Il percorso di produzione **non tocca mai**
+   il ramo pigro.
+2. **Ramo di compatibilità** (necessario perché i test costruiscono il
+   `Controllore` con `__new__`, senza `__init__`): la creazione passa da
+   `get → set` a **`dict.setdefault`**, che per una dict ordinaria è un'unica
+   operazione in C **senza rilascio del GIL** → due thread che arrivano insieme
+   ricevono **lo stesso oggetto**.
 
-| blocco | verifica | esito |
+```python
+slot = self.__dict__.get("_turno")
+if slot is not None:
+    return slot
+return self.__dict__.setdefault("_turno", threading.local())
+```
+
+**Nessun lock, nessuna coda, nessun nuovo decisore.** Tutto il resto della
+soluzione B è **invariato** (`_inoltra` wrapper + `finally`, `_inoltra_turno`,
+i due handler che leggono dallo slot).
+
+---
+
+## 3. File modificati e versioni
+
+| file | da → a | delta |
 |---|---|---|
-| **B1** (T3b/T3c riscritti) | **due chiamate CONCORRENTI reali a `_inoltra()`**, richieste diverse, stesso Controllore: ciascuno ha visto `chat=True` e **la propria** richiesta, all'ingresso e dopo la finestra di concorrenza | **OK — 0 contaminazioni** |
-| **B2a** | `avvia_azione_fisica` nel turno A → memoria: `Richiesta di Emi: richiesta A di Emi` | **OK** |
-| **B2b** | turno B → `richiesta B di Emi`, **nessuna traccia della A** | **OK** |
-| **B2c** | `gestisci_chiarimento_attivita` nel turno C → `resume_staged_decision("chiarimento per la C")` | **OK** |
-| **B2d** | slot vuoto → **entrambi gli handler rifiutano** | **OK** |
-| **B2e** | entrambi leggono **solo** `_slot_turno()`, nessun vecchio campo | **OK** |
-| T2a-b | gate con slot attivo/inattivo | **OK** |
-| T4a-c | payload con tutti i tool, nessun filtro, blocco prompt | **OK** |
-| T5a/T5a2 | `_voce_isola` non imposta il contesto · `_inoltra` imposta e azzera lo slot nel `finally` | **OK** |
-| T5b-e | senza filtro, `rispondi(solo_isola=True)`, handler rifiutato | **OK** |
-| C1a-c | stessa `Conversazione` su 2 thread: 0 eccezioni, nessun incrocio | **OK** |
-| C2a-e | coda `IsolaLLM` (6 thread): max parallelo **1**, payload invariati, 6 echi = 6 richieste | **OK** |
+| `isola/isola_controllore.py` | `1.5.1` → **`1.5.2`** | **+29 / −7 righe** vs upstream HEAD: una riga in `__init__`, 3 nel ramo pigro, 2 docstring, resto changelog + versione |
+| `tools/test_diagnosi_tool.py` | 27 → **35 verifiche** | nuova sezione **R** (R0a-R0c, R1-R3) |
+| `tools/test_afk · test_condivisa · test_h24 · test_p5 · test_problemi` | asserzioni | solo `version: 1.5.2` del Controllore |
 
-### 3.2 Regressione B7 — fallimenti preesistenti vs introdotti
+**Non toccati:** prompt, schema degli strumenti, `isola_llm.py`, altri moduli,
+`save_visual_note`, guard `invia_in_thread()` (che continua a scartare i messaggi
+concorrenti).
+
+**Verifica di perimetro:** diff contro upstream HEAD (`a36fddd`) → le uniche righe
+di codice cambiate sono `self._turno = threading.local()` in `__init__` e il
+`return self.__dict__.setdefault(...)`; **nessuna `Lock()` aggiunta**;
+`_chat`, `contesto_assenza`, `registra_decisione_afk`, `registro_azioni`,
+`invia_in_thread`, `_avanza_azioni` sono **identiche** a upstream (confronto
+md5 dei corpi). `py_compile` su 20 file: **OK**.
+
+> Nota: upstream HEAD (`a36fddd` *Add files via upload*) contiene già la
+> soluzione B 1.5.1 — quindi il delta locale di questo giro è **solo** la
+> correzione 1.5.2.
+
+---
+
+## 4. Test eseguiti
+
+### 4.1 Suite `tools/test_diagnosi_tool.py` → **35 OK, 0 FAIL**
+
+| # | verifica | esito |
+|---|---|---|
+| **R0a** | replica del pattern pigro `get → set`, 8 thread × 600 round | **OK** — **25/600** round con oggetti distinti (rischio confermato) |
+| **R0b** | in quei round, la scrittura del thread perdente non è raggiungibile dal riferimento finale | **OK** — **25/25** |
+| **R0c** | `_slot_turno()` corrente, ramo di compatibilità forzato (`__dict__.pop("_turno")`) | **OK** — **0/600** divergenze |
+| **R1** | `__init__` contiene `self._turno = threading.local()` | **OK** |
+| **R1b** | nessun `self.__dict__["_turno"] =` residuo; presente il `setdefault` | **OK** |
+| **R1c** | nessun lock introdotto per lo slot | **OK** |
+| **R2** | oggetti costruiti **senza** `__init__`: stesso slot, nessuna eccezione | **OK** |
+| **R3** | due turni sovrapposti (barriera + 50 ms) sullo stesso Controllore: ognuno rilegge **la propria** richiesta con `chat=True` | **OK** — `{'A': ('richiesta A', True), 'B': ('richiesta B', True)}` |
+| B1 | due `_inoltra()` reali concorrenti: nessuna contaminazione | **OK** |
+| B2a-c | `avvia_azione_fisica` e `gestisci_chiarimento_attivita` ricevono la richiesta del proprio turno | **OK** |
+| B2d-e | fuori turno entrambi rifiutano; leggono solo lo slot | **OK** |
+| T2 · T4 · T5a-e | gate, payload con tutti i tool, wrapper con `finally`, `_voce_isola` | **OK** |
+| C1a-c | stessa `Conversazione` su 2 thread | **OK** |
+| C2a-e | coda `IsolaLLM` (6 thread): max parallelo **1**, payload invariati, 6 echi | **OK** |
+
+### 4.2 Regressione — fallimenti preesistenti vs introdotti
 
 | suite | esito | classe |
 |---|---|---|
-| `test_pannelli.py` | **833 OK, 13 FAIL — identici al repository di partenza** | **preesistenti, invariati** |
-| `test_diagnosi_tool.py` | **27 OK, 0 FAIL** | verdi |
-| `test_problemi.py` | **31 OK, 4 FAIL** (`3a`, `3b` su avvio in chat, `4a`, `4b` versioni) | **preesistenti** (registrati dopo l'import) |
-| `test_condivisa.py` | crash: `'CicloPonte' object has no attribute 'richiedi_iniziativa'` | **preesistente** (`71b413d` ha rimosso la porta dalla shell) |
-| `test_afk.py` | crash: `cannot import name 'AFK_SYSTEM_PROMPT'` | **preesistente** (simbolo rimosso dal Pianificatore upstream) |
-| `test_h24.py` | crash: `cannot import name 'RIPRESA_SYSTEM_PROMPT'` | **preesistente** (idem) |
-| `test_p6.py` | crash: `'CicloPonte' object has no attribute '_iniziativa'` | **preesistente** (`_iniziativa` è passata al Controllore) |
-| `test_ricordi.py` · `test_diag.py` | **79/0 · 37/0** | verdi |
-| `test_memvisiva.py` | **42 OK, 2 FAIL** (`6a` aspetta memoria_visiva `0.2.0`, realtà `0.3.0`; `6c` aspetta conversazione `0.5.2`/shell `1.5.1`, realtà `0.6.2`/`2.3.0`) | **preesistenti** (versioni cambiate dall'import) |
-| `test_separazione.py` | **29 OK, 1 FAIL** (`8 versioni`, stesso motivo: `0.6.2`/`2.3.0`) | **preesistente** (idem) |
+| `test_diagnosi_tool` | **35 OK, 0 FAIL** | verdi |
+| `test_pannelli` (statica) | **833 OK, 13 FAIL — identici al repository di partenza** | preesistenti |
+| `test_ricordi` · `test_diag` | **79/0 · 37/0** | verdi |
+| `test_p5` | **67 OK, 2 FAIL** — `T4c` (contesto in `_chat`), `V6 lock sempre 3` | **preesistenti**: `with self._mx_avanzamento` è **7** sia in upstream sia nel mio file; il test si aspetta 3 → asserzione non allineata all'import |
+| `test_problemi` | **31 OK, 4 FAIL** — `3a`, `3b`, `4a`, `4b` | preesistenti (post-import) |
+| `test_memvisiva` | **42 OK, 2 FAIL** — `6a` (`0.2.0` vs reale `0.3.0`), `6c` (`0.5.2`/`1.5.1` vs `0.6.2`/`2.3.0`) | preesistenti (versioni dell'import) |
+| `test_separazione` | **29 OK, 1 FAIL** — `8 versioni` (stesso motivo) | preesistente |
+| `test_condivisa` · `test_afk` · `test_h24` · `test_p6` | crash su simboli rimossi upstream (`richiedi_iniziativa`, `AFK_SYSTEM_PROMPT`, `RIPRESA_SYSTEM_PROMPT`, `_iniziativa` nella shell) | preesistenti |
 
-**Nessun fallimento è stato introdotto da questa modifica.** Le uniche
-asserzioni toccate in questo lotto sono le **versioni del Controllore**
-(`1.5.1`) in 5 file di test; i 9 problemi sopra derivano dall'import del
-repository upstream (simboli rimossi: `richiedi_iniziativa`, `AFK_SYSTEM_PROMPT`,
-`RIPRESA_SYSTEM_PROMPT`, `_iniziativa` nella shell) e da versioni non
-rallineate (`0.3.0`, `0.6.2`, `2.3.0`).
-
-### 3.3 Verifica finale sui vecchi campi condivisi
-
-| verifica | esito |
-|---|---|
-| assegnazioni/letture di `_azione_chat_abilitata` / `_richiesta_corrente` come stato | **0** |
-| residui nei sorgenti | **2**, nel **changelog** che documenta la rimozione (`isola_controllore.py:69-70`) — documentazione, non codice |
-| residui nei test | **1**: `test_diagnosi_tool.py:375`, l'**asserzione di assenza** |
-| `py_compile` su `isola/*.py isola/*.pyw` | **OK** (20 file) |
+**0 fallimenti introdotti da questa modifica**, provato in tre modi: delta di 29+/7−
+righe confinato a `__init__`/`_slot_turno`/changelog; nessuna `Lock()` aggiunta e
+conteggio `with self._mx_avanzamento` invariato (7 = 7); le 6 funzioni vicine
+sono **bit-identiche** a upstream. Le asserzioni di versione toccate riguardano
+solo il Controllore.
 
 ---
 
-## 4. Limiti delle verifiche
+## 5. Limiti
 
-1. **Nessuna prova con LM Studio o finestra reale**: tutto eseguito con oggetti finto/LLM finto → **non è verificato** il comportamento reale con Gemma (B8 aperto: messaggio vero → riga in `isola_tool_audit.jsonl` con la richiesta corretta).
-2. **Concorrenza esercitata con 2 thread** e finestra di 250 ms: prova l'interleaving, non il carico reale.
-3. **Le suite non allineate al repository importato restano tali** (9 problemi in §3.2): il riallineamento è fuori perimetro di questo lotto.
-4. **`save_visual_note` non è toccato e non è risolto** (cause P1/P2).
-5. Il **guard `invia_in_thread():3821`** continua a **scartare** i messaggi concorrenti: la soluzione B elimina la contaminazione dello stato, **non** la perdita dei messaggi (questione H24, non toccata).
+1. **Nessun test runtime con LM Studio o finestra reale** — rimandato alla
+   sessione separata sul PC, come richiesto.
+2. **R0a/R0c sono misure probabilistiche**: l'interleaving è forzato con
+   `sys.setswitchinterval(1e-6)`, quindi la frequenza reale in produzione è più
+   bassa, non nulla. **R0c** (0/600) è un'osservazione, non una prova formale di
+   atomicità: la garanzia poggia su `__init__` (che elimina il ramo pigro in
+   produzione) e sulla natura di `dict.setdefault` su dict ordinarie.
+3. R3 usa un Controllore senza `__init__` (ramo di compatibilità) e due thread:
+   copre l'interleaving, non il carico reale.
+4. Le suite non allineate all'import restano tali (9 problemi in §4.2): il
+   riallineamento è fuori perimetro.
+5. **`save_visual_note` non è toccato né risolto** (cause P1/P2 del report
+   precedente).
 
 ---
 
-## 5. Stato
+## 6. Stato
 
-**Soluzione B implementata: slot thread-local per richiesta, wrapper `_inoltra` con `finally`, 2 handler aggiornati. `test_diagnosi_tool` 27/27 (B1, B2a-e, T2-T5, C1, C2); regressione B7 con **0 fallimento introdotto**; residui ai vecchi campi **0 nel codice**. Nessun lock, coda, prompt, schema o `isola_llm.py` toccato; guard `invia_in_thread` invariato; `save_visual_note` fuori perimetro.**
+**Correzione 1.5.2 applicata e verificata: il rischio segnalato da Emi era
+concreto (25/600 round divergenti con il pattern precedente) ed è eliminato —
+lo slot nasce in `__init__` e il ramo di compatibilità usa `dict.setdefault`
+(0/600 divergenze). `test_diagnosi_tool` 35/35, regressione senza fallimenti
+introdotti, delta confinato a 29+/7− righe nel solo `isola_controllore.py`.**
 
-**Non eseguito e quindi non dichiarato superato:** qualsiasi prova runtime con LM Studio o finestra reale.
+**Non eseguito e quindi non dichiarato superato:** il test reale con LM Studio.
