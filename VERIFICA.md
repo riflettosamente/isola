@@ -1,66 +1,109 @@
-# VERIFICA — Lotto 4: rimozione della vecchia finestra Qt
+# VERIFICA — Pulizia codice Python, Lotto 5
 
-**Data:** 16-12-2026 · **1 file eliminato (`isola/isola_finestra_qt.py`) · nessun altro file modificato · 578 verifiche, 0 FAIL · `test_pannelli` invariato (833 OK / 13 FAIL).**
+**Data:** 16-12-2026 · **1 metodo rimosso (`Memoria.verifica_webui_db_non_toccato()`) · nessun'altra cancellazione · 578 verifiche, 0 FAIL · 13 errori preesistenti invariati.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. File eliminato e motivazione
+## 1. Rimosso
 
-| file | righe | versione | ruolo |
-|---|---|---|---|
-| `isola/isola_finestra_qt.py` | 893 | `0.2.2` | vecchio ingresso **autonomo** della finestra Qt (`main()` + `if __name__ == "__main__"`, `carica_shell`, `spegni_rieppilogo`) |
+| file | membro | righe |
+|---|---|---|
+| `isola/isola_memoria.py` | `Memoria.verifica_webui_db_non_toccato()` | 7 (def + docstring + dict) |
 
-**Motivazione (dall'analisi, confermata prima della rimozione):**
+**Corpo rimosso** (dichiarativo, nessuna I/O):
 
-- **0 import** in tutto il repository: nessun modulo, nessun test, nessuna shell lo richiamava;
-- la shell avvia **già** la finestra attuale: `isola_customtkinter.pyw:1907` → `from isola_finestra_qt_modificato import avvia_applicazione` e `:1919` → `return avvia_applicazione(pezzi)`;
-- duplicava `componi_stato()` (:95) e `scrivi_posizione()` (:126), **già presenti e verificati** in `isola_finestra_qt_modificato.py` (:525, :556);
-- il solo «riferimento residuo» in codice era il suo stesso docstring;
-- `tools/test_pannelli.py:4225` si aspetta che `public/files/isola_finestra_qt.py` **non esista** («rimosso (sostituito)»): coerente con l'intenzione del progetto.
+```python
+return {"database": DATABASE_OWUI_VIETATO, "aperto": False,
+        "nota": "mai aperto da questo modulo (per costruzione)"}
+```
 
-**Nessun launcher, nessun modulo di compatibilità creato.**
+**Evidenze prima della rimozione:** **0 chiamate** in `isola/`, `tools/`, `src/`
+(l'unica occorrenza era la `def` stessa); nessun `getattr`, nessun test, nessun
+callback. Restano solo menzioni storiche in `docs/VERIFICA_archivio.md` e la copia
+scaricabile `public/files/isola_memoria.py:711` (**non toccata**, vincolo).
 
----
+**Non toccato:**
 
-## 2. Riferimenti residui (dopo l'eliminazione)
+- **protezione reale di `webui.db`**: `isola_webui.py` resta con
+  `sqlite3.connect("file:…?mode=ro", uri=True)` (`:95`) + `PRAGMA query_only = ON`
+  (`:97`) + errore se il file manca — **verificato presente e invariato**;
+- **`DATABASE_OWUI_VIETATO`** (`isola_memoria.py:121`): **resta e resta usato**
+  — `:674` (rifiuto del percorso nel caricamento) e `:822` (stampa diagnostica).
+  La rimozione del metodo **non** ha orfano la costante;
+- logica di memoria, azioni, posizioni, UI, file della preview, copie scaricabili.
 
-| dove | esito |
-|---|---|
-| codice (`isola/*.py`, `*.pyw`, `tools/*.py`, `src/`) | **0** — l'unica occorrenza è in `tools/test_pannelli.py:4225-4226`, che verifica il percorso **`public/files/isola_finestra_qt.py`** (già assente) e **non** il file di `isola/`: nessuna modifica al test |
-| `docs/VERIFICA_archivio.md` | 15 occorrenze — **storiche** (report datati 11-12-2026, tabelle di versione, elenchi dei lotto precedenti): **conservate**, come da vincolo |
-| `isola/ANALISI_riutilizzo_cervello.txt:145` | voce di checklist datata `[x] Finestra Qt (isola_finestra_qt.py)…` — **storica, conservata** |
-| `public/files/ANALISI_riutilizzo_cervello.txt` | copia scaricabile: **non toccata** (vincolo) |
-| `docs/VERIFICA.md` | riscritto con questo report |
-
-**Verifica esplicita sul «presentato come ingresso attuale»:** ricerca di
-`python isola_finestra_qt.py` e di formulazioni tipo «ingresso … isola_finestra_qt»
-in `docs/VERIFICA.md`, `isola/*.py|pyw`, `tools/*.py` → **nessun risultato**.
-Gli unici due riferimenti con istruzioni di lancio sono nell'**archivio storico**
-(`docs/VERIFICA_archivio.md:2724, 2791`, report datati) → documentazione utile,
-non toccata. **Nessuna documentazione attiva presentava il file come ingresso
-corrente: non è stato quindi necessario correggere nulla.**
+Un solo commento documenta la rimozione nel punto esatto (riga 771).
 
 ---
 
-## 3. Verifiche obbligatorie
+## 2. Candidati verificati in questo lotto (nessuna rimozione)
+
+| candidato | richiami diretti | usi dinamici / callback | test | dipendenze | **stato** |
+|---|---|---|---|---|---|
+| `Presenza.stessa_stanza` (`isola_posizioni.py:76`) | 0 chiamate con `()` | **è una `@property`**: si legge `p.stessa_stanza` | **`test_pannelli:6044, 6053, 6064`** (3 asserzioni) | nessuna | **DA PRESERVARE** — *correzione dell'inventario precedente, che l'aveva classificata NON REFERENZIATA perché cercava `stessa_stanza(`* |
+| `ChatBridge.diagnostics` (`isola_chat_ponte.py:364`) | 1: `isola_pensiero.pyw:4834` | nessun altro | 0 | solo l'archetipo (**non importato da nessuno**) | **LEGACY** — da rivalutare con il destino di `isola_pensiero.pyw` |
+| `Impulsi._carica_stato` (`impulsi_isola.py:217`) | **0** | nessuno (`__init__` non lo chiama) | 0 (i test di `impulsi` toccano `frase_desiderio`, `LIMITE_FRASE`, `ESPRESSIONI_DESIDERIO`) | nessuna | **NON REFERENZIATO + DIFETTO LATENTE — DA APPROFONDIRE** (vedi §3) |
+| `ActionEngine.resume_generated` (`isola_azioni.py:807`) | 1: `isola_pensiero.pyw:4127, 4684` | nessun altro | 0 | solo l'archetipo | **LEGACY** (rischio medio-alto: ANALISI §6.1, ciclo imprevisto→ripresa non collegato) |
+| vecchi metodi CTk di `isola_ui.py`: `_chiudi`, `_programma_ridimensiona`, `_ridimensiona_fumetti`, `_giu` | 0 chiamate con `()` | **tutti e quattro usati come callback Tk**: `protocol("WM_DELETE_WINDOW", self._chiudi)` (`:688`), `tela.bind("<Configure>", self._programma_ridimensiona)` (`:1024`), `self.after(120, self._ridimensiona_fumetti)` (`:2107`), `self.after_idle(_giu)` + `self.after(60, _giu)` (`:2120-2121`) | `test_pannelli` ne verifica il sorgente | nessuna | **DA PRESERVARE** — *falsi positivi dello scan statico, che cercava `nome(`* |
+
+**Nessuno di questi è stato eliminato o modificato in questo lotto.**
+
+---
+
+## 3. `Impulsi._carica_stato`: analisi della perdita di ripristino (non corretta)
+
+**Cosa fa lo stato persistente.** `Impulsi` deduplica i desideri già pubblicati in
+`isola_desideri.jsonl` (`STATE_FILE`): `_salva_stato()` (`:229`) **scrive** gli ID
+visti ed è chiamato in tre punti (`:259`, `:292`, `:300`). `_carica_stato()`
+(`:217`) **leggerebbe** quel file e restituirebbe l'insieme degli ID.
+
+**Il fatto:** `_carica_stato()` **non viene mai invocata** (0 riferimenti;
+`__init__` inizializza `self._pubblicati = None` e non legge nulla).
+
+**Conseguenza verificata leggendo `passaggio()`** (`:236`):
+
+```python
+if self._pubblicati is None:
+    # PRIMO AVVIO: si segna tutto SENZA pubblicare...
+    self._pubblicati = {id di TUTTI i record attuali}
+    self._salva_stato(); return 0
+```
+
+Quindi, **dopo un riavvio**:
+
+1. lo stato su disco (`isola_desideri.jsonl`) viene **riscritto ma mai letto**;
+2. il codice cade nel ramo «primo avvio» e marca come **già visti tutti i
+   pensieri presenti in quel momento**;
+3. **i pensieri arrivati mentre Isola era spenta non verranno mai pubblicati**
+   (sono marcati al riavvio senza passare dal publisher) — che è esattamente ciò
+   che il file di stato serviva a evitare: alla prima vera esecuzione il ramo
+   «primo avvio» è corretto (niente diluvio storico), ai riavvivi successivi
+   dovrebbe leggere lo stato e pubblicare solo i **nuovi**.
+
+**Nota di equilibrio:** il comportamento attuale non è un crash né una perdita di
+dati (i desideri non vengono duplicati, anzi: vengono **saltati**), ma è una
+**perdita di pubblicazione** silenziosa. Correggerlo significherebbe chiamare
+`_carica_stato()` in `passaggio()` prima del ramo «primo avvio» — **non fatto e
+non corretto in questo lotto**, come richiesto.
+
+---
+
+## 4. Verifiche eseguite
 
 | verifica | esito |
 |---|---|
-| Ricerca riferimenti residui a `isola_finestra_qt.py` | **0 nel codice** (solo il test su `public/files/` e la documentazione storica) |
-| La shell continua a importare `isola_finestra_qt_modificato.avvia_applicazione` | **SÌ** — `:1907` import + `:1919` `return avvia_applicazione(pezzi)` |
-| Compilazione sintattica | `python3 -m py_compile isola/*.py isola/*.pyw` → **OK, 20 file** (prima 21) |
-| **Test pertinenti alla UI** | `tools/test_pannelli.py` → **833 OK, 13 FAIL** (i 13 preesistenti, **identici**) |
-| **Regressione completa** | vedi §4 |
+| Riferimenti residui a `verifica_webui_db_non_toccato` nel codice | **0** (solo il commento che documenta la rimozione) |
+| Compilazione sintattica `py_compile isola/*.py isola/*.pyw` | **OK — 20 file** |
+| Protezione `webui.db` (`mode=ro` + `PRAGMA query_only`) | **presente e invariata** (`isola_webui.py:95, 97`) |
+| `DATABASE_OWUI_VIETATO` ancora usato | **SÌ** (`isola_memoria.py:674, 822`) |
+| Altri file sorgente modificati | **nessuno** |
 
----
-
-## 4. Test eseguiti e risultati
+### 4.1 Regressione (test eseguiti)
 
 | suite | esito |
 |---|---|
-| `test_pannelli.py` (statica + finestra Qt, da radice) | **833 OK, 13 FAIL — identici al repository di partenza** |
 | `test_condivisa.py` | **111 OK, 0 FAIL** |
 | `test_afk.py` | **62 OK, 0 FAIL** |
 | `test_problemi.py` | **35 OK, 0 FAIL** |
@@ -73,42 +116,47 @@ corrente: non è stato quindi necessario correggere nulla.**
 | `test_diag.py` | **37 OK, 0 FAIL** |
 | **totale suite** | **578 OK, 0 FAIL** |
 
-**Nessun file sorgente modificato oltre all'eliminazione richiesta:** verificato
-che `isola_finestra_qt_modificato.py`, `isola_customtkinter.pyw`, `isola_ui.py`,
-i moduli del motore (`isola_azioni.py`, `isola_pianificatore.py`,
-`isola_controllore.py`), della memoria (`isola_memoria.py`,
-`isola_conversazione.py`) e degli strumenti sono **tutti presenti e non toccati**
-(`isola/` ora contiene **20 file Python**, prima 21).
+### 4.2 Errori preesistenti (riportati separatamente, non causati da questo lotto)
+
+`tools/test_pannelli.py` → **833 OK, 13 FAIL** — **identici** a quelli del
+repository di partenza (5 OWUI da `public/files/`, posizione di Emi nel system
+prompt, 2 × `Controllore.azioni`, 2 × `SimpleNamespace`, piano/telemetria,
+`QSizePolicy`). Non toccato, come da vincolo.
 
 ---
 
-## 5. Effetto sulla preview (come nel Lotto 3)
+## 5. Tabella dei candidati ancora da valutare
 
-`src/data/isola.ts:5` usa `import.meta.glob("../../isola/*.{py,pyw,txt}")`:
-l'indice della scheda **sorgenti** legge `isola/` a ogni build → il file **sparisce
-dall'indice** insieme ai contenuti incorporati. Nessun errore di build o runtime.
-`public/preview.html` (artefatto di una build precedente) non è stato rigenerato.
+| # | candidato | stato | nota |
+|---|---|---|---|
+| 1 | `Impulsi._carica_stato()` | **DA APPROFONDIRE** | difetto latente di ripristino (§3); non eliminare né correggere senza una decisione esplicita |
+| 2 | `ActionEngine.resume_generated()` | **LEGACY** | solo archetipo; vincolato ad ANALISI §6.1 (ciclo imprevisto→ripresa) |
+| 3 | `ChatBridge.diagnostics()` | **LEGACY** | solo archetipo |
+| 4 | `isola_ui._chiudi`, `_programma_ridimensiona`, `_ridimensiona_fumetti`, `_giu` | **DA PRESERVARE** | callback Tk attivi — *falsi positivi dell'inventario* |
+| 5 | `Presenza.stessa_stanza` | **DA PRESERVARE** | `@property` usata da `test_pannelli` — *correzione dell'inventario* |
+| 6 | copie OWUI in `public/files/` (5) | **DA APPROFONDIRE** | risorse servite da `/api/download`; causa dei 5 FAIL OWUI |
+| 7 | `impulsi_isola._carica_stato` (interno) | vedi #1 | stesso caso |
+| 8 | resti della finestra CTk / `isola_ui` | **DA PRESERVARE** | vincolo + `TICK_MS` + 173 asserzioni di `test_pannelli` |
 
 ---
 
 ## 6. Limiti
 
-1. **Nessuna prova con LM Studio o finestra reale** in questo lotto (non
-   necessaria: la rimozione riguarda un file non importato e non avviato).
-2. Gli usi esterni al backup (script non presenti nel repo) non sono escludibili.
-3. `public/files/` e `tools/test_pannelli.py` **non toccati**, come da vincolo:
-   i 13 FAIL preesistenti restano identici e non dipendono da questo file.
-4. Restano in lista i candidati **non toccati** in questo lotto: `stessa_stanza()`,
-   `diagnostics()`, `verifica_webui_db_non_toccato()`, `_carica_stato()`,
-   `resume_generated()` (vincolo §6.1), le funzioni della finestra CTk di
-   `isola_ui`, e le copie OWUI in `public/files/`.
+1. **Analisi statica + test automatici**: nessuna prova con LM Studio o finestra
+   reale (non necessaria per questa rimozione).
+2. Gli usi esterni al backup non sono escludibili.
+3. La correzione del ripristino di `Impulsi` **non è stata fatta** (esplicitamente
+   fuori perimetro): il comportamento descritto al §3 resta tale e quale.
+4. `public/files/`, `tools/test_pannelli.py`, `isola_pensiero.pyw`, `isola_ui.py`
+   e gli altri moduli **non toccati**.
 
 ---
 
 ## 7. Stato
 
-**Lotto 4 completato: eliminato esclusivamente `isola/isola_finestra_qt.py`
-(893 righe, v0.2.2, vecchio ingresso autonomo). Zero riferimenti residui nel
-codice, shell invariata (`isola_finestra_qt_modificato.avvia_applicazione`),
-`py_compile` OK sui 20 file rimanenti, 578/578 verifiche verdi, i 13 errori di
-`test_pannelli` invariati. Nessun altro file modificato.**
+**Lotto 5 completato: rimosso esclusivamente `Memoria.verifica_webui_db_non_toccato()`
+da `isola/isola_memoria.py` (0 chiamate, dict statico). Protezione di `webui.db`
+e costante `DATABASE_OWUI_VIETATO` intatte. Cinque candidati verificati e
+documentati (due reclassificati come DA PRESERVARE per usi reali, uno con difetto
+latente segnalato). `py_compile` OK sui 20 file, 578/578 verifiche verdi,
+13 errori preesistenti invariati. Nessun'altra cancellazione.**
