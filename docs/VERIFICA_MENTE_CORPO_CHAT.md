@@ -53,18 +53,40 @@ Il tool `decidi_prossima_fase` è abilitato soltanto nel turno interno avviato
 dal Controllore per un episodio progressivo specifico. Le decisioni silenziose
 non vengono mostrate né salvate come battute della cronologia.
 
+### Iniziativa autonoma H24 e percezioni ambientali
+
+Il Controllore conserva le soglie temporali, il controllo di presenza,
+l'esclusione delle attività concorrenti e la prenotazione del worker.
+Quando scatta la finestra H24, passa a Conversazione il contesto fattuale
+(ora e fascia, posizione verificata di Isola, cronologia recente, eventuale
+attività condivisa e contesto cognitivo). Isola decide se iniziare qualcosa
+o non fare nulla tramite `decidi_iniziativa_autonoma`. Il tool applica
+`start_afk()` e registra la decisione soltanto dopo aver ricevuto la scelta.
+
+Per il rumore, il CicloPonte rileva lo stimolo derivato da un movimento reale
+e lo consegna a Isola senza chiamare `plan_action()`. Isola decide se
+ignorarlo o indagarlo tramite `decidi_reazione_percezione`. Prima di avviare
+il movimento, il Controllore verifica che sia ancora lo stesso evento
+ambientale, che la percezione sia ancora valida e che il piano contenga
+un movimento verso la provenienza del suono. L'episodio resta autonomo
+(`requester="isola"`) e non produce messaggi in chat.
+
+Entrambi i turni sono interni: usano il DNA e le capacità di Conversazione,
+ma non salvano la risposta generata come battuta e consentono soltanto il
+tool previsto per quella decisione.
+
 ## Percorsi non ancora migrati
 
-Questa verifica copre il percorso ordinario della chat e la decisione sulle
-fasi progressive. Restano da migrare in fasi successive:
+Restano da migrare:
 
-- iniziativa autonoma H24 e percezioni ambientali nel CicloPonte;
-- scelta di ripresa o abbandono delle attività AFK.
+- scelta di ripresa o abbandono delle attività AFK sospese;
+- percorso di riserva del CicloPonte per messaggi non intercettati dal
+  Controllore, che continua temporaneamente a usare `IsolaPlanner`.
 
-Questi percorsi continuano temporaneamente a usare il Pianificatore. Non
-sono stati rimossi né alterati in questa fase. Il metodo legacy
-`IsolaPlanner.plan_next_phase()` resta nel codice, ma non è più collegato
-al percorso runtime delle fasi progressive.
+Il metodo legacy `IsolaPlanner.plan_next_phase()` resta nel codice, ma non
+è più collegato al percorso runtime delle fasi progressive. La decisione
+`decidi_afk()` non è più usata dal percorso H24; `plan_action()` resta
+soltanto nel percorso di riserva del Ponte.
 
 ## Limiti della verifica
 
