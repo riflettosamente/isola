@@ -118,7 +118,7 @@ Pianificatore, movimento, Controllore, memoria **intatti**.
 
 ---
 
-## 7. Stato
+## 7. Stato della diagnosi
 
 **Diagnosi completata: la catena è integra fino al payload (verificato in
 dinamica); la rottura è a valle — nella risposta del modello o nel suo parsing
@@ -126,3 +126,73 @@ dinamica); la rottura è a valle — nella risposta del modello o nel suo parsin
 
 **Non eseguito e quindi non dichiarato verificato:** qualsiasi prova su LM Studio
 o sul PC di Emi.
+
+---
+
+## 8. Proposta di riparazione — **NON APPLICATA** (solo proposta)
+
+Ordine deliberato: **prima si misura, poi si tocca il codice.** Ogni passo
+dichiara file, motivo, rischio e cosa NON fa.
+
+### Fase A — Diagnosi sul PC (prima di qualsiasi modifica, nessun codice)
+
+| # | prova | cosa risponde |
+|---|---|---|
+| A1 | **JSON grezzo** della risposta a quel messaggio (POST `/v1/chat/completions` con `tools`, log del body) | se `tool_calls` **c'è** ma in `choices[0].tool_calls` → **R2**; se **non c'è** → **R1** |
+| A2 | `GET /v1/models` + impostazioni del server/modello (voce *Tools* di LM Studio, flag del modello GGUF) | se i tool non sono esposti → **R1 lato server**, nessuna modifica di codice può risolverlo |
+| A3 | `isola_tool_audit.jsonl` della sessione reale | **riga assente** → R1/R2 (nessuna chiamata è arrivata) · **riga `ERROR`** → R3 (argomenti troncati) |
+| A4 | `max_tokens` effettivi della risposta (`finish_reason`) | `length` → R3 confermato |
+
+**Perché prima:** R1, R2 e R3 hanno la **stessa firma osservata** (narrativa, audit
+vuoto, TAB spento) e rimedi diversi. Senza A1-A3 si rischia di curare il sintomo.
+
+### Fase B — Correzioni di codice (solo dopo A, una alla volta)
+
+| passo | file:funzione | cosa | rischio | NON fa |
+|---|---|---|---|---|
+| **B1** (se R2) | `isola_llm.py` → `_post_json()` `:398` | leggere `tool_calls` da **entrambe** le posizioni: `messaggio.get("tool_calls") or scelta.get("tool_calls") or None` | **basso**, additivo e retrocompatibile | non cambia priorità, worker, streaming, contratto di ritorno |
+| **B2** (se R3) | `isola_conversazione.py` → `rispondi()` `:670` | quando `usa_strumenti` è vero, `max_tokens` dedicato (es. 2048) invece di `MAX_TOKENS=1024` | **basso**, tocca solo i turni **con** tool (i turni normali restano in streaming, identici) | non aggiunge chiamate, non tocca i prompt |
+| **B3** (se R1, **solo dopo A2**) | **nessun codice**: impostazione server/modello sul PC | abilitare l'esposizione dei tool per `gemma4-12b-qat-…` | — | — |
+| **B4** (opzionale, diagnosi) | `isola_conversazione.py` → `_registra_audit()` | una riga `NOCALL` quando il payload conteneva `tools` e nessuna `tool_calls` è arrivata | basso, **solo osservazione**: non esegue nulla | non esegue, non forza, non riprova |
+
+**Se A1 mostra che il modello non produce mai `tool_calls`** (R1 puro), l'unica
+leva accettabile è **B3** (impostazioni) oppure una **revisione del blocco
+condizionale del system prompt** (`isola_conversazione.py:316`) — quest'ultima va
+**approvata esplicitamente**, perché tocca il comportamento conversazionale.
+
+### Fase C — Verifiche
+
+1. **Automatiche (nuove, in `tools/`)**: `_post_json` con `tool_calls` in
+   **entrambe** le posizioni (finto server) · payload con `tools` → `max_tokens`
+   dedicato · turno senza `tool_calls` → narrativa invariata · audit `NOCALL`
+   (se B4 approvato) · regressione completa (`test_pannelli` 833/13 invariato).
+2. **PC (dichiarare esplicitamente):** stesso messaggio due volte → (i) body grezzo,
+   (ii) TAB AZIONE che si attiva, (iii) righe in `isola_tool_audit.jsonl`
+   (`avvia_azione_fisica`, esito), (iv) **un solo** spostamento e posizione
+   aggiornata una volta, (v) **caso di rifiuto**: se Isola rifiuta, **nessuna**
+   azione deve partire (B1-B4 non devono mai forzarla).
+
+### Cosa NON fare (vincoli)
+
+- ❌ `tool_choice: "required"` o chiamata forzata a `avvia_azione_fisica`:
+  **forzerebbe l'esecuzione di azioni che Isola ha deciso di rifiutare**.
+- ❌ un fallback che «esegue comunque» quando il modello non chiama: romperebbe
+  *Isola è l'unica decisore*.
+- ❌ una seconda chiamata a Gemma per chiedere «perché non hai chiamato il tool»:
+  vieta l'aggiunta di chiamate LLM.
+- ❌ modificare `plan_action`, la logica di movimento, la memoria o gli audit
+  esistenti; riscrivere `isola_tool_audit.jsonl`.
+- ❌ toccare i prompt della conversazione senza approvazione esplicita.
+
+### Decisioni aperte (servono a Emi)
+
+1. **A2**: se il server non espone i tool, la riparazione è un'impostazione, non
+   del codice — serve conferma di chi accende LM Studio.
+2. **B4**: aggiungere o meno la riga `NOCALL` in audit (è diagnostica, non
+   funzione).
+3. **Revisione del blocco condizionale** (solo se R1 puro): approvazione esplicita.
+4. **`required` nello schema** di `avvia_azione_fisica`: valutare se aggiungere
+   `["obiettivo"]` (aumenta la pressione sul modello a produrre argomenti validi;
+   non costringe a eseguire).
+
+**Stato: nessuna fase applicata.** In attesa di A1-A3 (o del via per B1/B2).
