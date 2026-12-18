@@ -1980,13 +1980,13 @@ class Controllore:
             return json.dumps({"applicata": False,
                                "motivo": "Decisione o valore azione non valido."},
                               ensure_ascii=False)
-        self._iniziativa_tool_applicata = True
         attivita = str(attivita or "").strip()[:240]
         frase = str(frase or "").strip()[:300]
         if azione and not attivita:
             return json.dumps({"applicata": False,
                                "motivo": "Un'attività scelta deve avere un obiettivo."},
                               ensure_ascii=False)
+        self._iniziativa_tool_applicata = True
         evento = None
         if azione:
             evento = self.azioni.start_afk(
