@@ -3096,6 +3096,7 @@ class Controllore:
                 LOGGER.debug("Posizioni non rileggibili dopo il piano", exc_info=True)
 
             episodio_precedente = None
+            episodio_sostituito = False
             try:
                 # Sostituzione atomica rispetto al tick che avanza i passi.
                 # La vecchia attività viene archiviata solo dopo la cancellazione.
@@ -3111,6 +3112,7 @@ class Controllore:
                         if not annullamento.ok:
                             event = annullamento
                         else:
+                            episodio_sostituito = True
                             # Se viene sostituita un'iniziativa AFK, la
                             # nuova attività richiesta da Emi non deve
                             # ereditare il latch di sospensione precedente.
@@ -3124,8 +3126,7 @@ class Controllore:
                     else:
                         event = self.azioni.start_generated(
                             outcome, requester="emi", richiesta=testo)
-                if (episodio_precedente
-                        and str(episodio_precedente.get("status") or "") == "ANNULLATO"):
+                if episodio_sostituito and episodio_precedente:
                     self._salva_resoconto(episodio_precedente)
             finally:
                 _rilascia_planner()
