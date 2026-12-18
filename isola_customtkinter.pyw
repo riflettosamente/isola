@@ -804,8 +804,13 @@ class CicloPonte:
         except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
             return
         if not stimolo:
-            # stessa stanza o posizione ignota: il rumore e' cessato e la
-            # prossima separazione potra' ripartire da zero
+            # Evento superato (stessa stanza, posizione ignota o Emi già
+            # altrove): consumarlo evita che riemerga dopo un altro movimento.
+            if evento is not None:
+                try:
+                    consuma_evento_ambientale(evento)
+                except Exception:  # noqa: BLE001
+                    pass
             self._rumore_percepito = ""
             self._rumore_ripresa_da = 0.0
             return
