@@ -1910,6 +1910,13 @@ class Controllore:
               "Se non desideri un'attività, usa lo stesso strumento con "
               "azione=false. Non parlare in chat: questo è un turno interno."
         )
+        # La preparazione del contesto può aver richiesto tempo: ricontrolla
+        # Emi prima di aprire il turno interno.
+        if self.sta_scrivendo or self.cognizione.chat_attiva or self.emi_attivo():
+            rilascia = getattr(self, "rilascia_pianificatore", None)
+            if prenotato and callable(rilascia):
+                rilascia()
+            return False
         self._voce_in_corso.set()
         self._iniziativa_in_corso = True
 
@@ -2038,6 +2045,11 @@ class Controllore:
                 return False
             if not prenotato:
                 return False
+        if self.sta_scrivendo or self.cognizione.chat_attiva:
+            rilascia = getattr(self, "rilascia_pianificatore", None)
+            if prenotato and callable(rilascia):
+                rilascia()
+            return False
         self._voce_in_corso.set()
         self._percezione_evento = dict(evento)
         self._percezione_stimolo = str(stimolo)
