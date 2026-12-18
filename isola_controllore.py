@@ -3146,6 +3146,13 @@ class Controllore:
                             event = annullamento
                         else:
                             episodio_sostituito = True
+                            # L'episodio precedente è terminale: non deve
+                            # lasciare latch o scadenze attivi anche se il
+                            # nuovo avvio viene rifiutato.
+                            self._sospeso = False
+                            self._sospeso_da = 0.0
+                            self._messaggio_arrivato = 0.0
+                            self._azione_scadenza = 0.0
                             event = self.azioni.start_generated(
                                 outcome, requester="emi", richiesta=testo)
                     else:
