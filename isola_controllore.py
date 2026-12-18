@@ -8,8 +8,8 @@ version: 1.0.0
   conversazionale lascia proseguire l'attività. Durante la classificazione
   il passo corrente viene sospeso, così la posizione di Isola non cambia
   mentre Gemma prepara il nuovo piano. Se è conversazione, il passo riprende.
-  Nessuna nuova fase o rivalutazione automatica; la posizione di Emi viene
-  riletta dopo Gemma.
+  Nessuna nuova fase o rivalutazione automatica; la posizione di Isola
+  viene riletta dopo Gemma, senza calcolare un rientro automatico.
 
 0.9.1 — STATO DELLA DECISIONE: MAI ANTICIPATO
   registra_decisione_afk(..., avviata, motivo): la riga 'Avvio:'
@@ -3119,8 +3119,9 @@ class Controllore:
                 ) | {"tipo": "azione_non_avviata",
                      "motivo": "motore azioni assente"}
 
-            # La posizione viene riletta DOPO l'elaborazione di Gemma:
-            # nessuna decisione usa uno snapshot di Emi ormai superato.
+            # La posizione di Isola viene riletta DOPO Gemma: il
+            # piano parte dal luogo in cui si trova davvero al momento
+            # dell'avvio. Non viene pianificato un rientro automatico.
             try:
                 presenza_corrente = leggi_presenza(
                     getattr(self.cognizione, "uploads_dir", None))
