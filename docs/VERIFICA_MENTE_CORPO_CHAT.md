@@ -59,8 +59,12 @@ Il Controllore conserva le soglie temporali, il controllo di presenza,
 l'esclusione delle attività concorrenti e la prenotazione del worker.
 Quando scatta la finestra H24, passa a Conversazione il contesto fattuale
 (ora e fascia, posizione verificata di Isola, cronologia recente, eventuale
-attività condivisa e contesto cognitivo). Isola decide se iniziare qualcosa
-o non fare nulla tramite `decidi_iniziativa_autonoma`. Il tool applica
+attività condivisa e contesto cognitivo). Il ritmo giornaliero orientativo
+(risveglio 7-10, colazione e igiene, spuntino verso le 11, pranzo verso le
+13, tempo libero, cena 18-18:30, riposo 22-01) è un riferimento temporale:
+non introduce ancora una simulazione dei bisogni fisiologici. Isola decide
+se iniziare qualcosa o non fare nulla tramite `decidi_iniziativa_autonoma`.
+Il tool applica
 `start_afk()` e registra la decisione soltanto dopo aver ricevuto la scelta.
 
 Per il rumore, il CicloPonte rileva lo stimolo derivato da un movimento reale
