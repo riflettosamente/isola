@@ -1111,6 +1111,11 @@ class Controllore:
         return self.cognizione.chat_attiva
 
     @property
+    def decisione_interna_in_corso(self) -> bool:
+        """True mentre Conversazione sta eseguendo una voce/decisione interna."""
+        return self._voce_in_corso.is_set()
+
+    @property
     def sta_scrivendo(self) -> bool:
         """True finche' la risposta di Isola e' in produzione.
 
