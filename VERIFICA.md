@@ -1,152 +1,111 @@
-# VERIFICA — Soluzione alla concorrenza T3b/T3c: analisi delle alternative
+# VERIFICA — Soluzione B implementata: contesto per richiesta con `threading.local()`
 
-**Data:** 18-12-2026 · **sola analisi: nessun codice, prompt o configurazione modificato · nessuna soluzione applicata.**
-**`save_visual_note` resta un problema SEPARATO e NON è risolto da questa analisi.**
+**Data:** 18-12-2026 · **1 sorgente modificato · `test_diagnosi_tool` 27/27 · B7: nessun fallimento introdotto.**
+**`save_visual_note` resta un problema SEPARATO, non toccato.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. Anatomia del problema (fatti, dal codice)
+## 1. File modificati e versioni
 
-### 1.1 Chi scrive e chi legge
-
-| campo | scrittori | lettori |
+| file | da → a | cosa |
 |---|---|---|
-| `_richiesta_corrente` | **solo `_inoltra()`** (`:3759`, azzerato `:3808`) | `avvia_azione_fisica:3264`, `gestisci_chiarimento_attivita:3372` |
-| `_azione_chat_abilitata` | **solo `_inoltra()`** (`:3799`, azzerato `:3807`) | `avvia_azione_fisica:3258`, `gestisci_chiarimento_attivita:3354` |
+| `isola/isola_controllore.py` | `1.5.0` → **`1.5.1`** | rimossi `_richiesta_corrente` e `_azione_chat_abilitata`; + **`_slot_turno()`** (slot `threading.local`, creato pigramente) · `_inoltra()` diventa wrapper che imposta/azzera lo slot in `finally`, corpo spostato in **`_inoltra_turno()`** · i **2 handler** leggono solo lo slot |
+| `tools/test_diagnosi_tool.py` | 21 → **27 verifiche** | T3 riscritto come **due `_inoltra` reali concorrenti**; nuova sezione **B2**; T5a/T5a2 sul wrapper |
+| `tools/test_afk · test_condivisa · test_h24 · test_p5 · test_problemi` | asserzioni | solo allineamento `version: 1.5.1` del Controllore |
 
-Sono **stato di turno** (nascono e muoiono con un turno) conservato su un
-**oggetto singleton** (il Controllore), letto da handler che possono girare in un
-turno diverso da quello che li ha scritti.
-
-### 1.2 Thread effettivi
-
-| thread | cosa esegue |
-|---|---|
-| `_thread_invio` (`:3823`) | `_invia_sotto()` → `_inoltra()` — **unico percorso di produzione** (`invia()` **non ha chiamanti**: verificato) |
-| thread della finestra | `tick()` (`isola_finestra_qt_modificato:1622`) → `_avanza_azioni` → `_voce_isola` |
-| thread dedicati | `_esegui_turno_ripresa` (`:2570`), iniziativa (`:1988`), percezioni (`:2136`), decisione progressiva (`:1612`) |
-| worker LLM | `isola_llm` (unico) |
-
-### 1.3 Raggiungibilità: cosa chiude oggi la corsa
-
-- **`invia_in_thread:3821`** → `if self._thread_invio and self._thread_invio.is_alive(): return` → un secondo messaggio durante un turno **viene SCARTATO** (non accodato): i due `_inoltra` **non si sovrappongono** per questa via.
-- I turni interni e `_voce_isola` girano su thread **diversi** e **non scrivono** questi due campi: condividono solo `Conversazione` (test C1: sicuro).
-- **Conclusione:** T3b/T3c sono **difetti reali del disegno dello stato**, ma con gli ingressi attuali la sovrascrizione **non è raggiungibile dalla finestra** — lo è solo se: (a) si wiresse `invia()`, (b) un percorso futuro chiamasse `_inoltra` direttamente, (c) il test sintetico che l'ha dimostrata.
-- **Nota collaterale:** il guard **perde** i messaggi concorrenti: è una serializzazione accidentale con un effetto collaterale (messaggio di Emi perso), non una coda.
+**Non modificati:** prompt, schema degli strumenti, `isola_llm.py`, `isola_conversazione.py`, `isola_azioni.py`, `isola_pianificatore.py`, `isola_memoria.py`, `isola_customtkinter.pyw`, `isola_finestra_qt_modificato.py`, `isola_cognitive_engine.py`, `save_visual_note`, **guard `invia_in_thread():3821` (scarto invariato)**, H24, AFK, percezioni, attività condivise.
 
 ---
 
-## 2. Alternative a confronto
-
-| | **A — Serializzare i turni** | **B — Contesto per richiesta (stato non condiviso)** | **C — Richiesta come parametro del tool** | **D — Rimuovere il gate** |
-|---|---|---|---|---|
-| **idea** | un lock/coda attorno al turno (`_inoltra` → `rispondi`) | i due campi diventano **per-thread** (`threading.local()`): ogni turno ha il suo slot, impostato e azzerato in `try/finally` | la richiesta passa nello **schema** del tool e torna nei parametri | niente gate |
-| **garanzia 1 (nessuna sovrascrizione)** | ✅ | ✅ (slot separati per costruzione) | ✅ | ❌ |
-| **garanzia 2 (richiesta giusta per `avvia_azione_fisica`)** | ✅ (turno unico) | ✅ (letta dallo stesso thread che ha eseguito `rispondi`) | ⚠️ dipende dal modello (può ometterla o sbagliarla) | ❌ |
-| **garanzia 3 (chat vs turni interni)** | ✅ ma **accodandoli** | ✅ per costruzione: i turni interni hanno un thread e slot vuoto → gate rifiuta come oggi | ⚠️ serve un altro criterio | ❌ |
-| **rischio principale** | il lock avvolge `rispondi()` (LLM, decine di secondi) → **tick/UI in attesa**, iniziativa H24 e percezioni in coda, rischio di stallo con la preemzione della chat | se un giorno un turno girasse su un thread riusato, lo slot andrebbe azzerato comunque dal `finally` (mitigato); stato meno ispezionabile da `self` | cambia **schema e prompt** (vincolo: non toccare), il modello potrebbe non restituirlo, e il vincolo «solo in chat» andrebbe riformulato | perde il vincolo «solo durante una richiesta chat di Emi» |
-| **impatto sui moduli** | `isola_controllore.py` (+lock/attesa), probabili test più fragili, possibile interazione con H24 | **solo `isola_controllore.py`** (definizione slot + 2 gate + `_inoltra`) | shell (schema) + handler | shell + handler |
-| **impatto su H24/AFK/percezioni/memoria** | **alto** (ritardi e code) | **nessuno** | nessuno | nessuno |
-| **secondo sistema decisionale** | no | no | no | no |
-
-**Perché A è meno adatta di quanto sembri:** la serializzazione **esiste già**
-(guard `:3821`) e il suo effetto collaterale è che i messaggi concorrenti
-**vengono persi**. Formalizzarla significherebbe scegliere tra: (i) tenere lo
-scarto (nessun guadagno per T3b/T3c, che restano coperti solo se un nuovo
-ingresso chiama `_inoltra`) o (ii) mettere una coda vera, cambiando il
-comportamento di H24 (i messaggi non verrebbero più persi) — una modifica
-comportamentale **fuori perimetro**. Inoltre il lock su `rispondi()` rischia di
-bloccare il tick mentre aspetta l'LLM.
-
----
-
-## 3. Soluzione raccomandata: **B — contesto per richiesta (slot per thread)**
-
-### 3.1 Disegno
+## 2. Soluzione applicata
 
 ```python
-# isola_controllore.py, __init__
-self._turno = threading.local()          # slot per-thread, nessun lock
+# __init__ (pigro, come _risposte()) — NESSUN lock, NESSUNA coda
+def _slot_turno(self) -> threading.local: ...
 
-# _inoltra()  (unico scrittore, come oggi)
-self._turno.richiesta = testo
-self._turno.chat = True
-try:
-    ...                                   # _chat → rispondi → ciclo tool
-finally:
-    self._turno.richiesta = ""
-    self._turno.chat = False              # azzeramento SEMPRE, come oggi
+# _inoltra(): ingresso/uscita del turno
+slot = self._slot_turno(); slot.richiesta = testo; slot.chat = True
+try:    return self._inoltra_turno(testo)      # corpo invariato
+finally: slot.richiesta = ""; slot.chat = False
 
-# gate nei due handler (sostituisce getattr(self, "_azione_chat_abilitata", False))
-if not getattr(self._turno, "chat", False):  → rifiuto
-richiesta = str(getattr(self._turno, "richiesta", "") or "")
+# i due handler: lettura SOLO dal proprio thread
+if not getattr(self._slot_turno(), "chat", False):  → rifiuto
+richiesta = str(getattr(self._slot_turno(), "richiesta", "") or "")
 ```
 
-### 3.2 Perché soddisfa i quattro obiettivi
-
-1. **Nessuna sovrascrizione**: lo slot è del thread, non dell'istanza → due
-   turni concorrenti non possono più leggersi l'un l'altro (la prova T3b diventa
-   impossibile per costruzione).
-2. **Richiesta giusta**: `avvia_azione_fisica` legge la richiesta **del thread
-   in cui sta girando il ciclo tool**, che è lo stesso thread di `_inoltra` che
-   l'ha scritta → associazione garantita, non sperata.
-3. **Chat vs turni interni**: i turni interni girano su thread propri → il loro
-   slot è vuoto → il gate rifiuta **esattamente come oggi**; nessuna coda, nessun
-   lock, nessun ritardo per iniziativa autonoma, percezioni o ripresa.
-4. **Nessun secondo decisore**: la decisione resta di Isola in `Conversazione`;
-   non si aggiunge logica, solo la **sede** dello stato.
-
-### 3.3 Cosa NON cambia
-
-`invia_in_thread` (guard `:3821`, scarto dei messaggi concorrenti) · priorità e
-worker `isola_llm` · `plan_action`, movimento, posizioni · iniziativa AFK
-(`start_afk`, `decidi_afk` remoto), percezioni, memoria, attività condivisa ·
-prompt e schema degli strumenti · `_voce_isola` e i turni interni.
-
-### 3.4 Rischi residui della scelta B
-
-1. Stato **meno ispezionabile**: i test che leggono `self._azione_chat_abilitata`
-   vanno aggiornati (oggi: solo `tools/test_diagnosi_tool.py`).
-2. Se un handler venisse invocato **fuori** da un turno (test, percorso futuro),
-   lo slot è vuoto → rifiuto, come il default attuale: **comportamento sicuro**.
-3. Se in futuro i turni girassero su un **pool di thread riusati**, il `finally`
-   resta l'unica garanzia: va mantenuto (come già oggi).
-4. Non risolve ciò che il guard **nasconde**: il messaggio concorrente viene
-   comunque **scartato** da `:3821` — è una questione separata (H24), non toccata.
+- **Inizializzazione all'inizio del percorso e azzeramento sempre nel `finally`**, vale anche per le uscite anticipate (gate, rifiuti, episodio attivo).
+- **Ogni handler legge esclusivamente il contesto del proprio turno chat**: lo slot è del thread che esegue `rispondi()`, lo stesso di `_inoltra()` che lo ha scritto.
+- **Nessun lock, nessuna coda, nessun secondo decisore**: la decisione resta di Isola in `Conversazione`; è cambiata solo la *sede* dello stato.
+- **Invariati per costruzione:** turni interni su thread propri → slot vuoto → entrambi gli handler rifiutano; `_voce_isola` idem; H24, AFK, percezioni, memoria, attività condivise, priorità worker senza cambi.
 
 ---
 
-## 4. Test necessari PRIMA dell'implementazione
+## 3. Test eseguiti — risultati effettivi
 
-| # | test | verifica |
+### 3.1 `tools/test_diagnosi_tool.py` → **27 OK, 0 FAIL**
+
+| blocco | verifica | esito |
 |---|---|---|
-| **B1** | due thread, ciascuno con il proprio turno, handler intercettato | ogni handler legge la **propria** richiesta → T3b diventa impossibile |
-| **B2** | `avvia_azione_fisica` dentro il turno A e dentro il turno B | richiesta di A rispettivamente di B, **mai incrociata** (garanzia 2) |
-| **B3** | chiamata **fuori** da un turno (slot vuoto) | rifiuto identico all'attuale («solo durante una richiesta chat») |
-| **B4** | turno interno con `strumenti_consentiti=[...]` | slot vuoto → tool fisico **rifiutato**, come oggi |
-| **B5** | `_voce_isola` (flag assente) | rifiuto invariato |
-| **B6** | invariati: iniziativa AFK, percezioni sonore, memoria/`ORIGINE_AFK`, attività condivisa, priorità chat, guard `:3821` | nessun cambi di comportamento |
-| **B7** | regressione completa (`test_diagnosi_tool` con asserzioni aggiornate, `test_condivisa`, `test_afk`, `test_problemi`, `test_h24`, `test_p6`, `test_pannelli` 833/13) | 0 FAIL |
-| **B8** | **PC (da dichiarare)**: messaggio vero → tool eseguito, riga in `isola_tool_audit.jsonl` con la richiesta corretta | prova reale |
+| **B1** (T3b/T3c riscritti) | **due chiamate CONCORRENTI reali a `_inoltra()`**, richieste diverse, stesso Controllore: ciascuno ha visto `chat=True` e **la propria** richiesta, all'ingresso e dopo la finestra di concorrenza | **OK — 0 contaminazioni** |
+| **B2a** | `avvia_azione_fisica` nel turno A → memoria: `Richiesta di Emi: richiesta A di Emi` | **OK** |
+| **B2b** | turno B → `richiesta B di Emi`, **nessuna traccia della A** | **OK** |
+| **B2c** | `gestisci_chiarimento_attivita` nel turno C → `resume_staged_decision("chiarimento per la C")` | **OK** |
+| **B2d** | slot vuoto → **entrambi gli handler rifiutano** | **OK** |
+| **B2e** | entrambi leggono **solo** `_slot_turno()`, nessun vecchio campo | **OK** |
+| T2a-b | gate con slot attivo/inattivo | **OK** |
+| T4a-c | payload con tutti i tool, nessun filtro, blocco prompt | **OK** |
+| T5a/T5a2 | `_voce_isola` non imposta il contesto · `_inoltra` imposta e azzera lo slot nel `finally` | **OK** |
+| T5b-e | senza filtro, `rispondi(solo_isola=True)`, handler rifiutato | **OK** |
+| C1a-c | stessa `Conversazione` su 2 thread: 0 eccezioni, nessun incrocio | **OK** |
+| C2a-e | coda `IsolaLLM` (6 thread): max parallelo **1**, payload invariati, 6 echi = 6 richieste | **OK** |
+
+### 3.2 Regressione B7 — fallimenti preesistenti vs introdotti
+
+| suite | esito | classe |
+|---|---|---|
+| `test_pannelli.py` | **833 OK, 13 FAIL — identici al repository di partenza** | **preesistenti, invariati** |
+| `test_diagnosi_tool.py` | **27 OK, 0 FAIL** | verdi |
+| `test_problemi.py` | **31 OK, 4 FAIL** (`3a`, `3b` su avvio in chat, `4a`, `4b` versioni) | **preesistenti** (registrati dopo l'import) |
+| `test_condivisa.py` | crash: `'CicloPonte' object has no attribute 'richiedi_iniziativa'` | **preesistente** (`71b413d` ha rimosso la porta dalla shell) |
+| `test_afk.py` | crash: `cannot import name 'AFK_SYSTEM_PROMPT'` | **preesistente** (simbolo rimosso dal Pianificatore upstream) |
+| `test_h24.py` | crash: `cannot import name 'RIPRESA_SYSTEM_PROMPT'` | **preesistente** (idem) |
+| `test_p6.py` | crash: `'CicloPonte' object has no attribute '_iniziativa'` | **preesistente** (`_iniziativa` è passata al Controllore) |
+| `test_ricordi.py` · `test_diag.py` | **79/0 · 37/0** | verdi |
+| `test_memvisiva.py` | **42 OK, 2 FAIL** (`6a` aspetta memoria_visiva `0.2.0`, realtà `0.3.0`; `6c` aspetta conversazione `0.5.2`/shell `1.5.1`, realtà `0.6.2`/`2.3.0`) | **preesistenti** (versioni cambiate dall'import) |
+| `test_separazione.py` | **29 OK, 1 FAIL** (`8 versioni`, stesso motivo: `0.6.2`/`2.3.0`) | **preesistente** (idem) |
+
+**Nessun fallimento è stato introdotto da questa modifica.** Le uniche
+asserzioni toccate in questo lotto sono le **versioni del Controllore**
+(`1.5.1`) in 5 file di test; i 9 problemi sopra derivano dall'import del
+repository upstream (simboli rimossi: `richiedi_iniziativa`, `AFK_SYSTEM_PROMPT`,
+`RIPRESA_SYSTEM_PROMPT`, `_iniziativa` nella shell) e da versioni non
+rallineate (`0.3.0`, `0.6.2`, `2.3.0`).
+
+### 3.3 Verifica finale sui vecchi campi condivisi
+
+| verifica | esito |
+|---|---|
+| assegnazioni/letture di `_azione_chat_abilitata` / `_richiesta_corrente` come stato | **0** |
+| residui nei sorgenti | **2**, nel **changelog** che documenta la rimozione (`isola_controllore.py:69-70`) — documentazione, non codice |
+| residui nei test | **1**: `test_diagnosi_tool.py:375`, l'**asserzione di assenza** |
+| `py_compile` su `isola/*.py isola/*.pyw` | **OK** (20 file) |
 
 ---
 
-## 5. Fuori perimetro
+## 4. Limiti delle verifiche
 
-- **`save_visual_note`**: problema **separato**, **non risolto** da questa
-  analisi (le cause restano P1/P2 del report precedente: modello o posizione dei
-  `tool_calls`).
-- Nessuna modifica a prompt, schema degli strumenti, `isola_llm.py`, H24, AFK,
-  percezioni, memoria, attività condivise.
-- Nessuna coda, nessun lock, nessun secondo sistema decisionale introdotti.
+1. **Nessuna prova con LM Studio o finestra reale**: tutto eseguito con oggetti finto/LLM finto → **non è verificato** il comportamento reale con Gemma (B8 aperto: messaggio vero → riga in `isola_tool_audit.jsonl` con la richiesta corretta).
+2. **Concorrenza esercitata con 2 thread** e finestra di 250 ms: prova l'interleaving, non il carico reale.
+3. **Le suite non allineate al repository importato restano tali** (9 problemi in §3.2): il riallineamento è fuori perimetro di questo lotto.
+4. **`save_visual_note` non è toccato e non è risolto** (cause P1/P2).
+5. Il **guard `invia_in_thread():3821`** continua a **scartare** i messaggi concorrenti: la soluzione B elimina la contaminazione dello stato, **non** la perdita dei messaggi (questione H24, non toccata).
 
 ---
 
-## 6. Stato
+## 5. Stato
 
-**Analisi conclusa: alternative A/B/C/D confrontate con garanzie, rischi e
-impatto sui moduli; raccomandata la soluzione B (stato per richiesta, slot per
-thread) con i suoi 4 rischi residui; 8 test (B1-B8) definiti per prima
-dell'implementazione. Nessuna modifica applicata.**
+**Soluzione B implementata: slot thread-local per richiesta, wrapper `_inoltra` con `finally`, 2 handler aggiornati. `test_diagnosi_tool` 27/27 (B1, B2a-e, T2-T5, C1, C2); regressione B7 con **0 fallimento introdotto**; residui ai vecchi campi **0 nel codice**. Nessun lock, coda, prompt, schema o `isola_llm.py` toccato; guard `invia_in_thread` invariato; `save_visual_note` fuori perimetro.**
+
+**Non eseguito e quindi non dichiarato superato:** qualsiasi prova runtime con LM Studio o finestra reale.

@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.5.0
+version: 1.5.1
 
 1.5.0 — LA RIPRESA DELLE ATTIVITÀ È DECISA DA ISOLA
   Il Controllore conserva soglia di silenzio, sospensione e serializzazione
@@ -65,6 +65,16 @@ version: 1.5.0
   dice 'si' SOLO dopo event.ok, 'non partita (motivo)' se il motore
   ha rifiutato, 'nessuna attivita' se Gemma non ha scelto nulla.
   Formato della memoria INVARIATO (stesse quattro etichette).
+0.9.1 — CONTESTO PER RICHIESTA (SOLUZIONE B, T3b/T3c)
+  Eliminati i campi condivisi _richiesta_corrente e
+  _azione_chat_abilitata: lo stato del turno vive in uno slot
+  thread-local (self._slot_turno()), impostato all'ingresso di
+  _inoltra() e azzerato SEMPRE nel finally, anche sulle uscite
+  anticipate. I due handler leggono SOLO lo slot del proprio thread:
+  due turni concorrenti non possono piu' contaminarsi, e un turno
+  interno o _voce_isola (slot vuoto) continuano a essere rifiutati.
+  Nessun lock, nessuna coda, nessun cambi ad H24/AFK/percezioni.
+
 0.9.0 — MEMORIA DELLE DECISIONI AFK
   ORIGINE_AFK = "decisione_afk" + registra_decisione_afk():
   decisione, attivita', frase di Gemma, data e ora. Stato corrente
@@ -3255,13 +3265,15 @@ class Controllore:
                                "motivo": "Il motore delle azioni non è disponibile."},
                               ensure_ascii=False)
 
-        if not getattr(self, "_azione_chat_abilitata", False):
+        # 0.9.1 — CONTESTO PER RICHIESTA: si legge SOLO lo slot del
+        # thread corrente, mai un campo condiviso sull'istanza.
+        if not getattr(self._slot_turno(), "chat", False):
             return json.dumps({
                 "avviata": False,
                 "motivo": "Lo strumento è disponibile solo durante una richiesta chat di Emi.",
             }, ensure_ascii=False)
 
-        richiesta = str(getattr(self, "_richiesta_corrente", "") or "")
+        richiesta = str(getattr(self._slot_turno(), "richiesta", "") or "")
         piano = validate_plan({
             "azione": True, "obiettivo": obiettivo,
             "passi": passi if isinstance(passi, list) else [],
@@ -3351,7 +3363,9 @@ class Controllore:
         Questo handler non chiama modelli: verifica lo stato atteso e
         applica la transizione richiesta al motore delle azioni.
         """
-        if not getattr(self, "_azione_chat_abilitata", False):
+        # 0.9.1 — CONTESTO PER RICHIESTA: stessa regola di
+        # avvia_azione_fisica, solo lo slot del thread corrente.
+        if not getattr(self._slot_turno(), "chat", False):
             return json.dumps({
                 "applicato": False,
                 "motivo": "Strumento disponibile solo durante un turno chat di Emi.",
@@ -3369,7 +3383,7 @@ class Controllore:
                 "motivo": "Esito non valido: scegliere risolto oppure annulla.",
             }, ensure_ascii=False)
 
-        richiesta = str(getattr(self, "_richiesta_corrente", "") or "")
+        richiesta = str(getattr(self._slot_turno(), "richiesta", "") or "")
         episodio = None
         with self._mx_avanzamento:
             episodio = getattr(self.azioni, "episode", None)
@@ -3667,8 +3681,40 @@ class Controllore:
         except Exception:  # noqa: BLE001
             return False
 
+    def _slot_turno(self) -> threading.local:
+        """Contesto del turno corrente: thread-local, nessun lock.
+
+        0.9.1 — SOLUZIONE B: ogni turno gira nel proprio thread
+        (_invia_sotto, tick della finestra, thread interni), quindi lo
+        slot e' DEL TURNO e non dell'istanza: due turni concorrenti non
+        possono piu' sovrascrivere la richiesta o il flag l'uno con
+        l'altro. Creato pigramente perche' i test costruiscono il
+        Controllore senza passare da __init__.
+        """
+        slot = self.__dict__.get("_turno")
+        if slot is None:
+            slot = threading.local()
+            self.__dict__["_turno"] = slot
+        return slot
+
     def _inoltra(self, testo: str) -> dict[str, Any]:
-        """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        """Unica valutazione del messaggio di Emi (gate gia' fatto).
+
+        0.9.1 — CONTESTO PER RICHIESTA: il turno imposta QUI il proprio
+        slot (richiesta + chat) e lo azzera SEMPRE nel finally, quindi
+        anche nei rami di uscita anticipata.
+        """
+        slot = self._slot_turno()
+        slot.richiesta = testo
+        slot.chat = True
+        try:
+            return self._inoltra_turno(testo)
+        finally:
+            slot.richiesta = ""
+            slot.chat = False
+
+    def _inoltra_turno(self, testo: str) -> dict[str, Any]:
+        """Corpo del turno: gate, contesto operativo, risposta."""
         # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA. Va letta PRIMA di
         # segnala_attivita_chat(), che aggiorna l'orologio: altrimenti la
         # finestra partirebbe da questo messaggio e non da quello
@@ -3756,7 +3802,8 @@ class Controllore:
         # Isola, dentro Conversazione.rispondi(). Se decide un'azione,
         # Gemma invoca avvia_azione_fisica; il Controllore non formula un
         # secondo verdetto e non anticipa la decisione.
-        self._richiesta_corrente = testo
+        # La richiesta del turno e' nello slot thread-local impostato
+        # dal wrapper _inoltra (nessun campo condiviso sull'istanza).
         contesto_operativo = []
         if episodio_aperto and isinstance(episodio_attivo, dict):
             contesto_operativo.append(
@@ -3796,16 +3843,13 @@ class Controllore:
                 + " L'attività condivisa resta aperta finché Emi non ne dichiara "
                   "esplicitamente la conclusione."
             )
-        self._azione_chat_abilitata = True
-        try:
-            if contesto_operativo:
-                return self._chat(
-                    testo, contesto_decisione="\n".join(contesto_operativo)
-                )
-            return self._chat(testo)
-        finally:
-            self._azione_chat_abilitata = False
-            self._richiesta_corrente = ""
+        # Il contesto del turno (richiesta + chat) e' gestito dal
+        # wrapper _inoltra: qui si risponde soltanto.
+        if contesto_operativo:
+            return self._chat(
+                testo, contesto_decisione="\n".join(contesto_operativo)
+            )
+        return self._chat(testo)
 
 
     def invia_in_thread(self, testo: str) -> None:
