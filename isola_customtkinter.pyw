@@ -1,7 +1,17 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.4.2
+version: 1.5.0
 
+1.5.0 — RIORGANIZZAZIONE AUTONOMIA AFK
+  _iniziativa(): UNA sola decisione con decidi_afk() che riceve le
+  ultime battute reali (nuovo _ultime_battute()), l'eventuale
+  attivita' condivisa aperta, orario/fascia e contesto cognitivo.
+  Rimossi i due rifiuti automatici per attivita' condivisa: il
+  residuo ora e' CONTESTO per Gemma, non un divieto. Avvio con
+  start_afk(); registro della decisione in memoria (origine
+  distinta); se Emi torna durante l'elaborazione NON parte nulla.
+  richiedi_iniziativa() invariata nel resto (chat, episodio,
+  pianificatore occupato).
 1.4.2 — MEMORYVISION: SCHEMA save_visual_note ALLINEATO (test 1)
   Lo schema registrato per Gemma non esponeva `impressione` e
   descriveva `description` come «cosa si vede, cosa si prova»:
@@ -953,11 +963,9 @@ class CicloPonte:
         """
         if not (self.pianificatore and self.azioni and self.cognizione):
             return False
-        # 1.4.0 — ATTIVITA' CONDIVISA APERTA: H24 non avvia un'iniziativa
-        # estranea a un lavoro che Isola e Emi hanno lasciato a meta'.
-        if self._attivita_condivisa():
-            LOGGER.info("iniziativa rifiutata: attivita' condivisa aperta")
-            return False
+        # 1.5.0 — L'ATTIVITA' CONDIVISA NON BLOCCA PIU' LA PORTA: e' Gemma
+        # a valutarla, dentro la SUA unica decisione AFK (vedi _iniziativa).
+        # Il residuo viene passato come contesto, non usato come divieto.
         # PASSO 4 — porta unica delle iniziative autonome: se Emi sta (o
         # ha appena finito di) scrivere, nessuna nuova iniziativa. Chiude
         # la corsa fra il controllo di chat_attiva nel tick e questo
@@ -985,26 +993,64 @@ class CicloPonte:
         self._thread_pianificatore.start()
         return True
 
-    def _iniziativa(self) -> None:
-        """Thread: Gemma sceglie (o non sceglie) un'attivita' autonoma."""
+    def _ultime_battute(self, limite: int = 6) -> str:
+        """Ultime battute REALI della cronologia, per la decisione AFK.
+
+        Le legge dalla conversazione (SQLite -> storia()), non da
+        template ne' da riepiloghi: sono le parole scambiate.
+        """
+        ctrl = getattr(self, "_controllore", None)
+        conv = getattr(ctrl, "conversazione", None) if ctrl is not None else None
+        if conv is None:
+            return ""
         try:
-            # 1.4.0 — controllo anche QUI (non solo alla porta): fra
-            # l'ingresso in thread e plan_action possono passare secondi.
-            if self._attivita_condivisa():
-                LOGGER.info("iniziativa non avviata: attivita' condivisa aperta")
-                return
+            righe = list(conv.storia() or [])[-limite:]
+        except Exception:  # noqa: BLE001 — la cronologia e' opzionale
+            LOGGER.debug("Cronologia non leggibile per l'AFK",
+                         exc_info=True)
+            return ""
+        battute = []
+        for m in righe:
+            if not isinstance(m, dict):
+                continue
+            voce = "Emi" if str(m.get("role") or "") == "user" else "Isola"
+            testo = str(m.get("content") or "").strip()
+            if testo:
+                battute.append(f"{voce}: {testo}")
+        return "\n".join(battute)
+
+    @staticmethod
+    def _testo_attivita_condivisa(residuo: Any) -> str:
+        """Riduce il residuo persistente a un blocco di contesto."""
+        if not isinstance(residuo, dict) or not residuo:
+            return ""
+        parti = [f"Obiettivo: {str(residuo.get('obiettivo') or '').strip()}"]
+        fatti = [str(x) for x in (residuo.get("passi_fatti") or [])
+                 if str(x or "").strip()]
+        if fatti:
+            parti.append("Già fatto: " + "; ".join(fatti[-5:]))
+        intenti = [str(x) for x in (residuo.get("intent") or [])
+                   if str(x or "").strip()]
+        if intenti:
+            parti.append("Natura dell'attività: " + ", ".join(intenti))
+        return "\n".join(parti)
+
+    def _iniziativa(self) -> None:
+        """Thread: UNA decisione AFK di Gemma, poi avvio oppure riposo.
+
+        1.5.0 — NUOVO FLUSSO: un solo passaggio decisionale che riceve
+        (a) le ultime battute reali dalla cronologia, (b) l'eventuale
+        attività condivisa ancora aperta, (c) orario e fascia, (d) il
+        contesto cognitivo già disponibile. La frase che finisce nel
+        TAB AZIONI è formulata da Gemma: nessuna seconda chiamata,
+        nessun template. Nessuna pianificazione progressiva.
+        """
+        try:
             esito = None
             try:
                 from isola_posizioni import leggi_presenza
 
                 pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-                # H24 Fase 3, passo 6: lo spunto non e' piu' solo
-                # l'orario. Il Motore Cognitivo fornisce un riepilogo
-                # delle sue fonti (memorie, intuizioni aperte, temi,
-                # ricordi visivi, ricerche) e lo passiamo allo STESSO
-                # plan_action, con origine="iniziativa" e la posizione
-                # di Isola invariati. Se il motore non ha nulla da dire,
-                # si riprende il messaggio di prima.
                 spunto = ""
                 try:
                     contesto = getattr(self.cognizione,
@@ -1014,48 +1060,66 @@ class CicloPonte:
                 except Exception:  # noqa: BLE001 — una fonte che fallisce
                     LOGGER.debug("Contesto cognitivo non disponibile",
                                  exc_info=True)
-                if not spunto:
-                    spunto = ("Ho tempo libero e nessuno mi ha chiesto "
-                              "niente: c'e' qualcosa che va fatto adesso?")
-                esito = self.pianificatore.plan_action(
-                    spunto,
-                    origine="iniziativa",
+                esito = self.pianificatore.decidi_afk(
+                    conversation=self._ultime_battute(),
+                    attivita_condivisa=self._testo_attivita_condivisa(
+                        self._attivita_condivisa()),
+                    spunto=spunto,
                     posizione=pos,
                 )
             except Exception:  # noqa: BLE001 — il thread non deve morire
-                LOGGER.exception("Pianificatore sull'iniziativa fallito")
+                LOGGER.exception("Decisione AFK fallita")
                 return
 
-            if not esito or not esito.get("azione"):
-                # scelta libera: non fare nulla non e' un errore
-                LOGGER.info("iniziativa: nessuna attivita' scelta")
+            if not esito:
+                LOGGER.info("AFK: nessuna decisione utilizzabile")
                 return
-            # PASSO 4 — secondo controllo, DOPO plan_action (che prende
-            # decine di secondi): se Emi ha scritto nel frattempo,
-            # nessun avvio autonomo a conversazione in corso. Il finally
-            # qui sotto libera comunque i flag.
-            # 1.4.0 — dopo plan_action (decine di secondi) l'attivita'
-            # condivisa puo' essere appena aperta: stessa regola.
-            if self._attivita_condivisa():
-                LOGGER.info("iniziativa non avviata: attivita' condivisa aperta")
-                return
+            # EMI È TORNATA DURANTE L'ELABORAZIONE: nessuna attività
+            # autonoma parte, e la decisione NON viene registrata (era
+            # presa su un contesto ormai superato). Il finally libera i
+            # flag comunque.
             if self._emi_attivo():
-                LOGGER.info("iniziativa non avviata: Emi sta scrivendo")
+                LOGGER.info("AFK non avviata: Emi sta scrivendo")
                 return
             if self._episodio_attivo():
-                LOGGER.info("iniziativa: episodio gia' attivo, niente avvio")
+                LOGGER.info("AFK: episodio gia' attivo, nessun avvio")
                 return
-            # motore azioni ESISTENTE: requester="isola" lo distingue
-            # dalla richiesta di Emi (e dal rumore) nel resoconto.
-            event = self.azioni.start_generated(esito, requester="isola")
+
+            decisione = str(esito.get("decisione") or "tempo_libero")
+            attivita = str(esito.get("attivita") or "").strip()
+            frase = str(esito.get("frase") or "").strip() or attivita
+            # NESSUN EPISODIO VUOTO: senza attivita' non si avvia nulla,
+            # e la registrazione dichiara "nessuna attivita".
+            avviata = bool(esito.get("azione")) and bool(attivita)
+
+            # MEMORIA BREVE: registrata SEMPRE, con origine distinguibile
+            # dalle battute della chat (vedi ORIGINE_AFK).
+            ctrl = getattr(self, "_controllore", None)
+            if ctrl is not None and hasattr(ctrl, "registra_decisione_afk"):
+                try:
+                    ctrl.registra_decisione_afk(
+                        decisione, attivita, frase, avviata=avviata)
+                except Exception:  # noqa: BLE001 — la memoria non blocca
+                    LOGGER.exception("Decisione AFK non registrata in memoria")
+
+            if not avviata:
+                # tempo libero senza attivita': esito valido, nessun
+                # episodio vuoto, nessun errore.
+                LOGGER.info("AFK: nessuna attività avviata (%s)", decisione)
+                return
+
+            event = self.azioni.start_afk(
+                attivita or frase,
+                descrizione=frase,
+                condivisa=(decisione == "condivisa"),
+            )
             if not event.ok:
-                LOGGER.info("iniziativa non avviata (%s): %s",
+                LOGGER.info("AFK non avviata (%s): %s",
                             event.reason, event.display)
                 return
-            # NESSUN self._mostra(...): l'iniziativa autonoma non deve
-            # riempire la chat di Emi. Il pannello AZIONE la mostra.
-            LOGGER.info("iniziativa autonoma avviata: %s",
-                        str(esito.get("obiettivo") or "")[:80])
+            # NESSUN self._mostra(...): l'attività autonoma non entra
+            # nella chat di Emi. La mostra il TAB AZIONE.
+            LOGGER.info("AFK avviata (%s): %s", decisione, attivita[:80])
         except Exception:  # noqa: BLE001
             LOGGER.exception("Gestione dell'iniziativa autonoma fallita")
         finally:

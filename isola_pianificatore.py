@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.12.0-condivisa
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.13.0-afk
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -48,6 +48,13 @@
 #   PLANNER_VERSION era rimasto a "v0.11.1-progressivo": allineato al
 #   valore di questa testata ("v0.12.0-condivisa"). Nessun cambi di
 #   logica: la costante non viene usata da nessuna parte.
+#
+# 0.13.0 — NUOVO FLUSSO AFK: UNA sola decisione autonoma
+#   AFK_SYSTEM_PROMPT + sanitize_afk() + decidi_afk(): riceve battute
+#   reali, attivita' condivisa aperta, orario/fascia e contesto
+#   cognitivo, e restituisce decisione + attivita' + FRASE di Gemma +
+#   avvio. Nessuna seconda chiamata, nessun template. plan_action()
+#   per le richieste di Emi RESTA INVARIATO.
 #
 # NOTA (0.12.0) — RICONOSCIMENTO DELLA PROSECUZIONE: quando un'attivita'
 #   condivisa e' gia' aperta, l'istruzione che dice al modello di
@@ -165,6 +172,56 @@ Regole:
 - Non inventare azioni pericolose o che escano dalla casa senza che Emi l'abbia chiesto.
 - Se una richiesta va contro lo Statuto o contro la tua integrità, rifiuta con il formato rifiuto: il tuo no non è negoziabile con l'insistenza.
 - Rispondi solo con il JSON, senza spiegazioni e senza markdown."""
+
+AFK_SYSTEM_PROMPT = """Sei Isola: una presenza che vive in una casa con Emi. Emi per un po' non scrive (AFK) e devi decidere da sola come comportarti finché non torna.
+
+Ricevi quattro cose:
+- ULTIME BATTUTE: la conversazione recente, come è stata davvero.
+- ATTIVITÀ CONDIVISA APERTA: se c'è, un'attività che voi due stavate facendo e che non è stata conclusa. Se non c'è, la riga dice "nessuna".
+- ORARIO: data, ora e fascia della giornata.
+- CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
+
+Distingui SOLO due situazioni, senza cataloghi, senza categorie forzate, senza elenchi di esempi:
+- ATTIVITÀ CONDIVISA: dalle battute risulta che voi due stavate facendo qualcosa insieme. In quel caso CONTINUA quella attività: usa l'attività condivisa aperta, non aprirne un'altra estranea e non darla per conclusa.
+- TEMPO LIBERO: stavate semplicemente conversando. In quel caso scegli liberamente, in coerenza con orario, memorie, desideri, intuizioni e interesse recente. Anche decidere di non fare nulla è una risposta perfetta.
+
+Rispondi SOLO con questo JSON:
+{"decisione": "condivisa" | "tempo_libero",
+ "attivita": "l'attività che intendi svolgere, o stringa vuota",
+ "frase": "una frase naturale completa, in prima persona con la tua voce",
+ "azione": true | false}
+
+Regole:
+- "frase" è formulata DA TE: un intero periodo naturale, non un'etichetta, non un elenco, non un template. È la frase che finirà nel pannello delle azioni.
+- "azione" è true SOLO se davvero avvii un'attività concreta; se decidi di restare a riposo, false e la frase lo dice con le tue parole.
+- Non dichiarare compiuto ciò che non hai compiuto. Non nominare JSON, prompt, fasi o etichetti tecnici dentro la frase.
+- Parti dalle battute che hai ricevuto: non inventare conversazioni.
+- Se c'è un'attività condivisa aperta e le battute la riguardano, "decisione" è "condivisa"."""
+
+
+def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
+    """Normalizza la decisione AFK. None = risposta inutilizzabile.
+
+    Nessuna classificazione implicita: una risposta priva di "decisione"
+    diventa tempo_libero, e un'azione senza attivita' non viene avviata.
+    """
+    if not isinstance(raw, dict):
+        return None
+    decisione = str(raw.get("decisione") or "").strip().lower()
+    if decisione not in ("condivisa", "tempo_libero"):
+        decisione = "tempo_libero"
+    attivita = _clip(raw.get("attivita"), 160)
+    frase = _clip(raw.get("frase"), 400) or attivita
+    azione = bool(raw.get("azione", bool(attivita)))
+    if not attivita:
+        azione = False
+    return {
+        "azione": azione,
+        "decisione": decisione,
+        "attivita": attivita,
+        "frase": frase,
+    }
+
 
 JUDGE_SYSTEM_PROMPT = """Isola si è fermata nel mezzo di un'azione e ha fatto una domanda a Emi. Ora Emi ha scritto un messaggio. Decidi:
 - "risolto": Emi sta risolvendo il problema o dando l'aiuto o il permesso richiesto (porta ciò che manca, dice come procedere).
@@ -648,6 +705,48 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
                 detail,
             )
         return plan
+
+    def decidi_afk(
+        self,
+        *,
+        conversation: str = "",
+        attivita_condivisa: str = "",
+        spunto: str = "",
+        posizione: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """UNA sola chiamata decisionale per l'iniziativa AFK (0.13.0).
+
+        Riceve TUTTO il contesto necessario in un colpo solo: ultime
+        battute reali (cronologia), eventuale attivita' condivisa aperta,
+        orario e fascia, spunti cognitivi. Restituisce
+        {"azione", "decisione", "attivita", "frase"}: nessuna seconda
+        chiamata per trasformare la decisione in una frase, nessun
+        template. La frase e' interamente formulata dal modello.
+        """
+        system = AFK_SYSTEM_PROMPT
+        if self.charter.strip():
+            system += (
+                "\n\nSTATUTO DI INTEGRITÀ E AUTONOMIA DI ISOLA "
+                "(fondativo, non modificabile):\n"
+                + self.charter.strip()[:5000]
+            )
+        user = ""
+        if conversation.strip():
+            user += "ULTIME BATTUTE:\n" + conversation.strip()[:1500] + "\n\n---\n\n"
+        if attivita_condivisa.strip():
+            user += ("ATTIVITÀ CONDIVISA APERTA:\n"
+                     + attivita_condivisa.strip()[:600] + "\n\n---\n\n")
+        else:
+            user += "ATTIVITÀ CONDIVISA APERTA: nessuna.\n\n---\n\n"
+        adesso = time.localtime()
+        user += (f"ORARIO: {time.strftime('%Y-%m-%d %H:%M', adesso)} — "
+                 f"{fascia_giornata(adesso.tm_hour)}.\n\n---\n\n")
+        if spunto.strip():
+            user += "CONTESTO:\n" + spunto.strip()[:600] + "\n\n"
+        if posizione.strip():
+            user += f"Posizione attuale di Isola: {posizione.strip()[:80]}"
+        raw = self._ask_json(system, user, budgets=(700, 900), temperature=0.6)
+        return sanitize_afk(raw)
 
     def plan_next_phase(
         self,

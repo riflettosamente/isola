@@ -1,240 +1,146 @@
-# VERIFICA — Tre problemi dei test reali: MemoryVision, goal_mismatch, doppia risposta
+# VERIFICA — Riorganizzazione autonomia AFK: nuovo flusso decisionale
 
-**Data:** 16-12-2026 · **3 file sorgente modificati · suite nuova `test_problemi` 35/35 · totale 515 verifiche, 0 FAIL (più i 13 FAIL preesistenti di `test_pannelli`).**
+**Data:** 16-12-2026 · **7 file sorgente modificati · suite nuova `test_afk` 49/49 · totale 565 verifiche, 0 FAIL (più i 13 FAIL preesistenti di `test_pannelli`).**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. Problema 1 — MemoryVision: osservazione ancora poetica
+## 1. File modificati e versioni
 
-### 1.1 Percorso che ha prodotto il file
-
-| percorso | esito | verifica |
+| file | da → a | cosa |
 |---|---|---|
-| **`check_visual_memories()`** → `_analyze_image_in_background()` (`isola_strumento_memoria_visiva.py:428` → `:263`) | produce **solo** `TITOLO/OSSERVAZIONE/IMPRESSIONE/EMOZIONE` (`normalizza_analisi` `:175` + `formatta_nota` `:92`) | **non è quel percorso**: qui `DESCRIZIONE:` non può comparire |
-| **`save_visual_note()`** (`:305`) → `content` (`:345-356`) → scrittura (`:357`) | **unico** produttore di `DESCRIZIONE:` (`content += f"{SEZ_DESCRIZIONE} {description}\n"`) | **È QUESTO** |
-| **`identify_image()`** (`isola_strumento_visione_web.py:492`) | sola lettura/osservazione, **nessuna scrittura** | escluso |
-| **download web** (`isola_strumento_visione_web.py:1163`) | scrive `--- MEMORIA VISIVA AUTONOMA (Isola) ---` | escluso (contenuto diverso) |
-| **`owui_tool_memoria_visiva.py`** (vecchia tool, stesso formato vecchio) | **non registrata** in nessuna parte | percorso morto |
+| `isola/isola_pianificatore.py` | `0.12.0-condivisa` → **`0.13.0-afk`** | + `AFK_SYSTEM_PROMPT`, `sanitize_afk()`, **`decidi_afk()`** (una sola chiamata) |
+| `isola/isola_azioni.py` | `0.10.3` → **`0.11.0`** | + **`start_afk()`**: un obiettivo, un passo, separato dai percorsi di Emi |
+| `isola/isola_customtkinter.pyw` | `1.4.2` → **`1.5.0`** | `_iniziativa()` riscritto · + `_ultime_battute()`, `_testo_attivita_condivisa()` · **rimossi i due rifiuti automatici** per attività condivisa |
+| `isola/isola_controllore.py` | `0.8.4` → **`0.9.0`** | + `ORIGINE_AFK`, **`registra_decisione_afk()`** · `contesto_assenza()` ricorda le decisioni |
+| `isola/isola_conversazione.py` | `0.5.1` → **`0.5.2`** | `storia()`: la decisione AFK non entra nella cronologia |
+| `isola/isola_memoria.py` | `0.2.4` → **`0.2.5`** | `rigenera_proiezione()`: stesso filtro |
+| `isola/isola_finestra_qt_modificato.py` | `0.8.1` → **`0.9.0`** | `_aggiorna_azione()`: ramo AFK compatto (dove necessario) |
+| `tools/test_afk.py` | — | **nuovo, 49 verifiche** |
+| `test_p6 · test_condivisa` | asserzioni | **aggiornate dove il flusso vecchio è superato** (vedi §5) |
+| altri test (`h24, p5, separazione, memvisiva, ricordi, problemi`) | asserzioni | solo allineamento versioni |
 
-**Perché il testo era poetico e misto**: lo schema registrato per Gemma
-(`isola_customtkinter.pyw`, blocco `save_visual_note`) **non conteneva
-`impressione`** e descriveva `description` come *«Il testo completo della
-descrizione: cosa si vede, **cosa si prova**»* → il modello non aveva dove
-separare e la funzione, con `impressione=""`, cadeva **sempre** nel ramo vecchio
-(`:348-356`). Non era un difetto di `normalizza_analisi()`/`formatta_nota()`:
-**non erano state chiamate.**
-
-### 1.2 Correzione (`isola_customtkinter.pyw` `1.4.1 → 1.4.2`)
-
-Blocco `save_visual_note` dello schema:
-
-- **+ parametro `impressione`** (`type: string`, *«IMPRESSIONE DI ISOLA:
-  atmosfera, sensazioni, associazioni personali, significati evocativi. La tua
-  voce poetica va SOLO qui, mai dentro l'osservazione (facoltativo).»*);
-- **`description` riscritta**: *«OSSERVAZIONE: solo ciò che si vede nei pixel —
-  persone, animali, oggetti, posizioni, posture, abiti, colori, scritte, numeri,
-  dettagli piccoli; segnala ciò che è incerto. Nessuna interpretazione, nessuna
-  poesia, nessun riferimento personale.»*;
-- **tool description** che annuncia le due sezioni.
-
-Nessun cambi a `_PROMPT_ANALISI`, alla logica del tool, ai vecchi ricordi.
-**Compatibilità conservata**: senza `impressione` la funzione scrive ancora il
-formato precedente (test 1l) e i vecchi `.txt` restano leggibili e non
-riscritti (test 1m).
+**Non toccati:** `isola_llm.py 0.1.2` (worker e priorità), `isola_cognitive_engine.py 0.7.2` (Pensieri, spunti), `isola_pensiero.pyw`, gestione posizioni, sospensione/riprresa di Emi, `webui.db`, archivi `.jsonl`, vecchi ricordi visivi, UI (tranne il ramo AFK del TAB).
 
 ---
 
-## 2. Problema 2 — Pianificatore/Controllore: azione rifiutata (`goal_mismatch`)
+## 2. Funzioni
 
-### 2.1 Ciclo ricostruito
+**Riutilizzate senza modifiche:** `leggi_attivita_condivisa()` (ora **contesto**, non divieto) · `contesto_iniziativa_autonoma()` (spunti) · `contesto_assenza()` e `_voce_assenza()` (recupero al ritorno) · `leggi_presenza()` · `_step_from_plan()` (validazione del passo) · `_ask_json()` e `fascia_giornata()` · `_attivita_condivisa()` (lettore) · `start_generated`/`start_staged`/`append_phase`/`plan_action`/`plan_next_phase` per le richieste di Emi.
 
-1. **Richiesta annullata**: *«Chat in arrivo: annullate N richieste cognitive»*
-   viene da `isola_llm.esegui()` — quando arriva un messaggio di chat tutte le
-   richieste cognitive in coda o in corso (`annulla_cognitivi = priorita ==
-   PRIORITA_CHAT`) vengono marcate. È **priorità della chat, per disegno**:
-   non l'ho toccata (test 2g).
-2. **Perché `goal_mismatch`**: `_phase_matches_goal()`
-   (`isola_azioni.py`) richiedeva un'**intersezione esatta dei token**, e
-   `_phase_tokens()` **non fa stemming**: «osservazione» e «osservare»,
-   «immagini» e «immagine», sono token **diversi** → una fase che *riformulava*
-   il compito veniva letta come estranea.
-3. **Effetto del rifiuto**: `_applica_decisioni_progressive()`
-   (`isola_controllore.py:1412`) su `goal_mismatch` → `cancel()` → **l'attività
-   viene abbandonata** (né completata né ritentata) con avviso in chat.
-   Nel caso testato **la prima fase — l'osservazione — era già stata eseguita**:
-   il rifiuto ha colpito la **fase successiva**, lasciando l'attività incompleta.
-4. **Il rifiuto non impedisce l'osservazione già avviata**, ma impedisce di
-   continuarla e la chiude come «incompleta».
+**Aggiunte:** `AFK_SYSTEM_PROMPT` · `sanitize_afk()` · `IsolaPlanner.decidi_afk()` · `IsolaActionEngine.start_afk()` · `CicloPonte._ultime_battute()` · `CicloPonte._testo_attivita_condivisa()` · `ORIGINE_AFK` · `Controllore.registra_decisione_afk()` · ramo AFK in `_aggiorna_azione()`.
 
-### 2.2 Correzione (`isola_azioni.py` `0.10.2 → 0.10.3`)
+**Modificate:** `_iniziativa()` (shell, riscritto) · `contesto_assenza()` (controllore, + fonte AFK) · `storia()` (conversazione, +1 filtro) · `rigenera_proiezione()` (memoria, +1 filtro) · `_aggiorna_azione()` (Qt, ramo aggiunto).
 
-In `_phase_matches_goal()`, dopo il confronto esatto: **confronto dei prefissi
-di 4 caratteri**. La riformulazione morfologica passa; una fase davvero estranea
-non ha nessun prefisso in comune e resta rifiutata. `_phase_similarity()`
-(quindi `repeated_phase`) **invariata** (test 2h). Nessun classificatore, nessun
-nuovo controllo: stesso metodo, una tolleranza in più.
+**Dimesse (solo nel flusso AFK):**
+- `plan_action(origine="iniziativa")` — **non più chiamato** da `_iniziativa()` (resta `plan_action` per le richieste di Emi, invariato);
+- i **due rifiuti automatici** per attività condivisa aperta in `richiedi_iniziativa()` e `_iniziativa()` — il residuo è ora **contesto** per Gemma, non un divieto;
+- il messaggio di ripiego *«Ho tempo libero e nessuno mi ha chiesto niente…»*.
 
-### 2.3 Interruzione di Emi preservata
-
-La priorità della chat e l'annullamento delle richieste cognitive sono **invariati**
-(`isola_llm.py` non toccato): Emi può ancora interrompere un'attività e riprendere
-la conversazione (test 2g).
+**Non eliminate** (verificate prima di toglierle): `leggi_attivita_condivisa`, `chiudi_attivita_condivisa`, `dichiara_conclusione`, `_chiudi_attivita_condivisa`, `contesto_assenza`, `start_generated`, `start_staged`, `plan_next_phase`, `append_phase`, `judge_reply`.
 
 ---
 
-## 3. Problema 3 — Chat/Tab Azioni: doppia risposta
+## 3. Nuovo flusso effettivo
 
-### 3.1 Due emisioni, **una** esecuzione
+```
+Emi inattiva (300 s di riposo, come prima)
+  └─ richiedi_iniziativa()          invariata: chat attiva? episodio? planner occupato? chiuso?
+       └─ _iniziativa()  [thread, UNA chiamata]
+            1. leggi_presenza()                     → posizione di Isola
+            2. _ultime_battute()                    → ultime battute REALI da conversazione.storia()
+            3. _attivita_condivisa()                → residuo persistente (se c'è)
+            4. contesto_iniziativa_autonoma()       → memorie, desideri, intuizioni, ricordi
+            5. pianificatore.decidi_afk(...)        → UNA richiesta a Gemma
+                 input: conversation + attivita_condivisa + ORARIO/fascia + spunto
+                 output: {decisione, attivita, frase, azione}   ← frase formulata da Gemma
+            6. se Emi ha scritto nel frattempo      → ESCE: nessun avvio, nessuna registrazione
+            7. controllore.registra_decisione_afk()→ SQLite, origine "decisione_afk"
+            8. se azione=false o attivita vuota     → ESCE: nessun episodio vuoto
+            9. azioni.start_afk(obiettivo, frase, condivisa)  → 1 episodio AFK, 1 passo
+      TAB AZIONI: _aggiorna_azione() mostra decisione + attività + frase + stato (sostituisce)
+      Chat: NESSUN messaggio (l'attività resta nel TAB, come per le iniziative di Isola)
+```
 
-L'azione viene eseguita **una volta sola** (il motore). Le risposte in chat erano
-**due, su due percorsi distinti**:
-
-| # | percorso | momento |
-|---|---|---|
-| 1 | `_inoltra()` → `self._chat(testo, contesto_decisione=…)` (`isola_controllore.py:2997`) | risposta immediata all'avvio |
-| 2 | `_avanza_azioni()` → `parla = self._parla_in_chat(episodio)` (`:1691`) → `_voce_isola(…)` | a ogni `STEP_COMPLETED` e a `EPISODE_COMPLETED`, cioè quando il TAB AZIONI avanza/termina |
-
-`_parla_in_chat()` restituisce `True` per `requester="emi"`, quindi **ogni**
-avanzamento e il completamento producevano un secondo messaggio sulla stessa
-richiesta.
-
-### 3.2 Correzione (`isola_controllore.py` `0.8.3 → 0.8.4`)
-
-- `__init__`: **`self._risposte_chat: set[str]`** — episodi per cui la chat ha
-  **già** risposto all'avvio.
-- **`_risposte()`** — accessor **lazy**: crea il campo al primo uso. Serve perché
-  le sottoclassi di test costruiscono `Controllore` senza `__init__` (l'ho scoperto
-  facendo fallire `test_h24` e `test_p5`: `AttributeError: 'T' object has no
-  attribute '_risposte_chat'` — **regressione trovata e corretta**).
-- **`_inoltra()`**, ramo azione riuscita: `self._risposte().add(event.episode_id)`.
-- **`_avanza_azioni()`**: se l'episodio è già in `_risposte_chat`, gli echi di
-  **`STEP_COMPLETED` e `EPISODE_COMPLETED` non vengono inviati in chat** (restano
-  nel log e nel TAB AZIONE). **`WAITING_EMI` resta parlato**: è una *domanda*,
-  non un secondo eco.
-- **`_salva_resoconto()`**: `discard(id)` — la memoria si svuota **in un solo
-  punto**, all'episodio terminale.
-
-**TAB AZIONI non toccato** (legge ancora `current_view()` del motore: stato,
-avanzamento, esito). Chat, Pensieri, Memoria, H24, `requester="isola"` invariati
-(test 3g).
+**Le due situazioni**, senza categorie rigide: `condivisa` (dalle battute risulta che facevate qualcosa insieme → Gemma prosegue il residuo, non apre attività estranie, non la dà per conclusa) e `tempo_libero` (conversazione → scelta libera, **anche nessuna attività**).
 
 ---
 
-## 4. Test eseguiti
+## 4. Test eseguiti e risultati
 
-### 4.1 Automatici (tutti eseguiti qui, con stub, nessun LM Studio)
+### 4.1 Automatici (eseguiti qui, stub, **nessun LM Studio**)
 
 | suite | esito |
 |---|---|
-| **`tools/test_problemi.py` (NUOVA)** | **35 OK, 0 FAIL** |
+| **`tools/test_afk.py` (NUOVA)** | **49 OK, 0 FAIL** |
+| `tools/test_problemi.py` | **35 OK, 0 FAIL** |
+| `tools/test_condivisa.py` | **111 OK, 0 FAIL** |
 | `tools/test_memvisiva.py` | **44 OK, 0 FAIL** |
-| `tools/test_condivisa.py` | **110 OK, 0 FAIL** |
 | `tools/test_ricordi.py` | **79 OK, 0 FAIL** |
 | `tools/test_h24.py` | **64 OK, 0 FAIL** |
 | `tools/test_p5.py` | **69 OK, 0 FAIL** |
 | `tools/test_p6.py` | **47 OK, 0 FAIL** |
 | `tools/test_separazione.py` | **30 OK, 0 FAIL** |
 | `tools/test_diag.py` | **37 OK, 0 FAIL** |
-| **totale suite** | **515 OK, 0 FAIL** |
+| **totale suite** | **565 OK, 0 FAIL** |
 | `tools/test_pannelli.py` (statica, da radice) | **833 OK, 13 FAIL — identici al repository di partenza** |
-| `py_compile` dei 4 file toccati | **OK** |
+| `py_compile` dei 7 file toccati | **OK** |
 
-**`test_problemi.py` — cosa copre:**
+**I 9 casi richiesti (tutti eseguiti):**
 
-- **Problema 1 (14):** schema con `impressione` · `description` = solo pixel e
-  senza «cosa si prova» · tool description con le due sezioni · **schema dei
-  parametri == parametri della funzione** (l'invarianza che avrebbe intercettato
-  il bug) · `identify_image` non scrive `.txt` · unico scrittore di
-  `DESCRIZIONE:` · percorso di acquisizione con `normalizza`+`formatta` ·
-  acquisizione automatica in formato a due sezioni · nessun `DESCRIZIONE` ·
-  `save_visual_note` con/senza `impressione` · vecchio ricordo leggibile,
-  non riscritto, non rianalizzato.
-- **Problema 2 (8):** fase estranea **rifiutata** · riformulazione
-  morfologica **accettata** · desinenze diverse **accettate** · fase senza
-  alcun legame (nemmeno morfologico) **rifiutata** · `append_phase` integrato
-  accetta la riformulata · e rifiuta la estranea con `goal_mismatch` · chat che
-  annulla le cognitive **invariata** · `repeated_phase` invariato.
-- **Problema 3 (8):** all'avvio **una** risposta e episodio registrato · tipo
-  `azione` · eco `STEP/EPISODE_COMPLETED` silenziato se già risposto ·
-  `WAITING_EMI` **non** silenziato · TAB AZIONI intatto · memoria svuotata a
-  episodio terminale · `requester="isola"` ancora silenzioso · un solo percorso
-  di eco (`_voce_isola`).
-- **Invarianze (5):** versioni · moduli vietati invariati · worker e priorità
-  intatti · `webui.db`/archivi intatti · nessun sistema nuovo · `py_compile`.
+| # | caso | esito |
+|---|---|---|
+| 1 | **leggono insieme → AFK continua la lettura** | **OK** — `start_afk(condivisa=True)`, obiettivo sul capitolo, battute e residuo nel prompt (2a, 2a2, 2a3) |
+| 2 | **conversano → tempo libero, Isola sceglie** | **OK** — `start_afk(condivisa=False)` con l'attività scelta (2b) |
+| 3 | **residuo persistente: Gemma lo valuta, nessun blocco automatico** | **OK** — la porta si apre, il residuo arriva come contesto, `plan_action` non è usato (3a, 3b, 3c) |
+| 4 | **Emi torna mentre Gemma elabora → nessun avvio** | **OK** — zero `start_afk`, **e zero registrazioni** (4a, 4b) |
+| 5 | **Emi torna con attività in corso → sospensione** | **OK** — porta unica chiusa con chat attiva (5a); gate di interruzione invariato (5b) |
+| 6 | **Emi richiede un'azione → comportamento invariato** | **OK** — `plan_action`, `plan_next_phase`, `append_phase`, `start_generated`, `start_staged` intatti (4h, 4i) + suite `condivisa`/`problemi` verdi |
+| 7 | **decide di non fare nulla → nessun episodio vuoto** | **OK** — nessun `start_afk`, flag rilasciati, errore zero (7a); la decisione resta registrata (7b) |
+| 8 | **decisione in SQLite, non come battuta** | **OK** — origine `decisione_afk`, con decisione/attività/frase/ts (6a-6c); `storia()` e `rigenera_proiezione()` la escludono (6d-6g); `messaggi()` intatto (6f) |
+| 9 | **TAB AZIONI** | **OK (statico)** — decisione, attività, frase, stato; firma + `_svuota` (nessun accumulo); ramo separato con `return` (7a-7c) |
 
-**Regressione**: le 8 suite esistenti sono state rieseguite dopo le modifiche
-(con `test_pannelli` invariato). Durante il lavoro ho **rotto e poi corretto**
-`test_h24` e `test_p5` (accesso diretto a `_risposte_chat` senza `__init__`):
-corretto con l'accessor lazy, entrambe tornate verdi.
+Più: contesto AFK completo in una sola chiamata (1a-1e), frase non template (1f-1g), `contesto_assenza` che ricorda la decisione al ritorno (6h), validazioni di `start_afk` identiche al motore (4f, 4g), invarianze (4j-4p).
 
 ### 4.2 Prove pratiche con LM Studio — **NON ESEGUITE**
 
-- **Non rifatto**: il test con immagine reale per verificare che Gemma ora usi
-  `impressione` e scriva `OSSERVAZIONE`/`IMPRESSIONE DI ISOLA`.
-- **Non rifatto**: il test «osserva CQ10PWPBFPMPC56279GPTW2DF0.jfif» per
-  verificare in esecuzione che la seconda fase venga accettata.
-- **Non rifatto**: la prova di doppia risposta in chat con la finestra reale.
+- **Non provato**: che Gemma produca `decisione`/`attivita`/`frase` corretti nel mondo reale (qualità della frase, distinzione condivisa/tempo libero con battute vere).
+- **Non provato**: l'AFK a finestra accesa (avvio, sospensione al ritorno di Emi, rendering del TAB).
 - Restano aperte **tutte** le prove pratiche di `ANALISI` sez. 4.
 
 ---
 
-## 5. Problemi residui
+## 5. Aggiornamenti ai test (flusso superato, non regressioni nascoste)
 
-1. **Effetto dello schema su Gemma non verificato in esecuzione**: la correzione
-   è nello schema (test statici + dinamici sul tool), ma bisogna vedere se il
-   modello riempie davvero `impressione` e tiene l'osservazione sui pixel.
-2. **`_phase_matches_goal` copre solo il disallineamento morfologico**: una fase
-   che riformula con parole **completamente diverse** viene ancora rifiutata e
-   l'attività viene **abbandonata** (`cancel()`), non ritentata. È la scelta
-   conservativa di progetto; se in provini succede, la scelta da discutere è se
-   riproporre la fase invece di annullare.
-3. **Un'attività la cui chat ha già risposto non annuncia più il completamento**:
-   il risultato è nel TAB AZIONE; se Emi vuole saperlo in chat deve chiedere.
-   `WAITING_EMI` invece continua a parlare (le domande non sono eco).
-4. **`_risposte_chat`** cresce con gli episodi e si svuota solo in
-   `_salva_resoconto`: se un episodio non arriva mai a uno stato terminale per
-   quel percorso, l'id resta in memoria (una stringa per episodio, limitato alla
-   sessione).
-5. **`test_p6` 9b resta aleatoria** (random indipendente): in questa sessione
-   **47/0**, ma l'asserzione è nota per fallire anche sul repository di
-   partenza — **non la dichiaro stabile**.
-6. `ANALISI_riutilizzo_cervello.txt` non aggiornato (tabella versioni arretrata).
+Due suite contenevano asserzioni del **flusso precedente**, ora superato; sono state **riscritte**, non cancellate:
+
+- **`test_p6` sez. 6**: *«plan_action chiamato una volta · origine='iniziativa'»* → *«UNA decidiAFK, zero plan_action»* + verifica dei quattro contesti passati insieme; sez. 7: *«un solo plan_action»* → *«una decidi_afk, zero plan_action»*, e la gestione dell'assenza ora è `if not esito:` / `if not avviata:`.
+- **`test_condivisa`**: *«con attività condivisa la porta RIFIUTA»* → *«la porta NON rifiuta più: la valuta Gemma»*; *«H24 ripresa: plan_action richiamato»* → *«decisiAFK, zero plan_action»*; *«H24 resta BLOCCATA»* → *«il residuo non blocca»*.
+
+Nessun'altra asserzione è stata toccata: `test_p5` (T3b/T3c), `test_separazione`, `test_h24`, `test_ricordi`, `test_memvisiva`, `test_problemi` sono verdi **senza modifiche di logica**.
 
 ---
 
-## 6. Vincoli rispettati
+## 6. Criticità ancora aperte
 
-- ✅ corrette le **cause nei sorgenti**, non solo i prompt (lo schema è ciò che
-  il modello riceve, non un prompt di ragionamento)
-- ✅ **chat, Pensieri, Memoria, Desideri, Intuizioni** non modificati
-- ✅ **nessun nuovo motore cognitivo, classificatore o sistema parallelo** (test 4e)
-- ✅ **nessun refactoring**: 3 file, interventi puntuali
-- ✅ **vecchi ricordi visivi non modificati né convertiti** (test 1m)
-- ✅ **`webui.db` e archivi intatti** (test 4d)
-- ✅ **worker `isola_llm.py` e priorità intatti** (test 2g, 4c) — `isola_llm.py 0.1.2` invariato
-- ✅ `isola_cognitive_engine.py 0.7.2` e `isola_conversazione.py 0.5.1` invariati
-
----
-
-## 7. File modificati e versioni
-
-| file | da → a | intervento |
-|---|---|---|
-| `isola/isola_customtkinter.pyw` | `1.4.1` → **`1.4.2`** | schema `save_visual_note`: + `impressione`, description allineate (problema 1) |
-| `isola/isola_azioni.py` | `0.10.2` → **`0.10.3`** | `_phase_matches_goal()`: tolleranza morfologica sui prefissi (problema 2) |
-| `isola/isola_controllore.py` | `0.8.3` → **`0.8.4`** | `_risposte_chat` + `_risposte()` lazy + gate in `_avanza_azioni` + add in `_inoltra` + discard in `_salva_resoconto` (problema 3) |
-| `tools/test_problemi.py` | — | **nuovo, 35 verifiche** |
-| `test_h24 · p5 · p6 · separazione · condivisa · memvisiva` | asserzioni | allineate alle 3 versioni |
+1. **Nessuna prova con LM Studio**: il cuore del flusso (la qualità della `frase`, la distinzione condivisa/tempo libero su battute vere) **non è verificato in esecuzione**. Qui c'è la logica, non il modello.
+2. **`decidi_afk` su una cronologia corta**: se la chat è vuota (primo avvio, memoria cancellata) Gemma decide senza battute: il contesto resta orario + spunti + residuo. Comportamento sicuro (`None` → nessun avvio), ma la qualità è ignota.
+3. **Una decisione che non avvia nulla non lascia traccia nel TAB** (solo in memoria): se `azione=false` il pannello mostra l'ultima attività o «nessuna azione». Da decidere se è sufficiente.
+4. **Il residuo condiviso non viene chiuso dal flusso AFK**: se Gemma sceglie `tempo_libero` mentre un'attività condivisa è aperta, questa **resta aperta** (come richiesto: non si dà per conclusa). Può restare così a lungo: la chiusura resta solo la dichiarazione esplicita di Emi. Da osservare in provini.
+5. **`contesto_assenza()` fa una query in più** (stessa finestra, costo trascurabile): con `Memoria` reale è un `SELECT` su indici già usati; con fakes che restituiscono lo stesso set di righe le voci AFK possono duplicarsi — **diluite per etichetta**, ma non testate su un fake di quel tipo.
+6. **Ramo AFK nel TAB**: se il Controllore non ha ancora `afk` (shell non collegata, finestra aperta prima di qualsiasi decisione) il pannello resta su quello normale — nessun errore, nessun blocco.
+7. **`test_p6` 9b resta aleatoria** (random indipendente): in questa sessione **47/0**; nota già documentata, **non la dichiaro stabile**.
+8. `ANALISI_riutilizzo_cervello.txt` non aggiornato (tabella versioni arretrata).
 
 ---
 
-## 8. Stato
+## 7. Stato
 
-**Tre problemi corretti nei sorgenti: `1.4.2` (schema MemoryVision),
-`0.10.3` (goal_mismatch morfologico), `0.8.4` (una sola risposta in chat).
-`test_problemi` 35/35, regressione 515/515, `test_pannelli` invariato.**
+**Nuovo flusso AFK implementato e testato: 7 file, `decidi_afk()` unico passaggio,
+`start_afk()` separato, decisione in SQLite con origine propria, TAB compatto,
+nessuna seconda risposta in chat. `test_afk` 49/49, regressione 565/565,
+`test_pannelli` invariato.**
 
-**Non eseguito e quindi non dichiarato superato:** le **prove pratiche con
-LM Studio** dei tre problemi e tutte le prove di `ANALISI` sez. 4.
+**Non eseguito e quindi non dichiarato verificato:** il comportamento reale con
+LM Studio e la prova a finestra accesa.

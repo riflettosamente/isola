@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.1
+version: 0.5.2
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -526,8 +526,11 @@ class Conversazione:
         # come parole sue. Restano INTEGRI in isola.db e arrivano a lui
         # solo tramite registro_azioni() (system prompt) e
         # contesto_assenza() (passo 5).
+        # 0.5.2 — le decisioni AFK ("decisione_afk") non sono battute:
+        # restano FUORI dalla cronologia ordinaria della chat.
         record = [r for r in record
-                  if str(r.get("origine") or "") != "azione"]
+                  if str(r.get("origine") or "") != "azione"
+                  and str(r.get("origine") or "") != "decisione_afk"]
         if n > 0:
             record = record[-n:]
         return [

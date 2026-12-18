@@ -1,7 +1,14 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.10.2
-version: 0.10.3
+version: 0.11.0
 
+0.11.0 — METODO AFK PER LE INIZIATIVE AUTONOME
+  start_afk(goal, descrizione, condivisa): UN obiettivo, UN solo
+  passo corrente, nessuna pianificazione progressiva. SEPARATO da
+  start_generated/start_staged (richieste di Emi), che restano
+  invariati. Controlli di validazione IDENTICI: episodio gia'
+  attivo rifiutato, obiettivo obbligatorio, passo costruito con
+  _step_from_plan (nessuna scorciatoia).
 0.10.3 — GOAL_MISMATCH SU RIFORMULAZIONE (test 2)
   _phase_matches_goal(): dopo il confronto esatto dei token,
   confronto dei PREFISSI di 4 caratteri. «osservazione» vs
@@ -540,6 +547,57 @@ class IsolaActionEngine:
         avvio = (f"Vado a vedere: {goal}" if autonomo
                  else f"Accolgo la richiesta di Emi: {goal}")
         return self._event(True, "EPISODE_CREATED", avvio)
+
+    def start_afk(self, goal: str, descrizione: str = "",
+                  condivisa: bool = False) -> ActionEvent:
+        """Iniziativa AFK (0.11.0): UN obiettivo, UN solo passo corrente.
+
+        SEPARATO da start_generated/start_staged, che restano i percorsi
+        delle richieste di Emi: nessuna pianificazione progressiva, nessuna
+        fase successiva, nessun richiamo ripetuto a Gemma. I controlli di
+        validazione del motore restano IDENTICI (episodio gia' attivo,
+        obiettivo obbligatorio, passo costruito con _step_from_plan).
+        """
+        if self._episode and self._episode.get("status") not in TERMINAL_STATUSES:
+            return self._event(
+                False, "EPISODE_REJECTED",
+                "Sto già facendo qualcosa: finisco prima questo.",
+                reason="active_episode",
+            )
+        obiettivo = str(goal or "").strip()
+        if not obiettivo:
+            return self._event(
+                False, "EPISODE_REJECTED",
+                "Non ho un obiettivo da conservare.", reason="empty_goal",
+            )
+        testo = str(descrizione or "").strip() or obiettivo
+        step = self._step_from_plan({
+            "testo": testo, "durata": 3, "intent": "altro",
+            "oggetto": "", "luogo": "",
+        })
+        if not step:
+            return self._event(
+                False, "EPISODE_REJECTED",
+                "Non so da dove cominciare.", reason="empty_plan",
+            )
+        self._episode = {
+            "id": uuid.uuid4().hex,
+            "type": "AFK",
+            "goal": obiettivo,
+            "requester": "isola",
+            "richiesta": "",
+            "condivisa": bool(condivisa),
+            "status": EpisodeStatus.IN_PROGRESS.value,
+            "created_at": utc_now(),
+            "plan": [step],
+            "current_index": 0,
+            "step_started": False,
+            "waiting": None,
+            "obstacle": None,
+            "completion_text": None,
+            "final_display": None,
+        }
+        return self._event(True, "EPISODE_CREATED", testo)
 
     def start_staged(self, goal: str, requester: str = "emi",
                      richiesta: str = "", partenza: str = "",

@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.8.1
+version: 0.9.0
 
 0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
   scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
@@ -1718,6 +1718,39 @@ class FinestraQt(QMainWindow):
         fase_numero = int(vista.get("phase_number") or episodio.get("phase_number") or 0)
         obiettivo_fase = str(vista.get("phase_goal") or episodio.get("phase_goal") or "").strip()
         requester = str(episodio.get("requester") or "emi").strip().lower()
+
+        # RIORGANIZZAZIONE AFK (0.9.0) — blocco compatto che SOSTITUISCE
+        # la decisione precedente: nessun accumulo di passi o cronologie.
+        # Le azioni richieste da Emi non entrano in questo ramo e
+        # mantengono la vista attuale.
+        afk = getattr(self.ctrl, "afk", None)
+        episodio_afk = str(episodio.get("type") or "") == "AFK"
+        if isinstance(afk, dict) and (episodio_afk or not episodio):
+            decisione = ("attività condivisa"
+                         if str(afk.get("decisione")) == "condivisa"
+                         else "tempo libero")
+            attivita_afk = str(afk.get("attivita") or "nessuna attività")
+            frase_afk = str(afk.get("frase") or "").strip()
+            stato_afk = str(afk.get("stato") or stato_leggibile)
+            self.etichetta_azione_stato.setText(stato_afk)
+            self.etichetta_azione.setText(frase_afk or attivita_afk)
+            if lay is None:
+                return
+            firma_afk = ("afk", decisione, attivita_afk, frase_afk, stato_afk)
+            if forza or getattr(self, "_firma_azione", None) != firma_afk:
+                self._firma_azione = firma_afk
+                self._svuota(lay)
+                lay.addWidget(self._titolo_gruppo(
+                    "DECISIONE AUTONOMA (AFK)", QT_ON))
+                lay.addWidget(self._riga_memoria(
+                    "Decisione", decisione, stato_afk, QT_OFF))
+                lay.addWidget(self._riga_memoria(
+                    "Attività scelta", attivita_afk,
+                    str(afk.get("quando") or ""), QT_OFF))
+                lay.addWidget(self._riga_memoria(
+                    "Isola", frase_afk or "—", "", QT_ACCENTO))
+                lay.addStretch()
+            return
         richiesta = str(episodio.get("richiesta") or "").strip()
         obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
         idx_corr = int(episodio.get("current_index") or 0)

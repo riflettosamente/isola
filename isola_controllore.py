@@ -1,7 +1,13 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.8.4
+version: 0.9.0
 
+0.9.0 — MEMORIA DELLE DECISIONI AFK
+  ORIGINE_AFK = "decisione_afk" + registra_decisione_afk():
+  decisione, attivita', frase di Gemma, data e ora. Stato corrente
+  per il TAB AZIONI in self.afk (ogni decisione sostituisce la
+  precedente). contesto_assenza() ricorda anche le DECISIONI, non
+  solo i resoconti eseguiti. Nessun cambi ad H24, Pensieri, chat.
 0.8.4 — DOPPIA RISPOSTA IN CHAT (tre problemi reali, test 3)
   _inoltra registra l'episodio in _risposte_chat quando la chat
   risponde all'avvio; _avanza_azioni NON invia piu' l'eco di
@@ -420,6 +426,11 @@ def _normalizza(testo: str) -> str:
         t = t.replace(chiave, valore)
     return t
 
+
+# Origine dei record AFK: DISTINTA dalle battute della chat e dalle
+# iniziative "azione". storia() e rigenera_proiezione() la escludono,
+# quindi una decisione autonoma non compare mai come battuta.
+ORIGINE_AFK = "decisione_afk"
 
 _ARTICOLI = {"la", "il", "lo", "i", "le", "gli", "un", "una", "uno"}
 
@@ -1765,6 +1776,38 @@ class Controllore:
     # ------------------------------------------------------------------
     # FASE H24 — silenzio in chat per le attivita' di Isola
     # ------------------------------------------------------------------
+    def registra_decisione_afk(self, decisione: str, attivita: str,
+                               frase: str, avviata: bool = False) -> None:
+        """Memoria breve della decisione AFK (0.9.0), origine propria.
+
+        Conserva: decisione (condivisa | tempo libero), attivita' scelta,
+        frase formulata da Gemma, data e ora (ts). NON e' una battuta di
+        chat e NON e' un resoconto di azione: resta fuori da storia() e
+        da rigenera_proiezione(). Un'attività non avviata NON viene
+        registrata come eseguita: il resoconto lo scrive solo il motore.
+        """
+        etichetta = ("attivita' condivisa" if str(decisione) == "condivisa"
+                     else "tempo libero")
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        testo = (f"Decisione AFK: {etichetta}\n"
+                 f"Attivita': {str(attivita or 'nessuna').strip()}\n"
+                 f"Isola: {str(frase or '').strip()}\n"
+                 f"Avvio: {'si' if avviata else 'nessuna attivita'}")
+        try:
+            self.memoria.aggiungi(ts=ts, label="Isola", testo=testo,
+                                  origine=ORIGINE_AFK, riga=None)
+        except Exception:  # noqa: BLE001 — la memoria non blocca H24
+            LOGGER.exception("Decisione AFK non salvata")
+        # Stato corrente per il TAB AZIONI: ogni decisione SOSTITUISCE
+        # la precedente (nessun accumulo).
+        self.afk = {
+            "decisione": str(decisione or "tempo_libero"),
+            "attivita": str(attivita or ""),
+            "frase": str(frase or ""),
+            "stato": ("attività avviata" if avviata else "nessuna attività"),
+            "quando": ts,
+        }
+
     def _risposte(self) -> set:
         """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
 
@@ -2530,6 +2573,30 @@ class Controllore:
         memoria = getattr(self, "memoria", None)
         if memoria is None:
             return ""
+        # 0.9.0 — DECISIONI AFK interrogate PRIMA: l'ultima chiamata che
+        # resta in memoria resta quella dei resoconti (origine="azione"),
+        # esattamente come prima di questa modifica.
+        voci_afk: list = []
+        try:
+            decisioni = memoria.messaggi(
+                origine=ORIGINE_AFK, da_ts=dal_orologio, limite=10,
+                recenti=True)
+        except Exception:  # noqa: BLE001 — fonte opzionale
+            decisioni = []
+        # Solo le NOSTRE etichette: mai testo grezzo (che puo' contenere
+        # ID o righe tecniche) — il blocco dell'assenza non deve mai
+        # diventare un rapporto con identificativi.
+        etichette = ("Decisione AFK:", "Attivita':", "Isola:", "Avvio:")
+        for record in (decisioni or []):
+            righe_dec = [riga.strip()
+                         for riga in str(record.get("testo") or "").split("\n")
+                         if riga.strip().startswith(etichette)]
+            if not righe_dec:
+                continue
+            voce = "Isola ha deciso: " + " · ".join(righe_dec)
+            if voce not in voci_afk:
+                voci_afk.append(voce)
+
         try:
             righe = memoria.messaggi(
                 origine="azione", da_ts=dal_orologio, limite=40, recenti=True)
@@ -2548,6 +2615,12 @@ class Controllore:
         riga_condivisa = riga_attivita_condivisa(self._attivita_condivisa())
         if riga_condivisa:
             voci.append(riga_condivisa)
+        # 0.9.0 — le DECISIONI AFK si aggiungono al blocco: al ritorno
+        # Emi ritrova anche ciò che Isola ha SCELTO, non solo ciò che ha
+        # eseguito. Deduplicate, mai duplicate.
+        for voce in voci_afk:
+            if voce not in voci:
+                voci.append(voce)
         if not voci:
             return ""
         adesso = time.strftime("%Y-%m-%d %H:%M:%S")
