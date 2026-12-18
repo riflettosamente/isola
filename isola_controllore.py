@@ -3048,6 +3048,29 @@ class Controllore:
                         "tue, chiedendole di attendere un momento."
                     ),
                 ) | {"tipo": "planner_occupato"}
+        # Durante la decisione, congela temporaneamente un episodio
+        # richiesto da Emi: il piano non deve partire da una posizione
+        # di Isola che cambia mentre Gemma sta ancora elaborando.
+        episodio_in_pausa = ""
+        if (
+            episodio_aperto
+            and isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("requester") or "emi") == "emi"
+            and str(episodio_attivo.get("status") or "") == "IN_CORSO"
+        ):
+            try:
+                with self._mx_avanzamento:
+                    corrente = getattr(self.azioni, "episode", None)
+                    if (
+                        isinstance(corrente, dict)
+                        and corrente.get("id") == episodio_attivo.get("id")
+                        and str(corrente.get("status") or "") == "IN_CORSO"
+                    ):
+                        self._sospeso = True
+                        self._sospeso_da = time.monotonic()
+                        episodio_in_pausa = str(corrente.get("id") or "")
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Pausa temporanea dell'episodio fallita")
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, conversation=contesto,
@@ -3057,6 +3080,8 @@ class Controllore:
             outcome = None
         if outcome is None:
             _rilascia_planner()
+            if episodio_in_pausa:
+                self._libera_sospensione()
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
@@ -3113,14 +3138,13 @@ class Controllore:
                             event = annullamento
                         else:
                             episodio_sostituito = True
-                            # Se viene sostituita un'iniziativa AFK, la
-                            # nuova attività richiesta da Emi non deve
-                            # ereditare il latch di sospensione precedente.
-                            if str(episodio_precedente.get("requester") or "") == "isola":
-                                self._sospeso = False
-                                self._sospeso_da = 0.0
-                                self._messaggio_arrivato = 0.0
-                                self._azione_scadenza = 0.0
+                            # La nuova attività non deve ereditare
+                            # alcuna sospensione o scadenza dell'episodio
+                            # precedente, autonomo oppure richiesto da Emi.
+                            self._sospeso = False
+                            self._sospeso_da = 0.0
+                            self._messaggio_arrivato = 0.0
+                            self._azione_scadenza = 0.0
                             event = self.azioni.start_generated(
                                 outcome, requester="emi", richiesta=testo)
                     else:
@@ -3130,6 +3154,8 @@ class Controllore:
                     self._salva_resoconto(episodio_precedente)
             finally:
                 _rilascia_planner()
+            if not event.ok and episodio_in_pausa:
+                self._libera_sospensione()
             if event.ok:
                 # 0.8.1 — UNA NUOVA AZIONE DI Emi NON CHIUDE (chiarimento).
                 #   (1) condivisa=true  -> prosecuzione/ampliamento:
@@ -3198,6 +3224,8 @@ class Controllore:
             return esito_chat
 
         _rilascia_planner()
+        if episodio_in_pausa:
+            self._libera_sospensione()
         rifiuto = bool(outcome.get("rifiuto"))
         if rifiuto:
             motivo = str(outcome.get("ragione") or "").strip()
