@@ -1,6 +1,10 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.10.2
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.0
 version: 0.12.0
+
+0.12.0 — DECISIONE UNICA E SOSTITUZIONE
+  start_generated conserva la frase di Gemma per il TAB AZIONI.
+  cancel() salva il residuo condiviso prima di interrompere un episodio.
 
 0.11.0 — METODO AFK PER LE INIZIATIVE AUTONOME
   start_afk(goal, descrizione, condivisa): UN obiettivo, UN solo
