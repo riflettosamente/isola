@@ -1439,6 +1439,8 @@ class Controllore:
             or self._decisione_richiesta_id == episode_id
             or self._decisione_sospesa
             or time.monotonic() < self._decisione_ritenta
+            or self.sta_scrivendo
+            or self.cognizione.chat_attiva
             or self._voce_in_corso.is_set()
         ):
             return
@@ -1533,6 +1535,7 @@ class Controllore:
                 if applicata:
                     self._decisione_fallimenti.pop(episode_id, None)
                     self._decisione_sospesa = False
+                    self._decisione_ritenta = 0.0
                     if parla and esito and esito.get("eseguito"):
                         risposta = str(esito.get("risposta") or "").strip()
                         if risposta:
