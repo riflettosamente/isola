@@ -767,13 +767,11 @@ class Memoria:
             out.append(voce)
         return out
 
-    def verifica_webui_db_non_toccato(self) -> dict[str, Any]:
-        """Dichiara l'esclusione di webui.db senza aprirlo."""
-        return {
-            "database": DATABASE_OWUI_VIETATO,
-            "aperto": False,
-            "nota": "mai aperto da questo modulo (per costruzione)",
-        }
+    # PULIZIA CODICE — LOTTO 5 (16-12-2026):
+    # rimosso verifica_webui_db_non_toccato(): 0 chiamate nel repository e
+    # restituiva solo un dizionario statico. La PROTEZIONE REALE di
+    # webui.db non toccata: resta in isola_webui.py (mode=ro + PRAGMA
+    # query_only = ON) e la costante DATABASE_OWUI_VIETATO resta qui.
 
     # ---------------- diagnostica di stato ----------------
     def rapporto(self) -> dict[str, Any]:
