@@ -2097,7 +2097,18 @@ class Controllore:
         if not isinstance(evento, dict):
             return json.dumps({"applicata": False, "motivo": "Stimolo non disponibile."},
                               ensure_ascii=False)
-        from isola_posizioni import percezione_sonora, consuma_evento_ambientale
+        from isola_posizioni import (
+            percezione_sonora, consuma_evento_ambientale,
+            ultimo_evento_ambientale,
+        )
+        evento_attuale = ultimo_evento_ambientale()
+        if (
+            not isinstance(evento_attuale, dict)
+            or str(evento_attuale.get("id") or "") != str(evento.get("id") or "")
+        ):
+            return json.dumps({"applicata": False,
+                               "motivo": "È arrivato uno stimolo più recente."},
+                              ensure_ascii=False)
         stimolo_corrente = percezione_sonora(
             getattr(self.cognizione, "uploads_dir", None), evento=evento
         )
