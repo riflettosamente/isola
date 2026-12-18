@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.9.2
+version: 1.0.0
+
+1.0.0 — TAB AZIONI A DECISIONE SINGOLA
+  Mostra solo obiettivo e frase completa di Gemma, senza fasi,
+  passaggi, numerazioni o contatori. Il motore conserva i passi
+  esclusivamente per eseguirli e aggiornare la posizione.
+  _set_stanza registra il cambio stanza reale di Emi per la percezione.
 
 0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
   scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
