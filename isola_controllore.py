@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.9.1
+version: 0.9.2
 
 0.9.1 — STATO DELLA DECISIONE: MAI ANTICIPATO
   registra_decisione_afk(..., avviata, motivo): la riga 'Avvio:'
@@ -2309,6 +2309,25 @@ class Controllore:
             # la stanza di ISOLA non e' cambiata: e' Emi entrato da lei.
             # Lei non si e' mossa, quindi non "ritrova" nessuno.
             return
+        # --- ORIGINE DEL MOVIMENTO (0.9.2): due casi, un solo saluto ---
+        # (a) lo spostamento e' la risposta a una richiesta ESPRESSA di
+        #     Emi (episodio con requester="emi" o con `richiesta`): la
+        #     chat ha GIA' risposto in _inoltra -> nessun secondo saluto
+        #     automatico per lo STESSO movimento;
+        # (b) spostamento autonomo (rumore, iniziativa: requester="isola",
+        #     richiesta vuota) -> saluto spontaneo come prima.
+        # Il fronte e' gia' stato consumato sopra: qui si sceglie solo se
+        # parlare. NON si disattiva nulla globalmente.
+        episodio = (getattr(self.azioni, "episode", None)
+                    if self.azioni else None)
+        if isinstance(episodio, dict):
+            origine = str(episodio.get("requester") or "").strip().lower()
+            richiesta = str(episodio.get("richiesta") or "").strip()
+            if origine == "emi" or richiesta:
+                LOGGER.info(
+                    "ricongiungimento: spostamento richiesto da Emi -> "
+                    "nessun saluto automatico (risposta gia' data)")
+                return
         # --- fronte positivo: nessuna interruzione, nessuna perdita ---
         if (self.sta_scrivendo
                 or self.cognizione.chat_attiva

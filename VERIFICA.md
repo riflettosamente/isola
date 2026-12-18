@@ -1,114 +1,135 @@
-# VERIFICA — Chat Qt: niente separazione artificiale fra blocchi
+# VERIFICA — TAB AZIONE senza dicitura tecnica + un solo saluto dopo lo spostamento
 
-**Data:** 16-12-2026 · **1 file sorgente (`isola_finestra_qt_modificato.py 0.9.0 → 0.9.1`) · suite nuova `test_fumetti` 24/24 · totale 602 verifiche, 0 FAIL · 13 errori preesistenti invariati.**
+**Data:** 16-12-2026 · **2 file sorgente (`0.9.1 → 0.9.2`) · `test_fumetti` 34/34 · totale 612 verifiche, 0 FAIL · 13 errori preesistenti invariati.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. Percorso effettivo (verificato prima di intervenire)
+## 1. Modifica 1 — TAB AZIONE: rimossa «PASSAGGI REGISTRATI»
 
-```
-testo di Gemma
-  └─ _blocchi_markup(testo)                     [finestra Qt, riga 254]
-       └─ PREPARA_BLOCCHI → isola_ui._prepara_blocchi
-            └─ split_blocchi → spezza_in_blocchi(testo, 300)   [motore cognitivo]
-                 • re.split(r"\n\s*\n") + .strip()  → I PARAGRAFI VENGONO STRIPPATI
-                 • frasi >300 caratteri: rifuse con uno SPAZIO (i \n singoli diventano spazio)
-       └─ SEGMENTI(blocco)                      [markup *grassetto* / *corsivo*]
-  └─ _scrivi_fumetto()                          [scrittura progressiva]
-       • PRIMA: "if pos == 0 and indice > 0: +='\n\n'"   ← separazione artificiale
-  └─ _aggiungi_fumetto()                        [percorso non animato]
-       • PRIMA: "if idx > 0: += '\n\n'" e testo_pieno = "\n\n".join(...)
-```
+**File:** `isola/isola_finestra_qt_modificato.py` (`0.9.1 → 0.9.2`), funzione `_aggiorna_azione()`, ramo `if progressivo:` (riga ~1860).
 
-**Causa**: gli a capo originali venivano **persi a monte** (strippati dallo splitter
-del motore) e **ricomposti a valle** con `\n\n` fra *ogni* blocco consecutivo —
-anche fra i pezzi di un unico paragrafo spezzato a 300 caratteri, dove nel testo
-di Gemma non c'era alcun ritorno a capo.
+**Prima:**
+```python
+lay.addWidget(self._titolo_gruppo(
+    f"PASSAGGI REGISTRATI  ·  {len(completati_progressivi)} completati",
+    QT_MUTED))
+```
+**Ora:** riga rimossa (commento al suo posto). **Restano invariati** l'intero ciclo
+`for i, p in enumerate(completati_progressivi, start=1)`, il testo di ogni passo
+(`display`/`testo`), i dettagli (`meta.intent`, `meta.luogo` per `muovi`), il
+contenitore `if progressivo:` / `if completati_progressivi or piano:` e lo
+`addSpacing(6)`. Nessuna altra etichetta toccata.
+
+Nessun test citava quella dicitura (verificato prima: 0 occorrenze in `tools/` e `src/`).
 
 ---
 
-## 2. Modifiche (solo `isola_finestra_qt_modificato.py`, `0.9.1`)
+## 2. Modifica 2 — doppia comunicazione dopo uno spostamento
 
-| funzione | riga | modifica |
+**File:** `isola/isola_controllore.py` (`0.9.1 → 0.9.2`), funzione `_saluta_ricongiungimento()`.
+
+**Ciclo ricostruito:** il fronte è `(stato precedente ≠ CONSENTITA) → (stato attuale = CONSENTITA)` **con la stanza di ISOLA cambiata** (cioè è Isola ad essersi mossa). Il saluto scatta subito dopo `_avanza_azioni()` nel `tick()`.
+
+**Intervento (un solo blocco, inserito prima del guard `sta_scrivendo`):** si legge l'**origine dell'episodio che ha compiuto il movimento** (`requester` + `richiesta`, con `partenza` come contesto del movimento):
+
+| caso | condizione | comportamento |
 |---|---|---|
-| **`_blocchi_markup()`** | 254 | non passa più da `PREPARA_BLOCCHI`: paragrafi splittati **con il separatore attaccato in coda** al blocco, e le frasi >300 caratteri tagliate **sull'originale** (l'unione dei pezzi = testo di partenza, carattere per carattere). `import re` locale (il modulo viene estratto a parte dai test statici) |
-| **`_scrivi_fumetto()`** | 1354 | **rimosso** l'inserimento `if pos == 0 and indice > 0: += "\n\n"` |
-| **`_aggiungi_fumetto()`** | 1215 | rimosso l'inserimento `if idx > 0: += "\n\n"` (percorso non animato) e `testo_pieno` ora è la concatenazione diretta dei blocchi (prima `"\n\n".join(...)`) |
-| versione | 3 | `0.9.0` → **`0.9.1`** |
+| **(a) spostamento chiesto da Emi** | `requester == "emi"` **oppure** `richiesta` non vuota | **nessun secondo saluto**: la risposta iniziale in chat (ramo azione di `_inoltra`) resta l'unica; il fronte è **già consumato** alla lettura, quindi nessun ritentativo al tick dopo |
+| **(b) spostamento autonomo** (rumore, iniziativa) | `requester == "isola"` e `richiesta` vuota | **saluto spontaneo invariato** |
 
-**Non modificato:** `_rivela_blocco()` / `_prossimo_pensiero()` e tutto il pannello
-**Pensieri di Isola**; costanti di animazione (`ANIM_PASSO=4`, `ANIM_VEL_MS=16`,
-`ANIM_PAUSA_MS=320`); `_fetta_segmenti()`, `_html_da_segmenti()`,
-`_aggiorna_testo_fumetto()`, `_dimensiona_fumetto()`, `_scorri_in_fondo()`;
-markup e rendering; prompt, motore cognitivo, conversazione, memoria; `isola_ui.py`
-e il motore (`spezza_in_blocchi` intatto).
+**Non è disattivato nulla globalmente**: il metodo tiene tutti i guard originali
+(prima lettura, ancora separati, già insieme, Emi entrata da Isola, voce in corso)
+e la modifica è **prima** solo del blocco che decide se parlare.
 
 ---
 
-## 3. Verifiche richieste — eseguite (`tools/test_fumetti.py`, 24 OK / 0 FAIL)
+## 3. Verifiche — test automatici (`tools/test_fumetti.py`, **34 OK / 0 FAIL**)
+
+**TAB AZIONE (sez. 6):**
 
 | # | verifica | esito |
 |---|---|---|
-| **1** | risposta **senza a capo** → deve apparire continua | **OK** — testo invariato, nessun `\n` aggiunto |
-| **2** | risposta con **un singolo `\n`** → l'a capo singolo è conservato | **OK** — `Prima riga\nseconda riga.` |
-| **3** | risposta con **`\n\n`** → il paragrafo resta separato | **OK** — un solo `\n\n`, testo identico (anche `\n\n\n` non normalizzato) |
-| **4** | risposta **lunga >300 caratteri** → nessuno spazio vuoto aggiunto | **OK** — 1.079 car., 4 blocchi, concatenazione **= originale**, nessun `\n\n` inserito |
-| **5** | **animazione progressiva** continua a funzionare | **OK** — primo frame 4 car., 273 passi a continuazione singola, testo finale **esattamente** l'originale, nessun `\n\n` durante la scrittura |
+| 6a | dicitura «PASSAGGI REGISTRATI» assente dal sorgente | **OK** |
+| 6b | ciclo dei passaggi completati invariato | **OK** |
+| 6c | testo (`display`/`testo`) e dettagli (`intent`, `→ luogo`) invariati | **OK** |
+| 6d | l'elenco resta dentro il ramo progressivo | **OK** |
 
-Più: markup grassetto/corsivo/intrecciato reso correttamente con i `\n\n`
-originali (`<br><br>`), nessun delimitatore markdown visibile, percorso non
-animato invariato, costanti di animazione invariate, pannello Pensieri intatto,
-`py_compile` OK.
+**SALUTO DI RICONGIUNGIMENTO (sez. 7):**
 
----
+| # | verifica | esito |
+|---|---|---|
+| 7a | **richiesta di spostamento nella stanza di Emi → una sola risposta in chat** (nessun secondo saluto) | **OK** |
+| 7b | il fronte resta consumato (nessun ritentativo al tick successivo) | **OK** |
+| 7c | **spostamento autonomo dopo un rumore con ricongiungimento → saluto spontaneo ancora presente** | **OK** |
+| 7d | già insieme → nessun fronte, nessun saluto (invariato) | **OK** |
+| 7e | ancora separati → nessun saluto (invariato) | **OK** |
+| 7f | è Emi entrata dalla stanza di Isola → nessun saluto (invariato) | **OK** |
 
-## 4. Regressione
+Più le 24 verifiche precedenti su a capo/paragrafi/markup/animazione e le
+invarianze (versioni, pannello Pensieri intatto, costanti `ANIM_*` invariate,
+prompt/motore/conversazione/memoria non toccati, `py_compile`).
+
+### Regressione
 
 | suite | esito |
 |---|---|
-| `test_fumetti.py` (nuova) | **24 OK, 0 FAIL** |
-| `test_pannelli.py` (statica + simulazione animazione della finestra) | **833 OK, 13 FAIL — gli stessi 13 del repository di partenza, contenuto identico** |
+| `test_fumetti.py` | **34 OK, 0 FAIL** |
+| `test_pannelli.py` (statica + simulazione finestra) | **833 OK, 13 FAIL — identici al repository di partenza** |
 | `test_condivisa.py` | **111 OK, 0 FAIL** |
 | `test_afk.py` | **62 OK, 0 FAIL** |
 | `test_problemi.py` | **35 OK, 0 FAIL** |
 | `test_ricordi.py` | **79 OK, 0 FAIL** |
 | `test_memvisiva.py` | **44 OK, 0 FAIL** |
-| `test_h24.py` | **64 OK, 0 FAIL** |
-| `test_p5.py` | **69 OK, 0 FAIL** |
-| `test_p6.py` | **47 OK, 0 FAIL** |
-| `test_separazione.py` | **30 OK, 0 FAIL** |
-| `test_diag.py` | **37 OK, 0 FAIL** |
-| **totale suite** | **602 OK, 0 FAIL** |
+| `test_h24.py` · `test_p5.py` · `test_p6.py` · `test_separazione.py` · `test_diag.py` | **64 · 69 · 47 · 30 · 37 — 0 FAIL** |
+| **totale suite** | **612 OK, 0 FAIL** |
 
-`test_pannelli` copre anche la simulazione dell'animazione della finestra e il
-markup: **nessuna di quelle asserzioni è stata toccata e tutte restano verdi**.
+Le suite che controllano la presenza di `def _saluta_ricongiungimento`
+(`test_diag`, `test_h24`, `test_p5`, `test_p6`, `test_separazione`) restano verdi:
+la funzione esiste e la sua firma è invariata.
+
+---
+
+## 4. Prove runtime reali — **NON ESEGUITE**
+
+**Non eseguito in questa sessione:**
+- una richiesta vera di spostamento nella stanza di Emi con la **finestra accesa**
+  (per osservare che in chat arrivi **una sola** risposta);
+- uno spostamento autonomo reale con **LM Studio** acceso (per vedere il saluto
+  spontaneo prodotto da Gemma);
+- la resa visiva del TAB AZIONE a video.
+
+**Non dichiaro quindi verificato** il comportamento reale con modello e finestra:
+tutte le verifiche qui sono **automatiche** (sorgente + oggetti finti + suite di
+regressione). Restano aperte tutte le prove pratiche di `ANALISI` sez. 4.
 
 ---
 
 ## 5. Limiti
 
-1. **Nessun test runtime con LM Studio** in questa fase: le verifiche sono su
-   testi sintetici (paragrafi, frasi lunghe, markup), non su risposte reali di
-   Gemma. **Non dichiaro verificato** il comportamento a finestra accesa.
-2. La segmentazione a 300 caratteri è stata **conservata** (tagli sull'originale):
-   l'animazione mantiene la stessa granularità e le stesse pause; cambia solo che
-   i pezzi non vengono più riscritti.
-3. `spezza_in_blocchi` (motore cognitivo) resta quello di prima: la correzione
-   vive **a valle**, nel file della finestra, come richiesto.
-4. Le ripetizioni multipli di `\n` (`\n\n\n`) vengono conservate come sono, non
-   normalizzate: è una scelta (nessuna riscrittura del testo di Gemma).
+1. Il distinguo fra (a) e (b) si basa su `requester`/`richiesta` dell'episodio:
+   un episodio AFK o autonomo con `richiesta` valorizzata **verrebbe trattato come
+   richiesta** e non saluterebbe. Oggi `start_afk()` e `start_generated()` di
+   Isola impostano `richiesta=""`, quindi il caso non si presenta — ma è il
+   limite del criterio.
+2. Se fra il movimento e il tick in cui scatta il fronte parte un **nuovo**
+   episodio autonomo, l'origine letta sarebbe quella nuova (il saluto verrebbe
+   emesso): accadrebbe solo con più tick di ritardo, perché il controllo è nel
+   primo tick utile dopo l'avanzamento.
+3. Il saluto passa comunque per `_voce_isola` (una chiamata a Gemma): la modifica
+   decide **se** chiamarla, non cosa viene detto.
+4. `PASSAGGI REGISTRATI` resta solo nel mio test (asserzione che non c'è più) e
+   negli archivi storici di `docs/VERIFICA_archivio.md` (invariati).
 
 ---
 
 ## 6. Stato
 
-**Intervento completato: `isola_finestra_qt_modificato.py 0.9.1` — i blocchi
-contengono ora i separatori originali e `_scrivi_fumetto`/`_aggiungi_fumetto` non
-inseriscono più `\n\n` artificiali. `test_fumetti` 24/24, regressione 602/602,
-i 13 errori preesistenti di `test_pannelli` invariati, pannello Pensieri e
-animazione costanti intatti.**
+**Due interventi completati: `isola_finestra_qt_modificato.py 0.9.2` (intestazione
+tecnica rimossa, passaggi mantenuti) e `isola_controllore.py 0.9.2` (un solo
+messaggio dopo lo spostamento richiesto da Emi, saluti spontanei intatti).
+`test_fumetti` 34/34, regressione 612/612, i 13 errori preesistenti invariati.**
 
 **Non eseguito e quindi non dichiarato verificato:** qualsiasi prova a finestra
 accesa o con LM Studio.

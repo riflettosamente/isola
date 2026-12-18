@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 0.9.1
+version: 0.9.2
 
 0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
   scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
@@ -1860,9 +1860,9 @@ class FinestraQt(QMainWindow):
         if progressivo:
             if completati_progressivi or piano:
                 lay.addSpacing(6)
-                lay.addWidget(self._titolo_gruppo(
-                    f"PASSAGGI REGISTRATI  ·  {len(completati_progressivi)} completati",
-                    QT_MUTED))
+                # 0.9.2 — niente intestazione tecnica "PASSAGGI
+                # REGISTRATI": i passaggi completati si presentano da soli
+                # con il loro testo e i loro dettagli.
                 for i, p in enumerate(completati_progressivi, start=1):
                     if not isinstance(p, dict):
                         continue
