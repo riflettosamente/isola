@@ -145,14 +145,85 @@ dei test che li citano.
 
 ---
 
-## 8. Stato
+## 8. Stato dell'implementazione
 
-**Analisi presentata, nessuna modifica effettuata.** In attesa dell'approvazione
-per procedere con: (1) nuovo flusso a decisione singola, (2) correzione del
-ritorno automatico e della lettura della posizione di Emi, (3) collegamento
-UI Qt → `registra_spostamento_emi()`, (4) rimodellazione del TAB Azioni,
-(5) aggiornamento dei test (T1-T6) e delle suite che citano le funzioni
-progressive.
+**Implementazione preparata sul ramo `fix/tab-azioni-decisione-unica`.**
+Non è stata modificata `main`. Il flusso standard delle richieste di Emi
+usa ora una sola decisione di `plan_action()` e avvia il piano completo con
+`start_generated()`. I passi restano nel motore soltanto per l'esecuzione
+fisica simulata; il TAB Azioni mostra la frase completa di Gemma e l'attività,
+senza fasi, liste o contatori.
 
-**Test eseguiti per questa fase: nessuno** (fase di analisi). Restano valide le
-esecuzioni precedenti: 612 verifiche verdi + `test_pannelli` 833/13 preesistenti.
+### File modificati
+
+- `isola_pianificatore.py` — versione 0.14.0: campo `frase` nel piano,
+  validazione con minimo di un passo e frase destinata al TAB Azioni.
+- `isola_azioni.py` — versione 0.12.0: conserva `frase` nell'episodio;
+  `cancel()` salva prima il residuo dell'attività condivisa.
+- `isola_controllore.py` — versione 1.0.0: non avvia più episodi staged
+  per le richieste normali; rilegge le posizioni dopo Gemma; una nuova
+  richiesta operativa sostituisce l'episodio precedente sotto il lock
+  di avanzamento. La posizione di Isola viene riletta dopo Gemma; nessun
+  rientro automatico viene aggiunto al piano. I messaggi conversazionali
+  lasciano proseguire l'attività.
+- `isola_finestra_qt_modificato.py` — versione 1.0.0: TAB Azioni compatto,
+  con una sola attività e la frase di Gemma; registra i cambi stanza di Emi.
+- `isola_posizioni.py` — versione 0.5.0: un solo evento di movimento
+  pendente; evento superato o consumato non viene riproposto; lo stimolo
+  sonoro è localizzato nella stanza di arrivo.
+- `isola_customtkinter.pyw` — versione 1.6.0: rivalida e consuma l'evento
+  sonoro una sola volta; se esiste già un episodio attivo, il rumore non
+  avvia un secondo movimento.
+
+### Codice progressivo legacy
+
+Le funzioni `start_staged()`, `append_phase()`, `plan_next_phase()`,
+`_applica_decisioni_progressive()` e i relativi campi sono ancora presenti
+per compatibilità con i vecchi episodi e con le suite statiche. Il nuovo
+percorso standard non li invoca. La rimozione definitiva è rinviata a una
+pulizia successiva, dopo aver aggiornato e verificato le suite che li
+riferiscono. Gli episodi staged legacy in stato `IN_ATTESA_DI_DECISIONE`
+non vengono più rivalutati automaticamente.
+
+### Verifiche e limiti
+
+- Verificata staticamente la presenza del nuovo avvio `start_generated()`
+  e l'assenza di `start_staged()` nel ramo standard di `_inoltra()`.
+- Verificata la rilettura della posizione dopo la chiamata a Gemma.
+- Un episodio richiesto da Emi viene sospeso durante la classificazione di
+  un nuovo messaggio; se Gemma riconosce conversazione, viene ripreso con
+  compensazione del tempo. Se riconosce una nuova azione, viene sostituito.
+- Verificato il collegamento Qt → `registra_spostamento_emi()`.
+- Verificato il consumo dell'evento sonoro dopo decisione, stimolo scaduto
+  o presenza di un episodio già attivo.
+- Verificato che il residuo condiviso venga aggiornato prima di passare
+  il contesto della nuova decisione a Gemma e conservato anche alla
+  cancellazione dell'episodio precedente.
+- Il Pianificatore imposta `imprevisto: null`: nessun episodio operativo
+  apre un secondo ciclo di decisione o resta sospeso in attesa di una fase.
+- Quando una nuova richiesta sostituisce un'iniziativa AFK, il Controllore
+  azzera il latch di sospensione precedente: la nuova azione di Emi può
+  iniziare subito e non eredita il blocco dell'attività autonoma.
+- L'ID dell'episodio viene marcato come già risposto prima della chiamata
+  chat, così il tick non può anticipare una seconda battuta mentre Gemma
+  sta ancora formulando la risposta.
+- Nessun workflow GitHub Actions è configurato per questo commit.
+- **Non eseguiti** `py_compile`, test automatici locali o prove con LM Studio.
+  I numeri delle suite precedenti (612 verifiche verdi e 833/13 in
+  `test_pannelli`) non sono attribuibili a questa implementazione.
+
+### Prove PC ancora necessarie
+
+| # | scenario | risultato atteso |
+|---|---|---|
+| T1 | Emi e Isola in cucina, richiesta «andiamo in soggiorno» | un solo episodio, nessun ritorno automatico |
+| T2 | Emi cambia stanza mentre Gemma elabora | nessun uso della posizione precedente |
+| T3 | click stanza durante un'attività già avviata | evento consumato, nessun secondo movimento |
+| T4 | Emi si sposta senza chiedere un'azione | un solo stimolo verso la stanza di arrivo, se Isola è altrove |
+| T5 | attività condivisa interrotta da una nuova richiesta | residuo precedente conservato |
+| T6 | messaggio conversazionale durante un'attività | chat normale, attività invariata |
+| T7 | nuova richiesta operativa durante un'attività | episodio precedente annullato e sostituito |
+| T8 | iniziativa AFK | decisione AFK, memoria e silenzio in chat invariati |
+
+**Stato:** implementazione sul ramo dedicato, in attesa di revisione e prove
+automatiche/runtime. Nessuna dichiarazione di test superati per questa fase.

@@ -1,6 +1,15 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 0.9.2
+version: 1.0.0
+
+1.0.0 — AZIONI A DECISIONE SINGOLA
+  Le richieste di Emi usano una sola plan_action() e start_generated().
+  Una nuova richiesta operativa sostituisce l'episodio attivo; una battuta
+  conversazionale lascia proseguire l'attività. Durante la classificazione
+  il passo corrente viene sospeso, così la posizione di Isola non cambia
+  mentre Gemma prepara il nuovo piano. Se è conversazione, il passo riprende.
+  Nessuna nuova fase o rivalutazione automatica; la posizione di Isola
+  viene riletta dopo Gemma, senza calcolare un rientro automatico.
 
 0.9.1 — STATO DELLA DECISIONE: MAI ANTICIPATO
   registra_decisione_afk(..., avviata, motivo): la riga 'Avvio:'
@@ -1485,7 +1494,7 @@ class Controllore:
                     )
                     if parla:
                         self._voce_isola(
-                            "La nuova fase dell'attività è stata accettata dal "
+                            "La nuova attività è stata accettata dal "
                             "motore. Obiettivo della fase: "
                             + str(decisione.get("obiettivo_fase") or episodio.get("goal") or "")
                             + ". Comunica a Emi che stai proseguendo, con parole "
@@ -1618,10 +1627,9 @@ class Controllore:
             LOGGER.exception("current_view fallito")
             return
         if vista.get("status") == "IN_ATTESA_DI_DECISIONE":
-            # Prima della sospensione: le decisioni progressive devono
-            # continuare a essere richieste anche durante la chat
-            # (non e' un passo, e il motore le applica comunque in tick).
-            self._richiedi_decisione_progressiva()
+            # Stato legacy: il flusso a decisione singola non genera più
+            # episodi in attesa di una nuova valutazione di Gemma.
+            # Non si avvia alcun secondo ciclo decisionale.
             return
         # H24 Fase 2, passo 2 — SOSPENSIONE. Il motore NON viene toccato:
         # plan e current_index restano dov'erano, quindi alla ripresa non
@@ -2862,16 +2870,20 @@ class Controllore:
         episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
         attesa = (episodio_attivo or {}).get("waiting") or {}
 
-        # 0.8.0 — ATTIVITA' CONDIVISA: letta una volta, all'inizio.
-        # La chiusura per dichiarazione avviene SOLO quando nessun
-        # episodio e' aperto: un episodio in corso riscriverebbe il
-        # residuo al completamento e la chiave tornerebbe viva.
-        attivita = self._attivita_condivisa()
+        # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
+        # dall'episodio operativo corrente, poi lo passa a Gemma.
         episodio_aperto = (
             isinstance(episodio_attivo, dict)
             and str(episodio_attivo.get("status") or "")
             not in ("COMPLETATO", "ANNULLATO")
         )
+        if episodio_aperto and episodio_attivo.get("condivisa"):
+            try:
+                with self._mx_avanzamento:
+                    self.azioni._salva_attivita_condivisa(episodio_attivo)
+            except Exception:  # noqa: BLE001 — il contesto condiviso è facoltativo
+                LOGGER.exception("Aggiornamento del residuo condiviso fallito")
+        attivita = self._attivita_condivisa()
         if attivita and not episodio_aperto and dichiara_conclusione(testo):
             self._chiudi_attivita_condivisa(
                 "dichiarazione esplicita di Emi: " + str(testo)[:80])
@@ -2893,15 +2905,11 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "ripresa_decisione"}
 
-        # Se Isola sta eseguendo un'attività, Emi può continuare a parlarle.
-        # Solo l'annullamento esplicito (gestito sopra) interrompe l'episodio.
-        if (
-            isinstance(episodio_attivo, dict)
-            and episodio_attivo.get("status") in {
-                "IN_CORSO", "IN_ATTESA_DI_DECISIONE"
-            }
-        ):
-            return self._chat(testo)
+        # Un messaggio durante un'attività viene comunque interpretato
+        # dal Pianificatore: se è conversazione, l'episodio prosegue; se
+        # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
+        # Nessun messaggio viene classificato come comando solo perché
+        # Isola sta già facendo qualcosa.
 
         # Un chiarimento progressivo è una risposta solo se riguarda davvero
         # la domanda posta da Isola. I messaggi su altri argomenti restano chat
@@ -2979,10 +2987,8 @@ class Controllore:
             presenza = leggi_presenza(
                 getattr(self.cognizione, "uploads_dir", None))
             pos = presenza.isola or ""
-            posizione_emi = presenza.emi or ""
         except Exception:  # noqa: BLE001
             pos = ""
-            posizione_emi = ""
         # FASE 7: contesto conversazionale al pianificatore. La richiesta
         # CORRENTE non e' ancora nello storico (viene registrata dopo, in
         # _registra_turno/_chat): nessuna duplicazione fra `message` e
@@ -3043,15 +3049,48 @@ class Controllore:
                         "tue, chiedendole di attendere un momento."
                     ),
                 ) | {"tipo": "planner_occupato"}
+        # Durante la decisione, congela temporaneamente un episodio
+        # richiesto da Emi: il piano non deve partire da una posizione
+        # di Isola che cambia mentre Gemma sta ancora elaborando.
+        episodio_in_pausa = ""
+        if (
+            episodio_aperto
+            and isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("requester") or "emi") == "emi"
+            and str(episodio_attivo.get("status") or "") == "IN_CORSO"
+        ):
+            try:
+                with self._mx_avanzamento:
+                    corrente = getattr(self.azioni, "episode", None)
+                    if (
+                        isinstance(corrente, dict)
+                        and corrente.get("id") == episodio_attivo.get("id")
+                        and str(corrente.get("status") or "") == "IN_CORSO"
+                    ):
+                        self._sospeso = True
+                        self._sospeso_da = time.monotonic()
+                        episodio_in_pausa = str(corrente.get("id") or "")
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Pausa temporanea dell'episodio fallita")
+        if episodio_in_pausa:
+            # La posizione di partenza va letta dopo aver fermato il passo
+            # corrente, non prima dell'acquisizione del lock.
+            try:
+                pos = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None)).isola or pos
+            except Exception:  # noqa: BLE001
+                LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, conversation=contesto,
-                fase_progressiva=True)
+                fase_progressiva=False)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
         if outcome is None:
             _rilascia_planner()
+            if episodio_in_pausa:
+                self._libera_sospensione()
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
@@ -3080,25 +3119,60 @@ class Controllore:
                 ) | {"tipo": "azione_non_avviata",
                      "motivo": "motore azioni assente"}
 
-            # Il ritorno viene conservato come possibile fase finale,
-            # mai aggiunto in anticipo alla prima fase.
-            ritorno = prepara_ritorno(
-                testo, outcome, pos, posizione_emi, aggiungi=False)
+            # La posizione di Isola viene riletta DOPO Gemma: il
+            # piano parte dal luogo in cui si trova davvero al momento
+            # dell'avvio. Non viene pianificato un rientro automatico.
             try:
-                event = self.azioni.start_staged(
-                    str(outcome.get("obiettivo") or "Completare la richiesta di Emi"),
-                    requester="emi", richiesta=testo, partenza=pos,
-                    posizione_emi=posizione_emi, ritorno=ritorno,
-                    condivisa=bool(outcome.get("condivisa")))
-                if event.ok:
-                    fase = self.azioni.append_phase(outcome)
-                    if not fase.ok:
-                        self.azioni.cancel("Prima fase progressiva non valida")
-                        event = fase
+                presenza_corrente = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None))
+                pos = presenza_corrente.isola or pos
+            except Exception:  # noqa: BLE001
+                LOGGER.debug("Posizioni non rileggibili dopo il piano", exc_info=True)
+
+            episodio_precedente = None
+            episodio_sostituito = False
+            try:
+                # Sostituzione atomica rispetto al tick che avanza i passi.
+                # La vecchia attività viene archiviata solo dopo la cancellazione.
+                with self._mx_avanzamento:
+                    episodio_precedente = getattr(self.azioni, "episode", None)
+                    if (
+                        isinstance(episodio_precedente, dict)
+                        and str(episodio_precedente.get("status") or "")
+                        not in ("COMPLETATO", "ANNULLATO")
+                    ):
+                        annullamento = self.azioni.cancel(
+                            "Sostituita da una nuova richiesta operativa di Emi")
+                        if not annullamento.ok:
+                            event = annullamento
+                        else:
+                            episodio_sostituito = True
+                            # L'episodio precedente è terminale: non deve
+                            # lasciare latch o scadenze attivi anche se il
+                            # nuovo avvio viene rifiutato.
+                            self._sospeso = False
+                            self._sospeso_da = 0.0
+                            self._messaggio_arrivato = 0.0
+                            self._azione_scadenza = 0.0
+                            event = self.azioni.start_generated(
+                                outcome, requester="emi", richiesta=testo)
+                    else:
+                        event = self.azioni.start_generated(
+                            outcome, requester="emi", richiesta=testo)
+                    if event.ok:
+                        # L'episodio appena creato parte sempre da uno stato
+                        # temporale pulito, anche se il precedente è terminato
+                        # durante l'elaborazione di Gemma.
+                        self._sospeso = False
+                        self._sospeso_da = 0.0
+                        self._messaggio_arrivato = 0.0
+                        self._azione_scadenza = 0.0
+                if episodio_sostituito and episodio_precedente:
+                    self._salva_resoconto(episodio_precedente)
             finally:
-                # La prenotazione resta attiva fino all'accettazione della
-                # prima fase: rumori e iniziative non possono inserirsi.
                 _rilascia_planner()
+            if not event.ok and episodio_in_pausa:
+                self._libera_sospensione()
             if event.ok:
                 # 0.8.1 — UNA NUOVA AZIONE DI Emi NON CHIUDE (chiarimento).
                 #   (1) condivisa=true  -> prosecuzione/ampliamento:
@@ -3146,27 +3220,29 @@ class Controllore:
             # Il Pianificatore ha deciso e il motore ha accettato l'azione,
             # ma non scrive battute. È Isola a rispondere in chat, sapendo
             # che l'episodio è stato realmente avviato.
+            # Segna subito l'episodio prima della chiamata chat: il tick
+            # può completare uno o più passi mentre Gemma formula la risposta.
+            # Così nessun avanzamento produce una seconda battuta in chat.
+            if event.episode_id:
+                self._risposte().add(str(event.episode_id))
             esito_chat = self._chat(
                 testo,
                 contesto_decisione=(
                     "Il motore delle azioni ha accettato e avviato l'attività. "
                     "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
-                    "La prima fase è stata accettata e compare nel pannello AZIONI. "
+                    "L'attività è stata accettata e compare nel pannello AZIONI. "
                     "Rispondi a Emi con parole tue, senza dire che l'attività è "
                     "già terminata." + nota_passaggio
                 ),
             )
-            # DOPPIA RISPOSTA (0.8.4): QUI la chat risponde, una volta.
-            # L'esito e l'avanzamento li mostra il TAB AZIONE.
-            if event.episode_id:
-                self._risposte().add(str(event.episode_id))
             esito_chat.update({
                 "tipo": "azione", "episode_id": event.episode_id,
-                "ritorno": ritorno,
             })
             return esito_chat
 
         _rilascia_planner()
+        if episodio_in_pausa:
+            self._libera_sospensione()
         rifiuto = bool(outcome.get("rifiuto"))
         if rifiuto:
             motivo = str(outcome.get("ragione") or "").strip()

@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.5.1
+version: 1.6.0
+
+1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
+  La UI Qt registra il cambio stanza di Emi. Il rumore è associato
+  alla stanza di arrivo, rivalidato dopo Gemma e consumato una volta.
+  Un'attività già in corso assorbe lo stimolo: nessun secondo movimento.
 
 1.5.1 — STATO DI AVVIO COERENTE COL MOTORE
   In _iniziativa() la memoria NON viene piu' scritta prima di
@@ -787,20 +792,25 @@ class CicloPonte:
         if not (self.pianificatore and self.azioni and self.cognizione):
             return
         try:
-            from isola_posizioni import (percezione_sonora,
-                                         ultimo_evento_ambientale)
+            from isola_posizioni import (
+                percezione_sonora, ultimo_evento_ambientale,
+                consuma_evento_ambientale,
+            )
 
-            # FASE 3b: il rumore nasce da un MOVIMENTO REALE registrato
-            # dalla UI (provenienza + momento). Nessuna simulazione di
-            # Emi: se la UI non ha registrato nulla, non c'e' evento.
+            # Un solo evento reale, associato al cambio stanza più recente.
+            evento = ultimo_evento_ambientale()
             stimolo = percezione_sonora(
-                self.cognizione.uploads_dir,
-                evento=ultimo_evento_ambientale())
+                self.cognizione.uploads_dir, evento=evento)
         except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
             return
         if not stimolo:
-            # stessa stanza o posizione ignota: il rumore e' cessato e la
-            # prossima separazione potra' ripartire da zero
+            # Evento superato (stessa stanza, posizione ignota o Emi già
+            # altrove): consumarlo evita che riemerga dopo un altro movimento.
+            if evento is not None:
+                try:
+                    consuma_evento_ambientale(evento)
+                except Exception:  # noqa: BLE001
+                    pass
             self._rumore_percepito = ""
             self._rumore_ripresa_da = 0.0
             return
@@ -809,7 +819,15 @@ class CicloPonte:
         # P3: con lo stesso stimolo si riprova solo quando e' scaduto il
         # backoff — cosi' un rifiuto non blocca il sistema per sempre.
         # Un episodio in corso non viene disturbato: sta gia' muovendosi.
-        if self._pianificatore_occupato or self._episodio_attivo():
+        if self._episodio_attivo():
+            # Un'attività già in corso ha la precedenza: il rumore del
+            # click non deve partire dopo e generare un secondo movimento.
+            try:
+                consuma_evento_ambientale(evento)
+            except Exception:  # noqa: BLE001
+                pass
+            return
+        if self._pianificatore_occupato:
             return
         with self._lock_pianificatore:
             if self._pianificatore_occupato:
@@ -822,67 +840,57 @@ class CicloPonte:
             self._rumore_ripresa_da = time.monotonic() + RIPROVA_RUMORE_S
         threading.Thread(
             target=self._pianifica_rumore,
-            args=(stimolo,),
+            args=(stimolo, evento),
             daemon=True,
             name="isola-rumore",
         ).start()
 
-    def _pianifica_rumore(self, stimolo: str) -> None:
-        """Thread: il pianificatore decide se raggiungere il rumore."""
-        # Anche per il rumore: SOLO la posizione di Isola (punto di
-        # partenza). Quella di Emi non viene mai passata.
+    def _pianifica_rumore(self, stimolo: str, evento=None) -> None:
+        """Thread: una decisione sul singolo movimento reale registrato."""
         try:
-            from isola_posizioni import leggi_presenza
+            from isola_posizioni import (
+                leggi_presenza, percezione_sonora,
+                consuma_evento_ambientale,
+            )
 
+            # Anche per il rumore Gemma riceve soltanto la posizione di Isola.
             pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-        except Exception:  # noqa: BLE001
-            pos = ""
-        try:
             outcome = self.pianificatore.plan_action(
                 stimolo, origine="percezione ambientale", posizione=pos)
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Pianificatore sul rumore fallito")
-            outcome = None
-        finally:
-            with self._lock_pianificatore:
-                self._pianificatore_occupato = False
-        try:
-            if not outcome or not outcome.get("azione"):
-                return     # Isola ha sentito e non e' andata: nessun moto
-            # PASSO 4 — RIVALIDAZIONE DELLO STIMOLO. Fra l'invio e qui
-            # sono passati decine di secondi (plan_action): le posizioni
-            # possono essere tornate uguali e allora il rumore non c'e'
-            # piu'. Questo NON temporizza nulla e non tocca il
-            # ricongiungimento: se sono ancora diverse, si parte come
-            # sempre.
-            try:
-                from isola_posizioni import percezione_sonora
-                if not percezione_sonora(self.cognizione.uploads_dir):
-                    LOGGER.info("rumore non avviato: stimolo non piu' presente")
-                    return
-            except Exception:  # noqa: BLE001 — in dubbio si procede come prima
-                LOGGER.debug("rivalutazione dello stimolo fallita", exc_info=True)
-            # il motore azioni ESISTENTE (episodio attivo -> rifiuto) e'
-            # lui a scrivere la posizione passo per passo.
-            # NESSUN ritorno: un'iniziativa autonoma nata da un rumore non
-            # deve far tornare Isola da qualche parte (prepara_ritorno e'
-            # solo nel percorso di chat di Emi).
+
+            # Un errore non consuma l'evento: può essere ritentato dopo il backoff.
+            if outcome is None:
+                LOGGER.info("rumore non valutato: nessuna risposta del Pianificatore")
+                return
+            if not outcome.get("azione"):
+                consuma_evento_ambientale(evento)
+                return
+
+            # La decisione può richiedere tempo: lo stimolo deve essere ancora
+            # attuale e riferirsi alla stanza in cui Emi si trova adesso.
+            if not percezione_sonora(self.cognizione.uploads_dir, evento=evento):
+                LOGGER.info("rumore non avviato: stimolo non più presente")
+                consuma_evento_ambientale(evento)
+                return
+
+            # Un episodio già partito nel frattempo ha la precedenza.
+            if self._episodio_attivo():
+                consuma_evento_ambientale(evento)
+                return
+
             event = self.azioni.start_generated(outcome, requester="isola")
+            consuma_evento_ambientale(evento)
             if not event.ok:
                 LOGGER.info("rumore: azione non avviata (%s): %s",
                             event.reason, event.display)
-                if event.reason == "active_episode":
-                    # stava gia' facendo qualcosa: nessun messaggio in
-                    # chat, il rumore si ripresenta al prossimo tick.
-                    # P3: non si brucia la finestra per un rifiuto di
-                    # coerenza — l'episodio e' gia' in corso.
-                    with self._lock_pianificatore:
-                        self._rumore_ripresa_da = 0.0
-                    return
-            self._mostra(str(event.display or ""),
-                         "azione" if event.ok else "azione_rifiutata")
+                return
+            # Il movimento autonomo resta nel TAB AZIONI, non nella chat.
+            LOGGER.info("rumore: iniziativa avviata: %s", event.display)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Movimento verso il rumore fallito")
+        finally:
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
 
     # ------------------------------------------------------------------
     # P4 — RICONGIUNGIMENTO: il tentativo di Emi con il gate chiuso

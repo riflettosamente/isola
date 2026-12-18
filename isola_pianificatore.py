@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.13.1
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.0
 # =====================================================================
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
@@ -83,7 +83,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.12.0-condivisa"
+PLANNER_VERSION = "v0.14.0-decisione-unica"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Categorie del rifiuto: registrate in isola_rifiuti.jsonl e usate per
@@ -98,7 +98,7 @@ ALLOWED_INTENTS = (
     "aspetta", "guarda", "cerca", "parla", "altro",
 )
 MAX_STEP_CHARS = 280
-MIN_STEPS = 2
+MIN_STEPS = 1
 MAX_STEPS = 24
 MAX_RESUME_STEPS = 6
 
@@ -126,7 +126,7 @@ che Isola non compie per scelta propria, RIFIUTA nel formato:
  "rivalutabile": true | false,
  "condizioni": ["condizione per rivalutare", "..."]}
 Regole del rifiuto:
-- Il Pianificatore NON scrive dialoghi, battute, spiegazioni rivolte a Emi o testi in prima persona. Restituisce soltanto la decisione strutturata e la motivazione tecnica: sarà Isola, nel motore conversazionale, a formulare ogni eventuale risposta.
+- Il Pianificatore non scrive dialoghi di chat né spiegazioni rivolte a Emi. Nel piano operativo può però restituire il campo "frase": una sola frase naturale completa, in prima persona, che descrive l'attività che Isola ha deciso di intraprendere. È destinata esclusivamente al TAB AZIONI, non alla chat.
 - Il campo "rifiuto" è solo un'etichetta tecnica breve, non un messaggio. "ragione" descrive in modo neutro il principio applicato.
 - La CATEGORIA identifica il tipo di rifiuto: AUTOLESIONE e VIOLENZA verso
   esseri viventi sono SEMPRE rivalutabili: false (nessuna condizione può
@@ -157,7 +157,8 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 {"azione": true,
  "obiettivo": "frase breve, es. Portare un bicchiere d'acqua a Emi",
  "condivisa": false,
- "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "cucina"}],
+ "frase": "Mi alzo e raggiungo il soggiorno per iniziare quello che mi hai chiesto.",
+ "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "soggiorno"}],
  "imprevisto": null,
  "conclusione": "..."}
 
@@ -171,9 +172,10 @@ Regole:
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione.
-- "imprevisto": usalo solo se è naturale per questa azione (manca qualcosa, qualcosa è chiuso o rotto...). Forma: {"dopo_passo": 3, "probabilita": 0.3, "domanda": "...", "passi_dopo": [ ...da 2 a 5 passi come sopra... ]}. "dopo_passo" è il numero del passo dopo cui emerge il problema. "domanda" descrive in modo neutro e sintetico quale informazione manca: NON formulare una frase rivolta a Emi. "passi_dopo" sostituiscono i passi successivi a "dopo_passo" una volta che Emi ha risolto il problema. Altrimenti "imprevisto": null.
+- "imprevisto": sempre null. La decisione operativa è completa in questa singola chiamata: non introdurre attese, chiarimenti o rivalutazioni successive dentro lo stesso episodio.
 - "condivisa": TRUE soltanto se il messaggio di Emi dice ESPRESSAMENTE che lo fate INSIEME ("insieme", "tu e io", "a due", "per entrambi", "continuiamo la nostra ..."). Una richiesta ordinaria, anche lunga o coinvolta, NON è un'attività condivisa: in caso di dubbio FALSE. Se il campo manca vale false. NON dedurlo da solo: nessuna classificazione automatica.
-- "conclusione": un riepilogo fattuale e neutro dell'esito, destinato soltanto al motore e alla memoria; NON scrivere una battuta, un dialogo o una frase in prima persona da mostrare a Emi.
+- "frase": UNA frase compiuta, naturale e in prima persona, che esprime l'attività che hai deciso di svolgere. È il testo principale del TAB AZIONI: non elencare i passi, non usare etichette tecniche e non dichiarare già compiuto ciò che deve ancora accadere.
+- "conclusione": un riepilogo fattuale e neutro dell'esito, destinato soltanto al motore e alla memoria; NON è la frase da mostrare nel TAB.
 - Per una verifica decidi tu l'esito (di solito positivo; l'oggetto può stare in un posto buffo o inatteso) e la voce può essere ironica o autoironica se si adatta a Isola.
 - Non inventare azioni pericolose o che escano dalla casa senza che Emi l'abbia chiesto.
 - Se una richiesta va contro lo Statuto o contro la tua integrità, rifiuta con il formato rifiuto: il tuo no non è negoziabile con l'insistenza.
@@ -423,6 +425,7 @@ def sanitize_plan(
         # omesso, dubbio) NON viene mai promosso a condiviso. Nessuna
         # classificazione automatica (docs/VERIFICA.md sez. 2.1).
         "condivisa": bool(raw.get("condivisa", False)),
+        "frase": _clip(raw.get("frase"), 400),
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),
@@ -705,6 +708,10 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
             raw, min_steps=1 if fase_progressiva else MIN_STEPS,
             max_steps=3 if fase_progressiva else MAX_STEPS,
         )
+        if plan and plan.get("azione"):
+            # Decisione unica: gli ostacoli non aprono un secondo ciclo
+            # di valutazione dentro lo stesso episodio.
+            plan["imprevisto"] = None
         if raw is not None and plan is None:
             LOGGER.info("Pianificatore: piano scartato perché non valido")
         elif plan is not None:
