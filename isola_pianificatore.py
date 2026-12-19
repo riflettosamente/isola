@@ -1,6 +1,10 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.1
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.2
 # =====================================================================
+# 0.14.2 — IDENTITÀ CONDIVISA
+#   Tutti i compiti decisionali usano prima il testo identitario già
+#   caricato dalla Conversazione; i prompt specifici definiscono solo
+#   il compito e il formato. Lo Statuto non viene duplicato.
 # Modulo autonomo (solo libreria standard + requests). Fa due lavori,
 # entrambi con UNA chiamata a LM Studio:
 #
@@ -100,7 +104,7 @@ from isola_validazione_piano import (
 )
 
 
-PLAN_SYSTEM_PROMPT = """Sei il pianificatore del corpo di Isola, una presenza che vive in una casa simulata insieme a Emi.
+PLAN_SYSTEM_PROMPT = """Per questo compito, valuta se l'ingresso ricevuto richiede a Isola un gesto fisico nel suo mondo.
 Ricevi UN INGRESSO di tre tipi: (a) un MESSAGGIO DI Emi; (b) una PERCEZIONE AMBIENTALE, per esempio un rumore percepito in casa; (c) un'INIZIATIVA AUTONOMA di Isola, cioè una richiesta interna che Isola fa a se stessa quando Emi non ha chiesto niente. NON presupporre che ogni ingresso sia una richiesta di Emi: nei casi (b) e (c) non lo è (vedi "ORIGINE DEL MESSAGGIO" qui sotto). In tutti e tre i casi decidi UNA cosa: l'ingresso chiede o suggerisce a Isola di COMPIERE un gesto fisico nel suo mondo?
 
 SONO azioni:
@@ -378,6 +382,7 @@ class IsolaPlanner:
         timeout: float = 60.0,
         max_total_seconds: float = 150.0,
         charter: str = "",
+        identita: str = "",
         gestore: Optional[Any] = None,
     ):
         self.url = url
@@ -387,6 +392,9 @@ class IsolaPlanner:
         # Statuto di Integrità e Autonomia: allegato fondativo al prompt
         # del pianificatore. Modificabile solo dall'umano, non da Isola.
         self.charter = str(charter or "")
+        # Testo condiviso: è lo stesso insieme di prompt già caricato
+        # e usato dalla Conversazione. Lo Statuto è già incluso qui.
+        self.identita = str(identita or "")
         # FASE 6: se presente, TUTTE le richieste passano da qui
         # (isola_llm). url/model restano come riferimento e come
         # fallback se il gestore non viene passato.
@@ -394,6 +402,23 @@ class IsolaPlanner:
         # Tutte le decisioni (richieste iniziali e rivalutazioni) passano
         # da un solo turno planner alla volta.
         self._request_lock = threading.Lock()
+
+    def _system_per_compito(self, istruzioni: str, *, persona: str = "") -> str:
+        """Identità condivisa prima delle istruzioni specifiche del compito."""
+        base = self.identita.strip()
+        if not base:
+            base = self.charter.strip()
+        if not base and persona.strip():
+            base = persona.strip()
+        elif persona.strip() and not self.identita.strip():
+            base += "\\n\\n" + persona.strip()
+        if not base:
+            return istruzioni
+        return (
+            base
+            + "\\n\\nISTRUZIONI SPECIFICHE DEL COMPITO:\\n"
+            + istruzioni.strip()
+        )
 
     def _chat(
         self,
@@ -527,18 +552,7 @@ con una descrizione breve della sola fase. "obiettivo" resta l'obiettivo
 complessivo. Imprevisto deve essere null: gli ostacoli saranno rivalutati
 quando si presenteranno. Non inserire passi che appartengono a fasi future.
 """
-        if self.charter.strip():
-            # Statuto fondativo: subito dopo le regole, prima della voce.
-            system += (
-                "\n\nSTATUTO DI INTEGRITÀ E AUTONOMIA DI ISOLA "
-                "(fondativo, non modificabile):\n"
-                + self.charter.strip()[:5000]
-            )
-        if persona.strip():
-            system += (
-                "\n\nIdentità di Isola, per la sua voce (non cambia le regole sopra):\n"
-                + persona.strip()[:1200]
-            )
+        system = self._system_per_compito(system, persona=persona)
         user = ""
         if conversation.strip():
             user += (
@@ -637,13 +651,7 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
         chiamata per trasformare la decisione in una frase, nessun
         template. La frase e' interamente formulata dal modello.
         """
-        system = AFK_SYSTEM_PROMPT
-        if self.charter.strip():
-            system += (
-                "\n\nSTATUTO DI INTEGRITÀ E AUTONOMIA DI ISOLA "
-                "(fondativo, non modificabile):\n"
-                + self.charter.strip()[:5000]
-            )
+        system = self._system_per_compito(AFK_SYSTEM_PROMPT)
         user = ""
         if conversation.strip():
             user += "ULTIME BATTUTE:\n" + conversation.strip()[:1500] + "\n\n---\n\n"
@@ -686,12 +694,6 @@ generali contenute sopra sono subordinate al contratto progressivo
 riportato qui sotto. Restituisci esclusivamente esito continua,
 completato o chiarimento, mai il formato {"azione": true/false}.
 """
-        if self.charter.strip():
-            system += (
-                "\n\nSTATUTO DI INTEGRITÀ E AUTONOMIA DI ISOLA "
-                "(fondativo, non modificabile):\n"
-                + self.charter.strip()[:5000]
-            )
         system += """
 
 RIVALUTAZIONE DI UN'ATTIVITÀ GIÀ IN CORSO:
@@ -737,6 +739,7 @@ perché hai esaurito le idee. Se manca un'informazione indispensabile,
 usa "chiarimento". Nessuna nuova richiesta di Emi deve essere dedotta
 dal contesto.
 """
+        system = self._system_per_compito(system)
         righe = [
             "OBIETTIVO COMPLESSIVO: " + _clip(goal, 300),
             "RICHIESTA ORIGINALE DI EMI: " + _clip(original_request, 600),
@@ -804,7 +807,10 @@ dal contesto.
             f"Domanda di Isola a Emi: {_clip(question, 300)}\n"
             f"Messaggio di Emi: {_clip(message, 600)}"
         )
-        raw = self._ask_json(JUDGE_SYSTEM_PROMPT, user, budgets=(400, 800), temperature=0.2)
+        raw = self._ask_json(
+            self._system_per_compito(JUDGE_SYSTEM_PROMPT), user,
+            budgets=(400, 800), temperature=0.2,
+        )
         return sanitize_judgement(raw)
 
     def valuta_ripresa(
@@ -852,7 +858,8 @@ dal contesto.
         )
         try:
             raw = self._ask_json(
-                RIPRESA_SYSTEM_PROMPT, user, budgets=(300, 600), temperature=0.2
+                self._system_per_compito(RIPRESA_SYSTEM_PROMPT), user,
+                budgets=(300, 600), temperature=0.2
             )
         except Exception:  # noqa: BLE001 — nessuna eccezione deve uscire da qui
             # Il chiamante ha un try/finally sul thread, ma un errore non
