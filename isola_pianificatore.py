@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.14.2
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.0
 # =====================================================================
 # 0.14.2 — IDENTITÀ CONDIVISA
 #   Tutti i compiti decisionali usano prima il testo identitario già
@@ -87,7 +87,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.14.2-validazione-estratta"
+PLANNER_VERSION = "v0.15.0-presenza-contestuale"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -523,8 +523,9 @@ class IsolaPlanner:
         posizione: str = "",
         fase_progressiva: bool = False,
     ) -> Optional[Dict[str, Any]]:
-        # FASE 6: `posizione` e' la SOLO posizione di Isola (punto di
-        # partenza). Non contiene e non deve contenere quella di Emi.
+        # "posizione" resta la posizione di Isola (punto di partenza).
+        # "positions" contiene lo stato di presenza verificato, senza
+        # rivelare la stanza di Emi quando le due posizioni sono diverse.
         # Tre modalita' esplicite di ingresso (docs/VERIFICA.md sez.18, 59):
         #   origine="Emi"        -> richiesta di Emi (default, testo di sempre)
         #   origine="iniziativa" -> FASE H24-1: iniziativa autonoma di Isola
@@ -564,8 +565,7 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
         if positions.strip():
             user += f"Posizioni attuali: {positions.strip()[:200]}\n\n"
         if posizione.strip():
-            # FASE 6: SOLO la posizione di Isola — il punto di partenza.
-            # Quella di Emi non entra mai qui.
+            # La posizione di Isola resta distinta dal contesto di presenza.
             user += (f"Posizione attuale di Isola (punto di partenza): "
                      f"{posizione.strip()[:80]}\n\n")
         if origine == "Emi":
@@ -641,6 +641,7 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
         attivita_condivisa: str = "",
         spunto: str = "",
         posizione: str = "",
+        positions: str = "",
     ) -> Optional[Dict[str, Any]]:
         """UNA sola chiamata decisionale per l'iniziativa AFK (0.13.0).
 
@@ -666,7 +667,9 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
         if spunto.strip():
             user += "CONTESTO:\n" + spunto.strip()[:600] + "\n\n"
         if posizione.strip():
-            user += f"Posizione attuale di Isola: {posizione.strip()[:80]}"
+            user += f"Posizione attuale di Isola: {posizione.strip()[:80]}\n"
+        if positions.strip():
+            user += "STATO DI PRESENZA VERIFICATO:\n" + positions.strip()[:240] + "\n"
         raw = self._ask_json(system, user, budgets=(700, 900), temperature=0.6)
         return sanitize_afk(raw)
 
@@ -679,6 +682,7 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
         position: str = "",
         conversation: str = "",
         memory_context: str = "",
+        positions: str = "",
     ) -> Optional[Dict[str, Any]]:
         """Decide soltanto la prossima fase di un episodio progressivo.
 
@@ -740,12 +744,15 @@ usa "chiarimento". Nessuna nuova richiesta di Emi deve essere dedotta
 dal contesto.
 """
         system = self._system_per_compito(system)
-        righe = [
+        righe = []
+        if positions.strip():
+            righe.append("STATO DI PRESENZA VERIFICATO: " + _clip(positions, 240))
+        righe.extend([
             "OBIETTIVO COMPLESSIVO: " + _clip(goal, 300),
             "RICHIESTA ORIGINALE DI EMI: " + _clip(original_request, 600),
             "POSIZIONE ATTUALE DI ISOLA: " + (_clip(position, 80) or "non disponibile"),
             "PASSAGGI GIÀ COMPLETATI NELLA SIMULAZIONE:",
-        ]
+        ])
         righe.extend(
             f"- {_clip(item, 280)}" for item in completed_steps[-30:]
         )
@@ -820,6 +827,7 @@ dal contesto.
         passi_fatti: List[str],
         passi_mancanti: List[str],
         conversazione: str = "",
+        positions: str = "",
     ) -> Optional[Dict[str, Any]]:
         """Riprendere o abbandonare un'attività autonoma sospesa (H24 F2).
 
@@ -844,6 +852,8 @@ dal contesto.
                 + _clip(conversazione, 1200)
                 + "\n\n---\n\n"
             )
+        if positions.strip():
+            user += "STATO DI PRESENZA VERIFICATO:\n" + _clip(positions, 240) + "\n\n"
         user += (
             "Attività sospesa — obiettivo: "
             + _clip(obiettivo, 200)
