@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.3
+version: 0.5.4
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -279,7 +279,7 @@ class Conversazione:
             self._prompt_cache = carica_prompt_da(self.prompts_dir)
         return self._prompt_cache
 
-    def system_prompt(self, contesto_assenza: str = "") -> str:
+    def system_prompt(self, contesto_assenza: str = "", presenza_verificata=None) -> str:
         """System prompt + posizione di Isola + presenza locale verificata.
 
         La posizione di Emi resta nascosta quando le stanze sono diverse
@@ -324,12 +324,18 @@ class Conversazione:
         blocco = str(contesto_assenza or "").strip()
         if blocco:
             base += "\n\n" + blocco
-        dove = self._stato_corporeo()
+        # Il Controllore passa la stessa lettura usata dal TAB Posizione.
+        # Non rileggere il file e non ricostruire la stanza dalla cronologia.
+        if presenza_verificata is not None:
+            dove = (
+                f"Isola si trova in {presenza_verificata.isola}."
+                if presenza_verificata.stato != "posizione_sconosciuta"
+                and presenza_verificata.isola
+                else "posizione di Isola non verificabile: non assumere alcuna stanza"
+            )
+        else:
+            dove = self._stato_corporeo()
         if not dove:
-            # FASE 7: la posizione NON e' registrata. Si dice ESPRESSAMENTE
-            # a Gemma che non la si sa: tacere (o un generico "in casa")
-            # le farebbe attribuire una posizione non verificata. Nessuna
-            # stanza predefinita.
             dove = ("posizione di Isola non registrata: non sai dove ti "
                     "trovi, non assumere alcuna stanza")
         # La posizione di Isola e' un fatto fisico del turno corrente,
@@ -348,18 +354,22 @@ class Conversazione:
         # SOLO quando Isola ed Emi sono nella stessa stanza (cio' che
         # l'arrivo rende possibile). In stanze diverse NON viene
         # anticipata: Isola non deve conoscere dove sia Emi.
-        presenza = None
         try:
             from isola_posizioni import CONSENTITA, leggi_presenza
 
-            # Una sola lettura fornisce il dato verificato per questo
-            # turno. La stanza di Emi non viene mai esposta se diversa.
-            presenza = leggi_presenza(self.uploads)
+            # In chat si riusa la lettura del Controllore. La lettura locale
+            # resta solo per i chiamanti che non forniscono il dato.
+            presenza = (
+                presenza_verificata
+                if presenza_verificata is not None
+                else leggi_presenza(self.uploads)
+            )
             vista = (
                 "Percezione visiva: Emi e' in questa stanza."
                 if presenza.stato == CONSENTITA else ""
             )
         except Exception:  # noqa: BLE001 — la chat resta disponibile
+            presenza = None
             vista = ""
 
         contesto_presenza = ""
@@ -563,6 +573,7 @@ class Conversazione:
         contesto_decisione: str = "",
         solo_isola: bool = False,
         contesto_assenza: str = "",
+        presenza_verificata=None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -602,7 +613,10 @@ class Conversazione:
         #    in testa, come faceva il filter di OWUI.
         storia = self.storia()
         out["storia"] = len(storia)
-        system = self.system_prompt(contesto_assenza=contesto_assenza)
+        system = self.system_prompt(
+            contesto_assenza=contesto_assenza,
+            presenza_verificata=presenza_verificata,
+        )
         if contesto_decisione.strip():
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"
