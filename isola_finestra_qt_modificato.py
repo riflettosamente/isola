@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.5
+version: 1.0.6
+
+1.0.6 — INTUIZIONI DEDUPLICATE E CON METADATI
+  Il TAB Intuizioni elimina i duplicati di visualizzazione usando il testo
+  normalizzato e mostra categoria, data e rinforzi quando presenti.
 
 1.0.5 — PRESERVA LE INTERAZIONI CORPOREE
   componi_stato() conserva l'interazione fisica attiva quando Emi cambia
@@ -2118,8 +2122,15 @@ class FinestraQt(QMainWindow):
         self._svuota(lay)
 
         gruppi: dict[str, list] = {s: [] for s in STATI_INTUIZIONE}
+        visti: set[str] = set()
         for r in reversed(records):            # la piu' recente in alto
             stato = str(r.get("status") or "AVAILABLE")
+            testo = " ".join(str(r.get("intuition_desire") or "").split())
+            chiave = testo.casefold()
+            if chiave and chiave in visti:
+                continue
+            if chiave:
+                visti.add(chiave)
             gruppi.setdefault(stato, []).append(r)
         if not any(gruppi.values()):
             vuoto = QLabel("(nessuna intuizione)")
@@ -2153,8 +2164,22 @@ class FinestraQt(QMainWindow):
                 originale = " ".join(
                     str(r.get("intuition_desire") or "").split())
                 testo = SINTESI_INTUIZIONE(tid, originale) or originale
-                lay.addWidget(self._scheda(testo or "(senza testo)", colore,
-                                           spenta=archiviate))
+                categoria = str(
+                    r.get("category_free") or r.get("category") or "INTUIZIONE"
+                ).strip()
+                data = DATA_LEGGIBILE(
+                    r.get("updated_at") or r.get("timestamp")
+                )
+                dettagli = [categoria, data]
+                try:
+                    rinforzi = int(r.get("reinforcement_count") or 0)
+                except (TypeError, ValueError):
+                    rinforzi = 0
+                if rinforzi > 1:
+                    dettagli.append(f"{rinforzi} rinforzi")
+                lay.addWidget(self._scheda(
+                    testo or "(senza testo)", colore,
+                    "  ·  ".join(dettagli), spenta=archiviate))
                 rimaste -= 1
         lay.addStretch()
 
