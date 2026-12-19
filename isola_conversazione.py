@@ -310,29 +310,6 @@ class Conversazione:
         verificabili non si inventa alcuna posizione.
         """
         base = str(self.carica_prompt().get("testo") or "")
-        # La disponibilità del tool non basta: il modello deve distinguere
-        # esplicitamente la scelta di agire dalla semplice narrazione.
-        # La decisione resta di Isola; il tool è il ponte verso il corpo.
-        if "avvia_azione_fisica" in self.strumenti:
-            base += (
-                "\n\n[Decisione ed esecuzione delle azioni fisiche]\n"
-                "La decisione se compiere un'azione resta tua, Isola. "
-                "Quando Emi formula una richiesta concreta di movimento o "
-                "di attività fisica, valuta autonomamente se accettarla, "
-                "rifiutarla o chiedere un chiarimento. Se decidi di "
-                "accettarla ed eseguirla, DEVI invocare avvia_azione_fisica "
-                "con un obiettivo e passi fisici concreti: non sostituire "
-                "la chiamata con una descrizione narrativa. Una frase come "
-                "\"mi sposto in cucina\" non muove il corpo e non "
-                "aggiorna la posizione. Non narrare lo spostamento come "
-                "già avvenuto prima che il tool confermi l'avvio. Se il "
-                "tool restituisce avviata=true, l'attività è iniziata, "
-                "non necessariamente completata: racconta soltanto ciò "
-                "che il motore conferma. Se il tool rifiuta o non parte, "
-                "non affermare di aver compiuto l'azione. Non invocare il "
-                "tool per modi di dire, ipotesi, richieste puramente "
-                "conversazionali o azioni che hai deciso di non compiere."
-            )
         # Il registro proviene dal Controllore e dal motore, non da Gemma.
         # E' contesto operativo, non un nuovo archivio o motore cognitivo.
         fonte = getattr(self, "fonte_azioni", None)
