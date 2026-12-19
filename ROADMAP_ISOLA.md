@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.1  
-**Aggiornata:** 19-12-2026 (aggiornamento analisi Controllore e iniziativa AFK)  
+**Versione:** 1.0.2  
+**Aggiornata:** 19-12-2026 (approfondimento confini decisionali del Controllore)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
@@ -290,4 +290,20 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 - [x] I rifiuti previsti dallo Statuto devono restare una scelta di Isola attraverso Gemma, non essere duplicati in filtri lessicali o blocchi basati su rifiuti precedenti.
 
 **Decisione dell'analisi:** non riscrivere né alleggerire indiscriminatamente `isola_controllore.py`. Il percorso Qt principale è già impostato come coordinatore che delega la decisione a Gemma. Il primo intervento di pulizia, dopo la verifica completa dei callsite, riguarda il sistema legacy di rifiuti del Ponte. La validazione strutturale e le regole fisiche del mondo restano.
+
+### Approfondimento dei callsite sul runtime Qt
+
+La verifica del codice attuale distingue i seguenti casi:
+
+- [x] **Percorso ordinario:** `Controllore._inoltra()` chiama `plan_action(..., fase_progressiva=False)`. Gemma classifica il messaggio e decide se proporre un'azione o rifiutarla; il Controllore applica l'esito e verifica soltanto che il motore abbia effettivamente accettato l'avvio.
+- [x] **Registro rifiuti nel percorso ordinario:** il callback `registra_rifiuto` scrive la decisione di Gemma nell'archivio storico. Il Controllore non passa `prior_refusal` alla chiamata ordinaria e non usa quel registro per bloccare una nuova richiesta.
+- [x] **Ponte ancora attivo nella finestra Qt:** `isola_finestra_qt_modificato.py` avvia `CicloPonte.avvia()`. Il suo `tick()` continua a occuparsi di audit posizione e percezione sonora, ma mantiene anche un ingresso alternativo che può inoltrare messaggi non marcati al vecchio `_valuta_in_thread()`.
+- [ ] **Dismettere il secondo percorso decisionale senza perdere le percezioni:** nel runtime Qt, quando è collegato il Controllore, il Ponte dovrebbe limitarsi ad audit, percezione e consumo dei messaggi già gestiti; non dovrebbe classificare né rifiutare autonomamente messaggi di chat. Conservare il comportamento standalone quando il Controllore non è presente. Prima di intervenire, verificare la sincronizzazione della marcatura `segna_gestito()` e ogni eventuale ingresso alternativo.
+- [x] **Secondo giudizio semantico individuato:** `coerente_con_attivita_aperta()` confronta prefissi di parole e può sovrascrivere `outcome["condivisa"]` prodotto da Gemma. È una rete euristica aggiunta dal Controllore, non un vincolo fisico.
+- [ ] **Semplificare la classificazione delle attività condivise:** valutare la rimozione di questa sovrascrittura e lasciare che Gemma decida il campo `condivisa`, dato che riceve già il residuo dell'attività e l'istruzione contestuale di prosecuzione. Mantenere la chiusura solo su dichiarazione esplicita di Emi: `dichiara_conclusione()` non deve essere sostituita da una chiusura automatica.
+- [x] **Ripresa AFK:** `valuta_ripresa()` restituisce la scelta di Gemma; il Controllore applica `riprendi` o `abbandona`. Non è un giudizio autonomo del Controllore, ma esecuzione della decisione di Isola. In caso di errore il comportamento concordato è riprendere, non annullare.
+- [x] **Interruzione esplicita:** il riconoscimento del comando di annullamento è deterministico e risponde a una richiesta diretta di Emi. Non è un filtro sul merito dell'attività.
+- [ ] **Percorso progressivo legacy:** `start_staged()`, `plan_next_phase()`, `judge_reply()` e i relativi arresti per fase ripetuta, limite di fasi o obiettivo non coerente restano nel codice. Il percorso ordinario attuale non crea episodi progressivi; conservarli finché non è escluso ogni ingresso esterno o stato legacy.
+
+**Prossimo intervento raccomandato:** non riscrivere il Controllore. Prima isolare il vecchio dispatch del Ponte nel runtime Qt, lasciando intatti audit e percezioni; poi rimuovere la sovrascrittura euristica di `condivisa` e affidare la classificazione a Gemma. Nessuna modifica al codice è stata eseguita in questo aggiornamento della roadmap.
 
