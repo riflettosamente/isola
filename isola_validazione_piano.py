@@ -64,7 +64,12 @@ def validate_plan(
     if not isinstance(raw, dict):
         return None
     if not raw.get("azione"):
-        out: Dict[str, Any] = {"azione": False}
+        out: Dict[str, Any] = {
+            "azione": False,
+            "attivita_condivisa_conclusa": (
+                raw.get("attivita_condivisa_conclusa") is True
+            ),
+        }
         refusal = _clip(raw.get("rifiuto"), 80)
         if refusal:
             out["rifiuto"] = "non_accettata"
@@ -98,7 +103,10 @@ def validate_plan(
         "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
         "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
         "condivisa": bool(raw.get("condivisa", False)),
-        "frase": _clip(raw.get("frase"), 400),
+        "attivita_condivisa_conclusa": (
+            raw.get("attivita_condivisa_conclusa") is True
+        ),
+        "frase": _clip(raw.get("frase"), 400)
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),
