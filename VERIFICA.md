@@ -1,223 +1,208 @@
-# VERIFICA — Chiamate narrate ma non eseguite: percorso effettivo e punto di rottura
+# VERIFICA — Log 00:51→00:56: iniziativa AFK muta, pensieri trattenuti, richiamo associativo
 
-**Data:** 18-12-2026 · **diagnosi esclusivamente in lettura: nessun file modificato** (nessun prompt, nessuno schema, nessun handler, nessun `isola_llm.py`/`isola_conversazione.py` toccato).
-**Nessuna implementazione: si aspetta approvazione.**
+**Data:** 19-12-2026 · **sola lettura: nessun file sorgente modificato · prove dinamiche con LLM finto · nessuna prova con LM Studio.**
 
-> **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
+> **Archivio.** I report precedenti (diagnosi tool calling inclusa) sono in
+> `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 0. Sintomi da spiegare
+## 0. I log e cosa contano
 
-| sintomo | osservato sul PC |
+```
+00:51:14  Pensiero scartato come duplicato: *Mmm…* resto qui, a lasciarmi cullare…
+00:52:01  Iniziativa autonoma senza decisione: risposta vuota
+00:52:53  Richiamo associativo verso 9819GVARMDSXDT4HRTTN94Y7V0.txt | condivise: calore, carne, connessione, contatto, curva, curve
+00:53:12  Pensiero scartato come duplicato: *Mmm…* a volte mi sento quasi un po' impacciata…
+00:56:00  Iniziativa autonoma senza decisione: risposta vuota
+```
+
+Due intervalli di 3'59" fra le iniziative → **la cadenza è giusta**
+(`INIZIATIVA_RIPOSO_S = 300`, `INIZIATIVA_INTERVALLO_S = 240` → `isola_controllore.py:825,828`,
+gate a `:2968,2970`): l'autonomia **ci prova** e **muore sempre**.
+
+---
+
+## 1. Iniziativa AFK: percorso reale e punto di morte
+
+```
+_iniziativa_autonoma()          :2962   (riposo 300s + intervallo 240s)
+ └ _avvia_turno_iniziativa()    :1843   gate, prenotazione planner, slot turno
+    └ thread isola-iniziativa-autonoma → valuta() :1985
+       └ conversazione.rispondi(            :1991
+             "", origine="decisione_afk", solo_isola=True,
+             contesto_decisione=contesto,   salva_risposta=False,
+             strumenti_consentiti=["decidi_iniziativa_autonoma"])
+          └ if not esito["eseguito"]:
+                 LOGGER.info("Iniziativa autonoma senza decisione: %s", motivo)   :1997
+```
+
+### 1.1 Prove eseguite (Conversazione reale, LLM finto)
+
+| # | configurazione | risultato |
+|---|---|---|
+| **P1** | `strumenti_consentiti=["decidi_iniziativa_autonoma"]` | payload **corretto**: `tools=['decidi_iniziativa_autonoma']`, `stream=False` → il filtro non è il problema |
+| **P2** | risposta `content=""`, `reasoning_content="Forse potrei andare in cucina…"`, nessun `tool_calls` | `eseguito=False`, **`motivo="risposta vuota"`** → **la riga di log esatta** |
+| **P3** | risposta `finish_reason="tool_calls"` ma `message` senza `tool_calls` (caso H1 del report precedente) | `eseguito=False`, **`motivo="risposta vuota"`** → **identica a P2** |
+| **P4** | conseguenza a valle | `registra_decisione_afk()` (`:2073`) **non viene mai chiamata** → **0 record in SQLite**, 0 righe in `isola_tool_audit.jsonl`, TAB Azioni vuoto |
+
+### 1.2 Lettura
+
+`"risposta vuota"` nasce da **`isola_conversazione.py:749`** e copre **tre cause
+diverse con lo stesso messaggio**:
+
+| causa | meccanismo nel codice |
 |---|---|
-| richiesta di spostamento in soggiorno | Isola **narra** `avvia_azione_fisica`, posizione invariata, **TAB Azioni vuoto** |
-| richiesta di consultare la memoria visiva | Isola **narra** `check_visual_memories`, **`isola_tool_audit.jsonl` non aggiornato** |
-| storicamente | `identify_image` e `list_memory_images` hanno prodotto **chiamate reali registrate** in audit |
-| soluzione B (`threading.local()`) | implementata, **il problema persiste** → non era la causa |
+| **C1** | il modello non ha chiamato **e** non ha scritto testo |
+| **C2** | la chiamata c'era, ma **fuori** da `choices[0].message.tool_calls` → persa in `isola_llm.py:398` (unico punto di lettura; dimostrato nel report precedente, caso B) |
+| **C3** | il testo c'era, ma solo in **`reasoning_content`** — campo che **`isola_conversazione.py` non legge mai** (verificato: 0 occorrenze), mentre `_post_json` lo trasporta (`:390`) |
 
-**Deduzione strutturale immediata.** L'audit è scritto **solo** dentro
-`Conversazione.esegui_strumento()` (`isola_conversazione.py:534`, chiamata a
-`:723`). Audit vuoto ⇒ **il dispatch non è mai avvenuto** ⇒ la catena si rompe
-**prima o ad `:701`**, non nel Controllore e non negli handler. Questo scarta
-anche la soluzione B come causa del sintomo (coerente con quanto osservato).
+**C2 e C3 sono fori di parsing, non scelte di Isola.** Il lettore è stretto in
+due punti:
+- `isola_llm.py:398` → solo `messaggio.get("tool_calls")`;
+- `isola_conversazione.py:704` → solo `messaggio.get("content")`, mai
+  `reasoning_content` (il motore dei pensieri ha invece `_extract_final_content()`
+  che ripulisce i blocchi di ragionamento: **la chat e i turni interni sono più
+  fragili del ciclo dei pensieri**).
+
+**Impatto a catena:** gli stessi quattro turni interni usano lo stesso
+meccanismo (`:1588`, `:1991`, `:2138`, `:2716` — iniziativa, percezioni,
+decisione progressiva, ripresa): se C2/C3 è la causa, **tutta l'autonomia è muta**,
+non solo l'iniziativa. E il gate `decidi_iniziativa_autonoma` (`:2015-2030`)
+non è mai interpellato, quindi **non c'è nemmeno un rifiuto registrato**.
 
 ---
 
-## 1. Percorso effettivo, con file e righe
+## 2. Pensieri "scartati come duplicato": il freno funziona, ma è cieco
 
+```python
+ultimi = [thought degli ultimi 8 record di isola_thoughts.jsonl]        # :2310-2313
+if any(_normalized_similarity(nuovo, precedente) >= 0.80 …):             # :2314-2317
+    LOGGER.info("Pensiero scartato come duplicato: %s", testo[:70])      # :2320-2323
+    return None
 ```
-Conversazione.rispondi()                       isola_conversazione.py
-  661  usa_strumenti = bool(strumenti)          ← strumenti = _elenco_strumenti() (:485)
-  675  "stream": not usa_strumenti              ← con tool: NON in streaming
-  678  payload["tools"] = strumenti
-  686  self.llm.esegui(payload, PRIORITA_CHAT, stream=payload["stream"], cancel_check=…)
-       │
-IsolaLLM                                       isola_llm.py
-  177  esegui()      → coda a priorità
-  299  _lavoratore() → 309 if req.annulla.is_set(): risultato=None
-  328  _esegui()     → 333 stream → _post_stream | 335 → _post_json
-  ---
-  371  requests.post(chat_url, json=req.payload, stream=False, timeout=…)
-  378  response.raise_for_status()
-  379  dati = response.json()                   ← ULTIMO punto con il JSON INTEGRO
-  381  scelta    = (dati.get("choices") or [{}])[0]
-  382  messaggio = scelta.get("message") or {}
-  384  "finish_reason": scelta.get("finish_reason")
-  386  "content":  fix_mojibake(_coerce(messaggio.get("content")))
-  390  "reasoning_content": _coerce(messaggio.get("reasoning_content"))
-  398  "tool_calls": messaggio.get("tool_calls") or None      ← UNICA posizione letta
-       │
-  701  richieste = messaggio.get("tool_calls") or []
-  703  if not richieste:                        → contenuto = message.content → BREAK
-  709  # solo qui il modello "ha chiamato"
-  720      argomenti = json.loads(funzione.get("arguments") or "{}")  # TypeError → {}
-  723      risultato = self.esegui_strumento(nome, argomenti)
-  534      → _registra_audit(...)               ← qui nasce isola_tool_audit.jsonl
+`_normalized_similarity` = `difflib.SequenceMatcher` sul **testo intero**
+`casefold` + spazi compressi: **non** somiglianza di insieme di parole.
+
+**Misura:** i due pensieri dei log, confrontati **fra loro**, danno
+**0,348** → quindi non erano duplicati l'uno dell'altro: ciascuno superava 0,80
+con un pensiero **già archiviato** (non visibile nel log, che stampa solo i primi
+70 caratteri del nuovo).
+
+Due effetti strutturali da tenere presenti:
+
+1. **Lo scarto non aggiorna la finestra.** Un pensiero rifiutato non entra in
+   `isola_thoughts.jsonl`, quindi gli "ultimi 8" restano quelli vecchi: se il
+   generatore è su un attractor (stesso attacco `*Mmm…*`, stesso registro —
+   coerente con gli opener identici nei log), **gli scarti si sommano** e
+   l'archivio invecchia senza che il ciclo si corregga. Il rifiuto **non torna
+   mai al modello** come vincolo: non c'è un "non ripetere X".
+2. **Il log non è diagnostico.** Con 70 caratteri e senza l'ID/testo del gemello
+   archiviato non si distinguono "il modello ripete davvero" da "la soglia 0,80
+   è troppo alta per testi lunghi ~400 token con stile uniforme". **Soglia e
+   metrica non sono regolate su dati reali.**
+
+---
+
+## 3. Richiamo associativo: due difetti misurati
+
+`_associative_pull()` (`isola_cognitive_engine.py:1004-1029`) confronta le parole
+del pensiero con `_keywords_of(path)` e sceglie il file con ≥3 parole condivise.
+
+### 3.1 Il cappetto alfabetico delle keyword (misurato)
+
+```python
+if len(keywords) > 400:
+    keywords = set(sorted(keywords)[:400])     # :1015-1016 (in _keywords_of)
 ```
+Prova con un file da **701 parole uniche**: restituisce **400** keyword, e
+l'ultima ammessa è **"apjzione"** → **tutto il lessico dopo il taglio
+alfabetico è invisibile al richiamo**. Su diari/memoryvision lunghi la scelta del
+focus è quindi **distorta a favore delle parole in testa all'alfabeto**, non delle
+più rilevanti.
 
----
+### 3.2 Nessuna stemmatura → conteggio gonfiato
 
-## 2. Dove può interrompersi — prove eseguite sul parser
-
-Simulazioni di risposta (nessun file toccato, `requests.post` intercettato in
-memoria) su `_post_json()`:
-
-| # | forma della risposta | `content` restituito | `tool_calls` restituito | `finish_reason` | esito del ciclo |
-|---|---|---|---|---|---|
-| A | `message.tool_calls` **(formato atteso)** | `""` | **conservato integralmente** (id, nome, argomenti) | `tool_calls` | dispatch + audit ✅ |
-| B | **`choices[0].tool_calls`** (posizione alternativa) | `"narrando"` | **`None` — PERSO** | `tool_calls` | **narrazione, nessun audit** ⚠️ |
-| C | `message.tool_calls = []` (lista vuota) | `"uso check_visual_memories"` | `None` | `stop` | narrazione, nessun audit (comportamento corretto ma silenzioso) |
-| D | `content` come lista di parti | `"ciao mondo"` (`_coerce` ricuce) | `None` | `stop` | ok |
-| E | `content = None` | `""` | `None` | `stop` | ok |
-| F | `choices = []` (malformato) | `""` | `None` | `None` | `"risposta vuota"` (il turno non esplode) |
-| G | corpo senza `choices` | `""` | `None` | `None` | `"risposta vuota"` |
-| H | `finish_reason="length"` + `tool_calls` parziali | testo | **conservato**, argomenti troncati | `length` | `json.loads` fallisce → `{}` → handler **richiamato** → **l'audit avrebbe una riga** |
-
-**Stream (caso limite).** `_post_stream()` legge solo `delta.content` e
-`delta.reasoning_content` (`:462-469`): nella prova con chunk
-`delta.tool_calls` frazionati ha restituito `content="Uso "`,
-**`tool_calls=None`**, `finish_reason="tool_calls"` → **una chiamata in streaming
-è persa per intero**. Oggi non accade perché `:675` forza `stream=False` quando
-ci sono tool — ma è il motivo per cui **B non può essere curata "a caso"**: se un
-domani un percorso manda tool in streaming, la chiamata sparisce senza errori.
-
-**Tre letture corrette, una fragile.** `finish_reason` (`:384`) e `content`
-(`:386`) sono letti bene; **`tool_calls` è letto in un solo posto (`:398`)**.
-
----
-
-## 3. Evidenze aggiuntive nel codice (non di parsing)
-
-### 3.1 Registrazione: i due strumenti non sono nella stessa condizione
-
-| blocco | righe shell | strumenti | protezione |
-|---|---|---|---|
-| memoria_visiva | `_elenco` **938 → 1034** | `check_visual_memories`, `save_visual_note`, `rename_visual_memory` | **un solo `try` ampio**: `except Exception: LOGGER.exception("Strumento memoria_visiva non disponibile")` (`:1033-1034`) |
-| visione_web | **1159 → 1231** | 7, tra cui `identify_image`, `list_memory_images` | altro `try` (→ `:1231`) |
-| memoria_cognitiva | **1061 → 1143** | 11 | altro `try` (→ `:1143`) |
-| **`avvia_azione_fisica`** | **1434** (registro **fuori** da ogni `try`, verificato) | — | sempre registrato |
-| totale | | **29** | |
-
-**Conseguenza per `check_visual_memories`:** se il blocco 938-1034 solleva
-eccezione (import, Valves, `_memoria_visiva.llm = llm`, o una delle 3
-registrazioni), i **3 tool spariscono in silenzio** dal payload → il modello, che
-li conosce perché nominati nel DNA, **li narra** → audit vuoto → TAB vuoto.
-**Questo sintomo è identico a "il modello non chiama"**: senza il JSON grezzo non
-si distinguono.
-
-**Conseguenza per `avvia_azione_fisica`:** è registrato fuori da ogni `try` ed è
-**presente nel payload** (verificato in dinamica nelle suite di diagnosi:
-`tools = ['avvia_azione_fisica', …]`). Quindi la sua rottura **non è di
-registrazione**: resta parsing (caso B) o scelta del modello (caso C).
-
-**Asimmetria utile:** gli strumenti che hanno funzionato in passato stanno nel
-blocco **visione_web (1159-1231)**, quello che oggi falla nel blocco
-**memoria_visiva (938-1034)** → blocchi diversi, `try` diversi.
-
-### 3.2 Forma dello schema
-
-`avvia_azione_fisica` è l'unico strumento con **`passi`: array di oggetti**
-(5 proprietà annidate) e **senza `required`** (shell 1435-1478).
-`identify_image`/`list_memory_images`/`check_visual_memories` hanno solo
-parametri `string`/`integer` semplici. Se il collo di bottiglia fosse la
-**difficoltà del formato nativo Gemma 4 con parametri annidati**, il sintomo
-colpirebbe per primo `avvia_azione_fisica` — che infatti è tra i due rotture.
-**Non è una prova**: è una differenza oggettiva fra ciò che funziona e ciò che falla.
+I token sono `[a-zA-Zàèéìòù]{5,}` senza normalizzazione morfologica: dalla frase di
+prova escono `['carne','corpo','culla','curva','curve']` — **"curva" e "curve"
+contano come due**. Nella riga di log (`calore, carne, connessione, contatto,
+curva, curve`) la coppia `curva/curve` è evidente, e `contatto`/`contatto` e
+famiglie affini sono lo stesso ceppo: la soglia `len(shared) >= 3` può essere
+raggiunta con **meno concetti reali** di quanti ne dichiari il log.
+`STOPWORDS` è 103 voci: poco per l'italiano.
 
 ---
 
 ## 4. Diagnosi
 
-**Catena integra fino a `isola_llm.py:379`.** La rottura è tra la riga **379** e
-la riga **701** di `isola_conversazione.py`, cioè nella **scelta di quali campi
-del JSON leggere**, oppure **nella risposta stessa** (che non contiene chiamate).
-Non è nel Controllore, non negli handler, non nello slot thread-local, non nel
-`validate_plan`: **nessuno di questi viene raggiunto**, perché l'audit — che è
-l'unica prova di raggiungimento — è vuoto.
+| fenomeno | conclusione | tipo |
+|---|---|---|
+| **iniziativa AFK muta (2/2)** | il turno termina **senza testo e senza chiamata**; la riga `"risposta vuota"` è **ambigua per costruzione** (`:749`) e copre C1 (modello), C2 (parsing `:398`), C3 (`reasoning_content` ignorato). Catena e gate corretti: filtro, payload e `stream=False` verificati (P1) | **meccanismo dimostrato in laboratorio**, causa reale **non distint**a |
+| **nessuna decisione in memoria/audit/TAB** | **conseguenza certa**: `registra_decisione_afk` è solo dentro il tool (`:2073`), che non viene raggiunto (P4) | **dimostrato** |
+| **2 pensieri scartati** | la metrica è `SequenceMatcher` su testo intero, soglia 0,80, finestra 8; i due log **non sono simili fra loro (0,348)** → ciascuno collideva con un pensiero archiviato; lo scarto non aggiorna la finestra né informa il modello | **dimostrato** il meccanismo; **non misurato** se la soglia sia adeguata (servono i testi archiviati) |
+| **richiamo verso un file a nome-hash con 6 "parole condivise"** | il candidato è reale, ma la sua classificazione usa un **taglio alfabetico a 400 keyword** (misurato) e token **non stemmati** (`curva`/`curve`), quindi la scelta del focus è parzialmente cieca e il conteggio gonfiato | **dimostrati i due difetti**; l'effetto su *quel* richiamo **non verificabile** senza gli archivi reali |
 
-Due famiglie di cause, **non distinguibili dal solo codice**:
+### Ipotesi ancora aperte (sul PC)
 
-| # | causa | meccanismo nel codice | plausibilità |
-|---|---|---|---|
-| **H1** | La chiamata **c'è**, ma il server la mette dove `:398` non guarda | provato in laboratorio: caso **B** → `tool_calls=None`, `content="narrando"` | alta per il meccanismo (perdita silenziosa certa), ignota per i fatti |
-| **H2** | La chiamata **non c'è**: il modello ha scritto testo (`finish_reason="stop"`, nessun o vuoto `tool_calls`) | caso **C** — comportamento corretto ma muto | alta; è ciò che il testo di Isola sembra dire |
-| **H3** | `check_visual_memories` **non era nel payload** (blocco 938-1034 fallito in silenzio) | `try/except` con sola log-line | **specificità forte**: il sintomo memoria_visiva non richiede H1/H2 |
-| **H4** | LM Studio scarta i `tools` per questo modello (richiesta accettata, risposta senza chiamate) | identico a H2 lato nostro | media; serve il log del server |
-
-**Ipotizzabili ed escluse:**
-- **troncamento `max_tokens=1024` (caso H)**: **escluso** — l'handler sarebbe
-  comunque invocato con `{}` e **l'audit avrebbe una riga**;
-- **dispatch rotto / nome non corrispondente**: **escluso** — caso **A** dimostra
-  che quando il campo è nella posizione attesa, `id`/nome/argomenti passano
-  intatti e `esegui_strumento` registrerebbe `MISSING` anche per un nome errato;
-- **soluzione B / `threading.local()`**: **esclusa** (il gate non viene raggiunto).
+- **H1** `tool_calls` fuori dalla posizione letta → C2 (stesso foro del report
+  precedente su `avvia_azione_fisica`/`check_visual_memories`: **un'unica causa
+  possibile per tre sintomi**).
+- **H2** Gemma emette solo `reasoning_content` → C3.
+- **H3** il modello sceglie di non decidere (nessun tool, nessun testo) → C1:
+  legittimo, ma **due tentativi su due vuoti** rendono C1 meno probabile di H1/H2.
+- **H4** i pensieri sono davvero ripetitivi (attractor stilistico) oppure la
+  soglia 0,80 scarta troppo: **distinguibile solo guardando gli ultimi 8 record
+  di `isola_thoughts.jsonl`**.
 
 ---
 
-## 5. Punto consigliato per la diagnostica temporanea
+## 5. Punto diagnostico consigliato (nessuna modifica applicata)
 
-### 5.1 Raccomandazione primaria — zero codice (da fare subito sul PC)
-
-**Catturare la risposta grezza fuori dal progetto**: log interno di LM Studio o
-proxy locale sulla porta `1234`. Il JSON grezzo di **una** di quelle due risposte
-chiude H1 vs H2 vs H4 senza toccare il repository. È l'unico passo che rispetta integralmente tutti i vincoli di questa fase.
-
-### 5.2 Punto in-app, se serve una prova dentro Isola (da approvare)
-
-**Punto esatto: `isola_llm.py`, tra la riga 379 e la 381** — cioè dopo
-`dati = response.json()` e **prima** di `scelta = …`: è l'ultimo istante in cui il
-corpo della risposta esiste integro; tutto ciò che viene dopo ha già scelto cosa
-leggere.
-
-```python
-379            dati = response.json()
-      >>>  # DIAGNOSTICA TEMPORANEA (ISOLA_RAW_LLM=1): dump grezzo pre-parsing
-381        scelta = (dati.get("choices") or [{}])[0]
-```
-
-Secondario, se il primario mostra che il caso passa dallo streaming:
-`_post_stream`, prima del `return` (`:471`), accumulando anche i frammenti di
-`delta.tool_calls`.
-
-**Condizioni di sicurezza della diagnostica** (da rispettare quando verrà implementata):
-- accesa **solo da variabile d'ambiente** (`ISOLA_RAW_LLM=1`), spenta di default;
-- file dedicato (`uploads/diagnostica/isola_llm_raw.jsonl`), **mai** dentro gli
-  archivi `.jsonl` del motore;
-- campi minimi: `finish_reason`, chiavi di `choices[0]`, chiavi di `message`,
-  `tool_calls` grezzo, `len(content)` + prime N caratteri, `usage`;
-- **cappello dimensionale** (numero righe e byte) e rotazione, scrittura
-  `try/except: pass` per non toccare mai il turno;
-- **inerte**: nessun ramo del programma legge quel file, nessun comportamento
-  cambia; destinata a essere rimossa dopo la diagnosi.
-
-**Fuori perimetro, come richiesto:** nessuna modifica a prompt, descrizioni o
-schema degli strumenti, Controllore, Pianificatore, handler; nessun nuovo sistema
-decisionale o livello di validazione; nessun cambi del comportamento di Isola;
-nessuna modifica a `isola_llm.py` o `isola_conversazione.py` **in questa fase**.
+1. **Primario — sempre valido dal report precedente:** dump grezzo in
+   `isola_llm.py` **tra la riga 379 e la 381** (`dati = response.json()` → prima
+   di `scelta = …`), con gate `ISOLA_RAW_LLM=1`, file separato, campi minimi,
+   cappello di dimensione, scrittura inerte. **Ora va esteso**: registrare anche
+   `chiavi di message`, `len(reasoning_content)` e le chiavi di `choices[0]` →
+   è l'unico modo di separare **C1/C2/C3** in un colpo.
+2. **Secondario (zero codice):** il **`reasoning_content`** è già trasportato da
+   `_post_json` (`:390`) ma scartato da `rispondi`: basta un log a livello DEBUG
+   sul logger `isola.llm` **non basta** — oggi nessuna riga stampa quel campo. Va
+   quindi aggiunto al dump del punto 1, non altrove.
+3. **Per i pensieri:** la riga `"Pensiero scartato come duplicato"` dovrebbe
+   mostrare **anche il gemello archiviato** (o il suo `ts`) e il punteggio
+   calcolato, invece dei soli 70 caratteri del nuovo. Nessuna modifica ora:
+   è l'osservazione che serve a decidere se il problema è il modello o la soglia.
+4. **Per il richiamo associativo:** la scelta del file va ispezionata
+   **disattivando il cappello a 400** solo in una prova (o leggendo il file
+   reale), altrimenti non si sa se il focus fosse il candidato migliore.
 
 ---
 
-## 6. Cosa è stato eseguito e cosa no
+## 6. Vincoli e limiti
 
-**Eseguito (in questa sessione, senza toccare file):**
-- lettura integrale del percorso (`:661-:731`, `:371-:401`, `:440-:471`);
-- **8 risposte simulate** a `_post_json` (tabella §2) → formato atteso conservato,
-  posizione alternativa **persa**, lista vuota → narrazione, malformati → non
-  esplodono, troncamento → audit presente;
-- **1 risposta SSE simulata** a `_post_stream` → `delta.tool_calls` **perso**;
-- verifica statica dei blocchi di registrazione e dei `try` (righe §3.1);
-- confronto di forma degli schemi (`passi` array di oggetti vs parametri semplici).
+**Rispettati:** nessun sorgente modificato; prompt, descrizioni degli strumenti,
+schema dei tool, `isola_llm.py`, `isola_conversazione.py`, Controllore,
+Pianificatore e handler **intatti**; nessun nuovo sistema decisionale o livello di
+validazione; nessun cambi di comportamento; la soluzione B e il guard
+`invia_in_thread()` non sono toccati; `save_visual_note` resta separato.
 
-**NON eseguito:** **nulla con LM Studio reale**. H1, H2, H3, H4 restano
-**non distinti**: il codice dimostra *come* una chiamata può perdersi in silenzio,
-non *quale* dei quattro casi sia accaduto sul PC di Emi.
+**Limiti:** le prove usano **LLM finto**, quindi dimostrano *il comportamento del
+lettore*, non *cosa ha risposto LM Studio*; `reasoning_content`/`tool_calls` della
+sessione reale non sono osservabili da qui; i valori di similitudine dei pensieri
+dipendono dagli archivi reali (`isola_thoughts.jsonl` non presente nel backup);
+**nessuna prova con LM Studio acceso**, che resta il passo decisivo (dump grezzo o
+proxy su `:1234`).
 
 ---
 
-## 7. Prossimo passo (in attesa di approvazione)
+## 7. Stato
 
-1. **Approvazione per la raccolta del JSON grezzo** (5.1, zero codice) o per il
-   dump temporaneo in `:379` (5.2, che richiede il via a toccare `isola_llm.py`).
-2. Con quel JSON in mano la diagnosi diventa certa e la correzione è una riga,
-   non un'ipotesi.
+**Analisi completata in sola lettura: la riga "Iniziativa autonoma senza
+decisione: risposta vuota" è prodotta da un bivio a tre cause (`:749`) di cui due
+sono fori di lettura dimostrati (`isola_llm.py:398` e il mai-letto
+`reasoning_content`); il silenzio di audit/TAB/memoria AFK ne è la conseguenza
+certa (`:2073` mai raggiunto). Il freno anti-duplicato usa `SequenceMatcher` ≥0,80
+sugli ultimi 8 pensieri e non informa né il modello né il log (misurato: i due
+scarti non sono simili fra loro, 0,348). Il richiamo associativo ha due difetti
+misurati: cappello alfabetico a 400 keyword e token non stemmati (`curva`/`curve`).
+Nessuna soluzione applicata: in attesa di approvazione per il dump del punto 5.**
