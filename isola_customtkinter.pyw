@@ -1,6 +1,12 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.3
+version: 1.6.4
+
+1.6.4 — PONTE CHAT SENZA SECONDO DISPATCH NEL RUNTIME QT
+  Quando il Controllore è collegato, CicloPonte mantiene audit posizione
+  e percezione dei rumori, ma consuma soltanto i messaggi della proiezione:
+  non li interpreta e non avvia un secondo percorso decisionale.
+  Il dispatch legacy resta disponibile solo in modalità standalone.
 
 1.6.3 — CONTESTO DI PRESENZA NELLE DECISIONI
   Richieste, iniziative H24, percezioni e rivalutazioni trasmettono a
@@ -474,30 +480,22 @@ class CicloPonte:
         self._percezione_e_movimento()
         if self.ponte is None or self.azioni is None:
             return []
-        # P2' — difesa al punto di consumo. Il ponte legge la NOSTRA
-        # proiezione (NOME_PROIEZIONE_CTK): con il gate chiuso i nuovi
-        # messaggi vengono consumati ma NON interpretati — nessuna azione,
-        # nessun rifiuto, nessun output in chat. Il percorso Qt NON cambia:
-        # i messaggi gia' gestiti dal Controllore sono gia' in "gestiti"
-        # e process() li salterebbe lo stesso, quindi qui non si perde ne'
-        # si raddoppia nulla. Senza Controllore (uso standalone) il
-        # comportamento resta identico a prima.
+        # INGRESSO UNICO NEL RUNTIME QT:
+        # quando il Controllore è collegato, è lui a ricevere e decidere
+        # ogni messaggio di Emi. Il Ponte resta attivo per audit e sensi,
+        # ma non deve fare polling decisionale della stessa chat: evitare
+        # doppie interpretazioni e la corsa tra segna_gestito() e process().
+        # poll_new_emi_messages aggiorna soltanto il cursore della
+        # proiezione; non interpreta, non rifiuta e non produce output.
+        # In modalità standalone (senza Controllore) resta il vecchio
+        # dispatch del Ponte.
         if self._controllore is not None:
             try:
-                bloccato, _avviso, _stato = self._controllore.gate_presenza()
-            except Exception:  # noqa: BLE001 — gate non interrogabile: invariato
-                bloccato = False
-            if bloccato:
-                try:
-                    self.ponte.poll_new_emi_messages()
-                except Exception:  # noqa: BLE001 — mai fermare il ciclo
-                    LOGGER.exception("Consumo con gate chiuso fallito")
-                return []
+                self.ponte.poll_new_emi_messages()
+            except Exception:  # noqa: BLE001 — mai fermare audit e sensi
+                LOGGER.exception("Consumo proiezione chat fallito")
+            return []
         try:
-            # defer_unknown=True se c'e' un pianificatore: il ponte e'
-            # generico (l'unico caso deterministico e' l'interruzione),
-            # quindi tutto il resto finisce in "da_valutare_*" e va
-            # deciso dal pianificatore.
             risultati = self.ponte.process(
                 self.azioni, defer_unknown=self.pianificatore is not None
             )
