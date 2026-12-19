@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.3
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.4
 # =====================================================================
+# 0.15.4 — RIMOZIONE DEL CONTESTO DEI RIFIUTI PRECEDENTI
+#   Ogni richiesta viene valutata sul messaggio e sul contesto attuale.
+#   Il Pianificatore non riceve più rifiuti storici come vincoli aggiuntivi.
 # 0.15.3 — CONCLUSIONE CONDIVISA DELEGATA A GEMMA
 #   Il residuo dell'attività condivisa viaggia separato dalla cronologia;
 #   Gemma può dichiararne la conclusione con un booleano validato.
