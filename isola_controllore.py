@@ -372,6 +372,9 @@ from isola_azioni import (
 
 LOGGER = logging.getLogger(__name__)
 
+# Origine dedicata alle decisioni autonome registrate durante H24.
+ORIGINE_AFK = "decisione_afk"
+
 # ---------------------------------------------------------------------
 # ATTIVITA' CONDIVISA (docs/VERIFICA.md sez. 2.4)
 # ---------------------------------------------------------------------
