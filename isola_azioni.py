@@ -926,12 +926,12 @@ class IsolaActionEngine:
                 self.uploads_dir,
                 lambda testo: (
                     re.sub(
-                        r"Isola si trova in [^.]+\\.",
+                        r"Isola si trova in [^.]+\.",
                         f"Isola si trova in {etichetta}.",
                         testo,
                         count=1,
                     )
-                    if re.search(r"Isola si trova in [^.]+\\.", testo)
+                    if re.search(r"Isola si trova in [^.]+\.", testo)
                     else f"Isola si trova in {etichetta}. {testo}".strip()
                 ),
             )
