@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.2
+version: 0.7.3
+
+0.7.3 — MINORE RIPETIZIONE DELLE TRACCE INTERIORI
+  Cooldown delle intuizioni portato da 30 a 60 minuti; la penalità
+  d'uso passa da 3 a 4 punti per utilizzo, con tetto da 18 a 24.
+  La selezione resta probabilistica e non esclude le tracce consolidate.
 
 0.7.2 — DIAGNOSTICA PENSIERI (Isola Pensiero, nessun cambio di logica)
   generate_thought_via_lm_studio(): il ramo
@@ -638,7 +643,7 @@ class IsolaCognitiveEngine:
         self.timeout_seconds = 180
         self.max_tokens = 1024
         self.retry_max_tokens = 1536
-        self.intuition_cooldown_seconds = 30 * 60
+        self.intuition_cooldown_seconds = 60 * 60
         self.intuition_pool_size = 5
         self.model_loaded = False
 
@@ -1263,7 +1268,7 @@ class IsolaCognitiveEngine:
                 continue
 
             base_score = self._calculate_intuition_score(record)
-            use_penalty = min(int(record.get("use_count", 0)) * 3, 18)
+            use_penalty = min(int(record.get("use_count", 0)) * 4, 24)
             adjusted_score = max(1, base_score - use_penalty)
             candidates.append((adjusted_score, record_id, record))
 
