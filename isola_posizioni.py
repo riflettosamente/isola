@@ -48,6 +48,7 @@ NON MODIFICA: motore cognitivo, pianificatore, motore azioni, archivi.
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 from uuid import uuid4
@@ -58,6 +59,73 @@ from typing import Optional
 VERSION = "0.6.0"
 
 FILE_STATO = "isola_stato_corporeo.txt"
+_STATO_LOCK = threading.RLock()
+
+
+def modifica_stato_corporeo(uploads_dir, modificatore):
+    """Modifica il file corporeo in modo atomico e serializzato nel processo."""
+    percorso = Path(uploads_dir) / FILE_STATO
+    with _STATO_LOCK:
+        try:
+            testo = percorso.read_text(encoding="utf-8", errors="replace") if percorso.exists() else ""
+        except OSError:
+            return None
+        try:
+            nuovo = str(modificatore(testo) or "")
+        except Exception:
+            LOGGER.exception("Modifica dello stato corporeo fallita")
+            return None
+        if " ".join(nuovo.split()) == " ".join(testo.split()):
+            return testo
+        tmp = percorso.parent / f".{percorso.name}.tmp"
+        try:
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            with open(tmp, "w", encoding="utf-8", newline="") as handle:
+                handle.write(nuovo)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, percorso)
+            return nuovo
+        except OSError:
+            LOGGER.exception("Scrittura dello stato corporeo fallita")
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return None
+
+
+def aggiorna_interazione_corporea(uploads_dir, *, stato, chi="", azione="",
+                                  parte_corpo="", destinatario="") -> str:
+    """Registra o conclude l'unica interazione fisica attualmente in corso."""
+    stato = str(stato or "").strip().lower()
+    chi = str(chi or "").strip().capitalize()
+    destinatario = str(destinatario or "").strip().capitalize()
+    azione = " ".join(str(azione or "").split()).strip(" .")
+    parte_corpo = " ".join(str(parte_corpo or "").split()).strip(" .")
+    if stato not in {"inizia", "termina"}:
+        return "Stato non valido."
+    if stato == "inizia":
+        if chi not in {"Emi", "Isola"} or destinatario not in {"Emi", "Isola"} or chi == destinatario:
+            return "Soggetti dell'interazione non validi."
+        if not azione or len(azione) > 48 or not parte_corpo or len(parte_corpo) > 64:
+            return "Descrizione dell'interazione non valida."
+        if any(ch in (azione + parte_corpo) for ch in "\\n\\r"):
+            return "Descrizione dell'interazione non valida."
+        frase = f"Interazione fisica in corso: {chi} sta {azione} {parte_corpo} di {destinatario}."
+    else:
+        frase = ""
+
+    def modifica(testo):
+        testo = re.sub(r"\\s*Interazione fisica in corso: [^.]*\\.", "", testo, count=1).strip()
+        if frase:
+            testo = (testo + " " + frase).strip()
+        return testo
+
+    risultato = modifica_stato_corporeo(uploads_dir, modifica)
+    if risultato is None:
+        return "Non è stato possibile aggiornare lo stato corporeo."
+    return frase if frase else "Interazione fisica conclusa."
 
 # --- i TRE stati della comunicazione ---
 CONSENTITA = "consentita"
