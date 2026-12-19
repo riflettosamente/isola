@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.2
+version: 1.6.3
+
+1.6.3 — CONTESTO DI PRESENZA NELLE DECISIONI
+  Richieste, iniziative H24, percezioni e rivalutazioni trasmettono a
+  Gemma lo stato di presenza verificato, senza rivelare la stanza di Emi
+  quando è diversa. Nessuna decisione viene spostata nel Controllore.
 
 1.6.2 — IDENTITÀ CONDIVISA CON LE DECISIONI
   Il Pianificatore riceve il testo già caricato da Conversazione:
@@ -324,8 +329,10 @@ class CicloPonte:
             episodio = dict(self.azioni.episode or {})
             if episodio.get("id") != episode_id:
                 return
-            from isola_posizioni import leggi_presenza
-            posizione = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+            from isola_posizioni import contesto_presenza, leggi_presenza
+            presenza = leggi_presenza(self.cognizione.uploads_dir)
+            posizione = presenza.isola or ""
+            contesto_posizioni = contesto_presenza(presenza)
             completati = [
                 str(p.get("display") or "")
                 for p in (episodio.get("completed_steps") or [])
@@ -363,6 +370,7 @@ class CicloPonte:
                 position=posizione,
                 conversation=conversazione,
                 memory_context=memory_context,
+                positions=contesto_posizioni,
             )
         except Exception:  # noqa: BLE001
             LOGGER.exception("Rivalutazione fase fallita")
@@ -706,9 +714,10 @@ class CicloPonte:
             # messaggio arrivasse comunque qui deve ricevere la posizione
             # DI ISOLA come gli altri, mai quella di Emi.
             try:
-                from isola_posizioni import leggi_presenza
-                pos = (leggi_presenza(self.cognizione.uploads_dir).isola
-                       if self.cognizione else "") or ""
+                from isola_posizioni import contesto_presenza, leggi_presenza
+                presenza = leggi_presenza(self.cognizione.uploads_dir)
+                pos = presenza.isola or ""
+                contesto_posizioni = contesto_presenza(presenza)
             except Exception:  # noqa: BLE001
                 pos = ""
             outcome = self.pianificatore.plan_action(
@@ -716,6 +725,7 @@ class CicloPonte:
                 prior_refusal=precedente,
                 conversation=risultato.context or "",
                 posizione=pos,
+                positions=contesto_posizioni,
             )
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore fallito")
@@ -855,13 +865,16 @@ class CicloPonte:
         try:
             from isola_posizioni import (
                 leggi_presenza, percezione_sonora,
-                consuma_evento_ambientale,
+                contesto_presenza, consuma_evento_ambientale,
             )
 
-            # Anche per il rumore Gemma riceve soltanto la posizione di Isola.
-            pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+            # Il rumore resta una percezione; il contesto aggiunge soltanto
+            # lo stato di presenza verificato, senza identificare la stanza di Emi.
+            presenza = leggi_presenza(self.cognizione.uploads_dir)
+            pos = presenza.isola or ""
             outcome = self.pianificatore.plan_action(
-                stimolo, origine="percezione ambientale", posizione=pos)
+                stimolo, origine="percezione ambientale", posizione=pos,
+                positions=contesto_presenza(presenza))
 
             # Un errore non consuma l'evento: può essere ritentato dopo il backoff.
             if outcome is None:
@@ -1069,9 +1082,11 @@ class CicloPonte:
         try:
             esito = None
             try:
-                from isola_posizioni import leggi_presenza
+                from isola_posizioni import contesto_presenza, leggi_presenza
 
-                pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
+                presenza = leggi_presenza(self.cognizione.uploads_dir)
+                pos = presenza.isola or ""
+                stato_presenza = contesto_presenza(presenza)
                 spunto = ""
                 try:
                     contesto = getattr(self.cognizione,
@@ -1087,6 +1102,7 @@ class CicloPonte:
                         self._attivita_condivisa()),
                     spunto=spunto,
                     posizione=pos,
+                    positions=stato_presenza,
                 )
             except Exception:  # noqa: BLE001 — il thread non deve morire
                 LOGGER.exception("Decisione AFK fallita")
