@@ -22,6 +22,16 @@
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
 
+### 1.3 Normalizzazione delle immagini JFIF per Gemma 4
+
+- `isola_strumento_visione_web.py` **0.2.1**: le immagini con MIME JPEG, inclusi i file JFIF, vengono decodificate e ricodificate in JPEG RGB standard prima dell'invio multimodale. La normalizzazione usa Pillow; se Pillow manca o la decodifica fallisce, l'invio viene interrotto con un errore esplicito invece di inoltrare i byte originali.
+- `isola_strumento_memoria_visiva.py` **0.3.1**: `.jfif` viene convertito realmente in JPEG RGB standard prima della codifica Base64 e dell'invio a Gemma 4. Il file originale resta invariato; in caso di errore la nota visiva non viene scritta.
+- Pillow è dichiarato tra le dipendenze di entrambi gli strumenti. Le altre immagini non JFIF in MemoryVision mantengono il percorso precedente.
+
+**Verifica statica:** conversione effettiva presente nei due percorsi, MIME `image/jpeg` mantenuto, originale non sovrascritto e fallback all'invio grezzo JFIF assente.
+
+**Non ancora verificato a runtime:** conversione su Windows e lettura effettiva da parte di Gemma 4 tramite LM Studio. Non sono stati eseguiti test runtime né compilazione Python.
+
 ### 1.2 TAB Intuizioni e selezione delle tracce interiori
 
 - `isola_finestra_qt_modificato.py` **1.0.6**: il TAB Intuizioni deduplica in visualizzazione i record con lo stesso testo normalizzato, dando precedenza alle tracce ancora attive rispetto alle archiviate e, a parità di stato, alla più recente. Ogni scheda mostra categoria principale ed eventuale categoria libera, data di aggiornamento/nascita e numero di rinforzi quando superiore a uno. Nessun record JSONL viene modificato o eliminato.
