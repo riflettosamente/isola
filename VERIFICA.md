@@ -108,26 +108,13 @@ Il flusso staged è stato quindi rimosso in modo coordinato dai moduli `isola_az
 
 La cronologia dei passi completati non è più necessaria: le attività condivise ricavano i passi svolti dal piano corrente e dall'indice dell'episodio. Non sono stati modificati il comportamento delle azioni normali, la decisione unica di Gemma, le iniziative AFK/H24, la memoria o il pannello Pensieri.
 
-## 6. Verifiche runtime ancora necessarie
+## 6. Validazione degli output del Pianificatore
 
-Le seguenti modifiche sono state controllate nel contenuto di `main`, non eseguite da questa verifica:
-- assenza di doppia interpretazione o doppia risposta tra Controllore e Ponte;
-- prosecuzione di un'attività condivisa senza ripetere «insieme»;
-- cambio effettivo di attività senza chiusura involontaria di quella precedente;
-- percezione di rumori e audit della posizione mentre il Ponte non esegue il dispatch chat;
-- comportamento AFK indipendente dai gate specifici dei Pensieri;
-- funzionamento dei tool/function calling di Gemma4 dopo il ripristino del runtime.
+Dopo la rimozione del flusso progressivo, `isola_validazione_piano.py` conserva soltanto le funzioni ancora utilizzate dal percorso ordinario: `sanitize_step()`, `validate_plan()` e `sanitize_ripresa()`, oltre agli helper interni. `sanitize_judgement()` è stata eliminata perché il solo chiamante era `judge_reply()`, anch'esso rimosso.
 
-Le prove già riferite da Emi restano: avvio, chat, TAB Pensieri, TAB Azioni e spostamenti tra stanze funzionanti; inoltre, dopo le correzioni di sincronizzazione, Isola ha riferito la stessa stanza mostrata da Posizione e Azioni. Non estendere queste conferme a funzioni non testate.
+La valutazione di una richiesta iniziale continua a passare da `plan_action()` e `validate_plan()`. La ripresa delle iniziative autonome continua a passare da `valuta_ripresa()` e `sanitize_ripresa()`. Nessuna delle due funzioni è stata rimossa o sostituita.
 
-## 7. Prossimo ordine di lavoro
-
-1. Prima completare sul PC le verifiche runtime dei file aggiornati, senza aggiungere altre modifiche architetturali nel frattempo.
-2. Se i test confermano il comportamento, rimuovere in modo circoscritto il dispatch decisionale legacy del Ponte oppure mantenerlo solo se serve davvero la modalità standalone.
-3. Completare la dismissione del sistema di rifiuti come meccanismo decisionale, preservando l'archivio storico.
-4. Solo dopo, decidere se incorporare `isola_validazione_piano.py` nel Pianificatore e se eliminare i residui progressivi.
-
-**Vincolo architetturale:** Gemma, con l'identità e il contesto di Isola, deve formulare le decisioni. Il Controllore deve occuparsi di stato, tempo, coordinamento ed esecuzione, non diventare un secondo giudice o un decisore sostitutivo.
+Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non descrivono più il codice attivo; i riferimenti a `sanitize_judgement()` e `judge_reply()` sono superati dalla pulizia del 19-12-2026.
 
 ---
 

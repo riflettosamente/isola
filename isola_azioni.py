@@ -98,7 +98,6 @@ import os
 import random
 import re
 import uuid
-import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -475,7 +474,7 @@ class IsolaActionEngine:
                   condivisa: bool = False) -> ActionEvent:
         """Iniziativa AFK (0.11.0): UN obiettivo, UN solo passo corrente.
 
-        SEPARATO da start_generated/start_staged, che restano i percorsi
+        SEPARATO da start_generated, che resta i percorsi
         delle richieste di Emi: nessuna pianificazione progressiva, nessuna
         fase successiva, nessun richiamo ripetuto a Gemma. I controlli di
         validazione del motore restano IDENTICI (episodio gia' attivo,

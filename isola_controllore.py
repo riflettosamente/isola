@@ -1119,11 +1119,6 @@ class Controllore:
         except Exception:  # noqa: BLE001
             LOGGER.exception("current_view fallito")
             return
-        if vista.get("status") == "IN_ATTESA_DI_DECISIONE":
-            # Stato legacy: il flusso a decisione singola non genera più
-            # episodi in attesa di una nuova valutazione di Gemma.
-            # Non si avvia alcun secondo ciclo decisionale.
-            return
         # H24 Fase 2, passo 2 — SOSPENSIONE. Il motore NON viene toccato:
         # plan e current_index restano dov'erano, quindi alla ripresa non
         # si perde nulla e non si ripete nessun passo.
@@ -1711,13 +1706,12 @@ class Controllore:
     def _chiedi_ripresa(self, episodio: dict):
         """Costruisce gli argomenti e chiama IsolaPlanner.valuta_ripresa."""
         piano = list(episodio.get("plan") or [])
-        storico = list(episodio.get("completed_steps") or [])
         indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
 
         def display(p: Any) -> str:
             return str((p or {}).get("display") or "").strip()
 
-        fatti = [x for x in (display(p) for p in (storico + piano[:indice])) if x]
+        fatti = [x for x in (display(p) for p in piano[:indice]) if x]
         mancanti = [x for x in (display(p) for p in piano[indice:]) if x]
         conversazione = ""
         try:
@@ -2455,71 +2449,6 @@ class Controllore:
         # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
         # Nessun messaggio viene classificato come comando solo perché
         # Isola sta già facendo qualcosa.
-
-        # Un chiarimento progressivo è una risposta solo se riguarda davvero
-        # la domanda posta da Isola. I messaggi su altri argomenti restano chat
-        # ordinaria e NON sbloccano né consumano il chiarimento.
-        if (
-            isinstance(episodio_attivo, dict)
-            and episodio_attivo.get("staged")
-            and episodio_attivo.get("status") == "IN_ATTESA_DI_EMI"
-            and attesa.get("type") == "CHIARIMENTO_PROGRESSIVO"
-        ):
-            pianificatore_attesa = getattr(self, "pianificatore", None)
-            giudizio = None
-            prenotato_attesa = False
-            prenota_attesa = getattr(self, "prenota_pianificatore", None)
-            rilascia_attesa = getattr(self, "rilascia_pianificatore", None)
-            try:
-                disponibile = True
-                if callable(prenota_attesa):
-                    prenotato_attesa = bool(prenota_attesa())
-                    disponibile = prenotato_attesa
-                if disponibile and pianificatore_attesa is not None:
-                    try:
-                        storia_attesa = "\n".join(
-                            ("Emi: " if m.get("role") == "user" else "Isola: ")
-                            + str(m.get("content") or "")
-                            for m in self.conversazione.storia()
-                        )
-                    except Exception:  # noqa: BLE001
-                        storia_attesa = ""
-                    giudizio = pianificatore_attesa.judge_reply(
-                        testo,
-                        question=str(attesa.get("display") or ""),
-                        goal=str(episodio_attivo.get("goal") or ""),
-                        conversation=storia_attesa,
-                    )
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Valutazione del chiarimento progressivo fallita")
-            finally:
-                if prenotato_attesa and callable(rilascia_attesa):
-                    try:
-                        rilascia_attesa()
-                    except Exception:  # noqa: BLE001
-                        LOGGER.exception("Rilascio Pianificatore dopo chiarimento fallito")
-
-            esito_chiarimento = str((giudizio or {}).get("esito") or "")
-            if esito_chiarimento == "risolto":
-                evento = self.azioni.resume_staged_decision(testo)
-                if evento.ok:
-                    self._decisione_richiesta_id = ""
-                    self._decisione_ritenta = 0.0
-                    self._decisione_fallimenti.pop(
-                        str(episodio_attivo.get("id") or ""), None)
-                    self._decisione_sospesa = False
-                return self._chat(testo)
-            if esito_chiarimento == "annulla":
-                evento = self.azioni.cancel("Emi ha deciso di interrompere l'attività")
-                if evento.ok:
-                    self._salva_resoconto(episodio_attivo)
-                return self._chat(testo)
-
-            LOGGER.info(
-                "Messaggio non pertinente al chiarimento progressivo: "
-                "mantengo l'episodio in attesa e passo alla chat."
-            )
-            return self._chat(testo)
 
         pianificatore = getattr(self, "pianificatore", None)
         if pianificatore is None:
