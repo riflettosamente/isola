@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.1.3
+version: 1.1.4
+
+1.1.4 — CONSEGNA AFFIDABILE DEL REPORT TEMPO LIBERO
+  Un report AFK resta pendente fino al completamento effettivo della
+  risposta di Conversazione. Gli invii in corso non vengono duplicati
+  né inclusi contemporaneamente in un turno chat di Emi; in caso di
+  errore il report resta disponibile per un nuovo tentativo.
 
 1.1.3 — RESOCONTO COLLOQUIALE DEL TEMPO LIBERO
   Al termine di un’iniziativa AFK non condivisa, Isola racconta a Emi
@@ -1690,7 +1696,7 @@ class Controllore:
             episodio["_report_tempo_libero_avviato"] = True
 
     def _invia_report_tempo_libero_pendenti(self) -> bool:
-        """Invia il primo report in coda quando chat e voce sono libere."""
+        """Avvia il primo report pendente e lo rimuove solo a risposta riuscita."""
         pendenti = self.__dict__.get("_report_tempo_libero_pendenti", {})
         if not pendenti:
             return False
@@ -1698,20 +1704,38 @@ class Controllore:
         if (self.sta_scrivendo or self.cognizione.chat_attiva
                 or (voce is not None and voce.is_set())):
             return False
-        episode_id = next(iter(pendenti))
+        in_corso = self.__dict__.setdefault(
+            "_report_tempo_libero_in_corso", set())
+        episode_id = next(
+            (key for key in pendenti if key not in in_corso), None)
+        if episode_id is None:
+            return False
         contesto = pendenti.get(episode_id) or ""
         if not contesto:
             pendenti.pop(episode_id, None)
             return False
+
+        in_corso.add(episode_id)
+
+        def concluso(riuscito: bool) -> None:
+            in_corso.discard(episode_id)
+            if riuscito:
+                pendenti.pop(episode_id, None)
+                LOGGER.info("report Tempo Libero consegnato: %s",
+                            episode_id[:12])
+            else:
+                LOGGER.warning("report Tempo Libero non generato; resta in coda: %s",
+                               episode_id[:12])
+
         try:
-            avvio = self._voce_isola(contesto)
+            avvio = self._voce_isola(contesto, on_complete=concluso)
         except Exception:  # noqa: BLE001 — il resoconto non blocca il motore
             LOGGER.exception("Avvio report Tempo Libero fallito")
+            concluso(False)
             return False
         if not avvio.get("eseguito"):
+            concluso(False)
             return False
-        pendenti.pop(episode_id, None)
-        LOGGER.info("report Tempo Libero inviato: %s", episode_id[:12])
         return True
 
     # ------------------------------------------------------------------
@@ -2415,8 +2439,13 @@ class Controllore:
         # prossimo turno, senza avviare una seconda voce concorrente.
         report_ids = []
         report_pendenti = self.__dict__.get("_report_tempo_libero_pendenti", {})
+        report_in_corso = self.__dict__.get(
+            "_report_tempo_libero_in_corso", set())
         if report_pendenti:
-            report_ids = list(report_pendenti)
+            report_ids = [
+                key for key in report_pendenti if key not in report_in_corso
+            ]
+        if report_ids:
             blocco_report = (
                 "[Esperienza di Isola da raccontare a Emi in questo turno]\n"
                 + "\n\n".join(report_pendenti[x] for x in report_ids)
@@ -2473,23 +2502,26 @@ class Controllore:
             self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
         return esito
 
-    def _voce_isola(self, contesto_decisione: str) -> dict[str, Any]:
-        """Genera una battuta di Isola in background, senza nuovo messaggio Emi."""
+    def _voce_isola(
+        self, contesto_decisione: str, *,
+        on_complete: Optional[Callable[[bool], None]] = None,
+    ) -> dict[str, Any]:
+        """Genera una battuta in background e notifica l'esito reale."""
         # GUARD — una voce alla volta. Le chiamate esistenti (fasi di
-        # attivita' chieste da Emi) restano invariate: qui si rifiuta
-        # solo una SECONDA voce mentre la prima e' ancora in corso, per
-        # non far uscire due battute sovrapposte in chat.
+        # attivita' chieste da Emi) restano invariate.
         if self._voce_in_corso.is_set():
             return {"eseguito": False, "motivo": "voce in corso",
                     "in_corso": True}
         self._voce_in_corso.set()
 
         def genera() -> None:
+            riuscito = False
             try:
                 esito = self.conversazione.rispondi(
                     "", contesto_decisione=contesto_decisione, solo_isola=True
                 )
-                if esito.get("eseguito"):
+                riuscito = bool(esito.get("eseguito"))
+                if riuscito:
                     self._mostra_risposta(esito.get("risposta", ""))
                 else:
                     self._mostra_stato(
@@ -2499,6 +2531,11 @@ class Controllore:
                 LOGGER.exception("Generazione della voce di Isola fallita")
             finally:
                 self._voce_in_corso.clear()
+                if on_complete is not None:
+                    try:
+                        on_complete(riuscito)
+                    except Exception:  # noqa: BLE001 — callback non blocca la voce
+                        LOGGER.exception("Callback completamento voce fallita")
 
         threading.Thread(
             target=genera, name="Isola-voce-decisione", daemon=True
