@@ -97,7 +97,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.15.0-presenza-contestuale"
+PLANNER_VERSION = "v0.15.2-condivisa-contestuale"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
