@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.0  
-**Aggiornata:** 19-12-2026 (riallineamento dopo ripristino del runtime)  
+**Versione:** 1.0.1  
+**Aggiornata:** 19-12-2026 (aggiornamento analisi Controllore e iniziativa AFK)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
@@ -10,6 +10,8 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 - [x] Ripristinati sul branch `main` i file del runtime al commit `9590128d9f5ecda6be7f7ae2bdf788430cb1f993`.
 - [x] Sul PC di Emi sono stati sostituiti i cinque file ripristinati: `isola_controllore.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_llm.py` e `isola_pianificatore.py`.
+- [x] PR #11 unita su `main` (`c48507e`): `isola_controllore.py` 1.0.4 valuta le iniziative AFK prima dei gate specifici dei Pensieri (`_in_corso` e `is_locked_by_webui()`). Restano attivi i gate di conversazione (`sta_scrivendo` e `chat_attiva`).
+- [ ] Sostituire sul PC `isola_controllore.py` con la versione 1.0.4 e verificare il comportamento AFK in esecuzione reale.
 - [x] Emi ha confermato il corretto funzionamento di avvio, chat, TAB Pensieri, TAB Azioni e spostamenti tra stanze.
 - [ ] Il corretto funzionamento dei tool/function calling di Gemma4 non è ancora stato riconfermato dopo il ripristino.
 - [ ] È stata osservata in chat una narrazione che simula una chiamata a `avvia_azione_fisica`; non è stata verificata come chiamata reale dello strumento. Da chiarire senza modificare il runtime funzionante.
@@ -32,7 +34,8 @@ Le verifiche indicate come completate qui sopra sono prove pratiche riferite al 
 ### Implementato
 
 - [x] FASE 1: iniziativa autonoma di Isola dopo un periodo di inattività di Emi.
-- [x] Il Controllore decide quando tentare un'iniziativa, usando il proprio tick e i cancelli di attività esistenti.
+- [x] Il Controllore stabilisce quando valutare un'iniziativa AFK; la scelta se agire e quale attività svolgere resta a Gemma tramite `decidi_afk()`.
+- [x] Le iniziative AFK sono indipendenti dai gate del ciclo Pensieri; restano subordinate soltanto alla chat/voce attiva e ai controlli di concorrenza pertinenti.
 - [x] Intervallo minimo di riposo e intervallo tra i tentativi configurati nel Controllore.
 - [x] Il Pianificatore riceve ora locale, fascia della giornata e posizione di Isola e può decidere di non intraprendere alcuna attività.
 - [x] Le iniziative usano il motore azioni esistente con `requester="isola"`.
@@ -45,7 +48,7 @@ Le verifiche indicate come completate qui sopra sono prove pratiche riferite al 
 - [ ] Verificare che le attività autonome siano visibili nel TAB AZIONE e non compaiano in chat.
 - [ ] Verificare che Isola non avvii iniziative concorrenti mentre sta già svolgendo un'azione.
 - [ ] Verificare che la giornata simulata e le fasce orarie producano attività coerenti e non ripetitive.
-- [ ] Verificare sul PC il comportamento effettivo dei cancelli di attività e dell'inattività.
+- [ ] Verificare sul PC il comportamento effettivo dei cancelli di attività e dell'inattività, compresa la nuova separazione tra iniziativa AFK e Pensieri.
 - [ ] Il collegamento del focus alla finestra Qt non è attivo nel build analizzato: `pubblica_stato_finestra()` è chiamato solo dalla UI legacy non istanziata. Non collegarlo senza prima rivedere la logica OR di `is_locked_by_webui()`: così com'è, un focus perso potrebbe sbloccare il pensiero anche mentre Emi scrive da OWUI, i cui messaggi non aggiornano `_chat_attiva`.
 
 ### Da implementare
@@ -257,4 +260,33 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 - [ ] Prevedere una conferma o una possibilità di annullamento per evitare cancellazioni accidentali.
 
 **Vincoli:** non cancellare automaticamente ricordi o registrazioni indipendenti solo perché un messaggio viene rimosso dalla vista chat. Prima dell'implementazione, chiarire la differenza tra eliminazione dalla visualizzazione, eliminazione dalla cronologia persistente e rimozione di eventuali memorie derivate.
+
+
+## 12. Controllore: confini tra coordinamento e decisione
+
+**Stato: analisi statica del branch `main` del 19-12-2026. Nessuna modifica al codice in questa analisi.**
+
+### Responsabilità da mantenere nel Controllore
+
+- [x] Coordinare il ciclo temporale e stabilire quando proporre a Isola una valutazione autonoma; la scelta dell'attività resta a Gemma.
+- [x] Gestire lo stato verificato del corpo, la posizione, l'avanzamento e la sospensione/ripresa delle azioni.
+- [x] Proteggere la conversazione e impedire richieste concorrenti o avvii doppi.
+- [x] Applicare il risultato del Pianificatore al motore e riferire alla conversazione soltanto fatti operativi confermati.
+- [x] Nel percorso Qt ordinario, ogni messaggio passa a `plan_action()` con `fase_progressiva=False`: è Gemma a distinguere conversazione, azione e rifiuto. Il Controllore applica l'esito.
+
+### Residui da dismettere dopo verifica dei callsite
+
+- [ ] Nel `CicloPonte` esistono ancora `_rifiuto_fermo()` (rifiuto lessicale senza Gemma), `_rifiuto_precedente()` e `_leggi_rifiuti()` (lettura dell'archivio per bloccare o condizionare nuove decisioni).
+- [ ] Il percorso legacy `CicloPonte.tick() -> _valuta_in_thread() -> plan_action(prior_refusal=...)` conserva una seconda logica di rifiuto. Il tick del Controllore è quello richiamato dal ciclo UI esaminato; non è stato trovato un richiamo a `CicloPonte.tick()` nei moduli Qt consultati. Prima di rimuovere il percorso, completare la ricerca di eventuali ingressi standalone o residui OWUI.
+- [ ] Dopo aver escluso ogni chiamante necessario, rimuovere dal Ponte i filtri lessicali, la lettura decisionale del registro e il passaggio `prior_refusal`; rimuovere anche il callback di scrittura operativa se non serve più. Conservare `isola_rifiuti.jsonl` come archivio storico, senza cancellarlo.
+- [ ] Verificare separatamente il sistema progressivo legacy: il percorso Qt ordinario usa `fase_progressiva=False` e `start_generated()`, mentre `start_staged()`, `plan_next_phase()` e `judge_reply()` appartengono alla catena progressiva. Non eliminarli finché non è completata la verifica di tutti i callsite.
+
+### Regole da non confondere con giudizi del Controllore
+
+- [x] `isola_validazione_piano.py` esegue normalizzazione e controlli strutturali sui dati: non interroga Gemma e non sceglie se Isola debba accettare una richiesta. Non è un secondo cervello.
+- [x] Il gate di presenza impedisce la comunicazione quando le posizioni non consentono il contatto: è una regola del mondo simulato già concordata, non una valutazione morale o personale del Controllore. Non modificarlo in questa fase.
+- [x] I controlli di concorrenza, posizione, avanzamento, annullamento esplicito e fedeltà dello stato operativo restano responsabilità del runtime.
+- [x] I rifiuti previsti dallo Statuto devono restare una scelta di Isola attraverso Gemma, non essere duplicati in filtri lessicali o blocchi basati su rifiuti precedenti.
+
+**Decisione dell'analisi:** non riscrivere né alleggerire indiscriminatamente `isola_controllore.py`. Il percorso Qt principale è già impostato come coordinatore che delega la decisione a Gemma. Il primo intervento di pulizia, dopo la verifica completa dei callsite, riguarda il sistema legacy di rifiuti del Ponte. La validazione strutturale e le regole fisiche del mondo restano.
 
