@@ -1428,7 +1428,7 @@ def costruisci(
     try:
         from isola_posizioni import aggiorna_interazione_corporea
 
-        def _aggiorna_interazione(stato: str, chi: str = "",
+        def _aggiorna_interazione(stato: str = "", chi: str = "",
                                   azione: str = "", parte_corpo: str = "",
                                   destinatario: str = "") -> str:
             return aggiorna_interazione_corporea(
