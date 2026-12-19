@@ -24,7 +24,7 @@
 
 ### 1.2 TAB Intuizioni e selezione delle tracce interiori
 
-- `isola_finestra_qt_modificato.py` **1.0.6**: il TAB Intuizioni deduplica in visualizzazione i record con lo stesso testo normalizzato, mantenendo il record più recente; ogni scheda mostra categoria, data di aggiornamento/nascita e numero di rinforzi quando superiore a uno. Nessun record JSONL viene modificato o eliminato.
+- `isola_finestra_qt_modificato.py` **1.0.6**: il TAB Intuizioni deduplica in visualizzazione i record con lo stesso testo normalizzato, dando precedenza alle tracce ancora attive rispetto alle archiviate e, a parità di stato, alla più recente. Ogni scheda mostra categoria principale ed eventuale categoria libera, data di aggiornamento/nascita e numero di rinforzi quando superiore a uno. Nessun record JSONL viene modificato o eliminato.
 - `isola_cognitive_engine.py` **0.7.3**: cooldown di riutilizzo delle intuizioni aumentato da 30 a 60 minuti; penalità basata su `use_count` aumentata da 3 a 4 punti per utilizzo, con tetto da 18 a 24. La selezione resta probabilistica e le tracce consolidate non vengono escluse.
 - Non è stato modificato il testo delle intuizioni esistenti, il prompt di generazione, il ciclo dei Pensieri o la struttura degli archivi.
 
