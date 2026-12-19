@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.1
+version: 1.0.2
 
 1.0.0 — TAB AZIONI A DECISIONE SINGOLA
   Mostra solo obiettivo e frase completa di Gemma, senza fasi,
@@ -1715,6 +1715,15 @@ class FinestraQt(QMainWindow):
     # ------------------------------------------------------------------
     # SEZ-07 TAB AZIONE (richieste di Emi + attivita' autonome di Isola)
     # ------------------------------------------------------------------
+    def _abilita_selezione_tab_azioni(self) -> None:
+        """Rende selezionabile con il mouse ogni testo mostrato nel TAB."""
+        pagina = getattr(self, "lista_azione", None)
+        if pagina is None:
+            return
+        for etichetta in pagina.findChildren(QLabel):
+            etichetta.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
+
     def _aggiorna_azione(self, forza: bool = False) -> None:
         """Aggiorna il TAB AZIONE (SEZ-07) e le etichette di stato.
 
@@ -1738,6 +1747,7 @@ class FinestraQt(QMainWindow):
                     "Nessuna azione fisica in corso.",
                     "modulo assente", QT_OFF))
                 lay.addStretch()
+                self._abilita_selezione_tab_azioni()
             return
         try:
             vista = azioni.current_view()
@@ -1752,6 +1762,7 @@ class FinestraQt(QMainWindow):
                     "impossibile interrogare il motore delle azioni",
                     "errore", QT_WARN))
                 lay.addStretch()
+                self._abilita_selezione_tab_azioni()
             return
 
         stato = str(vista.get("status") or "NESSUNA_AZIONE")
@@ -1811,6 +1822,7 @@ class FinestraQt(QMainWindow):
                     "Isola", frase_afk or "—", "", QT_ACCENTO,
                     selezionabile=True))
                 lay.addStretch()
+                self._abilita_selezione_tab_azioni()
             return
 
         # TAB AZIONI a decisione singola: mostra soltanto l'attività
@@ -1858,6 +1870,7 @@ class FinestraQt(QMainWindow):
                 "Decisione di Isola" if autonoma else "Attività scelta da Isola",
                 selezionabile=True))
         lay.addStretch()
+        self._abilita_selezione_tab_azioni()
         return
 
         richiesta = str(episodio.get("richiesta") or "").strip()
