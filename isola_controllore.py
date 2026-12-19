@@ -273,7 +273,6 @@ version: 1.0.9
   - Solo requester == "isola" (vincolo R-P5): gli episodi richiesti da
     Emi avanzano esattamente come prima.
   - _avanza_azioni() tiene conto di _sospeso DOPO il ramo
-    IN_ATTESA_DI_DECISIONE (le decisioni progressive continuano) e
     PRIMA di IN_CORSO: begin_current_step/complete_current_step non
     partono piu'. Il motore NON viene toccato: plan e current_index
     restano dov'erano, quindi nessun progresso perduto e nessun passo
@@ -2222,7 +2221,7 @@ class Controllore:
 
         Passo 5, correzione A: deve essere INIZIATO DURANTE l'assenza.
         Il motore registra created_at in ISO UTC (utc_now() in
-        isola_azioni.py, sia per start_generated sia per start_staged):
+        isola_azioni.py, per start_generated):
         qui si converte su epoch e si confronta con la finestra locale,
         mai stringa UTC contro orario locale. Se created_at manca o non
         e' interpretabile, l'attivita' NON viene inclusa: meglio un
