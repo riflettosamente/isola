@@ -1,6 +1,12 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.2.1
+version: 0.2.2
+
+0.2.2 — WORKER UNICO E GESTIONE DELLE ANALISI FALLITE
+  Le richieste multimodali usano IsolaLLM.interprete() quando il worker
+  e' iniettato dallo shell; il fallback HTTP resta per uso standalone.
+  Le risposte vuote o fallite non producono punteggi fittizi: i candidati
+  non analizzati vengono ignorati e i percorsi diretti segnalano l'errore.
 
 0.2.1 — NORMALIZZAZIONE JPEG PER GEMMA 4
   Le immagini JPEG/JFIF vengono decodificate e riscritte come JPEG RGB
@@ -79,6 +85,42 @@ class Tools:
     def __init__(self):
         self.valves = self.Valves()
         self._query_cache = {}
+        self.llm = None
+
+    @staticmethod
+    def _contenuto_da_worker(esito) -> str:
+        if not isinstance(esito, dict):
+            return ""
+        messaggio = esito.get("message")
+        if isinstance(messaggio, dict):
+            contenuto = str(messaggio.get("content") or "").strip()
+            if contenuto:
+                return contenuto
+        scelte = esito.get("choices") or []
+        if scelte and isinstance(scelte[0], dict):
+            alt = scelte[0].get("message") or {}
+            if isinstance(alt, dict):
+                return str(alt.get("content") or "").strip()
+        return ""
+
+    def _chiama_llm(self, payload: dict) -> str:
+        """Usa il worker condiviso; HTTP resta disponibile standalone."""
+        if self.llm is not None:
+            contenuto = self._contenuto_da_worker(self.llm.interprete(payload))
+            if contenuto:
+                return contenuto
+            raise RuntimeError("Il worker LM Studio non ha restituito contenuto visivo.")
+        response = requests.post(
+            self.valves.LMSTUDIO_API_URL, json=payload, timeout=90
+        )
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Errore API LM Studio ({response.status_code}): {response.text}"
+            )
+        contenuto = self._contenuto_da_worker(response.json())
+        if not contenuto:
+            raise RuntimeError("LM Studio ha restituito una risposta multimodale vuota.")
+        return contenuto
 
     # ------------------------------------------------------------------
     # MOTORE DI RICERCA
@@ -476,23 +518,14 @@ class Tools:
                 "stream": False,
             }
 
-            response = requests.post(
-                self.valves.LMSTUDIO_API_URL,
-                json=payload,
-                timeout=90,
-            )
+            content = self._chiama_llm(payload)
+            match = re.search(r"punteggio[:\s]*(\d+)", content, re.IGNORECASE)
+            score = int(match.group(1)) if match else 5
+            score = max(1, min(10, score))
+            return score, content
 
-            if response.status_code == 200:
-                content = response.json()["choices"][0]["message"]["content"].strip()
-                match = re.search(r"punteggio[:\s]*(\d+)", content, re.IGNORECASE)
-                score = int(match.group(1)) if match else 5
-                score = max(1, min(10, score))
-                return score, content
-
-        except Exception:
-            pass
-
-        return 5, "Valutazione automatica non disponibile."
+        except Exception as exc:
+            raise RuntimeError(f"Analisi visiva non riuscita: {exc}") from exc
 
     def _clean_extracted_query(self, raw_q: str) -> str:
         """Ripulisce una query estratta dall'analisi visiva prima di passarla a search_web."""
@@ -583,15 +616,9 @@ class Tools:
                 "stream": False,
             }
 
-            response = requests.post(
-                self.valves.LMSTUDIO_API_URL,
-                json=payload,
-                timeout=90,
-            )
-            if response.status_code != 200:
-                return "Errore nella chiamata visiva a LM Studio."
-
-            vision_text = response.json()["choices"][0]["message"]["content"].strip()
+            vision_text = self._chiama_llm(payload)
+            if not vision_text:
+                raise RuntimeError("LM Studio ha restituito un'analisi vuota.")
 
         except Exception as e:
             return f"Errore durante l'analisi visiva: {str(e)}"
@@ -761,12 +788,16 @@ class Tools:
         else:
             return f"Immagine '{raw_target}' non trovata in memoryvision."
 
-        _, quick_vision = self._evaluate_image_candidate(
-            image_bytes,
-            mime,
-            f"Descrizione oggettiva rapida di {source_label}",
-            mode="temporanea",
-        )
+        try:
+            _, quick_vision = self._evaluate_image_candidate(
+                image_bytes,
+                mime,
+                f"Descrizione oggettiva rapida di {source_label}",
+                mode="temporanea",
+            )
+        except Exception as exc:
+            # La ricerca inversa puo' proseguire, senza fingere un'osservazione.
+            quick_vision = f"Non disponibile: {exc}"
 
         if is_local:
             public_url = self._upload_temp_public_image(image_bytes, source_label, mime)
@@ -1105,9 +1136,13 @@ class Tools:
                 continue
 
             img_bytes, mime, extension = downloaded
-            score, analysis = self._evaluate_image_candidate(
-                img_bytes, mime, query, mode, domanda=domanda
-            )
+            try:
+                score, analysis = self._evaluate_image_candidate(
+                    img_bytes, mime, query, mode, domanda=domanda
+                )
+            except Exception:
+                # Un candidato non analizzato non puo' essere selezionato.
+                continue
 
             if score > best_score:
                 best_score = score
@@ -1123,7 +1158,10 @@ class Tools:
 
         if best_candidate is None:
             return {
-                "error": ("Impossibile scaricare o valutare candidati validi dal web.")
+                "error": (
+                    "Nessuna immagine candidata e' stata analizzata correttamente "
+                    "da Gemma 4; non posso presentare un risultato come osservato."
+                )
             }
 
         return {
@@ -1222,13 +1260,16 @@ class Tools:
         local_loaded = self._load_local_memory_image(raw_query)
         if local_loaded is not None:
             image_bytes, mime, extension, resolved_path = local_loaded
-            score, analysis = self._evaluate_image_candidate(
-                image_bytes,
-                mime,
-                f"Osservazione diretta dell'immagine locale: {resolved_path.name}",
-                mode=mode,
-                domanda=domanda,
-            )
+            try:
+                score, analysis = self._evaluate_image_candidate(
+                    image_bytes,
+                    mime,
+                    f"Osservazione diretta dell'immagine locale: {resolved_path.name}",
+                    mode=mode,
+                    domanda=domanda,
+                )
+            except Exception as exc:
+                return f"Non sono riuscita ad analizzare l'immagine locale con Gemma 4: {exc}"
             return (
                 f"OSSERVAZIONE IMMAGINE LOCALE (MEMORYVISION)\n"
                 f"- File: {resolved_path.name}\n"
@@ -1245,13 +1286,16 @@ class Tools:
                 return "Non sono riuscita a scaricare l'immagine dall'URL fornito."
 
             image_bytes, mime, extension = downloaded
-            score, analysis = self._evaluate_image_candidate(
-                image_bytes,
-                mime,
-                "Immagine fornita direttamente tramite URL",
-                mode=mode,
-                domanda=domanda,
-            )
+            try:
+                score, analysis = self._evaluate_image_candidate(
+                    image_bytes,
+                    mime,
+                    "Immagine fornita direttamente tramite URL",
+                    mode=mode,
+                    domanda=domanda,
+                )
+            except Exception as exc:
+                return f"Non sono riuscita ad analizzare l'immagine dell'URL con Gemma 4: {exc}"
 
             result = {
                 "query": "Immagine da URL diretto",
