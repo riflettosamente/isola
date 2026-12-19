@@ -1,7 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.5
+version: 1.0.6
 
+1.0.6 — CONCLUSIONE DELL'ATTIVITÀ CONDIVISA DELEGATA A GEMMA
+  Il residuo è passato separatamente dalla cronologia al Pianificatore.
+  Il Controllore chiude solo sul booleano validato restituito da Gemma.
 1.0.5 — DECISIONE SULL'ATTIVITÀ CONDIVISA DELEGATA A GEMMA
   Rimosso il correttore euristico basato su prefissi lessicali:
   il campo condivisa resta quello deciso da plan_action(). Il contesto
@@ -375,155 +378,6 @@ LOGGER = logging.getLogger(__name__)
 # L'unica via di chiusura resta QUESTA: la regola "nuova azione
 # esplicita di Emi" e' stata REVOCATA (0.8.1). In caso di dubbio
 # l'attivita' RESTA APERTA, che e' la scelta prudente.
-# (pattern, tipo) — i TIPI servono a togliere i FALSI POSITIVI effettivi
-# senza rendere piu' severa la regola generale (0.8.3):
-#   "semplice"    nessun controllo aggiuntivo;
-#   "intera"      la frase DEVE essere l'espressione e nient'altro
-#                 («ci siamo capiti» non chiude, «Ci siamo.» sì);
-#   "con_oggetto" se subito dopo c'e' un oggetto estraneo all'attivita'
-#                 («abbiamo chiuso la finestra», «abbiamo finito il
-#                 gelato») la frase non vale come conclusione;
-#   "con_soggetto" il soggetto prima del verbo deve essere un'attivita'
-#                 o una parola piccola («la partita è finita» sì,
-#                 «la batteria è finita» no).
-FRASI_CONCLUSIONE = (
-    (r"abbiamo finit[oa]", "con_oggetto"),
-    (r"l'abbiamo finit[oa]", "con_oggetto"),
-    (r"abbiamo chiuso", "con_oggetto"),
-    (r"ci siamo", "intera"),
-    (r"\be finita\b", "con_soggetto"),
-    (r"basta cosi", "semplice"),
-    (r"chiusa cosi", "semplice"),
-    (r"possiamo chiuderla", "semplice"),
-    (r"puoi chiuderla", "semplice"),
-    (r"chiudila", "semplice"),
-    (r"lascia perdere", "semplice"),
-    (r"puoi lasciar perdere", "semplice"),
-    (r"giochiamo dopo", "semplice"),
-    (r"ci torniamo dopo", "semplice"),
-    (r"fine dell'attivita", "semplice"),
-    (r"attivita conclusa", "semplice"),
-    (r"non serve piu", "semplice"),
-    (r"non serve continuare", "semplice"),
-)
-# Oggetti che rendono la frase un'azione diversa dall'attivita' aperta.
-_OGGETTI_ESTRANEI = {
-    "finestra", "finestre", "porta", "porte", "gas", "luce", "luci",
-    "frigo", "gelato", "cena", "pranzo", "colazione", "caffe", "birra",
-    "acqua", "doccia", "piatti", "macchina", "auto", "serranda",
-    "cancelli", "piastra", "forno", "scaldabagno", "tappo",
-}
-# Soggetti che, davanti a «è finita», parlano DELL'ATTIVITA'.
-_SOGGETTI_OK = {
-    "partita", "attivita", "storia", "film", "episodio", "capitolo",
-    "lettura", "giornata", "serata", "sessione", "puntata", "scena",
-    "video", "traccia", "canzone", "discussione", "conversazione",
-    "chat", "gara", "pagina", "raccolta", "prova", "esercizio",
-    "visita", "passeggiata", "lezione", "riunione",
-}
-# Parole piccole ammesse prima di «è finita» (principio di frase: nessuna).
-_PAROLE_PICCOLE = {
-    "ci", "siamo", "e", "ora", "ormai", "proprio", "davvero",
-    "finalmente", "tutto", "tutti", "tutta", "si", "quasi",
-    "qui", "li", "poi", "già", "gia", "adesso", "solo", "proprio",
-}
-_NEGAZIONI = (
-    "non", "mai", "niente", "nessun", "nessuna", "nessuno",
-    "nemmeno", "neppure", "mica", "senza",
-)
-_NON_CONTINUA = (
-    "continuiamo", "continua", "continuare", "proseguiamo", "prosegui",
-    "andiamo avanti", "ancora", "un altro", "un'altra", "di nuovo",
-    "ripetiamo", "ripeti", "proseguire",
-)
-_INCERTI = ("quasi", "manca", "poco", "potevamo", "stiamo per")
-
-
-ACCENTI = {
-    "à": "a", "è": "e", "é": "e", "ì": "i", "ò": "o", "ù": "u", "ï": "i",
-}
-
-
-def _normalizza(testo: str) -> str:
-    """Minuscole, apostrofi uniti, accenti tolti: le frasi sono ASCII."""
-    t = str(testo or "").lower().replace("’", "'")
-    for chiave, valore in ACCENTI.items():
-        t = t.replace(chiave, valore)
-    return t
-
-
-# Origine dei record AFK: DISTINTA dalle battute della chat e dalle
-# iniziative "azione". storia() e rigenera_proiezione() la escludono,
-# quindi una decisione autonoma non compare mai come battuta.
-ORIGINE_AFK = "decisione_afk"
-
-_ARTICOLI = {"la", "il", "lo", "i", "le", "gli", "un", "una", "uno"}
-
-
-def _soggetto_dopo(dopo: list) -> bool:
-    """True se dopo il verbo non c'e' un soggetto estraneo all'attivita'."""
-    for token in dopo[:3]:
-        if token in _ARTICOLI:
-            continue
-        return token in _SOGGETTI_OK or token in _PAROLE_PICCOLE
-    return True                          # nessun sostantivo: frase nuda
-
-
-def dichiara_conclusione(testo: str) -> bool:
-    """True SOLO su una dichiarazione esplicita, dichiarativa, non negata.
-
-    0.8.2 — nessuna corrispondenza di sottostringa grezza: ogni guardia
-    che non passa tiene l'attivita' APERTA. «Non abbiamo finito»,
-    «Hai finito?», «Non credo che abbiamo finito» e «Possiamo
-    continuare?» restano tutti False.
-    """
-    t = _normalizza(testo).strip()
-    if not t:
-        return False
-    # (d) nessuna intenzione di continuare, in tutto il messaggio
-    if any(segnale in t for segnale in _NON_CONTINUA):
-        return False
-    # (a) si guardano SOLO le frasi dichiarative: il delimitatore tiene
-    # l'informazione, per questo non lo si butta via con un split secco.
-    parti = re.split(r"([.!?\n;]+)", t)
-    # indici pari = frasi, dispari = delimitatori; l'ULTIMA frase puo'
-    # non avere delimitatore ("basta così" non finisce per punto).
-    for i in range(0, len(parti), 2):
-        frase = parti[i].strip()
-        delimitatore = parti[i + 1] if i + 1 < len(parti) else ""
-        if not frase or "?" in delimitatore:
-            continue                       # domanda: non chiude
-        for pattern, tipo in FRASI_CONCLUSIONE:
-            m = re.search(pattern, frase)
-            if not m:
-                continue
-            prima = re.findall(r"[a-z']+", frase[:m.start()])
-            dopo = re.findall(r"[a-z']+", frase[m.end():])
-            # (e) FALSI POSITIVI effettivi: la forma della frase deve
-            # davvero dichiarare la conclusione (0.8.3).
-            if tipo == "intera":
-                if frase != m.group(0):
-                    continue               # «ci siamo capiti» no
-            elif tipo == "con_oggetto":
-                if any(o in _OGGETTI_ESTRANEI for o in dopo[:3]):
-                    continue               # «abbiamo chiuso la finestra»
-            elif tipo == "con_soggetto":
-                # Soggetto prima («la partita è finita»), in principio di
-                # frase («È finita.») o inverso dopo («è finita la
-                # serata»): tutto il resto non parla dell'attivita'.
-                if prima and prima[-1] not in _SOGGETTI_OK \
-                        and prima[-1] not in _PAROLE_PICCOLE:
-                    continue               # «la batteria è finita»
-                if not _soggetto_dopo(dopo):
-                    continue               # «è finita la batteria»
-            if any(p in _NEGAZIONI for p in prima[-4:]):
-                break                      # (b) negato nella stessa frase
-            if any(c in dopo[:2] for c in _INCERTI):
-                break                      # (c) incerto dopo il match
-            return True
-    return False
-
-
 def istruzione_proseguimento(residuo: dict) -> str:
     """Istruzione al Pianificatore quando un'attivita' e' gia' aperta.
 
@@ -2887,10 +2741,6 @@ class Controllore:
             except Exception:  # noqa: BLE001 — il contesto condiviso è facoltativo
                 LOGGER.exception("Aggiornamento del residuo condiviso fallito")
         attivita = self._attivita_condivisa()
-        if attivita and not episodio_aperto and dichiara_conclusione(testo):
-            self._chiudi_attivita_condivisa(
-                "dichiarazione esplicita di Emi: " + str(testo)[:80])
-            attivita = {}
         if (
             isinstance(episodio_attivo, dict)
             and episodio_attivo.get("staged")
@@ -3016,18 +2866,15 @@ class Controllore:
                 "può essere risposta direttamente in conversazione: non "
                 "pianificare un'azione per verificare una presenza già accertata."
             )
-        # 0.8.0 — se un'attivita' condivisa e' aperta, il messaggio di Emi
-        # arriva al Pianificatore CON il suo contesto (obiettivo +
-        # avanzamento): prosegue quella invece di aprirne un'altra.
-        # Passa in `conversation`: nessun parametro nuovo in plan_action.
+        # Il contesto dell'attività condivisa viaggia separato dalla
+        # cronologia: non può essere tagliato dal limite dei 1500 caratteri.
+        # La valutazione della conclusione è abilitata solo per Emi e
+        # quando non c'è un episodio operativo ancora aperto.
         riga_condivisa = riga_attivita_condivisa(attivita)
-        if riga_condivisa:
-            # 0.8.2 — con l'attivita' aperta il Pianificatore riceve
-            # anche l'istruzione di interpretare il messaggio in quel
-            # contesto: una prosecuzione vale come condivisa anche senza
-            # ripetere «insieme».
-            contesto += ("\n" + riga_condivisa
-                         + istruzione_proseguimento(attivita))
+        contesto_attivita = (
+            riga_condivisa + istruzione_proseguimento(attivita)
+            if riga_condivisa else ""
+        )
         prenotato = False
         prenota = getattr(self, "prenota_pianificatore", None)
         rilascia = getattr(self, "rilascia_pianificatore", None)
@@ -3092,7 +2939,11 @@ class Controllore:
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, positions=contesto_posizioni,
-                conversation=contesto, fase_progressiva=False)
+                conversation=contesto, fase_progressiva=False,
+                attivita_condivisa=contesto_attivita,
+                valuta_conclusione_condivisa=bool(
+                    attivita and not episodio_aperto
+                ))
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
@@ -3249,6 +3100,16 @@ class Controllore:
         if episodio_in_pausa:
             self._libera_sospensione()
         rifiuto = bool(outcome.get("rifiuto"))
+        if (
+            not rifiuto
+            and attivita
+            and not episodio_aperto
+            and outcome.get("attivita_condivisa_conclusa") is True
+        ):
+            self._chiudi_attivita_condivisa(
+                "conclusione valutata da Isola: " + str(testo)[:80]
+            )
+            attivita = {}
         if rifiuto:
             motivo = str(outcome.get("ragione") or "").strip()
             cb = getattr(self, "registra_rifiuto", None)
