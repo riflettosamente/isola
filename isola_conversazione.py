@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.9
+version: 0.5.10
+
+0.5.10 — NOTIFICA DEGLI STRUMENTI AL COORDINATORE
+  rispondi() accetta un callback facoltativo invocato appena Gemma
+  richiede uno strumento, prima della sua esecuzione. Il Controllore
+  può così coordinare le risposte degli episodi con gli strumenti
+  digitali senza interferire con il normale tool-calling.
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -523,6 +529,7 @@ class Conversazione:
         contesto_decisione: str = "",
         solo_isola: bool = False,
         contesto_assenza: str = "",
+        tool_call_callback: Optional[Callable[[str], None]] = None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -666,6 +673,11 @@ class Conversazione:
                     argomenti = json.loads(funzione.get("arguments") or "{}")
                 except (json.JSONDecodeError, TypeError):
                     argomenti = {}
+                if tool_call_callback is not None:
+                    try:
+                        tool_call_callback(str(nome or ""))
+                    except Exception:  # noqa: BLE001 — il callback non blocca i tool
+                        LOGGER.debug("Callback chiamata strumento fallito", exc_info=True)
                 risultato = self.esegui_strumento(nome, argomenti)
                 messaggi.append({
                     "role": "tool",
