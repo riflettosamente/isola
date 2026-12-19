@@ -1,8 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.10
+version: 0.5.11
 
-0.5.10 — NOTIFICA DEGLI STRUMENTI AL COORDINATORE
+0.5.11 — STATO CORPOREO DELLE INTERAZIONI DEGLI STRUMENTI AL COORDINATORE
   rispondi() accetta un callback facoltativo invocato appena Gemma
   richiede uno strumento, prima della sua esecuzione. Il Controllore
   può così coordinare le risposte degli episodi con gli strumenti
@@ -288,6 +288,17 @@ class Conversazione:
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
         """System prompt + stato corporeo letto una sola volta all'inizio del turno."""
         base = str(self.carica_prompt().get("testo") or "")
+        if "aggiorna_interazione_corporea" in self.strumenti:
+            base += (
+                "\\n\\n[Gestione dello stato corporeo]\\n"
+                "Quando un contatto fisico tra Emi e Isola inizia davvero, "
+                "oppure cambia in modo significativo, registra l'interazione "
+                "con lo strumento aggiorna_interazione_corporea. Quando termina, "
+                "registrane la conclusione. Fallo soltanto per contatti fisici "
+                "espliciti nel presente, mai per ipotesi, ricordi, desideri o "
+                "narrazioni immaginarie. Lo strumento aggiorna il dato fisico: "
+                "la comprensione, le sensazioni e la reazione restano tue."
+            )
         fonte = getattr(self, "fonte_azioni", None)
         if callable(fonte):
             try:
@@ -337,9 +348,19 @@ class Conversazione:
             if posizione_valida
             else "posizione di Isola non verificabile: non assumere alcuna stanza"
         )
-        stato = re.search(r"(Non sta compiendo[^.]*\.)", stato_corporeo or "")
+        stato = re.search(r"(Non sta compiendo[^.]*\\.)", stato_corporeo or "")
         if posizione_valida and stato:
             dove += " " + stato.group(1).strip()
+        interazione = re.search(
+            r"(Interazione fisica in corso: [^.]*\\.)", stato_corporeo or ""
+        )
+        contesto_interazione = (
+            "\\n\\n[Interazione fisica attuale, verificata dal sistema]\\n"
+            + (interazione.group(1).strip() if interazione
+               else "Nessuna interazione fisica in corso.")
+            + "\\nQuesto dato descrive un contatto fisico attualmente in corso. "
+              "Non confonderlo con un'azione autonoma di Isola."
+        )
 
         contesto_posizione = (
             "\n\n[Posizione fisica attuale di Isola, verificata dal sistema]\n"
@@ -373,10 +394,11 @@ class Conversazione:
 
         if vista:
             return (
-                f"{base}{contesto_posizione}"
-                f"{contesto_presenza}\n\n[Percezione]: {vista}"
+                f"{base}{contesto_posizione}{contesto_interazione}"
+                f"{contesto_presenza}\\n\\n[Percezione]: {vista}"
             )
-        return f"{base}{contesto_posizione}{contesto_presenza}"
+        return f"{base}{contesto_posizione}{contesto_interazione}{contesto_presenza}"
+
 
     def _stato_corporeo(self) -> str:
         """Legge una volta il file corporeo: fonte di verità per il turno."""
