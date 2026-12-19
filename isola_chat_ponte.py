@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 
-BRIDGE_VERSION = "v0.7.0"
+BRIDGE_VERSION = "v0.8.0"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # File dedicato scritto dalla Function di Open WebUI: se presente, ha
@@ -99,14 +99,20 @@ class BridgeResult:
         return asdict(self)
 
 
-# Unico caso deterministico rimasto: l'interruzione. Tutto il resto del
-# linguaggio libero (comandi e risposte) lo decide il pianificatore.
-_CANCEL_PATTERNS = (
-    "fermati", "ferma tutto", "lascia stare", "lascia perdere", "annulla",
-    "annullato", "non serve piu", "non farlo", "fa niente", "fa' niente",
-    "non voglio piu", "basta cosi",
+# Interruzioni: soltanto comandi espliciti, mai parole isolate in una frase.
+# "basta cosi" richiede un indirizzamento diretto o un comando di arresto
+# esplicito; negazioni e frasi descrittive restano alla normale chat.
+_CANCEL_COMMAND = re.compile(
+    r"^(?:isola\\s*[,!:]\\s*)?"
+    r"(?:stop|fermati|ferma tutto|ferma l['’]attivita|"
+    r"interrompi(?: l['’]attivita)?|annulla(?: l['’]attivita)?)"
+    r"(?:\\s+(?:subito|ora|per favore))?$"
 )
-_CANCEL_WORD = re.compile(r"\bstop\b")
+_CANCEL_BASTA = re.compile(
+    r"^(?:isola\\s*[,!:]\\s*basta cosi|"
+    r"(?:stop|fermati|ferma tutto|interrompi|annulla)[, ]+basta cosi"
+    r")(?:\\s+(?:subito|ora|per favore))?$"
+)
 
 
 class IsolaChatBridge:
@@ -400,17 +406,19 @@ class IsolaChatBridge:
         # risposte) viene passato al pianificatore (LM Studio) tramite i
         # risultati "da_valutare_*". message_index serve a recuperare il
         # contesto della conversazione precedente a questo messaggio.
-        norm = strip_accents(text)
         context = self.conversation_context(message_index)
+        episode = getattr(action_engine, "episode", None)
+        episode_open = (
+            isinstance(episode, dict)
+            and str(episode.get("status") or "") not in TERMINAL_STATUSES
+        )
 
-        # 1) Interruzione (sempre deterministica, non costa una chiamata al modello)
-        if self._matches_any(norm, _CANCEL_PATTERNS) or _CANCEL_WORD.search(norm):
+        # 1) Interruzione: solo comando esplicito e solo con episodio aperto.
+        if episode_open and self.e_interrupt(text):
             event = action_engine.cancel("Richiesta di Emi dalla chat")
             if event.ok:
                 return BridgeResult(True, "annulla", True, event.display, source_text=text)
             return BridgeResult(False, "annulla_vuoto", False, reason=event.reason, source_text=text)
-
-        episode = getattr(action_engine, "episode", None)
 
         # 2) Linguaggio libero: lo decide il pianificatore (LM Studio)
         if defer_unknown:
@@ -462,10 +470,14 @@ class IsolaChatBridge:
             LOGGER.debug("messaggio non marcato", exc_info=True)
 
     def e_interrupt(self, text: str) -> bool:
-        """Annullamento: stessa regola deterministica di interpret()."""
-        norm = strip_accents(text)
-        return bool(self._matches_any(norm, _CANCEL_PATTERNS)
-                    or _CANCEL_WORD.search(norm))
+        """Riconosce soltanto comandi di arresto espliciti e non ambigui."""
+        norm = strip_accents(text).strip().lower()
+        norm = re.sub(r"[.!?]+$", "", norm).strip()
+        norm = re.sub(r"\\s+", " ", norm)
+        return bool(
+            _CANCEL_COMMAND.fullmatch(norm)
+            or _CANCEL_BASTA.fullmatch(norm)
+        )
 
     def process(self, action_engine, defer_unknown: bool = False) -> List[BridgeResult]:
         results: List[BridgeResult] = []
