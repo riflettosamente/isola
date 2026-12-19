@@ -106,7 +106,7 @@ def validate_plan(
         "attivita_condivisa_conclusa": (
             raw.get("attivita_condivisa_conclusa") is True
         ),
-        "frase": _clip(raw.get("frase"), 400)
+        "frase": _clip(raw.get("frase"), 400),
         "passi": steps,
         "imprevisto": None,
         "conclusione": _clip(raw.get("conclusione")),
