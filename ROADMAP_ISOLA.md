@@ -1,20 +1,20 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.4  
-**Aggiornata:** 19-12-2026 (allineamento della decisione sulle attività condivise)  
+**Versione:** 1.0.5  
+**Aggiornata:** 19-12-2026 (allineamento Controllore 1.1.4 e rimozione riferimenti staged superati)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
 
-### Stato operativo verificato il 19-12-2026
+### Stato operativo e verifiche correnti — 19-12-2026
 
-- [x] Ripristinati sul branch `main` i file del runtime al commit `9590128d9f5ecda6be7f7ae2bdf788430cb1f993`.
-- [x] Sul PC di Emi sono stati sostituiti i cinque file ripristinati: `isola_controllore.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_llm.py` e `isola_pianificatore.py`.
-- [x] PR #11 unita su `main` (`c48507e`): `isola_controllore.py` 1.0.4 valuta le iniziative AFK prima dei gate specifici dei Pensieri (`_in_corso` e `is_locked_by_webui()`). Restano attivi i gate di conversazione (`sta_scrivendo` e `chat_attiva`).
-- [ ] Sostituire sul PC `isola_controllore.py` con la versione 1.0.4 e verificare il comportamento AFK in esecuzione reale.
-- [x] Emi ha confermato il corretto funzionamento di avvio, chat, TAB Pensieri, TAB Azioni e spostamenti tra stanze.
-- [ ] Il corretto funzionamento dei tool/function calling di Gemma4 non è ancora stato riconfermato dopo il ripristino.
-- [ ] È stata osservata in chat una narrazione che simula una chiamata a `avvia_azione_fisica`; non è stata verificata come chiamata reale dello strumento. Da chiarire senza modificare il runtime funzionante.
+- [x] Il branch `main` contiene il runtime Qt e gli interventi successivi al ripristino del 19 dicembre.
+- [x] Controllore **1.1.4**: report AFK in coda fino alla generazione effettiva; nessuna duplicazione durante un invio in corso.
+- [x] Pianificatore **0.15.5**: decisione affidata a Gemma, senza parametro o ramo progressivo staged.
+- [x] Validazione: i campi `condivisa` e `rivalutabile` accettano solo booleani effettivi.
+- [x] `VERIFICA.md` descrive lo stato implementato; `ANALISI_riutilizzo_cervello.txt` conserva la fotografia del 15 dicembre marcata come storica.
+- [ ] Sul PC: verificare con LM Studio la generazione del report AFK, un errore di generazione seguito da nuovo tentativo e l'interruzione di un'iniziativa.
+- [ ] Sul PC: riconfermare il corretto funzionamento di chat, TAB Pensieri, TAB Azioni, posizione e attività condivise dopo l'aggiornamento dei file.
 
 Le verifiche indicate come completate qui sopra sono prove pratiche riferite al PC di Emi, non certificano automaticamente ogni funzione o ogni percorso del codice.
 
