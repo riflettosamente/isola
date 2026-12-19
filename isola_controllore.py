@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.3
+version: 1.0.4
 
 1.0.1 — CONTESTO DI PRESENZA AL PIANIFICATORE
   Le decisioni ricevono lo stato di presenza verificato: stessa stanza,
@@ -2408,21 +2408,17 @@ class Controllore:
             self._valuta_ripresa_autonoma()
         except Exception:  # noqa: BLE001 — mai fermare il tick
             LOGGER.exception("Valutazione di ripresa fallita")
+        # FASE H24-1 — iniziativa AFK indipendente dal ciclo dei Pensieri.
+        # La chat e' gia' stata esclusa sopra (sta_scrivendo/chat_attiva).
+        # Non subordinare questa decisione a _in_corso o al focus finestra:
+        # il worker LLM serializza comunque le richieste a Gemma.
+        self._iniziativa_autonoma()
+        # --- PENSIERO AUTONOMO ---
+        # Questi due gate riguardano SOLO la generazione dei Pensieri.
         if self._in_corso.is_set():
             return False
-        # --- PENSIERO AUTONOMO ---
-        # Stesso cancello del cervello (is_locked_by_webui, 19 call
-        # site): Emi non e' attivo solo se la chat e' ferma oltre la
-        # soglia OPPURE la finestra non e' in primo piano. Finche' e'
-        # bloccato, il pensiero non parte nemmeno qui.
         if self.cognizione.is_locked_by_webui():
             return False
-        # FASE H24-1 — qui Isola e' davvero a riposo (Emi non scrive, nessun
-        # pensiero in corso, finestra libera): e' il momento giusto per
-        # chiederle se ha voglia di fare qualcosa di proprio. Si auto-limita
-        # con le due soglie, quindi non interpellera' il pianificatore a
-        # ogni tick.
-        self._iniziativa_autonoma()
         # OFF sospende soltanto il flusso dei pensieri: le iniziative
         # autonome sono gia' state valutate e restano indipendenti.
         if not self._pensieri_abilitati.is_set():
