@@ -1,162 +1,223 @@
-# VERIFICA — `threading.local()` pigro: rischio confermato e correzione 1.5.2
+# VERIFICA — Chiamate narrate ma non eseguite: percorso effettivo e punto di rottura
 
-**Data:** 18-12-2026 · **1 sorgente modificato (`isola_controllore.py 1.5.1 → 1.5.2`) · `test_diagnosi_tool` 35/35 · nessun fallimento introdotto.**
-**Nessun test con LM Studio: rimandato, come richiesto, a una sessione separata sul PC.**
+**Data:** 18-12-2026 · **diagnosi esclusivamente in lettura: nessun file modificato** (nessun prompt, nessuno schema, nessun handler, nessun `isola_llm.py`/`isola_conversazione.py` toccato).
+**Nessuna implementazione: si aspetta approvazione.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 1. La domanda di Emi e la conclusione
+## 0. Sintomi da spiegare
 
-> Due thread che accedono contemporaneamente per la prima volta a `_slot_turno()`
-> potrebbero creare due oggetti distinti e sovrascrivere il riferimento `_turno`?
-
-**SÌ: il rischio è concreto.** Misurato, non ipotizzato.
-
-Il ramo pigro era un check-then-set su `self.__dict__`:
-
-```python
-slot = self.__dict__.get("_turno")
-if slot is None:
-    slot = threading.local()
-    self.__dict__["_turno"] = slot   # <-- l'ultimo scrive, il primo perde il riferimento
-return slot
-```
-
-Tra il `get` (entrambi vedono `None`) e i due `set` il GIL può passare il
-controllo: l'ultimo `set` **vince**, e il thread che ha creato l'altro oggetto
-continua a scrivere in uno `threading.local()` **orfano**, mentre gli handler —
-che richiamano `_slot_turno()` — leggono il **vincitore**. Conseguenza: la
-richiesta scritta dal turno perdente **non è visibile**, e il gate si comporta
-come se non ci fosse un turno di chat (rifiuto o valore vuoto).
-
-**Misura (600 round × 8 thread, `sys.setswitchinterval(1e-6)` per forzare
-l'interleaving):**
-
-| pattern | round con oggetti distinti |
+| sintomo | osservato sul PC |
 |---|---|
-| pigro `get → set` (il precedente) | **25 / 600** |
-| in quei 25 round, scrittura non raggiungibile tramite il riferimento finale | **25 / 25** |
-| corretto (`setdefault`) | **0 / 600** |
+| richiesta di spostamento in soggiorno | Isola **narra** `avvia_azione_fisica`, posizione invariata, **TAB Azioni vuoto** |
+| richiesta di consultare la memoria visiva | Isola **narra** `check_visual_memories`, **`isola_tool_audit.jsonl` non aggiornato** |
+| storicamente | `identify_image` e `list_memory_images` hanno prodotto **chiamate reali registrate** in audit |
+| soluzione B (`threading.local()`) | implementata, **il problema persiste** → non era la causa |
+
+**Deduzione strutturale immediata.** L'audit è scritto **solo** dentro
+`Conversazione.esegui_strumento()` (`isola_conversazione.py:534`, chiamata a
+`:723`). Audit vuoto ⇒ **il dispatch non è mai avvenuto** ⇒ la catena si rompe
+**prima o ad `:701`**, non nel Controllore e non negli handler. Questo scarta
+anche la soluzione B come causa del sintomo (coerente con quanto osservato).
 
 ---
 
-## 2. Correzione minima applicata
+## 1. Percorso effettivo, con file e righe
 
-1. **`__init__`**: il riferimento nasce lì, come proposto —
-   `self._turno = threading.local()`. Il percorso di produzione **non tocca mai**
-   il ramo pigro.
-2. **Ramo di compatibilità** (necessario perché i test costruiscono il
-   `Controllore` con `__new__`, senza `__init__`): la creazione passa da
-   `get → set` a **`dict.setdefault`**, che per una dict ordinaria è un'unica
-   operazione in C **senza rilascio del GIL** → due thread che arrivano insieme
-   ricevono **lo stesso oggetto**.
-
-```python
-slot = self.__dict__.get("_turno")
-if slot is not None:
-    return slot
-return self.__dict__.setdefault("_turno", threading.local())
+```
+Conversazione.rispondi()                       isola_conversazione.py
+  661  usa_strumenti = bool(strumenti)          ← strumenti = _elenco_strumenti() (:485)
+  675  "stream": not usa_strumenti              ← con tool: NON in streaming
+  678  payload["tools"] = strumenti
+  686  self.llm.esegui(payload, PRIORITA_CHAT, stream=payload["stream"], cancel_check=…)
+       │
+IsolaLLM                                       isola_llm.py
+  177  esegui()      → coda a priorità
+  299  _lavoratore() → 309 if req.annulla.is_set(): risultato=None
+  328  _esegui()     → 333 stream → _post_stream | 335 → _post_json
+  ---
+  371  requests.post(chat_url, json=req.payload, stream=False, timeout=…)
+  378  response.raise_for_status()
+  379  dati = response.json()                   ← ULTIMO punto con il JSON INTEGRO
+  381  scelta    = (dati.get("choices") or [{}])[0]
+  382  messaggio = scelta.get("message") or {}
+  384  "finish_reason": scelta.get("finish_reason")
+  386  "content":  fix_mojibake(_coerce(messaggio.get("content")))
+  390  "reasoning_content": _coerce(messaggio.get("reasoning_content"))
+  398  "tool_calls": messaggio.get("tool_calls") or None      ← UNICA posizione letta
+       │
+  701  richieste = messaggio.get("tool_calls") or []
+  703  if not richieste:                        → contenuto = message.content → BREAK
+  709  # solo qui il modello "ha chiamato"
+  720      argomenti = json.loads(funzione.get("arguments") or "{}")  # TypeError → {}
+  723      risultato = self.esegui_strumento(nome, argomenti)
+  534      → _registra_audit(...)               ← qui nasce isola_tool_audit.jsonl
 ```
 
-**Nessun lock, nessuna coda, nessun nuovo decisore.** Tutto il resto della
-soluzione B è **invariato** (`_inoltra` wrapper + `finally`, `_inoltra_turno`,
-i due handler che leggono dallo slot).
+---
+
+## 2. Dove può interrompersi — prove eseguite sul parser
+
+Simulazioni di risposta (nessun file toccato, `requests.post` intercettato in
+memoria) su `_post_json()`:
+
+| # | forma della risposta | `content` restituito | `tool_calls` restituito | `finish_reason` | esito del ciclo |
+|---|---|---|---|---|---|
+| A | `message.tool_calls` **(formato atteso)** | `""` | **conservato integralmente** (id, nome, argomenti) | `tool_calls` | dispatch + audit ✅ |
+| B | **`choices[0].tool_calls`** (posizione alternativa) | `"narrando"` | **`None` — PERSO** | `tool_calls` | **narrazione, nessun audit** ⚠️ |
+| C | `message.tool_calls = []` (lista vuota) | `"uso check_visual_memories"` | `None` | `stop` | narrazione, nessun audit (comportamento corretto ma silenzioso) |
+| D | `content` come lista di parti | `"ciao mondo"` (`_coerce` ricuce) | `None` | `stop` | ok |
+| E | `content = None` | `""` | `None` | `stop` | ok |
+| F | `choices = []` (malformato) | `""` | `None` | `None` | `"risposta vuota"` (il turno non esplode) |
+| G | corpo senza `choices` | `""` | `None` | `None` | `"risposta vuota"` |
+| H | `finish_reason="length"` + `tool_calls` parziali | testo | **conservato**, argomenti troncati | `length` | `json.loads` fallisce → `{}` → handler **richiamato** → **l'audit avrebbe una riga** |
+
+**Stream (caso limite).** `_post_stream()` legge solo `delta.content` e
+`delta.reasoning_content` (`:462-469`): nella prova con chunk
+`delta.tool_calls` frazionati ha restituito `content="Uso "`,
+**`tool_calls=None`**, `finish_reason="tool_calls"` → **una chiamata in streaming
+è persa per intero**. Oggi non accade perché `:675` forza `stream=False` quando
+ci sono tool — ma è il motivo per cui **B non può essere curata "a caso"**: se un
+domani un percorso manda tool in streaming, la chiamata sparisce senza errori.
+
+**Tre letture corrette, una fragile.** `finish_reason` (`:384`) e `content`
+(`:386`) sono letti bene; **`tool_calls` è letto in un solo posto (`:398`)**.
 
 ---
 
-## 3. File modificati e versioni
+## 3. Evidenze aggiuntive nel codice (non di parsing)
 
-| file | da → a | delta |
-|---|---|---|
-| `isola/isola_controllore.py` | `1.5.1` → **`1.5.2`** | **+29 / −7 righe** vs upstream HEAD: una riga in `__init__`, 3 nel ramo pigro, 2 docstring, resto changelog + versione |
-| `tools/test_diagnosi_tool.py` | 27 → **35 verifiche** | nuova sezione **R** (R0a-R0c, R1-R3) |
-| `tools/test_afk · test_condivisa · test_h24 · test_p5 · test_problemi` | asserzioni | solo `version: 1.5.2` del Controllore |
+### 3.1 Registrazione: i due strumenti non sono nella stessa condizione
 
-**Non toccati:** prompt, schema degli strumenti, `isola_llm.py`, altri moduli,
-`save_visual_note`, guard `invia_in_thread()` (che continua a scartare i messaggi
-concorrenti).
+| blocco | righe shell | strumenti | protezione |
+|---|---|---|---|
+| memoria_visiva | `_elenco` **938 → 1034** | `check_visual_memories`, `save_visual_note`, `rename_visual_memory` | **un solo `try` ampio**: `except Exception: LOGGER.exception("Strumento memoria_visiva non disponibile")` (`:1033-1034`) |
+| visione_web | **1159 → 1231** | 7, tra cui `identify_image`, `list_memory_images` | altro `try` (→ `:1231`) |
+| memoria_cognitiva | **1061 → 1143** | 11 | altro `try` (→ `:1143`) |
+| **`avvia_azione_fisica`** | **1434** (registro **fuori** da ogni `try`, verificato) | — | sempre registrato |
+| totale | | **29** | |
 
-**Verifica di perimetro:** diff contro upstream HEAD (`a36fddd`) → le uniche righe
-di codice cambiate sono `self._turno = threading.local()` in `__init__` e il
-`return self.__dict__.setdefault(...)`; **nessuna `Lock()` aggiunta**;
-`_chat`, `contesto_assenza`, `registra_decisione_afk`, `registro_azioni`,
-`invia_in_thread`, `_avanza_azioni` sono **identiche** a upstream (confronto
-md5 dei corpi). `py_compile` su 20 file: **OK**.
+**Conseguenza per `check_visual_memories`:** se il blocco 938-1034 solleva
+eccezione (import, Valves, `_memoria_visiva.llm = llm`, o una delle 3
+registrazioni), i **3 tool spariscono in silenzio** dal payload → il modello, che
+li conosce perché nominati nel DNA, **li narra** → audit vuoto → TAB vuoto.
+**Questo sintomo è identico a "il modello non chiama"**: senza il JSON grezzo non
+si distinguono.
 
-> Nota: upstream HEAD (`a36fddd` *Add files via upload*) contiene già la
-> soluzione B 1.5.1 — quindi il delta locale di questo giro è **solo** la
-> correzione 1.5.2.
+**Conseguenza per `avvia_azione_fisica`:** è registrato fuori da ogni `try` ed è
+**presente nel payload** (verificato in dinamica nelle suite di diagnosi:
+`tools = ['avvia_azione_fisica', …]`). Quindi la sua rottura **non è di
+registrazione**: resta parsing (caso B) o scelta del modello (caso C).
 
----
+**Asimmetria utile:** gli strumenti che hanno funzionato in passato stanno nel
+blocco **visione_web (1159-1231)**, quello che oggi falla nel blocco
+**memoria_visiva (938-1034)** → blocchi diversi, `try` diversi.
 
-## 4. Test eseguiti
+### 3.2 Forma dello schema
 
-### 4.1 Suite `tools/test_diagnosi_tool.py` → **35 OK, 0 FAIL**
-
-| # | verifica | esito |
-|---|---|---|
-| **R0a** | replica del pattern pigro `get → set`, 8 thread × 600 round | **OK** — **25/600** round con oggetti distinti (rischio confermato) |
-| **R0b** | in quei round, la scrittura del thread perdente non è raggiungibile dal riferimento finale | **OK** — **25/25** |
-| **R0c** | `_slot_turno()` corrente, ramo di compatibilità forzato (`__dict__.pop("_turno")`) | **OK** — **0/600** divergenze |
-| **R1** | `__init__` contiene `self._turno = threading.local()` | **OK** |
-| **R1b** | nessun `self.__dict__["_turno"] =` residuo; presente il `setdefault` | **OK** |
-| **R1c** | nessun lock introdotto per lo slot | **OK** |
-| **R2** | oggetti costruiti **senza** `__init__`: stesso slot, nessuna eccezione | **OK** |
-| **R3** | due turni sovrapposti (barriera + 50 ms) sullo stesso Controllore: ognuno rilegge **la propria** richiesta con `chat=True` | **OK** — `{'A': ('richiesta A', True), 'B': ('richiesta B', True)}` |
-| B1 | due `_inoltra()` reali concorrenti: nessuna contaminazione | **OK** |
-| B2a-c | `avvia_azione_fisica` e `gestisci_chiarimento_attivita` ricevono la richiesta del proprio turno | **OK** |
-| B2d-e | fuori turno entrambi rifiutano; leggono solo lo slot | **OK** |
-| T2 · T4 · T5a-e | gate, payload con tutti i tool, wrapper con `finally`, `_voce_isola` | **OK** |
-| C1a-c | stessa `Conversazione` su 2 thread | **OK** |
-| C2a-e | coda `IsolaLLM` (6 thread): max parallelo **1**, payload invariati, 6 echi | **OK** |
-
-### 4.2 Regressione — fallimenti preesistenti vs introdotti
-
-| suite | esito | classe |
-|---|---|---|
-| `test_diagnosi_tool` | **35 OK, 0 FAIL** | verdi |
-| `test_pannelli` (statica) | **833 OK, 13 FAIL — identici al repository di partenza** | preesistenti |
-| `test_ricordi` · `test_diag` | **79/0 · 37/0** | verdi |
-| `test_p5` | **67 OK, 2 FAIL** — `T4c` (contesto in `_chat`), `V6 lock sempre 3` | **preesistenti**: `with self._mx_avanzamento` è **7** sia in upstream sia nel mio file; il test si aspetta 3 → asserzione non allineata all'import |
-| `test_problemi` | **31 OK, 4 FAIL** — `3a`, `3b`, `4a`, `4b` | preesistenti (post-import) |
-| `test_memvisiva` | **42 OK, 2 FAIL** — `6a` (`0.2.0` vs reale `0.3.0`), `6c` (`0.5.2`/`1.5.1` vs `0.6.2`/`2.3.0`) | preesistenti (versioni dell'import) |
-| `test_separazione` | **29 OK, 1 FAIL** — `8 versioni` (stesso motivo) | preesistente |
-| `test_condivisa` · `test_afk` · `test_h24` · `test_p6` | crash su simboli rimossi upstream (`richiedi_iniziativa`, `AFK_SYSTEM_PROMPT`, `RIPRESA_SYSTEM_PROMPT`, `_iniziativa` nella shell) | preesistenti |
-
-**0 fallimenti introdotti da questa modifica**, provato in tre modi: delta di 29+/7−
-righe confinato a `__init__`/`_slot_turno`/changelog; nessuna `Lock()` aggiunta e
-conteggio `with self._mx_avanzamento` invariato (7 = 7); le 6 funzioni vicine
-sono **bit-identiche** a upstream. Le asserzioni di versione toccate riguardano
-solo il Controllore.
+`avvia_azione_fisica` è l'unico strumento con **`passi`: array di oggetti**
+(5 proprietà annidate) e **senza `required`** (shell 1435-1478).
+`identify_image`/`list_memory_images`/`check_visual_memories` hanno solo
+parametri `string`/`integer` semplici. Se il collo di bottiglia fosse la
+**difficoltà del formato nativo Gemma 4 con parametri annidati**, il sintomo
+colpirebbe per primo `avvia_azione_fisica` — che infatti è tra i due rotture.
+**Non è una prova**: è una differenza oggettiva fra ciò che funziona e ciò che falla.
 
 ---
 
-## 5. Limiti
+## 4. Diagnosi
 
-1. **Nessun test runtime con LM Studio o finestra reale** — rimandato alla
-   sessione separata sul PC, come richiesto.
-2. **R0a/R0c sono misure probabilistiche**: l'interleaving è forzato con
-   `sys.setswitchinterval(1e-6)`, quindi la frequenza reale in produzione è più
-   bassa, non nulla. **R0c** (0/600) è un'osservazione, non una prova formale di
-   atomicità: la garanzia poggia su `__init__` (che elimina il ramo pigro in
-   produzione) e sulla natura di `dict.setdefault` su dict ordinarie.
-3. R3 usa un Controllore senza `__init__` (ramo di compatibilità) e due thread:
-   copre l'interleaving, non il carico reale.
-4. Le suite non allineate all'import restano tali (9 problemi in §4.2): il
-   riallineamento è fuori perimetro.
-5. **`save_visual_note` non è toccato né risolto** (cause P1/P2 del report
-   precedente).
+**Catena integra fino a `isola_llm.py:379`.** La rottura è tra la riga **379** e
+la riga **701** di `isola_conversazione.py`, cioè nella **scelta di quali campi
+del JSON leggere**, oppure **nella risposta stessa** (che non contiene chiamate).
+Non è nel Controllore, non negli handler, non nello slot thread-local, non nel
+`validate_plan`: **nessuno di questi viene raggiunto**, perché l'audit — che è
+l'unica prova di raggiungimento — è vuoto.
+
+Due famiglie di cause, **non distinguibili dal solo codice**:
+
+| # | causa | meccanismo nel codice | plausibilità |
+|---|---|---|---|
+| **H1** | La chiamata **c'è**, ma il server la mette dove `:398` non guarda | provato in laboratorio: caso **B** → `tool_calls=None`, `content="narrando"` | alta per il meccanismo (perdita silenziosa certa), ignota per i fatti |
+| **H2** | La chiamata **non c'è**: il modello ha scritto testo (`finish_reason="stop"`, nessun o vuoto `tool_calls`) | caso **C** — comportamento corretto ma muto | alta; è ciò che il testo di Isola sembra dire |
+| **H3** | `check_visual_memories` **non era nel payload** (blocco 938-1034 fallito in silenzio) | `try/except` con sola log-line | **specificità forte**: il sintomo memoria_visiva non richiede H1/H2 |
+| **H4** | LM Studio scarta i `tools` per questo modello (richiesta accettata, risposta senza chiamate) | identico a H2 lato nostro | media; serve il log del server |
+
+**Ipotizzabili ed escluse:**
+- **troncamento `max_tokens=1024` (caso H)**: **escluso** — l'handler sarebbe
+  comunque invocato con `{}` e **l'audit avrebbe una riga**;
+- **dispatch rotto / nome non corrispondente**: **escluso** — caso **A** dimostra
+  che quando il campo è nella posizione attesa, `id`/nome/argomenti passano
+  intatti e `esegui_strumento` registrerebbe `MISSING` anche per un nome errato;
+- **soluzione B / `threading.local()`**: **esclusa** (il gate non viene raggiunto).
 
 ---
 
-## 6. Stato
+## 5. Punto consigliato per la diagnostica temporanea
 
-**Correzione 1.5.2 applicata e verificata: il rischio segnalato da Emi era
-concreto (25/600 round divergenti con il pattern precedente) ed è eliminato —
-lo slot nasce in `__init__` e il ramo di compatibilità usa `dict.setdefault`
-(0/600 divergenze). `test_diagnosi_tool` 35/35, regressione senza fallimenti
-introdotti, delta confinato a 29+/7− righe nel solo `isola_controllore.py`.**
+### 5.1 Raccomandazione primaria — zero codice (da fare subito sul PC)
 
-**Non eseguito e quindi non dichiarato superato:** il test reale con LM Studio.
+**Catturare la risposta grezza fuori dal progetto**: log interno di LM Studio o
+proxy locale sulla porta `1234`. Il JSON grezzo di **una** di quelle due risposte
+chiude H1 vs H2 vs H4 senza toccare il repository. È l'unico passo che rispetta integralmente tutti i vincoli di questa fase.
+
+### 5.2 Punto in-app, se serve una prova dentro Isola (da approvare)
+
+**Punto esatto: `isola_llm.py`, tra la riga 379 e la 381** — cioè dopo
+`dati = response.json()` e **prima** di `scelta = …`: è l'ultimo istante in cui il
+corpo della risposta esiste integro; tutto ciò che viene dopo ha già scelto cosa
+leggere.
+
+```python
+379            dati = response.json()
+      >>>  # DIAGNOSTICA TEMPORANEA (ISOLA_RAW_LLM=1): dump grezzo pre-parsing
+381        scelta = (dati.get("choices") or [{}])[0]
+```
+
+Secondario, se il primario mostra che il caso passa dallo streaming:
+`_post_stream`, prima del `return` (`:471`), accumulando anche i frammenti di
+`delta.tool_calls`.
+
+**Condizioni di sicurezza della diagnostica** (da rispettare quando verrà implementata):
+- accesa **solo da variabile d'ambiente** (`ISOLA_RAW_LLM=1`), spenta di default;
+- file dedicato (`uploads/diagnostica/isola_llm_raw.jsonl`), **mai** dentro gli
+  archivi `.jsonl` del motore;
+- campi minimi: `finish_reason`, chiavi di `choices[0]`, chiavi di `message`,
+  `tool_calls` grezzo, `len(content)` + prime N caratteri, `usage`;
+- **cappello dimensionale** (numero righe e byte) e rotazione, scrittura
+  `try/except: pass` per non toccare mai il turno;
+- **inerte**: nessun ramo del programma legge quel file, nessun comportamento
+  cambia; destinata a essere rimossa dopo la diagnosi.
+
+**Fuori perimetro, come richiesto:** nessuna modifica a prompt, descrizioni o
+schema degli strumenti, Controllore, Pianificatore, handler; nessun nuovo sistema
+decisionale o livello di validazione; nessun cambi del comportamento di Isola;
+nessuna modifica a `isola_llm.py` o `isola_conversazione.py` **in questa fase**.
+
+---
+
+## 6. Cosa è stato eseguito e cosa no
+
+**Eseguito (in questa sessione, senza toccare file):**
+- lettura integrale del percorso (`:661-:731`, `:371-:401`, `:440-:471`);
+- **8 risposte simulate** a `_post_json` (tabella §2) → formato atteso conservato,
+  posizione alternativa **persa**, lista vuota → narrazione, malformati → non
+  esplodono, troncamento → audit presente;
+- **1 risposta SSE simulata** a `_post_stream` → `delta.tool_calls` **perso**;
+- verifica statica dei blocchi di registrazione e dei `try` (righe §3.1);
+- confronto di forma degli schemi (`passi` array di oggetti vs parametri semplici).
+
+**NON eseguito:** **nulla con LM Studio reale**. H1, H2, H3, H4 restano
+**non distinti**: il codice dimostra *come* una chiamata può perdersi in silenzio,
+non *quale* dei quattro casi sia accaduto sul PC di Emi.
+
+---
+
+## 7. Prossimo passo (in attesa di approvazione)
+
+1. **Approvazione per la raccolta del JSON grezzo** (5.1, zero codice) o per il
+   dump temporaneo in `:379` (5.2, che richiede il via a toccare `isola_llm.py`).
+2. Con quel JSON in mano la diagnosi diventa certa e la correzione è una riga,
+   non un'ipotesi.
