@@ -538,7 +538,6 @@ class IsolaPlanner:
         message: str,
         *,
         persona: str = "",
-        prior_refusal: Optional[Dict[str, Any]] = None,
         conversation: str = "",
         positions: str = "",
         origine: str = "Emi",
@@ -556,8 +555,6 @@ class IsolaPlanner:
         #   altro                -> percezione ambientale (rumore)
         # In nessun caso l'ingresso va confuso con una richiesta di Emi.
         """None = errore (LM Studio non raggiungibile o risposta inutilizzabile).
-        prior_refusal: rifiuto precedente sullo stesso intento, quando
-        era rivalutabile: viene allegato per una rivalutazione contestuale.
         conversation: battute recenti della chat (ruoli conservati), così
         la decisione avviene sulla stessa realta' che vede la conversazione."""
         system = PLAN_SYSTEM_PROMPT
@@ -650,22 +647,6 @@ restituisci un rifiuto.
             # richiesta che Emi non ha mai fatto.
             user += (f"Percezione ambientale ({origine}) — NON e' un "
                      f"messaggio di Emi:\n{_clip(message, 600)}")
-        if prior_refusal:
-            conditions = prior_refusal.get("condizioni") or []
-            conditions_text = (
-                "; ".join(str(c) for c in conditions)
-                if isinstance(conditions, list)
-                else str(conditions)
-            ) or "nessuna condizione dichiarata"
-            user += (
-                "\n\nCONTESTO DI RIVALUTAZIONE:\n"
-                "Isola ha già rifiutato una richiesta dello stesso intento. "
-                f"Rifiuto precedente: {_clip(prior_refusal.get('refusal'), 300)}\n"
-                f"Motivazione: {_clip(prior_refusal.get('reason'), 300)}\n"
-                f"Condizioni per rivalutare: {conditions_text}\n"
-                "Rivaluta solo se questo messaggio soddisfa concretamente una "
-                "condizione. Altrimenti conferma il rifiuto, in modo breve."
-            )
         raw = self._ask_json(system, user, budgets=(1100, 1800), temperature=0.6)
         plan = sanitize_plan(
             raw, min_steps=1 if fase_progressiva else MIN_STEPS,
