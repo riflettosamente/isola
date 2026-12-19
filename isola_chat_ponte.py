@@ -1,9 +1,9 @@
 # =====================================================================
-# ISOLA // Ponte chat -> azioni (interprete + inoltro al pianificatore) - v0.8.0
+# ISOLA // Ponte chat: sincronizzazione e interruzioni esplicite - v0.9.0
 # =====================================================================
-# Legge il log .md/.txt di Open WebUI CONSERVANDO i ruoli, deduplica i
-# messaggi già elaborati e traduce le frasi di Emi in chiamate al motore
-# azioni. Nessun LM Studio, nessun Tkinter, nessun inventario del mondo.
+# Legge la proiezione della conversazione, conserva i ruoli e sincronizza
+# i messaggi già gestiti dal Controllore. Riconosce soltanto i comandi
+# espliciti di interruzione. Nessuna decisione operativa.
 # =====================================================================
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 
-BRIDGE_VERSION = "v0.8.0"
+BRIDGE_VERSION = "v0.9.0"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # File dedicato scritto dalla Function di Open WebUI: se presente, ha
@@ -77,23 +77,6 @@ class ChatMessage:
     role: str
     text: str
     index: int = 0
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass
-class BridgeResult:
-    recognized: bool
-    intent: str
-    ok: bool = False
-    display: str = ""
-    reason: str = ""
-    source_text: str = ""
-    # Contesto recente della conversazione (battute PRECEDENTI al
-    # messaggio, ruoli conservati): serve al pianificatore per decidere
-    # con la stessa realtà che vede la chat di Open WebUI.
-    context: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -388,63 +371,6 @@ class IsolaChatBridge:
             "last_emi": last_emi,
         }
 
-    # ---- interprete deterministico ----
-    def interpret(
-        self,
-        text: str,
-        *,
-        action_engine,
-        defer_unknown: bool = False,
-        message_index: Optional[int] = None,
-    ) -> BridgeResult:
-        # Il motore e' generico: l'unico caso deterministico e'
-        # l'interruzione. Tutto il resto del linguaggio libero (comandi e
-        # risposte) viene passato al pianificatore (LM Studio) tramite i
-        # risultati "da_valutare_*". message_index serve a recuperare il
-        # contesto della conversazione precedente a questo messaggio.
-        context = self.conversation_context(message_index)
-        episode = getattr(action_engine, "episode", None)
-        episode_open = (
-            isinstance(episode, dict)
-            and str(episode.get("status") or "") not in TERMINAL_STATUSES
-        )
-
-        # 1) Interruzione: solo comando esplicito e solo con episodio aperto.
-        if episode_open and self.e_interrupt(text):
-            event = action_engine.cancel("Richiesta di Emi dalla chat")
-            if event.ok:
-                return BridgeResult(True, "annulla", True, event.display, source_text=text)
-            return BridgeResult(False, "annulla_vuoto", False, reason=event.reason, source_text=text)
-
-        # 2) Linguaggio libero: lo decide il pianificatore (LM Studio)
-        if defer_unknown:
-            status = (episode or {}).get("status")
-            waiting_type = ((episode or {}).get("waiting") or {}).get("type")
-            if episode and status == STATUS_WAITING_EMI and waiting_type == WAIT_TYPE_RESOLVE:
-                return BridgeResult(
-                    False, "da_valutare_risposta",
-                    display="Valuto se risponde alla domanda di Isola.",
-                    source_text=text, context=context,
-                )
-            if not episode or status in TERMINAL_STATUSES:
-                return BridgeResult(
-                    False, "da_valutare_azione",
-                    display="Valuto se è un'azione da compiere.",
-                    source_text=text, context=context,
-                )
-            return BridgeResult(
-                False, "sconosciuto",
-                display="Isola è già impegnata: nessun nuovo comando.", source_text=text,
-            )
-
-        # Senza pianificatore (defer_unknown=False) non c'e' piu' alcun
-        # comando cablato: il messaggio resta semplice chat.
-        return BridgeResult(
-            False, "sconosciuto", False,
-            display="Nessun pianificatore attivo: messaggio trattato come chat.",
-            source_text=text,
-        )
-
     # ------------------------------------------------------------------
     # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22)
     # Il messaggio di Emi viene valutato UNA sola volta, nel Controllore.
@@ -474,28 +400,3 @@ class IsolaChatBridge:
             _CANCEL_COMMAND.fullmatch(norm)
             or _CANCEL_BASTA.fullmatch(norm)
         )
-
-    def process(self, action_engine, defer_unknown: bool = False) -> List[BridgeResult]:
-        results: List[BridgeResult] = []
-        for message in self.poll_new_emi_messages():
-            # si rilegge a OGNI messaggio: la marcatura arriva dal
-            # Controllore mentre questo thread gira, quindi uno snapshot
-            # preso prima del loop perderebbe gli ultimi segnamenti
-            # (corsa con CicloPonte.tick()).
-            if message_signature(message.text) in (self.state.get("gestiti") or []):
-                continue    # gia' gestito dal Controllore: niente doppio
-            try:
-                result = self.interpret(
-                    message.text, action_engine=action_engine,
-                    defer_unknown=defer_unknown, message_index=message.index,
-                )
-            except Exception as error:
-                result = BridgeResult(
-                    False, "errore", False, reason=str(error), source_text=message.text
-                )
-            LOGGER.info(
-                "Ponte chat: messaggio '%s' -> intent=%s recognized=%s ok=%s",
-                message.text[:60], result.intent, result.recognized, result.ok,
-            )
-            results.append(result)
-        return results
