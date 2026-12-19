@@ -2968,9 +2968,9 @@ class Controllore:
         if outcome.get("azione"):
             # La classificazione condivisa/non condivisa resta quella
             # decisa da Gemma con il residuo dell'attività nel contesto.
-            # Il Controllore non corregge più il giudizio con euristiche
-            # lessicali: applica il risultato e conserva la conclusione
-            # esplicita di Emi come unica chiusura dell'attività condivisa.
+            # Il Controllore non corregge il giudizio con euristiche:
+            # applica separatamente l'eventuale conclusione già valutata
+            # da Gemma e il piano operativo che il motore accetta.
             # Il motore deve accettare l'episodio PRIMA che Isola dichiari
             # di aver iniziato. La decisione del pianificatore, da sola,
             # non prova che l'azione sia partita.
