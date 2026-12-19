@@ -2742,8 +2742,18 @@ class Controllore:
         # con il thread del ponte (docs/VERIFICA.md sez.23).
         self._segna_ponte(testo)
 
-        # (0) ANNULLAMENTO: deterministico, nessuna chiamata a Gemma
-        if self._e_interrupt(testo):
+        # Stato dell'episodio corrente: una conversazione non deve essere
+        # assorbita automaticamente da un'attività già in corso.
+        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
+        episodio_aperto = (
+            isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("status") or "")
+            not in ("COMPLETATO", "ANNULLATO")
+        )
+
+        # (0) ANNULLAMENTO: deterministico, solo con episodio aperto e
+        # soltanto per comandi espliciti riconosciuti dal Ponte.
+        if episodio_aperto and self._e_interrupt(testo):
             event = None
             if self.azioni is not None:
                 try:
@@ -2761,10 +2771,7 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
 
-        # Stato dell'episodio corrente: una conversazione non deve essere
-        # assorbita automaticamente da un'attività già in corso.
-        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
-        attesa = (episodio_attivo or {}).get("waiting") or {}
+        attesa = (episodio_attivo or {}).get("waiting") or {};
 
         # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
         # dall'episodio operativo corrente, poi lo passa a Gemma.
