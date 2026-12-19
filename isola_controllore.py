@@ -160,8 +160,7 @@ version: 1.1.0
     Isola / richiesta di Emi / richiedente non specificato. Un requester
     sconosciuto non entra piu' nel contesto dell'assenza.
   Compatibilita': i percorsi reali passano SOLO "isola" (rumore,
-  iniziativa) o "emi" (ponte, staged) — verificato su tutti i
-  start_generated. I resoconti gia' registrati non vengono
+  iniziativa) o "emi" (ponte) — verificato sui percorsi attivi. I resoconti gia' registrati non vengono
   riscritti: resta valida l'etichetta con cui sono stati salvati.
   Invariati: motore azioni, sospensione/riprresa, cronologia e storia(),
   UI Qt, prompt esterni, H24, ricongiungimento.
@@ -268,8 +267,8 @@ version: 1.1.0
   - Durate: dall'invio microseconds (solo letture dict + un bool),
     dal tick al massimo il tempo di un complete_current_step (scrittura
     atomica con fsync) piu' un _salva_resoconto, una volta per episodio.
-  Invariati: R-P5 (requester=="isola"), decisioni progressive,
-  conservazione dei progressi, motore azioni, UI, prompt, H24.
+  Invariati: R-P5 (requester=="isola"), conservazione dei progressi,
+  motore azioni, UI, prompt, H24.
 
 0.5.0 — SOSPENSIONE IMMEDIATA DELLE ATTIVITA' AUTONOME (H24 Fase 2, passo 2)
   - segnala_attivita_chat() alza _sospeso AL ARRIVO del messaggio di Emi,
@@ -2568,7 +2567,7 @@ class Controllore:
         try:
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, positions=contesto_posizioni,
-                conversation=contesto, fase_progressiva=False,
+                conversation=contesto,
                 attivita_condivisa=contesto_attivita,
                 valuta_conclusione_condivisa=bool(
                     attivita and not episodio_aperto
