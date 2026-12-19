@@ -411,12 +411,12 @@ class IsolaPlanner:
         if not base and persona.strip():
             base = persona.strip()
         elif persona.strip() and not self.identita.strip():
-            base += "\\n\\n" + persona.strip()
+            base += "\n\n" + persona.strip()
         if not base:
             return istruzioni
         return (
             base
-            + "\\n\\nISTRUZIONI SPECIFICHE DEL COMPITO:\\n"
+            + "\n\nISTRUZIONI SPECIFICHE DEL COMPITO:\n"
             + istruzioni.strip()
         )
 
