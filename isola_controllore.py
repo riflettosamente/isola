@@ -1686,17 +1686,33 @@ class Controllore:
             LOGGER.info("report Tempo Libero in attesa della chat: %s",
                         episode_id[:12])
             return
+        if self._invia_report_tempo_libero_pendenti():
+            episodio["_report_tempo_libero_avviato"] = True
+
+    def _invia_report_tempo_libero_pendenti(self) -> bool:
+        """Invia il primo report in coda quando chat e voce sono libere."""
+        pendenti = self.__dict__.get("_report_tempo_libero_pendenti", {})
+        if not pendenti:
+            return False
+        voce = getattr(self, "_voce_in_corso", None)
+        if (self.sta_scrivendo or self.cognizione.chat_attiva
+                or (voce is not None and voce.is_set())):
+            return False
+        episode_id = next(iter(pendenti))
+        contesto = pendenti.get(episode_id) or ""
+        if not contesto:
+            pendenti.pop(episode_id, None)
+            return False
         try:
             avvio = self._voce_isola(contesto)
         except Exception:  # noqa: BLE001 — il resoconto non blocca il motore
             LOGGER.exception("Avvio report Tempo Libero fallito")
-            return
-        if avvio.get("eseguito"):
-            pendenti.pop(episode_id, None)
-            episodio["_report_tempo_libero_avviato"] = True
-        else:
-            LOGGER.info("report Tempo Libero rinviato: %s",
-                        str(avvio.get("motivo") or "voce non disponibile"))
+            return False
+        if not avvio.get("eseguito"):
+            return False
+        pendenti.pop(episode_id, None)
+        LOGGER.info("report Tempo Libero inviato: %s", episode_id[:12])
+        return True
 
     # ------------------------------------------------------------------
     # H24 FASE 2, PASSO 3 — RIPRESA / ABBANDONO DI UN'ATTIVITA' SOSPESA
@@ -1999,6 +2015,14 @@ class Controllore:
             if time.monotonic() - self._ultimo_messaggio >= self._attesa_riposo:
                 self.segnala_riposo_chat()
             return False
+        # I report AFK in coda vengono inviati appena la chat e le
+        # altre voci sono libere; non restano in attesa del prossimo
+        # messaggio di Emi.
+        try:
+            if self._invia_report_tempo_libero_pendenti():
+                return False
+        except Exception:  # noqa: BLE001 — il report non deve fermare H24
+            LOGGER.exception("Invio report Tempo Libero pendente fallito")
         # H24 Fase 2, passo 3 — RIPRESA. Si entra qui solo con
         # chat_attiva False (cioe' almeno ATTESA_RIPOSO dall'ultimo
         # messaggio): la soglia vera e' ATTESA_RIPRESA_S, dentro.
