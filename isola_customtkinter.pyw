@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.1
+version: 1.6.2
+
+1.6.2 — IDENTITÀ CONDIVISA CON LE DECISIONI
+  Il Pianificatore riceve il testo già caricato da Conversazione:
+  nessuna seconda lettura dei prompt e nessuna duplicazione dello Statuto.
+  Le istruzioni specifiche restano subordinate all'identità condivisa.
 
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
@@ -1718,26 +1723,29 @@ def costruisci(
     pianificatore: Optional[Any] = None
     if azioni is not None and PIANIFICATORE_DISPONIBILE:
         try:
+            # Riutilizza esattamente il testo già caricato e messo in cache
+            # dalla Conversazione: il Pianificatore non rilegge i prompt.
+            identita = str(
+                conversazione.carica_prompt().get("testo") or ""
+            ).strip()
             charter = ""
-            # LO STATUTO VIVE NEL PROMPT 04 in uploads/prompts/.
-            # Si cerca per prefisso "04_" o per "STATUTO" nel nome: il nome
-            # reale ha l'accento (INTEGRITA' / INTEGRITA'') e non va
-            # scritto a mano, altrimenti un refuso lo rende irreperibile.
-            prompts_dir = uploads / "prompts"
-            candidati: list[Path] = []
-            if prompts_dir.is_dir():
-                candidati = sorted(
-                    p for p in prompts_dir.glob("*.txt")
-                    if p.name.startswith("04_") or "STATUTO" in p.name.upper()
-                )
-            if candidati:
-                charter = candidati[0].read_text(
-                    encoding="utf-8", errors="replace"
-                )
+            # Fallback storico soltanto se il caricamento condiviso è vuoto.
+            if not identita:
+                prompts_dir = uploads / "prompts"
+                candidati: list[Path] = []
+                if prompts_dir.is_dir():
+                    candidati = sorted(
+                        p for p in prompts_dir.glob("*.txt")
+                        if p.name.startswith("04_") or "STATUTO" in p.name.upper()
+                    )
+                if candidati:
+                    charter = candidati[0].read_text(
+                        encoding="utf-8", errors="replace"
+                    )
             # gestore=llm -> TUTTE le richieste passano da isola_llm
             pianificatore = IsolaPlanner(
                 llm.url, llm.model, timeout=90.0,
-                charter=charter, gestore=llm,
+                identita=identita, charter=charter, gestore=llm,
             )
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore non inizializzato")
