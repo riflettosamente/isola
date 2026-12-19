@@ -47,7 +47,7 @@ version: 0.12.0
   Nuove funzioni di modulo: leggi_attivita_condivisa(),
   chiudi_attivita_condivisa() (scrittura atomica temp + os.replace).
 
-0.9.7 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
+0.9.8 — STATO CORPOREO CONDIVISO E INTERAZIONI (docs/VERIFICA.md, A1)
   _aggiorna_stanza() scrive isola_stato_corporeo.txt con temp + fsync +
   os.replace, lo stesso schema di isola_memoria. Prima si usava
   write_text, che TRONCA prima di scrivere: un lettore su un altro
@@ -917,51 +917,30 @@ class IsolaActionEngine:
         if not stanza:
             return                      # destinazione non riconosciuta
         etichetta = room_chat_label(stanza)
-        percorso = self.uploads_dir / "isola_stato_corporeo.txt"
+        # La scrittura condivisa preserva anche le interazioni fisiche
+        # registrate dalla chat, senza sovrascriverle durante un movimento.
         try:
-            testo = (percorso.read_text(encoding="utf-8", errors="replace")
-                     if percorso.exists() else "")
-        except OSError:
-            testo = ""
-        nuovo = re.sub(r"Isola si trova in [^.]+\.",
-                       f"Isola si trova in {etichetta}.",
-                       testo, count=1)
-        if not re.search(r"Isola si trova in [^.]+\.", nuovo):
-            # CASO LIMITE (FASE 2): il file esiste ma NON contiene la
-            # frase di Isola — per esempio contiene solo quella di Emi.
-            # La re.sub non ha trovato nulla e il file non era vuoto, si
-            # sarebbe tornati qui senza scrivere mai la posizione di
-            # Isola. La si inserisce in testa, PRESERVANDO tutto il
-            # resto del file. Nessuna posizione di Emi viene inventata.
-            nuovo = f"Isola si trova in {etichetta}. {nuovo}".strip()
-        if not nuovo.strip():
-            # NESSUN fallback: senza file si scrive solo la posizione di
-            # Isola. La posizione di Emi non si inventa MAI (principio
-            # epistemico); finche' Emi non la dichiara, il gate la
-            # tiene per "non verificabile".
-            nuovo = f"Isola si trova in {etichetta}."
-        if " ".join(nuovo.split()) == " ".join(testo.split()):
-            return                      # nessun cambio: nessuna scrittura
-        # --- scrittura ATOMICA (stesso schema di isola_memoria) ---
-        # write_text tronca PRIMA di scrivere: i lettori su altri thread
-        # vedevano un file vuoto e tornavano "posizione_sconosciuta"
-        # (docs/VERIFICA.md, A1). Ora il file nuovo esiste gia' completo
-        # quando diventa visibile.
-        tmp = percorso.parent / f".{percorso.name}.tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8", newline="") as handle:
-                handle.write(nuovo)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp, percorso)
-            LOGGER.info("Isola spostata in %s (azione)", etichetta)
-        except OSError:
-            LOGGER.exception("Posizione non aggiornata: %s", percorso)
-            try:
-                tmp.unlink(missing_ok=True)
-            except OSError:
-                pass
+            from isola_posizioni import modifica_stato_corporeo
+
+            nuovo = modifica_stato_corporeo(
+                self.uploads_dir,
+                lambda testo: (
+                    re.sub(
+                        r"Isola si trova in [^.]+\\.",
+                        f"Isola si trova in {etichetta}.",
+                        testo,
+                        count=1,
+                    )
+                    if re.search(r"Isola si trova in [^.]+\\.", testo)
+                    else f"Isola si trova in {etichetta}. {testo}".strip()
+                ),
+            )
+        except Exception:  # noqa: BLE001 — la posizione non va persa
+            LOGGER.exception("Posizione non aggiornata: %s", self.uploads_dir)
             return
+        if nuovo is None:
+            return
+        LOGGER.info("Isola spostata in %s (azione)", etichetta)
         # Le TRE fonti devono restare coerenti (PARTE AC sez.91): la
         # matrice che leggono l'audit (e, in OWUI, il gate) diceva ancora
         # la stanza vecchia. Si cambia SOLO il campo "room": tutti gli
