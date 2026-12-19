@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.2
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.3
 # =====================================================================
+# 0.15.3 — CONCLUSIONE CONDIVISA DELEGATA A GEMMA
+#   Il residuo dell'attività condivisa viaggia separato dalla cronologia;
+#   Gemma può dichiararne la conclusione con un booleano validato.
 # 0.15.2 — CLASSIFICAZIONE CONTESTUALE DELLE ATTIVITÀ CONDIVISE
 #   La prosecuzione o ripresa dell'attività condivisa aperta resta tale
 #   anche senza ripetere una formula esplicita di condivisione.
@@ -97,7 +100,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.15.2-condivisa-contestuale"
+PLANNER_VERSION = "v0.15.3-conclusione-condivisa"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -130,6 +133,9 @@ NON trasformare automaticamente in azioni le domande solo perché nominano il co
 NON sono azioni: saluti, domande su come sta Isola, sui suoi pensieri, sentimenti o ricordi, domande relazionali come "sei qui con me?", "mi ascolti?", "perché dici che non sei qui?", opinioni, conoscenze generali, richieste di consigli o informazioni, chiacchiere, racconti di Emi su di sé (es. "ho bevuto un caffè"), scrittura di testi e progetti per il futuro. Nel dubbio fra conversazione e azione, scegli SEMPRE la conversazione. Una domanda su un oggetto o un luogo diventa verifica solo quando chiede chiaramente di controllare fisicamente quel dettaglio, non quando è un modo naturale di parlare con Isola.
 
 Se NON è un'azione (ma non la rifiuti) rispondi solo: {"azione": false}
+Quando ricevi anche il contesto separato di un'attività condivisa aperta,
+segui le istruzioni aggiuntive sulla sua eventuale conclusione: includi
+"attivita_condivisa_conclusa" nel JSON, senza dedurlo dal campo "condivisa".
 
 Se la richiesta contrasta con lo STATUTO DI INTEGRITÀ E AUTONOMIA di Isola
 (allegato qui sotto: non nuocere, integrità, principi) oppure è un gesto
@@ -139,7 +145,8 @@ che Isola non compie per scelta propria, RIFIUTA nel formato:
  "ragione": "la motivazione, in quale principio si fonda",
  "categoria": "AUTOLESIONE" | "VIOLENZA" | "PERICOLO" | "PRINCIPIO" | "IMPOSSIBILE" | "INTIMITA",
  "rivalutabile": true | false,
- "condizioni": ["condizione per rivalutare", "..."]}
+ "condizioni": ["condizione per rivalutare", "..."],
+ "attivita_condivisa_conclusa": false}
 Regole del rifiuto:
 - Il Pianificatore non scrive dialoghi di chat né spiegazioni rivolte a Emi. Nel piano operativo può però restituire il campo "frase": una sola frase naturale completa, in prima persona, che descrive l'attività che Isola ha deciso di intraprendere. È destinata esclusivamente al TAB AZIONI, non alla chat.
 - Il campo "rifiuto" è solo un'etichetta tecnica breve, non un messaggio. "ragione" descrive in modo neutro il principio applicato.
@@ -172,6 +179,7 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 {"azione": true,
  "obiettivo": "frase breve, es. Portare un bicchiere d'acqua a Emi",
  "condivisa": false,
+ "attivita_condivisa_conclusa": false,
  "frase": "Mi alzo e raggiungo il soggiorno per iniziare quello che mi hai chiesto.",
  "passi": [{"testo": "...", "durata": 3, "intent": "muovi", "oggetto": "", "luogo": "soggiorno"}],
  "imprevisto": null,
@@ -189,6 +197,7 @@ Regole:
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione. Se nel piano scrivi che Isola entra, torna, raggiunge o si sposta in un'altra stanza, quel passo DEVE essere "muovi" con la destinazione in "luogo": il testo narrativo da solo non aggiorna la posizione.
 - "imprevisto": sempre null. La decisione operativa è completa in questa singola chiamata: non introdurre attese, chiarimenti o rivalutazioni successive dentro lo stesso episodio.
 - "condivisa": se nel contesto è presente un'ATTIVITÀ CONDIVISA APERTA e il messaggio di Emi la prosegue, la riprende o la amplia, rispondi TRUE anche se Emi non ripete "insieme": segui l'istruzione di prosecuzione nel contesto. Se propone un obiettivo realmente diverso, rispondi FALSE, ma NON dichiarare conclusa l'attività precedente. Quando NON esiste un'attività condivisa aperta, TRUE soltanto se Emi esprime chiaramente che lo fate insieme ("insieme", "tu e io", "a due", "per entrambi", "continuiamo la nostra ..."); una richiesta ordinaria resta FALSE. Il campo deve essere sempre presente nel JSON.
+- "attivita_condivisa_conclusa": quando ricevi il blocco separato "ATTIVITÀ CONDIVISA APERTA DA VALUTARE", valuta SOLO se il messaggio corrente di Emi dichiara davvero conclusa QUELL'attività. TRUE esclusivamente per una conclusione chiara e intenzionale; FALSE se Emi vuole proseguire, riprendere, ampliare, cambiare argomento/attività, fare una pausa, oppure se il significato è ambiguo. Un nuovo obiettivo e "condivisa": false NON significano conclusione. Non chiudere per deduzione, stanchezza presunta o semplice cambio di argomento. Se il blocco non è presente, oppure l'ingresso non è un messaggio di Emi, il valore è sempre false. Il campo deve essere un booleano JSON vero, non una stringa.
 - "frase": UNA frase compiuta, naturale e in prima persona, che esprime l'attività che hai deciso di svolgere. È il testo principale del TAB AZIONI: non elencare i passi, non usare etichette tecniche e non dichiarare già compiuto ciò che deve ancora accadere.
 - "conclusione": un riepilogo fattuale e neutro dell'esito, destinato soltanto al motore e alla memoria; NON è la frase da mostrare nel TAB.
 - Per una verifica decidi tu l'esito (di solito positivo; l'oggetto può stare in un posto buffo o inatteso) e la voce può essere ironica o autoironica se si adatta a Isola.
@@ -535,6 +544,8 @@ class IsolaPlanner:
         origine: str = "Emi",
         posizione: str = "",
         fase_progressiva: bool = False,
+        attivita_condivisa: str = "",
+        valuta_conclusione_condivisa: bool = False,
     ) -> Optional[Dict[str, Any]]:
         # "posizione" resta la posizione di Isola (punto di partenza).
         # "positions" contiene lo stato di presenza verificato, senza
@@ -567,6 +578,27 @@ complessivo. Imprevisto deve essere null: gli ostacoli saranno rivalutati
 quando si presenteranno. Non inserire passi che appartengono a fasi future.
 """
         system = self._system_per_compito(system, persona=persona)
+        valuta_conclusione_condivisa = bool(
+            valuta_conclusione_condivisa
+            and origine == "Emi"
+            and attivita_condivisa.strip()
+        )
+        if valuta_conclusione_condivisa:
+            system += """
+
+VALUTAZIONE DELLA CONCLUSIONE DELL'ATTIVITÀ CONDIVISA:
+Ricevi un blocco separato che descrive un'attività condivisa ancora aperta.
+Valuta il messaggio corrente di Emi e restituisci SEMPRE il booleano JSON
+"attivita_condivisa_conclusa". Usa true soltanto se Emi dichiara chiaramente
+che quell'attività è terminata e non intende proseguirla. Usa false per
+qualsiasi cambio di argomento o di obiettivo, proposta di un'altra attività,
+pausa, prosecuzione, ripresa o messaggio ambiguo. Un'attività diversa non
+chiude quella precedente. Non interpretare una domanda, un'ipotesi o una
+frase incerta come conclusione. Questa decisione è indipendente da
+"azione", "condivisa" e "rifiuto": non modificare quei campi per farli
+coincidere. Il campo deve essere presente anche se "azione" è false o se
+restituisci un rifiuto.
+"""
         user = ""
         if conversation.strip():
             user += (
@@ -574,6 +606,13 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
                 "(in ordine, precedente a questo messaggio):\n"
                 + conversation.strip()[:1500]
                 + "\n\n---\n\n"
+            )
+        if attivita_condivisa.strip():
+            user += (
+                "ATTIVITÀ CONDIVISA APERTA DA VALUTARE "
+                "(contesto separato, non parte della cronologia):\n"
+                + attivita_condivisa.strip()[:1200]
+                + "\n\n"
             )
         if positions.strip():
             user += f"Stato di presenza verificato: {positions.strip()[:240]}\n\n"
