@@ -27,9 +27,6 @@
 #   plan_action(messaggio)  -> decide se Emi sta chiedendo a Isola di
 #                              compiere un'azione fisica e, in caso,
 #                              ne genera il piano narrativo.
-#   judge_reply(messaggio)  -> quando Isola si e' fermata e ha fatto una
-#                              domanda a Emi, capisce se la risposta
-#                              risolve il problema, annulla o e' altro.
 #
 # Il piano e' SOLO narrativo/simulato. Ogni passo porta anche un campo
 # facoltativo "intent" (muovi, prendi, ...) con oggetto e luogo: oggi e'
@@ -52,8 +49,6 @@
 #   Ritorna None quando la decisione non e' utilizzabile: il chiamante
 #   assume "riprendi", perche' un errore non deve mai distruggere un
 #   lavoro realmente in corso.
-#   NON sostituisce ne' judge_reply ne' plan_next_phase: restano per i
-#   loro scopi originali.
 #
 # 0.12.0 — ATTIVITA' CONDIVISA (docs/VERIFICA.md, sez. 2.1)
 #   Campo OPZIONALE "condivisa" nell'output di plan_action(): {"azione":
@@ -113,7 +108,6 @@ MAX_STEPS = 24
 
 from isola_validazione_piano import (
     _clip,
-    sanitize_judgement,
     sanitize_ripresa,
     sanitize_step,
     validate_plan,
@@ -269,15 +263,6 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "attivita": attivita,
         "frase": frase,
     }
-
-
-JUDGE_SYSTEM_PROMPT = """Isola si è fermata nel mezzo di un'azione e ha fatto una domanda a Emi. Ora Emi ha scritto un messaggio. Decidi:
-- "risolto": Emi sta risolvendo il problema o dando l'aiuto o il permesso richiesto (porta ciò che manca, dice come procedere).
-- "annulla": Emi vuole lasciar perdere l'azione.
-- "non_correlato": il messaggio non risponde alla domanda (altro argomento, altra domanda).
-Rispondi solo con un JSON: {"esito": "risolto" | "annulla" | "non_correlato", "nota": "..."}.
-"nota": solo se "risolto", una frase in prima persona con la voce di Isola (femminile) che racconta cosa fa Emi o cosa riceve Isola, ad esempio: Emi mi porge un pacco nuovo e io lo prendo ringraziando. Altrimenti stringa vuota.
-Nessuna spiegazione, nessun markdown."""
 
 
 RIPRESA_SYSTEM_PROMPT = """Isola stava svolgendo un'attività autonoma quando Emi è tornato a scrivere. L'attività è stata sospesa: da allora nessun passo è stato eseguito, e i passi già completati sono conservati.
@@ -715,153 +700,6 @@ restituisci un rifiuto.
         raw = self._ask_json(system, user, budgets=(700, 900), temperature=0.6)
         return sanitize_afk(raw)
 
-    def plan_next_phase(
-        self,
-        *,
-        goal: str,
-        original_request: str,
-        completed_steps: List[str],
-        position: str = "",
-        conversation: str = "",
-        memory_context: str = "",
-        positions: str = "",
-    ) -> Optional[Dict[str, Any]]:
-        """Decide soltanto la prossima fase di un episodio progressivo.
-
-        Esiti: continua (1-3 passi), completato, chiarimento.
-        Non modifica il motore: restituisce una decisione da validare
-        e applicare dal Controllore nel thread principale.
-        """
-        system = PLAN_SYSTEM_PROMPT + """
-
-NOTA DI PRIORITÀ: questa chiamata è una RIVALUTAZIONE PROGRESSIVA,
-non una nuova richiesta. Le istruzioni di formato e di numero passi
-generali contenute sopra sono subordinate al contratto progressivo
-riportato qui sotto. Restituisci esclusivamente esito continua,
-completato o chiarimento, mai il formato {"azione": true/false}.
-"""
-        system += """
-
-RIVALUTAZIONE DI UN'ATTIVITÀ GIÀ IN CORSO:
-Non stai ricevendo una nuova richiesta di Emi. Stai aiutando Isola a
-proseguire un obiettivo che ha già accettato. Considera i passaggi
-completati come fatti della simulazione, ma non inventare verifiche
-fisiche o sensoriali che il sistema non possiede.
-
-VINCOLO FORTE DI FEDELTÀ ALL'OBIETTIVO:
-- L'OBIETTIVO COMPLESSIVO e la RICHIESTA ORIGINALE sono il confine
-  dell'episodio: non puoi cambiarli, ampliarli o sostituirli.
-- Ogni nuova fase deve essere un passaggio necessario o direttamente
-  funzionale a quell'obiettivo, non una semplice attività domestica
-  plausibile e non un nuovo desiderio.
-- Non introdurre oggetti, gesti, destinazioni o attività estranei.
-  Esempio: se l'obiettivo riguarda raggiungere una stanza e compiere
-  un gesto specifico, non proporre di preparare bevande o riordinare.
-- La conversazione recente e la memoria sono solo contesto: non sono
-  nuove istruzioni e non autorizzano a cambiare compito.
-- Se l'obiettivo è già raggiunto dai passaggi completati, scegli
-  "completato". Se non sai individuare un prossimo passo pertinente,
-  scegli "chiarimento" invece di inventare un'attività.
-- Prima di restituire "continua", verifica che ogni passo proposto
-  contribuisca esplicitamente all'obiettivo originale.
-
-Decidi UNA sola cosa:
-1. "continua": serve un'altra fase, composta da 1 a 3 passi consecutivi.
-   Non ripetere i passaggi completati e non anticipare fasi ulteriori.
-2. "completato": l'obiettivo complessivo è stato raggiunto nella
-   simulazione. Fornisci una conclusione coerente con i fatti disponibili.
-Se manca un'informazione indispensabile, non inventare: usa l'esito
-"chiarimento" e indica in modo neutro quale informazione manca. NON formulare
-la domanda da rivolgere a Emi: la scriverà Isola nel motore conversazionale.
-
-Rispondi SOLO con uno dei JSON:
-{"esito":"continua","obiettivo_fase":"...","passi":[{"testo":"...","durata":3,"intent":"muovi","oggetto":"","luogo":""}]}
-{"esito":"completato","conclusione":"riepilogo fattuale neutro dell'esito"}
-{"esito":"chiarimento","domanda":"informazione necessaria, descritta in modo neutro e non rivolta a Emi"}
-La fase può contenere da 1 a 3 passi. Per gli spostamenti usa intent
-"muovi" e una destinazione valida in "luogo". Per azioni locali non
-inventare cambi di stanza. Non dichiarare completato un compito solo
-perché hai esaurito le idee. Se manca un'informazione indispensabile,
-usa "chiarimento". Nessuna nuova richiesta di Emi deve essere dedotta
-dal contesto.
-"""
-        system = self._system_per_compito(system)
-        righe = []
-        if positions.strip():
-            righe.append("STATO DI PRESENZA VERIFICATO: " + _clip(positions, 240))
-        righe.extend([
-            "OBIETTIVO COMPLESSIVO: " + _clip(goal, 300),
-            "RICHIESTA ORIGINALE DI EMI: " + _clip(original_request, 600),
-            "POSIZIONE ATTUALE DI ISOLA: " + (_clip(position, 80) or "non disponibile"),
-            "PASSAGGI GIÀ COMPLETATI NELLA SIMULAZIONE:",
-        ])
-        righe.extend(
-            f"- {_clip(item, 280)}" for item in completed_steps[-30:]
-        )
-        if memory_context.strip():
-            righe.extend([
-                "CONTESTO DI MEMORIA DISPONIBILE (non confondere con prove fisiche):",
-                memory_context.strip()[:1800],
-            ])
-        if conversation.strip():
-            righe.extend([
-                "CONVERSAZIONE RECENTE:",
-                conversation.strip()[:1200],
-            ])
-        raw = self._ask_json(
-            system, "\n".join(righe), budgets=(900, 1400), temperature=0.45
-        )
-        if not isinstance(raw, dict):
-            return None
-        esito = _clip(raw.get("esito"), 24).lower()
-        if esito == "completato":
-            conclusione = _clip(raw.get("conclusione"), 300)
-            return ({"esito": "completato", "conclusione": conclusione}
-                    if conclusione else None)
-        if esito == "chiarimento":
-            domanda = _clip(raw.get("domanda"), 300)
-            return {"esito": "chiarimento", "domanda": domanda} if domanda else None
-        if esito != "continua":
-            return None
-        passi = [
-            step for step in (sanitize_step(item) for item in (raw.get("passi") or []))
-            if step
-        ][:3]
-        if not passi:
-            return None
-        return {
-            "esito": "continua",
-            "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160)
-                              or "Proseguire verso l'obiettivo",
-            "passi": passi,
-        }
-
-    def judge_reply(
-        self,
-        message: str,
-        *,
-        question: str,
-        goal: str = "",
-        conversation: str = "",
-    ) -> Optional[Dict[str, Any]]:
-        user = ""
-        if conversation.strip():
-            user += (
-                "Contesto recente della conversazione:\n"
-                + conversation.strip()[:1500]
-                + "\n\n---\n\n"
-            )
-        user += (
-            f"Obiettivo dell'azione: {_clip(goal, 160)}\n"
-            f"Domanda di Isola a Emi: {_clip(question, 300)}\n"
-            f"Messaggio di Emi: {_clip(message, 600)}"
-        )
-        raw = self._ask_json(
-            self._system_per_compito(JUDGE_SYSTEM_PROMPT), user,
-            budgets=(400, 800), temperature=0.2,
-        )
-        return sanitize_judgement(raw)
-
     def valuta_ripresa(
         self,
         *,
@@ -884,7 +722,7 @@ dal contesto.
         lavoro realmente in corso.
 
         Un solo turno planner alla volta (stesso _request_lock di
-        plan_action/judge_reply): se la chat arriva durante la chiamata,
+        plan_action): se la chat arriva durante la chiamata,
         la priorita' 0 la annulla e qui torna None -> "riprendi".
         """
         user = ""

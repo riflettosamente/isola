@@ -137,16 +137,6 @@ def validate_plan(
     return plan
 
 
-def sanitize_judgement(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    if not isinstance(raw, dict):
-        return None
-    outcome = _clip(raw.get("esito"), 20).lower()
-    if outcome not in ("risolto", "annulla", "non_correlato"):
-        return None
-    note = _clip(raw.get("nota")) if outcome == "risolto" else ""
-    return {"esito": outcome, "nota": note}
-
-
 def sanitize_ripresa(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Normalizza la scelta di ripresa senza prendere decisioni al posto del modello."""
     if not isinstance(raw, dict):

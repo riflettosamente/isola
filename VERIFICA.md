@@ -100,11 +100,13 @@ Direzione già concordata:
 
 Non dichiarare quindi il sistema dei rifiuti già dismesso: nel runtime Qt il vecchio dispatch è bypassato, ma il codice legacy e le istruzioni del Pianificatore esistono ancora.
 
-## 5. Flusso progressivo: residuo da verificare, non da rimuovere alla cieca
+## 5. Flusso progressivo: rimosso
 
-Il percorso ordinario delle richieste di Emi usa `plan_action(..., fase_progressiva=False)` e l'avvio di un episodio generato. Nel codice restano tuttavia funzioni e stati per la gestione progressiva, tra cui `start_staged()`, `plan_next_phase()`, `judge_reply()` e i relativi metodi di rivalutazione e chiarimento.
+La verifica dei callsite nel repository ha confermato che il percorso Qt ordinario avvia le richieste di Emi con `plan_action(..., fase_progressiva=False)` e `start_generated()`, mentre le iniziative H24 usano `decidi_afk()` e `start_afk()`. Non esiste un ingresso applicativo che crei episodi staged né un meccanismo che li ripristini dalla persistenza.
 
-L'analisi precedente non ha individuato nel bootstrap Qt un punto ordinario che crei un nuovo episodio staged. Questo suggerisce che il flusso progressivo non sia il percorso normale attuale, ma non dimostra che ogni ingresso o stato legacy sia impossibile. Prima di eliminarlo occorre completare la ricerca dei callsite e verificare la persistenza degli episodi.
+Il flusso staged è stato quindi rimosso in modo coordinato dai moduli `isola_azioni.py`, `isola_controllore.py`, `isola_pianificatore.py` e `isola_customtkinter.pyw`. Sono stati eliminati `start_staged()`, le funzioni di gestione delle fasi, `plan_next_phase()`, `judge_reply()`, la coda e i callback di rivalutazione, il chiarimento progressivo e gli stati/campi dedicati. `WAITING_EMI` e `resume_generated()` restano intatti: servono agli imprevisti delle azioni normali. Restano intatti anche `valuta_ripresa()` e il ciclo H24.
+
+La cronologia dei passi completati non è più necessaria: le attività condivise ricavano i passi svolti dal piano corrente e dall'indice dell'episodio. Non sono stati modificati il comportamento delle azioni normali, la decisione unica di Gemma, le iniziative AFK/H24, la memoria o il pannello Pensieri.
 
 ## 6. Verifiche runtime ancora necessarie
 
@@ -222,3 +224,30 @@ Ne risulta una **validazione spaccata a metà tra due file**: parte in `isola_va
 3. Incorporandolo come sezione di funzioni pure interne al Pianificatore **si conservano tutte le protezioni tecniche** (clipping, clamping numerico, limiti passi, scarto di JSON invalidi) e, quando si approverà l'intervento, si potranno correggere in modo chirurgico e uniforme le piccole forzature silenziose (`azione` booleana stretta, preservazione del testo originale del rifiuto, rimozione del ramo `imprevisto` inerte).
 
 *(Alternativa valida solo se si decide di ripristinare una suite di test unitari dedicati senza importare `requests`: mantenere il file separato, ma allora completare la separazione spostandovi anche `sanitize_afk()` e la validazione di `plan_next_phase()`, rendendo pubblico `clip`, e rimuovendo le regole di fallback silenziose.)*
+
+
+---
+
+## 7. Pulizia del flusso progressivo staged (19-12-2026)
+
+### Moduli modificati
+
+- `isola_azioni.py`: rimossi `start_staged()`, `append_phase()`, `wait_staged_for_emi()`, `resume_staged_decision()`, `finish_staged()`, il confronto lessicale delle fasi e gli stati/campi usati soltanto dal percorso progressivo. Il completamento delle azioni normali continua a passare da `_complete_episode()`.
+- `isola_controllore.py`: rimossi coda, callback, retry, applicazione delle decisioni progressive, gestione dell'evento `PHASE_COMPLETED` e interpretazione dei chiarimenti progressivi. Restano i meccanismi generali di sospensione/ripresa e `WAITING_EMI`.
+- `isola_pianificatore.py`: rimossi `plan_next_phase()` e `judge_reply()`; resta `valuta_ripresa()`, distinta e necessaria alla ripresa delle iniziative autonome.
+- `isola_customtkinter.pyw`: rimossi worker e prenotazione dedicati alla rivalutazione progressiva; resta la prenotazione condivisa del Pianificatore per richieste normali e iniziative H24.
+- `isola_validazione_piano.py`: rimossa `sanitize_judgement()`, rimasta senza chiamanti dopo la rimozione di `judge_reply()`. Le altre funzioni di validazione sono conservate.
+
+### Comportamenti preservati
+
+- Richieste di Emi: `plan_action()` → `start_generated()`.
+- Iniziative autonome: `decidi_afk()` → `start_afk()`.
+- Imprevisti delle azioni normali: `WAITING_EMI` → `resume_generated()`.
+- Ripresa H24 delle iniziative sospese: `valuta_ripresa()`.
+- Attività condivise: i passi già eseguiti sono ricavati da `plan[:current_index]`, senza uno storico separato introdotto dal flusso staged.
+- Memoria, resoconti, posizione, interazioni corporee e pannello Pensieri: invariati.
+
+### Verifiche
+
+- Analisi statica dei callsite e dei riferimenti interni prima della modifica: completata.
+- Test runtime e compilazione Python: **non eseguiti** in questa modifica. La verifica su Windows con LM Studio resta necessaria.
