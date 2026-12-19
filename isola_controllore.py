@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.4
+version: 1.0.5
+
+1.0.5 — DECISIONE SULL'ATTIVITÀ CONDIVISA DELEGATA A GEMMA
+  Rimosso il correttore euristico basato su prefissi lessicali:
+  il campo condivisa resta quello deciso da plan_action(). Il contesto
+  dell'attività aperta e le istruzioni di prosecuzione continuano a
+  essere passati a Gemma. La conclusione resta esplicita, dichiarata da Emi.
 
 1.0.1 — CONTESTO DI PRESENZA AL PIANIFICATORE
   Le decisioni ricevono lo stato di presenza verificato: stessa stanza,
@@ -516,54 +522,6 @@ def dichiara_conclusione(testo: str) -> bool:
                 break                      # (c) incerto dopo il match
             return True
     return False
-
-
-# ---------------------------------------------------------------------
-# PROSECUZIONE vs CAMBIO (0.8.2) — due ausili, nessun classificatore
-# ---------------------------------------------------------------------
-# Parole comuni escluse dal confronto (prefissi di 4 caratteri, come
-# li produce _prefissi): se contassero, due obiettivi qualsiasi
-# sembrerebbero coerenti.
-_PAROLE_ARRESTATE = {
-    "atti", "inse", "insi", "ques", "quel", "dell", "dall", "nell",
-    "degl", "esse", "stat", "star", "stess", "cosa", "fare", "fatt",
-    "esser", "stato", "avant", "insi",
-}
-
-
-def _prefissi(*pezzi: str) -> set:
-    """Prefissi di 4 caratteri delle parole contenuto (desinenze tolte)."""
-    out = set()
-    for pezzo in pezzi:
-        for token in re.findall(r"[a-z0-9']+", _normalizza(str(pezzo or ""))):
-            if len(token) < 4:
-                continue
-            prefisso = token[:4]
-            if prefisso in _PAROLE_ARRESTATE:
-                continue
-            out.add(prefisso)
-    return out
-
-
-def coerente_con_attivita_aperta(residuo: dict, obiettivo: str) -> bool:
-    """True se il nuovo obiettivo e' coerente con l'attivita' aperta.
-
-    Rete di SICUREZZA, non un classificatore: serve solo a non marc come
-    «cambio di attivita» una prosecuzione semanticamente coerente.
-    Confronta obiettivo + intent del residuo contro il nuovo obiettivo
-    (prefissi di 4 caratteri: leggere/leggiamo, guardare/guardiamo si
-    riconoscono). Conservativo in entrambe le direzioni: senza
-    corrispondenza si segna il passaggio, che NON chiude nulla.
-    """
-    if not isinstance(residuo, dict) or not residuo:
-        return False
-    intenti = [str(i) for i in (residuo.get("intent") or [])
-               if str(i or "").strip()]
-    vecchi = _prefissi(residuo.get("obiettivo"), *intenti)
-    nuovi = _prefissi(obiettivo)
-    if not vecchi or not nuovi:
-        return False
-    return bool(vecchi & nuovi)
 
 
 def istruzione_proseguimento(residuo: dict) -> str:
@@ -3145,15 +3103,11 @@ class Controllore:
             return self._chat(testo)      # non raggiungibile: chat
 
         if outcome.get("azione"):
-            # 0.8.2 — RETE DI SICUREZZA SULLA PROSECUZIONE: se esiste un'
-            # attivita' condivisa aperta e il nuovo obiettivo le e'
-            # coerente, non e' un cambio di attivita' — anche se il
-            # modello ha omesso "condivisa". Si promuove il piano a
-            # condiviso (resta aperta, nessun "passaggio" marcato).
-            if (attivita and not outcome.get("condivisa")
-                    and coerente_con_attivita_aperta(
-                        attivita, str(outcome.get("obiettivo") or ""))):
-                outcome["condivisa"] = True
+            # La classificazione condivisa/non condivisa resta quella
+            # decisa da Gemma con il residuo dell'attività nel contesto.
+            # Il Controllore non corregge più il giudizio con euristiche
+            # lessicali: applica il risultato e conserva la conclusione
+            # esplicita di Emi come unica chiusura dell'attività condivisa.
             # Il motore deve accettare l'episodio PRIMA che Isola dichiari
             # di aver iniziato. La decisione del pianificatore, da sola,
             # non prova che l'azione sia partita.
