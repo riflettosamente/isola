@@ -2953,6 +2953,18 @@ class Controllore:
                 self._libera_sospensione()
             return self._chat(testo)      # non raggiungibile: chat
 
+        rifiuto = bool(outcome.get("rifiuto"))
+        if (
+            not rifiuto
+            and attivita
+            and not episodio_aperto
+            and outcome.get("attivita_condivisa_conclusa") is True
+        ):
+            self._chiudi_attivita_condivisa(
+                "conclusione valutata da Isola: " + str(testo)[:80]
+            )
+            attivita = {}
+
         if outcome.get("azione"):
             # La classificazione condivisa/non condivisa resta quella
             # decisa da Gemma con il residuo dell'attività nel contesto.
@@ -3099,17 +3111,6 @@ class Controllore:
         _rilascia_planner()
         if episodio_in_pausa:
             self._libera_sospensione()
-        rifiuto = bool(outcome.get("rifiuto"))
-        if (
-            not rifiuto
-            and attivita
-            and not episodio_aperto
-            and outcome.get("attivita_condivisa_conclusa") is True
-        ):
-            self._chiudi_attivita_condivisa(
-                "conclusione valutata da Isola: " + str(testo)[:80]
-            )
-            attivita = {}
         if rifiuto:
             motivo = str(outcome.get("ragione") or "").strip()
             cb = getattr(self, "registra_rifiuto", None)
