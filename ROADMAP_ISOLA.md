@@ -1,9 +1,19 @@
 # ROADMAP ISOLA
 
-**Aggiornata:** 16-12-2026 (verifica statica ARENA e requisito recupero ricordi)  
+**Aggiornata:** 19-12-2026 (riallineamento dopo ripristino del runtime)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
+
+### Stato operativo verificato il 19-12-2026
+
+- [x] Ripristinati sul branch `main` i file del runtime al commit `9590128d9f5ecda6be7f7ae2bdf788430cb1f993`.
+- [x] Sul PC di Emi sono stati sostituiti i cinque file ripristinati: `isola_controllore.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_llm.py` e `isola_pianificatore.py`.
+- [x] Emi ha confermato il corretto funzionamento di avvio, chat, TAB Pensieri, TAB Azioni e spostamenti tra stanze.
+- [ ] Il corretto funzionamento dei tool/function calling di Gemma4 non è ancora stato riconfermato dopo il ripristino.
+- [ ] È stata osservata in chat una narrazione che simula una chiamata a `avvia_azione_fisica`; non è stata verificata come chiamata reale dello strumento. Da chiarire senza modificare il runtime funzionante.
+
+Le verifiche indicate come completate qui sopra sono prove pratiche riferite al PC di Emi, non certificano automaticamente ogni funzione o ogni percorso del codice.
 
 ## Legenda
 
@@ -60,7 +70,8 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 ### Da verificare sul PC
 
 - [ ] Eseguire richieste reali composte da più fasi e controllare che ogni fase venga rivalutata correttamente.
-- [ ] Verificare spostamenti, destinazioni e aggiornamento della posizione di Isola.
+- [x] Verificato sul PC: gli spostamenti tra stanze funzionano nella configurazione ripristinata.
+- [ ] Verificare in modo più esteso destinazioni e aggiornamento della posizione di Isola in richieste articolate.
 - [ ] Verificare il rientro nella stanza corretta e il comportamento quando Emi si sposta durante l'azione.
 - [ ] Verificare che TAB AZIONE, posizione, memoria e conversazione raccontino gli stessi eventi.
 - [ ] Verificare che Isola non dichiari completata un'azione non eseguita.
@@ -90,11 +101,13 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ### Da verificare sul PC
 
+- [x] Verificato sul PC: avvio e chat funzionano dopo il ripristino del runtime.
 - [ ] Provare una conversazione ordinaria e una richiesta d'azione.
 - [ ] Provare un rifiuto e un chiarimento.
 - [ ] Provare un'azione con più passaggi e la relativa conclusione.
 - [ ] Ripetere il caso del contatto della mano con il viso: la risposta deve risultare naturale e coerente con la voce di Isola, non una spiegazione tecnica del Pianificatore.
 - [ ] Controllare che la conversazione resti spontanea e non diventi una sequenza meccanica di conferme e resoconti.
+- [ ] Chiarire la narrazione di chiamate a strumenti mostrata in chat: distinguere il testo prodotto dal modello da una vera invocazione e dal risultato effettivo dello strumento.
 
 ---
 
@@ -115,12 +128,12 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ## 5. Ricerca web autonoma e continuativa
 
-### Già disponibile
+### Presente nel repository, non riconfermato nel runtime ripristinato
 
-- [x] Strumento di ricerca web testuale.
-- [x] Strumento di lettura delle pagine web.
-- [x] Strumenti per ricerca e memoria visiva.
-- [x] Gestione delle richieste al modello tramite il worker unico di `isola_llm.py`.
+- [x] Moduli per ricerca web testuale e lettura delle pagine.
+- [x] Moduli per ricerca e memoria visiva.
+- [x] Worker unico per le richieste al modello in `isola_llm.py`.
+- [ ] Verificare nuovamente sul PC le invocazioni reali dei tool con Gemma4 dopo il ripristino. La presenza dei moduli non dimostra che il function calling funzioni nel flusso attuale.
 
 ### Da implementare
 
@@ -189,11 +202,13 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ---
 
-## 8. Verifica statica ARENA del 16-12-2026
+## 8. Verifica statica ARENA del 16-12-2026 (storica, da non considerare stato attuale)
 
-**Ambito:** lettura statica di 27 sorgenti del repository. Nessun file sorgente modificato e nessuna prova runtime, con LM Studio o sulla macchina di Emi. Questi risultati identificano punti da correggere o verificare, non confermano il comportamento pratico.
+**Ambito:** lettura statica di 27 sorgenti della versione esaminata il 16-12-2026. Non era una prova runtime con LM Studio o sulla macchina di Emi.
 
-### Criticità prioritarie
+Il 19-12-2026 il runtime è stato riportato al commit `9590128d9f5ecda6be7f7ae2bdf788430cb1f993` e i cinque file principali sono stati sostituiti sul PC. Emi ha poi verificato avvio, chat, TAB Pensieri, TAB Azioni e spostamenti tra stanze. Di conseguenza, i rilievi sottostanti descrivono la versione analizzata il 16 dicembre e **non devono essere trattati come difetti confermati della versione attualmente ripristinata**. Non sono stati verificati uno per uno sul codice ripristinato.
+
+### Rilievi della verifica storica
 
 - [ ] **Bloccante, gate di presenza senza via di ritorno (C1).** Se Emi e Isola sono in stanze diverse, `Controllore.invia()` rifiuta il messaggio prima che `_inoltra()` possa preparare il ritorno di Isola. Emi quindi non può chiedere a Isola di raggiungerlo tramite la finestra Qt. Il movimento provocato da un rumore, inoltre, non prepara il rientro. Definire un percorso coerente per riaprire la comunicazione e gestire il ritorno.
 - [ ] **Bloccante, gate non uniforme tra Qt e Ponte OWUI (C2).** Il percorso del Ponte OWUI può avviare un episodio senza passare da `_gate_presenza`, mentre la finestra Qt applica il gate. Decidere se il comportamento sia intenzionale; in caso contrario, rendere il controllo coerente nei due ingressi.
@@ -208,7 +223,7 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 - [x] **Callback CicloPonte ↔ Controllore.** La verifica statica conferma l'iniezione delle callback dopo la costruzione del Controllore; mantenerla com'è.
 - [x] **`judge_reply`.** La verifica ha individuato il suo uso nel flusso di chiarimento progressivo del Controllore. La domanda precedente su questo punto è ritirata.
 
-**Ordine consigliato:** affrontare prima il gate di presenza e la coerenza tra Qt e OWUI; poi definire l'inizializzazione della posizione di Isola. Solo dopo, riprendere le verifiche H24 e delle azioni. Nessuno dei rilievi statici va segnato come risolto senza una modifica e una verifica adeguata.
+**Nota sullo stato:** l'ordine di intervento suggerito da quella verifica è superato dal ripristino del 19 dicembre. Non riprendere automaticamente quelle modifiche. Prima di riaprire uno dei rilievi, confrontarlo con il codice del commit ripristinato e con il comportamento già verificato sul PC.
 
 ## 9. Regole di lavoro e aggiornamento della roadmap
 
@@ -222,9 +237,9 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ## 10. Nota sullo stato delle versioni
 
-La documentazione tecnica `ANALISI_riutilizzo_cervello.txt` presente nel repository riporta la versione 2.26.0 del 15-12-2026. Questa roadmap registra anche le modifiche successive discusse il 16-12-2026, in particolare la separazione tra decisioni del Pianificatore e voce conversazionale di Isola.
+La documentazione tecnica `ANALISI_riutilizzo_cervello.txt` presente nel repository deve essere confrontata con il runtime ripristinato il 19-12-2026. Le versioni e le descrizioni riferite al codice successivo al commit `9590128d9f5ecda6be7f7ae2bdf788430cb1f993` non vanno considerate automaticamente attuali.
 
-Prima di considerare allineata tutta la documentazione, verificare con Arena le versioni effettivamente presenti nei file e aggiornare l'analisi tecnica senza sovrascrivere informazioni ancora valide.
+L'analisi tecnica non è stata aggiornata in questa attività. Prima di modificarla, verificare le versioni effettive dei file e preservare le informazioni storiche ancora utili.
 
 ---
 
