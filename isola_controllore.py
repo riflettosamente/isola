@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.1.0
+version: 1.1.1
+
+1.1.1 — RIMOZIONE DEL PARAMETRO PROGRESSIVO RESIDUO
+  La chiamata a plan_action() non passa più fase_progressiva: il
+  Pianificatore non espone più quel parametro né il relativo ramo.
 
 1.1.0 — VERIFICA E ALLINEAMENTO DELLA REGISTRAZIONE AFK
   Confermata la definizione globale ORIGINE_AFK = "decisione_afk",
