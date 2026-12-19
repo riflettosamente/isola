@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.5
+version: 0.5.6
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -279,7 +279,7 @@ class Conversazione:
             self._prompt_cache = carica_prompt_da(self.prompts_dir)
         return self._prompt_cache
 
-    def system_prompt(self, contesto_assenza: str = "", presenza_verificata=None) -> str:
+    def system_prompt(self, contesto_assenza: str = "", posizione_verificata: str = "") -> str:
         """System prompt + posizione di Isola + presenza locale verificata.
 
         La posizione di Emi resta nascosta quando le stanze sono diverse
@@ -324,24 +324,9 @@ class Conversazione:
         blocco = str(contesto_assenza or "").strip()
         if blocco:
             base += "\n\n" + blocco
-        # Il Controllore passa la stessa lettura usata dal TAB Posizione.
-        # Non rileggere il file e non ricostruire la stanza dalla cronologia.
-        if presenza_verificata is not None:
-            etichetta = str(presenza_verificata.isola or "").strip()
-            try:
-                from isola_cognitive_engine import HOUSE_ROOM_NAMES
-                stanze_valide = {
-                    nome.strip().lower() for nome in HOUSE_ROOM_NAMES.values()
-                }
-            except Exception:  # noqa: BLE001
-                stanze_valide = set()
-            dove = (
-                f"Isola si trova in {etichetta}."
-                if etichetta.lower() in stanze_valide
-                else "posizione di Isola non verificabile: non assumere alcuna stanza"
-            )
-        else:
-            dove = self._stato_corporeo()
+        # Snapshot letto all'inizio del turno, prima di preparare la risposta.
+        # I chiamanti esterni possono ometterlo: in quel caso si legge qui.
+        dove = posizione_verificata or self._stato_corporeo()
         if not dove:
             dove = ("posizione di Isola non registrata: non sai dove ti "
                     "trovi, non assumere alcuna stanza")
@@ -364,13 +349,7 @@ class Conversazione:
         try:
             from isola_posizioni import CONSENTITA, leggi_presenza
 
-            # In chat si riusa la lettura del Controllore. La lettura locale
-            # resta solo per i chiamanti che non forniscono il dato.
-            presenza = (
-                presenza_verificata
-                if presenza_verificata is not None
-                else leggi_presenza(self.uploads)
-            )
+            presenza = leggi_presenza(self.uploads)
             vista = (
                 "Percezione visiva: Emi e' in questa stanza."
                 if presenza.stato == CONSENTITA else ""
@@ -580,7 +559,7 @@ class Conversazione:
         contesto_decisione: str = "",
         solo_isola: bool = False,
         contesto_assenza: str = "",
-        presenza_verificata=None,
+        posizione_verificata: str = "",
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -602,6 +581,10 @@ class Conversazione:
             out["motivo"] = "messaggio vuoto"
             return out
 
+        # Prima di leggere prompt, memoria o costruire la risposta, Isola
+        # consulta il file corporeo. Questo snapshot vale per tutto il turno.
+        posizione_verificata = self._stato_corporeo()
+
         prompt = self.carica_prompt()
         if not prompt["testo"]:
             out["motivo"] = f"prompt non disponibile: {prompt['errore']}"
@@ -622,7 +605,7 @@ class Conversazione:
         out["storia"] = len(storia)
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
-            presenza_verificata=presenza_verificata,
+            posizione_verificata=posizione_verificata,
         )
         if contesto_decisione.strip():
             system += (
