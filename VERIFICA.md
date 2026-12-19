@@ -1,3 +1,78 @@
+# Aggiornamento architetturale e stato delle verifiche
+**Aggiornato:** 19-12-2026  
+**Riferimento:** branch `main`, dopo gli interventi su runtime Qt, Controllore e Pianificatore.  
+**Natura della verifica:** ispezione statica dei file GitHub. Non equivale a test di esecuzione con LM Studio.
+
+> Questa sezione integra e aggiorna la precedente analisi, che resta conservata sotto come fotografia storica. In caso di differenza, per lo stato attuale del codice prevale questa sezione.
+
+## 1. Stato attuale dei componenti esaminati
+
+- `isola_customtkinter.pyw` **1.6.4**: nel runtime Qt, quando il Controllore è collegato, `CicloPonte.tick()` mantiene audit della posizione e percezione ambientale, aggiorna il cursore della proiezione chat con `poll_new_emi_messages()` e termina senza chiamare `ponte.process()`. Il dispatch chat alternativo resta disponibile soltanto in modalità standalone.
+- `isola_controllore.py` **1.0.5**: il Controllore non applica più la vecchia euristica lessicale `coerente_con_attivita_aperta()` per correggere il campo `condivisa`. Applica il valore prodotto da `plan_action()`; la conclusione esplicita dell'attività condivisa resta gestita separatamente. La registrazione dei rifiuti è ancora collegata come archivio storico.
+- `isola_pianificatore.py` **0.15.2**: usa l'identità condivisa caricata dalla Conversazione e riceve il contesto di presenza verificato. Il prompt chiarisce che la prosecuzione o l'ampliamento di un'attività condivisa aperta resta condivisa anche se Emi non ripete «insieme». Ogni cambio di stanza richiesto deve essere un passo `muovi` con destinazione esplicita.
+- `isola_validazione_piano.py` è ancora importato dal Pianificatore. Non è stato eliminato né incorporato: resta una dipendenza attiva e la precedente raccomandazione di incorporarlo è una proposta, non una modifica approvata o realizzata.
+
+## 2. Un solo ingresso decisionale nel runtime Qt
+
+La modifica al ciclo del Ponte elimina il secondo dispatch della chat quando il Controllore è presente. Nel runtime Qt il Controllore è quindi l'ingresso decisionale dei messaggi di Emi; il Ponte continua a svolgere le funzioni di audit e percezione, ma non interpreta una seconda volta la stessa proiezione chat.
+
+Il vecchio dispatch non è stato cancellato: resta nel ramo standalone, quando il Controllore non è collegato. Questa distinzione va mantenuta chiara nelle verifiche future. La modifica è stata verificata staticamente nel codice, ma non è ancora certificata da una prova runtime dedicata contro doppie risposte o doppie interpretazioni.
+
+## 3. Decisione di Isola e responsabilità del Controllore
+
+La rimozione dell'euristica su `condivisa` è stata applicata: il Controllore non confronta più parole o prefissi per decidere se una richiesta prosegue un'attività. La classificazione è affidata a Gemma attraverso il Pianificatore, con il contesto dell'attività aperta.
+
+Il Controllore conserva responsabilità operative: riceve l'esito, coordina l'episodio, aggiorna lo stato e fa avanzare il motore azioni. La chiusura esplicita di un'attività condivisa resta una regola deterministica legata alla dichiarazione di Emi, non una valutazione autonoma del merito dell'attività.
+
+Questa modifica riduce il ruolo giudicante del Controllore senza trasferire a esso la volontà di Isola.
+
+## 4. Registro dei rifiuti: stato reale e direzione concordata
+
+La dismissione del registro dei rifiuti come meccanismo decisionale è una direzione concordata, ma **non è ancora completata nel codice**.
+
+Stato rilevato:
+- Il percorso Qt ordinario non recupera il registro per bloccare richieste precedenti; il Controllore archivia l'esito ricevuto da Gemma tramite il callback `registra_rifiuto`.
+- Il Pianificatore conserva ancora il parametro opzionale `prior_refusal` e il relativo blocco di contesto di rivalutazione.
+- Il dispatch standalone del Ponte conserva ancora lettura e applicazione dei rifiuti precedenti (`_leggi_rifiuti()`, `_rifiuto_fermo()`, `_rifiuto_precedente()`) e la scrittura tramite `_registra_rifiuto()`.
+- Il prompt del Pianificatore contiene ancora istruzioni di classificazione dei rifiuti, categorie, rivalutabilità e condizioni.
+
+Direzione già concordata:
+1. Nessun registro storico deve decidere o impedire una nuova valutazione.
+2. Ogni richiesta va valutata nel contesto corrente da Isola attraverso Gemma, senza blocchi automatici basati su rifiuti precedenti.
+3. Il file storico `isola_rifiuti.jsonl`, se presente, non va cancellato.
+4. Prima di rimuovere callback, parametro `prior_refusal`, funzioni del dispatch standalone e campi `rivalutabile`/`conditions`, verificare tutti i callsite e preservare la sola funzione archivistica desiderata.
+
+Non dichiarare quindi il sistema dei rifiuti già dismesso: nel runtime Qt il vecchio dispatch è bypassato, ma il codice legacy e le istruzioni del Pianificatore esistono ancora.
+
+## 5. Flusso progressivo: residuo da verificare, non da rimuovere alla cieca
+
+Il percorso ordinario delle richieste di Emi usa `plan_action(..., fase_progressiva=False)` e l'avvio di un episodio generato. Nel codice restano tuttavia funzioni e stati per la gestione progressiva, tra cui `start_staged()`, `plan_next_phase()`, `judge_reply()` e i relativi metodi di rivalutazione e chiarimento.
+
+L'analisi precedente non ha individuato nel bootstrap Qt un punto ordinario che crei un nuovo episodio staged. Questo suggerisce che il flusso progressivo non sia il percorso normale attuale, ma non dimostra che ogni ingresso o stato legacy sia impossibile. Prima di eliminarlo occorre completare la ricerca dei callsite e verificare la persistenza degli episodi.
+
+## 6. Verifiche runtime ancora necessarie
+
+Le seguenti modifiche sono state controllate nel contenuto di `main`, non eseguite da questa verifica:
+- assenza di doppia interpretazione o doppia risposta tra Controllore e Ponte;
+- prosecuzione di un'attività condivisa senza ripetere «insieme»;
+- cambio effettivo di attività senza chiusura involontaria di quella precedente;
+- percezione di rumori e audit della posizione mentre il Ponte non esegue il dispatch chat;
+- comportamento AFK indipendente dai gate specifici dei Pensieri;
+- funzionamento dei tool/function calling di Gemma4 dopo il ripristino del runtime.
+
+Le prove già riferite da Emi restano: avvio, chat, TAB Pensieri, TAB Azioni e spostamenti tra stanze funzionanti; inoltre, dopo le correzioni di sincronizzazione, Isola ha riferito la stessa stanza mostrata da Posizione e Azioni. Non estendere queste conferme a funzioni non testate.
+
+## 7. Prossimo ordine di lavoro
+
+1. Prima completare sul PC le verifiche runtime dei file aggiornati, senza aggiungere altre modifiche architetturali nel frattempo.
+2. Se i test confermano il comportamento, rimuovere in modo circoscritto il dispatch decisionale legacy del Ponte oppure mantenerlo solo se serve davvero la modalità standalone.
+3. Completare la dismissione del sistema di rifiuti come meccanismo decisionale, preservando l'archivio storico.
+4. Solo dopo, decidere se incorporare `isola_validazione_piano.py` nel Pianificatore e se eliminare i residui progressivi.
+
+**Vincolo architetturale:** Gemma, con l'identità e il contesto di Isola, deve formulare le decisioni. Il Controllore deve occuparsi di stato, tempo, coordinamento ed esecuzione, non diventare un secondo giudice o un decisore sostitutivo.
+
+---
+
 # Analisi architetturale di isola_validazione_piano.py
 
 **Repository:** `riflettosamente/isola` (branch `main`, commit `2e35350`)  
