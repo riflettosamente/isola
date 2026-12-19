@@ -8,7 +8,7 @@ version: 1.0.4
   esclusivamente per eseguirli e aggiornare la posizione.
   _set_stanza registra il cambio stanza reale di Emi per la percezione.
 
-0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
+0.8.2 — PRESERVA LE INTERAZIONI CORPOREE (docs/VERIFICA.md, A1)
   scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
   os.replace, lo stesso schema di isola_memoria. Prima write_text
   troncava prima di scrivere: un lettore su un thread diverso poteva
@@ -594,6 +594,8 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
         parti.append(f"Emi si trova in {etichetta_emi}.")
     if m_stato:
         parti.append(m_stato.group(1).strip())
+    if m_interazione:
+        parti.append(m_interazione.group(1).strip())
     return " ".join(parti)
 
 
@@ -604,29 +606,17 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
 
     percorso = Path(uploads_dir) / "isola_stato_corporeo.txt"
     try:
-        letto = percorso.read_text(encoding="utf-8", errors="replace") \
-            if percorso.exists() else ""
+        letto = percorso.read_text(encoding="utf-8", errors="replace") if percorso.exists() else ""
     except OSError:
         letto = ""
-    nuovo = componi_stato(letto, chi, stanza_nuova)
-    if not nuovo:
-        return letto                      # niente da dire: non si inventa
-    # --- scrittura ATOMICA (stesso schema di isola_memoria) ---
-    # write_text tronca PRIMA di scrivere: i lettori su altri thread
-    # vedevano un file vuoto e tornavano "posizione_sconosciuta"
-    # (docs/VERIFICA.md, A1).
-    tmp = percorso.parent / f".{percorso.name}.tmp"
     try:
-        with open(tmp, "w", encoding="utf-8", newline="") as handle:
-            handle.write(nuovo)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, percorso)
-    except OSError:
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
+        from isola_posizioni import modifica_stato_corporeo
+        nuovo = modifica_stato_corporeo(
+            uploads_dir, lambda corrente: componi_stato(corrente, chi, stanza_nuova)
+        )
+    except Exception:  # noqa: BLE001
+        nuovo = None
+    if not nuovo:
         return letto
 
     try:
