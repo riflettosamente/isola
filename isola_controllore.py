@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.9
+version: 1.1.0
+
+1.1.0 — VERIFICA E ALLINEAMENTO DELLA REGISTRAZIONE AFK
+  Confermata la definizione globale ORIGINE_AFK = "decisione_afk",
+  usata sia in registra_decisione_afk() sia nel recupero delle
+  decisioni AFK. La costante è collocata a livello modulo, dopo
+  LOGGER, così è disponibile a entrambe le funzioni.
 
 1.0.9 — RIMOZIONE DEL RITORNO AUTOMATICO INUTILIZZATO
   Rimossa la funzione e le relative euristiche: non avevano
