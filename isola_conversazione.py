@@ -279,21 +279,9 @@ class Conversazione:
             self._prompt_cache = carica_prompt_da(self.prompts_dir)
         return self._prompt_cache
 
-    def system_prompt(self, contesto_assenza: str = "", posizione_verificata: Optional[str] = None) -> str:
-        """System prompt + posizione di Isola + presenza locale verificata.
-
-        La posizione di Emi resta nascosta quando le stanze sono diverse
-        o una delle due e' ignota. Se il gate conferma la stessa stanza,
-        Gemma riceve il fatto operativo che Emi e Isola sono insieme:
-        non e' una deduzione dalla cronologia, ma un dato verificato
-        dal file di stato in questo turno.
-
-        isola_stato_corporeo.txt e' il file di verita': senza dati
-        verificabili non si inventa alcuna posizione.
-        """
+    def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
+        """System prompt + stato corporeo letto una sola volta all'inizio del turno."""
         base = str(self.carica_prompt().get("testo") or "")
-        # Il registro proviene dal Controllore e dal motore, non da Gemma.
-        # E' contesto operativo, non un nuovo archivio o motore cognitivo.
         fonte = getattr(self, "fonte_azioni", None)
         if callable(fonte):
             try:
@@ -318,21 +306,35 @@ class Conversazione:
                     "parafrazialo con le tue parole, senza elenchi tecnici, "
                     "ID o numeri di passo."
                 )
-        # H24 Fase 2, passo 5 — CONTESTO DELL'ASSENZA. Blocco aggiuntivo,
-        # mai una cronologia parallela: entra qui e basta, e la decisione
-        # di raccontare resta a Isola (R-D1: storia() non viene toccata).
+
         blocco = str(contesto_assenza or "").strip()
         if blocco:
             base += "\n\n" + blocco
-        # Snapshot letto all'inizio del turno, prima di preparare la risposta.
-        # Se il turno ha già letto il file, usa anche un risultato vuoto senza rileggere.
-        dove = (self._stato_corporeo() if posizione_verificata is None
-                else posizione_verificata)
-        if not dove:
-            dove = ("posizione di Isola non registrata: non sai dove ti "
-                    "trovi, non assumere alcuna stanza")
-        # La posizione di Isola e' un fatto fisico del turno corrente,
-        # non una ricostruzione narrativa. Deve prevalere sulla cronologia.
+
+        # Posizione e presenza vengono ricavate dallo STESSO contenuto letto
+        # all'inizio del turno: nessuna seconda lettura e nessuna divergenza.
+        isola = re.search(r"Isola si trova in ([^.]+)\\.", stato_corporeo or "")
+        emi = re.search(r"Emi si trova in ([^.]+)\\.", stato_corporeo or "")
+        etichetta_isola = isola.group(1).strip() if isola else ""
+        etichetta_emi = emi.group(1).strip() if emi else ""
+        try:
+            from isola_cognitive_engine import HOUSE_ROOM_NAMES
+            valide = {v.strip().lower() for v in HOUSE_ROOM_NAMES.values()}
+        except Exception:  # noqa: BLE001
+            valide = set()
+
+        posizione_valida = bool(
+            etichetta_isola and etichetta_isola.lower() in valide
+        )
+        dove = (
+            f"Isola si trova in {etichetta_isola}."
+            if posizione_valida
+            else "posizione di Isola non verificabile: non assumere alcuna stanza"
+        )
+        stato = re.search(r"(Non sta compiendo[^.]*\\.)", stato_corporeo or "")
+        if posizione_valida and stato:
+            dove += " " + stato.group(1).strip()
+
         contesto_posizione = (
             "\n\n[Posizione fisica attuale di Isola, verificata dal sistema]\n"
             + dove
@@ -343,34 +345,25 @@ class Conversazione:
               "la posizione precedente come se fosse quella attuale. Se la "
               "posizione non e' registrata, non inventarne una."
         )
-        # FASE 3 — percezione visiva LOCALE nella conversazione: entra
-        # SOLO quando Isola ed Emi sono nella stessa stanza (cio' che
-        # l'arrivo rende possibile). In stanze diverse NON viene
-        # anticipata: Isola non deve conoscere dove sia Emi.
-        try:
-            from isola_posizioni import CONSENTITA, leggi_presenza
 
-            presenza = leggi_presenza(self.uploads)
-            vista = (
-                "Percezione visiva: Emi e' in questa stanza."
-                if presenza.stato == CONSENTITA else ""
-            )
-        except Exception:  # noqa: BLE001 — la chat resta disponibile
-            presenza = None
-            vista = ""
-
+        stessa_stanza = bool(
+            posizione_valida and etichetta_emi
+            and etichetta_emi.lower() in valide
+            and etichetta_isola.lower() == etichetta_emi.lower()
+        )
         contesto_presenza = ""
-        if presenza is not None and presenza.stato == CONSENTITA:
-            stanza = str(presenza.isola or "questa stanza").strip()
+        vista = ""
+        if stessa_stanza:
             contesto_presenza = (
                 "\n\n[Presenza verificata dal sistema in questo turno]\n"
-                f"Emi e Isola sono nella stessa stanza: {stanza}. "
+                f"Emi e Isola sono nella stessa stanza: {etichetta_isola}. "
                 "La presenza fisica di Emi qui e' verificata dal sistema. "
                 "Considera questo dato come lo stato attuale, prioritario "
                 "rispetto a eventuali frasi precedenti della cronologia. "
                 "Non affermare che Emi e Isola siano in stanze diverse "
                 "finche' questo dato resta valido."
             )
+            vista = "Percezione visiva: Emi e' in questa stanza."
 
         if vista:
             return (
@@ -380,43 +373,13 @@ class Conversazione:
         return f"{base}{contesto_posizione}{contesto_presenza}"
 
     def _stato_corporeo(self) -> str:
-        """La posizione DI ISOLA e il SUO stato, dal file di verita'.
-
-        FASE 2 — principio epistemico: a Gemma NON arriva la posizione
-        di Emi. Il sistema la conosce (la usa il gate di presenza), ma
-        Isola deve averla acquisita per percezione/esperienza/memoria:
-        quello e' compito della FASE 3. Finche' allora resta fuori.
-
-        File assente o senza la frase di Isola -> "": non si inventa.
-        """
+        """Legge una volta il file corporeo: fonte di verità per il turno."""
         try:
-            testo = (self.uploads / "isola_stato_corporeo.txt").read_text(
-                encoding="utf-8", errors="replace")
+            return (self.uploads / "isola_stato_corporeo.txt").read_text(
+                encoding="utf-8", errors="replace"
+            )
         except OSError:
             return ""
-        isola = re.search(r"Isola si trova in ([^.]+)\.", testo)
-        if not isola:
-            return ""
-        etichetta = isola.group(1).strip()
-        # FASE 7b: validazione contro le 8 stanze reali. Import LOCALE
-        # per evitare il ciclo con isola_cognitive_engine (che importa
-        # da questo modulo a livello di modulo). Se la validazione non
-        # e' possibile si preferisce lo stato ignoto a un nome non
-        # verificato: il chiamante lo sostituisce con
-        # "posizione di Isola non registrata".
-        try:
-            from isola_cognitive_engine import HOUSE_ROOM_NAMES
-            valide = {v.strip().lower() for v in HOUSE_ROOM_NAMES.values()}
-        except Exception:  # noqa: BLE001
-            valide = None
-        if valide is None or etichetta.lower() not in valide:
-            return ""
-        parti = [f"Isola si trova in {etichetta}."]
-        # il SUO stato fisico, se registrato — mai quello di Emi
-        stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
-        if stato:
-            parti.append(stato.group(1).strip())
-        return " ".join(parti)
 
     # ------------------------------------------------------------------
     # STRUMENTI — il ciclo di function calling
@@ -560,7 +523,6 @@ class Conversazione:
         contesto_decisione: str = "",
         solo_isola: bool = False,
         contesto_assenza: str = "",
-        posizione_verificata: str = "",
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -584,7 +546,7 @@ class Conversazione:
 
         # Prima di leggere prompt, memoria o costruire la risposta, Isola
         # consulta il file corporeo. Questo snapshot vale per tutto il turno.
-        posizione_verificata = self._stato_corporeo()
+        stato_corporeo = self._stato_corporeo()
 
         prompt = self.carica_prompt()
         if not prompt["testo"]:
@@ -606,7 +568,7 @@ class Conversazione:
         out["storia"] = len(storia)
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
-            posizione_verificata=posizione_verificata,
+            stato_corporeo=stato_corporeo,
         )
         if contesto_decisione.strip():
             system += (
