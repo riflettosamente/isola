@@ -18,6 +18,16 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 Le verifiche indicate come completate qui sopra sono prove pratiche riferite al PC di Emi, non certificano automaticamente ogni funzione o ogni percorso del codice.
 
+### Allineamento codice corrente su main
+
+- [x] Controllore **1.1.4**: il report del Tempo Libero resta in coda fino alla generazione effettiva della risposta; gli invii in corso non vengono duplicati né reinseriti nel turno chat contemporaneamente.
+- [x] Validazione piano: `condivisa` e `rivalutabile` accettano soltanto booleani effettivi; niente conversione permissiva di stringhe come `"false"`.
+- [x] Il flusso progressivo staged è stato rimosso dal percorso attuale: `fase_progressiva`, `start_staged()`, `plan_next_phase()` e `judge_reply()` non sono componenti del flusso operativo da verificare o ripristinare.
+- [ ] Da verificare sul PC: report AFK generato correttamente con LM Studio, inclusi errore di generazione, interruzione e successivo nuovo tentativo.
+- [ ] Da verificare sul PC: iniziativa AFK completata e abbandonata, con coerenza tra TAB AZIONI, resoconto e messaggio in chat.
+
+Le sezioni storiche più avanti in questo documento possono contenere riferimenti a versioni e flussi precedenti. In caso di conflitto prevalgono questo allineamento e la sezione operativa corrente di `VERIFICA.md`.
+
 ## Legenda
 
 - [x] Implementato e verificato nel contesto indicato.
@@ -272,14 +282,14 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 - [x] Gestire lo stato verificato del corpo, la posizione, l'avanzamento e la sospensione/ripresa delle azioni.
 - [x] Proteggere la conversazione e impedire richieste concorrenti o avvii doppi.
 - [x] Applicare il risultato del Pianificatore al motore e riferire alla conversazione soltanto fatti operativi confermati.
-- [x] Nel percorso Qt ordinario, ogni messaggio passa a `plan_action()` con `fase_progressiva=False`: è Gemma a distinguere conversazione, azione e rifiuto. Il Controllore applica l'esito.
+- [x] Nel percorso Qt ordinario, ogni messaggio passa a `plan_action()` senza parametri progressivi: è Gemma a distinguere conversazione, azione e rifiuto. Il Controllore applica l'esito.
 
 ### Residui da dismettere dopo verifica dei callsite
 
 - [x] Nel `CicloPonte` esistono ancora `_rifiuto_fermo()`, `_rifiuto_precedente()` e `_leggi_rifiuti()`, ma sono raggiungibili soltanto dal dispatch standalone. Nel runtime Qt con Controllore collegato non vengono eseguiti.
 - [x] Il percorso legacy `CicloPonte.tick() -> _valuta_in_thread() -> plan_action(prior_refusal=...)` è stato isolato nel runtime Qt: con Controllore collegato, il Ponte continua audit e percezione, consuma la proiezione e non interpreta messaggi. Il dispatch resta disponibile soltanto in modalità standalone.
 - [ ] Dopo aver isolato il dispatch alternativo, rimuovere dal percorso Qt i filtri lessicali, la lettura decisionale del registro e il passaggio `prior_refusal`. Il callback `registra_rifiuto` è ancora usato dal percorso ordinario per conservare la decisione di Gemma nell'archivio: mantenerne la funzione storica, senza usarla per bloccare richieste. Conservare `isola_rifiuti.jsonl`.
-- [ ] Verificare separatamente il sistema progressivo legacy: il percorso Qt ordinario usa `fase_progressiva=False` e `start_generated()`, mentre `start_staged()`, `plan_next_phase()` e `judge_reply()` appartengono alla catena progressiva. Non eliminarli finché non è completata la verifica di tutti i callsite.
+- [x] Pulizia completata: il parametro `fase_progressiva` e i relativi rami staged sono stati rimossi dal flusso attuale. Non reintrodurli come compatibilità con copie locali obsolete.
 
 ### Regole da non confondere con giudizi del Controllore
 
@@ -304,7 +314,7 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 
 La verifica del codice attuale distingue i seguenti casi:
 
-- [x] **Percorso ordinario:** `Controllore._inoltra()` chiama `plan_action(..., fase_progressiva=False)`. Gemma classifica il messaggio e decide se proporre un'azione o rifiutarla; il Controllore applica l'esito e verifica soltanto che il motore abbia effettivamente accettato l'avvio.
+- [x] **Percorso ordinario:** `Controllore._inoltra()` chiama `plan_action()` senza parametri progressivi. Gemma classifica il messaggio e decide se proporre un'azione o rifiutarla; il Controllore applica l'esito e verifica soltanto che il motore abbia effettivamente accettato l'avvio.
 - [x] **Registro rifiuti nel percorso ordinario:** il callback `registra_rifiuto` scrive la decisione di Gemma nell'archivio storico. Il Controllore non passa `prior_refusal` alla chiamata ordinaria e non usa quel registro per bloccare una nuova richiesta.
 - [x] **Ponte ancora attivo nella finestra Qt:** `isola_finestra_qt_modificato.py` avvia `CicloPonte.avvia()`. Il suo `tick()` continua a occuparsi di audit posizione e percezione sonora, ma mantiene anche un ingresso alternativo che può inoltrare messaggi non marcati al vecchio `_valuta_in_thread()`.
 - [x] **Finestra di concorrenza confermata:** il Controllore marca il messaggio prima di chiamare Gemma, e il Ponte rilegge l'elenco dei messaggi gestiti prima di interpretarli. Tuttavia, controllo e interpretazione non sono atomici: se il tick del Ponte supera il controllo della marcatura appena prima che il Controllore la scriva, può ancora partire il vecchio dispatch. Questo è il motivo concreto per isolare il dispatch nel runtime Qt, non per eliminare il Ponte.
@@ -313,7 +323,7 @@ La verifica del codice attuale distingue i seguenti casi:
 - [x] **Semplificare la classificazione delle attività condivise:** completato in `isola_controllore.py` 1.0.5. Rimossi `_PAROLE_ARRESTATE`, `_prefissi()` e `coerente_con_attivita_aperta()`: il Controllore non sovrascrive più `outcome["condivisa"]`. Gemma riceve il residuo e l'istruzione contestuale di prosecuzione; `dichiara_conclusione()` resta l'unica chiusura esplicita.
 - [x] **Ripresa AFK:** `valuta_ripresa()` restituisce la scelta di Gemma; il Controllore applica `riprendi` o `abbandona`. Non è un giudizio autonomo del Controllore, ma esecuzione della decisione di Isola. In caso di errore il comportamento concordato è riprendere, non annullare.
 - [x] **Interruzione esplicita:** il riconoscimento del comando di annullamento è deterministico e risponde a una richiesta diretta di Emi. Non è un filtro sul merito dell'attività.
-- [ ] **Percorso progressivo legacy:** `start_staged()`, `plan_next_phase()`, `judge_reply()` e i relativi arresti per fase ripetuta, limite di fasi o obiettivo non coerente restano nel codice. Non è stato trovato un callsite runtime che crei un episodio con `start_staged()`; la catena progressiva è quindi dormiente nel percorso Qt ordinario. Conservarla finché non è escluso ogni ingresso esterno o stato legacy.
+- [x] **Percorso progressivo staged:** rimosso dal flusso attuale. Le vecchie note che ne chiedevano la conservazione sono superate.
 
-**Prossimo passo:** prova runtime dei tre file aggiornati, con particolare attenzione alla prosecuzione di un'attività condivisa. Solo dopo questa verifica affrontare i residui progressivi (`start_staged`, `plan_next_phase`, `judge_reply`), senza cancellarli preventivamente.
+**Prossimo passo:** verificare a runtime il comportamento del report AFK e la validazione dei dati con LM Studio, senza riaprire il vecchio flusso staged.
 
