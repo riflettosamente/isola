@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.4
+version: 1.0.5
+
+1.0.5 — PRESERVA LE INTERAZIONI CORPOREE
+  componi_stato() conserva l'interazione fisica attiva quando Emi cambia
+  stanza; scrivi_posizione() usa la modifica atomica condivisa.
 
 1.0.0 — TAB AZIONI A DECISIONE SINGOLA
   Mostra solo obiettivo e frase completa di Gemma, senza fasi,
@@ -8,7 +12,7 @@ version: 1.0.4
   esclusivamente per eseguirli e aggiornare la posizione.
   _set_stanza registra il cambio stanza reale di Emi per la percezione.
 
-0.8.2 — PRESERVA LE INTERAZIONI CORPOREE (docs/VERIFICA.md, A1)
+0.8.1 — SCRITTURA ATOMICA DELLA POSIZIONE (docs/VERIFICA.md, A1)
   scrivi_posizione() scrive isola_stato_corporeo.txt con temp + fsync +
   os.replace, lo stesso schema di isola_memoria. Prima write_text
   troncava prima di scrivere: un lettore su un thread diverso poteva
