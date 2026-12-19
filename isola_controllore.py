@@ -3098,6 +3098,7 @@ class Controllore:
                 pos = presenza.isola or pos
                 contesto_posizioni = contesto_presenza(presenza)
             except Exception:  # noqa: BLE001
+                contesto_posizioni = contesto_presenza(None)
                 LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
         try:
             outcome = pianificatore.plan_action(
