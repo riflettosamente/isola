@@ -1,6 +1,10 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.0
-version: 0.12.0
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.1
+version: 0.12.1
+
+0.12.1 — PRESERVA LE INTERAZIONI CORPOREE
+  Gli aggiornamenti della posizione passano dalla scrittura condivisa
+  dello stato corporeo, preservando i contatti fisici registrati dalla chat.
 
 0.12.0 — DECISIONE UNICA E SOSTITUZIONE
   start_generated conserva la frase di Gemma per il TAB AZIONI.
