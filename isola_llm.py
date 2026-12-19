@@ -1,6 +1,15 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.3
+version: 0.1.4
+
+0.1.4 — DIAGNOSTICA TEMPORANEA DEL PAYLOAD TOOL (19-12-2026)
+  Aggiunta _raw_payload_fallito(): se ISOLA_RAW_PAYLOAD=1, una richiesta
+  che contiene tools e riceve una risposta senza tool_calls salva il
+  payload completo in <uploads>/diagnostica/isola_llm_payload.json.
+  Il file viene sovrascritto a ogni nuova risposta senza tool_calls.
+  Contiene prompt, cronologia e schemi degli strumenti: attivare solo
+  per diagnosi locale e non condividere. Nessuna modifica al payload
+  inviato o al comportamento del worker; errori di scrittura assorbiti.
 
 0.1.3 — DIAGNOSTICA TEMPORANEA (docs/VERIFICA.md, 19-12-2026)
   Aggiunta SOLO osservazione della risposta grezza in _post_json():
@@ -242,6 +251,40 @@ def _raw_registra(dati: Any, req: "Richiesta",
             _raw_righe += 1
     except Exception:  # noqa: BLE001 — la diagnosi non ferma mai un turno
         LOGGER.debug("diagnostica raw non registrata", exc_info=True)
+
+
+
+def _raw_payload_fallito(dati: Any, req: "Richiesta") -> None:
+    """Salva il payload completo solo se una richiesta con tools fallisce."""
+    if os.environ.get("ISOLA_RAW_PAYLOAD", "").strip() != "1":
+        return
+
+    try:
+        radice = dati if isinstance(dati, dict) else {}
+        scelte = radice.get("choices")
+        scelta = scelte[0] if isinstance(scelte, list) and scelte else {}
+        messaggio = scelta.get("message") if isinstance(scelta, dict) else {}
+        messaggio = messaggio if isinstance(messaggio, dict) else {}
+
+        if messaggio.get("tool_calls"):
+            return
+
+        payload = getattr(req, "payload", None)
+        if not isinstance(payload, dict) or not payload.get("tools"):
+            return
+
+        percorso = (
+            Path(r"F:\\OPEN WebUI\\data\\uploads")
+            / "diagnostica"
+            / "isola_llm_payload.json"
+        )
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        percorso.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2, default=str),
+            encoding="utf-8",
+        )
+    except Exception:  # noqa: BLE001 — la diagnosi non deve fermare il turno
+        LOGGER.debug("payload diagnostico non registrato", exc_info=True)
 
 
 def fix_mojibake(testo: str) -> str:
@@ -561,6 +604,7 @@ class IsolaLLM:
             # fallisce, il turno continua comunque invariato.
             try:
                 _raw_registra(dati, req, getattr(response, "status_code", None))
+                _raw_payload_fallito(dati, req)
             except Exception:  # noqa: BLE001 — la diagnosi non tocca il turno
                 LOGGER.debug("diagnostica raw ignorata", exc_info=True)
 
