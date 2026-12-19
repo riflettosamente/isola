@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.0
+version: 1.0.1
 
 1.0.0 — TAB AZIONI A DECISIONE SINGOLA
   Mostra solo obiettivo e frase completa di Gemma, senza fasi,
@@ -1180,7 +1180,8 @@ class FinestraQt(QMainWindow):
                 w.deleteLater()
 
     def _scheda(self, testo: str, striscia: str, date: str = "",
-                spenta: bool = False) -> QFrame:
+                spenta: bool = False,
+                selezionabile: bool = False) -> QFrame:
         """Scheda scura con striscia colorata a sinistra."""
         f = QFrame()
         f.setObjectName("scheda")
@@ -1204,6 +1205,9 @@ class FinestraQt(QMainWindow):
         t.setSizePolicy(QSizePolicy.Policy.Ignored,
                         QSizePolicy.Policy.Preferred)
         t.setTextFormat(Qt.TextFormat.PlainText)
+        if selezionabile:
+            t.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
         if spenta:
             t.setProperty("spenta", "true")
         v.addWidget(t)
@@ -1211,6 +1215,9 @@ class FinestraQt(QMainWindow):
             d = QLabel(date)
             d.setObjectName("scheda_date")
             d.setWordWrap(True)
+            if selezionabile:
+                d.setTextInteractionFlags(
+                    Qt.TextInteractionFlag.TextSelectableByMouse)
             v.addWidget(d)
         h.addLayout(v, 1)
         return f
@@ -1794,12 +1801,15 @@ class FinestraQt(QMainWindow):
                 lay.addWidget(self._titolo_gruppo(
                     "DECISIONE AUTONOMA (AFK)", QT_ON))
                 lay.addWidget(self._riga_memoria(
-                    "Decisione", decisione, stato_afk, QT_OFF))
+                    "Decisione", decisione, stato_afk, QT_OFF,
+                    selezionabile=True))
                 lay.addWidget(self._riga_memoria(
                     "Attività scelta", attivita_afk,
-                    str(afk.get("quando") or ""), QT_OFF))
+                    str(afk.get("quando") or ""), QT_OFF,
+                    selezionabile=True))
                 lay.addWidget(self._riga_memoria(
-                    "Isola", frase_afk or "—", "", QT_ACCENTO))
+                    "Isola", frase_afk or "—", "", QT_ACCENTO,
+                    selezionabile=True))
                 lay.addStretch()
             return
 
@@ -1841,10 +1851,12 @@ class FinestraQt(QMainWindow):
                 spenta=True))
         else:
             lay.addWidget(self._riga_memoria(
-                obiettivo or origine, origine, stato_leggibile, col_stato))
+                obiettivo or origine, origine, stato_leggibile, col_stato,
+                selezionabile=True))
             lay.addWidget(self._scheda(
                 frase, col_stato,
-                "Decisione di Isola" if autonoma else "Attività scelta da Isola"))
+                "Decisione di Isola" if autonoma else "Attività scelta da Isola",
+                selezionabile=True))
         lay.addStretch()
         return
 
@@ -2195,7 +2207,8 @@ class FinestraQt(QMainWindow):
     # SEZ-10 MEMORIA
     # ------------------------------------------------------------------
     def _riga_memoria(self, nome: str, descrizione: str, valore: Any,
-                      striscia: str = QT_BORDO) -> QFrame:
+                      striscia: str = QT_BORDO,
+                      selezionabile: bool = False) -> QFrame:
         """Una riga del pannello MEMORIA: nome, descrizione, conteggio.
 
         Nessun dizionario Python a schermo: solo testo leggibile e un
@@ -2218,6 +2231,9 @@ class FinestraQt(QMainWindow):
         et.setMinimumWidth(0)
         et.setSizePolicy(QSizePolicy.Policy.Ignored,
                          QSizePolicy.Policy.Preferred)
+        if selezionabile:
+            et.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
         colonna.addWidget(et)
         if descrizione:
             ds = QLabel(str(descrizione))
@@ -2226,12 +2242,18 @@ class FinestraQt(QMainWindow):
             ds.setMinimumWidth(0)
             ds.setSizePolicy(QSizePolicy.Policy.Ignored,
                              QSizePolicy.Policy.Preferred)
+            if selezionabile:
+                ds.setTextInteractionFlags(
+                    Qt.TextInteractionFlag.TextSelectableByMouse)
             colonna.addWidget(ds)
         h.addLayout(colonna, 1)
         num = QLabel(str(valore))
         num.setObjectName("mem_valore")
         num.setAlignment(Qt.AlignmentFlag.AlignRight
                          | Qt.AlignmentFlag.AlignVCenter)
+        if selezionabile:
+            num.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
         h.addWidget(num)
         return f
 
