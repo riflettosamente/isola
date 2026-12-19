@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Ponte chat -> azioni (interprete + inoltro al pianificatore) - v0.6.0-contesto
+# ISOLA // Ponte chat -> azioni (interprete + inoltro al pianificatore) - v0.8.0
 # =====================================================================
 # Legge il log .md/.txt di Open WebUI CONSERVANDO i ruoli, deduplica i
 # messaggi già elaborati e traduce le frasi di Emi in chiamate al motore
@@ -103,15 +103,15 @@ class BridgeResult:
 # "basta cosi" richiede un indirizzamento diretto o un comando di arresto
 # esplicito; negazioni e frasi descrittive restano alla normale chat.
 _CANCEL_COMMAND = re.compile(
-    r"^(?:isola\\s*[,!:]\\s*)?"
+    r"^(?:isola\s*[,!:]\s*)?"
     r"(?:stop|fermati|ferma tutto|ferma l['’]attivita|"
     r"interrompi(?: l['’]attivita)?|annulla(?: l['’]attivita)?)"
-    r"(?:\\s+(?:subito|ora|per favore))?$"
+    r"(?:\s+(?:subito|ora|per favore))?$"
 )
 _CANCEL_BASTA = re.compile(
-    r"^(?:isola\\s*[,!:]\\s*basta cosi|"
+    r"^(?:isola\s*[,!:]\s*basta cosi|"
     r"(?:stop|fermati|ferma tutto|interrompi|annulla)[, ]+basta cosi"
-    r")(?:\\s+(?:subito|ora|per favore))?$"
+    r")(?:\s+(?:subito|ora|per favore))?$"
 )
 
 
@@ -389,10 +389,6 @@ class IsolaChatBridge:
         }
 
     # ---- interprete deterministico ----
-    @staticmethod
-    def _matches_any(norm: str, patterns: Sequence[str]) -> bool:
-        return any(pattern in norm for pattern in patterns)
-
     def interpret(
         self,
         text: str,
@@ -473,7 +469,7 @@ class IsolaChatBridge:
         """Riconosce soltanto comandi di arresto espliciti e non ambigui."""
         norm = strip_accents(text).strip().lower()
         norm = re.sub(r"[.!?]+$", "", norm).strip()
-        norm = re.sub(r"\\s+", " ", norm)
+        norm = re.sub(r"\s+", " ", norm)
         return bool(
             _CANCEL_COMMAND.fullmatch(norm)
             or _CANCEL_BASTA.fullmatch(norm)
