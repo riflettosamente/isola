@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.1
+version: 1.0.2
 
 1.0.1 — CONTESTO DI PRESENZA AL PIANIFICATORE
   Le decisioni ricevono lo stato di presenza verificato: stessa stanza,
@@ -978,6 +978,10 @@ class Controllore:
 
         self._chiuso = threading.Event()
         self._in_corso = threading.Event()
+        # Interruttore indipendente per il flusso dei pensieri autonomi.
+        # Non governa iniziative H24, azioni, chat o strumenti.
+        self._pensieri_abilitati = threading.Event()
+        self._pensieri_abilitati.set()
         self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
 
         self._ultimo_messaggio = 0.0
@@ -2418,6 +2422,10 @@ class Controllore:
         # con le due soglie, quindi non interpellera' il pianificatore a
         # ogni tick.
         self._iniziativa_autonoma()
+        # OFF sospende soltanto il flusso dei pensieri: le iniziative
+        # autonome sono gia' state valutate e restano indipendenti.
+        if not self._pensieri_abilitati.is_set():
+            return False
         if time.monotonic() < self._prossimo_pensiero:
             return False
         self._in_corso.set()
@@ -2459,8 +2467,27 @@ class Controllore:
             LOGGER.debug("iniziativa autonoma non richiesta", exc_info=True)
             return False
 
+    def imposta_pensieri_abilitati(self, abilitati: bool) -> None:
+        """Attiva o sospende solo la generazione dei pensieri autonomi."""
+        if not abilitati:
+            self._pensieri_abilitati.clear()
+            # Scarta eventuali pensieri pronti ma non ancora mostrati.
+            while True:
+                try:
+                    self._coda_pensieri.get_nowait()
+                except queue.Empty:
+                    break
+            return
+        if not self._pensieri_abilitati.is_set():
+            self._pensieri_abilitati.set()
+            pausa = self._rand.randint(self._pausa[0], self._pausa[1])
+            self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
+
     def _annulla(self) -> bool:
-        return self.cognizione.chat_attiva
+        return (
+            not self._pensieri_abilitati.is_set()
+            or self.cognizione.chat_attiva
+        )
 
     def _prossimo_trigger(self) -> str:
         """Da dove parte il prossimo pensiero.
@@ -2484,7 +2511,7 @@ class Controllore:
                 trigger_source=self._prossimo_trigger(),
                 cancel_check=self._annulla,
             )
-            if esito:
+            if esito and self._pensieri_abilitati.is_set():
                 self._coda_pensieri.put(esito)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Generazione del pensiero fallita")
@@ -2495,6 +2522,13 @@ class Controllore:
 
     def svuota_pensieri(self, limite: int = 20) -> list[tuple]:
         presi: list[tuple] = []
+        if not self._pensieri_abilitati.is_set():
+            while True:
+                try:
+                    self._coda_pensieri.get_nowait()
+                except queue.Empty:
+                    break
+            return presi
         while len(presi) < limite:
             try:
                 presi.append(self._coda_pensieri.get_nowait())
@@ -3340,6 +3374,7 @@ class Controllore:
         return {
             "chat_attiva": self.chat_attiva,
             "pensiero_in_corso": self.pensiero_in_corso,
+            "pensieri_abilitati": self._pensieri_abilitati.is_set(),
             "in_coda": self._coda_pensieri.qsize(),
             "attesa_riposo_s": round(self._attesa_riposo, 1),
             "pausa_pensiero_ms": list(self._pausa),
