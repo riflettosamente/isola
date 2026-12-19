@@ -1,5 +1,6 @@
 # ROADMAP ISOLA
 
+**Versione:** 1.0.0  
 **Aggiornata:** 19-12-2026 (riallineamento dopo ripristino del runtime)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
