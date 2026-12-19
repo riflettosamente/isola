@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.7
+version: 0.5.8
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -313,8 +313,8 @@ class Conversazione:
 
         # Posizione e presenza vengono ricavate dallo STESSO contenuto letto
         # all'inizio del turno: nessuna seconda lettura e nessuna divergenza.
-        isola = re.search(r"Isola si trova in ([^.]+)\\.", stato_corporeo or "")
-        emi = re.search(r"Emi si trova in ([^.]+)\\.", stato_corporeo or "")
+        isola = re.search(r"Isola si trova in ([^.]+)\.", stato_corporeo or "")
+        emi = re.search(r"Emi si trova in ([^.]+)\.", stato_corporeo or "")
         etichetta_isola = isola.group(1).strip() if isola else ""
         etichetta_emi = emi.group(1).strip() if emi else ""
         try:
@@ -331,7 +331,7 @@ class Conversazione:
             if posizione_valida
             else "posizione di Isola non verificabile: non assumere alcuna stanza"
         )
-        stato = re.search(r"(Non sta compiendo[^.]*\\.)", stato_corporeo or "")
+        stato = re.search(r"(Non sta compiendo[^.]*\.)", stato_corporeo or "")
         if posizione_valida and stato:
             dove += " " + stato.group(1).strip()
 
