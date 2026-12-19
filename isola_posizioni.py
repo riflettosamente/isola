@@ -108,7 +108,7 @@ def aggiorna_interazione_corporea(uploads_dir, *, stato, chi="", azione="",
     if stato not in {"inizia", "termina"}:
         return "Stato non valido."
     if stato == "inizia":
-        if chi not in {"Emi", "Isola"} or destinatario not in {"Emi", "Isola"} or chi == destinatario:
+        if chi != "Emi" or destinatario != "Isola":
             return "Soggetti dell'interazione non validi."
         if not azione or len(azione) > 48 or not parte_corpo or len(parte_corpo) > 64 or "." in (azione + parte_corpo):
             return "Descrizione dell'interazione non valida."
