@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Ponte chat: sincronizzazione e interruzioni esplicite - v0.9.0
+# ISOLA // Ponte chat: sincronizzazione e interruzioni esplicite - v0.9.1
 # =====================================================================
 # Legge la proiezione della conversazione, conserva i ruoli e sincronizza
 # i messaggi già gestiti dal Controllore. Riconosce soltanto i comandi
@@ -20,16 +20,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 
-BRIDGE_VERSION = "v0.9.0"
+BRIDGE_VERSION = "v0.9.1"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # File dedicato scritto dalla Function di Open WebUI: se presente, ha
 # sempre la precedenza sugli altri .md/.txt della cartella.
 PREFERRED_CHAT_NAME = "isola_conversazione.txt"
-
-STATUS_WAITING_EMI = "IN_ATTESA_DI_EMI"
-TERMINAL_STATUSES = {"COMPLETATO", "ANNULLATO"}
-WAIT_TYPE_RESOLVE = "RISOLUZIONE"
 
 
 def message_signature(text: str) -> str:
@@ -224,37 +220,6 @@ class IsolaChatBridge:
 
     def emi_messages(self, text: str) -> List[ChatMessage]:
         return [m for m in self.parse_messages(text) if m.role == "emi"]
-
-    def conversation_context(
-        self,
-        before_index: Optional[int],
-        max_messages: int = 10,
-        max_chars: int = 1200,
-    ) -> str:
-        """Battute PRECEDENTI al messaggio corrente, con i ruoli. E' il
-        contesto che la chat di Open WebUI ha quando Gemma risponde: senza
-        questo, il pianificatore decide su una frase isolata e il
-        risultato si stacca dalla conversazione."""
-        if before_index is None:
-            return ""
-        try:
-            chat_file = self.current_chat_file()
-            if chat_file is None:
-                return ""
-            text = chat_file.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            return ""
-        items = self._parse_messages_with_keys(text)
-        recent = [m for m, _ in items if m.index < before_index][-max_messages:]
-        if not recent:
-            return ""
-        labels = {"emi": "Emi", "isola": "Isola", "system": "Sistema"}
-        ctx = "\n".join(
-            f"[{labels.get(m.role, m.role)}] {m.text}" for m in recent
-        )
-        if len(ctx) > max_chars:
-            ctx = "…" + ctx[-max_chars:]
-        return ctx
 
     def latest_isola_message(self) -> Optional[tuple]:
         """Ultimo messaggio DI ISOLA nella conversazione, con la sua firma
