@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.3.0
+version: 0.3.1
+
+0.3.1 — CONVERSIONE JFIF REALE
+  I file .jfif vengono decodificati con Pillow e ricodificati come JPEG
+  RGB standard prima della richiesta multimodale. Non si cambia l'originale.
+  Se la conversione fallisce, l'immagine non viene inviata in forma grezza.
 
 0.3.0 — SUPPORTO JFIF
   check_visual_memories() include .jfif e invia i byte JPEG con MIME
@@ -40,7 +45,7 @@ title: Isola - Diario Visivo e Introspezione
 author: Isola CustomTkinter
 description: Invia le immagini a LM Studio, gestisce i file .txt in
 memoryvision con protezione da errori temporanei e rinomina sicura.
-requirements: pydantic, requests
+requirements: pydantic, requests, pillow
 """
 
 import base64
@@ -233,8 +238,25 @@ class Tools:
         self.llm = None
 
     def _encode_image(self, image_path: Path) -> str:
-        with open(image_path, "rb") as img_file:
-            return base64.b64encode(img_file.read()).decode("utf-8")
+        """Codifica l'immagine; i JFIF vengono convertiti in JPEG RGB standard."""
+        image_bytes = image_path.read_bytes()
+        if image_path.suffix.lower() == ".jfif":
+            try:
+                from io import BytesIO
+                from PIL import Image, ImageOps
+
+                with Image.open(BytesIO(image_bytes)) as source:
+                    source.load()
+                    image = ImageOps.exif_transpose(source).convert("RGB")
+                    buffer = BytesIO()
+                    image.save(buffer, format="JPEG", quality=92, optimize=True)
+                    image_bytes = buffer.getvalue()
+            except Exception as exc:
+                raise ValueError(
+                    f"Impossibile convertire il file JFIF '{image_path.name}' "
+                    "in un JPEG standard leggibile da Gemma 4."
+                ) from exc
+        return base64.b64encode(image_bytes).decode("utf-8")
 
     def _chiama_llm(self, payload: dict) -> str:
         """Richiesta a LM Studio: worker unico se disponibile, altrimenti HTTP.
