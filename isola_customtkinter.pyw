@@ -720,6 +720,10 @@ class CicloPonte:
                 contesto_posizioni = contesto_presenza(presenza)
             except Exception:  # noqa: BLE001
                 pos = ""
+                contesto_posizioni = (
+                    "Presenza non verificabile: non è noto se Emi si trovi "
+                    "nella tua stessa stanza."
+                )
             outcome = self.pianificatore.plan_action(
                 risultato.source_text,
                 prior_refusal=precedente,
