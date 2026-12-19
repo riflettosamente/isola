@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.2
+version: 1.0.3
 
 1.0.0 — TAB AZIONI A DECISIONE SINGOLA
   Mostra solo obiettivo e frase completa di Gemma, senza fasi,
@@ -1722,7 +1722,9 @@ class FinestraQt(QMainWindow):
             return
         for etichetta in pagina.findChildren(QLabel):
             etichetta.setTextInteractionFlags(
-                Qt.TextInteractionFlag.TextSelectableByMouse)
+                Qt.TextInteractionFlag.TextSelectableByMouse
+                | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+            etichetta.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def _aggiorna_azione(self, forza: bool = False) -> None:
         """Aggiorna il TAB AZIONE (SEZ-07) e le etichette di stato.
@@ -1860,7 +1862,7 @@ class FinestraQt(QMainWindow):
             lay.addWidget(self._scheda(
                 "Nessuna attività fisica in corso.", QT_OFF,
                 "In attesa di Emi o di una decisione autonoma di Isola.",
-                spenta=True))
+                spenta=True, selezionabile=True))
         else:
             lay.addWidget(self._riga_memoria(
                 obiettivo or origine, origine, stato_leggibile, col_stato,
