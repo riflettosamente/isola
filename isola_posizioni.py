@@ -2,6 +2,11 @@
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
 version: 0.6.0
 
+0.6.0 — CONTESTO DI PRESENZA PER LE DECISIONI
+  contesto_presenza() espone a Gemma solo la relazione di presenza:
+  stessa stanza, stanza diversa senza indicare quale, oppure ignota.
+  Il file di stato continua a conservare entrambe le posizioni reali.
+
 0.4.1 — MOTIVO ESPPLICITO PER L'ETICHETTA NON VALIDA (docs/VERIFICA.md, A1)
   Il caso "mancante" gia' nominava chi manca; il caso "non valida" usava
   la stringa fissa "etichetta non riconosciuta (Isola o Emi)" e in chat
