@@ -1229,14 +1229,6 @@ class Controllore:
             self._decisione_richiesta_id = ""
             # FASE H24: anche qui la chat segue l'origine dell'episodio.
             parla = self._parla_in_chat(episodio)
-        episode_id = str((episodio or {}).get("id") or "")
-        episodi_memoryvision = self.__dict__.get("_episodi_memoryvision", set())
-        if episode_id and episode_id in episodi_memoryvision:
-            parla = False
-            LOGGER.info(
-                "risposta Azioni soppressa: MemoryVision ha già gestito la richiesta (%s)",
-                episode_id,
-            )
             if not isinstance(decisione, dict):
                 tentativi = self._decisione_fallimenti.get(episode_id, 0) + 1
                 self._decisione_fallimenti[episode_id] = tentativi
@@ -1554,6 +1546,14 @@ class Controllore:
         # riservata agli episodi chiesti da Emi: le attivita' di Isola
         # (requester="isola") restano silenti e finiscono nel log.
         parla = self._parla_in_chat(episodio)
+        episode_id = str((episodio or {}).get("id") or "")
+        episodi_memoryvision = self.__dict__.get("_episodi_memoryvision", set())
+        if episode_id and episode_id in episodi_memoryvision:
+            parla = False
+            LOGGER.info(
+                "risposta Azioni soppressa: MemoryVision ha già gestito la richiesta (%s)",
+                episode_id,
+            )
         # La risposta iniziale copre l'avvio e i singoli passi intermedi,
         # ma NON sostituisce il risultato finale: EPISODE_COMPLETED deve
         # arrivare in chat, altrimenti Emi resta con una frase al presente
