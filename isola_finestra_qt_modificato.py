@@ -580,6 +580,7 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
     m_isola = re.search(r"Isola si trova in ([^.]+)\.", letto or "")
     m_emi = re.search(r"Emi si trova in ([^.]+)\.", letto or "")
     m_stato = re.search(r"(Non sta compiendo[^.]*\.)", letto or "")
+    m_interazione = re.search(r"(Interazione fisica in corso: [^.]*\.)", letto or "")
     if chi == "emi":
         etichetta_emi = (stanza_nuova or "").strip()
         etichetta_isola = m_isola.group(1).strip() if m_isola else ""
