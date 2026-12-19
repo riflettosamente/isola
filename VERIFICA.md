@@ -18,7 +18,7 @@
 - `isola_posizioni.py` **0.7.0**: introduce la scrittura condivisa e atomica di `isola_stato_corporeo.txt`, oltre alla funzione che avvia o conclude un'interazione fisica.
 - `isola_azioni.py` **0.12.1**: usa la scrittura condivisa dello stato corporeo quando aggiorna la posizione di Isola, così da non cancellare l'interazione attiva.
 - `isola_finestra_qt_modificato.py` **1.0.5**: `componi_stato()` conserva l'interazione attiva quando cambia la stanza di Emi o Isola; `scrivi_posizione()` passa dalla funzione di aggiornamento condivisa.
-- `isola_controllore.py` **1.1.2**: oltre all'allineamento AFK e alla rimozione del parametro progressivo, sopprime la seconda battuta automatica al completamento quando l'episodio ha già ricevuto la risposta iniziale.
+- `isola_controllore.py` **1.1.3**: oltre all'allineamento AFK e alla rimozione del parametro progressivo, sopprime le seconde battute per le azioni di Emi e genera un report colloquiale per le iniziative AFK di Tempo Libero.
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
 
@@ -33,6 +33,18 @@ La soppressione riguarda soltanto la battuta in chat: il motore completa normalm
 **Verificato staticamente su `main`:** registrazione del marcatore prima della risposta iniziale; soppressione di entrambi gli eventi terminali/intermedi; permanenza del ramo `WAITING_EMI`; conservazione del salvataggio del resoconto.
 
 **Non ancora verificato a runtime:** esecuzione su Windows con LM Studio, inclusi un'azione breve e un'azione multi-passo. Non sono stati eseguiti test runtime né compilazione Python per questa modifica.
+
+### 1.2 Report colloquiale delle iniziative di Tempo Libero
+
+Il report riguarda esclusivamente gli episodi creati da `start_afk()` con `requester="isola"` e `condivisa=False`, cioè le decisioni di Tempo Libero. Le iniziative condivise e le azioni richieste da Emi non vengono coinvolte.
+
+Al termine dell'episodio, `_pubblica_report_tempo_libero()` confronta l'obiettivo scelto da Isola (`goal`), la descrizione formulata da Gemma e i passi che il motore registra come completati o ancora da eseguire. Il report viene formulato da Isola tramite Conversazione, in prima persona e con tono colloquiale: non usa intestazioni né formule come «durante il mio tempo libero». Non aggiunge attività, luoghi, sensazioni o motivazioni assenti dai dati.
+
+Se l'episodio termina mentre Emi sta scrivendo o un'altra voce è già in corso, il report resta pendente e viene integrato nel successivo turno generato, evitando una seconda voce concorrente. Anche l'abbandono deciso nella valutazione di ripresa salva il resoconto e attiva lo stesso percorso. Il resoconto descrive l'avanzamento narrativo del mondo simulato, non una verifica fisica esterna.
+
+**Verificato staticamente su `main`:** filtro AFK/Tempo Libero; confronto tra obiettivo, passo e indice effettivo; invio diretto quando la chat è libera; accodamento al turno successivo quando Emi scrive; salvataggio anche in caso di abbandono H24.
+
+**Non ancora verificato a runtime:** generazione del report con LM Studio, tono colloquiale, assenza di doppie battute e gestione di un'interruzione reale. Non sono stati eseguiti test runtime né compilazione Python per questa modifica.
 
 ### 2. Contratto della prima versione delle interazioni fisiche
 
