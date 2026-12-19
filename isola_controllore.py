@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.2
+version: 1.0.3
 
 1.0.1 — CONTESTO DI PRESENZA AL PIANIFICATORE
   Le decisioni ricevono lo stato di presenza verificato: stessa stanza,
@@ -2780,6 +2780,9 @@ class Controllore:
 
     def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
+        presenza = leggi_presenza(
+            getattr(self.cognizione, "uploads_dir", None)
+        )
         # H24 Fase 2, passo 5 — il contesto dell'assenza entra SOLO nel
         # turno normale: con contesto_decisione (messaggi di servizio,
         # planner occupato, errore) non ha senso e non va inquinato.
@@ -2792,11 +2795,13 @@ class Controllore:
                 assenza = ""
         if contesto_decisione.strip():
             esito = self.conversazione.rispondi(
-                testo, contesto_decisione=contesto_decisione
+                testo, contesto_decisione=contesto_decisione,
+                presenza_verificata=presenza,
             )
         else:
             esito = self.conversazione.rispondi(
-                testo, contesto_assenza=assenza)
+                testo, contesto_assenza=assenza,
+                presenza_verificata=presenza)
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
@@ -2816,8 +2821,12 @@ class Controllore:
 
         def genera() -> None:
             try:
+                presenza = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None)
+                )
                 esito = self.conversazione.rispondi(
-                    "", contesto_decisione=contesto_decisione, solo_isola=True
+                    "", contesto_decisione=contesto_decisione, solo_isola=True,
+                    presenza_verificata=presenza,
                 )
                 if esito.get("eseguito"):
                     self._mostra_risposta(esito.get("risposta", ""))
