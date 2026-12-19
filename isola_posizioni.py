@@ -1,6 +1,6 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.6.0
+version: 0.7.0
 
 0.6.0 — CONTESTO DI PRESENZA PER LE DECISIONI
   contesto_presenza() espone a Gemma solo la relazione di presenza:
@@ -48,6 +48,7 @@ NON MODIFICA: motore cognitivo, pianificatore, motore azioni, archivi.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import threading
@@ -56,7 +57,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
+LOGGER = logging.getLogger("isola.posizioni")
 
 FILE_STATO = "isola_stato_corporeo.txt"
 _STATO_LOCK = threading.RLock()
