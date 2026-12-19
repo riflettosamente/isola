@@ -366,24 +366,15 @@ LOGGER = logging.getLogger(__name__)
 # ---------------------------------------------------------------------
 # ATTIVITA' CONDIVISA (docs/VERIFICA.md sez. 2.4)
 # ---------------------------------------------------------------------
-# RICONOSCIMENTO DELLA CONCLUSIONE — conservativo (0.8.2).
-# Prima era una semplice corrispondenza di sottostringa: «Non abbiamo
-# finito», «Hai finito?» e «Non credo che abbiamo finito» chiudevano
-# l'attivita' per FALSO POSITIVO. Ora un match vale SOLO se:
-#   (a) cade in una frase DICHIARATIVA (nessun "?" nella frase);
-#   (b) non e' negato nelle 4 parole precedenti della stessa frase;
-#   (c) non e' seguito da un incerto («ci siamo quasi»);
-#   (d) il messaggio non esprime intenzione di continuare
-#       («continuiamo», «possiamo continuare», «andiamo avanti», …).
-# L'unica via di chiusura resta QUESTA: la regola "nuova azione
-# esplicita di Emi" e' stata REVOCATA (0.8.1). In caso di dubbio
-# l'attivita' RESTA APERTA, che e' la scelta prudente.
+# La conclusione non viene più riconosciuta con regole lessicali:
+# il Pianificatore la valuta insieme al messaggio e al residuo condiviso.
+# Qui restano soltanto la costruzione del contesto e l'applicazione
+# tecnica del booleano validato.
 def istruzione_proseguimento(residuo: dict) -> str:
     """Istruzione al Pianificatore quando un'attivita' e' gia' aperta.
 
-    Va SOLO nel `conversation` di plan_action: non entra in
-    registro_azioni() ne' in contesto_assenza(), che sono prompt della
-    chat e non del Pianificatore.
+    Viene passato separatamente dalla cronologia a plan_action, così
+    il residuo non viene perso quando la cronologia supera il limite.
     """
     if not isinstance(residuo, dict) or not residuo:
         return ""
