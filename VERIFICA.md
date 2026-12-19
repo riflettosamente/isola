@@ -5,6 +5,62 @@
 
 > Questa sezione integra e aggiorna la precedente analisi, che resta conservata sotto come fotografia storica. In caso di differenza, per lo stato attuale del codice prevale questa sezione.
 
+
+## Aggiornamento operativo — interazioni corporee e stato corrente
+
+**Aggiornato:** 19-12-2026  
+**Riferimento:** branch `main`. Questa fotografia è successiva alle sezioni storiche sottostanti e prevale sulle versioni e sulle descrizioni dei flussi che risultano superate.
+
+### 1. Stato dei file correnti
+
+- `isola_customtkinter.pyw` **1.6.6**: registra lo strumento conversazionale `aggiorna_interazione_corporea`, collegato a `isola_posizioni.aggiorna_interazione_corporea()`. La registrazione è affidata al tool-calling di Gemma, non a un parser lessicale del Controllore.
+- `isola_conversazione.py` **0.5.11**: istruisce Gemma a registrare soltanto contatti fisici espliciti nel presente e inserisce nel system prompt l'interazione attualmente presente nel file corporeo, distinguendola dalle azioni autonome di Isola.
+- `isola_posizioni.py` **0.7.0**: introduce la scrittura condivisa e atomica di `isola_stato_corporeo.txt`, oltre alla funzione che avvia o conclude un'interazione fisica.
+- `isola_azioni.py` **0.12.1**: usa la scrittura condivisa dello stato corporeo quando aggiorna la posizione di Isola, così da non cancellare l'interazione attiva.
+- `isola_finestra_qt_modificato.py` **1.0.5**: `componi_stato()` conserva l'interazione attiva quando cambia la stanza di Emi o Isola; `scrivi_posizione()` passa dalla funzione di aggiornamento condivisa.
+- `isola_controllore.py` **1.0.8**: nessuna modifica per questa funzionalità.
+- `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
+- `isola_pianificatore.py` **0.15.4**: non riceve più il contesto dei rifiuti precedenti come vincolo per le nuove richieste.
+
+### 2. Contratto della prima versione delle interazioni fisiche
+
+La prima implementazione copre deliberatamente un caso circoscritto: **un contatto fisico esplicito compiuto da Emi e ricevuto da Isola**.
+
+- All'inizio, Gemma può invocare lo strumento con `stato="inizia"`, indicando chi compie il gesto, il verbo al gerundio, la parte del corpo e il destinatario.
+- Il codice accetta in questa versione soltanto `chi="Emi"` e `destinatario="Isola"`; non registra ancora gesti compiuti da Isola verso Emi né interazioni reciproche.
+- Durante il contatto, il file contiene una frase separata, ad esempio: `Interazione fisica in corso: Emi sta massaggiando i piedi di Isola.`
+- Quando il contatto termina, Gemma può invocare lo strumento con `stato="termina"`; la frase dell'interazione attiva viene rimossa.
+- È prevista una sola interazione fisica attiva alla volta. L'avvio di una nuova interazione sostituisce l'eventuale interazione precedente.
+- La frase `Non sta compiendo alcuna azione fisica.` resta distinta: descrive l'assenza di un'azione autonoma di Isola e non viene usata per negare che Isola stia ricevendo un contatto.
+
+Il file corporeo distingue quindi la posizione, l'eventuale azione autonoma e il contatto fisico ricevuto. Non sono ancora modellati intensità, durata, sensazioni tattili, reazioni fisiologiche o più contatti simultanei.
+
+### 3. Integrità e sincronizzazione dello stato
+
+Gli aggiornamenti del file passano da `modifica_stato_corporeo()`: la modifica viene serializzata nel processo, scritta in un file temporaneo, sincronizzata con `fsync` e resa visibile con `os.replace`. Gli aggiornamenti della posizione usano la stessa funzione, evitando che un cambio stanza sovrascriva il testo dell'interazione.
+
+La serializzazione con `RLock` protegge le chiamate concorrenti nello stesso processo Python. Non costituisce un lock inter-processo: se più processi indipendenti scrivessero contemporaneamente lo stesso file, servirebbe una protezione ulteriore.
+
+### 4. Verifiche ancora necessarie
+
+**Verificato staticamente su `main`:**
+- registrazione dello strumento nella shell;
+- istruzioni a Gemma e inclusione dello stato dell'interazione nel contesto conversazionale;
+- validazione dei soggetti ammessi nella prima versione;
+- scrittura atomica e rimozione della frase all'atto della conclusione;
+- conservazione dell'interazione durante gli aggiornamenti di posizione.
+
+**Non ancora verificato a runtime:**
+1. Emi dice «Ti massaggio i piedi» e Gemma avvia effettivamente il tool-calling.
+2. Il file corporeo mostra l'interazione senza eliminare le posizioni o la frase sull'azione autonoma.
+3. Isola continua a riconoscere l'interazione nei turni successivi.
+4. Emi conclude il massaggio e Gemma invoca lo strumento per rimuoverlo.
+5. Un cambio di stanza durante un'interazione non la cancella.
+6. Una frase ipotetica, ricordata o immaginaria non produce una registrazione fisica.
+
+Queste verifiche non sono state eseguite da GitHub: fino alla prova sul PC, la funzionalità va considerata **implementata staticamente, ma non ancora collaudata nel runtime**.
+
+
 ## 1. Stato attuale dei componenti esaminati
 
 - `isola_customtkinter.pyw` **1.6.4**: nel runtime Qt, quando il Controllore è collegato, `CicloPonte.tick()` mantiene audit della posizione e percezione ambientale, aggiorna il cursore della proiezione chat con `poll_new_emi_messages()` e termina senza chiamare `ponte.process()`. Il dispatch chat alternativo resta disponibile soltanto in modalità standalone.
