@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.7
+version: 1.0.8
+
+1.0.8 — INTERRUZIONE ESPLICITA E CONTESTUALE
+  Il riconoscimento dello stop viene eseguito solo se esiste un episodio
+  aperto. Le frasi ordinarie e le negazioni passano alla valutazione normale.
 
 1.0.7 — RISPOSTA UNICA PER LE OPERAZIONI MEMORYVISION
   Se una risposta iniziale usa check_visual_memories, save_visual_note
@@ -2775,11 +2779,6 @@ class Controllore:
 
         # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
         # dall'episodio operativo corrente, poi lo passa a Gemma.
-        episodio_aperto = (
-            isinstance(episodio_attivo, dict)
-            and str(episodio_attivo.get("status") or "")
-            not in ("COMPLETATO", "ANNULLATO")
-        )
         if episodio_aperto and episodio_attivo.get("condivisa"):
             try:
                 with self._mx_avanzamento:
