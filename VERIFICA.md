@@ -18,9 +18,9 @@
 - `isola_posizioni.py` **0.7.0**: introduce la scrittura condivisa e atomica di `isola_stato_corporeo.txt`, oltre alla funzione che avvia o conclude un'interazione fisica.
 - `isola_azioni.py` **0.12.1**: usa la scrittura condivisa dello stato corporeo quando aggiorna la posizione di Isola, così da non cancellare l'interazione attiva.
 - `isola_finestra_qt_modificato.py` **1.0.5**: `componi_stato()` conserva l'interazione attiva quando cambia la stanza di Emi o Isola; `scrivi_posizione()` passa dalla funzione di aggiornamento condivisa.
-- `isola_controllore.py` **1.1.0**: allineata la registrazione delle decisioni AFK; rimossa la chiamata residua al parametro del flusso progressivo.
+- `isola_controllore.py` **1.1.1**: allineata la registrazione delle decisioni AFK e rimossa la chiamata residua al parametro del flusso progressivo.
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
-- `isola_pianificatore.py` **0.15.4**: non riceve più il contesto dei rifiuti precedenti come vincolo per le nuove richieste.
+- `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
 
 ### 2. Contratto della prima versione delle interazioni fisiche
 
