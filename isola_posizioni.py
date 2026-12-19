@@ -2,6 +2,11 @@
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
 version: 0.7.0
 
+0.7.0 — INTERAZIONI CORPOREE
+  Aggiunge una scrittura atomica condivisa dello stato corporeo e la
+  registrazione dei contatti fisici espliciti ricevuti da Isola.
+  Le posizioni e le interazioni vengono preservate durante gli aggiornamenti.
+
 0.6.0 — CONTESTO DI PRESENZA PER LE DECISIONI
   contesto_presenza() espone a Gemma solo la relazione di presenza:
   stessa stanza, stanza diversa senza indicare quale, oppure ignota.
