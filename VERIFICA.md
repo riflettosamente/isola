@@ -1,6 +1,6 @@
 # Aggiornamento architetturale e stato delle verifiche
 **Aggiornato:** 19-12-2026  
-**Riferimento:** branch `main`, dopo gli interventi su runtime Qt, Controllore e Pianificatore.  
+**Riferimento:** branch `main`, dopo gli interventi su runtime Qt, Controllore, Pianificatore e consegna report AFK.  
 **Natura della verifica:** ispezione statica dei file GitHub. Non equivale a test di esecuzione con LM Studio.
 
 > Questa sezione integra e aggiorna la precedente analisi, che resta conservata sotto come fotografia storica. In caso di differenza, per lo stato attuale del codice prevale questa sezione.
@@ -18,7 +18,7 @@
 - `isola_posizioni.py` **0.7.0**: introduce la scrittura condivisa e atomica di `isola_stato_corporeo.txt`, oltre alla funzione che avvia o conclude un'interazione fisica.
 - `isola_azioni.py` **0.12.1**: usa la scrittura condivisa dello stato corporeo quando aggiorna la posizione di Isola, così da non cancellare l'interazione attiva.
 - `isola_finestra_qt_modificato.py` **1.0.5**: `componi_stato()` conserva l'interazione attiva quando cambia la stanza di Emi o Isola; `scrivi_posizione()` passa dalla funzione di aggiornamento condivisa.
-- `isola_controllore.py` **1.1.3**: oltre all'allineamento AFK e alla rimozione del parametro progressivo, sopprime le seconde battute per le azioni di Emi e genera un report colloquiale per le iniziative AFK di Tempo Libero.
+- `isola_controllore.py` **1.1.4**: oltre all'allineamento AFK e alla rimozione del parametro progressivo, sopprime le seconde battute per le azioni di Emi e genera report colloquiali per le iniziative AFK di Tempo Libero, mantenendoli pendenti fino alla generazione effettiva.
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
 
@@ -40,11 +40,19 @@ Il report riguarda esclusivamente gli episodi creati da `start_afk()` con `reque
 
 Al termine dell'episodio, `_pubblica_report_tempo_libero()` confronta l'obiettivo scelto da Isola (`goal`), la descrizione formulata da Gemma e i passi che il motore registra come completati o ancora da eseguire. Il report viene formulato da Isola tramite Conversazione, in prima persona e con tono colloquiale: non usa intestazioni né formule come «durante il mio tempo libero». Non aggiunge attività, luoghi, sensazioni o motivazioni assenti dai dati.
 
-Se l'episodio termina mentre Emi sta scrivendo, il report resta pendente e viene integrato nella risposta successiva. Se invece è già in corso un'altra voce, il Controllore ritenta l'invio nei tick successivi e lo pubblica appena la chat è libera, evitando sovrapposizioni. Anche l'abbandono deciso nella valutazione di ripresa salva il resoconto e attiva lo stesso percorso. Il resoconto descrive l'avanzamento narrativo del mondo simulato, non una verifica fisica esterna.
+Se l'episodio termina mentre Emi sta scrivendo, il report resta pendente e viene integrato nella risposta successiva. Se viene avviata una voce autonoma, il report resta in coda fino a quando Conversazione conferma che la risposta è stata generata: il solo avvio del thread non equivale a consegna. Un identificatore in corso impedisce invii duplicati e impedisce che lo stesso report venga contemporaneamente inserito in un turno chat. Se LM Studio o Conversazione falliscono, il report resta pendente e può essere ritentato nei tick successivi. Anche l'abbandono deciso nella valutazione di ripresa salva il resoconto e attiva lo stesso percorso. Il resoconto descrive l'avanzamento narrativo del mondo simulato, non una verifica fisica esterna.
 
-**Verificato staticamente su `main`:** filtro AFK/Tempo Libero; confronto tra obiettivo, passo e indice effettivo; invio diretto quando la chat è libera; accodamento al turno successivo quando Emi scrive; salvataggio anche in caso di abbandono H24.
+**Verificato staticamente su `main`:** filtro AFK/Tempo Libero; confronto tra obiettivo, passo e indice effettivo; coda mantenuta fino all'esito positivo di `Conversazione.rispondi()`; rimozione del report soltanto dopo generazione riuscita; esclusione dei report già in corso dai turni chat; mantenimento in coda dopo errore.
 
 **Non ancora verificato a runtime:** generazione del report con LM Studio, tono colloquiale, assenza di doppie battute e gestione di un'interruzione reale. Non sono stati eseguiti test runtime né compilazione Python per questa modifica.
+
+### 1.3 Validazione rigorosa dei booleani del piano
+
+`isola_validazione_piano.py` accetta ora come booleani soltanto valori Python `True` e `False`, cioè i booleani effettivi prodotti dal parsing JSON. Valori di altro tipo non vengono convertiti con `bool()`: `condivisa` usa il valore prudenziale `False`, mentre `rivalutabile` conserva il default `True` previsto dal contratto in caso di campo assente o malformato. In questo modo la stringa `"false"` non può diventare `True` per coercizione.
+
+**Verificato staticamente:** i due campi usano `_json_bool()`; non restano coercizioni permissive per `condivisa` o `rivalutabile`.
+
+**Non ancora verificato a runtime:** casi con output JSON malformato o campi booleani di tipo errato.
 
 ### 2. Contratto della prima versione delle interazioni fisiche
 
