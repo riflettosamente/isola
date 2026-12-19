@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.2
+version: 0.5.3
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -332,6 +332,18 @@ class Conversazione:
             # stanza predefinita.
             dove = ("posizione di Isola non registrata: non sai dove ti "
                     "trovi, non assumere alcuna stanza")
+        # La posizione di Isola e' un fatto fisico del turno corrente,
+        # non una ricostruzione narrativa. Deve prevalere sulla cronologia.
+        contesto_posizione = (
+            "\n\n[Posizione fisica attuale di Isola, verificata dal sistema]\n"
+            + dove
+            + "\nQuesto dato descrive dove ti trovi ADESSO ed e' prioritario "
+              "rispetto a qualsiasi posizione citata nella cronologia, nei "
+              "ricordi o in precedenti narrazioni. Se una frase precedente "
+              "indica un'altra stanza, considerala superata. Non raccontare "
+              "la posizione precedente come se fosse quella attuale. Se la "
+              "posizione non e' registrata, non inventarne una."
+        )
         # FASE 3 — percezione visiva LOCALE nella conversazione: entra
         # SOLO quando Isola ed Emi sono nella stessa stanza (cio' che
         # l'arrivo rende possibile). In stanze diverse NON viene
@@ -365,10 +377,10 @@ class Conversazione:
 
         if vista:
             return (
-                f"{base}\n\n[Dove sei]: {dove}"
+                f"{base}{contesto_posizione}"
                 f"{contesto_presenza}\n\n[Percezione]: {vista}"
             )
-        return f"{base}\n\n[Dove sei]: {dove}{contesto_presenza}"
+        return f"{base}{contesto_posizione}{contesto_presenza}"
 
     def _stato_corporeo(self) -> str:
         """La posizione DI ISOLA e il SUO stato, dal file di verita'.
