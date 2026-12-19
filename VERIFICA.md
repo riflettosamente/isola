@@ -18,7 +18,7 @@
 - `isola_posizioni.py` **0.7.0**: introduce la scrittura condivisa e atomica di `isola_stato_corporeo.txt`, oltre alla funzione che avvia o conclude un'interazione fisica.
 - `isola_azioni.py` **0.12.1**: usa la scrittura condivisa dello stato corporeo quando aggiorna la posizione di Isola, così da non cancellare l'interazione attiva.
 - `isola_finestra_qt_modificato.py` **1.0.5**: `componi_stato()` conserva l'interazione attiva quando cambia la stanza di Emi o Isola; `scrivi_posizione()` passa dalla funzione di aggiornamento condivisa.
-- `isola_controllore.py` **1.0.8**: nessuna modifica per questa funzionalità.
+- `isola_controllore.py` **1.1.0**: allineata la registrazione delle decisioni AFK; rimossa la chiamata residua al parametro del flusso progressivo.
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.4**: non riceve più il contesto dei rifiuti precedenti come vincolo per le nuove richieste.
 
@@ -102,7 +102,7 @@ Non dichiarare quindi il sistema dei rifiuti già dismesso: nel runtime Qt il ve
 
 ## 5. Flusso progressivo: rimosso
 
-La verifica dei callsite nel repository ha confermato che il percorso Qt ordinario avvia le richieste di Emi con `plan_action(..., fase_progressiva=False)` e `start_generated()`, mentre le iniziative H24 usano `decidi_afk()` e `start_afk()`. Non esiste un ingresso applicativo che crei episodi staged né un meccanismo che li ripristini dalla persistenza.
+La verifica dei callsite nel repository ha confermato che il percorso Qt ordinario avvia le richieste di Emi con `plan_action()` e `start_generated()`, mentre le iniziative H24 usano `decidi_afk()` e `start_afk()`. Non esiste un ingresso applicativo che crei episodi staged né un meccanismo che li ripristini dalla persistenza. Il parametro `fase_progressiva` e le relative istruzioni condizionali sono stati eliminati dal Pianificatore: non rimane un ramo operativo dedicato alla modalità staged.
 
 Il flusso staged è stato quindi rimosso in modo coordinato dai moduli `isola_azioni.py`, `isola_controllore.py`, `isola_pianificatore.py` e `isola_customtkinter.pyw`. Sono stati eliminati `start_staged()`, le funzioni di gestione delle fasi, `plan_next_phase()`, `judge_reply()`, la coda e i callback di rivalutazione, il chiarimento progressivo e gli stati/campi dedicati. `WAITING_EMI` e `resume_generated()` restano intatti: servono agli imprevisti delle azioni normali. Restano intatti anche `valuta_ripresa()` e il ciclo H24.
 
@@ -126,7 +126,7 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 
 - `isola_azioni.py`: rimossi `start_staged()`, `append_phase()`, `wait_staged_for_emi()`, `resume_staged_decision()`, `finish_staged()`, il confronto lessicale delle fasi e gli stati/campi usati soltanto dal percorso progressivo. Il completamento delle azioni normali continua a passare da `_complete_episode()`.
 - `isola_controllore.py`: rimossi coda, callback, retry, applicazione delle decisioni progressive, gestione dell'evento `PHASE_COMPLETED` e interpretazione dei chiarimenti progressivi. Restano i meccanismi generali di sospensione/ripresa e `WAITING_EMI`.
-- `isola_pianificatore.py`: rimossi `plan_next_phase()` e `judge_reply()`; resta `valuta_ripresa()`, distinta e necessaria alla ripresa delle iniziative autonome.
+- `isola_pianificatore.py`: rimossi `plan_next_phase()`, `judge_reply()`, il parametro `fase_progressiva` e il blocco di prompt che attivava la pianificazione per fasi; resta `valuta_ripresa()`, distinta e necessaria alla ripresa delle iniziative autonome.
 - `isola_customtkinter.pyw`: rimossi worker e prenotazione dedicati alla rivalutazione progressiva; resta la prenotazione condivisa del Pianificatore per richieste normali e iniziative H24.
 - `isola_validazione_piano.py`: rimossa `sanitize_judgement()`, rimasta senza chiamanti dopo la rimozione di `judge_reply()`. Le altre funzioni di validazione sono conservate.
 
