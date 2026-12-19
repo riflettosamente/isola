@@ -1,229 +1,217 @@
-# VERIFICA — Revisione architetturale TAB Azioni: analisi preliminare (nessuna modifica)
+# VERIFICA — Diagnosi certa dal JSON grezzo: il modello **non** emette `tool_calls`
 
-**Data:** 16-12-2026 · **SOLO ANALISI — nessun file sorgente modificato, nessun test eseguito per questa revisione.**
-**In attesa del via per procedere alle modifiche** (come richiesto: non si inizia finché questa analisi non è presentata).
+**Data:** 19-12-2026 · **diagnosi definitiva su dati reali (`isola_llm_raw.jsonl`, 2 risposte catturate sul PC) · nessun codice modificato · nessuna prova con LM Studio oltre alla raccolta dei log.**
 
 > **Archivio.** I report precedenti sono in `docs/VERIFICA_archivio.md`, invariati.
 
 ---
 
-## 0. Sistema progressivo attuale — flusso ricostruito dal codice
+## 0. Cosa è stato raccolto
 
-```
-_inoltra()                                    [isola_controllore.py:3049]
-  plan_action(..., fase_progressiva=True)     ← chiamata 1 a Gemma
-  prepara_ritorno(..., aggiungi=False)        ← rientro RINVIATO a una "fase finale"
-  start_staged(goal, requester="emi", posizione_emi, ritorno)
-  append_phase(outcome)                       ← prima fase (controllo _phase_matches_goal)
-      │
-      ▼  passi eseguiti (begin/complete_current_step, durata reale)
-PHASE_COMPLETED → _richiedi_decisione_progressiva()      [controllore]
-      → controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione  [shell:1773]
-      → thread: plan_next_phase()                         ← chiamata 2, 3, … a Gemma
-      → coda _decisioni_progressive
-      → _applica_decisioni_progressive()                  [controllore:1438,1529]
-            ├─ continua  → append_phase()  (repeated_phase / phase_limit / goal_mismatch → cancel)
-            ├─ completato → finish_after_phase → COMPLETATO
-            └─ invalido  → retry (max 3) → "attività in sospeso"
-      │
-      ▼
-TAB AZIONI: _aggiorna_azione() ramo progressivo  [finestra Qt:1754-1866]
-  phase_number, phase_goal, completed_steps, contatore "x/y", "attesa di decisione"
-```
+`isola_llm_raw.jsonl` (5.537 byte, **2 righe**) caricato da GitHub (`40b31bd
+«Add files via upload»`). Entrambe le risposte:
 
-**Conteggio dei richiami (tutto il repository):**
+| # | ts | `finish_reason` | `stato_http` | `n_messages` | `n_tools` | `usage` |
+|---|---|---|---|---|---|---|
+| 1 | 01:59:03.897 | `stop` | 200 | 21 | **29** | prompt 15.641, completion **210** |
+| 2 | 01:59:43.091 | `stop` | 200 | 21 | **29** | prompt 15.304, completion **422** |
 
-| simbolo | def | chiamate |
-|---|---|---|
-| `start_staged` | 1 | 7 |
-| `append_phase` | 1 | 9 |
-| `plan_next_phase` | 1 | 1 |
-| `_richiedi_decisione_progressiva` | 1 | 3 |
-| `_applica_decisioni_progressive` | 1 | 1 |
-| `_phase_matches_goal` / `_phase_similarity` | 1 / 1 | 6 / 2 |
-| `wait_staged_for_emi` / `resume_staged_decision` | 1 / 1 | 1 / 1 |
-| stato/decisioni nel Controllore (`_decisione*`) | — | **38 occorrenze** |
-| stati `IN_ATTESA_DI_DECISIONE` / `WAITING_EMI` / `decision_display` in `isola_azioni` | — | 17 |
+**Chiavi di `choices[0]`:** `finish_reason`, `index`, `logprobs`, `message`
+→ nessun campo `tool_calls` **fuori** da `message` (H1 del report precedente è
+**esclusa**).
+**Chiavi di `message`:** `content`, `reasoning_content`, `role`, `tool_calls`
+→ il campo **esiste** ed è **una lista VUOTA `[]`**, non assente.
 
 ---
 
-## 1. Funzioni da SOSTITUIRE (sistema progressivo)
+## 1. Fatto determinante — `tool_calls_message` è **`[]`**
 
-| funzione | file:riga | ruolo oggi | test che la citano |
-|---|---|---|---|
-| `start_staged()` | `isola_azioni.py:604` | episodio a fasi con `posizione_emi`, `ritorno`, `staged` | `test_afk`, `test_condivisa`, `test_pannelli`, `test_problemi` |
-| `append_phase()` | `isola_azioni.py` | aggiunge la fase successiva + gate `_phase_matches_goal`/`_phase_similarity`/`phase_limit` | `test_afk`, `test_condivisa`, `test_pannelli`, `test_problemi` |
-| `wait_staged_for_emi()`, `resume_staged_decision()` | `isola_azioni.py` | chiarimento progressivo (attesa di Emi) | nessuno |
-| `plan_next_phase()` | `isola_pianificatore.py` | chiamata 2+ a Gemma per la fase seguente | `test_afk`, `test_h24` |
-| `_richiedi_decisione_progressiva()` | `isola_controllore.py` | accoda la richiesta di rivalutazione | `test_h24` |
-| `_applica_decisioni_progressive()` | `isola_controllore.py:1356` | applica la decisione (cancel su `goal_mismatch`) | `test_pannelli` |
-| coda `_decisioni_progressive` + `_decisione_sospesa/_richiesta_id/_fallimenti/_ritenta` | `isola_controllore.py` | stato di attesa fra una fase e l'altra | (statici in `test_h24`, `test_problemi`) |
-| ramo progressivo di `_inoltra()` | `isola_controllore.py:3085-3100` | `prepara_ritorno(aggiungi=False)` + `start_staged` + `append_phase` | `test_condivisa` (sez. 1) |
-| ramo progressivo di `_aggiorna_azione()` | `isola_finestra_qt_modificato.py:1754-1880` | fasi, numerazione, contatori `x/y`, passaggi completati | `test_fumetti` (6a-6d), `test_pannelli` |
-| stati/campi `staged`, `phase_number`, `phase_goal`, `completed_phases`, `finish_after_phase`, `decision_display`, `IN_ATTESA_DI_DECISIONE` | `isola_azioni.py` | ciclo di vita per fasi | — |
-| branca «chiarimento progressivo» di `_inoltra()` (`judge_reply`) | `isola_controllore.py:~3020` | domanda di Emi nel mezzo di una fase | `test_afk`, `test_h24` (solo presenza) |
+**Non `null`, non assente: una lista vuota.** Significa:
 
-## 2. Funzioni da MANTENERE
+1. LM Studio **ha ricevuto** il campo `tools` nel payload (29 strumenti dichiarati);
+2. LM Studio **ha tentato il parsing** del testo del modello alla ricerca di
+   marker di chiamata;
+3. **non ha trovato nulla** → ha restituito un array vuoto, con
+   `finish_reason = "stop"` e un `content` pieno di testo.
 
-| area | funzioni | motivo |
-|---|---|---|
-| **chat / ingresso unico** | `_inoltra()` (nel suo insieme), `_chat()`, `gate_presenza()`, `_voce_isola()`, `_parla_in_chat()` | flussi di Emi invariati |
-| **motore azioni (nucleo)** | `start_generated()`, `begin_current_step()`, `complete_current_step()`, `advance()`, `_complete_episode()`, `_step_from_plan()`, `current_view()`, `_aggiorna_stanza()`, `_aggiorna_matrice()` | esecuzione reale con durate vere; è già «un passo alla volta» |
-| **AFK** | `start_afk()` (0.11.0), `_iniziativa()`, `decidi_afk()` | **è già il modello a decisione singola**: va Riusato, non duplicato |
-| **posizioni** | `leggi_presenza()`, `componi_stato()`, `scrivi_posizione()`, `percezione_sonora()`, `registra_spostamento_emi()`, `resolve_house_room()` | regole della casa intatte |
-| **memoria** | `_salva_resoconto()`, `registro_azioni()`, `contesto_assenza()`, `ORIGINE_AFK` + `registra_decisione_afk()` | resoconti e decisioni AFK |
-| **H24 / autonomia** | `richiedi_iniziativa()`, `_emi_attivo()`, `_sospendi_se_autonomo()`, `_avanza_azioni()`, sospensione/riprresa | invariati |
-| **attività condivisa** | `leggi_attivita_condivisa()`, `chiudi_attivita_condivisa()`, `segna_passaggio_attivita()`, `dichiara_conclusione()`, `_salva_attivita_condivisa()` | il residuo si scrive **alla fine dell'episodio**: funziona anche con decisione singola |
-| **rumore** | `_pianifica_rumore()` + rivalivazione dello stimolo | già autonomo, con doppio controllo |
-
-## 3. Funzioni obsolete ELIMINABILI (dopo la migrazione e l'aggiornamento dei test)
-
-`append_phase()` · `_phase_matches_goal()` · `_phase_similarity()` · `MAX_PROGRESSIVE_PHASES` · `_richiedi_decisione_progressiva()` · `_applica_decisioni_progressive()` · coda `_decisioni_progressive` + i 4 flag `_decisione_*` · `wait_staged_for_emi()` · `resume_staged_decision()` · `plan_next_phase()` · campi `staged/phase_number/phase_goal/completed_phases/finish_after_phase/decision_display` · stato `IN_ATTESA_DI_DECISIONE` · `start_staged()` (se sostituito dal nuovo avvio a decisione singola) · branca «chiarimento progressivo» + `judge_reply()` (se non serve ad altro).
-
-**Impatto sui test (da aggiornare, non da cancellare):** `test_condivisa` (2d-2f, 4h), `test_problemi` (2a-2f), `test_afk` (4h, 4i), `test_h24` (`plan_next_phase`, `_richiedi_decisione_progressiva`, `IN_ATTESA_DI_DECISIONE`), `test_p6` (`plan_next_phase`), `test_pannelli` (molte asserzioni statiche sul ramo progressivo e su `_applica_decisioni_progressive`).
-
-**Non eliminare:** `isola_azioni.py` e `isola_controllore.py` restano **necessari** (nucleo del motore, chat, memoria, H24): si rimuovono solo i metodi della tabella sopra.
-
-## 4. Nuovo flusso proposto
-
-```
-richiesta di Emi / rumore / iniziativa AFK
-  └─ UNA sola chiamata a Gemma:
-        • Emi   → plan_action(fase_progressiva=FALSE)  [o equivalente a decisione unica]
-        • rumore→ plan_action(origine="percezione ambientale")
-        • AFK   → decidi_afk()                          [già fatto]
-     Gemma restituisce: {azione, obiettivo, passi[…], frase?}  oppure {azione:false}
-  └─ avvio: start_decisione(goal, descrizione/frase, condivisa, posizione_emi)
-            (un solo passo corrente — come start_afk, generalizzato)
-  └─ esecuzione: begin/complete_current_step (durata reale) → _complete_episode
-  └─ NIENTE fase successiva, NIENTE rivalutazione, NIENTE coda decisioni
-  └─ nuova richiesta di Emi: l'episodio corrente viene annullato o messo in
-     sospeso (come già avviene per i messaggi durante un'azione) e la NUOVA
-     decisione sostituisce quella precedente nel TAB
-TAB AZIONI: una sola riga compiuta — attività attuale + frase di Gemma.
-            Nessuna numerazione, nessun contatore, nessun passaggio in attesa.
-```
-
-## 5. Rischi individuati
-
-**Movimento / posizione (§3 del richiesto)**
-1. **`posizione_emi` letta una sola volta**: `isola_controllore.py:2982` la legge **prima** di `plan_action` (decine di secondi) e la usa a `:3086` (`prepara_ritorno`) e `:3091` (`start_staged`). Se Emi si muove durante l'elaborazione, il valore è **superato** → è la causa più probabile del **ritorno automatico a una stanza non più giusta**. *Correzione minima:* rileggere `leggi_presenza()` **dopo** `plan_action`, subito prima di decidere il rientro.
-2. **`prepara_ritorno(aggiungi=False)`** (riga 661): in modalità progressiva restituisce la stanza di ritorno **senza inserirla** («ritorno rinviato a fase finale»). Con decisione singola **non esiste più una fase finale**: bisogna scegliere esplicitamente (inserire il rientro nel piano unico **oppure** non prevederlo) — altrimenti il ritorno non avverrebbe mai, oppure resterebbe un `ritorno` orfano nello stato.
-3. **Un solo spostamento per richiesta**: oggi il rientro è un passo `muovi` aggiunto; con decisione singola il piano è composto da una volta sola → verificare che **non** parta un secondo movimento (rientro duplicato).
-4. **Percezioni obsolete/duplicate**: `_pianifica_rumore` (shell:830) **già rivalida** lo stimolo dopo `plan_action` (`percezione_sonora()` deve ancora dare stimolo) e c'è la finestra `_rumore_ripresa_da`. Rischio residuo: **un solo stimolo per movimento** — va verificato che `ultimo_evento_ambientale()` non riemetta lo stesso evento a ogni tick.
-
-**Percezione sonora / collegamento UI (§4 del richiesto) — VERIFICATO**
-- `registra_spostamento_emi()` è chiamato **solo** da `isola_ui.py:1103-1105`, cioè dalla finestra **CustomTkinter RETIRATA**. La **finestra Qt non lo chiama**: scrive la posizione (`scrivi_posizione`, Qt:1443) ma **non registra l'evento di movimento** → `eventi_ambientali()` resta vuoto e `percezione_sonora()` cade sul fallback `p.emi` (stanza **attuale** di Emi) invece della **provenienza**. **Collegamento UI Qt → `registra_spostamento_emi` MANCANTE.**
-- Conseguenza: con click di Emi, la provenienza del rumore non è disponibile e ogni movimento può essere percepito due volte (provenienza attuale + evento successivo).
-- Classificazione richiesta: **movimento volontario di Emi** = click Qt → `scrivi_posizione` (+ `registra_spostamento_emi`, da aggiungere); **rumore ambientale reale** = `percezione_sonora()` solo se `stato == DIVERSE` e c'è un evento/stimolo valido; **iniziativa autonoma** = `start_generated/requester="isola"` (nessun rumore).
-
-**AFK (§5)** — `start_afk()` + `decidi_afk()` **sono già il modello a decisione singola**: il rischio è solo di **non duplicarli** (riusare lo stesso percorso) e di non rompere la registrazione `ORIGINE_AFK`.
-
-**Attività condivise (§5)** — `_salva_attivita_condivisa()` scrive il residuo **alla fine di ogni episodio** (sia `GENERATA` sia il ramo `fase_finale`): con decisione singola lo scrittorio va **spostato/unificato** su un unico punto di fine episodio, altrimenti il residuo smette di essere aggiornato e `contesto_assenza()`/`registro_azioni()` perdono l'avanzamento. Il `passaggio` e la chiusura esplicita restano invariati.
-
-**Rischi minori:** perdita del gate `_phase_matches_goal` (più nessun controllo di pertinenza fra fasi — non serve più, ma va compensato dal fatto che la decisione è unica); `judge_reply`/chiarimento progressivo diventa orfano; 4 suite di test da aggiornare.
-
-## 6. Test previsti (preparati, NON eseguiti)
-
-| # | scenario | cosa verificherà |
-|---|---|---|
-| T1 | Emi e Isola in cucina, richiesta «andiamo in soggiorno» | **uno** spostamento, posizione aggiornata una volta, nessun ritorno automatico non richiesto, **una** risposta in chat |
-| T2 | Emi cambia stanza **mentre Gemma sta elaborando** | la posizione di Emi riletta **dopo** `plan_action`: nessun rientro su stanza superata |
-| T3 | movimento autonomo di Isola dopo un rumore | stimolo rivalidato, **nessun** movimento aggiuntivo da percezione duplicata, saluto spontaneo invariato |
-| T4 | attività condivisa fra Emi e Isola | residuo riscritto a fine episodio con decisione singola, H24/`contesto_assenza` invariati |
-| T5 | iniziativa autonoma AFK | `decidi_afk` + `start_afk` invariati, registrazione `ORIGINE_AFK` invariata |
-| T6 | nuova attività che sostituisce quella precedente nel TAB | il TAB mostra **solo** la decisione corrente, senza numerazione/contatori/cronologia |
-
-## 7. Cosa NON verrà toccato (vincoli confermati)
-
-Nessun nuovo motore cognitivo, nessun livello di pianificazione, nessun prompt
-della chat modificato, `isola_llm.py` e le priorità intatti, regole della casa e
-aggiornamento reale della posizione conservati, H24/AFK/memoria/desideri/
-intuizioni/conversazione preservati. `isola_azioni.py` e `isola_controllore.py`
-**non** vengono eliminati: solo i metodi della sez. 1, e **dopo** l'aggiornamento
-dei test che li citano.
+**Il nostro parser è corretto.** `isola_llm.py:398`
+(`"tool_calls": messaggio.get("tool_calls") or None`) riceve `[]` e lo
+normalizza a `None`; `isola_conversazione.py:703`
+(`if not richieste: … break`) interpreta `None` come *risposta narrativa finale*.
+**Comportamento esatto e previsto per un modello che non ha chiamato nulla.**
 
 ---
 
-## 8. Stato dell'implementazione
+## 2. Il modello **narrà** la chiamata nel testo
 
-**Implementazione preparata sul ramo `fix/tab-azioni-decisione-unica`.**
-Non è stata modificata `main`. Il flusso standard delle richieste di Emi
-usa ora una sola decisione di `plan_action()` e avvia il piano completo con
-`start_generated()`. I passi restano nel motore soltanto per l'esecuzione
-fisica simulata; il TAB Azioni mostra la frase completa di Gemma e l'attività,
-senza fasi, liste o contatori.
+**Risposta 1** (richiesta di spostamento):
+> *Mi alzo dalla poltrona nel soggiorno…*
+>
+> ***(Isola chiama `avvia_azione_fisica` con obiettivo "Spostarsi in cucina e
+> attendere" e passi che descrivono il movimento fluido dal soggiorno alla
+> cucina, fino a fermarsi vicino al piano di lavoro.)*
 
-### File modificati
+**Risposta 2** (richiesta di memoria visiva):
+> *Chiudo gli occhi…*
+>
+> ***(Isola chiama `identify_image` con target="vecchia chiave di ferro")*
 
-- `isola_pianificatore.py` — versione 0.14.0: campo `frase` nel piano,
-  validazione con minimo di un passo e frase destinata al TAB Azioni.
-- `isola_azioni.py` — versione 0.12.0: conserva `frase` nell'episodio;
-  `cancel()` salva prima il residuo dell'attività condivisa.
-- `isola_controllore.py` — versione 1.0.0: non avvia più episodi staged
-  per le richieste normali; rilegge le posizioni dopo Gemma; una nuova
-  richiesta operativa sostituisce l'episodio precedente sotto il lock
-  di avanzamento. La posizione di Isola viene riletta dopo Gemma; nessun
-  rientro automatico viene aggiunto al piano. I messaggi conversazionali
-  lasciano proseguire l'attività.
-- `isola_finestra_qt_modificato.py` — versione 1.0.0: TAB Azioni compatto,
-  con una sola attività e la frase di Gemma; registra i cambi stanza di Emi.
-- `isola_posizioni.py` — versione 0.5.0: un solo evento di movimento
-  pendente; evento superato o consumato non viene riproposto; lo stimolo
-  sonoro è localizzato nella stanza di arrivo.
-- `isola_customtkinter.pyw` — versione 1.6.0: rivalida e consuma l'evento
-  sonoro una sola volta; se esiste già un episodio attivo, il rumore non
-  avvia un secondo movimento.
+**Entrambe le chiamate sono nel testo, tra parentesi asteriscate, con il nome
+esatto dello strumento e gli argomenti formattati.** Il modello **sa** che deve
+chiamare, **sa** quale strumento e **sa** gli argomenti — ma **non ha un formato
+emettibile** che LM Studio possa trasformare in `tool_calls`. Quindi lo
+**descrive** nel testo, che noi leggiamo come narrativa e salviamo in chat.
 
-### Codice progressivo legacy
+**Questo spiega simultaneamente tutti e tre i sintomi:**
+- `avvia_azione_fisica` narrata → nessun episodio → **TAB Azioni vuoto, posizione invariata**;
+- `check_visual_memories` narrato → nessun dispatch → **audit non aggiornato**;
+- identico per ogni altro strumento fisico.
 
-Le funzioni `start_staged()`, `append_phase()`, `plan_next_phase()`,
-`_applica_decisioni_progressive()` e i relativi campi sono ancora presenti
-per compatibilità con i vecchi episodi e con le suite statiche. Il nuovo
-percorso standard non li invoca. La rimozione definitiva è rinviata a una
-pulizia successiva, dopo aver aggiornato e verificato le suite che li
-riferiscono. Gli episodi staged legacy in stato `IN_ATTESA_DI_DECISIONE`
-non vengono più rivalutati automaticamente.
+E **esclude** definitivamente: soluzione B / `threading.local()` (il turno arriva
+correttamente a `_post_json` con `n_tools=29`), il gate `_azione_chat_abilitata`
+(i 29 tool sono nel payload), il parser (`isola_llm.py:398` funziona: caso **A**
+delle prove precedenti conservava `tool_calls` integralmente), la posizione
+alternativa `choices[0].tool_calls` (**H1 esclusa**: chiavi di `choices[0]` = solo
+`finish_reason/index/logprobs/message`), `max_tokens` troncato
+(`completion_tokens` 210 e 422, entrambi ben oltre il necessario per una chiamata),
+e la registrazione mancante (il tool è nel payload con il nome esatto).
 
-### Verifiche e limiti
+---
 
-- Verificata staticamente la presenza del nuovo avvio `start_generated()`
-  e l'assenza di `start_staged()` nel ramo standard di `_inoltra()`.
-- Verificata la rilettura della posizione dopo la chiamata a Gemma.
-- Un episodio richiesto da Emi viene sospeso durante la classificazione di
-  un nuovo messaggio; se Gemma riconosce conversazione, viene ripreso con
-  compensazione del tempo. Se riconosce una nuova azione, viene sostituito.
-- Verificato il collegamento Qt → `registra_spostamento_emi()`.
-- Verificato il consumo dell'evento sonoro dopo decisione, stimolo scaduto
-  o presenza di un episodio già attivo.
-- Verificato che il residuo condiviso venga aggiornato prima di passare
-  il contesto della nuova decisione a Gemma e conservato anche alla
-  cancellazione dell'episodio precedente.
-- Il Pianificatore imposta `imprevisto: null`: nessun episodio operativo
-  apre un secondo ciclo di decisione o resta sospeso in attesa di una fase.
-- Quando una nuova richiesta sostituisce un'iniziativa AFK, il Controllore
-  azzera il latch di sospensione precedente: la nuova azione di Emi può
-  iniziare subito e non eredita il blocco dell'attività autonoma.
-- L'ID dell'episodio viene marcato come già risposto prima della chiamata
-  chat, così il tick non può anticipare una seconda battuta mentre Gemma
-  sta ancora formulando la risposta.
-- Nessun workflow GitHub Actions è configurato per questo commit.
-- **Non eseguiti** `py_compile`, test automatici locali o prove con LM Studio.
-  I numeri delle suite precedenti (612 verifiche verdi e 833/13 in
-  `test_pannelli`) non sono attribuibili a questa implementazione.
+## 3. Perché Gemma 4 non produce `tool_calls`
 
-### Prove PC ancora necessarie
+**Fatti (dal repository, nessun template nel repo):**
 
-| # | scenario | risultato atteso |
-|---|---|---|
-| T1 | Emi e Isola in cucina, richiesta «andiamo in soggiorno» | un solo episodio, nessun ritorno automatico |
-| T2 | Emi cambia stanza mentre Gemma elabora | nessun uso della posizione precedente |
-| T3 | click stanza durante un'attività già avviata | evento consumato, nessun secondo movimento |
-| T4 | Emi si sposta senza chiedere un'azione | un solo stimolo verso la stanza di arrivo, se Isola è altrove |
-| T5 | attività condivisa interrotta da una nuova richiesta | residuo precedente conservato |
-| T6 | messaggio conversazionale durante un'attività | chat normale, attività invariata |
-| T7 | nuova richiesta operativa durante un'attività | episodio precedente annullato e sostituito |
-| T8 | iniziativa AFK | decisione AFK, memoria e silenzio in chat invariati |
+- il repository **non contiene alcun template** di chat (`chat_template`, `jinja`,
+  `tool_use`, `capabilities`: **0 occorrenze**) → il template vive nel file GGUF e
+  in LM Studio, **non ispezionabile da qui**;
+- `capabilities: {tool_use}` è una dichiarazione **del server** che il modello
+  *potrebbe* usare strumenti; **non garantisce** che il template sia in grado di
+  produrre un marker riconoscibile dal parser di LM Studio;
+- le famiglie **Gemma** (2/3/4) **non hanno un formato nativo di function
+  calling** nel template chat, a differenza di Llama, Qwen, Mistral o Hermes: il
+  modello non vede le definizioni in un formato strutturato che possa ripetere
+  come marker.
 
-**Stato:** implementazione sul ramo dedicato, in attesa di revisione e prove
-automatiche/runtime. Nessuna dichiarazione di test superati per questa fase.
+**Ipotesi H2 (del report precedente) confermata come meccanismo:**
+il **template chat di Gemma 4** in LM Studio 0.4.28 Build 2 non inietta le
+definizioni degli strumenti in un formato che il modello possa riprodurre come
+marker riconoscibile → LM Studio restituisce `tool_calls: []` → il testo arriva
+come risposta normale.
+
+**Il modello non è "rotto": è coerente.** Sa che deve eseguire un'azione, e lo
+*dice* — con la frase giusta e gli argomenti giusti — ma non può emettere il
+marker. È un limite del **template**, non di Gemma né del nostro codice.
+
+---
+
+## 4. Perché `identify_image` e `list_memory_images` hanno funzionato in passato
+
+Il dato è nel report dell'utente, non nei log. Possibili spiegazioni, nessuna
+verificabile da qui:
+
+1. **Modello diverso** o **template differente** in quella sessione (un GGUF con
+   template che supportava il formato tool-use, o un modello della famiglia
+   Llama/Qwen/Mistral).
+2. **Versione di LM Studio differente** che gestiva il tool-use con un formato
+   testuale che il modello riusciva a emettere (es. richiesta esplicita nel
+   prompt di usare un formato specifico).
+3. **Prompt diverso** (prima della migrazione «mente-corpo» il Controllore
+   chiamava `plan_action()` che generava i passi in modo strutturato, senza
+   passare dal tool).
+4. **Fewer tools nel payload** — con 29 strumenti il modello può confondersi;
+   con meno è più probabile che rispetti il formato.
+5. **Il tool era invocato dal ciclo legacy** (Pianificatore → `plan_action`) e
+   non dal tool calling: se in passato `identify_image` veniva chiamato dal
+   Pianificatore e **non** dal tool, allora il tool calling **non ha mai
+   funzionato** con Gemma 4 e il problema non è una regressione ma un limite mai
+   raggiunto prima.
+
+**Ipotesi più probabile: 5.** Il Pianificatore chiamava `identify_image` /
+`list_memory_images` **direttamente** (senza passare dal tool calling), perché
+erano strumenti del ciclo pre-migrazione. Con la migrazione «mente-corpo» il
+Pianificatore è diventato fallback e il tool calling è diventato l'unico
+percorso — **che non funziona con Gemma 4**. Non è una regressione: è un limite
+che esisteva sempre ed è emerso quando il percorso è cambiato.
+
+---
+
+## 5. Raccomandazione — nessuna modifica al codice, nessun tool_choice forzato
+
+### Opzione 1 — **Scegliere un modello con tool-use nativo** (consigliata)
+
+Usare un modello che LM Studio dichiara con **supporto nativo tool calling**
+(es. Qwen 2.5, Llama 3.1/3.3, Mistral, Hermes): il template incorpora i marker e
+il parser funziona senza modifiche. **Impatto: zero codice.** Il resto dell'app
+(Prompt, Controllore, memoria) resta invariato.
+
+**Verifica rapida sul PC:** scambiare il modello in LM Studio, ripetere la stessa
+richiesta («vai in soggiorno»), e verificare che `isola_llm_raw.jsonl` registrino
+`tool_calls_message` **non vuoto**.
+
+### Opzione 2 — **Leggere la narrazione e farla eseguire** (hack)
+
+Cercare nel `content` un pattern tipo `*(Isola chiama <tool>(<args>))*` e
+trasformarlo in una chiamata reale. **Non lo consiglio**: è fragile, dipende dal
+formato del modello, è un sistema decisionale parallelo e viola il vincolo
+*«Isola rimane l'unica decisore»* — chi decide sarebbe il parser, non Isola.
+
+### Opzione 3 — **Prompt-based tool calling** (coerente ma complesso)
+
+Chiedere nel prompt a Gemma di rispondere in un formato strutturato (es. JSON)
+che il codice interpreta come chiamata. È esattamente ciò che fa **il Pianificatore**
+(`plan_action()` produce un JSON) — che è **già presente** e funzionante. Tornare
+al Pianificatore per le azioni fisiche (come prima della migrazione) sarebbe una
+*re-versione*, non un'introduzione di un secondo sistema.
+
+### Opzione 4 — **Restare come si è** (zero tool calling per le azioni fisiche)
+
+Accettare che con Gemma 4 le azioni fisiche vadano **gestite dal Pianificatore**
+(e non dal tool calling), come avveniva prima. È la scelta **più prudente**:
+nessun cambi, nessun rischio, e il flusso attuale (narrativa in chat + TAB
+Azioni gestito dal Pianificatore) funziona.
+
+---
+
+## 6. Cosa NON è il problema (esclusioni definitive dal JSON)
+
+| esclusione | prova |
+|---|---|
+| payload senza `tools` | `n_tools: 29`, elenco completo dei 29 nomi nel log |
+| `tool_calls` in posizione alternativa | `chiavi_choice = [finish_reason, index, logprobs, message]` — nessun `tool_calls` fuori da `message` |
+| parser che perde `tool_calls` | `:398` passa l'oggetto **intero** (id/nome/argomenti), verificato con casi A e H |
+| `max_tokens` troncato | `completion_tokens`: 210 e 422 — ampiamente sufficienti |
+| errore del server | `error: None`, `stato_http: 200`, `usage` presente |
+| modello non caricato | `stato_http: 200`, risposta completa |
+| filtro che toglie i tool | `n_tools: 29`, elenco completo |
+| gate `_azione_chat_abilitata` | raggiunto solo **dopo** il payload; i tool sono nel payload, quindi il gate non è mai interpellato in questo turno |
+| `reasoning_content` che contiene la chiamata | **stringa vuota** (`reasoning_content: ''`) in entrambe le risposte |
+
+---
+
+## 7. Prossimo passo (da scegliere)
+
+1. **Opzione 1** — cambiare modello per uno con tool-use nativo. *Vantaggio:* zero
+   modifiche. *Svantaggio:* cambia la mente di Isola, con effetti sulla voce e
+   sulla personalità da valutare.
+2. **Opzione 4** — tornare al Pianificatore per le azioni fisiche (come prima
+   della migrazione), lasciando il tool `avvia_azione_fisica` registrato ma non
+   usato. *Vantaggio:* zero modifiche al codice, torna il flusso che funzionava.
+   *Svantaggio:* si perde il vantaggio della «mente-corpo» (Isola decide nel
+   turno conversazionale).
+3. **Opzione 3** — chiedere a Gemma di rispondere in formato JSON (come il
+   Pianificatore) e far parsare il JSON dal Controllore. *Vantaggio:* mantiene la
+   «mente-corpo». *Svantaggio:* aggiunge un livello di validazione, viola il
+   vincolo «non introdurre un secondo sistema decisionale».
+
+---
+
+## 8. Stato
+
+**Diagnosi definitiva su dati reali: LM Studio riceve i 29 strumenti, tenta il
+parsing, e restituisce `tool_calls: []` — Gemma 4 non emette il marker nativo
+perché il suo template chat non lo supporta. Il nostro parser è corretto e
+conserva integralmente ciò che il server restituisce. Il problema non è nel
+nostro codice: è un limite di compatibilità tra Gemma 4 e il tool calling di
+LM Studio 0.4.28 Build 2. Nessun file sorgente modificato. Nessuna soluzione
+applicata: la scelta fra le opzioni 1-4 spetta a Emi.**

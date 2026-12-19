@@ -1,6 +1,33 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.1
+version: 2.3.0
+
+2.3.0 — ISTRUZIONI ESPLICITE PER LE AZIONI FISICHE
+  La descrizione di avvia_azione_fisica chiarisce che il tool va usato
+  quando Isola decide di eseguire un'azione concreta, non per narrare
+  uno spostamento come già compiuto.
+
+2.2.0 — PULIZIA DELLE DECISIONI LEGACY
+  Rimosse dal Pianificatore le decisioni AFK, progressive e di ripresa,
+  trasferite ai turni cognitivi di Isola. Conservati plan_action() come
+  fallback del CicloPonte e judge_reply() per il vecchio motore OWUI.
+  Eliminato l'helper condiviso del Ponte rimasto senza utilizzi.
+
+
+2.0.0 — H24 E PERCEZIONI DECISI DA ISOLA
+  L'iniziativa autonoma e la reazione ai rumori vengono valutate da
+  Conversazione nel turno cognitivo di Isola, tramite strumenti interni.
+  Il CicloPonte rileva e consegna lo stimolo, ma non chiama più
+  decidi_afk() o plan_action() per scegliere la reazione sensoriale.
+  Rimossi il worker AFK e il worker decisionale del rumore.
+
+1.9.0 — DECISIONI PROGRESSIVE NEL TURNO DI ISOLA
+  Il Controllore non invoca più il worker del CicloPonte per
+  plan_next_phase(). Registra decidi_prossima_fase come strumento
+  interno e lascia a Isola la scelta tra continua, chiarimento e
+  completato. Rimossi il worker e il lock dedicati alla vecchia
+  rivalutazione progressiva. Il Pianificatore resta per gli altri
+  percorsi non ancora migrati.
 
 1.6.0 — EVENTI SONORI A CONSUMO SINGOLO
   La UI Qt registra il cambio stanza di Emi. Il rumore è associato
@@ -223,7 +250,7 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
 # originale (_check_chat_commands: root.after(2500)).
 INTERVALLO_PONTE_S = 2.5
 
-# P3 — ritentativo del rumore: un rifiuto del pianificatore non deve
+# P3 — ritentativo del rumore: una decisione non applicata non deve
 # lasciare il ricongiungimento bloccato. Scelto 60 s il 16-12-2026.
 RIPROVA_RUMORE_S = 60.0
 # P4 — accorciamento del backoff quando Emi tenta di scrivere con il
@@ -267,10 +294,7 @@ class CicloPonte:
         self._pianificatore_occupato = False
         self._lock_pianificatore = threading.Lock()
         self._thread_pianificatore: Optional[threading.Thread] = None
-        self._rivalutazione_in_corso: set[str] = set()
         self._controllore: Optional[Any] = None
-        # FASE H24-1: una sola iniziativa autonoma per volta.
-        self._iniziativa_in_corso = False
         # P3 — finestra del ricongiungimento: stimolo gia' sottomesso e
         # istante (monotono) prima del quale non si riprova.
         self._rumore_percepito = ""
@@ -287,89 +311,6 @@ class CicloPonte:
     def rilascia_pianificatore(self) -> None:
         with self._lock_pianificatore:
             self._pianificatore_occupato = False
-
-    def richiedi_rivalutazione(self, episode_id: str) -> bool:
-        """Avvia una rivalutazione per episodio usando il planner condiviso."""
-        episode_id = str(episode_id or "")
-        if (
-            not episode_id or not self.pianificatore or not self.azioni
-            or not self.cognizione or self._chiuso.is_set()
-        ):
-            return False
-        with self._lock_pianificatore:
-            if self._pianificatore_occupato or episode_id in self._rivalutazione_in_corso:
-                return False
-            episodio = self.azioni.episode or {}
-            if episodio.get("id") != episode_id or episodio.get("status") != "IN_ATTESA_DI_DECISIONE":
-                return False
-            self._pianificatore_occupato = True
-            self._rivalutazione_in_corso.add(episode_id)
-        threading.Thread(
-            target=self._rivaluta_fase,
-            args=(episode_id,),
-            daemon=True,
-            name="isola-rivalutazione",
-        ).start()
-        return True
-
-    def _rivaluta_fase(self, episode_id: str) -> None:
-        """Gemma rivaluta obiettivo e contesto; il worker non tocca l'engine."""
-        decisione = None
-        try:
-            episodio = dict(self.azioni.episode or {})
-            if episodio.get("id") != episode_id:
-                return
-            from isola_posizioni import leggi_presenza
-            posizione = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-            completati = [
-                str(p.get("display") or "")
-                for p in (episodio.get("completed_steps") or [])
-                if isinstance(p, dict)
-            ]
-            decision_note = str(episodio.get("decision_note") or "").strip()
-            richiesta = str(episodio.get("richiesta") or "")
-            if decision_note:
-                richiesta += "\nChiarimento successivo di Emi: " + decision_note
-            conversazione = ""
-            memoria = None
-            if self._controllore is not None:
-                try:
-                    conversazione = "\n".join(
-                        ("Emi: " if m.get("role") == "user" else "Isola: ")
-                        + str(m.get("content") or "")
-                        for m in self._controllore.conversazione.storia()
-                    )
-                except Exception:
-                    LOGGER.debug("Cronologia non disponibile per rivalutazione", exc_info=True)
-                memoria = self._controllore.memoria
-            memory_context = ""
-            if memoria is not None:
-                try:
-                    records = memoria.messaggi(origine="azione", limite=5, recenti=True)
-                    memory_context = "\n".join(
-                        str(item.get("testo") or "") for item in records
-                    )
-                except Exception:
-                    LOGGER.debug("Contesto azioni non leggibile", exc_info=True)
-            decisione = self.pianificatore.plan_next_phase(
-                goal=str(episodio.get("goal") or ""),
-                original_request=richiesta,
-                completed_steps=completati,
-                position=posizione,
-                conversation=conversazione,
-                memory_context=memory_context,
-            )
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Rivalutazione fase fallita")
-        finally:
-            # Accoda l'esito prima di liberare il planner: una nuova
-            # richiesta non deve inserirsi tra decisione e consegna.
-            if self._controllore is not None:
-                self._controllore.accoda_decisione_progressiva(
-                    episode_id, decisione)
-            with self._lock_pianificatore:
-                self._pianificatore_occupato = False
-                self._rivalutazione_in_corso.discard(episode_id)
 
     def _audit_posizione(self) -> None:
         """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
@@ -480,6 +421,17 @@ class CicloPonte:
                 except Exception:  # noqa: BLE001 — mai fermare il ciclo
                     LOGGER.exception("Consumo con gate chiuso fallito")
                 return []
+        # Un turno interno (iniziativa o percezione) sta usando il
+        # worker decisionale: non consumare messaggi del Ponte finché
+        # non è libero, così nessun fallback viene scartato.
+        if (
+            self._pianificatore_occupato
+            or (
+                self._controllore is not None
+                and self._controllore.decisione_interna_in_corso
+            )
+        ):
+            return []
         try:
             # defer_unknown=True se c'e' un pianificatore: il ponte e'
             # generico (l'unico caso deterministico e' l'interruzione),
@@ -779,33 +731,27 @@ class CicloPonte:
 
     # ------------------------------------------------------------------
     # FASE 3 — PERCEZIONE E MOVIMENTO VERSO IL RUMORE
-    # (docs/VERIFICA.md sez.18)
-    #
-    # Vincoli rispettati:
-    #  - Isola riceve un SUONO, mai la posizione di Emi
-    #  - nessun segnale dal tentativo di Emi di scrivere in chat
-    #  - nessun messaggio o contenuto di Emi prima dell'incontro
-    #  - movimento con il pianificatore e il motore azioni ESISTENTI
-    #  - nessuna esplorazione autonoma: si va solo verso il rumore
+    # Il CicloPonte rileva lo stimolo acustico; Isola decide nel proprio
+    # turno cognitivo se ignorarlo o indagarlo. Il Controllore verifica
+    # evento, destinazione e stato del corpo prima di applicare il piano.
     # ------------------------------------------------------------------
     def _percezione_e_movimento(self) -> None:
-        if not (self.pianificatore and self.azioni and self.cognizione):
+        """Rileva un rumore reale e lo consegna a Isola per la decisione."""
+        controllore = getattr(self, "_controllore", None)
+        if not (self.azioni and self.cognizione and controllore):
             return
         try:
             from isola_posizioni import (
                 percezione_sonora, ultimo_evento_ambientale,
                 consuma_evento_ambientale,
             )
-
-            # Un solo evento reale, associato al cambio stanza più recente.
             evento = ultimo_evento_ambientale()
             stimolo = percezione_sonora(
-                self.cognizione.uploads_dir, evento=evento)
+                self.cognizione.uploads_dir, evento=evento
+            )
         except Exception:  # noqa: BLE001 — nessuna percezione, nessun danno
             return
         if not stimolo:
-            # Evento superato (stessa stanza, posizione ignota o Emi già
-            # altrove): consumarlo evita che riemerga dopo un altro movimento.
             if evento is not None:
                 try:
                     consuma_evento_ambientale(evento)
@@ -814,87 +760,36 @@ class CicloPonte:
             self._rumore_percepito = ""
             self._rumore_ripresa_da = 0.0
             return
-        # UNA volta per rumore distinto, mai in parallelo con un altro
-        # lavoro del pianificatore (plan_action richiede decine di secondi).
-        # P3: con lo stesso stimolo si riprova solo quando e' scaduto il
-        # backoff — cosi' un rifiuto non blocca il sistema per sempre.
-        # Un episodio in corso non viene disturbato: sta gia' muovendosi.
-        if self._episodio_attivo():
-            # Un'attività già in corso ha la precedenza: il rumore del
-            # click non deve partire dopo e generare un secondo movimento.
-            try:
-                consuma_evento_ambientale(evento)
-            except Exception:  # noqa: BLE001
-                pass
+
+        # Un episodio in corso ha la precedenza: lo stimolo non genera
+        # un secondo movimento. Anche il vecchio worker del Ponte, se
+        # impegnato su un messaggio legacy, conserva la precedenza.
+        if self._episodio_attivo() or self._pianificatore_occupato:
+            if self._episodio_attivo():
+                try:
+                    consuma_evento_ambientale(evento)
+                except Exception:  # noqa: BLE001
+                    pass
             return
-        if self._pianificatore_occupato:
-            return
+
+        evento_id = str(evento.get("id") or stimolo)
         with self._lock_pianificatore:
             if self._pianificatore_occupato:
                 return
-            if (stimolo == self._rumore_percepito
+            if (evento_id == self._rumore_percepito
                     and time.monotonic() < self._rumore_ripresa_da):
                 return
-            self._pianificatore_occupato = True
-            self._rumore_percepito = stimolo
+            self._rumore_percepito = evento_id
             self._rumore_ripresa_da = time.monotonic() + RIPROVA_RUMORE_S
-        threading.Thread(
-            target=self._pianifica_rumore,
-            args=(stimolo, evento),
-            daemon=True,
-            name="isola-rumore",
-        ).start()
 
-    def _pianifica_rumore(self, stimolo: str, evento=None) -> None:
-        """Thread: una decisione sul singolo movimento reale registrato."""
         try:
-            from isola_posizioni import (
-                leggi_presenza, percezione_sonora,
-                consuma_evento_ambientale,
-            )
-
-            # Anche per il rumore Gemma riceve soltanto la posizione di Isola.
-            pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-            outcome = self.pianificatore.plan_action(
-                stimolo, origine="percezione ambientale", posizione=pos)
-
-            # Un errore non consuma l'evento: può essere ritentato dopo il backoff.
-            if outcome is None:
-                LOGGER.info("rumore non valutato: nessuna risposta del Pianificatore")
-                return
-            if not outcome.get("azione"):
-                consuma_evento_ambientale(evento)
-                return
-
-            # La decisione può richiedere tempo: lo stimolo deve essere ancora
-            # attuale e riferirsi alla stanza in cui Emi si trova adesso.
-            if not percezione_sonora(self.cognizione.uploads_dir, evento=evento):
-                LOGGER.info("rumore non avviato: stimolo non più presente")
-                consuma_evento_ambientale(evento)
-                return
-
-            # Un episodio già partito nel frattempo ha la precedenza.
-            if self._episodio_attivo():
-                consuma_evento_ambientale(evento)
-                return
-
-            event = self.azioni.start_generated(outcome, requester="isola")
-            consuma_evento_ambientale(evento)
-            if not event.ok:
-                LOGGER.info("rumore: azione non avviata (%s): %s",
-                            event.reason, event.display)
-                return
-            # Il movimento autonomo resta nel TAB AZIONI, non nella chat.
-            LOGGER.info("rumore: iniziativa avviata: %s", event.display)
+            avviata = controllore.richiedi_reazione_percezione(stimolo, evento)
+            if not avviata:
+                self._rumore_ripresa_da = time.monotonic() + 5.0
         except Exception:  # noqa: BLE001
-            LOGGER.exception("Movimento verso il rumore fallito")
-        finally:
-            with self._lock_pianificatore:
-                self._pianificatore_occupato = False
+            LOGGER.exception("Consegna della percezione a Isola fallita")
+            self._rumore_ripresa_da = time.monotonic() + 5.0
 
-    # ------------------------------------------------------------------
-    # P4 — RICONGIUNGIMENTO: il tentativo di Emi con il gate chiuso
-    # ------------------------------------------------------------------
     def rinnova_percipione(self) -> None:
         """Un tentativo di Emi col gate chiuso riapre la finestra del rumore.
 
@@ -938,224 +833,6 @@ class CicloPonte:
         except Exception:  # noqa: BLE001 — meglio non avviare che raddoppiare
             return True
         return stato not in ("", "NESSUNA_AZIONE", "COMPLETATO", "ANNULLATO")
-
-    def _emi_attivo(self) -> bool:
-        """Delega al Controllore: è lui a sapere quando Emi sta parlando.
-
-        Nessun secondo calcolo della soglia qui (Passo 4): la regola
-        sta in Controllore.emi_attivo(). Senza Controllore (uso
-        standalone) vale il segnale locale, e in caso di dubbio si
-        lascia il comportamento di prima.
-        """
-        ctrl = getattr(self, "_controllore", None)
-        if ctrl is None:
-            return bool(getattr(self.cognizione, "chat_attiva", False))
-        try:
-            return bool(ctrl.emi_attivo())
-        except Exception:  # noqa: BLE001 — in dubbio, nessun blocco
-            return False
-
-    def _attivita_condivisa(self) -> dict:
-        """Residuo dell'attivita' condivisa con Emi ancora aperta, o {}.
-
-        1.4.0 — sola lettura di isola_azione_stato.json (il file e' gia'
-        la matrice delle azioni). Un file assente o corrotto torna {} e
-        l'H24 si comporta esattamente come prima della modifica.
-        """
-        try:
-            from isola_azioni import leggi_attivita_condivisa
-            return leggi_attivita_condivisa(
-                getattr(self.cognizione, "uploads_dir", None))
-        except Exception:  # noqa: BLE001 — il residuo e' opzionale
-            LOGGER.debug("Attivita' condivisa non leggibile", exc_info=True)
-            return {}
-
-    def richiedi_iniziativa(self) -> bool:
-        """Unica porta dell'iniziativa autonoma. True se la richiesta parte.
-
-        Si rifiuta da sola se il pianificatore e' gia' impegnato (Emi o
-        un rumore), se un'attivita' autonoma e' gia' in corso o se c'e'
-        gia' un episodio attivo: mai due richieste concorrenti.
-        """
-        if not (self.pianificatore and self.azioni and self.cognizione):
-            return False
-        # 1.5.0 — L'ATTIVITA' CONDIVISA NON BLOCCA PIU' LA PORTA: e' Gemma
-        # a valutarla, dentro la SUA unica decisione AFK (vedi _iniziativa).
-        # Il residuo viene passato come contesto, non usato come divieto.
-        # PASSO 4 — porta unica delle iniziative autonome: se Emi sta (o
-        # ha appena finito di) scrivere, nessuna nuova iniziativa. Chiude
-        # la corsa fra il controllo di chat_attiva nel tick e questo
-        # punto. In condizioni normali non cambia nulla: _iniziativa_
-        # _autonoma() esige gia' INIZIATIVA_RIPOSO_S (300 s) di silenzio,
-        # che implica emi_attivo() == False.
-        if self._emi_attivo():
-            return False
-        if self._pianificatore_occupato or self._iniziativa_in_corso:
-            return False
-        if self._episodio_attivo():
-            return False
-        if self._chiuso.is_set():
-            return False
-        with self._lock_pianificatore:
-            if self._pianificatore_occupato:
-                return False
-            self._iniziativa_in_corso = True
-            self._pianificatore_occupato = True
-        self._thread_pianificatore = threading.Thread(
-            target=self._iniziativa,
-            daemon=True,
-            name="isola-pianificatore",
-        )
-        self._thread_pianificatore.start()
-        return True
-
-    def _ultime_battute(self, limite: int = 6) -> str:
-        """Ultime battute REALI della cronologia, per la decisione AFK.
-
-        Le legge dalla conversazione (SQLite -> storia()), non da
-        template ne' da riepiloghi: sono le parole scambiate.
-        """
-        ctrl = getattr(self, "_controllore", None)
-        conv = getattr(ctrl, "conversazione", None) if ctrl is not None else None
-        if conv is None:
-            return ""
-        try:
-            righe = list(conv.storia() or [])[-limite:]
-        except Exception:  # noqa: BLE001 — la cronologia e' opzionale
-            LOGGER.debug("Cronologia non leggibile per l'AFK",
-                         exc_info=True)
-            return ""
-        battute = []
-        for m in righe:
-            if not isinstance(m, dict):
-                continue
-            voce = "Emi" if str(m.get("role") or "") == "user" else "Isola"
-            testo = str(m.get("content") or "").strip()
-            if testo:
-                battute.append(f"{voce}: {testo}")
-        return "\n".join(battute)
-
-    @staticmethod
-    def _testo_attivita_condivisa(residuo: Any) -> str:
-        """Riduce il residuo persistente a un blocco di contesto."""
-        if not isinstance(residuo, dict) or not residuo:
-            return ""
-        parti = [f"Obiettivo: {str(residuo.get('obiettivo') or '').strip()}"]
-        fatti = [str(x) for x in (residuo.get("passi_fatti") or [])
-                 if str(x or "").strip()]
-        if fatti:
-            parti.append("Già fatto: " + "; ".join(fatti[-5:]))
-        intenti = [str(x) for x in (residuo.get("intent") or [])
-                   if str(x or "").strip()]
-        if intenti:
-            parti.append("Natura dell'attività: " + ", ".join(intenti))
-        return "\n".join(parti)
-
-    def _iniziativa(self) -> None:
-        """Thread: UNA decisione AFK di Gemma, poi avvio oppure riposo.
-
-        1.5.0 — NUOVO FLUSSO: un solo passaggio decisionale che riceve
-        (a) le ultime battute reali dalla cronologia, (b) l'eventuale
-        attività condivisa ancora aperta, (c) orario e fascia, (d) il
-        contesto cognitivo già disponibile. La frase che finisce nel
-        TAB AZIONI è formulata da Gemma: nessuna seconda chiamata,
-        nessun template. Nessuna pianificazione progressiva.
-        """
-        try:
-            esito = None
-            try:
-                from isola_posizioni import leggi_presenza
-
-                pos = leggi_presenza(self.cognizione.uploads_dir).isola or ""
-                spunto = ""
-                try:
-                    contesto = getattr(self.cognizione,
-                                       "contesto_iniziativa_autonoma", None)
-                    if callable(contesto):
-                        spunto = str(contesto() or "").strip()
-                except Exception:  # noqa: BLE001 — una fonte che fallisce
-                    LOGGER.debug("Contesto cognitivo non disponibile",
-                                 exc_info=True)
-                esito = self.pianificatore.decidi_afk(
-                    conversation=self._ultime_battute(),
-                    attivita_condivisa=self._testo_attivita_condivisa(
-                        self._attivita_condivisa()),
-                    spunto=spunto,
-                    posizione=pos,
-                )
-            except Exception:  # noqa: BLE001 — il thread non deve morire
-                LOGGER.exception("Decisione AFK fallita")
-                return
-
-            if not esito:
-                LOGGER.info("AFK: nessuna decisione utilizzabile")
-                return
-            # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
-            # (Doppia difesa rispetto a sanitize_afk: qui si controlla
-            # anche il caso di un chiamante che bypassi il validatore.)
-            if (not isinstance(esito.get("azione"), bool)
-                    or str(esito.get("decisione") or "")
-                    not in ("condivisa", "tempo_libero")):
-                LOGGER.info("AFK: risposta malformata, nessun avvio")
-                return
-            # EMI È TORNATA DURANTE L'ELABORAZIONE: nessuna attività
-            # autonoma parte, e la decisione NON viene registrata (era
-            # presa su un contesto ormai superato). Il finally libera i
-            # flag comunque.
-            if self._emi_attivo():
-                LOGGER.info("AFK non avviata: Emi sta scrivendo")
-                return
-            if self._episodio_attivo():
-                LOGGER.info("AFK: episodio gia' attivo, nessun avvio")
-                return
-
-            decisione = str(esito.get("decisione"))
-            attivita = str(esito.get("attivita") or "").strip()
-            frase = str(esito.get("frase") or "").strip() or attivita
-            # NESSUN EPISODIO VUOTO: senza attivita' non si avvia nulla.
-            vuole_avviare = esito.get("azione") is True and bool(attivita)
-
-            # 1) PRIMA il motore: l'avvio vale SOLO se event.ok.
-            event = None
-            if vuole_avviare:
-                event = self.azioni.start_afk(
-                    attivita,
-                    descrizione=frase,
-                    condivisa=(decisione == "condivisa"),
-                )
-                if not event.ok:
-                    LOGGER.info("AFK non avviata (%s): %s",
-                                event.reason, event.display)
-
-            # 2) POI la memoria, con lo stato COERENTE con event.ok:
-            #    mai registrare "avviata" prima della conferma del motore.
-            avviata = bool(event is not None and event.ok)
-            motivo = ("" if avviata else
-                      str(getattr(event, "reason", "") or "")
-                      if event is not None else "")
-            ctrl = getattr(self, "_controllore", None)
-            if ctrl is not None and hasattr(ctrl, "registra_decisione_afk"):
-                try:
-                    ctrl.registra_decisione_afk(
-                        decisione, attivita, frase,
-                        avviata=avviata, motivo=motivo)
-                except Exception:  # noqa: BLE001 — la memoria non blocca
-                    LOGGER.exception("Decisione AFK non registrata in memoria")
-
-            if not avviata:
-                LOGGER.info("AFK: attività non avviata (%s%s)",
-                            decisione, f", {motivo}" if motivo else "")
-                return
-            # NESSUN self._mostra(...): l'attività autonoma non entra
-            # nella chat di Emi. La mostra il TAB AZIONE.
-            LOGGER.info("AFK avviata (%s): %s", decisione, attivita[:80])
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Gestione dell'iniziativa autonoma fallita")
-        finally:
-            # Il planner resta occupato fino all'esito di start_generated.
-            with self._lock_pianificatore:
-                self._pianificatore_occupato = False
-                self._iniziativa_in_corso = False
 
     def avvia(self) -> None:
         self._chiuso.clear()
@@ -1750,6 +1427,196 @@ def costruisci(
         cognizione, conversazione, memoria, azioni=azioni
     )
 
+    # La decisione fisica nasce nella mente conversazionale di Isola.
+    # Questo strumento è soltanto il ponte esecutivo verso il corpo:
+    # valida il piano e lo consegna al motore, senza una seconda chiamata
+    # al Pianificatore.
+    conversazione.registra_strumento(
+        "avvia_azione_fisica",
+        "Esegue nel corpo un'azione fisica che TU, Isola, hai deciso di "
+        "compiere. Se accetti una richiesta concreta di Emi e scegli di "
+        "eseguirla, DEVI usare questo strumento: non limitarti a raccontare "
+        "lo spostamento in chat. Non usarlo per modi di dire, ipotesi o "
+        "semplice conversazione, né se decidi di rifiutare o chiedere "
+        "chiarimenti. Fornisci obiettivo e passi concreti, in ordine; ogni "
+        "passo deve descrivere un movimento o un'azione osservabile e "
+        "indicare luogo e oggetto quando servono. Il risultato avviata=true "
+        "conferma solo l'avvio, non il completamento: non dichiarare "
+        "l'attività conclusa finché il motore non lo conferma.",
+        {
+            "obiettivo": {
+                "type": "string",
+                "description": "Obiettivo fisico complessivo, breve e concreto."
+            },
+            "passi": {
+                "type": "array",
+                "description": "Sequenza ordinata di 1-24 passi fisici.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "testo": {"type": "string", "description": "Azione concreta."},
+                        "durata": {"type": "number", "description": "Durata simulata in secondi, 1-30."},
+                        "intent": {"type": "string", "description": "muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla oppure altro."},
+                        "oggetto": {"type": "string", "description": "Oggetto coinvolto, se presente."},
+                        "luogo": {"type": "string", "description": "Stanza reale della casa, se serve."}
+                    }
+                }
+            },
+            "condivisa": {
+                "type": "boolean",
+                "description": "True solo se l'attività viene svolta insieme a Emi."
+            },
+            "conclusione": {
+                "type": "string",
+                "description": "Esito atteso, non una dichiarazione di completamento."
+            },
+            "frase": {
+                "type": "string",
+                "description": "Breve descrizione narrativa facoltativa dell'avvio."
+            }
+        },
+        controllore.avvia_azione_fisica,
+    )
+
+    # Il giudizio su una risposta a un chiarimento appartiene a Isola.
+    # Questo tool applica soltanto la transizione scelta nel turno chat.
+    conversazione.registra_strumento(
+        "gestisci_chiarimento_attivita",
+        "Gestisce un chiarimento che Isola aveva chiesto durante un'attività "
+        "fisica progressiva. Usalo SOLO se il messaggio appena ricevuto da Emi "
+        "risponde davvero alla domanda in attesa oppure se Emi dichiara "
+        "chiaramente di voler interrompere quell'attività. Non usarlo per "
+        "messaggi non pertinenti o conversazione ordinaria.",
+        {
+            "esito": {
+                "type": "string",
+                "enum": ["risolto", "annulla"],
+                "description": "'risolto' se la risposta fornisce l'informazione richiesta; "
+                               "'annulla' se Emi interrompe esplicitamente l'attività."
+            }
+        },
+        controllore.gestisci_chiarimento_attivita,
+    )
+
+    # La decisione sulle fasi successive appartiene a Isola.
+    # Il Controllore controlla lo stato e applica la transizione al motore.
+    conversazione.registra_strumento(
+        "decidi_prossima_fase",
+        "Registra la TUA decisione su un'attività progressiva già accettata. "
+        "Usalo una sola volta dopo aver considerato obiettivo complessivo, "
+        "richiesta originale, passi completati e posizione. Scegli: "
+        "'continua' con una fase necessaria di 1-3 passi concreti; "
+        "'chiarimento' se manca un'informazione indispensabile; "
+        "'completato' soltanto se l'obiettivo è stato davvero raggiunto. "
+        "Non proporre attività estranee, non ripetere passi e non inventare "
+        "fatti. Il runtime rifiuta fasi fuori obiettivo, ripetitive o oltre "
+        "il limite. Dopo il risultato, racconta l'esito solo se il turno "
+        "è rivolto a Emi.",
+        {
+            "esito": {
+                "type": "string",
+                "enum": ["continua", "chiarimento", "completato"],
+                "description": "La tua scelta per la fase successiva."
+            },
+            "obiettivo_fase": {
+                "type": "string",
+                "description": "Obiettivo breve della prossima fase, obbligatorio per continua."
+            },
+            "passi": {
+                "type": "array",
+                "description": "Da 1 a 3 passi concreti, solo per continua.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "testo": {"type": "string"},
+                        "durata": {"type": "number"},
+                        "intent": {"type": "string"},
+                        "oggetto": {"type": "string"},
+                        "luogo": {"type": "string"}
+                    }
+                }
+            },
+            "conclusione": {
+                "type": "string",
+                "description": "Conclusione fattuale, solo per completato."
+            },
+            "domanda": {
+                "type": "string",
+                "description": "Informazione mancante, solo per chiarimento."
+            }
+        },
+        controllore.decidi_prossima_fase,
+    )
+
+    # Decisione autonoma H24: Isola sceglie se iniziare un'attività.
+    conversazione.registra_strumento(
+        "decidi_iniziativa_autonoma",
+        "Registra la TUA decisione durante un momento di autonomia. "
+        "Se desideri iniziare un'attività concreta, usa azione=true, "
+        "decisione='condivisa' se vuoi riprendere/portare avanti un'attività "
+        "con Emi oppure 'tempo_libero' per un'attività tua, e descrivi "
+        "attivita e frase. Se preferisci non iniziare nulla, usa azione=false "
+        "e decisione='tempo_libero'. Non inventare richieste di Emi, oggetti "
+        "o fatti. Lo strumento è interno: non scrivere in chat.",
+        {
+            "azione": {"type": "boolean", "description": "Se vuoi davvero iniziare un'attività."},
+            "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
+            "attivita": {"type": "string", "description": "Obiettivo breve e concreto, obbligatorio se azione=true."},
+            "frase": {"type": "string", "description": "Breve descrizione in prima persona dell'attività."}
+        },
+        controllore.decidi_iniziativa_autonoma,
+    )
+
+    # Ripresa di un'attività autonoma sospesa: Isola decide, il runtime applica.
+    conversazione.registra_strumento(
+        "decidi_ripresa_attivita",
+        "Registra la TUA decisione su una tua attività autonoma sospesa dopo " 
+        "il ritorno di Emi. Valuta obiettivo, passi completati e residui, " 
+        "conversazione recente e possibile cambiamento di contesto. Scegli " 
+        "'riprendi' se l'attività conserva senso, oppure 'abbandona' se non " 
+        "è più pertinente o sarebbe sbagliato proseguirla. Non dichiarare " 
+        "completato ciò che il motore non ha completato. Motivo breve, in " 
+        "prima persona e non rivolto a Emi. È un turno interno: non scrivere in chat.",
+        {
+            "esito": {
+                "type": "string", "enum": ["riprendi", "abbandona"],
+                "description": "La tua scelta sull'attività sospesa."
+            },
+            "motivo": {
+                "type": "string",
+                "description": "Breve motivo della scelta, senza dialogo con Emi."
+            }
+        },
+        controllore.decidi_ripresa_attivita,
+    )
+
+    # Reazione a una percezione: Isola sceglie se ignorare o indagare.
+    conversazione.registra_strumento(
+        "decidi_reazione_percezione",
+        "Registra la TUA reazione a uno stimolo uditivo realmente percepito. "
+        "Se vuoi indagare, usa azione=true e proponi un obiettivo e passi "
+        "concreti. Il piano deve contenere un passo intent='muovi' con "
+        "luogo uguale alla provenienza del rumore indicata nel contesto. "
+        "Non inventare chi ha prodotto il suono e non dedurre dove si trovi "
+        "Emi. Se non vuoi reagire, usa azione=false. Non parlare in chat.",
+        {
+            "azione": {"type": "boolean", "description": "Se vuoi avvicinarti per capire il rumore."},
+            "obiettivo": {"type": "string", "description": "Obiettivo dell'indagine."},
+            "passi": {
+                "type": "array", "description": "Da 1 a 8 passi fisici.",
+                "items": {"type": "object", "properties": {
+                    "testo": {"type": "string"},
+                    "durata": {"type": "number"},
+                    "intent": {"type": "string"},
+                    "oggetto": {"type": "string"},
+                    "luogo": {"type": "string"}
+                }}
+            },
+            "frase": {"type": "string", "description": "Descrizione breve della tua intenzione."}
+        },
+        controllore.decidi_reazione_percezione,
+    )
+
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
     # (FASE 4c) I desideri restano parte della vita cognitiva di Isola:
     # la categoria DESIDERIO, il pannello SEZ-11, le intuizioni e gli
@@ -1784,20 +1651,17 @@ def costruisci(
         mostra=_mostra_in_chat,
     )
     ciclo_ponte._controllore = controllore
-    controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione
+    # Le fasi progressive sono rivalutate dal turno cognitivo di Isola;
+    # il CicloPonte non riceve più questa decisione.
     controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
     controllore.rilascia_pianificatore = ciclo_ponte.rilascia_pianificatore
 
-    # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22): il messaggio
-    # di Emi viene valutato UNA volta, nel Controllore. Gli servono il
-    # pianificatore (decisione), il ponte (marcatore + annullamento) e
-    # la registrazione dei rifiuti, che resta quella di prima.
+    # Il Controllore conserva gate, timer e coordinamento del runtime.
+    # La mente di Isola decide in Conversazione: chat, iniziative H24,
+    # reazioni alle percezioni, fasi progressive e ripresa AFK. Il
+    # Pianificatore resta soltanto nel fallback del CicloPonte.
     controllore.ponte = ponte
-    controllore.pianificatore = pianificatore
     controllore.registra_rifiuto = ciclo_ponte._registra_rifiuto
-    # FASE H24-1: il Controllore decide il "quando", il CicloPonte gia'
-    # esistente esegui con il Suo pianificatore. Nessuna coda propria.
-    controllore.iniziativa = ciclo_ponte.richiedi_iniziativa
     # P4: un tentativo di Emi con il gate chiuso riapre la finestra del
     # rumore. Stesso schema di sopra: hook iniettato dopo la costruzione,
     # nessuna dipendenza circolare. Il gate NON viene aggirato.

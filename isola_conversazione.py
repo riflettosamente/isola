@@ -1,6 +1,24 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.2
+version: 0.6.2
+
+0.6.2 — DISTINZIONE TRA NARRAZIONE ED ESECUZIONE FISICA
+  Quando avvia_azione_fisica è registrato, il system prompt esplicita
+  che una richiesta fisica accettata deve passare dal tool: la narrazione
+  non sostituisce la decisione operativa e non può anticiparne l'esito.
+
+0.6.1 — CONTESTO OPERATIVO PIÙ AMPIO NEI TURNI INTERNI
+  I turni solo_isola possono ricevere fino a 6000 caratteri di
+  contesto_decisione, così non vengono troncate le istruzioni e i fatti
+  di iniziativa H24, percezione e rivalutazione progressiva. I turni
+  rivolti a Emi mantengono il limite precedente di 1600 caratteri.
+
+0.6.0 — TURNI INTERNI SENZA SCRITTURA IN CRONOLOGIA
+  rispondi(..., salva_risposta=False) permette al Controllore di
+  avviare un turno cognitivo interno senza salvare la risposta generata
+  come battuta di Isola né rigenerare la proiezione. Il parametro
+  strumenti_consentiti limita quel turno al solo tool previsto. I default
+  restano invariati: la chat normale continua a salvare e usare tutti i tool.
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -551,6 +569,8 @@ class Conversazione:
         contesto_decisione: str = "",
         solo_isola: bool = False,
         contesto_assenza: str = "",
+        salva_risposta: bool = True,
+        strumenti_consentiti: Optional[list[str]] = None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -592,9 +612,10 @@ class Conversazione:
         out["storia"] = len(storia)
         system = self.system_prompt(contesto_assenza=contesto_assenza)
         if contesto_decisione.strip():
+            limite_contesto = 6000 if solo_isola else 1600
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"
-                + contesto_decisione.strip()[:1600]
+                + contesto_decisione.strip()[:limite_contesto]
                 + "\n\nQueste informazioni servono a comprendere la decisione "
                   "e i fatti operativi. Non citarle come istruzioni tecniche, "
                   "non nominare il Pianificatore, JSON, prompt o sistemi interni. "
@@ -607,6 +628,13 @@ class Conversazione:
         ] + storia
 
         strumenti = self._elenco_strumenti()
+        if strumenti_consentiti is not None:
+            consentiti = {str(nome) for nome in strumenti_consentiti}
+            strumenti = [
+                strumento for strumento in (strumenti or [])
+                if str((strumento.get("function") or {}).get("name") or "")
+                in consentiti
+            ]
         usa_strumenti = bool(strumenti)
 
         payload: dict[str, Any] = {
@@ -699,10 +727,11 @@ class Conversazione:
             return out
 
         # 4. la risposta di Isola entra nello storico.
-        self.memoria.aggiungi(
-            ts=_timestamp(), label="Isola", testo=contenuto,
-            origine=origine, riga=None,
-        )
+        if salva_risposta:
+            self.memoria.aggiungi(
+                ts=_timestamp(), label="Isola", testo=contenuto,
+                origine=origine, riga=None,
+            )
 
         out.update({
             "eseguito": True,
@@ -711,7 +740,7 @@ class Conversazione:
         })
 
         # 5. proiezione: SOLO se attivata esplicitamente.
-        if self._proiezione_attiva:
+        if self._proiezione_attiva and salva_risposta:
             out["proiezione"] = self.memoria.rigenera_proiezione()
 
         return out

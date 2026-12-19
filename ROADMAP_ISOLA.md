@@ -1,6 +1,6 @@
 # ROADMAP ISOLA
 
-**Aggiornata:** 16-12-2026 (verifica statica ARENA e requisito recupero ricordi)  
+**Aggiornata:** 18-12-2026 (migrazione mente-corpo e pulizia Pianificatore)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
@@ -23,7 +23,7 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 - [x] FASE 1: iniziativa autonoma di Isola dopo un periodo di inattività di Emi.
 - [x] Il Controllore decide quando tentare un'iniziativa, usando il proprio tick e i cancelli di attività esistenti.
 - [x] Intervallo minimo di riposo e intervallo tra i tentativi configurati nel Controllore.
-- [x] Il Pianificatore riceve ora locale, fascia della giornata e posizione di Isola e può decidere di non intraprendere alcuna attività.
+- [x] Isola decide l'iniziativa H24 nel turno cognitivo interno di Conversazione, usando ora locale, fascia della giornata, posizione e contesto; può scegliere di non intraprendere alcuna attività.
 - [x] Le iniziative usano il motore azioni esistente con `requester="isola"`.
 - [x] Le attività autonome non generano messaggi in chat: restano visibili nel TAB AZIONE e vengono registrate.
 - [x] La distinzione tra iniziativa di Isola e richiesta di Emi è mantenuta nel flusso delle azioni.
@@ -39,8 +39,13 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ### Da implementare
 
-- [ ] FASE 2: sospensione o interruzione ordinata dell'attività autonoma quando Emi torna a scrivere, e ripresa quando torna inattivo, senza perdere lo stato dell'attività.
-- [ ] Definire e verificare la gestione delle attività autonome che restano in corso quando arriva un nuovo messaggio di Emi.
+- [x] FASE 2: sospensione dell'attività autonoma al ritorno di Emi e decisione di ripresa/abbandono nel turno cognitivo di Isola, senza perdere lo stato dell'episodio.
+- [x] Il Controllore conserva timer, gate e stato corporeo; Isola decide se l'attività conserva senso e il runtime applica l'esito.
+
+### Da verificare sul PC
+
+- [ ] Verificare con LM Studio reale la sospensione, la decisione di Isola e la ripresa dal passo residuo.
+- [ ] Verificare che un nuovo messaggio arrivato durante la valutazione lasci l'attività sospesa.
 
 ---
 
@@ -48,14 +53,23 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ### Implementato
 
-- [x] Pianificazione delle azioni attraverso il Pianificatore e il motore azioni esistente.
-- [x] Azioni progressive: obiettivo generale, prima fase e rivalutazione al termine di ogni fase.
+- [x] Le richieste di Emi sono interpretate da Isola nel turno conversazionale; il Controllore applica l'eventuale decisione fisica al motore azioni. Il Pianificatore resta solo come fallback del CicloPonte.
+- [x] Azioni progressive: Isola decide obiettivo, prima fase e prosecuzione nel turno cognitivo; il Controllore valida i vincoli operativi e applica le transizioni.
 - [x] TAB AZIONE con obiettivo, passaggi decisi e stato dell'episodio.
 - [x] Le iniziative autonome sono distinte dalle richieste di Emi.
 - [x] Le attività con `requester="isola"` non producono messaggi automatici in chat.
 - [x] Rientro verso la stanza di partenza previsto come passo dell'episodio quando applicabile.
 - [x] Registro delle azioni utilizzato per evitare che la conversazione dichiari completate azioni mai eseguite.
 - [x] Controlli di coerenza e limiti contro sequenze progressive ripetitive o non pertinenti.
+
+### Semplificazione della validazione dei piani
+
+- [ ] **Rimuovere `isola_validazione_piano.py`**: Emi ritiene questo livello di validazione un controllo aggiuntivo non necessario e preferisce osservare il comportamento effettivo di Isola, segnalando eventuali anomalie quando si presentano.
+- [ ] Prima della rimozione, individuare tutti gli import e gli utilizzi del modulo in `isola_controllore.py`, `isola_pianificatore.py` e nei test.
+- [ ] Eliminare il modulo e i relativi richiami senza sostituirli con un nuovo validatore o un ulteriore livello decisionale. Conservare soltanto le verifiche minime indispensabili a evitare errori tecnici o crash, senza introdurre filtri aggiuntivi sulle decisioni e sui gesti scelti da Isola.
+- [ ] Aggiornare i test interessati e verificare che il flusso delle azioni continui a funzionare. La rimozione non deve cambiare chi decide: Isola continua a scegliere, il Controllore coordina l'esecuzione.
+
+**Stato:** attività concordata, non ancora implementata. Non cancellare il file finché non sono stati individuati e aggiornati tutti i suoi utilizzatori.
 
 ### Da verificare sul PC
 
@@ -82,7 +96,7 @@ Questo documento è il registro operativo condiviso del progetto. Serve a distin
 
 ### Implementato nel codice
 
-- [x] Il Pianificatore ha responsabilità decisionali: non deve scrivere dialoghi destinati a Emi.
+- [x] Nel runtime Qt il Pianificatore non è il decisore di Isola: resta soltanto nel fallback del CicloPonte per messaggi non intercettati dal Controllore.
 - [x] Le frasi di rifiuto del Pianificatore vengono trattate come marcatori tecnici, non come messaggi da mostrare.
 - [x] Le battute, i chiarimenti e le spiegazioni rivolte a Emi devono essere generate da Isola attraverso il motore conversazionale.
 - [x] Il Controllore passa alla conversazione il contesto operativo necessario, senza esporre dettagli interni.
@@ -228,4 +242,4 @@ Prima di considerare allineata tutta la documentazione, verificare con Arena le 
 
 ---
 
-**Principio guida:** Isola deve poter agire, pensare, ricordare, scrivere e cercare in autonomia, ma deve restare sempre Isola a parlare con Emi. Il Pianificatore decide, i motori eseguono, la conversazione dà voce a Isola.
+**Principio guida:** Isola deve poter agire, pensare, ricordare, scrivere e cercare in autonomia, ma deve restare sempre Isola a parlare con Emi. Isola decide attraverso la propria mente estesa; il Controllore coordina il tempo e il corpo, i motori eseguono. Il Pianificatore resta soltanto come fallback di compatibilità.
