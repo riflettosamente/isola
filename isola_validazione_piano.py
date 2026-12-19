@@ -33,6 +33,11 @@ def _number(value: Any, default: float, low: float, high: float) -> float:
     return max(low, min(high, number))
 
 
+def _json_bool(value: Any, default: bool) -> bool:
+    """Accetta soltanto booleani JSON reali, mai stringhe o numeri."""
+    return value if isinstance(value, bool) else default
+
+
 def sanitize_step(raw: Any) -> Optional[Dict[str, Any]]:
     if isinstance(raw, str):
         raw = {"testo": raw}
@@ -78,7 +83,7 @@ def validate_plan(
             out["categoria"] = (
                 category if category in REFUSAL_CATEGORIES else "PRINCIPIO"
             )
-            out["rivalutabile"] = bool(raw.get("rivalutabile", True))
+            out["rivalutabile"] = _json_bool(raw.get("rivalutabile"), True)
             conditions = raw.get("condizioni")
             if isinstance(conditions, list):
                 out["condizioni"] = [
@@ -102,7 +107,7 @@ def validate_plan(
         "azione": True,
         "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
         "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
-        "condivisa": bool(raw.get("condivisa", False)),
+        "condivisa": _json_bool(raw.get("condivisa"), False),
         "attivita_condivisa_conclusa": (
             raw.get("attivita_condivisa_conclusa") is True
         ),
