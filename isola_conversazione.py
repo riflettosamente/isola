@@ -290,7 +290,7 @@ class Conversazione:
         base = str(self.carica_prompt().get("testo") or "")
         if "aggiorna_interazione_corporea" in self.strumenti:
             base += (
-                "\\n\\n[Gestione dello stato corporeo]\\n"
+                "\n\n[Gestione dello stato corporeo]\n"
                 "Quando un contatto fisico tra Emi e Isola inizia davvero, "
                 "oppure cambia in modo significativo, registra l'interazione "
                 "con lo strumento aggiorna_interazione_corporea. Quando termina, "
@@ -348,17 +348,17 @@ class Conversazione:
             if posizione_valida
             else "posizione di Isola non verificabile: non assumere alcuna stanza"
         )
-        stato = re.search(r"(Non sta compiendo[^.]*\\.)", stato_corporeo or "")
+        stato = re.search(r"(Non sta compiendo[^.]*\.)", stato_corporeo or "")
         if posizione_valida and stato:
             dove += " " + stato.group(1).strip()
         interazione = re.search(
-            r"(Interazione fisica in corso: [^.]*\\.)", stato_corporeo or ""
+            r"(Interazione fisica in corso: [^.]*\.)", stato_corporeo or ""
         )
         contesto_interazione = (
-            "\\n\\n[Interazione fisica attuale, verificata dal sistema]\\n"
+            "\n\n[Interazione fisica attuale, verificata dal sistema]\n"
             + (interazione.group(1).strip() if interazione
                else "Nessuna interazione fisica in corso.")
-            + "\\nQuesto dato descrive un contatto fisico attualmente in corso. "
+            + "\nQuesto dato descrive un contatto fisico attualmente in corso. "
               "Non confonderlo con un'azione autonoma di Isola."
         )
 
@@ -395,7 +395,7 @@ class Conversazione:
         if vista:
             return (
                 f"{base}{contesto_posizione}{contesto_interazione}"
-                f"{contesto_presenza}\\n\\n[Percezione]: {vista}"
+                f"{contesto_presenza}\n\n[Percezione]: {vista}"
             )
         return f"{base}{contesto_posizione}{contesto_interazione}{contesto_presenza}"
 
