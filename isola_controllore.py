@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.2
+version: 1.0.3
 
 1.0.1 — CONTESTO DI PRESENZA AL PIANIFICATORE
   Le decisioni ricevono lo stato di presenza verificato: stessa stanza,
@@ -1737,13 +1737,14 @@ class Controllore:
         # riservata agli episodi chiesti da Emi: le attivita' di Isola
         # (requester="isola") restano silenti e finiscono nel log.
         parla = self._parla_in_chat(episodio)
-        # DOPPIA RISPOSTA (0.8.4): la chat ha gia' risposto all'avvio di
-        # QUESTO episodio -> avanzamento e completamento restano nel TAB
-        # AZIONE. WAITING_EMI resta invece parlando: e' una DOMANDA, non
-        # un secondo eco della stessa richiesta.
+        # La risposta iniziale copre l'avvio e i singoli passi intermedi,
+        # ma NON sostituisce il risultato finale: EPISODE_COMPLETED deve
+        # arrivare in chat, altrimenti Emi resta con una frase al presente
+        # (per esempio "sto andando in bagno") anche dopo la conclusione.
+        # WAITING_EMI resta parlando: e' una DOMANDA, non un eco.
         if (
             parla
-            and evento.event_type in ("EPISODE_COMPLETED", "STEP_COMPLETED")
+            and evento.event_type == "STEP_COMPLETED"
             and str((episodio or {}).get("id") or "") in self._risposte()
         ):
             parla = False
