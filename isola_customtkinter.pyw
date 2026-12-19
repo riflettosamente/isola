@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.6
+version: 1.6.7
+
+1.6.7 — VISIONE WEB COLLEGATA AL WORKER UNICO
+  Lo strumento Visione Web riceve lo stesso IsolaLLM usato da
+  MemoryVision: le richieste multimodali passano da interprete().
+  Nessuna modifica ai payload, ai prompt o alle richieste HTTP web.
 
 1.6.6 — STATO CORPOREO DELLE INTERAZIONI
   Registra tramite uno strumento dedicato i contatti fisici espliciti
@@ -1138,6 +1143,8 @@ def costruisci(
         _vw.valves.VISUAL_DIR = str(uploads / "memoryvision")
         _vw.valves.LMSTUDIO_API_URL = llm.chat_url
         _vw.valves.VISION_MODEL = llm.model
+        # Le richieste multimodali passano dal worker unico, come MemoryVision.
+        _vw.llm = llm
 
         _strumenti_vw = [
             ("search_web",
