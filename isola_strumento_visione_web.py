@@ -1,6 +1,10 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.2.0
+version: 0.2.1
+
+0.2.1 — NORMALIZZAZIONE JPEG PER GEMMA 4
+  Le immagini JPEG/JFIF vengono decodificate e riscritte come JPEG RGB
+  standard prima dell'invio multimodale; Pillow e' una dipendenza esplicita.
 
 0.2.0 — SUPPORTO JFIF IN MEMORYVISION
   Il loader locale riconosce .jfif come JPEG, con MIME image/jpeg;
@@ -15,7 +19,7 @@ author: Isola CustomTkinter
 description: Ricerca web e visiva, lettura diretta delle immagini locali
 in memoryvision, identificazione semantica e ricerca visiva inversa,
 memoria visiva permanente.
-requirements: requests, beautifulsoup4, pydantic, duckduckgo_search
+requirements: requests, beautifulsoup4, pydantic, duckduckgo_search, pillow
 """
 
 from pydantic import BaseModel, Field
@@ -353,22 +357,35 @@ class Tools:
         errori. Restituisce (bytes, mime)."""
         try:
             from io import BytesIO
-            from PIL import Image
-        except Exception:
-            return img_bytes, mime
+            from PIL import Image, ImageOps
+        except Exception as exc:
+            raise RuntimeError(
+                "Pillow non e' disponibile: impossibile normalizzare l'immagine "
+                "prima dell'invio a Gemma 4."
+            ) from exc
         try:
             im = Image.open(BytesIO(img_bytes))
-            # Già adeguata: si invia l'originale, senza un secondo JPEG.
-            if max(im.size) <= max_side and len(img_bytes) <= max_bytes:
+            im.load()
+            # Ogni JPEG, inclusi i JFIF, viene riscritto in un JPEG RGB
+            # standard. Gli altri formati restano originali se gia' adeguati.
+            im = ImageOps.exif_transpose(im)
+            necessita_jpeg = str(mime).lower() in {"jpeg", "jpg"}
+            necessita_riduzione = (
+                max(im.size) > max_side or len(img_bytes) > max_bytes
+            )
+            if not necessita_jpeg and not necessita_riduzione:
                 return img_bytes, mime
             im = im.convert("RGB")
             if max(im.size) > max_side:
                 im.thumbnail((max_side, max_side))
             buf = BytesIO()
-            im.save(buf, format="JPEG", quality=90)
+            im.save(buf, format="JPEG", quality=92, optimize=True)
             return buf.getvalue(), "jpeg"
-        except Exception:
-            return img_bytes, mime
+        except Exception as exc:
+            raise ValueError(
+                "Immagine non decodificabile o non convertibile in JPEG "
+                "standard per Gemma 4."
+            ) from exc
 
     def _evaluate_image_candidate(
         self,
