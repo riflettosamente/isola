@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.4
+version: 0.5.5
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -327,10 +327,17 @@ class Conversazione:
         # Il Controllore passa la stessa lettura usata dal TAB Posizione.
         # Non rileggere il file e non ricostruire la stanza dalla cronologia.
         if presenza_verificata is not None:
+            etichetta = str(presenza_verificata.isola or "").strip()
+            try:
+                from isola_cognitive_engine import HOUSE_ROOM_NAMES
+                stanze_valide = {
+                    nome.strip().lower() for nome in HOUSE_ROOM_NAMES.values()
+                }
+            except Exception:  # noqa: BLE001
+                stanze_valide = set()
             dove = (
-                f"Isola si trova in {presenza_verificata.isola}."
-                if presenza_verificata.stato != "posizione_sconosciuta"
-                and presenza_verificata.isola
+                f"Isola si trova in {etichetta}."
+                if etichetta.lower() in stanze_valide
                 else "posizione di Isola non verificabile: non assumere alcuna stanza"
             )
         else:
