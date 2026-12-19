@@ -575,15 +575,18 @@ class Conversazione:
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
-        blocco_posizione = re.search(
-            r"(\\[Posizione fisica attuale di Isola, verificata dal sistema\\].*?)(?=\\n\\[|$)",
-            system,
-            re.DOTALL,
-        )
+        marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
+        inizio_posizione = system.find(marcatore_posizione)
+        fine_posizione = system.find("\\n[", inizio_posizione + 1)
+        if inizio_posizione >= 0:
+            blocco_posizione = system[
+                inizio_posizione:fine_posizione if fine_posizione >= 0 else None
+            ].strip()
+        else:
+            blocco_posizione = "BLOCCO POSIZIONE ASSENTE"
         LOGGER.info(
             "POSIZIONE inserita nel system prompt per Gemma: %s",
-            blocco_posizione.group(1).strip()
-            if blocco_posizione else "BLOCCO POSIZIONE ASSENTE",
+            blocco_posizione,
         )
         if contesto_decisione.strip():
             system += (
