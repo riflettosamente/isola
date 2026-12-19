@@ -2,7 +2,12 @@
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
 version: 0.5.11
 
-0.5.11 — STATO CORPOREO DELLE INTERAZIONI DEGLI STRUMENTI AL COORDINATORE
+0.5.11 — CONTESTO DELLE INTERAZIONI FISICHE
+  system_prompt() include l'interazione corporea attualmente registrata,
+  distinguendola dalle azioni fisiche autonome di Isola. Le istruzioni
+  invitano Gemma a registrare soltanto contatti espliciti nel presente.
+
+0.5.10 — NOTIFICA DEGLI STRUMENTI AL COORDINATORE
   rispondi() accetta un callback facoltativo invocato appena Gemma
   richiede uno strumento, prima della sua esecuzione. Il Controllore
   può così coordinare le risposte degli episodi con gli strumenti
