@@ -106,12 +106,12 @@ _CANCEL_COMMAND = re.compile(
     r"^(?:isola\s*[,!:]\s*)?"
     r"(?:stop|fermati|ferma tutto|ferma l['’]attivita|"
     r"interrompi(?: l['’]attivita)?|annulla(?: l['’]attivita)?)"
-    r"(?:\s+(?:subito|ora|per favore))?$"
+    r"(?:[, ]+(?:subito|ora|per favore))?$"
 )
 _CANCEL_BASTA = re.compile(
     r"^(?:isola\s*[,!:]\s*basta cosi|"
     r"(?:stop|fermati|ferma tutto|interrompi|annulla)[, ]+basta cosi"
-    r")(?:\s+(?:subito|ora|per favore))?$"
+    r")(?:[, ]+(?:subito|ora|per favore))?$"
 )
 
 
