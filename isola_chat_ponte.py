@@ -104,7 +104,7 @@ class BridgeResult:
 # esplicito; negazioni e frasi descrittive restano alla normale chat.
 _CANCEL_COMMAND = re.compile(
     r"^(?:isola\s*[,!:]\s*)?"
-    r"(?:stop|fermati|ferma tutto|ferma l['’]attivita|"
+    r"(?:stop|fermati|ferma tutto|ferma l['’]attivita|lascia stare|lascia perdere|"
     r"interrompi(?: l['’]attivita)?|annulla(?: l['’]attivita)?)"
     r"(?:[, ]+(?:subito|ora|per favore))?$"
 )
