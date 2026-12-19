@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.5
+version: 1.6.6
 
-1.6.5 — DISMISSIONE DEL DISPATCH DECISIONALE LEGACY
+1.6.6 — DISMISSIONE DEL DISPATCH DECISIONALE LEGACY
   CicloPonte mantiene audit, percezione ambientale, coordinamento del
   pianificatore e archivio storico dei rifiuti. Non interpreta più i
   messaggi di Emi e non dispone di un ingresso decisionale standalone.
@@ -1424,6 +1424,45 @@ def costruisci(
         strumenti_registrati.append("ricordi_webui")
     except Exception:  # noqa: BLE001 — senza, la chat funziona lo stesso
         LOGGER.exception("Strumento ricordi_webui non registrato")
+
+    # --- 5g. STATO CORPOREO: interazioni fisiche esplicite ---
+    try:
+        from isola_posizioni import aggiorna_interazione_corporea
+
+        def _aggiorna_interazione(stato: str, chi: str = "",
+                                  azione: str = "", parte_corpo: str = "",
+                                  destinatario: str = "") -> str:
+            return aggiorna_interazione_corporea(
+                uploads, stato=stato, chi=chi, azione=azione,
+                parte_corpo=parte_corpo, destinatario=destinatario,
+            )
+
+        conversazione.registra_strumento(
+            "aggiorna_interazione_corporea",
+            "Aggiorna lo stato corporeo persistente quando avviene davvero "
+            "un'interazione fisica tra Emi e Isola. Usalo SOLO per un gesto "
+            "fisico esplicito che sta iniziando o terminando adesso, non per "
+            "ipotesi, ricordi, desideri, metafore o gesti soltanto narrati "
+            "come immaginari. All'inizio registra chi compie il gesto, "
+            "quale gesto, la parte del corpo e chi lo riceve. Quando il gesto "
+            "finisce, usa stato='termina'. Non inventare contatti non descritti.",
+            {
+                "stato": {"type": "string", "enum": ["inizia", "termina"],
+                          "description": "Inizia o termina l'interazione fisica."},
+                "chi": {"type": "string", "enum": ["Emi", "Isola"],
+                        "description": "Chi compie il gesto fisico."},
+                "azione": {"type": "string",
+                           "description": "Verbo al gerundio, per esempio massaggiando, accarezzando, tenendo."},
+                "parte_corpo": {"type": "string",
+                                "description": "Parte del corpo coinvolta, per esempio i piedi o la mano."},
+                "destinatario": {"type": "string", "enum": ["Emi", "Isola"],
+                                 "description": "Chi riceve il gesto fisico."},
+            },
+            _aggiorna_interazione,
+        )
+        strumenti_registrati.append("aggiorna_interazione_corporea")
+    except Exception:  # noqa: BLE001 — la chat resta disponibile
+        LOGGER.exception("Strumento stato corporeo non disponibile")
 
     # --- 6. ponte, azioni, pianificatore ---
     # Nessuno di questi e' indispensabile: se uno manca, la chat e
