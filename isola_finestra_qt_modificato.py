@@ -2123,7 +2123,15 @@ class FinestraQt(QMainWindow):
 
         gruppi: dict[str, list] = {s: [] for s in STATI_INTUIZIONE}
         visti: set[str] = set()
-        for r in reversed(records):            # la piu' recente in alto
+        # Prima le tracce ancora attive, poi le archiviate; a parita' di
+        # stato resta davanti la piu' recente. Un duplicato archiviato non
+        # deve nascondere una traccia ancora disponibile o in riposo.
+        ordinati = sorted(
+            reversed(records),
+            key=lambda item: str(item.get("status") or "AVAILABLE").upper()
+                              == "ARCHIVED",
+        )
+        for r in ordinati:
             stato = str(r.get("status") or "AVAILABLE")
             testo = " ".join(str(r.get("intuition_desire") or "").split())
             chiave = testo.casefold()
@@ -2164,9 +2172,10 @@ class FinestraQt(QMainWindow):
                 originale = " ".join(
                     str(r.get("intuition_desire") or "").split())
                 testo = SINTESI_INTUIZIONE(tid, originale) or originale
-                categoria = str(
-                    r.get("category_free") or r.get("category") or "INTUIZIONE"
-                ).strip()
+                categoria = str(r.get("category") or "INTUIZIONE").strip()
+                categoria_libera = str(r.get("category_free") or "").strip()
+                if categoria_libera and categoria_libera.casefold() != categoria.casefold():
+                    categoria = f"{categoria} · {categoria_libera}"
                 data = DATA_LEGGIBILE(
                     r.get("updated_at") or r.get("timestamp")
                 )
