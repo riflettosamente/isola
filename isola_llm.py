@@ -274,7 +274,7 @@ def _raw_payload_fallito(dati: Any, req: "Richiesta") -> None:
             return
 
         percorso = (
-            Path(r"F:\\OPEN WebUI\\data\\uploads")
+            Path(r"F:\OPEN WebUI\data\uploads")
             / "diagnostica"
             / "isola_llm_payload.json"
         )
