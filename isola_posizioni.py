@@ -1,6 +1,11 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.5.0
+version: 0.6.0
+
+0.6.0 — CONTESTO DI PRESENZA PER LE DECISIONI
+  contesto_presenza() espone a Gemma solo la relazione di presenza:
+  stessa stanza, stanza diversa senza indicare quale, oppure ignota.
+  Il file di stato continua a conservare entrambe le posizioni reali.
 
 0.4.1 — MOTIVO ESPPLICITO PER L'ETICHETTA NON VALIDA (docs/VERIFICA.md, A1)
   Il caso "mancante" gia' nominava chi manca; il caso "non valida" usava
@@ -50,7 +55,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 
 FILE_STATO = "isola_stato_corporeo.txt"
 
@@ -157,6 +162,32 @@ def leggi_presenza(uploads_dir) -> Presenza:
         isola, emi, DIVERSE,
         f"Isola in {isola}, Emi in {emi}",
     )
+
+
+def contesto_presenza(p: Optional[Presenza]) -> str:
+    """Descrive a Isola solo cio' che la presenza rende verificabile.
+
+    Se le stanze coincidono, comunica la presenza nella stessa stanza.
+    Se sono diverse, non rivela la stanza di Emi. Se manca una posizione,
+    dichiara esplicitamente l'incertezza senza inventare nulla.
+    """
+    if p is None or p.stato == SCONOSCIUTA:
+        return (
+            "Presenza non verificabile: non è noto se Emi si trovi "
+            "nella tua stessa stanza."
+        )
+    if p.stato == CONSENTITA:
+        return (
+            "Presenza verificata: Emi si trova nella tua stessa stanza "
+            + f"({p.isola})."
+        )
+    if p.stato == DIVERSE:
+        return (
+            "Presenza verificata: Emi si trova in una stanza diversa "
+            "dalla tua. La stanza in cui si trova non è direttamente "
+            "percepibile attraverso questo dato."
+        )
+    return "Presenza non verificabile: non è noto se Emi sia nella tua stessa stanza."
 
 
 def avviso_blocco(p: Optional[Presenza]) -> str:
