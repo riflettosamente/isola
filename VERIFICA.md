@@ -18,9 +18,21 @@
 - `isola_posizioni.py` **0.7.0**: introduce la scrittura condivisa e atomica di `isola_stato_corporeo.txt`, oltre alla funzione che avvia o conclude un'interazione fisica.
 - `isola_azioni.py` **0.12.1**: usa la scrittura condivisa dello stato corporeo quando aggiorna la posizione di Isola, così da non cancellare l'interazione attiva.
 - `isola_finestra_qt_modificato.py` **1.0.5**: `componi_stato()` conserva l'interazione attiva quando cambia la stanza di Emi o Isola; `scrivi_posizione()` passa dalla funzione di aggiornamento condivisa.
-- `isola_controllore.py` **1.1.1**: allineata la registrazione delle decisioni AFK e rimossa la chiamata residua al parametro del flusso progressivo.
+- `isola_controllore.py` **1.1.2**: oltre all'allineamento AFK e alla rimozione del parametro progressivo, sopprime la seconda battuta automatica al completamento quando l'episodio ha già ricevuto la risposta iniziale.
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
+
+### 1.1 Risposta singola per le azioni richieste da Emi
+
+Quando `_inoltra()` avvia con successo un episodio richiesto da Emi, registra subito il suo ID in `_risposte()` prima di generare la risposta iniziale tramite Conversazione. In questo modo anche un completamento molto rapido, avvenuto mentre Gemma sta ancora formulando quella risposta, trova già il marcatore.
+
+In `_avanza_azioni()`, il controllo sopprime ora sia `STEP_COMPLETED` sia `EPISODE_COMPLETED` per gli episodi già marcati. Non viene quindi accodata una seconda chiamata a `_voce_isola()` quando l'episodio termina. `WAITING_EMI` resta escluso dalla soppressione perché richiede una domanda o un'informazione da Emi.
+
+La soppressione riguarda soltanto la battuta in chat: il motore completa normalmente l'episodio, il TAB AZIONI mostra lo stato e l'esito, e `_salva_resoconto()` registra il completamento. Il marcatore viene rimosso nel percorso di salvataggio del resoconto.
+
+**Verificato staticamente su `main`:** registrazione del marcatore prima della risposta iniziale; soppressione di entrambi gli eventi terminali/intermedi; permanenza del ramo `WAITING_EMI`; conservazione del salvataggio del resoconto.
+
+**Non ancora verificato a runtime:** esecuzione su Windows con LM Studio, inclusi un'azione breve e un'azione multi-passo. Non sono stati eseguiti test runtime né compilazione Python per questa modifica.
 
 ### 2. Contratto della prima versione delle interazioni fisiche
 
