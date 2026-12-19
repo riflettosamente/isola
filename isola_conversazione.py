@@ -577,7 +577,7 @@ class Conversazione:
         )
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
         inizio_posizione = system.find(marcatore_posizione)
-        fine_posizione = system.find("\\n[", inizio_posizione + 1)
+        fine_posizione = system.find("\n[", inizio_posizione + 1)
         if inizio_posizione >= 0:
             blocco_posizione = system[
                 inizio_posizione:fine_posizione if fine_posizione >= 0 else None
