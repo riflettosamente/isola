@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.6
+version: 0.5.7
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -279,7 +279,7 @@ class Conversazione:
             self._prompt_cache = carica_prompt_da(self.prompts_dir)
         return self._prompt_cache
 
-    def system_prompt(self, contesto_assenza: str = "", posizione_verificata: str = "") -> str:
+    def system_prompt(self, contesto_assenza: str = "", posizione_verificata: Optional[str] = None) -> str:
         """System prompt + posizione di Isola + presenza locale verificata.
 
         La posizione di Emi resta nascosta quando le stanze sono diverse
@@ -325,8 +325,9 @@ class Conversazione:
         if blocco:
             base += "\n\n" + blocco
         # Snapshot letto all'inizio del turno, prima di preparare la risposta.
-        # I chiamanti esterni possono ometterlo: in quel caso si legge qui.
-        dove = posizione_verificata or self._stato_corporeo()
+        # Se il turno ha già letto il file, usa anche un risultato vuoto senza rileggere.
+        dove = (self._stato_corporeo() if posizione_verificata is None
+                else posizione_verificata)
         if not dove:
             dove = ("posizione di Isola non registrata: non sai dove ti "
                     "trovi, non assumere alcuna stanza")
