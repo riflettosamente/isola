@@ -22,6 +22,17 @@
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
 
+### 1.4 Visione Web collegata al worker unico e gestione degli errori visivi
+
+- `isola_strumento_visione_web.py` **0.2.2**: valutazione candidati e identificazione immagini passano da `_chiama_llm()`. Nel runtime Qt usa `IsolaLLM.interprete()`; il fallback HTTP resta disponibile per l'uso standalone. Payload, prompt e modello restano invariati.
+- `isola_customtkinter.pyw` **1.6.7**: inietta il worker condiviso anche nell'istanza Visione Web, come già avveniva per MemoryVision.
+- Risposte vuote o errori non vengono trasformati in punteggi neutri fittizi. I candidati non analizzati vengono esclusi; se nessuno è analizzato correttamente, la ricerca restituisce un errore esplicito. Le immagini locali e gli URL diretti segnalano il fallimento senza presentare l'immagine come osservata.
+- La ricerca inversa può proseguire se l'osservazione rapida di Gemma fallisce, ma dichiara che il contesto visivo non è disponibile.
+
+**Verifica statica:** iniezione del worker presente nello shell; entrambe le richieste multimodali instradate da `_chiama_llm()`; tutti i chiamanti di `_evaluate_image_candidate()` gestiscono il fallimento; nessun punteggio fittizio in caso di errore.
+
+**Non ancora verificato a runtime:** analisi immagini tramite LM Studio su Windows, inclusi risposta valida, risposta vuota, worker non disponibile e fallback standalone. Non sono stati eseguiti test runtime né compilazione Python.
+
 ### 1.3 Normalizzazione delle immagini JFIF per Gemma 4
 
 - `isola_strumento_visione_web.py` **0.2.1**: le immagini con MIME JPEG, inclusi i file JFIF, vengono decodificate e ricodificate in JPEG RGB standard prima dell'invio multimodale. La normalizzazione usa Pillow; se Pillow manca o la decodifica fallisce, l'invio viene interrotto con un errore esplicito invece di inoltrare i byte originali.
