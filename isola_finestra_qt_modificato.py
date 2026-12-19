@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.3
+version: 1.0.4
 
 1.0.0 — TAB AZIONI A DECISIONE SINGOLA
   Mostra solo obiettivo e frase completa di Gemma, senza fasi,
@@ -893,6 +893,23 @@ class FinestraQt(QMainWindow):
         # SEZ-12: i messaggi di servizio vanno nella status bar
         self.barra.setText(str(testo))
 
+    def _imposta_pensieri(self, abilitati: bool) -> None:
+        """Comanda il solo ciclo dei pensieri autonomi."""
+        try:
+            self.ctrl.imposta_pensieri_abilitati(bool(abilitati))
+        except Exception:  # noqa: BLE001
+            self.interruttore_pensieri.blockSignals(True)
+            self.interruttore_pensieri.setChecked(not abilitati)
+            self.interruttore_pensieri.blockSignals(False)
+            return
+        self.interruttore_pensieri.setText("ON" if abilitati else "OFF")
+        self.interruttore_pensieri.setToolTip(
+            "Pensieri autonomi attivi" if abilitati
+            else "Pensieri autonomi sospesi; chat e iniziative restano attive")
+        self.barra.setText(
+            "Pensieri autonomi riattivati" if abilitati
+            else "Pensieri autonomi sospesi")
+
     # ------------------------------------------------------------------
     # costruzione
     # ------------------------------------------------------------------
@@ -1003,9 +1020,26 @@ class FinestraQt(QMainWindow):
         self.area_pensieri.setObjectName("area")
         self.area_pensieri.setReadOnly(True)
         self.area_pensieri.setPlaceholderText("…")
-        sinistra.addWidget(self._sezione("PENSIERI DI ISOLA",
-                                         self.area_pensieri, espandi=True),
-                           1)
+        self.interruttore_pensieri = QPushButton("ON")
+        self.interruttore_pensieri.setObjectName("interruttore_pensieri")
+        self.interruttore_pensieri.setCheckable(True)
+        self.interruttore_pensieri.setChecked(True)
+        self.interruttore_pensieri.setCursor(
+            Qt.CursorShape.PointingHandCursor)
+        self.interruttore_pensieri.setToolTip(
+            "Sospende o riattiva soltanto i pensieri autonomi di Isola")
+        self.interruttore_pensieri.setFixedWidth(48)
+        self.interruttore_pensieri.setStyleSheet(
+            "QPushButton { background: #25483f; color: #a9dfbd; "
+            "border: 1px solid #477a62; border-radius: 8px; "
+            "padding: 4px 8px; font-weight: bold; }"
+            "QPushButton:!checked { background: #49363a; color: #e4a6a6; "
+            "border-color: #80565b; }")
+        self.interruttore_pensieri.toggled.connect(
+            self._imposta_pensieri)
+        sinistra.addWidget(self._sezione(
+            "PENSIERI DI ISOLA", self.area_pensieri, espandi=True,
+            controllo=self.interruttore_pensieri), 1)
 
         # SEZ-04 provenienza: 9 pillole con pallino
         self._dot: dict[str, Pillola] = {}
@@ -1137,7 +1171,8 @@ class FinestraQt(QMainWindow):
 
     def _sezione(self, titolo: str, contenuto: QWidget,
                  espandi: bool = False,
-                 nota: Optional[QLabel] = None) -> QFrame:
+                 nota: Optional[QLabel] = None,
+                 controllo: Optional[QWidget] = None) -> QFrame:
         """Card con titolo ambra in maiuscolo (le SEZ-* della CTk)."""
         box = QFrame()
         box.setObjectName("card")
@@ -1151,6 +1186,8 @@ class FinestraQt(QMainWindow):
         riga.addStretch()
         if nota is not None:
             riga.addWidget(nota)
+        if controllo is not None:
+            riga.addWidget(controllo)
         lay.addLayout(riga)
         lay.addWidget(contenuto, 1 if espandi else 0)
         return box
