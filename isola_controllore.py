@@ -3049,8 +3049,8 @@ class Controllore:
                 #       il passaggio conservando il residuo, e si dice a
                 #       Emi in chat che l'attivita' condivisa e' ancora
                 #       aperta;
-                #   (3) conclusione     -> solo dichiarazione esplicita
-                #       di Emi, gestita all'inizio di _inoltra().
+                #   (3) conclusione -> solo decisione esplicita di Gemma,
+                #       applicata prima di gestire l'eventuale nuova azione.
                 nota_passaggio = ""
                 if attivita and not outcome.get("condivisa"):
                     nuova = str(outcome.get("obiettivo") or "").strip()
