@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.4
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.5
 # =====================================================================
+# 0.15.5 — RIMOZIONE DEL RESIDUO DEL FLUSSO PROGRESSIVO
+#   Eliminati parametro, istruzioni dedicate e limiti speciali della
+#   pianificazione per fasi, ormai priva di chiamanti.
 # 0.15.4 — RIMOZIONE DEL CONTESTO DEI RIFIUTI PRECEDENTI
 #   Ogni richiesta viene valutata sul messaggio e sul contesto attuale.
 #   Il Pianificatore non riceve più rifiuti storici come vincoli aggiuntivi.
@@ -98,7 +101,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.15.4"
+PLANNER_VERSION = "v0.15.5"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
