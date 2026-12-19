@@ -278,7 +278,7 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 
 - [ ] Nel `CicloPonte` esistono ancora `_rifiuto_fermo()` (rifiuto lessicale senza Gemma), `_rifiuto_precedente()` e `_leggi_rifiuti()` (lettura dell'archivio per bloccare o condizionare nuove decisioni).
 - [ ] Il percorso legacy `CicloPonte.tick() -> _valuta_in_thread() -> plan_action(prior_refusal=...)` conserva una seconda logica di rifiuto. Il tick del Controllore è quello richiamato dal ciclo UI esaminato; non è stato trovato un richiamo a `CicloPonte.tick()` nei moduli Qt consultati. Prima di rimuovere il percorso, completare la ricerca di eventuali ingressi standalone o residui OWUI.
-- [ ] Dopo aver escluso ogni chiamante necessario, rimuovere dal Ponte i filtri lessicali, la lettura decisionale del registro e il passaggio `prior_refusal`; rimuovere anche il callback di scrittura operativa se non serve più. Conservare `isola_rifiuti.jsonl` come archivio storico, senza cancellarlo.
+- [ ] Dopo aver escluso ogni chiamante necessario, rimuovere dal Ponte i filtri lessicali, la lettura decisionale del registro e il passaggio `prior_refusal`; rimuovere anche il callback di scrittura operativa. Eliminare dal contratto del rifiuto i soli campi `rivalutabile` e `condizioni` quando non avranno più consumatori. Conservare `isola_rifiuti.jsonl` come archivio storico, senza cancellarlo.
 - [ ] Verificare separatamente il sistema progressivo legacy: il percorso Qt ordinario usa `fase_progressiva=False` e `start_generated()`, mentre `start_staged()`, `plan_next_phase()` e `judge_reply()` appartengono alla catena progressiva. Non eliminarli finché non è completata la verifica di tutti i callsite.
 
 ### Regole da non confondere con giudizi del Controllore
@@ -286,6 +286,7 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 - [x] `isola_validazione_piano.py` esegue normalizzazione e controlli strutturali sui dati: non interroga Gemma e non sceglie se Isola debba accettare una richiesta. Non è un secondo cervello.
 - [x] Il gate di presenza impedisce la comunicazione quando le posizioni non consentono il contatto: è una regola del mondo simulato già concordata, non una valutazione morale o personale del Controllore. Non modificarlo in questa fase.
 - [x] I controlli di concorrenza, posizione, avanzamento, annullamento esplicito e fedeltà dello stato operativo restano responsabilità del runtime.
+- [x] `dichiara_conclusione()` riconosce soltanto una dichiarazione esplicita di Emi e tutela negazioni e domande: la chiusura dell'attività condivisa resta sotto il controllo di Emi, non è una decisione autonoma del Controllore.
 - [x] I rifiuti previsti dallo Statuto devono restare una scelta di Isola attraverso Gemma, non essere duplicati in filtri lessicali o blocchi basati su rifiuti precedenti.
 
 **Decisione dell'analisi:** non riscrivere né alleggerire indiscriminatamente `isola_controllore.py`. Il percorso Qt principale è già impostato come coordinatore che delega la decisione a Gemma. Il primo intervento di pulizia, dopo la verifica completa dei callsite, riguarda il sistema legacy di rifiuti del Ponte. La validazione strutturale e le regole fisiche del mondo restano.
