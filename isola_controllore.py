@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.6
+version: 1.0.7
+
+1.0.7 — RISPOSTA UNICA PER LE OPERAZIONI MEMORYVISION
+  Se una risposta iniziale usa check_visual_memories, save_visual_note
+  o rename_visual_memory, l'episodio eventualmente avviato per errore
+  non genera una seconda battuta in chat. Gli episodi fisici normali
+  conservano il loro annuncio finale.
 
 1.0.6 — CONCLUSIONE DELL'ATTIVITÀ CONDIVISA DELEGATA A GEMMA
   Il residuo è passato separatamente dalla cronologia al Pianificatore.
@@ -1223,6 +1229,14 @@ class Controllore:
             self._decisione_richiesta_id = ""
             # FASE H24: anche qui la chat segue l'origine dell'episodio.
             parla = self._parla_in_chat(episodio)
+        episode_id = str((episodio or {}).get("id") or "")
+        episodi_memoryvision = self.__dict__.get("_episodi_memoryvision", set())
+        if episode_id and episode_id in episodi_memoryvision:
+            parla = False
+            LOGGER.info(
+                "risposta Azioni soppressa: MemoryVision ha già gestito la richiesta (%s)",
+                episode_id,
+            )
             if not isinstance(decisione, dict):
                 tentativi = self._decisione_fallimenti.get(episode_id, 0) + 1
                 self._decisione_fallimenti[episode_id] = tentativi
@@ -1813,7 +1827,9 @@ class Controllore:
             return
         # DOPPIA RISPOSTA (0.8.4): episodio terminale -> la memoria di
         # "gia' risposto" si svuota qui, in un solo punto.
-        self._risposte().discard(str((episodio or {}).get("id") or ""))
+        episode_id = str((episodio or {}).get("id") or "")
+        self._risposte().discard(episode_id)
+        self.__dict__.get("_episodi_memoryvision", set()).discard(episode_id)
         if episodio.get("_resoconto_salvato"):
             return
         stato = str(episodio.get("status") or "")
@@ -2578,7 +2594,9 @@ class Controllore:
             return ""                        # niente da dire senza inventare
         return f"«{_clip_testo(obiettivo, 160)}»: ancora in corso."
 
-    def _chat(self, testo: str, *, contesto_decisione: str = "") -> dict[str, Any]:
+    def _chat(
+        self, testo: str, *, contesto_decisione: str = "", episode_id: str = ""
+    ) -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
         # H24 Fase 2, passo 5 — il contesto dell'assenza entra SOLO nel
         # turno normale: con contesto_decisione (messaggi di servizio,
@@ -2590,13 +2608,43 @@ class Controllore:
             except Exception:  # noqa: BLE001 — il contesto e' opzionale
                 LOGGER.exception("Contesto dell'assenza non disponibile")
                 assenza = ""
+        callback_tool = None
+        if episode_id:
+            def registra_tool_memoryvision(nome: str) -> None:
+                if nome not in {
+                    "check_visual_memories", "save_visual_note",
+                    "rename_visual_memory",
+                }:
+                    return
+                self.__dict__.setdefault("_episodi_memoryvision", set()).add(
+                    str(episode_id)
+                )
+                LOGGER.info(
+                    "episodio %s associato allo strumento MemoryVision %s",
+                    episode_id, nome,
+                )
+            callback_tool = registra_tool_memoryvision
+
         if contesto_decisione.strip():
-            esito = self.conversazione.rispondi(
-                testo, contesto_decisione=contesto_decisione
-            )
+            if callback_tool is not None:
+                esito = self.conversazione.rispondi(
+                    testo, contesto_decisione=contesto_decisione,
+                    tool_call_callback=callback_tool,
+                )
+            else:
+                esito = self.conversazione.rispondi(
+                    testo, contesto_decisione=contesto_decisione
+                )
         else:
-            esito = self.conversazione.rispondi(
-                testo, contesto_assenza=assenza)
+            if callback_tool is not None:
+                esito = self.conversazione.rispondi(
+                    testo, contesto_assenza=assenza,
+                    tool_call_callback=callback_tool,
+                )
+            else:
+                esito = self.conversazione.rispondi(
+                    testo, contesto_assenza=assenza
+                )
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
@@ -3085,7 +3133,7 @@ class Controllore:
             if event.episode_id:
                 self._risposte().add(str(event.episode_id))
             esito_chat = self._chat(
-                testo,
+                testo, episode_id=str(event.episode_id or ""),
                 contesto_decisione=(
                     "Il motore delle azioni ha accettato e avviato l'attività. "
                     "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
