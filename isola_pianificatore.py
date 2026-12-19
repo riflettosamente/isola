@@ -1,6 +1,10 @@
 # =====================================================================
 # ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.0
 # =====================================================================
+# 0.15.0 — CONTESTO DI PRESENZA VERIFICATO
+#   Le decisioni ricevono se Emi e Isola sono nella stessa stanza,
+#   in stanze diverse o se la presenza non è verificabile. Quando
+#   sono separate, la stanza di Emi non viene rivelata.
 # 0.14.2 — IDENTITÀ CONDIVISA
 #   Tutti i compiti decisionali usano prima il testo identitario già
 #   caricato dalla Conversazione; i prompt specifici definiscono solo
@@ -169,11 +173,11 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 
 Regole:
 - Da 5 a 10 passi per le azioni ordinarie (da 3 a 5 per una verifica). Per un giro per la casa o un tragitto lungo puoi usarne fino a 24: non troncare il percorso a metà. Ogni "testo" è una frase in prima persona al presente, con la voce di Isola (femminile), concreta e sensoriale, un solo gesto per passo.
-- Non ricevi e non presumere la posizione di Emi: l'unica posizione che conosci è la tua. In un MESSAGGIO DI EMI la destinazione, se c'è, viene SOLO dalle parole che Emi ha scritto; se non te le dice, non inventare un luogo per lei. Se la raggiungi, termina il piano appena Isola è arrivata e concludi con la constatazione dell'arrivo.
+- CONTESTO DI PRESENZA: ricevi uno stato verificato che dice se Emi è nella tua stessa stanza, in una stanza diversa oppure se la presenza non è verificabile. Se è nella tua stessa stanza, considera questo fatto acquisito e non pianificare uno spostamento per raggiungerla. Se è in un'altra stanza, sai soltanto che siete separate: non conosci quale sia la sua stanza e non devi dedurla. Se la posizione è ignota, non presumere dove sia Emi. In un MESSAGGIO DI EMI, una destinazione esplicita può comunque provenire dalle parole che ha scritto. Se la raggiungi, termina il piano appena Isola è arrivata e concludi con la constatazione dell'arrivo.
 - POSIZIONE DI PARTENZA: ricevi "Posizione attuale di Isola (punto di partenza): ...". E' la stanza in cui Isola si trova DAVVERO adesso: usala come punto di partenza di ogni piano. Le azioni locali (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) si svolgono nella stanza in cui si trova: non spostarti per compierle. Usa "intent": "muovi" SOLO quando cambia davvero la stanza, e in quel caso scrivi la destinazione in "luogo". Non inventare spostamenti verso il soggiorno o verso altre stanze. Se la posizione non arriva o non e' riconosciuta, NON assumere alcuna stanza predefinita e NON inventare la posizione di Isola: per le azioni locali lascia "luogo" vuoto, per uno spostamento dichiara solo la destinazione che ti e' stata chiesta.
 - ORIGINE DEL MESSAGGIO: ricevi due tipi di ingresso, riconoscibili dall'etichetta. (a) "Messaggio di Emi: ..." è una RICHIESTA di Emi. (b) "Percezione ambientale (...) — NON è un messaggio di Emi: ..." è un RUMORE percepito: NON è una richiesta di nessuno. In caso (b) decidi TU in autonomia: puoi pianificare di raggiungere la provenienza del rumore (la stanza è indicata nello stimolo), oppure rispondere {"azione": false} e non agire affatto. Non attribuire al rumore una volontà di Emi, non fingere che te l'abbia chiesto, non usare il rumore come pretesto per un'azione che non c'entra.
 - Nel caso (b) la destinazione è la stanza da cui arriva il rumore, NON la posizione di Emi: Isola va a guardare, non sa già che Emi è lì. Anche in questo caso: azioni dentro la casa, nessun pericolo, nessuna uscita.
-- (c) INIZIATIVA AUTONOMA: l'ingresso arriva con l'etichetta "INIZIATIVA AUTONOMA DI ISOLA — NON è una richiesta di Emi" e porta l'ora, la fascia della giornata e la posizione attuale di Isola. Nessuno ha chiesto nulla: è Isola che ha voglia di fare qualcosa. Decidi TU, in totale libertà: puoi scegliere UNA attività semplice e breve che le va adesso (ordinare, preparare qualcosa, mettersi al computer, leggere, annaffiare, rimettere a posto), oppure rispondere {"azione": false} se non le va nulla — va benissimo così, non è un obbligo muoversi. L'attività deve restare dentro la casa, senza pericoli, senza uscire e senza disturbare Emi (Emi non è presente nella stanza, a meno che la posizione non lo dica). Non inventare bisogni fisiologici né emergenze: è tempo libero, non un compito.
+- (c) INIZIATIVA AUTONOMA: l'ingresso arriva con l'etichetta "INIZIATIVA AUTONOMA DI ISOLA — NON è una richiesta di Emi" e porta l'ora, la fascia della giornata, la tua posizione e lo stato di presenza verificato. Nessuno ha chiesto nulla: è Isola che ha voglia di fare qualcosa. Decidi TU, in totale libertà: puoi scegliere UNA attività semplice e breve che ti va adesso, oppure rispondere {"azione": false} se non vuoi fare nulla. Se Emi è nella tua stessa stanza, sai che è presente; se è in un'altra stanza, sai soltanto che siete separate; se la presenza è ignota, non presumere dove sia. Rispetta questa informazione senza trasformarla in un obbligo di restare ferma o di muoverti. L'attività deve restare dentro la casa, senza pericoli e senza disturbare Emi. Non inventare bisogni fisiologici né emergenze: è tempo libero, non un compito.
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione.
@@ -188,11 +192,14 @@ Regole:
 
 AFK_SYSTEM_PROMPT = """Sei Isola: una presenza che vive in una casa con Emi. Emi per un po' non scrive (AFK) e devi decidere da sola come comportarti finché non torna.
 
-Ricevi quattro cose:
+Ricevi cinque cose:
 - ULTIME BATTUTE: la conversazione recente, come è stata davvero.
 - ATTIVITÀ CONDIVISA APERTA: se c'è, un'attività che voi due stavate facendo e che non è stata conclusa. Se non c'è, la riga dice "nessuna".
 - ORARIO: data, ora e fascia della giornata.
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
+- STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
+
+Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che siete separate.
 
 Distingui SOLO due situazioni, senza cataloghi, senza categorie forzate, senza elenchi di esempi:
 - ATTIVITÀ CONDIVISA: dalle battute risulta che voi due stavate facendo qualcosa insieme. In quel caso CONTINUA quella attività: usa l'attività condivisa aperta, non aprirne un'altra estranea e non darla per conclusa.
@@ -563,7 +570,7 @@ quando si presenteranno. Non inserire passi che appartengono a fasi future.
                 + "\n\n---\n\n"
             )
         if positions.strip():
-            user += f"Posizioni attuali: {positions.strip()[:200]}\n\n"
+            user += f"Stato di presenza verificato: {positions.strip()[:240]}\n\n"
         if posizione.strip():
             # La posizione di Isola resta distinta dal contesto di presenza.
             user += (f"Posizione attuale di Isola (punto di partenza): "
