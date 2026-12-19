@@ -1,15 +1,43 @@
-version: 2.26.0
-ISOLA — STATO ATTUALE DEL PROGETTO
-Versione: 2.26.0 — 15-12-2026
+version: 2.27.0
+ISOLA — ANALISI DEL PROGETTO
+Versione: 2.27.0 — 19-12-2026
 ==============================================================
 
-ARCHIVIO: le analisi cronologiche, le fasi, le vecchie diagnosi e le
-verifiche superate sono in ANALISI_riutilizzo_cervello_storico.txt.
-Questo documento descrive SOLO cio' che e' vero OGGI: cosa Isola e',
-cosa e' stato verificato, cosa resta da provare, cosa non esiste.
+AVVISO DI ALLINEAMENTO
+La tabella e le sezioni tecniche riportate sotto conservano la fotografia
+del progetto al 15-12-2026 (versione 2.26.0). Dopo il ripristino e gli
+interventi del 19-12, quei riferimenti a versioni e flussi non descrivono
+piu' il runtime corrente e NON devono essere usati come istruzioni operative.
+
+Per lo stato corrente del codice fanno fede:
+- VERIFICA.md: moduli, comportamento implementato e verifiche statiche;
+- ROADMAP_ISOLA.md: attività operative e prove ancora da eseguire.
+
+ALLINEAMENTO CORRENTE SU main (19-12-2026)
+- isola_controllore.py 1.1.4: decisioni AFK, applicazione degli esiti,
+  report colloquiale Tempo Libero mantenuto in coda fino alla generazione
+  effettiva; nessuna duplicazione del report in un turno chat.
+- isola_pianificatore.py 0.15.5: decisione Gemma per richieste Emi e
+  iniziative AFK; nessun parametro o ramo staged progressivo.
+- isola_validazione_piano.py: normalizzazione strutturale; i campi
+  condivisa e rivalutabile accettano solo booleani effettivi.
+- isola_azioni.py: motore degli episodi e dei passi; non viene sostituito
+  dal Controllore e non contiene il vecchio ingresso staged nel flusso
+  operativo corrente.
+- Il Controllore non è un secondo decisore: mantiene coerenza di stato,
+  tempo e mondo e applica gli esiti decisi da Isola tramite Gemma.
+
+La verifica attuale è statica. Le nuove modifiche AFK e la validazione
+dei booleani richiedono ancora prove sul PC con LM Studio.
 
 ==============================================================
-1. ARCHITETTURA E STATO DEI MODULI
+FOTOGRAFIA STORICA DEL 15-12-2026 (VERSIONE 2.26.0)
+Le sezioni seguenti sono conservate per consultazione e non descrivono
+necessariamente il codice presente su main al 19-12-2026.
+==============================================================
+
+==============================================================
+1. ARCHITETTURA E STATO DEI MODULI (FOTOGRAFIA STORICA)
 ==============================================================
 
 Applicazione Python con UI PySide6 (Qt). Il motore cognitivo e' estratto
