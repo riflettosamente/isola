@@ -40,7 +40,7 @@ Il report riguarda esclusivamente gli episodi creati da `start_afk()` con `reque
 
 Al termine dell'episodio, `_pubblica_report_tempo_libero()` confronta l'obiettivo scelto da Isola (`goal`), la descrizione formulata da Gemma e i passi che il motore registra come completati o ancora da eseguire. Il report viene formulato da Isola tramite Conversazione, in prima persona e con tono colloquiale: non usa intestazioni né formule come «durante il mio tempo libero». Non aggiunge attività, luoghi, sensazioni o motivazioni assenti dai dati.
 
-Se l'episodio termina mentre Emi sta scrivendo o un'altra voce è già in corso, il report resta pendente e viene integrato nel successivo turno generato, evitando una seconda voce concorrente. Anche l'abbandono deciso nella valutazione di ripresa salva il resoconto e attiva lo stesso percorso. Il resoconto descrive l'avanzamento narrativo del mondo simulato, non una verifica fisica esterna.
+Se l'episodio termina mentre Emi sta scrivendo, il report resta pendente e viene integrato nella risposta successiva. Se invece è già in corso un'altra voce, il Controllore ritenta l'invio nei tick successivi e lo pubblica appena la chat è libera, evitando sovrapposizioni. Anche l'abbandono deciso nella valutazione di ripresa salva il resoconto e attiva lo stesso percorso. Il resoconto descrive l'avanzamento narrativo del mondo simulato, non una verifica fisica esterna.
 
 **Verificato staticamente su `main`:** filtro AFK/Tempo Libero; confronto tra obiettivo, passo e indice effettivo; invio diretto quando la chat è libera; accodamento al turno successivo quando Emi scrive; salvataggio anche in caso di abbandono H24.
 
