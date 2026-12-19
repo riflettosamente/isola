@@ -608,9 +608,15 @@ restituisci un rifiuto.
                 + "\n\n---\n\n"
             )
         if attivita_condivisa.strip():
+            etichetta_attivita = (
+                "ATTIVITÀ CONDIVISA APERTA DA VALUTARE"
+                if valuta_conclusione_condivisa
+                else "CONTESTO DI ATTIVITÀ CONDIVISA APERTA "
+                     "(non valutare la conclusione)"
+            )
             user += (
-                "ATTIVITÀ CONDIVISA APERTA DA VALUTARE "
-                "(contesto separato, non parte della cronologia):\n"
+                etichetta_attivita
+                + " (contesto separato, non parte della cronologia):\n"
                 + attivita_condivisa.strip()[:1200]
                 + "\n\n"
             )
