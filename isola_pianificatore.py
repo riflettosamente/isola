@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.1
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.2
 # =====================================================================
+# 0.15.2 — CLASSIFICAZIONE CONTESTUALE DELLE ATTIVITÀ CONDIVISE
+#   La prosecuzione o ripresa dell'attività condivisa aperta resta tale
+#   anche senza ripetere una formula esplicita di condivisione.
 # 0.15.1 — PERCORSI CON PIÙ CAMBI DI STANZA
 #   Ogni destinazione richiesta deve corrispondere a un passo muovi
 #   esplicito, così la posizione persistente segue ogni arrivo.
@@ -185,7 +188,7 @@ Regole:
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" indica la DESTINAZIONE FISICA — la stanza in cui Isola arriva — SOLO quando "intent" è "muovi". Per tutti gli altri intenti (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) "luogo" dice soltanto in quale stanza si svolge l'azione e NON sposta Isola: puoi lasciarlo vuoto. Un "muovi" senza "luogo" non sposta Isola: se ti sposti, scrivi sempre la stanza di destinazione. Se nel piano scrivi che Isola entra, torna, raggiunge o si sposta in un'altra stanza, quel passo DEVE essere "muovi" con la destinazione in "luogo": il testo narrativo da solo non aggiorna la posizione.
 - "imprevisto": sempre null. La decisione operativa è completa in questa singola chiamata: non introdurre attese, chiarimenti o rivalutazioni successive dentro lo stesso episodio.
-- "condivisa": TRUE soltanto se il messaggio di Emi dice ESPRESSAMENTE che lo fate INSIEME ("insieme", "tu e io", "a due", "per entrambi", "continuiamo la nostra ..."). Una richiesta ordinaria, anche lunga o coinvolta, NON è un'attività condivisa: in caso di dubbio FALSE. Se il campo manca vale false. NON dedurlo da solo: nessuna classificazione automatica.
+- "condivisa": se nel contesto è presente un'ATTIVITÀ CONDIVISA APERTA e il messaggio di Emi la prosegue, la riprende o la amplia, rispondi TRUE anche se Emi non ripete "insieme": segui l'istruzione di prosecuzione nel contesto. Se propone un obiettivo realmente diverso, rispondi FALSE, ma NON dichiarare conclusa l'attività precedente. Quando NON esiste un'attività condivisa aperta, TRUE soltanto se Emi esprime chiaramente che lo fate insieme ("insieme", "tu e io", "a due", "per entrambi", "continuiamo la nostra ..."); una richiesta ordinaria resta FALSE. Il campo deve essere sempre presente nel JSON.
 - "frase": UNA frase compiuta, naturale e in prima persona, che esprime l'attività che hai deciso di svolgere. È il testo principale del TAB AZIONI: non elencare i passi, non usare etichette tecniche e non dichiarare già compiuto ciò che deve ancora accadere.
 - "conclusione": un riepilogo fattuale e neutro dell'esito, destinato soltanto al motore e alla memoria; NON è la frase da mostrare nel TAB.
 - Per una verifica decidi tu l'esito (di solito positivo; l'oggetto può stare in un posto buffo o inatteso) e la voce può essere ironica o autoironica se si adatta a Isola.
