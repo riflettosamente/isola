@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.8
+version: 0.5.9
 
 0.5.1 — SEPARAZIONE: archivio azioni FUORI dalla cronologia (16-12-2026)
   storia() esclude origine="azione" PRIMA di applicare max_storia.
@@ -547,6 +547,11 @@ class Conversazione:
         # Prima di leggere prompt, memoria o costruire la risposta, Isola
         # consulta il file corporeo. Questo snapshot vale per tutto il turno.
         stato_corporeo = self._stato_corporeo()
+        percorso_stato = self.uploads / "isola_stato_corporeo.txt"
+        LOGGER.info(
+            "STATO CORPOREO letto per il turno: file=%s contenuto=%r",
+            percorso_stato.resolve(), stato_corporeo,
+        )
 
         prompt = self.carica_prompt()
         if not prompt["testo"]:
@@ -569,6 +574,16 @@ class Conversazione:
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
+        )
+        blocco_posizione = re.search(
+            r"(\\[Posizione fisica attuale di Isola, verificata dal sistema\\].*?)(?=\\n\\[|$)",
+            system,
+            re.DOTALL,
+        )
+        LOGGER.info(
+            "POSIZIONE inserita nel system prompt per Gemma: %s",
+            blocco_posizione.group(1).strip()
+            if blocco_posizione else "BLOCCO POSIZIONE ASSENTE",
         )
         if contesto_decisione.strip():
             system += (
