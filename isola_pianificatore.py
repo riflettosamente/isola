@@ -530,7 +530,6 @@ class IsolaPlanner:
         positions: str = "",
         origine: str = "Emi",
         posizione: str = "",
-        fase_progressiva: bool = False,
         attivita_condivisa: str = "",
         valuta_conclusione_condivisa: bool = False,
     ) -> Optional[Dict[str, Any]]:
@@ -545,24 +544,7 @@ class IsolaPlanner:
         """None = errore (LM Studio non raggiungibile o risposta inutilizzabile).
         conversation: battute recenti della chat (ruoli conservati), così
         la decisione avviene sulla stessa realta' che vede la conversazione."""
-        system = PLAN_SYSTEM_PROMPT
-        if fase_progressiva:
-            system += """
-
-MODALITÀ PROGRESSIVA — PRIMA FASE SOLTANTO:
-Questa richiesta sarà svolta per fasi. Conserva l'obiettivo complessivo,
-ma NON progettare tutta l'attività e NON anticipare gesti successivi.
-Questa regola prevale sulla regola generale dei 5-10 passi descritta
-sopra. Decidi esclusivamente la prima fase necessaria, composta da 1 a 3
-passi concreti e consecutivi. Se occorre raggiungere un'altra stanza, questa
-prima fase deve limitarsi al tragitto e all'arrivo: il compito nella
-stanza sarà valutato soltanto dopo l'arrivo.
-Usa lo stesso formato JSON dell'azione, aggiungendo "obiettivo_fase"
-con una descrizione breve della sola fase. "obiettivo" resta l'obiettivo
-complessivo. Imprevisto deve essere null: gli ostacoli saranno rivalutati
-quando si presenteranno. Non inserire passi che appartengono a fasi future.
-"""
-        system = self._system_per_compito(system, persona=persona)
+        system = self._system_per_compito(PLAN_SYSTEM_PROMPT, persona=persona)
         valuta_conclusione_condivisa = bool(
             valuta_conclusione_condivisa
             and origine == "Emi"
@@ -636,10 +618,7 @@ restituisci un rifiuto.
             user += (f"Percezione ambientale ({origine}) — NON e' un "
                      f"messaggio di Emi:\n{_clip(message, 600)}")
         raw = self._ask_json(system, user, budgets=(1100, 1800), temperature=0.6)
-        plan = sanitize_plan(
-            raw, min_steps=1 if fase_progressiva else MIN_STEPS,
-            max_steps=3 if fase_progressiva else MAX_STEPS,
-        )
+        plan = sanitize_plan(raw, min_steps=MIN_STEPS, max_steps=MAX_STEPS)
         if plan and plan.get("azione"):
             # Decisione unica: gli ostacoli non aprono un secondo ciclo
             # di valutazione dentro lo stesso episodio.
