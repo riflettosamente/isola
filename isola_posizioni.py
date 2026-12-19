@@ -112,14 +112,14 @@ def aggiorna_interazione_corporea(uploads_dir, *, stato, chi="", azione="",
             return "Soggetti dell'interazione non validi."
         if not azione or len(azione) > 48 or not parte_corpo or len(parte_corpo) > 64:
             return "Descrizione dell'interazione non valida."
-        if any(ch in (azione + parte_corpo) for ch in "\\n\\r"):
+        if any(ch in (azione + parte_corpo) for ch in "\n\r"):
             return "Descrizione dell'interazione non valida."
         frase = f"Interazione fisica in corso: {chi} sta {azione} {parte_corpo} di {destinatario}."
     else:
         frase = ""
 
     def modifica(testo):
-        testo = re.sub(r"\\s*Interazione fisica in corso: [^.]*\\.", "", testo, count=1).strip()
+        testo = re.sub(r"\s*Interazione fisica in corso: [^.]*\.", "", testo, count=1).strip()
         if frase:
             testo = (testo + " " + frase).strip()
         return testo
