@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.3  
-**Aggiornata:** 19-12-2026 (prima semplificazione del Controllore e ingresso unico chat)  
+**Versione:** 1.0.4  
+**Aggiornata:** 19-12-2026 (allineamento della decisione sulle attività condivise)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
@@ -264,7 +264,7 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 
 ## 12. Controllore: confini tra coordinamento e decisione
 
-**Stato: analisi statica del branch `main` del 19-12-2026. Nessuna modifica al codice in questa analisi.**
+**Stato: analisi statica e interventi circoscritti sul branch `main` del 19-12-2026. Verifica runtime ancora pendente.**
 
 ### Responsabilità da mantenere nel Controllore
 
@@ -276,7 +276,7 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 
 ### Residui da dismettere dopo verifica dei callsite
 
-- [ ] Nel `CicloPonte` esistono ancora `_rifiuto_fermo()` (rifiuto lessicale senza Gemma), `_rifiuto_precedente()` e `_leggi_rifiuti()` (lettura dell'archivio per bloccare o condizionare nuove decisioni).
+- [x] Nel `CicloPonte` esistono ancora `_rifiuto_fermo()`, `_rifiuto_precedente()` e `_leggi_rifiuti()`, ma sono raggiungibili soltanto dal dispatch standalone. Nel runtime Qt con Controllore collegato non vengono eseguiti.
 - [x] Il percorso legacy `CicloPonte.tick() -> _valuta_in_thread() -> plan_action(prior_refusal=...)` è stato isolato nel runtime Qt: con Controllore collegato, il Ponte continua audit e percezione, consuma la proiezione e non interpreta messaggi. Il dispatch resta disponibile soltanto in modalità standalone.
 - [ ] Dopo aver isolato il dispatch alternativo, rimuovere dal percorso Qt i filtri lessicali, la lettura decisionale del registro e il passaggio `prior_refusal`. Il callback `registra_rifiuto` è ancora usato dal percorso ordinario per conservare la decisione di Gemma nell'archivio: mantenerne la funzione storica, senza usarla per bloccare richieste. Conservare `isola_rifiuti.jsonl`.
 - [ ] Verificare separatamente il sistema progressivo legacy: il percorso Qt ordinario usa `fase_progressiva=False` e `start_generated()`, mentre `start_staged()`, `plan_next_phase()` e `judge_reply()` appartengono alla catena progressiva. Non eliminarli finché non è completata la verifica di tutti i callsite.
@@ -293,11 +293,12 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 
 - [x] `isola_customtkinter.pyw` 1.6.4: nel runtime Qt il Ponte non esegue più il dispatch parallelo dei messaggi. Rimangono audit posizione, percezione sonora e consumo della proiezione. In modalità standalone il vecchio dispatch resta disponibile.
 - [x] `isola_controllore.py` 1.0.5: rimossa la sovrascrittura euristica del campo `condivisa`; la decisione resta a Gemma.
+- [x] `isola_pianificatore.py` 0.15.2: il prompt ora distingue la prosecuzione/ripresa di un'attività condivisa già aperta da una nuova attività. La prima resta condivisa anche senza ripetere "insieme"; un obiettivo diverso non chiude quella precedente.
 - [x] La chiusura dell'attività condivisa tramite dichiarazione esplicita di Emi e la gestione fisica delle azioni non sono state modificate.
 - [ ] Verifica runtime ancora da eseguire: chat singola senza doppia risposta, attività condivisa che prosegue, cambio di attività, rumore con Emi in altra stanza, audit posizione.
 - [ ] Verificare dai log che il Ponte non avvii più `_valuta_in_thread()` nel runtime Qt e che il ciclo sensoriale continui regolarmente.
 
-**Decisione dell'analisi:** non riscrivere né alleggerire indiscriminatamente `isola_controllore.py`. Il percorso Qt principale è già impostato come coordinatore che delega la decisione a Gemma. Il primo intervento di pulizia, dopo la verifica completa dei callsite, riguarda il sistema legacy di rifiuti del Ponte. La validazione strutturale e le regole fisiche del mondo restano.
+**Decisione aggiornata:** non riscrivere né alleggerire indiscriminatamente `isola_controllore.py`. Il runtime Qt ha ora un solo ingresso decisionale per i messaggi e la classificazione delle attività condivise è delegata a Gemma. La validazione strutturale e le regole fisiche del mondo restano responsabilità del runtime.
 
 ### Approfondimento dei callsite sul runtime Qt
 
@@ -314,5 +315,5 @@ La verifica del codice attuale distingue i seguenti casi:
 - [x] **Interruzione esplicita:** il riconoscimento del comando di annullamento è deterministico e risponde a una richiesta diretta di Emi. Non è un filtro sul merito dell'attività.
 - [ ] **Percorso progressivo legacy:** `start_staged()`, `plan_next_phase()`, `judge_reply()` e i relativi arresti per fase ripetuta, limite di fasi o obiettivo non coerente restano nel codice. Non è stato trovato un callsite runtime che crei un episodio con `start_staged()`; la catena progressiva è quindi dormiente nel percorso Qt ordinario. Conservarla finché non è escluso ogni ingresso esterno o stato legacy.
 
-**Prossimo intervento raccomandato:** non riscrivere il Controllore. Prima isolare il vecchio dispatch del Ponte nel runtime Qt, lasciando intatti audit e percezioni; poi rimuovere la sovrascrittura euristica di `condivisa` e affidare la classificazione a Gemma. Nessuna modifica al codice è stata eseguita in questo aggiornamento della roadmap.
+**Prossimo passo:** prova runtime dei tre file aggiornati, con particolare attenzione alla prosecuzione di un'attività condivisa. Solo dopo questa verifica affrontare i residui progressivi (`start_staged`, `plan_next_phase`, `judge_reply`), senza cancellarli preventivamente.
 
