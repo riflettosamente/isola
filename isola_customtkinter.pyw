@@ -2,11 +2,10 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.6.6
 
-1.6.6 — DISMISSIONE DEL DISPATCH DECISIONALE LEGACY
-  CicloPonte mantiene audit, percezione ambientale, coordinamento del
-  pianificatore e archivio storico dei rifiuti. Non interpreta più i
-  messaggi di Emi e non dispone di un ingresso decisionale standalone.
-  L'unico percorso delle richieste di Emi è il Controllore.
+1.6.6 — STATO CORPOREO DELLE INTERAZIONI
+  Registra tramite uno strumento dedicato i contatti fisici espliciti
+  tra Emi e Isola, mantenendo separata l'interazione ricevuta dalle
+  azioni autonome di Isola.
 
 1.6.3 — CONTESTO DI PRESENZA NELLE DECISIONI
   Richieste, iniziative H24, percezioni e rivalutazioni trasmettono a
