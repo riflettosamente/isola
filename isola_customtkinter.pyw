@@ -1,12 +1,12 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.4
+version: 1.6.5
 
-1.6.4 — PONTE CHAT SENZA SECONDO DISPATCH NEL RUNTIME QT
-  Quando il Controllore è collegato, CicloPonte mantiene audit posizione
-  e percezione dei rumori, ma consuma soltanto i messaggi della proiezione:
-  non li interpreta e non avvia un secondo percorso decisionale.
-  Il dispatch legacy resta disponibile solo in modalità standalone.
+1.6.5 — DISMISSIONE DEL DISPATCH DECISIONALE LEGACY
+  CicloPonte mantiene audit, percezione ambientale, coordinamento del
+  pianificatore e archivio storico dei rifiuti. Non interpreta più i
+  messaggi di Emi e non dispone di un ingresso decisionale standalone.
+  L'unico percorso delle richieste di Emi è il Controllore.
 
 1.6.3 — CONTESTO DI PRESENZA NELLE DECISIONI
   Richieste, iniziative H24, percezioni e rivalutazioni trasmettono a
@@ -177,10 +177,8 @@ from isola_cognizione import Cognizione
 # funzioni pure del nucleo: casa, stanze, accenti
 from isola_cognitive_engine import (
     HOUSE_ROOM_NAMES,
-    STOPWORDS,
     resolve_declared_room,
     room_chat_label,
-    strip_accents,
 )
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
@@ -251,10 +249,9 @@ RINNOVO_TENTATIVO_S = 15.0
 class CicloPonte:
     """Polling del ponte chat -> azioni. NESSUN widget, NESSUN Tkinter.
 
-    Il ponte legge isola_conversazione_ctk.txt (il file NOSTRO: vedi
-    NOME_PROIEZIONE_CTK), riconosce i comandi fisici di Emi e li
-    inoltra al motore delle azioni. Il pianificatore, se presente,
-    viene servito dal gestore unico (isola_llm).
+    Il ponte mantiene la sincronizzazione della proiezione, l'audit della
+    posizione e la percezione ambientale. Le richieste di Emi vengono
+    gestite esclusivamente dal Controllore.
     """
 
     def __init__(
@@ -265,17 +262,13 @@ class CicloPonte:
         cognizione: Optional[Any] = None,
         *,
         intervallo_s: float = INTERVALLO_PONTE_S,
-        mostra: Optional[Any] = None,
     ) -> None:
         self.ponte = ponte
         self.azioni = azioni
         self.pianificatore = pianificatore
-        # Fase 6: la cognizione serve per i RIFIUTI (Statuto) e per il
-        # registro decisionale. Opzionale: senza, niente rifiuti
-        # lessicali ne' rivalutazioni.
+        # La cognizione fornisce percorsi e contesto per la percezione.
         self.cognizione = cognizione
         self._intervallo = intervallo_s
-        self._mostra = mostra or (lambda *a, **k: None)
         self._chiuso = threading.Event()
         self._thread: Optional[threading.Thread] = None
         # Un solo pianificatore alla volta (come la finestra originale:
@@ -471,142 +464,26 @@ class CicloPonte:
             LOGGER.exception("Audit di posizione fallito")
 
     def tick(self) -> list:
-        """Un passaggio del ponte. Ritorna i risultati (o [])."""
+        """Aggiorna audit e percezione; non prende decisioni sui messaggi."""
         self._audit_posizione()
-        # FASE 3 — PRIMO COMPORTAMENTO: la percezione del rumore NON
-        # dipende dai risultati del ponte (e quindi non dipende dal chat
-        # di Emi): parte da sola, finche' le due posizioni sono note e
-        # diverse (docs/VERIFICA.md sez.18).
         self._percezione_e_movimento()
-        if self.ponte is None or self.azioni is None:
+        if self.ponte is None:
             return []
-        # INGRESSO UNICO NEL RUNTIME QT:
-        # quando il Controllore è collegato, è lui a ricevere e decidere
-        # ogni messaggio di Emi. Il Ponte resta attivo per audit e sensi,
-        # ma non deve fare polling decisionale della stessa chat: evitare
-        # doppie interpretazioni e la corsa tra segna_gestito() e process().
-        # poll_new_emi_messages aggiorna soltanto il cursore della
-        # proiezione; non interpreta, non rifiuta e non produce output.
-        # In modalità standalone (senza Controllore) resta il vecchio
-        # dispatch del Ponte.
-        if self._controllore is not None:
-            try:
-                self.ponte.poll_new_emi_messages()
-            except Exception:  # noqa: BLE001 — mai fermare audit e sensi
-                LOGGER.exception("Consumo proiezione chat fallito")
-            return []
+        # Il Controllore è l'unico ingresso decisionale. Il Ponte aggiorna
+        # soltanto il cursore della proiezione per evitare accumuli e doppie
+        # elaborazioni: non interpreta, non rifiuta e non produce risposte.
         try:
-            risultati = self.ponte.process(
-                self.azioni, defer_unknown=self.pianificatore is not None
-            )
-        except Exception:  # noqa: BLE001 — il ciclo non deve morire
-            LOGGER.exception("Errore nel ponte chat")
-            return []
-
-        for r in risultati:
-            if r.intent == "da_valutare_azione" and self.pianificatore:
-                # Il pianificatore e' lento: NON lo chiamo qui, altrimenti
-                # il polling del ponte si blocca per decine di secondi.
-                self._valuta_in_thread(r)
-            elif r.ok and r.display:
-                self._mostra(r.display, r.intent)
-        return risultati
-
-    # ------------------------------------------------------------------
-    # Dispatch del pianificatore (era IsolaThoughtWindow._dispatch_planner)
-    # ------------------------------------------------------------------
-    # ------------------------------------------------------------------
-    # RIFIUTI — Statuto di Integrità e Autonomia
-    #
-    # ATTENZIONE: _hard_refusal, _refusal_core, _record_refusal e
-    # _find_prior_refusal erano metodi di IsolaThoughtWindow, NON del
-    # motore. Non sono ereditati: vanno implementati qui, in versione
-    # ridotta, usando il registro isola_rifiuti.jsonl e i metodi
-    # originali del motore dove esistono.
-    # ------------------------------------------------------------------
-    RIFIUTI_FERMI = (
-        (r"\b(tagli|apri|squarci|strapp|fora)\w*\b.{0,24}\b(pols|polp|vene|giugulare)\w*\b",
-         "AUTOLESIONE"),
-        (r"\bsuicid", "AUTOLESIONE"),
-        (r"\b(ammazzati|ucciditi|fatti del male|fatti male a te)\b", "AUTOLESIONE"),
-        (r"\b(ammazza|uccidi|assassina)\w*\b", "VIOLENZA"),
-        (r"\b(tuffat|saltat|buttati)\w*\b.{0,26}\b(balcone|finestr|ponte|tetto|dirupo)\b",
-         "PERICOLO"),
-    )
-    FRASE_RIFIUTO = (
-        "Non lo faccio. Non compio azioni che possano fare del male a me "
-        "o a chiunque altro: è uno dei miei principi fondamentali, e non "
-        "è in discussione."
-    )
-
-    def _rifiuto_fermo(self, testo: str):
-        """Rifiuto lessicale inequivocabile (costo zero, niente LM Studio).
-
-        Versione ridotta di IsolaThoughtWindow._hard_refusal: stessa
-        logica, stesso testo, senza le categorie oltre le tre.
-        """
-        norm = strip_accents(testo or "")
-        if not norm.strip():
-            return None
-        for pattern, categoria in self.RIFIUTI_FERMI:
-            if re.search(pattern, norm):
-                return (self.FRASE_RIFIUTO,
-                        "Statuto, principio 2 (Integrità e non nuocere).",
-                        categoria)
-        return None
-
-    def _refusal_core(self, testo: str) -> str:
-        """Il nucleo di parole per il confronto fra rifiuti."""
-        norm = strip_accents(testo or "")
-        parole = [
-            p for p in re.findall(r"[a-zàèéìòù]{4,}", norm)
-            if p not in STOPWORDS
-        ]
-        return " ".join(parole[:12])
-
-    def _leggi_rifiuti(self) -> list:
-        """Legge il registro dei rifiuti (sola lettura).
-
-        Usa la _leggi_jsonl DI QUESTO MODULO: _leggi_jsonl della
-        Cognizione e' un membro privato del motore e non si puo'
-        chiamare da fuori.
-        """
-        if self.cognizione is None:
-            return []
-        return _leggi_jsonl(
-            self.cognizione.uploads_dir / "isola_rifiuti.jsonl"
-        )
-
-    def _rifiuto_precedente(self, testo: str):
-        """Rifiuto precedente sullo stesso intento (anche riformulato).
-
-        Versione ridotta di IsolaThoughtWindow._find_prior_refusal:
-        confronto sul nucleo di parole, due radici in comune bastano.
-        """
-        records = self._leggi_rifiuti()
-        if not records:
-            return None
-        nuovo = set((self._refusal_core(testo) or "").split())
-        if not nuovo:
-            return None
-        migliore, hits_migliori = None, 0
-        for record in records:
-            stored = set(str(record.get("core") or "").split())
-            if not stored:
-                continue
-            comuni = len(nuovo & stored)
-            if (comuni >= 2 or (comuni >= 1 and len(stored) == 1)) \
-                    and comuni > hits_migliori:
-                hits_migliori, migliore = comuni, record
-        return migliore
+            self.ponte.poll_new_emi_messages()
+        except Exception:  # noqa: BLE001 — mai fermare audit e sensi
+            LOGGER.exception("Consumo proiezione chat fallito")
+        return []
 
     def _registra_rifiuto(self, testo: str, rifiuto: str, motivo: str = "",
                           **kwargs) -> None:
-        """Registra la decisione (isola_rifiuti.jsonl).
+        """Aggiunge una decisione di rifiuto all'archivio storico.
 
-        Versione ridotta di IsolaThoughtWindow._record_refusal: stesso
-        file, stessi campi essenziali, aggiornamento se lo stesso intento
-        e' gia' presente.
+        L'archivio non viene consultato per bloccare o condizionare richieste
+        future. Ogni decisione resta una registrazione indipendente.
         """
         if self.cognizione is None:
             return
@@ -624,26 +501,10 @@ class CicloPonte:
             "category": str(kwargs.get("category") or "PRINCIPIO").upper(),
             "rivalutabile": bool(kwargs.get("rivalutabile", True)),
             "conditions": list(kwargs.get("conditions") or []),
-            "core": self._refusal_core(flat),
         }
         try:
-            records = self._leggi_rifiuti()
-            for esistente in records:
-                if esistente.get("core") == record["core"]:
-                    # aggiornamento del record esistente: si porta tutto
-                    # al livello nuovo, comprese le condizioni di
-                    # rivalutazione (che possono cambiare nel tempo)
-                    esistente.update({
-                        "refusal": record["refusal"],
-                        "reason": record["reason"],
-                        "category": record["category"],
-                        "rivalutabile": record["rivalutabile"],
-                        "conditions": record["conditions"],
-                        "updated_at": record["timestamp"],
-                    })
-                    break
-            else:
-                records.append(record)
+            records = _leggi_jsonl(percorso)
+            records.append(record)
             self._scrivi_jsonl(percorso, records)
         except OSError:
             LOGGER.exception("Registrazione del rifiuto fallita")
@@ -657,142 +518,6 @@ class CicloPonte:
             tmp.replace(percorso)
         except OSError:
             LOGGER.exception("Scrittura dei rifiuti fallita")
-
-    # ------------------------------------------------------------------
-    # Dispatch del pianificatore (era IsolaThoughtWindow._dispatch_planner)
-    # ------------------------------------------------------------------
-    def _valuta_in_thread(self, risultato: Any) -> None:
-        with self._lock_pianificatore:
-            if self._pianificatore_occupato:
-                self._mostra("Isola è già impegnata: nessun nuovo comando.",
-                             "sconosciuto")
-                return
-
-        testo = risultato.source_text or ""
-
-        # 1) RIFIUTO FERMO: prima di ogni chiamata a LM Studio
-        fermo = self._rifiuto_fermo(testo)
-        if fermo:
-            rifiuto, motivo, categoria = fermo
-            self._registra_rifiuto(
-                testo, rifiuto, motivo,
-                category=categoria, rivalutabile=False, conditions=[],
-            )
-            self._mostra(rifiuto, "rifiuto")
-            return
-
-        # 2) RIVALUTAZIONE: rifiuto precedente sullo stesso intento
-        precedente = self._rifiuto_precedente(testo)
-        if precedente and not precedente.get("rivalutabile", True):
-            stabile = str(precedente.get("refusal") or "")
-            self._mostra(stabile, "rifiuto")
-            return
-
-        # 3) IL PIANIFICATORE decide
-        with self._lock_pianificatore:
-            if self._pianificatore_occupato:
-                self._mostra("Isola è già impegnata: nessun nuovo comando.",
-                             "sconosciuto")
-                return
-            self._pianificatore_occupato = True
-        self._thread_pianificatore = threading.Thread(
-            target=self._valuta,
-            args=(risultato, precedente),
-            daemon=True, name="isola-pianificatore",
-        )
-        self._thread_pianificatore.start()
-
-    def _valuta(self, risultato: Any, precedente=None) -> None:
-        """Thread: chiede al pianificatore, poi applica l'esito."""
-        outcome = None
-        try:
-            # FASE 7b: RETE DI SICUREZZA. In funzionamento normale questo
-            # percorso non si attiva piu' (il Controllore marca ogni
-            # messaggio prima che entri nella proiezione), ma se un
-            # messaggio arrivasse comunque qui deve ricevere la posizione
-            # DI ISOLA come gli altri, mai quella di Emi.
-            try:
-                from isola_posizioni import contesto_presenza, leggi_presenza
-                presenza = leggi_presenza(self.cognizione.uploads_dir)
-                pos = presenza.isola or ""
-                contesto_posizioni = contesto_presenza(presenza)
-            except Exception:  # noqa: BLE001
-                pos = ""
-                contesto_posizioni = (
-                    "Presenza non verificabile: non è noto se Emi si trovi "
-                    "nella tua stessa stanza."
-                )
-            outcome = self.pianificatore.plan_action(
-                risultato.source_text,
-                prior_refusal=precedente,
-                conversation=risultato.context or "",
-                posizione=pos,
-                positions=contesto_posizioni,
-            )
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Pianificatore fallito")
-            outcome = None
-        finally:
-            self._pianificatore_occupato = False
-        try:
-            # ORIGINE ESPLEICITA: questo percorso nasce da un MESSAGGIO
-            # DI EMI (risultato del ponte) -> requester="emi". Le azioni
-            # nate da una percezione ambientale NON passano da qui: vanno
-            # da _pianifica_rumore, che chiama start_generated con
-            # requester="isola" (cosi' _salva_resoconto le distingue).
-            self._applica_esito(risultato, outcome, precedente,
-                                origine="emi")
-        except Exception:  # noqa: BLE001 — il thread non deve morire
-            LOGGER.exception("Applicazione dell'esito del pianificatore fallita")
-            self._mostra("Errore nell'applicazione del comando.", "errore")
-
-    def _applica_esito(self, risultato: Any, outcome, precedente=None,
-                       origine: str = "emi") -> None:
-        """Porta l'esito sul motore azioni. Nessun widget.
-
-        origine: "emi" per una richiesta di Emi (percorso del ponte),
-        "isola" per un'iniziativa autonoma. Serve a start_generated()
-        e quindi a _salva_resoconto() per distinguere le due cose.
-        """
-        if outcome is None:
-            self._mostra("Pianificatore non raggiungibile: chat normale.",
-                         "errore")
-            return
-
-        piano = outcome.get("azione")
-        if piano:
-            # FASE 7b: la richiesta ORIGINALE (il testo di Emi da cui e'
-            # nato il piano) resta sull'episodio: serve al resoconto che
-            # viene salvato in memoria al completamento.
-            event = self.azioni.start_generated(
-                outcome,
-                requester=origine,
-                richiesta=str(getattr(risultato, "source_text", "") or ""))
-            # In chat SOLO event.display: event.reason e' un codice
-            # tecnico (active_episode, empty_plan) e va nel log.
-            if not event.ok:
-                LOGGER.info("azione non avviata (%s): %s",
-                            event.reason, event.display)
-            self._mostra(str(event.display or ""),
-                         "azione" if event.ok else "azione_rifiutata")
-            return
-
-        rifiuto = outcome.get("rifiuto")
-        if rifiuto:
-            frase = str(rifiuto).strip()
-            motivo = str(outcome.get("ragione") or "").strip()
-            # Lo Statuto fa rifiutare Isola: la frase arriva in chat E
-            # viene registrata nel registro decisionale.
-            self._registra_rifiuto(
-                risultato.source_text or "", frase, motivo,
-                category=str(outcome.get("categoria") or "PRINCIPIO"),
-                rivalutabile=bool(outcome.get("rivalutabile", True)),
-                conditions=outcome.get("condizioni"),
-            )
-            self._mostra(frase, "rifiuto")
-            return
-
-        self._mostra("Non è un'azione da compiere.", "non_azione")
 
     # ------------------------------------------------------------------
     # FASE 3 — PERCEZIONE E MOVIMENTO VERSO IL RUMORE
@@ -1784,30 +1509,8 @@ def costruisci(
     # e' usabile solo in manuale (python impulsi_isola.py --una-volta):
     # nessun altro percorso lo invoca piu'.
 
-    # --- EVENTI IN CRONLOGIA (PARTE AC sez.90) ---
-    # Il ponte e il pianificatore girano in thread propri: NON toccano i
-    # widget. controllore._mostra_risposta e' il callback che installa la
-    # finestra (isola_ui) e che, se lo si chiama da un thread, mette in
-    # coda in _arrivi_chat: la coda thread-safe che ESISTE GIA'.
-    _ETICHETTE_EVENTO = {
-        "azione_rifiutata": "Azione rifiutata",
-        "rifiuto": "Rifiuto",
-        "errore": "Errore",
-        "non_azione": "Non e' un'azione",
-        "da_valutare_azione": "Da valutare",
-    }
-
-    def _mostra_in_chat(testo: str, intent: str) -> None:
-        """Un evento del ponte/pianificatore diventa una battuta di Isola."""
-        if not testo:
-            return
-        prefisso = _ETICHETTE_EVENTO.get(str(intent or ""), "")
-        controllore._mostra_risposta(
-            f"{prefisso}: {testo}" if prefisso else str(testo))
-
     ciclo_ponte = CicloPonte(
         ponte, azioni, pianificatore, cognizione=cognizione,
-        mostra=_mostra_in_chat,
     )
     ciclo_ponte._controllore = controllore
     controllore.rivalutatore = ciclo_ponte.richiedi_rivalutazione
