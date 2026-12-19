@@ -1,5 +1,5 @@
 # Aggiornamento architetturale e stato delle verifiche
-**Aggiornato:** 19-12-2026  
+**Aggiornato:** 20-12-2026  
 **Riferimento:** branch `main`, dopo gli interventi su runtime Qt, Controllore, Pianificatore e consegna report AFK.  
 **Natura della verifica:** ispezione statica dei file GitHub. Non equivale a test di esecuzione con LM Studio.
 
@@ -21,6 +21,16 @@
 - `isola_controllore.py` **1.1.4**: oltre all'allineamento AFK e alla rimozione del parametro progressivo, sopprime le seconde battute per le azioni di Emi e genera report colloquiali per le iniziative AFK di Tempo Libero, mantenendoli pendenti fino alla generazione effettiva.
 - `isola_chat_ponte.py` **0.9.1**: Ponte limitato a sincronizzazione e riconoscimento delle interruzioni esplicite; non è un secondo ingresso decisionale.
 - `isola_pianificatore.py` **0.15.5**: non riceve più il contesto dei rifiuti precedenti e non espone più il parametro o il ramo di pianificazione progressiva.
+
+### 1.2 TAB Intuizioni e selezione delle tracce interiori
+
+- `isola_finestra_qt_modificato.py` **1.0.6**: il TAB Intuizioni deduplica in visualizzazione i record con lo stesso testo normalizzato, mantenendo il record più recente; ogni scheda mostra categoria, data di aggiornamento/nascita e numero di rinforzi quando superiore a uno. Nessun record JSONL viene modificato o eliminato.
+- `isola_cognitive_engine.py` **0.7.3**: cooldown di riutilizzo delle intuizioni aumentato da 30 a 60 minuti; penalità basata su `use_count` aumentata da 3 a 4 punti per utilizzo, con tetto da 18 a 24. La selezione resta probabilistica e le tracce consolidate non vengono escluse.
+- Non è stato modificato il testo delle intuizioni esistenti, il prompt di generazione, il ciclo dei Pensieri o la struttura degli archivi.
+
+**Verifica statica:** deduplica applicata soltanto alla lista mostrata; metadati letti dai campi già esistenti; nuovi parametri del cooldown e della penalità presenti.
+
+**Non ancora verificato a runtime:** resa grafica Qt e distribuzione effettiva delle tracce selezionate con LM Studio. Non sono stati eseguiti test runtime né compilazione Python.
 
 ### 1.1 Risposta singola per le azioni richieste da Emi
 
