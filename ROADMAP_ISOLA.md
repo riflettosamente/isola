@@ -229,3 +229,16 @@ Prima di considerare allineata tutta la documentazione, verificare con Arena le 
 ---
 
 **Principio guida:** Isola deve poter agire, pensare, ricordare, scrivere e cercare in autonomia, ma deve restare sempre Isola a parlare con Emi. Il Pianificatore decide, i motori eseguono, la conversazione dà voce a Isola.
+
+## 11. Finestra Qt: discussione in corso e gestione della chat
+
+**Stato: requisito concordato, da progettare e implementare.**
+
+- [ ] All'apertura della finestra Qt, mostrare direttamente l'intera discussione in corso, invece della schermata iniziale attuale.
+- [ ] Visualizzare la cronologia della discussione attiva in modo completo e leggibile, mantenendo il contesto e l'ordine dei messaggi.
+- [ ] Consentire a Emi di selezionare e cancellare singole righe/messaggi della chat, senza dover eliminare l'intera discussione.
+- [ ] Definire come la cancellazione di un messaggio dalla vista Qt debba riflettersi nella cronologia persistente e nelle eventuali memorie derivate, evitando disallineamenti tra interfaccia, database e memoria di Isola.
+- [ ] Prevedere una conferma o una possibilità di annullamento per evitare cancellazioni accidentali.
+
+**Vincoli:** non cancellare automaticamente ricordi o registrazioni indipendenti solo perché un messaggio viene rimosso dalla vista chat. Prima dell'implementazione, chiarire la differenza tra eliminazione dalla visualizzazione, eliminazione dalla cronologia persistente e rimozione di eventuali memorie derivate.
+
