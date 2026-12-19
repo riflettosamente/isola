@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.0.0
+version: 1.0.1
+
+1.0.1 — CONTESTO DI PRESENZA AL PIANIFICATORE
+  Le decisioni ricevono lo stato di presenza verificato: stessa stanza,
+  stanza diversa senza rivelare quale, oppure posizione non verificabile.
+  Il Controllore trasmette il fatto senza scegliere o suggerire l'azione.
 
 1.0.0 — AZIONI A DECISIONE SINGOLA
   Le richieste di Emi usano una sola plan_action() e start_generated().
@@ -2231,11 +2236,20 @@ class Controllore:
                 )
         except Exception:  # noqa: BLE001 — la conversazione e' contesto, non vincolo
             LOGGER.debug("Cronologia non leggibile per la ripresa", exc_info=True)
+        try:
+            from isola_posizioni import contesto_presenza, leggi_presenza
+            presenza = leggi_presenza(
+                getattr(getattr(self, "cognizione", None), "uploads_dir", None))
+            contesto_posizioni = contesto_presenza(presenza)
+        except Exception:  # noqa: BLE001 — l'incertezza resta esplicita
+            from isola_posizioni import contesto_presenza
+            contesto_posizioni = contesto_presenza(None)
         return self.pianificatore.valuta_ripresa(
             obiettivo=str(episodio.get("goal") or episodio.get("obiettivo") or ""),
             passi_fatti=fatti,
             passi_mancanti=mancanti,
             conversazione=conversazione,
+            positions=contesto_posizioni,
         )
 
     def _applica_esito_ripresa(self, esito: Any, episodio: dict) -> None:
@@ -2980,8 +2994,10 @@ class Controllore:
         if pianificatore is None:
             return self._chat(testo)      # nessun pianificatore: chat
 
-        # FASE 6: al pianificatore va SOLO la posizione di Isola (punto di
-        # partenza). Quella di Emi resta fuori: lui non deve saperla.
+        # La posizione di Isola e lo stato di presenza sono dati distinti:
+        # Gemma riceve la presenza verificata senza conoscere la stanza di
+        # Emi quando le due posizioni sono diverse.
+        from isola_posizioni import contesto_presenza
         presenza = None
         try:
             presenza = leggi_presenza(
@@ -2989,6 +3005,7 @@ class Controllore:
             pos = presenza.isola or ""
         except Exception:  # noqa: BLE001
             pos = ""
+        contesto_posizioni = contesto_presenza(presenza)
         # FASE 7: contesto conversazionale al pianificatore. La richiesta
         # CORRENTE non e' ancora nello storico (viene registrata dopo, in
         # _registra_turno/_chat): nessuna duplicazione fra `message` e
@@ -3076,14 +3093,16 @@ class Controllore:
             # La posizione di partenza va letta dopo aver fermato il passo
             # corrente, non prima dell'acquisizione del lock.
             try:
-                pos = leggi_presenza(
-                    getattr(self.cognizione, "uploads_dir", None)).isola or pos
+                presenza = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None))
+                pos = presenza.isola or pos
+                contesto_posizioni = contesto_presenza(presenza)
             except Exception:  # noqa: BLE001
                 LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
         try:
             outcome = pianificatore.plan_action(
-                testo, posizione=pos, conversation=contesto,
-                fase_progressiva=False)
+                testo, posizione=pos, positions=contesto_posizioni,
+                conversation=contesto, fase_progressiva=False)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
