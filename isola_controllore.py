@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.1.1
+version: 1.1.2
+
+1.1.2 — RISPOSTA UNICA PER L'INTERO EPISODIO
+  Se _inoltra() ha già generato la risposta iniziale dopo l'avvio,
+  _avanza_azioni() sopprime sia STEP_COMPLETED sia EPISODE_COMPLETED
+  per lo stesso episodio. Il TAB AZIONI e il resoconto conservano
+  l'esito; WAITING_EMI continua a poter formulare la domanda necessaria.
 
 1.1.1 — RIMOZIONE DEL PARAMETRO PROGRESSIVO RESIDUO
   La chiamata a plan_action() non passa più fase_progressiva: il
@@ -761,10 +767,10 @@ class Controllore:
         self._voce_in_corso = threading.Event()
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
-        # DOPPIA RISPOSTA (0.8.4): episodi per cui la chat ha GIA'
-        # risposto all'avvio (ramo azione di _inoltra). L'avanzamento e
-        # l'esito restano nel TAB AZIONE: nessun secondo messaggio.
-        # Svuotato in _salva_resoconto (episodio terminale).
+        # RISPOSTA UNICA (1.1.2): episodi per cui la chat ha GIA'
+        # risposto all'avvio (ramo azione di _inoltra). Sono soppressi
+        # gli echi dei passi e del completamento; stato ed esito restano
+        # nel TAB AZIONI e nel resoconto. Svuotato a fine resoconto.
         self._risposte_chat: set[str] = set()
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
@@ -1235,15 +1241,14 @@ class Controllore:
                 "risposta Azioni soppressa: MemoryVision ha già gestito la richiesta (%s)",
                 episode_id,
             )
-        # La risposta iniziale copre l'avvio e i singoli passi intermedi,
-        # ma NON sostituisce il risultato finale: EPISODE_COMPLETED deve
-        # arrivare in chat, altrimenti Emi resta con una frase al presente
-        # (per esempio "sto andando in bagno") anche dopo la conclusione.
-        # WAITING_EMI resta parlando: e' una DOMANDA, non un eco.
+        # La risposta iniziale generata da _inoltra() copre l'intero
+        # episodio: avvio, passi intermedi e completamento. Il TAB AZIONI
+        # e il resoconto registrano comunque l'esito reale del motore.
+        # WAITING_EMI resta parlante: e' una domanda, non un'eco.
         if (
             parla
-            and evento.event_type == "STEP_COMPLETED"
-            and str((episodio or {}).get("id") or "") in self._risposte()
+            and evento.event_type in ("STEP_COMPLETED", "EPISODE_COMPLETED")
+            and episode_id in self._risposte()
         ):
             parla = False
             LOGGER.info(
