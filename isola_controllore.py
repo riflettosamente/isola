@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.4
+version: 1.3.5
 
 1.3.4 — ARRESTO ORDINATO DEI WORKER
   Tutti i worker del Controllore vengono registrati e attesi in chiudi();
@@ -837,7 +837,7 @@ class Controllore:
                 with self._mx_worker:
                     self._workers.discard(corrente)
 
-        worker = threading.Thread(target=esegui, daemon=True, name=name)
+        worker = threading.Thread(target=esegui, daemon=False, name=name)
         with self._mx_worker:
             if self._chiuso.is_set():
                 return None
