@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.5.0
+version: 0.6.0
+
+0.6.0 — AFFIDABILITÀ OSSERVAZIONI E NOTE
+  Separa osservazioni appena analizzate, note storiche ed errori parziali.
+  Rifiuta risposte multimodali troncate, corregge EXIF/MIME e preserva
+  le sezioni delle note strutturate durante gli aggiornamenti.
 
 0.4.0 — NOTE VISIVE PROTETTE E RICORDI NON SPACCIATI PER OSSERVAZIONI
   - save_visual_note() richiede un'immagine esistente nella cartella.
@@ -207,17 +212,37 @@ def normalizza_analisi(testo: str) -> dict:
 
 
 def _contenuto_da_worker(esito) -> str:
-    """Estrae il testo dal risultato di IsolaLLM.interprete() (o diretto)."""
+    """Estrae solo il testo visibile e rifiuta output troncati."""
     if not isinstance(esito, dict):
         return ""
+    finish_reason = esito.get("finish_reason")
     messaggio = esito.get("message")
-    if isinstance(messaggio, dict) and str(messaggio.get("content") or "").strip():
-        return str(messaggio.get("content")).strip()
+    if isinstance(messaggio, dict):
+        if finish_reason == "length":
+            raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
+        contenuto = messaggio.get("content")
+        if isinstance(contenuto, list):
+            contenuto = "".join(
+                str(blocco.get("text") or "")
+                for blocco in contenuto
+                if isinstance(blocco, dict) and blocco.get("type") == "text"
+            )
+        return str(contenuto or "").strip()
     scelte = esito.get("choices") or []
     if scelte and isinstance(scelte[0], dict):
-        alt = scelte[0].get("message") or {}
+        scelta = scelte[0]
+        if scelta.get("finish_reason") == "length":
+            raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
+        alt = scelta.get("message") or {}
         if isinstance(alt, dict):
-            return str(alt.get("content") or "").strip()
+            contenuto = alt.get("content")
+            if isinstance(contenuto, list):
+                contenuto = "".join(
+                    str(blocco.get("text") or "")
+                    for blocco in contenuto
+                    if isinstance(blocco, dict) and blocco.get("type") == "text"
+                )
+            return str(contenuto or "").strip()
     return ""
 
 
@@ -256,15 +281,16 @@ class Tools:
                 if animated:
                     source.seek(0)
                     source.load()
+                source_format = (source.format or "").upper()
                 image = ImageOps.exif_transpose(source)
-                if image.format == "JPEG" or animated or max(image.size) > 1600 or len(raw) > 1_500_000:
+                if source_format in {"JPEG", "JPG", "GIF"} or animated or max(image.size) > 1600 or len(raw) > 1_500_000:
                     image = image.convert("RGB")
                     if max(image.size) > 1600:
                         image.thumbnail((1600, 1600))
                     out = BytesIO()
                     image.save(out, format="JPEG", quality=92, optimize=True)
                     raw, mime = out.getvalue(), "jpeg"
-                elif image.format == "PNG":
+                elif source_format == "PNG":
                     out = BytesIO()
                     image.save(out, format="PNG", optimize=True)
                     raw, mime = out.getvalue(), "png"
@@ -288,21 +314,23 @@ class Tools:
             esito = llm.interprete(payload)
             contenuto = _contenuto_da_worker(esito)
             if not contenuto:
-                raise Exception(
+                raise RuntimeError(
                     "Richiesta multimodale al worker LM Studio non riuscita "
-                    "(nessun contenuto)."
+                    "(nessun contenuto visivo)."
                 )
             return contenuto
 
         response = requests.post(
             self.valves.LMSTUDIO_API_URL, json=payload, timeout=180
         )
-        if response.status_code == 200:
-            data = response.json()
-            return data["choices"][0]["message"]["content"].strip()
-        raise Exception(
-            f"Errore API LM Studio ({response.status_code}): {response.text}"
-        )
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Errore API LM Studio ({response.status_code}): {response.text}"
+            )
+        contenuto = _contenuto_da_worker(response.json())
+        if not contenuto:
+            raise RuntimeError("LM Studio ha restituito un'analisi visiva vuota.")
+        return contenuto
 
     def _analyze_image_in_background(self, image_path: Path) -> str:
         """Analizza l'immagine e ritorna il .txt nel FORMATO A DUE SEZIONI.
@@ -318,13 +346,13 @@ class Tools:
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": _PROMPT_ANALISI},
                         {
                             "type": "image_url",
                             "image_url": {
                                 "url": f"data:image/{mime};base64,{b64_img}"
                             },
                         },
+                        {"type": "text", "text": _PROMPT_ANALISI},
                     ],
                 }
             ],
@@ -393,8 +421,9 @@ class Tools:
 
             txt_path = img_path.with_suffix(".txt")
 
-            # description puo' arrivare GIA' strutturata (due sezioni):
-            # in quel caso si riconosce e non si raddoppia.
+            # La descrizione deve essere strutturata. Quando lo e', si
+            # ricostruiscono sempre le sezioni, preservando i campi gia'
+            # salvati se i parametri facoltativi non sono stati forniti.
             if not str(description or "").strip():
                 return "Errore: OSSERVAZIONE vuota. Nessuna nota è stata salvata."
             nota = leggi_nota(description)
@@ -402,24 +431,20 @@ class Tools:
                 return "Errore: la descrizione deve contenere la sezione OSSERVAZIONE:. Nessuna nota è stata salvata."
             if not nota["osservazione"].strip():
                 return "Errore: la sezione OSSERVAZIONE è vuota. Nessuna nota è stata salvata."
-                content = formatta_nota(
-                    title or nota["titolo"],
-                    nota["osservazione"],
-                    nota["impressione"],
-                    emotion or nota["emozione"],
-                )
-            elif impressione:
-                content = formatta_nota(
-                    title, description, impressione, emotion
-                )
-            else:
-                # FORMATO PRECEDENTE, invariato per le chiamate vecchie.
-                content = ""
-                if title:
-                    content += f"{SEZ_TITOLO} {title}\n"
-                content += f"{SEZ_DESCRIZIONE} {description}\n"
-                if emotion:
-                    content += f"{SEZ_EMOZIONE} {emotion}"
+
+            titolo_finale = str(title or nota["titolo"] or "").strip()
+            impressione_finale = (
+                str(impressione).strip()
+                if impressione is not None and str(impressione).strip()
+                else nota["impressione"]
+            )
+            emozione_finale = str(emotion or nota["emozione"] or "").strip()
+            content = formatta_nota(
+                titolo_finale,
+                nota["osservazione"],
+                impressione_finale,
+                emozione_finale,
+            )
 
             # Conserva ogni versione precedente prima di sostituirla.
             backup = None
@@ -491,75 +516,88 @@ class Tools:
 
     def check_visual_memories(self, query_topic: str = "") -> str:
         """
-        Consulta i ricordi visivi nella cartella memoryvision analizzando al volo quelli privi di descrizione.
-        :param query_topic: Filtro opzionale sul nome o sul contenuto.
+        Consulta memoryvision distinguendo nuove osservazioni, note storiche
+        ed errori parziali. Le note esistenti non vengono rianalizzate.
         """
         try:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
             folder_path.mkdir(parents=True, exist_ok=True)
-
             valid_extensions = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif"}
             all_images = [
-                f
-                for f in folder_path.iterdir()
+                f for f in folder_path.iterdir()
                 if f.is_file() and f.suffix.lower() in valid_extensions
             ]
 
-            results = []
-            found_count = 0
+            osservazioni = []
+            note_storiche = []
+            errori = []
+            query_lower = (query_topic or "").strip().casefold()
 
             for img in all_images:
                 txt_path = img.with_suffix(".txt")
-                description = ""
-
-                if not txt_path.exists():
+                if txt_path.exists():
                     try:
-                        description = self._analyze_image_in_background(img)
-                        # Scrive il file solo se l'analisi ha successo (evita memory poisoning)
-                        txt_path.write_text(description, encoding="utf-8")
-                        description = (
-                            f"(✨ Nuovamente scopro questo momento:) {description}"
-                        )
-                    except Exception as e:
-                        # Gestisce l'errore a runtime senza scriverlo permanentemente sul disco
-                        description = f"(Analisi visiva temporaneamente non disponibile: {str(e)})"
-                else:
-                    # 0.2.0 — i vecchi .txt si leggono COME SONO: nessuna
-                    # riscrittura, nessuna rianalisi. Il richiamo al formato
-                    # precedente vale solo per l'uscita, mai per il file.
-                    description = txt_path.read_text(encoding="utf-8")
-                    formato_nota = leggi_nota(description)["formato"]
-                    if formato_nota == "precedente":
-                        description = (
-                            "(NOTA TESTUALE SALVATA, FORMATO PRECEDENTE; "
-                            "NON E' UNA NUOVA OSSERVAZIONE DEI PIXEL. "
-                            "NON CONSIDERARLA VERIFICATA.)\n"
-                            + description
-                        )
-                    else:
-                        description = (
-                            "(NOTA TESTUALE GIA' SALVATA; NON E' UNA NUOVA "
-                            "OSSERVAZIONE DEI PIXEL E NON E' STATA VERIFICATA "
-                            "DURANTE QUESTA CONSULTAZIONE.)\n"
-                            + description
-                        )
-
-                if query_topic:
-                    query_lower = query_topic.lower()
-                    if (
-                        query_lower not in img.name.lower()
-                        and query_lower not in description.lower()
-                    ):
+                        description = txt_path.read_text(encoding="utf-8")
+                    except Exception as exc:
+                        errori.append(f"{img.name}: nota non leggibile ({type(exc).__name__}).")
                         continue
+                    nota = leggi_nota(description)
+                    if query_lower and query_lower not in img.name.casefold() and query_lower not in description.casefold():
+                        continue
+                    etichetta = (
+                        "NOTA STORICA, NON VERIFICATA SUI PIXEL IN QUESTA CONSULTAZIONE"
+                        if nota["formato"] == "precedente"
+                        else "NOTA TESTUALE GIA' SALVATA, NON RIANALIZZATA SUI PIXEL"
+                    )
+                    note_storiche.append(
+                        f"RICORDO TESTUALE: [{img.name}]\\n({etichetta})\\n{description.strip()}\\n"
+                    )
+                    continue
 
-                results.append(f"📍 RICORDO: [{img.name}]\n{description}\n")
-                found_count += 1
+                # In assenza di una nota, il filtro puo' basarsi sul nome
+                # file. Il testo dell'eccezione non viene mai usato come match.
+                if query_lower and query_lower not in img.name.casefold():
+                    continue
+                try:
+                    description = self._analyze_image_in_background(img)
+                    nota = normalizza_analisi(description)
+                    if not nota["osservazione"].strip():
+                        raise ValueError("osservazione vuota")
+                    txt_path.write_text(description, encoding="utf-8")
+                    osservazioni.append(
+                        f"NUOVA OSSERVAZIONE DIRETTA DEI PIXEL: [{img.name}]\\n{description}\\n"
+                    )
+                except Exception as exc:
+                    errori.append(
+                        f"{img.name}: analisi non riuscita ({type(exc).__name__})."
+                    )
 
-            if found_count == 0:
+            totale_valido = len(osservazioni) + len(note_storiche)
+            if totale_valido == 0 and errori:
+                return (
+                    "Errore durante l'analisi visiva: nessuna osservazione o nota "
+                    "utilizzabile è stata recuperata.\\n" + "\\n".join(errori[:8])
+                )
+            if totale_valido == 0:
                 return f"Nessun ricordo visivo trovato per il tema: '{query_topic}'."
 
-            header = f"Ho esplorato la mia memoria e ho trovato {found_count} corrispondenze:\n\n"
-            return header + "\n".join(results)
+            sezioni = [
+                f"MEMORIA VISIVA: {len(osservazioni)} nuove osservazioni sui pixel; "
+                f"{len(note_storiche)} note testuali storiche."
+            ]
+            if osservazioni:
+                sezioni.append("OSSERVAZIONI APPENA GENERATE\\n" + "\\n".join(osservazioni))
+            if note_storiche:
+                sezioni.append(
+                    "RICORDI TESTUALI PREESISTENTI, NON VERIFICATI ORA\\n"
+                    + "\\n".join(note_storiche)
+                )
+            if errori:
+                sezioni.append(
+                    f"ANALISI NON RIUSCITE ({len(errori)}), NON SONO OSSERVAZIONI\\n"
+                    + "\\n".join(errori[:8])
+                )
+            return "\\n\\n".join(sezioni)
 
-        except Exception as e:
-            return f"Errore durante l'accesso alla memoria visiva: {str(e)}"
+        except Exception as exc:
+            return f"Errore durante l'accesso alla memoria visiva: {type(exc).__name__}: {exc}"
