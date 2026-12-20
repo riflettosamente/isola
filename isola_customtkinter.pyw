@@ -659,9 +659,8 @@ class CicloPonte:
         # PASSO 4 — porta unica delle iniziative autonome: se Emi sta (o
         # ha appena finito di) scrivere, nessuna nuova iniziativa. Chiude
         # la corsa fra il controllo di chat_attiva nel tick e questo
-        # punto. In condizioni normali non cambia nulla: _iniziativa_
-        # _autonoma() esige gia' INIZIATIVA_RIPOSO_S (300 s) di silenzio,
-        # che implica emi_attivo() == False.
+        # punto. Il Controllore attende i 30 s dall'ON e questo gate
+        # conserva la protezione dei 60 s dall'ultimo messaggio di Emi.
         if self._emi_attivo():
             return False
         if self._pianificatore_occupato or self._iniziativa_in_corso:
