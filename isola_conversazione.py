@@ -447,7 +447,11 @@ class Conversazione:
             return None
         return [s["schema"] for s in self.strumenti.values()]
 
-    def esegui_strumento(self, nome: str, argomenti: dict) -> str:
+    def esegui_strumento(
+        self, nome: str, argomenti: dict, *,
+        tool_event_callback: Optional[Callable[[dict], None]] = None,
+        tool_call_id: str = "", sequence: int = 0,
+    ) -> str:
         """Chiama uno strumento e ritorna SEMPRE una stringa.
 
         Il protocollo tool-calling vuole che il risultato sia testo:
@@ -463,12 +467,27 @@ class Conversazione:
         Il comportamento di ritorno NON cambia.
         """
         inizio = time.perf_counter()
+
+        def notifica(esito: str) -> None:
+            if tool_event_callback is None:
+                return
+            try:
+                tool_event_callback({
+                    "tool_call_id": str(tool_call_id or ""),
+                    "name": str(nome or ""),
+                    "status": esito,
+                    "sequence": int(sequence),
+                })
+            except Exception:  # noqa: BLE001 — la UI non blocca gli strumenti
+                LOGGER.debug("Callback evento strumento fallito", exc_info=True)
+
         voce = self.strumenti.get(nome)
         if voce is None:
             # strumento inesistente o non disponibile: DISTINTO da un
             #'esecuzione fallita (non e' mai partito)
             self._registra_audit(nome, argomenti, "MISSING",
                                  "strumento non registrato", inizio)
+            notifica("MISSING")
             return json.dumps({"errore": f"strumento sconosciuto: {nome}"})
         try:
             handler = voce["handler"]
@@ -481,11 +500,13 @@ class Conversazione:
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
             self._registra_audit(nome, argomenti, "RETURNED", "", inizio)
+            notifica("RETURNED")
             return risultato
         except Exception as errore:  # noqa: BLE001 — mai far morire il turno
             LOGGER.exception("Strumento %s fallito", nome)
             self._registra_audit(nome, argomenti, "ERROR",
                                  type(errore).__name__, inizio)
+            notifica("ERROR")
             return json.dumps({"errore": f"{type(errore).__name__}: {errore}"})
 
     def _registra_audit(self, nome: str, argomenti: Any, esito: str,
@@ -554,9 +575,13 @@ class Conversazione:
         solo_isola: bool = False,
         contesto_assenza: str = "",
         tool_call_callback: Optional[Callable[[str], None]] = None,
+        tool_event_callback: Optional[Callable[[dict], None]] = None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
+
+        tool_event_callback riceve eventi minimali (ATTEMPT e stato
+        terminale), senza argomenti o risultati.
 
         NON scrive isola_conversazione.txt: quella scrittura avviene
         solo se la proiezione e' stata attivata esplicitamente
@@ -660,6 +685,7 @@ class Conversazione:
         esito = None
         contenuto = ""
         giri_strumenti = 0
+        sequenza_tool = 0
         tentativi = 0
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
             tentativi += 1
@@ -693,6 +719,23 @@ class Conversazione:
             for richiesta in richieste:
                 funzione = richiesta.get("function") or {}
                 nome = funzione.get("name") or ""
+                sequenza_tool += 1
+                tool_call_id = str(richiesta.get("id") or "")
+
+                def notifica_evento_tool(stato: str) -> None:
+                    if tool_event_callback is None:
+                        return
+                    try:
+                        tool_event_callback({
+                            "tool_call_id": tool_call_id,
+                            "name": str(nome or ""),
+                            "status": str(stato),
+                            "sequence": sequenza_tool,
+                        })
+                    except Exception:  # noqa: BLE001 — non blocca il ciclo tool
+                        LOGGER.debug("Callback evento strumento fallito", exc_info=True)
+
+                notifica_evento_tool("ATTEMPT")
                 if tool_call_callback is not None:
                     try:
                         tool_call_callback(str(nome or ""))
@@ -719,8 +762,14 @@ class Conversazione:
                          "suggerimento": "Invia gli argomenti come oggetto JSON valido."},
                         ensure_ascii=False,
                     )
+                    notifica_evento_tool("INVALID_ARGS")
                 else:
-                    risultato = self.esegui_strumento(nome, argomenti)
+                    risultato = self.esegui_strumento(
+                        nome, argomenti,
+                        tool_event_callback=tool_event_callback,
+                        tool_call_id=tool_call_id,
+                        sequence=sequenza_tool,
+                    )
                 messaggi.append({
                     "role": "tool",
                     "tool_call_id": richiesta.get("id") or "",
