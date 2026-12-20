@@ -506,6 +506,14 @@ class Conversazione:
                 "Non sono riuscita ad analizzare l'immagine",
                 "Non sono riuscita a scaricare l'immagine",
                 "Impossibile scaricare l'immagine",
+                "Immagine '",
+                "Specifica il nome di un'immagine",
+                "Nessuna immagine candidata",
+                "Nessuna immagine trovata",
+                "Motore di ricerca non disponibile",
+                "Errore nella ricerca immagini:",
+                "La ricerca è vuota:",
+                "Modalità non riconosciuta.",
             )
             if nome in visivi and risultato.startswith(prefissi_errore):
                 self._registra_audit(nome, argomenti, "ERROR", "analisi visiva non riuscita", inizio)
