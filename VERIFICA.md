@@ -1,3 +1,114 @@
+# Verifica integrata del Controllore: fasi A-D — 20-12-2026
+
+**Riferimento:** branch `main`, HEAD `0b3ec499bc2e57be484c34bd1082c20014df5025`.
+**Scopo:** registrare la revisione e le correzioni di concorrenza, ripresa delle attività e arresto ordinato del runtime.
+**Metodo:** lettura dei file correnti su GitHub e controlli statici mirati. Sono state superate 17 verifiche statiche integrate. Non sono stati eseguiti `py_compile`, test automatici o prove runtime su Windows/LM Studio.
+
+## 1. File e versioni correnti
+
+| File | Versione | Blob SHA |
+|---|---:|---|
+| `isola_controllore.py` | 1.3.5 | `e85720789b22cb0057e80c86c790e34c08fc013d` |
+| `isola_customtkinter.pyw` | 1.8.2 | `7f160738d1a0392e8089e1cae89ae296172eb8d8` |
+| `isola_memoria.py` | 0.2.6 | `00843b6e1ac8c3272e4ff6d0d0b38c86a6fc500a` |
+| `isola_finestra_qt_modificato.py` | 1.3.2 | `c9b73a2d64ad1d7465fb3a540168482e0707b8af` |
+| `isola_llm.py` | 0.1.4 | `9529ce9a2dfd30fbc76157d88ea324137ebeb396` |
+
+## 2. Fase A — ripresa atomica delle attività
+
+In `isola_controllore.py`:
+
+- `_libera_sospensione()` accetta l'identificatore atteso dell'episodio e, sotto `_mx_avanzamento`, verifica che l'episodio corrente sia ancora quello valutato prima di modificare latch e sospensione.
+- La decisione di abbandono verifica l'identità dell'episodio e chiama `azioni.cancel()` nella stessa sezione critica.
+- Il resoconto terminale viene acquisito dopo la cancellazione, così da registrare lo stato effettivo e non una copia precedente.
+- Anche il percorso di fallback, quando il Pianificatore non è disponibile, passa l'identificatore dell'episodio. Una valutazione obsoleta non può quindi liberare la sospensione di un episodio successivo.
+
+**Commit principali:** `3180d2a`, `0370470`.
+
+## 3. Fase B — sincronizzazione dei report e delle voci
+
+Introdotti lock distinti per la coda dei report (`_mx_report`) e per la prenotazione della voce (`_mx_voce`).
+
+- La prenotazione di una voce è atomica: due thread non possono avviare contemporaneamente due generazioni vocali.
+- Chat e voce autonoma condividono la prenotazione degli identificatori dei report; lo stesso report non può essere consegnato due volte dai due percorsi.
+- La coda viene modificata sotto lock, ma le chiamate a Conversazione/Gemma e gli aggiornamenti UI avvengono fuori dai lock.
+- Un report viene rimosso soltanto dopo una generazione riuscita. In caso di errore resta pendente e la prenotazione viene rilasciata.
+
+**Commit principali:** `27387eb`, `283ceea`.
+
+## 4. Fase C — sincronizzazione della cache dei Desideri
+
+La cache delle sintesi e le strutture di coda/tentativi sono protette da `_mx_sintesi`.
+
+- Le letture pubbliche restituiscono una copia della cache, senza esporre il dizionario interno.
+- Le scritture sono atomiche tramite file temporaneo e sostituzione.
+- Ogni ID viene prenotato durante l'elaborazione: richieste ripetute per lo stesso desiderio non avviano lavori duplicati.
+- Il worker ricontrolla la cache prima di chiamare Gemma e rilascia sempre la prenotazione nel blocco `finally`.
+- La chiamata al modello avviene fuori dal lock.
+
+Prompt, parametri del modello, limiti di token e politica dei tentativi sono rimasti invariati.
+
+**Commit di correzione e consolidamento:** `5fe7b5e`, `6d8508f`. Il secondo commit corregge un'accidentale duplicazione della coda del file introdotta dal primo; la verifica finale conferma una sola definizione di `segnala_attivita_chat`.
+
+## 5. Fase D — arresto ordinato di thread e risorse
+
+- Il Controllore e il CicloPonte registrano i propri worker in registri sincronizzati. Durante l'arresto rifiutano nuovi worker e attendono quelli già avviati.
+- I worker gestiti da Controllore e Ponte sono non-daemon: il processo non può terminare lasciandoli interrompere bruscamente mentre usano risorse condivise.
+- `Memoria.chiudi()` acquisisce lo stesso lock del database prima di eseguire commit e close.
+- La UI ferma i timer; il coordinatore centrale arresta Ponte e Controllore prima di Conversazione, Memoria e LLM.
+- `IsolaLLM.stop()` comunica se il worker unico è realmente terminato; il coordinatore ripete l'attesa quando necessario.
+
+**Trade-off deliberato:** se un worker del Ponte o del Controllore resta bloccato indefinitamente, la chiusura dell'applicazione continua ad attendere. È preferito lasciare il processo in attesa piuttosto che chiudere risorse ancora utilizzate o terminare il processo mentre un worker non-daemon è vivo.
+
+**Commit principali:** `9009b44`, `9d0be5d`, `d71c11a`, `2b130db`, `0b3ec49`.
+
+## 6. Interazione corporea durante AFK e report
+
+La revisione integrata conserva il comportamento già introdotto per le interazioni corporee condivise:
+
+- Lo stato corporeo verificato viene passato alla decisione AFK. Se Isola decide di mantenere il contatto, la decisione è registrata come condivisa senza creare un episodio fittizio né inventare un'escalation dell'interazione.
+- Il Controllore non blocca più l'iniziativa AFK soltanto perché è presente un contatto corporeo.
+- Il pannello AZIONI può mostrare lo stato corporeo anche quando non esiste un episodio del motore azioni.
+- Se il contatto è ancora attivo quando Emi disattiva AFK, viene accodato un report dedicato; la coda usa le stesse protezioni contro duplicazioni e perdite.
+
+**Limite noto:** il report specifico del contatto viene accodato al momento della disattivazione AFK solo se il contatto risulta ancora attivo in quel momento. Il collegamento tra la decisione di terminare il contatto e la chiamata allo strumento `aggiorna_interazione_corporea(..., fine=True)` non è attestato da questa revisione.
+
+## 7. Verifiche statiche integrate
+
+Sono state controllate e superate 17 condizioni, tra cui:
+
+1. controllo dell'identificatore episodio prima di rilasciare la sospensione;
+2. cancellazione atomica sotto `_mx_avanzamento`;
+3. acquisizione dello stato terminale dopo la cancellazione;
+4. lock dedicato per coda report e prenotazione voce;
+5. prenotazioni condivise tra chat e voce autonoma;
+6. rimozione dei report soltanto dopo esito positivo;
+7. lock e prenotazione degli ID nella cache Desideri;
+8. rilascio delle prenotazioni nel percorso `finally`;
+9. chiamate a Gemma fuori dai lock;
+10. worker Controllore e Ponte non-daemon e avviati tramite helper;
+11. chiusura SQLite protetta dal lock del database;
+12. coordinatore Qt che attende e ripete l'arresto dei worker;
+13. esito dello stop LLM verificabile e ripetuto dal coordinatore;
+14. presenza di una sola definizione di `segnala_attivita_chat`;
+15. import necessari presenti nei moduli aggiornati.
+
+## 8. Verifiche ancora necessarie
+
+**Non ancora verificato:**
+
+- compilazione Python dei file aggiornati;
+- test automatici e test di concorrenza;
+- chiusura reale dell'app mentre Gemma sta rispondendo;
+- chiusura con un'attività autonoma o una sintesi Desideri in corso;
+- comportamento in caso di worker realmente bloccato;
+- consegna effettiva dei report AFK in chat/voce;
+- persistenza e chiusura SQLite durante un arresto reale.
+
+Questa documentazione attesta la coerenza rilevata nel codice e nei controlli statici, non un collaudo runtime. La prova sul PC Windows con LM Studio resta necessaria.
+
+---
+
 # Stato aggiornato per revisione Gemini — 20-12-2026
 
 **Riferimento:** branch `main`, HEAD `7d47eb59e1ad7182b6afbf753483461350516cef`.
