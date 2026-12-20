@@ -2,6 +2,11 @@
 isola_strumento_visione_web.py — visione e web di ISOLA
 version: 0.3.4
 
+0.3.4 — RICERCA E ARCHIVIAZIONE VISIVA AFFIDABILI
+  Accetta formati immagine decodificabili da Pillow, rifiuta valutazioni
+  Gemma senza punteggio valido, registra la diagnostica dei candidati
+  e rimuove i file parziali se il salvataggio della coppia fallisce.
+
 0.3.3 — CONTEGGIO DELLA MEMORIA VISIVA
   Aggiunge count_memory_images(): conta immagini totali e file con/senza
   nota .txt associata, senza aprire o analizzare i pixel.
@@ -1328,7 +1333,7 @@ class Tools:
         extension = result["extension"]
         file_path = folder_path / f"{safe_name}{extension}"
         counter = 1
-        while file_path.exists():
+        while file_path.exists() or file_path.with_suffix(".txt").exists():
             file_path = folder_path / f"{safe_name}_{counter}{extension}"
             counter += 1
 
