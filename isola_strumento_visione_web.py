@@ -1,6 +1,10 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.1
+version: 0.3.2
+
+0.3.2 — RISPOSTE VISIVE VERIFICABILI
+  Rifiuta analisi multimodali troncate, supporta GIF locali e distingue
+  esplicitamente l'eventuale fallimento della visione dai risultati inversi web.
 
 0.3.1 — NORMALIZZAZIONE COMPLETA DEI PIXEL
   Applica EXIF ai byte inviati, serializza i formati immagine normalizzati
@@ -100,39 +104,41 @@ class Tools:
 
     @staticmethod
     def _contenuto_da_worker(esito) -> str:
+        """Estrae solo il testo visibile e rifiuta output multimodali troncati."""
         if not isinstance(esito, dict):
             return ""
         messaggio = esito.get("message")
         if isinstance(messaggio, dict):
-            contenuto = str(messaggio.get("content") or "").strip()
-            if contenuto:
-                return contenuto
+            if esito.get("finish_reason") == "length":
+                raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
+            contenuto = messaggio.get("content")
+            if isinstance(contenuto, list):
+                contenuto = "".join(
+                    str(blocco.get("text") or "")
+                    for blocco in contenuto
+                    if isinstance(blocco, dict) and blocco.get("type") == "text"
+                )
+            return str(contenuto or "").strip()
         scelte = esito.get("choices") or []
         if scelte and isinstance(scelte[0], dict):
-            alt = scelte[0].get("message") or {}
+            scelta = scelte[0]
+            if scelta.get("finish_reason") == "length":
+                raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
+            alt = scelta.get("message") or {}
             if isinstance(alt, dict):
-                return str(alt.get("content") or "").strip()
+                contenuto = alt.get("content")
+                if isinstance(contenuto, list):
+                    contenuto = "".join(
+                        str(blocco.get("text") or "")
+                        for blocco in contenuto
+                        if isinstance(blocco, dict) and blocco.get("type") == "text"
+                    )
+                return str(contenuto or "").strip()
         return ""
 
     def _chiama_llm(self, payload: dict) -> str:
         """Usa il worker condiviso; HTTP resta disponibile standalone."""
-        if self.llm is not None:
-            contenuto = self._contenuto_da_worker(self.llm.interprete(payload))
-            if contenuto:
-                return contenuto
-            raise RuntimeError("Il worker LM Studio non ha restituito contenuto visivo.")
-        response = requests.post(
-            self.valves.LMSTUDIO_API_URL, json=payload, timeout=90
-        )
-        if response.status_code != 200:
-            raise RuntimeError(
-                f"Errore API LM Studio ({response.status_code}): {response.text}"
-            )
-        contenuto = self._contenuto_da_worker(response.json())
-        if not contenuto:
-            raise RuntimeError("LM Studio ha restituito una risposta multimodale vuota.")
-        return contenuto
-
+worker call block
     # ------------------------------------------------------------------
     # MOTORE DI RICERCA
     # ------------------------------------------------------------------
@@ -338,6 +344,7 @@ class Tools:
             ".jfif": "jpeg",
             ".png": "png",
             ".webp": "webp",
+            ".gif": "gif",
         }
 
         base_dir = Path(self.valves.VISUAL_DIR).resolve()
@@ -385,7 +392,7 @@ class Tools:
         if not base_dir.exists() or not base_dir.is_dir():
             return "La cartella memoryvision non esiste o non è accessibile."
 
-        allowed_ext = {".jpg", ".jpeg", ".jfif", ".png", ".webp"}
+        allowed_ext = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}
         images = sorted(
             f.name
             for f in base_dir.iterdir()
@@ -419,17 +426,19 @@ class Tools:
         try:
             im = Image.open(BytesIO(img_bytes))
             im.load()
-            # EXIF va applicato ai byte effettivamente inviati. Le GIF
-            # vengono analizzate sul primo fotogramma, non come animazione.
-            im = ImageOps.exif_transpose(im)
+            # Conserva il formato originale prima di EXIF transpose:
+            # Pillow puo' restituire un oggetto senza attributo format.
+            source_format = (getattr(im, "format", None) or mime).lower()
+            # Le GIF vengono analizzate sul primo fotogramma.
             animated = bool(getattr(im, "is_animated", False))
             if animated:
                 im.seek(0)
                 im.load()
+            im = ImageOps.exif_transpose(im)
             necessita_riduzione = (
                 max(im.size) > max_side or len(img_bytes) > max_bytes
             )
-            if str(mime).lower() in {"jpeg", "jpg", "gif"} or necessita_riduzione or animated:
+            if source_format in {"jpeg", "jpg", "jfif", "gif"} or necessita_riduzione or animated:
                 im = im.convert("RGB")
                 if max(im.size) > max_side:
                     im.thumbnail((max_side, max_side))
@@ -808,20 +817,30 @@ class Tools:
         if is_local:
             public_url = self._upload_temp_public_image(image_bytes, source_label, mime)
             if not public_url:
+                etichetta = (
+                    "ANALISI GEMMA NON DISPONIBILE"
+                    if quick_vision.startswith("Non disponibile:")
+                    else "OSSERVAZIONE DI GEMMA 4"
+                )
                 return (
                     f"Caricamento temporaneo non riuscito per '{source_label}'. "
                     "Puoi usare identify_image per la verifica testuale.\n\n"
-                    f"--- OSSERVAZIONE DI GEMMA 4 ---\n{quick_vision}"
+                    f"--- {etichetta} ---\n{quick_vision}"
                 )
 
         reverse_matches = self._query_reverse_engine(public_url)
 
+        etichetta = (
+            "ANALISI GEMMA NON DISPONIBILE"
+            if quick_vision.startswith("Non disponibile:")
+            else "OSSERVAZIONE DI GEMMA 4"
+        )
         if not reverse_matches:
             return (
                 f"RICERCA VISIVA INVERSA ({source_label})\n"
                 "Il motore inverso non ha restituito corrispondenze leggibili "
                 "(possibile blocco anti-bot o immagine inedita).\n\n"
-                f"--- OSSERVAZIONE DI GEMMA 4 ---\n{quick_vision}"
+                f"--- {etichetta} ---\n{quick_vision}"
             )
 
         matches_text = "\n\n".join(reverse_matches)
@@ -829,7 +848,7 @@ class Tools:
             f"RICERCA VISIVA INVERSA COMPLETATA ({source_label})\n\n"
             f"--- CORRISPONDENZE VISIVE TROVATE SUL WEB ---\n"
             f"{matches_text}\n\n"
-            f"--- CONTESTO VISIVO DI GEMMA 4 ---\n"
+            f"--- {etichetta} ---\n"
             f"{quick_vision}"
         )
 
