@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.6
+version: 1.3.7
+
+1.3.7 — CHAT RISERVATA A ISOLA DURANTE AFK
+  Il Controllore rifiuta i messaggi di Emi in tutti i punti d'ingresso
+  mentre AFK è ON e marca come gestiti quelli provenienti dal Ponte.
 
 1.3.6 — CONSEGNA IMMEDIATA DEI RESOCONTI AFK
   Ogni episodio autonomo AFK concluso entra nella coda chat; al termine
