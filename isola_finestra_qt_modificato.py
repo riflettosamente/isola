@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.2.0
+version: 1.3.0
 
 1.2.0 — PRESERVA IL NUOVO STATO CORPOREO
   componi_stato() conserva le attività corporee strutturate e non
@@ -741,8 +741,7 @@ class FinestraQt(QMainWindow):
     # CHIUSURA — stessa della shell CustomTkinter
     # ------------------------------------------------------------------
     def spegni(self) -> None:
-        """Ferma timer e Controllore. Idempotente: chiamata anche da
-        closeEvent, quindi su chiusura anomala non resta nulla attivo."""
+        """Ferma i timer UI; i servizi sono chiusi dal coordinatore centrale."""
         if self._chiuso:
             return
         self._chiuso = True
@@ -753,10 +752,6 @@ class FinestraQt(QMainWindow):
                     t.stop()
             except Exception:  # noqa: BLE001
                 pass
-        try:
-            self.ctrl.chiudi()
-        except Exception:  # noqa: BLE001
-            pass
 
     def closeEvent(self, event) -> None:          # noqa: N802 (Qt)
         self.spegni()
@@ -2539,24 +2534,40 @@ class FinestraQt(QMainWindow):
 # =====================================================================
 # AVVIO — stessa chiusura della shell CustomTkinter
 # =====================================================================
-def spegni_rieppilogo(pezzi: dict, controllore: Any) -> None:
-    """Chiusura delle risorse, nella STESSA ordine della shell.
+def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
+    """Arresta i worker prima di chiudere le risorse che usano.
 
-    ponte -> Controllore -> conversazione -> memoria -> gestore LLM.
-    Idempotente: la finestra la chiama anche su chiusura anomala.
+    Se Ponte o Controllore non terminano, Conversazione, Memoria e LLM
+    restano aperti: chiuderli sotto un worker attivo sarebbe insicuro.
     """
-    for nome, metodo in (("ciclo_ponte", "chiudi"),
-                         (None, "chiudi"),
-                         ("conversazione", "chiudi"),
-                         ("memoria", "chiudi"),
-                         ("llm", "stop")):
-        oggetto = controllore if nome is None else pezzi.get(nome)
+    for nome, oggetto, metodo in (
+        ("Ponte", pezzi.get("ciclo_ponte"), "chiudi"),
+        ("Controllore", controllore, "chiudi"),
+    ):
+        if oggetto is None:
+            continue
+        try:
+            esito = getattr(oggetto, metodo)()
+            if esito is False:
+                print(f"ATTENZIONE: {nome} non ha completato l'arresto.")
+                return False
+        except Exception as errore:  # noqa: BLE001
+            print(f"ATTENZIONE: errore durante l'arresto di {nome}: {errore}")
+            return False
+
+    for nome, oggetto, metodo in (
+        ("Conversazione", pezzi.get("conversazione"), "chiudi"),
+        ("Memoria", pezzi.get("memoria"), "chiudi"),
+        ("LLM", pezzi.get("llm"), "stop"),
+    ):
         if oggetto is None:
             continue
         try:
             getattr(oggetto, metodo)()
-        except Exception:  # noqa: BLE001 — la chiusura prosegue comunque
-            pass
+        except Exception as errore:  # noqa: BLE001
+            print(f"ATTENZIONE: errore durante la chiusura di {nome}: {errore}")
+            return False
+    return True
 
 
 def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
@@ -2591,11 +2602,17 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
         codice = app.exec()
     finally:
         try:
-            finestra.spegni()               # timer + Controllore
+            finestra.spegni()               # soltanto timer UI
         except Exception:  # noqa: BLE001
             pass
-        spegni_rieppilogo(pezzi, controllore)
-        print("Isola arrestata.")
+        if spegni_rieppilogo(pezzi, controllore):
+            print("Isola arrestata.")
+        else:
+            print(
+                "ARRESTO INCOMPLETO: alcune risorse restano aperte per "
+                "non interrompere worker ancora attivi."
+            )
+            codice = int(codice or 1)
     return int(codice or 0)
 
 
