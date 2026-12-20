@@ -1952,7 +1952,17 @@ class FinestraQt(QMainWindow):
             self.etichetta_azione.setText(frase_afk or attivita_afk)
             if lay is None:
                 return
-            firma_afk = ("afk", decisione, attivita_afk, frase_afk, stato_afk)
+            try:
+                from isola_posizioni import leggi_interazione_corporea
+                uploads = getattr(getattr(self.ctrl, "cognizione", None),
+                                  "uploads_dir", None)
+                corporeo = leggi_interazione_corporea(uploads)
+            except Exception:
+                corporeo = {"attiva": False}
+            firma_afk = (
+                "afk", decisione, attivita_afk, frase_afk, stato_afk,
+                bool(corporeo.get("attiva")), str(corporeo.get("descrizione") or ""),
+            )
             if forza or getattr(self, "_firma_azione", None) != firma_afk:
                 self._firma_azione = firma_afk
                 self._svuota(lay)
@@ -1968,6 +1978,14 @@ class FinestraQt(QMainWindow):
                 lay.addWidget(self._riga_memoria(
                     "Isola", frase_afk or "—", "", QT_ACCENTO,
                     selezionabile=True))
+                if corporeo.get("attiva"):
+                    descrizione_corporea = str(corporeo.get("descrizione") or "Attività corporea in corso")
+                    partecipanti = ", ".join(corporeo.get("partecipanti") or [])
+                    lay.addWidget(self._riga_memoria(
+                        "Stato corporeo effettivo",
+                        descrizione_corporea,
+                        partecipanti or str(corporeo.get("tipo") or ""),
+                        QT_ON, selezionabile=True))
                 lay.addStretch()
                 self._abilita_selezione_tab_azioni()
             return
