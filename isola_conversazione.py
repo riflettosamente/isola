@@ -519,6 +519,8 @@ class Conversazione:
             self._registra_audit(nome, argomenti, "ERROR",
                                  type(errore).__name__, inizio)
             notifica("ERROR")
+            if nome in {"identify_image", "check_visual_memories", "visual_search", "identify_reverse_image"}:
+                return json.dumps({"__isola_visual_error__": True}, ensure_ascii=False)
             return json.dumps({"errore": f"{type(errore).__name__}: {errore}"})
 
     def _registra_audit(self, nome: str, argomenti: Any, esito: str,
