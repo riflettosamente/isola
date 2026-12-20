@@ -986,6 +986,14 @@ class FinestraQt(QMainWindow):
             f"AFK attivo: prima iniziativa tra {rimanenti} secondi"
             if abilitato else
             "AFK disattivato: nessuna nuova iniziativa autonoma")
+        # Il campo resta attivo per consentire a Emi di preparare un testo;
+        # soltanto l'invio viene bloccato finché AFK è ON.
+        pulsante = getattr(self, "btn_invia", None)
+        if pulsante is not None:
+            pulsante.setEnabled(not abilitato)
+            pulsante.setToolTip(
+                "Chat riservata a Isola durante AFK"
+                if abilitato else "Invia il messaggio a Isola")
 
     def _imposta_pensieri(self, abilitati: bool) -> None:
         """Comanda il solo ciclo dei pensieri autonomi."""
@@ -1218,13 +1226,13 @@ class FinestraQt(QMainWindow):
                                          "Scrivi a Isola…"))
         self.campo.setFixedHeight(48)
         self.campo.returnPressed.connect(self._invia)
-        btn = QPushButton("Invia")
-        btn.setFixedHeight(48)
-        btn.setObjectName("invia")
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn.clicked.connect(self._invia)
+        self.btn_invia = QPushButton("Invia")
+        self.btn_invia.setFixedHeight(48)
+        self.btn_invia.setObjectName("invia")
+        self.btn_invia.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_invia.clicked.connect(self._invia)
         riga_invio.addWidget(self.campo, 1)
-        riga_invio.addWidget(btn)
+        riga_invio.addWidget(self.btn_invia)
         centro.addLayout(riga_invio)
         centro_card.setMinimumWidth(CHAT_MIN)
         corpo.addWidget(centro_card, 6)
@@ -1613,6 +1621,17 @@ class FinestraQt(QMainWindow):
         self._aggiorna_pannelli(forza=True)
 
     def _invia(self) -> None:
+        # returnPressed può arrivare anche con il pulsante disabilitato:
+        # ricontrolla lo stato e conserva il testo durante AFK.
+        try:
+            if self.ctrl.stato_afk().get("abilitato"):
+                self._aggiorna_afk()
+                self.barra.setText(
+                    "AFK attivo: la chat è riservata a Isola. "
+                    "Disattiva AFK per inviare.")
+                return
+        except Exception:  # noqa: BLE001 — il backend applica comunque il gate
+            pass
         testo = self.campo.text().strip()
         if not testo:
             return
