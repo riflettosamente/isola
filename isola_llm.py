@@ -1,6 +1,6 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.3
+version: 0.1.4
 
 0.1.3 - ESITO DELLO STOP
   stop() restituisce True solo quando il worker unico e' realmente terminato;
@@ -157,7 +157,7 @@ class IsolaLLM:
         self._ultimi_modelli: list[str] = []
 
         self._worker = threading.Thread(
-            target=self._lavoratore, daemon=True, name="isola-llm"
+            target=self._lavoratore, daemon=False, name="isola-llm"
         )
         self._worker.start()
 
