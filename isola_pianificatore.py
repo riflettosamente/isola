@@ -101,7 +101,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.15.5"
+PLANNER_VERSION = "v0.15.6"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -209,16 +209,20 @@ AFK_SYSTEM_PROMPT = """Sei Isola: una presenza che vive in una casa con Emi. Emi
 
 Ricevi cinque cose:
 - ULTIME BATTUTE: la conversazione recente, come è stata davvero.
-- ATTIVITÀ CONDIVISA APERTA: se c'è, un'attività che voi due stavate facendo e che non è stata conclusa. Se non c'è, la riga dice "nessuna".
+- ATTIVITÀ CONDIVISA APERTA: eventuale attività del motore operativo.
+- STATO CORPOREO VERIFICATO: attività fisica effettivamente registrata in corso, con tipo, partecipanti e descrizione.
 - ORARIO: data, ora e fascia della giornata.
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
 - STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
 
 Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che siete separate.
 
-Distingui SOLO due situazioni, senza cataloghi, senza categorie forzate, senza elenchi di esempi:
-- ATTIVITÀ CONDIVISA: dalle battute risulta che voi due stavate facendo qualcosa insieme. In quel caso CONTINUA quella attività: usa l'attività condivisa aperta, non aprirne un'altra estranea e non darla per conclusa.
-- TEMPO LIBERO: stavate semplicemente conversando. In quel caso scegli liberamente, in coerenza con orario, memorie, desideri, intuizioni e interesse recente. Anche decidere di non fare nulla è una risposta perfetta.
+Valuta prima lo STATO CORPOREO VERIFICATO:
+- Se registra un contatto o un'attività condivisa ancora in corso, considera quel fatto prioritario. Decidi liberamente se mantenerlo oppure concluderlo.
+- Se scegli di mantenerlo, rispondi "decisione": "condivisa", descrivi fedelmente ciò che stai continuando e imposta "azione": false: non creare un episodio operativo e non aprire un'attività estranea.
+- Il contatto già in corso non è consenso permanente e non autorizza escalation o nuove iniziative intime. Puoi mantenerlo solo come tua scelta libera; puoi anche interromperlo.
+- Se non c'è attività corporea attiva ma dalle battute risulta un'attività condivisa aperta, continua quella senza aprirne una estranea.
+- Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
 
 Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
@@ -651,6 +655,7 @@ restituisci un rifiuto.
         spunto: str = "",
         posizione: str = "",
         positions: str = "",
+        stato_corporeo: str = "",
     ) -> Optional[Dict[str, Any]]:
         """UNA sola chiamata decisionale per l'iniziativa AFK (0.13.0).
 
@@ -670,6 +675,11 @@ restituisci un rifiuto.
                      + attivita_condivisa.strip()[:600] + "\n\n---\n\n")
         else:
             user += "ATTIVITÀ CONDIVISA APERTA: nessuna.\n\n---\n\n"
+        if stato_corporeo.strip():
+            user += ("STATO CORPOREO VERIFICATO:\n"
+                     + stato_corporeo.strip()[:500] + "\n\n---\n\n")
+        else:
+            user += "STATO CORPOREO VERIFICATO: nessuna attività corporea attiva.\n\n---\n\n"
         adesso = time.localtime()
         user += (f"ORARIO: {time.strftime('%Y-%m-%d %H:%M', adesso)} — "
                  f"{fascia_giornata(adesso.tm_hour)}.\n\n---\n\n")
