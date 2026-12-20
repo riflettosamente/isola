@@ -550,7 +550,7 @@ class Tools:
                         else "NOTA TESTUALE GIA' SALVATA, NON RIANALIZZATA SUI PIXEL"
                     )
                     note_storiche.append(
-                        f"RICORDO TESTUALE: [{img.name}]\\n({etichetta})\\n{description.strip()}\\n"
+                        f"RICORDO TESTUALE: [{img.name}]\n({etichetta})\n{description.strip()}\n"
                     )
                     continue
 
@@ -565,7 +565,7 @@ class Tools:
                         raise ValueError("osservazione vuota")
                     txt_path.write_text(description, encoding="utf-8")
                     osservazioni.append(
-                        f"NUOVA OSSERVAZIONE DIRETTA DEI PIXEL: [{img.name}]\\n{description}\\n"
+                        f"NUOVA OSSERVAZIONE DIRETTA DEI PIXEL: [{img.name}]\n{description}\n"
                     )
                 except Exception as exc:
                     errori.append(
@@ -576,7 +576,7 @@ class Tools:
             if totale_valido == 0 and errori:
                 return (
                     "Errore durante l'analisi visiva: nessuna osservazione o nota "
-                    "utilizzabile è stata recuperata.\\n" + "\\n".join(errori[:8])
+                    "utilizzabile è stata recuperata.\n" + "\n".join(errori[:8])
                 )
             if totale_valido == 0:
                 return f"Nessun ricordo visivo trovato per il tema: '{query_topic}'."
@@ -586,18 +586,18 @@ class Tools:
                 f"{len(note_storiche)} note testuali storiche."
             ]
             if osservazioni:
-                sezioni.append("OSSERVAZIONI APPENA GENERATE\\n" + "\\n".join(osservazioni))
+                sezioni.append("OSSERVAZIONI APPENA GENERATE\n" + "\n".join(osservazioni))
             if note_storiche:
                 sezioni.append(
-                    "RICORDI TESTUALI PREESISTENTI, NON VERIFICATI ORA\\n"
-                    + "\\n".join(note_storiche)
+                    "RICORDI TESTUALI PREESISTENTI, NON VERIFICATI ORA\n"
+                    + "\n".join(note_storiche)
                 )
             if errori:
                 sezioni.append(
-                    f"ANALISI NON RIUSCITE ({len(errori)}), NON SONO OSSERVAZIONI\\n"
-                    + "\\n".join(errori[:8])
+                    f"ANALISI NON RIUSCITE ({len(errori)}), NON SONO OSSERVAZIONI\n"
+                    + "\n".join(errori[:8])
                 )
-            return "\\n\\n".join(sezioni)
+            return "\n\n".join(sezioni)
 
         except Exception as exc:
             return f"Errore durante l'accesso alla memoria visiva: {type(exc).__name__}: {exc}"
