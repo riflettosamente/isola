@@ -658,10 +658,8 @@ class CicloPonte:
         ctrl = getattr(self, "_controllore", None)
         if ctrl is None or not ctrl.afk_abilitato():
             return False
-        # Un contatto fisico condiviso ancora registrato ha precedenza:
-        # l'AFK resta armato, ma non avvia un'attività estranea.
-        if self._interazione_corporea_condivisa_attiva():
-            return False
+        # Lo stato corporeo è passato a Gemma: non bloccare la decisione
+        # AFK quando esiste già un contatto da valutare.
         # 1.5.0 — L'ATTIVITA' CONDIVISA NON BLOCCA PIU' LA PORTA: e' Gemma
         # a valutarla, dentro la SUA unica decisione AFK (vedi _iniziativa).
         # Il residuo viene passato come contesto, non usato come divieto.
@@ -717,6 +715,23 @@ class CicloPonte:
                 battute.append(f"{voce}: {testo}")
         return "\n".join(battute)
 
+    def _stato_corporeo(self) -> dict:
+        try:
+            from isola_posizioni import leggi_interazione_corporea
+            return leggi_interazione_corporea(self.cognizione.uploads_dir)
+        except Exception:  # noqa: BLE001
+            LOGGER.debug("Stato corporeo non leggibile per AFK", exc_info=True)
+            return {"attiva": False, "tipo": "", "descrizione": ""}
+
+    def _testo_stato_corporeo(self) -> str:
+        stato = self._stato_corporeo()
+        if not stato.get("attiva"):
+            return ""
+        partecipanti = ", ".join(stato.get("partecipanti") or [])
+        return (f"Tipo: {stato.get('tipo') or 'non specificato'}; "
+                f"partecipanti: {partecipanti or 'non specificati'}; "
+                f"attività: {stato.get('descrizione') or ''}").strip()
+
     def _interazione_corporea_condivisa_attiva(self) -> bool:
         """True se il file corporeo registra un contatto attivo con Emi."""
         try:
@@ -760,9 +775,6 @@ class CicloPonte:
             ctrl = getattr(self, "_controllore", None)
             if ctrl is None or not ctrl.afk_abilitato():
                 return
-            if self._interazione_corporea_condivisa_attiva():
-                LOGGER.info("AFK in attesa: attività corporea condivisa in corso")
-                return
             esito = None
             try:
                 from isola_posizioni import contesto_presenza, leggi_presenza
@@ -786,6 +798,7 @@ class CicloPonte:
                     spunto=spunto,
                     posizione=pos,
                     positions=stato_presenza,
+                    stato_corporeo=self._testo_stato_corporeo(),
                 )
             except Exception:  # noqa: BLE001 — il thread non deve morire
                 LOGGER.exception("Decisione AFK fallita")
@@ -799,10 +812,9 @@ class CicloPonte:
             if ctrl is None or not ctrl.afk_abilitato():
                 LOGGER.info("AFK: disattivato durante la decisione")
                 return
-            # Il contatto potrebbe essere iniziato mentre Gemma decideva.
-            if self._interazione_corporea_condivisa_attiva():
-                LOGGER.info("AFK non avviata: attività corporea condivisa sopraggiunta")
-                return
+            # Rilettura atomica logica del fatto corporeo dopo la risposta:
+            # se il contatto è presente, non verrà sostituito da un episodio.
+            stato_corporeo_corrente = self._stato_corporeo()
             # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
             # (Doppia difesa rispetto a sanitize_afk: qui si controlla
             # anche il caso di un chiamante che bypassi il validatore.)
@@ -825,8 +837,17 @@ class CicloPonte:
             decisione = str(esito.get("decisione"))
             attivita = str(esito.get("attivita") or "").strip()
             frase = str(esito.get("frase") or "").strip() or attivita
+            # Se il contatto è già attivo e Gemma sceglie di mantenerlo,
+            # registriamo la decisione senza creare un episodio artificiale.
+            if stato_corporeo_corrente.get("attiva") and decisione == "condivisa":
+                attivita = str(stato_corporeo_corrente.get("descrizione") or attivita).strip()
+                frase = frase or "Scelgo di restare in questa attività condivisa."
+                esito["azione"] = False
             # NESSUN EPISODIO VUOTO: senza attivita' non si avvia nulla.
-            vuole_avviare = esito.get("azione") is True and bool(attivita)
+            vuole_avviare = (
+                esito.get("azione") is True and bool(attivita)
+                and not stato_corporeo_corrente.get("attiva")
+            )
 
             # 1) PRIMA il motore: l'avvio vale SOLO se event.ok.
             event = None
