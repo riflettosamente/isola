@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.17
+version: 0.5.18
+
+0.5.18 — CONTESTO DI PRESENZA NEL TURNO DI CHAT
+  Il prompt usa il parser condiviso di isola_posizioni sullo snapshot
+  corporeo già letto: comunica sempre presenza nella stessa stanza,
+  stanza diversa o posizione non verificabile, senza rivelare la stanza
+  di Emi quando è altrove.
 
 0.5.17 — STATO CORPOREO ESTESO
   Il contesto corporeo riconosce le nuove attività individuali, i contatti
@@ -383,7 +389,6 @@ class Conversazione:
         isola = re.search(r"Isola si trova in ([^.]+)\.", stato_corporeo or "")
         emi = re.search(r"Emi si trova in ([^.]+)\.", stato_corporeo or "")
         etichetta_isola = isola.group(1).strip() if isola else ""
-        etichetta_emi = emi.group(1).strip() if emi else ""
         try:
             from isola_cognitive_engine import HOUSE_ROOM_NAMES
             valide = {v.strip().lower() for v in HOUSE_ROOM_NAMES.values()}
@@ -435,24 +440,36 @@ class Conversazione:
               "posizione non e' registrata, non inventarne una."
         )
 
-        stessa_stanza = bool(
-            posizione_valida and etichetta_emi
-            and etichetta_emi.lower() in valide
-            and etichetta_isola.lower() == etichetta_emi.lower()
-        )
-        contesto_presenza = ""
-        vista = ""
-        if stessa_stanza:
-            contesto_presenza = (
-                "\n\n[Presenza verificata dal sistema in questo turno]\n"
-                f"Emi e Isola sono nella stessa stanza: {etichetta_isola}. "
-                "La presenza fisica di Emi qui e' verificata dal sistema. "
-                "Considera questo dato come lo stato attuale, prioritario "
-                "rispetto a eventuali frasi precedenti della cronologia. "
-                "Non affermare che Emi e Isola siano in stanze diverse "
-                "finche' questo dato resta valido."
+        # La relazione di presenza usa lo stesso snapshot già letto
+        # all'inizio del turno e il parser condiviso con il gate di presenza.
+        try:
+            from isola_posizioni import (
+                contesto_presenza as formatta_presenza,
+                leggi_presenza_da_testo,
             )
-            vista = "Percezione visiva: Emi e' in questa stanza."
+            presenza = leggi_presenza_da_testo(stato_corporeo)
+            stessa_stanza = presenza.stessa_stanza is True
+            relazione_presenza = formatta_presenza(presenza)
+        except Exception:  # noqa: BLE001 — in caso di errore non si presume presenza
+            LOGGER.exception("Relazione di presenza non calcolabile")
+            stessa_stanza = False
+            relazione_presenza = (
+                "Presenza non verificabile: non è noto se Emi si trovi "
+                "nella tua stessa stanza."
+            )
+
+        contesto_presenza = (
+            "\n\n[Relazione di presenza attuale, verificata dal sistema]\n"
+            + relazione_presenza
+            + "\nQuesto dato deriva dallo stato corporeo attuale ed è "
+              "prioritario rispetto alla cronologia e ai ricordi. Non "
+              "dedurre la stanza di Emi quando è diversa dalla tua e non "
+              "affermare che sia con te se la presenza non è verificabile."
+        )
+        vista = (
+            "Percezione visiva: Emi è in questa stanza."
+            if stessa_stanza else ""
+        )
 
         if vista:
             return (
