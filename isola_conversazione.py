@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.13
+version: 0.5.14
+
+0.5.14 — RICONOSCIMENTO DETERMINISTICO IMMAGINI MEMORYVISION
+  Se il testo di Emi contiene il nome univoco di un'immagine realmente
+  presente in memoryvision, identify_image viene eseguito prima della
+  prima risposta di Gemma. Il risultato rientra nel normale ciclo tool.
 
 0.5.13 — RISULTATI VISIVI PARZIALI E FONTI DISTINTE
   Un errore visivo non interrompe le altre tool call della stessa tornata.
@@ -595,6 +600,45 @@ class Conversazione:
             if r["ruolo"] in ("emi", "isola")
         ]
 
+    def _immagine_memoryvision_menzionata(self, testo: str) -> Optional[str]:
+        """Risolve un nome immagine citato nel testo, solo se univoco.
+
+        Accetta il basename completo oppure il nome senza estensione
+        quando esiste una sola immagine con quel nome. Non interpreta
+        descrizioni o argomenti: confronta esclusivamente nomi reali.
+        """
+        cartella = self.uploads / "memoryvision"
+        estensioni = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}
+        try:
+            immagini = [
+                p for p in cartella.iterdir()
+                if p.is_file() and p.suffix.lower() in estensioni
+            ]
+        except OSError:
+            return None
+        if not immagini:
+            return None
+
+        corrispondenze: set[str] = set()
+        for immagine in immagini:
+            candidati = [immagine.name]
+            stesso_nome = [
+                p for p in immagini
+                if p.stem.casefold() == immagine.stem.casefold()
+            ]
+            if len(stesso_nome) == 1:
+                candidati.append(immagine.stem)
+            for candidato in candidati:
+                pattern = (
+                    r"(?<![\\w.-])" + re.escape(candidato)
+                    + r"(?![\\w.-])"
+                )
+                if re.search(pattern, testo or "", flags=re.IGNORECASE):
+                    corrispondenze.add(immagine.name)
+                    break
+
+        return next(iter(corrispondenze)) if len(corrispondenze) == 1 else None
+
     # ------------------------------------------------------------------
     # Turno di chat
     # ------------------------------------------------------------------
@@ -728,12 +772,51 @@ class Conversazione:
             "identify_image", "check_visual_memories",
             "visual_search", "identify_reverse_image",
         }
+
+        # Un nome immagine reale e univoco in MemoryVision attiva la
+        # lettura dei pixel senza affidarsi alla scelta di tool-calling
+        # di Gemma. La chiamata usa comunque il normale esecutore, audit
+        # ed eventi UI, poi il risultato torna al modello per la risposta.
+        immagine_menzionata = (
+            self._immagine_memoryvision_menzionata(testo)
+            if not solo_isola and "identify_image" in self.strumenti
+            else None
+        )
+        richiesta_immagine_forzata = None
+        if immagine_menzionata:
+            richiesta_immagine_forzata = [{
+                "id": f"memoryvision-{time.time_ns()}",
+                "type": "function",
+                "function": {
+                    "name": "identify_image",
+                    "arguments": json.dumps(
+                        {"target": immagine_menzionata},
+                        ensure_ascii=False,
+                    ),
+                },
+            }]
+            LOGGER.info(
+                "Immagine MemoryVision riconosciuta nel messaggio: %s",
+                immagine_menzionata,
+            )
+
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
             tentativi += 1
-            esito = self.llm.esegui(
-                payload, PRIORITA_CHAT,
-                stream=payload["stream"], cancel_check=cancel_check,
-            )
+            if richiesta_immagine_forzata is not None:
+                richieste_forzate = richiesta_immagine_forzata
+                richiesta_immagine_forzata = None
+                esito = {
+                    "message": {
+                        "content": "",
+                        "tool_calls": richieste_forzate,
+                    },
+                    "finish_reason": "tool_calls",
+                }
+            else:
+                esito = self.llm.esegui(
+                    payload, PRIORITA_CHAT,
+                    stream=payload["stream"], cancel_check=cancel_check,
+                )
             if not esito:
                 out["motivo"] = (
                     "nessuna risposta dal modello (annullata, "
