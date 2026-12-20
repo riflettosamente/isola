@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.16
+version: 0.5.17
+
+0.5.17 — STATO CORPOREO ESTESO
+  Il contesto corporeo riconosce le nuove attività individuali, i contatti
+  in entrambe le direzioni, gli scambi reciproci e le attività condivise.
+  Le istruzioni allo strumento distinguono i quattro casi e mantengono
+  la compatibilità con il formato precedente.
 
 0.5.16 — ERRORI DI RICERCA E ARCHIVIAZIONE MEMORYVISION
   search_and_save_image è classificato come strumento visivo; gli errori
@@ -322,13 +328,21 @@ class Conversazione:
         if "aggiorna_interazione_corporea" in self.strumenti:
             base += (
                 "\n\n[Gestione dello stato corporeo]\n"
-                "Quando un contatto fisico tra Emi e Isola inizia davvero, "
-                "oppure cambia in modo significativo, registra l'interazione "
-                "con lo strumento aggiorna_interazione_corporea. Quando termina, "
-                "registrane la conclusione. Fallo soltanto per contatti fisici "
-                "espliciti nel presente, mai per ipotesi, ricordi, desideri o "
-                "narrazioni immaginarie. Lo strumento aggiorna il dato fisico: "
-                "la comprensione, le sensazioni e la reazione restano tue."
+                "Registra con aggiorna_interazione_corporea le attività corporee "
+                "che iniziano davvero o cambiano in modo significativo: "
+                "individuali (una persona agisce su di sé), contatti diretti "
+                "(Emi verso Isola oppure Isola verso Emi), gesti reciproci "
+                "(per esempio un abbraccio) e attività condivise (per esempio "
+                "fare il bagno insieme). Per individuale usa tipo='individuale' "
+                "e chi; per un gesto unidirezionale usa tipo='contatto', chi, "
+                "destinatario, azione e parte_corpo; per un gesto reciproco usa "
+                "tipo='reciproca', partecipanti='Emi, Isola' e una descrizione "
+                "breve; per un'attività svolta insieme usa tipo='condivisa', "
+                "partecipanti='Emi, Isola' e descrizione. La descrizione deve "
+                "dire concretamente cosa sta accadendo adesso. Quando termina, "
+                "usa stato='termina'. Non registrare ipotesi, ricordi, desideri "
+                "o narrazioni immaginarie. Lo stato corporeo descrive i fatti "
+                "fisici, non impone cosa devi provare o desiderare."
             )
         fonte = getattr(self, "fonte_azioni", None)
         if callable(fonte):
@@ -379,18 +393,30 @@ class Conversazione:
             if posizione_valida
             else "posizione di Isola non verificabile: non assumere alcuna stanza"
         )
-        stato = re.search(r"(Non sta compiendo[^.]*\.)", stato_corporeo or "")
-        if posizione_valida and stato:
-            dove += " " + stato.group(1).strip()
-        interazione = re.search(
-            r"(Interazione fisica in corso: [^.]*\.)", stato_corporeo or ""
+        attivita_corporea = re.search(
+            r"(Attività corporea in corso \\[(?:individuale|contatto|reciproca|condivisa)\\]: [^.]*\\.)",
+            stato_corporeo or "",
+        )
+        interazione_legacy = re.search(
+            r"(Interazione fisica in corso: [^.]*\\.)", stato_corporeo or ""
+        )
+        frase_stato = re.search(
+            r"(Non sta compiendo[^.]*\\.)", stato_corporeo or ""
+        )
+        if posizione_valida and frase_stato:
+            dove += " " + frase_stato.group(1).strip()
+        frase_corporea = (
+            attivita_corporea.group(1).strip() if attivita_corporea
+            else interazione_legacy.group(1).strip() if interazione_legacy
+            else "Nessuna attività corporea in corso."
         )
         contesto_interazione = (
-            "\n\n[Interazione fisica attuale, verificata dal sistema]\n"
-            + (interazione.group(1).strip() if interazione
-               else "Nessuna interazione fisica in corso.")
-            + "\nQuesto dato descrive un contatto fisico attualmente in corso. "
-              "Non confonderlo con un'azione autonoma di Isola."
+            "\\n\\n[Stato corporeo attuale, verificato dal sistema]\\n"
+            + frase_corporea
+            + "\\nQuesto dato descrive un'attività corporea effettivamente "
+              "registrata. Se è condivisa o reciproca, considerala ancora in "
+              "corso finché non viene registrata la sua conclusione. Non "
+              "confonderla con un'azione autonoma del motore."
         )
 
         contesto_posizione = (
