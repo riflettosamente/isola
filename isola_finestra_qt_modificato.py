@@ -669,6 +669,7 @@ class FinestraQt(QMainWindow):
     segnale_pensiero = Signal(str, str, str, str, object)  # emozione, colore, testo, categoria, provenienza
     segnale_chat = Signal(str)                             # battuta di Isola
     segnale_stato = Signal(str)                            # riga di servizio
+    segnale_tool = Signal(object)                           # evento tool minimale
 
     def __init__(self, controllore: Any) -> None:
         super().__init__()
@@ -688,6 +689,7 @@ class FinestraQt(QMainWindow):
         self._coda_chat: list[str] = []
         self._chat_animando = False
         self._indicatore: Optional[QLabel] = None
+        self._tool_widget_in_corso: dict[str, QLabel] = {}
 
         self.setWindowTitle("Isola // Motore Cognitivo (Qt)")
         larghezza, altezza = (str(GEOMETRIA).split("x") + ["940"])[:2]
@@ -699,9 +701,11 @@ class FinestraQt(QMainWindow):
         self.segnale_pensiero.connect(self._aggiungi_pensiero)
         self.segnale_chat.connect(self._su_chat)
         self.segnale_stato.connect(self._su_stato)
+        self.segnale_tool.connect(self._su_tool_evento)
         controllore._mostra_pensiero = self._cb_pensiero
         controllore._mostra_risposta = self._cb_chat
         controllore._mostra_stato = self._cb_stato
+        controllore._mostra_tool = self._cb_tool
 
         self._anim_timer = QTimer(self)
         self._anim_timer.setInterval(ANIM_VEL_MS)
@@ -765,6 +769,10 @@ class FinestraQt(QMainWindow):
 
     def _cb_stato(self, testo: str) -> None:
         self.segnale_stato.emit(str(testo or ""))
+
+    def _cb_tool(self, evento: dict) -> None:
+        if isinstance(evento, dict):
+            self.segnale_tool.emit(dict(evento))
 
     # ------------------------------------------------------------------
     # SEZ-01/02 — TONALITA' e CATEGORIA (riferimento: isola_ui
@@ -891,6 +899,40 @@ class FinestraQt(QMainWindow):
     def _su_stato(self, testo: str) -> None:
         # SEZ-12: i messaggi di servizio vanno nella status bar
         self.barra.setText(str(testo))
+
+    def _su_tool_evento(self, evento: Any) -> None:
+        """Mostra l'attività strumenti come nota tecnica, mai come battuta."""
+        if not isinstance(evento, dict) or self._chiuso:
+            return
+        nome = str(evento.get("name") or "strumento")
+        stato = str(evento.get("status") or "")
+        identificativo = str(evento.get("tool_call_id") or "")
+        sequenza = evento.get("sequence", 0)
+        chiave = identificativo or f"seq:{sequenza}"
+        etichette = {
+            "ATTEMPT": "in uso…",
+            "INVALID_ARGS": "argomenti non validi",
+            "MISSING": "non disponibile",
+            "ERROR": "errore",
+            "RETURNED": "ha restituito un risultato",
+        }
+        testo = f"Strumento · {nome} · {etichette.get(stato, stato.lower())}"
+        etichetta = self._tool_widget_in_corso.get(chiave)
+        if etichetta is None:
+            self._etichetta_vuota.hide()
+            etichetta = QLabel()
+            etichetta.setObjectName("nota_card")
+            etichetta.setWordWrap(True)
+            etichetta.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
+            self._lay_chat.insertWidget(
+                max(0, self._lay_chat.count() - 1), etichetta)
+        etichetta.setText(testo)
+        if stato == "ATTEMPT":
+            self._tool_widget_in_corso[chiave] = etichetta
+        else:
+            self._tool_widget_in_corso.pop(chiave, None)
+        self._scorri_in_fondo()
 
     def _imposta_pensieri(self, abilitati: bool) -> None:
         """Comanda il solo ciclo dei pensieri autonomi."""
