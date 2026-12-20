@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.12
+version: 0.5.13
+
+0.5.13 — RISULTATI VISIVI PARZIALI E FONTI DISTINTE
+  Un errore visivo non interrompe le altre tool call della stessa tornata.
+  I risultati utili vengono conservati e accompagnati da istruzioni che
+  distinguono pixel osservati, note storiche e fonti web.
 
 0.5.12 — ERRORI DEGLI STRUMENTI VISIVI
   Gli errori visivi sono distinti dai ritorni regolari nell'audit e
@@ -716,6 +721,13 @@ class Conversazione:
         sequenza_tool = 0
         tentativi = 0
         errore_visivo = False
+        strumento_visivo_richiesto = False
+        strumento_visivo_utile = False
+        strumento_non_visivo_richiesto = False
+        nomi_strumenti_visivi = {
+            "identify_image", "check_visual_memories",
+            "visual_search", "identify_reverse_image",
+        }
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
             tentativi += 1
             esito = self.llm.esegui(
@@ -748,6 +760,10 @@ class Conversazione:
             for richiesta in richieste:
                 funzione = richiesta.get("function") or {}
                 nome = funzione.get("name") or ""
+                if nome in nomi_strumenti_visivi:
+                    strumento_visivo_richiesto = True
+                else:
+                    strumento_non_visivo_richiesto = True
                 sequenza_tool += 1
                 tool_call_id = str(richiesta.get("id") or "")
 
@@ -803,22 +819,57 @@ class Conversazione:
                     risultato_json = json.loads(risultato)
                 except (TypeError, json.JSONDecodeError):
                     risultato_json = {}
-                if nome in {"identify_image", "check_visual_memories", "visual_search", "identify_reverse_image"} and isinstance(risultato_json, dict) and risultato_json.get("__isola_visual_error__") is True:
-                    contenuto = (
-                        "Non sono riuscita a osservare l'immagine: "
-                        "l'analisi visiva non è andata a buon fine. "
-                        "Non voglio inventare una descrizione."
-                    )
+                errore_tool_visivo = (
+                    nome in nomi_strumenti_visivi
+                    and isinstance(risultato_json, dict)
+                    and risultato_json.get("__isola_visual_error__") is True
+                )
+                if errore_tool_visivo:
                     errore_visivo = True
-                    break
+                    risultato = (
+                        "ANALISI VISIVA NON RIUSCITA. Non è stata ottenuta "
+                        "un'osservazione dei pixel da questo strumento. "
+                        "Non descrivere né dedurre il contenuto dell'immagine."
+                    )
+                elif nome in nomi_strumenti_visivi:
+                    strumento_visivo_utile = True
+
+                # Ogni tool_call riceve sempre il proprio messaggio di
+                # ritorno: un errore parziale non annulla gli altri risultati.
                 messaggi.append({
                     "role": "tool",
                     "tool_call_id": richiesta.get("id") or "",
                     "name": nome,
                     "content": risultato,
                 })
-            if errore_visivo:
+
+            if strumento_visivo_richiesto:
+                messaggi.append({
+                    "role": "system",
+                    "content": (
+                        "VINCOLO SULLE FONTI VISIVE PER QUESTO TURNO: "
+                        "descrivi come osservazione diretta soltanto dettagli "
+                        "restituiti esplicitamente da un'analisi dei pixel "
+                        "(identify_image, nuova analisi MemoryVision o analisi "
+                        "visiva riuscita). Le note testuali preesistenti sono "
+                        "ricordi non verificati ora: attribuiscile alle note, "
+                        "non ai pixel appena osservati. I risultati inversi "
+                        "sono corrispondenze trovate sul web, non conferme "
+                        "visive di Gemma. Se l'analisi e' fallita, dichiara "
+                        "che non hai potuto osservare l'immagine. Non colmare "
+                        "lacune con dettagli plausibili o ricavati dal nome file. "
+                        "Puoi comunque riferire separatamente eventuali risultati "
+                        "web o altri strumenti riusciti."
+                    ),
+                })
+
+            if errore_visivo and not strumento_visivo_utile and not strumento_non_visivo_richiesto:
+                contenuto = (
+                    "Non sono riuscita a osservare l'immagine: l'analisi visiva "
+                    "non è andata a buon fine. Non voglio inventare una descrizione."
+                )
                 break
+
             payload["messages"] = messaggi
 
             if giri_strumenti >= MAX_GIRI_STRUMENTI:
