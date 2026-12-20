@@ -112,7 +112,7 @@ def leggi_interazione_corporea(uploads_dir) -> dict:
         return {"attiva": False, "tipo": "", "descrizione": ""}
 
     nuova = re.search(
-        r"Attività corporea in corso [[](individuale|contatto|reciproca|condivisa)[]]: ([^.]+)\.",
+        r"Attività corporea in corso \\[(individuale|contatto|reciproca|condivisa)\\]: ([^.]+)\.",
         testo, flags=re.IGNORECASE,
     )
     if nuova:
@@ -184,14 +184,15 @@ def aggiorna_interazione_corporea(
         return "Tipo di attività corporea non valido."
 
     # Compatibilità con le chiamate 0.7.0: chi + azione + parte + destinatario.
-    if not descrizione and tipo == "contatto":
+    if tipo == "contatto":
         if (chi not in {"Emi", "Isola"}
                 or destinatario not in {"Emi", "Isola"}
                 or chi == destinatario):
             return "Soggetti dell'interazione non validi."
-        if not azione or not parte_corpo:
-            return "Descrizione dell'interazione non valida."
-        descrizione = f"{chi} sta {azione} {parte_corpo} di {destinatario}"
+        if not descrizione:
+            if not azione or not parte_corpo:
+                return "Descrizione dell'interazione non valida."
+            descrizione = f"{chi} sta {azione} {parte_corpo} di {destinatario}"
         partecipanti_norm = ["Emi", "Isola"]
 
     if tipo == "individuale":
