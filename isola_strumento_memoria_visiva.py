@@ -432,13 +432,26 @@ class Tools:
             if not nota["osservazione"].strip():
                 return "Errore: la sezione OSSERVAZIONE è vuota. Nessuna nota è stata salvata."
 
-            titolo_finale = str(title or nota["titolo"] or "").strip()
-            impressione_finale = (
-                str(impressione).strip()
-                if impressione is not None and str(impressione).strip()
-                else nota["impressione"]
-            )
-            emozione_finale = str(emotion or nota["emozione"] or "").strip()
+            nota_precedente = {}
+            if txt_path.is_file():
+                try:
+                    nota_precedente = leggi_nota(
+                        txt_path.read_text(encoding="utf-8")
+                    )
+                except Exception:
+                    nota_precedente = {}
+
+            titolo_finale = str(
+                title or nota["titolo"] or nota_precedente.get("titolo") or ""
+            ).strip()
+            impressione_finale = str(
+                impressione or nota["impressione"]
+                or nota_precedente.get("impressione") or ""
+            ).strip()
+            emozione_finale = str(
+                emotion or nota["emozione"]
+                or nota_precedente.get("emozione") or ""
+            ).strip()
             content = formatta_nota(
                 titolo_finale,
                 nota["osservazione"],
