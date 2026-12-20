@@ -1,6 +1,10 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.8.0
+version: 0.9.0
+
+0.9.0 — PRESENZA DA SNAPSHOT CONDIVISO
+  Aggiunta leggi_presenza_da_testo(): applica le stesse regole di
+  validazione a uno snapshot già letto, senza riaprire il file.
 
 0.8.0 — ATTIVITÀ CORPOREE FLESSIBILI
   Supporta attività individuali, contatti in entrambe le direzioni,
@@ -274,22 +278,13 @@ def _estrai(testo: str, pattern: re.Pattern) -> Optional[str]:
     return valore or None
 
 
-def leggi_presenza(uploads_dir) -> Presenza:
-    """Legge il file di verita' e restituisce le due posizioni.
+def leggi_presenza_da_testo(testo: str) -> Presenza:
+    """Interpreta uno snapshot già letto di isola_stato_corporeo.txt.
 
-    uploads_dir: cartella che contiene isola_stato_corporeo.txt
-    (nella shell e' cognizione.uploads_dir). File assente, illeggibile,
-    incompleto o con etichetta vuota -> posizione ignota, stato
-    posizione_sconosciuta. Nessuna posizione di default.
+    Non accede al filesystem: consente a più componenti di usare
+    esattamente lo stesso stato acquisito all'inizio del turno.
     """
-    try:
-        percorso = Path(uploads_dir) / FILE_STATO
-        testo = percorso.read_text(encoding="utf-8", errors="replace")
-    except (OSError, TypeError, ValueError):
-        return Presenza(
-            None, None, SCONOSCIUTA,
-            f"{FILE_STATO} assente o illeggibile",
-        )
+    testo = str(testo or "")
 
     isola = _estrai(testo, _P_ISOLA)
     emi = _estrai(testo, _P_EMI)
@@ -335,6 +330,20 @@ def leggi_presenza(uploads_dir) -> Presenza:
         isola, emi, DIVERSE,
         f"Isola in {isola}, Emi in {emi}",
     )
+
+
+
+def leggi_presenza(uploads_dir) -> Presenza:
+    """Legge il file autorevole e delega la validazione allo stesso parser."""
+    try:
+        percorso = Path(uploads_dir) / FILE_STATO
+        testo = percorso.read_text(encoding="utf-8", errors="replace")
+    except (OSError, TypeError, ValueError):
+        return Presenza(
+            None, None, SCONOSCIUTA,
+            f"{FILE_STATO} assente o illeggibile",
+        )
+    return leggi_presenza_da_testo(testo)
 
 
 def contesto_presenza(p: Optional[Presenza]) -> str:
