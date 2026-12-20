@@ -1307,9 +1307,9 @@ class Controllore:
         #     ne' la generazione della voce.
         if evento is None or not evento.ok:
             return
-        # eventi significativi nella cronologia di Isola. La chat e'
-        # riservata agli episodi chiesti da Emi: le attivita' di Isola
-        # (requester="isola") restano silenti e finiscono nel log.
+        # Gli avvii e i passi intermedi delle iniziative autonome
+        # restano silenti. Alla conclusione, gli episodi AFK hanno invece
+        # un resoconto dedicato, accodato da _salva_resoconto().
         parla = self._parla_in_chat(episodio)
         episode_id = str((episodio or {}).get("id") or "")
         episodi_memoryvision = self.__dict__.get("_episodi_memoryvision", set())
@@ -1439,11 +1439,10 @@ class Controllore:
         """True se gli eventi di QUESTO episodio possono parlare a Emi.
 
         L'origine e' il campo `requester` dell'episodio, non il testo del
-        messaggio: le attivita' con requester="isola" (iniziativa autonoma
-        H24 e reazioni ai rumori) restano completamente silenziose nella
-        chat, ne' all'avvio, ne' ai singoli passi, ne' alla conclusione o
-        all'annullamento. L'avanzamento resta visibile nel TAB AZIONE, che
-        legge il motore, e il resoconto fedele finisce comunque in SQLite.
+        messaggio: gli episodi con requester="isola" restano silenti
+        all'avvio e nei passi intermedi. La conclusione delle iniziative
+        AFK viene raccontata separatamente dal dispatcher dei resoconti;
+        il TAB AZIONE continua a leggere lo stato reale del motore.
         Gli episodi con requester="emi" (richieste di Emi) e quelli senza
         campo (casi precedenti) mantengono il comportamento di sempre.
         """
