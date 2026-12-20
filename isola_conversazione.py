@@ -485,7 +485,7 @@ class Conversazione:
                 risultato = asyncio.run(risultato)
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
-            self._registra_audit(nome, argomenti, "SUCCESS", "", inizio)
+            self._registra_audit(nome, argomenti, "RETURNED", "", inizio)
             return risultato
         except Exception as errore:  # noqa: BLE001 — mai far morire il turno
             LOGGER.exception("Strumento %s fallito", nome)
@@ -497,8 +497,10 @@ class Conversazione:
                         dettaglio: str, inizio: float) -> None:
         """Riga in isola_tool_audit.jsonl. Mai bloccante.
 
-        esito: SUCCESS (eseguito) | ERROR (eseguito e fallito) |
-               MISSING (strumento non registrato: non e' mai partito)
+        esito: RETURNED (handler terminato e ha restituito un risultato,
+               senza attestare il successo operativo) | ERROR (handler
+               sollevato un'eccezione) | MISSING (strumento non registrato) |
+               INVALID_ARGS (argomenti JSON non validi: handler non invocato).
         ms: durata dell'esecuzione, in millisecondi.
         """
         try:
@@ -696,16 +698,33 @@ class Conversazione:
             for richiesta in richieste:
                 funzione = richiesta.get("function") or {}
                 nome = funzione.get("name") or ""
-                try:
-                    argomenti = json.loads(funzione.get("arguments") or "{}")
-                except (json.JSONDecodeError, TypeError):
-                    argomenti = {}
                 if tool_call_callback is not None:
                     try:
                         tool_call_callback(str(nome or ""))
                     except Exception:  # noqa: BLE001 — il callback non blocca i tool
                         LOGGER.debug("Callback chiamata strumento fallito", exc_info=True)
-                risultato = self.esegui_strumento(nome, argomenti)
+
+                raw_argomenti = funzione.get("arguments")
+                try:
+                    argomenti = json.loads(
+                        raw_argomenti if raw_argomenti not in (None, "") else "{}"
+                    )
+                    if not isinstance(argomenti, dict):
+                        raise ValueError("gli argomenti dello strumento devono essere un oggetto JSON")
+                except (json.JSONDecodeError, TypeError, ValueError) as errore:
+                    dettaglio = (
+                        f"argomenti JSON non validi: {type(errore).__name__}: {errore}"
+                    )
+                    self._registra_audit(
+                        nome, raw_argomenti, "INVALID_ARGS", dettaglio, time.perf_counter()
+                    )
+                    risultato = json.dumps(
+                        {"errore": dettaglio,
+                         "suggerimento": "Invia gli argomenti come oggetto JSON valido."},
+                        ensure_ascii=False,
+                    )
+                else:
+                    risultato = self.esegui_strumento(nome, argomenti)
                 messaggi.append({
                     "role": "tool",
                     "tool_call_id": richiesta.get("id") or "",
