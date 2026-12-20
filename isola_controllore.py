@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.5
+version: 1.3.6
+
+1.3.6 — CONSEGNA IMMEDIATA DEI RESOCONTI AFK
+  Ogni episodio autonomo AFK concluso entra nella coda chat; al termine
+  di una voce viene avviato il report successivo appena la chat è libera.
+  La conclusione verificata di un’attività condivisa mantenuta durante
+  AFK genera un resoconto dedicato, senza creare episodi artificiali.
 
 1.3.5 — ARRESTO ORDINATO DEI WORKER
   Tutti i worker del Controllore vengono registrati e attesi in chiudi();
@@ -1735,21 +1741,12 @@ class Controllore:
         )
         contesto = "\n".join(parti)
         with self._mx_report:
+            if (episode_id in self._report_tempo_libero_pendenti
+                    or episode_id in self._report_tempo_libero_in_corso):
+                return
             self._report_tempo_libero_pendenti[episode_id] = contesto
-        try:
-            chat_attiva = bool(
-                getattr(getattr(self, "cognizione", None), "chat_attiva", False)
-                or self.sta_scrivendo
-            )
-        except Exception:  # noqa: BLE001 — in caso di dubbio non sovrapporre voci
-            chat_attiva = True
-        voce = getattr(self, "_voce_in_corso", None)
-        if voce is not None and voce.is_set():
-            chat_attiva = True
-        if chat_attiva:
-            LOGGER.info("report Tempo Libero in attesa della chat: %s",
-                        episode_id[:12])
-            return
+        # Il dispatcher verifica i gate di chat e voce. Se Emi è tornata
+        # a scrivere, il report resta in coda senza sovrapporsi.
         if self._invia_report_tempo_libero_pendenti():
             episodio["_report_tempo_libero_avviato"] = True
 
@@ -1782,6 +1779,13 @@ class Controllore:
             if riuscito:
                 LOGGER.info("report Tempo Libero consegnato: %s",
                             episode_id[:12])
+                # Prosegue subito con il report successivo, mantenendo
+                # l'ordine della coda. Se Emi ha ripreso a scrivere, il
+                # dispatcher lo lascia pendente fino al prossimo tick.
+                try:
+                    self._invia_report_tempo_libero_pendenti()
+                except Exception:  # noqa: BLE001 — la coda non blocca la voce
+                    LOGGER.exception("Invio del report successivo fallito")
             else:
                 LOGGER.warning(
                     "report Tempo Libero non generato; resta in coda: %s",
@@ -2229,6 +2233,61 @@ class Controllore:
             pendenti = self._report_tempo_libero_pendenti
             if chiave not in pendenti:
                 pendenti[chiave] = "\n".join(parti)
+
+    def registra_conclusione_condivisa_afk(self, precedente: dict) -> None:
+        """Accoda il resoconto di un'attività condivisa mantenuta in AFK.
+
+        È chiamato solo dopo la transizione verificata attiva -> conclusa.
+        Non crea episodi nel motore Azioni.
+        """
+        if not self._afk_abilitato.is_set() or not isinstance(precedente, dict):
+            return
+        decisione = getattr(self, "afk", None)
+        if (not isinstance(decisione, dict)
+                or decisione.get("decisione") != "condivisa"
+                or decisione.get("stato") != "attività condivisa mantenuta"):
+            return
+        if not precedente.get("attiva"):
+            return
+        partecipanti = {
+            str(nome).strip().lower()
+            for nome in (precedente.get("partecipanti") or [])
+        }
+        if not {"emi", "isola"}.issubset(partecipanti):
+            return
+
+        descrizione = str(
+            precedente.get("descrizione") or decisione.get("attivita") or ""
+        ).strip()
+        frase = str(decisione.get("frase") or "").strip()
+        quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
+        chiave = "contatto-afk-fine-" + quando.replace(":", "").replace(" ", "-")
+        parti = [
+            "[Attività condivisa mantenuta durante AFK, ora conclusa]",
+            "Durante AFK avevi scelto di mantenere questa attività condivisa: "
+            + (descrizione or "il contatto già in corso") + ".",
+        ]
+        if frase:
+            parti.append("La decisione che avevi espresso: " + frase)
+        parti.append(
+            "Lo stato corporeo è stato poi aggiornato dallo strumento come "
+            "attività conclusa. Racconta a Emi in prima persona, con tono "
+            "naturale, che hai mantenuto l'attività e che ora è terminata. "
+            "Non inventare gesti, durata, sensazioni o dettagli ulteriori."
+        )
+        with self._mx_report:
+            registrati = self.__dict__.setdefault(
+                "_report_condivisa_afk_registrati", set()
+            )
+            if chiave in registrati:
+                return
+            registrati.add(chiave)
+            self._report_tempo_libero_pendenti[chiave] = "\n".join(parti)
+        LOGGER.info("resoconto attività condivisa AFK accodato: %s", chiave[-16:])
+        try:
+            self._invia_report_tempo_libero_pendenti()
+        except Exception:  # noqa: BLE001 — il report non blocca il tool
+            LOGGER.exception("Invio resoconto attività condivisa AFK fallito")
 
     def afk_abilitato(self) -> bool:
         return self._afk_abilitato.is_set()
