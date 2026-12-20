@@ -554,16 +554,17 @@ class Tools:
                     )
                     continue
 
-                # In assenza di una nota, il filtro puo' basarsi sul nome
-                # file. Il testo dell'eccezione non viene mai usato come match.
-                if query_lower and query_lower not in img.name.casefold():
-                    continue
+                # Senza nota si analizza prima l'immagine: il filtro puo'
+                # quindi cercare anche nel contenuto appena osservato.
+                # Gli errori restano separati e non diventano corrispondenze.
                 try:
                     description = self._analyze_image_in_background(img)
                     nota = normalizza_analisi(description)
                     if not nota["osservazione"].strip():
                         raise ValueError("osservazione vuota")
                     txt_path.write_text(description, encoding="utf-8")
+                    if query_lower and query_lower not in img.name.casefold() and query_lower not in description.casefold():
+                        continue
                     osservazioni.append(
                         f"NUOVA OSSERVAZIONE DIRETTA DEI PIXEL: [{img.name}]\n{description}\n"
                     )
