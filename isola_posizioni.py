@@ -1,11 +1,12 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.7.0
+version: 0.8.0
 
-0.7.0 — INTERAZIONI CORPOREE
-  Aggiunge una scrittura atomica condivisa dello stato corporeo e la
-  registrazione dei contatti fisici espliciti ricevuti da Isola.
-  Le posizioni e le interazioni vengono preservate durante gli aggiornamenti.
+0.8.0 — ATTIVITÀ CORPOREE FLESSIBILI
+  Supporta attività individuali, contatti in entrambe le direzioni,
+  interazioni reciproche e attività condivise. Lettura strutturata
+  compatibile con le vecchie righe 0.7.0; la conclusione ripristina
+  la frase di stato inattivo senza alterare le posizioni.
 
 0.6.0 — CONTESTO DI PRESENZA PER LE DECISIONI
   contesto_presenza() espone a Gemma solo la relazione di presenza:
@@ -62,7 +63,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 LOGGER = logging.getLogger("isola.posizioni")
 
 FILE_STATO = "isola_stato_corporeo.txt"
@@ -102,37 +103,127 @@ def modifica_stato_corporeo(uploads_dir, modificatore):
             return None
 
 
-def aggiorna_interazione_corporea(uploads_dir, *, stato, chi="", azione="",
-                                  parte_corpo="", destinatario="") -> str:
-    """Registra o conclude l'unica interazione fisica attualmente in corso."""
+def leggi_interazione_corporea(uploads_dir) -> dict:
+    """Restituisce l'attività corporea attiva, anche nel vecchio formato."""
+    try:
+        testo = (Path(uploads_dir) / FILE_STATO).read_text(
+            encoding="utf-8", errors="replace")
+    except (OSError, TypeError, ValueError):
+        return {"attiva": False, "tipo": "", "descrizione": ""}
+
+    nuova = re.search(
+        r"Attività corporea in corso [[](individuale|contatto|reciproca|condivisa)[]]: ([^.]+)\.",
+        testo, flags=re.IGNORECASE,
+    )
+    if nuova:
+        return {
+            "attiva": True,
+            "tipo": nuova.group(1).lower(),
+            "descrizione": nuova.group(2).strip(),
+            "legacy": False,
+        }
+    legacy = re.search(r"Interazione fisica in corso: ([^.]+)\.", testo)
+    if legacy:
+        return {
+            "attiva": True,
+            "tipo": "contatto",
+            "descrizione": legacy.group(1).strip(),
+            "legacy": True,
+        }
+    return {"attiva": False, "tipo": "", "descrizione": ""}
+
+
+def aggiorna_interazione_corporea(
+    uploads_dir, *, stato, chi="", azione="", parte_corpo="",
+    destinatario="", tipo="contatto", descrizione="", partecipanti="",
+) -> str:
+    """Registra o conclude un'attività corporea, compatibile col formato 0.7.0.
+
+    Tipi: individuale, contatto (unidirezionale), reciproca e condivisa.
+    """
     stato = str(stato or "").strip().lower()
     chi = str(chi or "").strip().capitalize()
     destinatario = str(destinatario or "").strip().capitalize()
+    tipo = str(tipo or "contatto").strip().lower()
+    descrizione = " ".join(str(descrizione or "").split()).strip(" .")
     azione = " ".join(str(azione or "").split()).strip(" .")
     parte_corpo = " ".join(str(parte_corpo or "").split()).strip(" .")
+    partecipanti_raw = str(partecipanti or "")
+    partecipanti_norm = [
+        nome for nome in ("Emi", "Isola")
+        if re.search(rf"\b{nome}\b", partecipanti_raw, flags=re.IGNORECASE)
+    ]
+
+    tipi_validi = {"individuale", "contatto", "reciproca", "condivisa"}
     if stato not in {"inizia", "termina"}:
         return "Stato non valido."
-    if stato == "inizia":
-        if chi != "Emi" or destinatario != "Isola":
+
+    pattern_attivita = (
+        r"\s*(?:Attività corporea in corso \[[^]]+\]|"
+        r"Interazione fisica in corso): [^.]*\."
+    )
+    frase_inattiva = "Non sta compiendo alcuna azione fisica."
+
+    if stato == "termina":
+        precedente = leggi_interazione_corporea(uploads_dir)
+        if not precedente.get("attiva"):
+            return "Nessuna attività corporea attiva da concludere."
+
+        def termina(testo):
+            testo = re.sub(pattern_attivita, "", testo, count=1).strip()
+            if frase_inattiva not in testo:
+                testo = (testo + " " + frase_inattiva).strip()
+            return testo
+
+        risultato = modifica_stato_corporeo(uploads_dir, termina)
+        if risultato is None:
+            return "Non è stato possibile aggiornare lo stato corporeo."
+        return "Attività corporea conclusa."
+
+    if tipo not in tipi_validi:
+        return "Tipo di attività corporea non valido."
+
+    # Compatibilità con le chiamate 0.7.0: chi + azione + parte + destinatario.
+    if not descrizione and tipo == "contatto":
+        if (chi not in {"Emi", "Isola"}
+                or destinatario not in {"Emi", "Isola"}
+                or chi == destinatario):
             return "Soggetti dell'interazione non validi."
-        if not azione or len(azione) > 48 or not parte_corpo or len(parte_corpo) > 64 or "." in (azione + parte_corpo):
+        if not azione or not parte_corpo:
             return "Descrizione dell'interazione non valida."
-        if any(ch in (azione + parte_corpo) for ch in "\n\r"):
-            return "Descrizione dell'interazione non valida."
-        frase = f"Interazione fisica in corso: {chi} sta {azione} {parte_corpo} di {destinatario}."
-    else:
-        frase = ""
+        descrizione = f"{chi} sta {azione} {parte_corpo} di {destinatario}"
+        partecipanti_norm = ["Emi", "Isola"]
 
-    def modifica(testo):
-        testo = re.sub(r"\s*Interazione fisica in corso: [^.]*\.", "", testo, count=1).strip()
-        if frase:
-            testo = (testo + " " + frase).strip()
-        return testo
+    if tipo == "individuale":
+        if chi not in {"Emi", "Isola"}:
+            return "Per un'attività individuale indica chi la compie."
+        partecipanti_norm = [chi]
+    elif tipo in {"reciproca", "condivisa"}:
+        partecipanti_norm = ["Emi", "Isola"]
+    elif tipo == "contatto" and len(partecipanti_norm) != 2:
+        partecipanti_norm = ["Emi", "Isola"]
 
-    risultato = modifica_stato_corporeo(uploads_dir, modifica)
+    if not descrizione or len(descrizione) > 240:
+        return "Descrizione dell'attività corporea non valida."
+    if any(ch in descrizione for ch in ".\n\r"):
+        return "La descrizione deve essere breve e senza punti o ritorni a capo."
+    if not partecipanti_norm:
+        return "Partecipanti dell'attività non validi."
+
+    frase = f"Attività corporea in corso [{tipo}]: {descrizione}."
+
+    def inizia(testo):
+        testo = re.sub(pattern_attivita, "", testo, count=1).strip()
+        testo = re.sub(
+            r"\s*Non sta compiendo alcuna azione fisica\.", "", testo,
+            count=1,
+        ).strip()
+        return (testo + " " + frase).strip()
+
+    risultato = modifica_stato_corporeo(uploads_dir, inizia)
     if risultato is None:
         return "Non è stato possibile aggiornare lo stato corporeo."
-    return frase if frase else "Interazione fisica conclusa."
+    return frase
 
 # --- i TRE stati della comunicazione ---
 CONSENTITA = "consentita"
