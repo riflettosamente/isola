@@ -1,6 +1,6 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.4.0
+version: 0.5.0
 
 0.4.0 — NOTE VISIVE PROTETTE E RICORDI NON SPACCIATI PER OSSERVAZIONI
   - save_visual_note() richiede un'immagine esistente nella cartella.
@@ -192,20 +192,18 @@ def leggi_nota(testo: str) -> dict:
 def normalizza_analisi(testo: str) -> dict:
     """Riconverte l'output del modello nella struttura a due sezioni.
 
-    Se il modello non produce i marcatori, il testo intero diventa
-    OSSERVAZIONE (mai perso, mai inventato): l'impressione resta vuota.
+    L'output è accettato solo se contiene il marcatore OSSERVAZIONE
+    e un contenuto non vuoto. Le risposte non strutturate non diventano
+    automaticamente osservazioni e non possono essere salvate.
     """
+    testo = str(testo or "").strip()
+    if not re.search(r"(?im)^\s*OSSERVAZIONE\s*:", testo):
+        raise ValueError("Analisi non valida: manca il marcatore OSSERVAZIONE.")
     nota = leggi_nota(testo)
-    if nota["formato"] == "sezioni":
-        return nota
-    return {
-        "titolo": nota["titolo"],
-        "osservazione": str(testo or "").strip(),
-        "impressione": "",
-        "descrizione": str(testo or "").strip(),
-        "emozione": nota["emozione"],
-        "formato": "sezioni",
-    }
+    if not nota["osservazione"].strip():
+        raise ValueError("Analisi non valida: OSSERVAZIONE è vuota.")
+    nota["formato"] = "sezioni"
+    return nota
 
 
 def _contenuto_da_worker(esito) -> str:
@@ -245,26 +243,38 @@ class Tools:
         # invece che da una chiamata HTTP diretta. None = standalone.
         self.llm = None
 
-    def _encode_image(self, image_path: Path) -> str:
-        """Codifica l'immagine; i JFIF vengono convertiti in JPEG RGB standard."""
-        image_bytes = image_path.read_bytes()
-        if image_path.suffix.lower() == ".jfif":
-            try:
-                from io import BytesIO
-                from PIL import Image, ImageOps
+    def _encode_image(self, image_path: Path) -> tuple[str, str]:
+        """Normalizza i pixel senza modificare l'originale e restituisce base64/MIME."""
+        from io import BytesIO
+        from PIL import Image, ImageOps
 
-                with Image.open(BytesIO(image_bytes)) as source:
+        raw = image_path.read_bytes()
+        try:
+            with Image.open(BytesIO(raw)) as source:
+                source.load()
+                animated = bool(getattr(source, "is_animated", False))
+                if animated:
+                    source.seek(0)
                     source.load()
-                    image = ImageOps.exif_transpose(source).convert("RGB")
-                    buffer = BytesIO()
-                    image.save(buffer, format="JPEG", quality=92, optimize=True)
-                    image_bytes = buffer.getvalue()
-            except Exception as exc:
-                raise ValueError(
-                    f"Impossibile convertire il file JFIF '{image_path.name}' "
-                    "in un JPEG standard leggibile da Gemma 4."
-                ) from exc
-        return base64.b64encode(image_bytes).decode("utf-8")
+                image = ImageOps.exif_transpose(source)
+                if image.format == "JPEG" or animated or max(image.size) > 1600 or len(raw) > 1_500_000:
+                    image = image.convert("RGB")
+                    if max(image.size) > 1600:
+                        image.thumbnail((1600, 1600))
+                    out = BytesIO()
+                    image.save(out, format="JPEG", quality=92, optimize=True)
+                    raw, mime = out.getvalue(), "jpeg"
+                elif image.format == "PNG":
+                    out = BytesIO()
+                    image.save(out, format="PNG", optimize=True)
+                    raw, mime = out.getvalue(), "png"
+                else:
+                    out = BytesIO()
+                    image.save(out, format="WEBP", quality=92, method=4)
+                    raw, mime = out.getvalue(), "webp"
+        except Exception as exc:
+            raise ValueError(f"Impossibile preparare l'immagine '{image_path.name}' per Gemma 4.") from exc
+        return base64.b64encode(raw).decode("utf-8"), mime
 
     def _chiama_llm(self, payload: dict) -> str:
         """Richiesta a LM Studio: worker unico se disponibile, altrimenti HTTP.
@@ -300,10 +310,7 @@ class Tools:
         Ritorna il testo da scrivere nel file: OSSERVAZIONE e IMPRESSIONE
         DI ISOLA restano distinte, con titolo ed eventuale emozione.
         """
-        b64_img = self._encode_image(image_path)
-
-        ext = image_path.suffix.lower().replace(".", "")
-        mime = "jpeg" if ext in ["jpg", "jpeg", "jfif"] else ext
+        b64_img, mime = self._encode_image(image_path)
 
         payload = {
             "model": self.valves.VISION_MODEL,
@@ -388,8 +395,12 @@ class Tools:
 
             # description puo' arrivare GIA' strutturata (due sezioni):
             # in quel caso si riconosce e non si raddoppia.
+            if not str(description or "").strip():
+                return "Errore: OSSERVAZIONE vuota. Nessuna nota è stata salvata."
             nota = leggi_nota(description)
             if nota["formato"] == "sezioni":
+                if not nota["osservazione"].strip():
+                    return "Errore: la sezione OSSERVAZIONE è vuota. Nessuna nota è stata salvata."
                 content = formatta_nota(
                     title or nota["titolo"],
                     nota["osservazione"],
