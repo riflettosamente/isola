@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.2
+version: 1.3.3
+
+1.3.3 — CHAT RISERVATA A ISOLA DURANTE AFK
+  Il pulsante Invia viene disabilitato durante AFK; il campo resta
+  modificabile e il testo digitato viene conservato fino ad AFK OFF.
 
 1.3.2 — ARRESTO CENTRALIZZATO E VERIFICABILE
   I timer UI si fermano separatamente; il coordinatore arresta Ponte e
