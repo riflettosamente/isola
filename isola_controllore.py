@@ -2091,7 +2091,11 @@ class Controllore:
             if abilitato:
                 if not self._afk_abilitato.is_set():
                     self._afk_attivo_da = time.monotonic()
-                    self._ultima_iniziativa = 0.0
+                    # Il primo tentativo è ammesso appena scadono i 30 s,
+                    # senza dipendere dal tempo trascorso dall'avvio di Windows.
+                    self._ultima_iniziativa = (
+                        self._afk_attivo_da - INIZIATIVA_INTERVALLO_S
+                    )
                     self._afk_abilitato.set()
             else:
                 self._afk_abilitato.clear()
