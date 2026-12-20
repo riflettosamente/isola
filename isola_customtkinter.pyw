@@ -2,6 +2,11 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.8.0
 
+1.8.0 — ESTENSIONE DELLO STATO CORPOREO
+  Lo strumento registra attività individuali, contatti in entrambe le
+  direzioni, gesti reciproci e attività condivise. Il CicloPonte non
+  avvia nuove iniziative AFK mentre è attiva un'interazione con Emi.
+
 1.6.9 — CONTEGGIO MEMORYVISION
   Registra count_memory_images per ottenere totale immagini e note
   testuali associate, senza avviare analisi visive.
