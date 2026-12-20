@@ -1,6 +1,6 @@
 """
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.5
+version: 0.2.6
 
 0.2.4 — RICERCA PER ARGOMENTO (H24 recupero ricordi)
   messaggi() accetta anche q: filtro di lettura "instr(lower(testo),
@@ -278,12 +278,14 @@ class Memoria:
         return self
 
     def chiudi(self) -> None:
-        if self._conn is not None:
-            try:
-                self._conn.commit()
-            finally:
-                self._conn.close()
-                self._conn = None
+        """Chiude SQLite solo dopo le operazioni protette gia' in corso."""
+        with self._db_lock:
+            if self._conn is not None:
+                try:
+                    self._conn.commit()
+                finally:
+                    self._conn.close()
+                    self._conn = None
 
     def __enter__(self) -> "Memoria":
         return self.apri()
