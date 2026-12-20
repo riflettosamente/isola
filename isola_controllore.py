@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.3
+version: 1.3.4
 
 1.3.3 — SINCRONIZZAZIONE CACHE DESIDERI
   Letture, scritture e prenotazioni delle sintesi sono protette da lock;
@@ -730,6 +730,8 @@ class Controllore:
         self._rand = rand or random.Random()
 
         self._chiuso = threading.Event()
+        self._mx_worker = threading.Lock()
+        self._workers: set[threading.Thread] = set()
         self._in_corso = threading.Event()
         # Interruttore indipendente per il flusso dei pensieri autonomi.
         # Non governa iniziative H24, azioni, chat o strumenti.
@@ -819,6 +821,33 @@ class Controllore:
         self._thread_sintesi: Optional[threading.Thread] = None
         self._tentativi: dict[str, int] = {}     # id -> prove fatte (max3)
 
+    def _avvia_worker(
+        self, target: Callable, *, args: tuple = (), name: str
+    ) -> Optional[threading.Thread]:
+        """Registra e avvia un worker; dopo chiudi() non ne accetta altri."""
+        riferimento: list[threading.Thread] = []
+
+        def esegui() -> None:
+            try:
+                target(*args)
+            finally:
+                corrente = threading.current_thread()
+                with self._mx_worker:
+                    self._workers.discard(corrente)
+
+        worker = threading.Thread(target=esegui, daemon=True, name=name)
+        with self._mx_worker:
+            if self._chiuso.is_set():
+                return None
+            self._workers.add(worker)
+            riferimento.append(worker)
+            try:
+                worker.start()
+            except Exception:
+                self._workers.discard(worker)
+                raise
+        return worker
+
     # ------------------------------------------------------------------
     # Stato della chat — chat_attiva e' l'unica fonte di verita'
     # ------------------------------------------------------------------
@@ -906,10 +935,10 @@ class Controllore:
                 return
             if self._thread_sintesi and self._thread_sintesi.is_alive():
                 return
-            self._thread_sintesi = threading.Thread(
-                target=self._lavora_sintesi, daemon=True, name="isola-sintesi")
             try:
-                self._thread_sintesi.start()
+                self._thread_sintesi = self._avvia_worker(
+                    self._lavora_sintesi, name="isola-sintesi"
+                )
             except Exception:
                 self._thread_sintesi = None
                 LOGGER.exception("Avvio worker sintesi desideri fallito")
@@ -1848,10 +1877,15 @@ class Controllore:
             )
             return
         self._ripresa_in_corso = True
-        threading.Thread(
-            target=self._esegui_valutazione, args=(dict(episodio),),
-            daemon=True, name="isola-ripresa",
-        ).start()
+        try:
+            if self._avvia_worker(
+                self._esegui_valutazione, args=(dict(episodio),),
+                name="isola-ripresa",
+            ) is None:
+                self._ripresa_in_corso = False
+        except Exception:
+            self._ripresa_in_corso = False
+            LOGGER.exception("Avvio worker di ripresa fallito")
 
     def _esegui_valutazione(self, episodio: dict) -> None:
         """Thread: chiede al Pianificatore e applica l'esito.
@@ -2120,10 +2154,17 @@ class Controllore:
         if time.monotonic() < self._prossimo_pensiero:
             return False
         self._in_corso.set()
-        self._thread = threading.Thread(
-            target=self._genera, daemon=True, name="isola-pensiero"
-        )
-        self._thread.start()
+        try:
+            self._thread = self._avvia_worker(
+                self._genera, name="isola-pensiero"
+            )
+        except Exception:
+            self._in_corso.clear()
+            LOGGER.exception("Avvio worker Pensieri fallito")
+            return False
+        if self._thread is None:
+            self._in_corso.clear()
+            return False
         return True
 
     # ------------------------------------------------------------------
@@ -2674,11 +2715,14 @@ class Controllore:
                     except Exception:  # noqa: BLE001 — callback non blocca la voce
                         LOGGER.exception("Callback completamento voce fallita")
 
-        worker = threading.Thread(
-            target=genera, name="Isola-voce-decisione", daemon=True
-        )
         try:
-            worker.start()
+            worker = self._avvia_worker(
+                genera, name="Isola-voce-decisione"
+            )
+            if worker is None:
+                with self._mx_voce:
+                    self._voce_in_corso.clear()
+                return {"eseguito": False, "motivo": "controllore in chiusura"}
         except Exception:
             with self._mx_voce:
                 self._voce_in_corso.clear()
@@ -3106,10 +3150,14 @@ class Controllore:
             return
         if self._thread_invio and self._thread_invio.is_alive():
             return
-        self._thread_invio = threading.Thread(
-            target=self._invia_sotto, args=(testo,), daemon=True
-        )
-        self._thread_invio.start()
+        try:
+            self._thread_invio = self._avvia_worker(
+                self._invia_sotto, args=(testo,), name="isola-invio"
+            )
+        except Exception:
+            LOGGER.exception("Avvio worker invio fallito")
+            self._mostra_stato("Chat: impossibile avviare l'invio")
+            return
 
     def _invia_sotto(self, testo: str) -> None:
         try:
@@ -3133,11 +3181,37 @@ class Controllore:
         self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
         self._mostra_stato("A riposo — in ascolto dei pensieri")
 
-    def chiudi(self) -> None:
+    def chiudi(self, timeout: float = 15.0) -> bool:
+        """Ferma nuovi worker e attende quelli attivi entro un unico timeout.
+
+        False significa che almeno un worker e' ancora vivo: chi chiama
+        non deve chiudere Conversazione, Memoria o LLM in quel caso.
+        """
         self._chiuso.set()
-        for thread in (self._thread, self._thread_invio):
-            if thread and thread.is_alive():
-                thread.join(timeout=3.0)
+        self._afk_abilitato.clear()
+        self._pensieri_abilitati.clear()
+        scadenza = time.monotonic() + max(0.0, float(timeout))
+        corrente = threading.current_thread()
+        with self._mx_worker:
+            workers = tuple(self._workers)
+        for thread in workers:
+            if thread is corrente:
+                continue
+            residuo = scadenza - time.monotonic()
+            if residuo <= 0:
+                break
+            if thread.is_alive():
+                thread.join(timeout=residuo)
+        vivi = []
+        with self._mx_worker:
+            vivi = [t.name for t in self._workers if t.is_alive()]
+        if vivi:
+            LOGGER.error(
+                "Chiusura Controllore incompleta: worker ancora attivi: %s",
+                ", ".join(sorted(vivi)),
+            )
+            return False
+        return True
 
     def stato(self) -> dict[str, Any]:
         return {
