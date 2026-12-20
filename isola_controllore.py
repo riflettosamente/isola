@@ -2102,8 +2102,44 @@ class Controllore:
                     )
                     self._afk_abilitato.set()
             else:
+                if self._afk_abilitato.is_set():
+                    self._accoda_report_contatto_afk()
                 self._afk_abilitato.clear()
                 self._afk_attivo_da = 0.0
+
+    def _accoda_report_contatto_afk(self) -> None:
+        """Accoda una sola sintesi se AFK termina mentre il contatto è ancora attivo."""
+        decisione = getattr(self, "afk", None)
+        if not isinstance(decisione, dict) or decisione.get("decisione") != "condivisa":
+            return
+        try:
+            from isola_posizioni import leggi_interazione_corporea
+            uploads = getattr(getattr(self, "cognizione", None), "uploads_dir", None)
+            stato = leggi_interazione_corporea(uploads)
+        except Exception:
+            LOGGER.debug("Stato corporeo non leggibile al termine AFK", exc_info=True)
+            return
+        if not stato.get("attiva"):
+            return
+        descrizione = str(stato.get("descrizione") or decisione.get("attivita") or "").strip()
+        frase = str(decisione.get("frase") or "").strip()
+        quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
+        chiave = "contatto-afk-" + quando.replace(":", "").replace(" ", "-")
+        pendenti = self.__dict__.setdefault("_report_tempo_libero_pendenti", {})
+        if chiave in pendenti:
+            return
+        parti = [
+            "[Esperienza condivisa da raccontare a Emi]",
+            f"Durante AFK hai scelto di mantenere questa attività: {descrizione or 'il contatto già in corso'}.",
+        ]
+        if frase:
+            parti.append("La tua decisione: " + frase)
+        parti.append(
+            "Racconta in prima persona, con naturalezza e senza formule introduttive, "
+            "che hai scelto di restare in questa attività fino alla disattivazione di AFK. "
+            "Non inventare gesti, durata precisa, sensazioni o dettagli non registrati."
+        )
+        pendenti[chiave] = "\n".join(parti)
 
     def afk_abilitato(self) -> bool:
         return self._afk_abilitato.is_set()
@@ -2145,20 +2181,8 @@ class Controllore:
             return False
         if adesso - self._ultima_iniziativa < INIZIATIVA_INTERVALLO_S:
             return False
-        # Un contatto fisico attivo con Emi ha precedenza sull'autonomia:
-        # AFK resta ON, ma non parte una nuova iniziativa estranea.
-        try:
-            from isola_posizioni import leggi_interazione_corporea
-            uploads = getattr(getattr(self, "cognizione", None),
-                              "uploads_dir", None)
-            interazione = leggi_interazione_corporea(uploads)
-            if (interazione.get("attiva")
-                    and interazione.get("tipo")
-                    in {"contatto", "reciproca", "condivisa"}):
-                return False
-        except Exception:  # noqa: BLE001 — un errore di lettura non ferma AFK
-            LOGGER.debug("Stato corporeo non disponibile per AFK",
-                         exc_info=True)
+        # Lo stato corporeo viene valutato da Gemma: la decisione AFK
+        # può mantenere il contatto già in corso senza avviare un'azione nuova.
         # Si segna il tentativo anche se il CicloPonte è occupato:
         # niente richieste ripetute a ogni tick.
         self._ultima_iniziativa = adesso
