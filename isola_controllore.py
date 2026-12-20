@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.0
+version: 1.3.1
 
 1.3.0 — PROTEZIONE DELLE INTERAZIONI CORPOREE DURANTE AFK
   Il Controllore non consuma un tentativo AFK e non richiede una nuova
@@ -1751,34 +1751,35 @@ class Controllore:
     # ------------------------------------------------------------------
     # H24 FASE 2, PASSO 3 — RIPRESA / ABBANDONO DI UN'ATTIVITA' SOSPESA
     # ------------------------------------------------------------------
-    def _libera_sospensione(self, *, verifica_messaggio: bool = False) -> None:
-        """Riavvia l'avanzamento: compensa il tempo sospeso e riapre.
+    def _libera_sospensione(
+        self, *, verifica_messaggio: bool = False,
+        episodio_id: Optional[str] = None,
+    ) -> bool:
+        """Riavvia l'avanzamento solo se l'episodio atteso e' ancora corrente.
 
-        Chiamato dal thread "isola-ripresa" (e in via di fallback da
-        _avanza_azioni). Prende _mx_avanzamento per non interferire con
-        il thread Qt mentre compensa la scadenza. L'ordine e' fisso:
-        compensa -> azzera il latch -> abbassa _sospeso, cosi' il thread
-        Qt non puo' rientrare nella ramo del latch fra le due.
-
-        verifica_messaggio=True (percorso "riprendi"): il CONTROLLO FINALE
-        dei 60 s sta DENTRO il lock, insieme alla liberazione. Prima
-        stava fuori: fra i 60 s rilevati e l'acquisizione del lock poteva
-        arrivare un messaggio di Emi, e si azzerava comunque il latch,
-        riattivando l'attivita' a meta' conversazione. Ora si rilegge
-        dentro: segnala_attivita_chat() aggiorna _ultimo_messaggio e
-        chat_attiva PRIMA di prendere _mx_avanzamento, quindi qui si
-        vedono. Se il messaggio e' arrivato: si esce SENZA toccare nulla
-        (resta sospeso, latch intatto) e si rivaluta al prossimo riposo.
+        episodio_id protegge il verdetto asincrono da una sostituzione
+        dell'episodio mentre il Pianificatore stava lavorando. Il controllo
+        dell'identita', quello del silenzio e la liberazione avvengono
+        nella stessa sezione critica usata da _avanza_azioni().
         """
         with self._mx_avanzamento:
+            if episodio_id is not None:
+                azioni = getattr(self, "azioni", None)
+                corrente = getattr(azioni, "episode", None) if azioni else None
+                if (not isinstance(corrente, dict)
+                        or str(corrente.get("id") or "") != str(episodio_id)):
+                    LOGGER.info(
+                        "ripresa ignorata: episodio atteso %s non piu' corrente",
+                        str(episodio_id)[:12],
+                    )
+                    return False
             if verifica_messaggio and (
                     self.cognizione.chat_attiva
                     or time.monotonic() - self._ultimo_messaggio
                     < ATTESA_RIPRESA_S):
-                # CONTROLLO FINALE ATOMICO con la liberazione.
                 LOGGER.info("ripresa rimandata: e' arrivato un messaggio "
                             "di Emi durante la valutazione")
-                return                      # nessun campo toccato
+                return False
             if self._sospeso_da:
                 scarto = time.monotonic() - self._sospeso_da
                 if self._azione_scadenza:
@@ -1787,6 +1788,7 @@ class Controllore:
                 self._sospeso_da = 0.0
             self._messaggio_arrivato = 0.0
             self._sospeso = False
+            return True
 
     def _valuta_ripresa_autonoma(self) -> None:
         """Al riposo, decide se riprendere o abbandonare (una volta).
@@ -1823,7 +1825,10 @@ class Controllore:
             # non deve mai bloccare l'autonomia (R-P1). Stesso controllo
             # finale atomico del verdetto "riprendi".
             LOGGER.info("ripresa senza valutazione: pianificatore assente")
-            self._libera_sospensione(verifica_messaggio=True)
+            self._libera_sospensione(
+                verifica_messaggio=True,
+                episodio_id=str(episodio.get("id") or ""),
+            )
             return
         self._ripresa_in_corso = True
         threading.Thread(
@@ -1906,7 +1911,7 @@ class Controllore:
         )
 
     def _applica_esito_ripresa(self, esito: Any, episodio: dict) -> None:
-        """Riprende, abbandona o rimanda — con i quattro esiti concordati."""
+        """Riprende, abbandona o rimanda senza agire su episodi sostituiti."""
         scelta, motivo = "riprendi", ""
         if isinstance(esito, dict):
             valore = str(esito.get("esito") or "").strip().lower()
@@ -1914,40 +1919,51 @@ class Controllore:
                 scelta = valore
             motivo = str(esito.get("motivo") or "").strip()
         # esito None / invalido -> "riprendi" (default concordato, R-P1)
-        attuale = getattr(self.azioni, "episode", None) if getattr(self, "azioni", None) else None
-        if (not isinstance(attuale, dict)
-                or str(attuale.get("id") or "") != str(episodio.get("id") or "")):
-            # L'episodio e' cambiato nel frattempo: non si annulla mai
-            # qualcosa che non e' piu' quello che abbiamo valutato.
-            LOGGER.info("ripresa: episodio cambiato, nessuna azione")
-            self._libera_sospensione()
+        episodio_id = str(episodio.get("id") or "")
+        if not episodio_id:
+            LOGGER.warning("ripresa ignorata: episodio valutato senza ID")
             return
+
         if scelta == "abbandona":
-            # C-4: applicato SUBITO, anche se Emi sta scrivendo.
-            LOGGER.info("attivita' autonoma abbandonata: %s", motivo or "nessun motivo")
-            try:
-                annullamento = self.azioni.cancel(
-                    ("Attivita' autonoma non piu' pertinente: " + motivo)[:200])
-                if annullamento.ok:
-                    self._salva_resoconto(attuale)
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Annullamento dell'attivita' autonoma fallito")
-            self._libera_sospensione()
+            # Verifica e cancel sono atomici rispetto alla sostituzione
+            # dell'episodio e all'avanzamento del thread Qt.
+            annullamento = None
+            attuale = None
+            with self._mx_avanzamento:
+                corrente = getattr(self.azioni, "episode", None) if self.azioni else None
+                if (not isinstance(corrente, dict)
+                        or str(corrente.get("id") or "") != episodio_id):
+                    LOGGER.info("ripresa: episodio cambiato, nessuna azione")
+                    return
+                attuale = dict(corrente)
+                try:
+                    annullamento = self.azioni.cancel(
+                        ("Attivita' autonoma non piu' pertinente: " + motivo)[:200])
+                except Exception:  # noqa: BLE001
+                    LOGGER.exception("Annullamento dell'attivita' autonoma fallito")
+                # Se il cancel non riesce, si rimuove comunque la sospensione
+                # dell'episodio ancora corrente, come nel comportamento storico.
+                corrente_dopo = getattr(self.azioni, "episode", None)
+                if (isinstance(corrente_dopo, dict)
+                        and str(corrente_dopo.get("id") or "") == episodio_id):
+                    if self._sospeso_da:
+                        scarto = time.monotonic() - self._sospeso_da
+                        if self._azione_scadenza:
+                            self._azione_scadenza += scarto
+                    self._sospeso_da = 0.0
+                    self._messaggio_arrivato = 0.0
+                    self._sospeso = False
+            if annullamento is not None and annullamento.ok:
+                LOGGER.info("attivita' autonoma abbandonata: %s",
+                            motivo or "nessun motivo")
+                self._salva_resoconto(attuale)
             return
-        # Emi ha potuto scrivere durante la valutazione. NON basta che
-        # chat_attiva sia spenta: quella si spegne a 8 s (ATTESA_RIPOSO)
-        # anche fra due messaggi consecutivi. Servono ATTESA_RIPRESA_S
-        # secondi CONSECUTIVI dall'ultimo messaggio, stessa soglia
-        # dell'attivazione: finche' non ci sono, l'episodio RESTA
-        # sospeso. Nessuna nuova valutazione puo' partire prima
-        # (lo stesso controllo c'e' in _valuta_ripresa_autonoma), quindi
-        # non ci sono cicli a vuoto.
-        silenzio = time.monotonic() - self._ultimo_messaggio
-        # RIPRENDI: il controllo finale NON sta piu' qui (fuori dal lock,
-        # con la finestra descritta in _libera_sospensione) ma DENTRO
-        # _libera_sospensione(verifica_messaggio=True), insieme alla
-        # liberazione: controllo e rilascio sono ora atomici.
-        self._libera_sospensione(verifica_messaggio=True)
+
+        # Il controllo dei 60 s e la verifica dell'identita' dell'episodio
+        # sono eseguiti insieme alla liberazione, sotto _mx_avanzamento.
+        self._libera_sospensione(
+            verifica_messaggio=True, episodio_id=episodio_id,
+        )
 
     # ------------------------------------------------------------------
     # SALUTO DI RICONGIUNGIMENTO — Isola entra nella stanza di Emi
