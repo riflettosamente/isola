@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.1
+version: 1.3.2
 
 1.3.1 — ARRESTO CENTRALIZZATO E VERIFICABILE
   I timer UI si fermano separatamente; il coordinatore arresta Ponte e
@@ -2545,23 +2545,26 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
     Se Ponte o Controllore non terminano, Conversazione, Memoria e LLM
     restano aperti: chiuderli sotto un worker attivo sarebbe insicuro.
     """
-    arresto_completo = True
     for nome, oggetto, metodo in (
         ("Ponte", pezzi.get("ciclo_ponte"), "chiudi"),
         ("Controllore", controllore, "chiudi"),
     ):
         if oggetto is None:
             continue
-        try:
-            esito = getattr(oggetto, metodo)()
-            if esito is False:
-                print(f"ATTENZIONE: {nome} non ha completato l'arresto.")
-                arresto_completo = False
-        except Exception as errore:  # noqa: BLE001
-            print(f"ATTENZIONE: errore durante l'arresto di {nome}: {errore}")
-            arresto_completo = False
-    if not arresto_completo:
-        return False
+        while True:
+            try:
+                esito = getattr(oggetto, metodo)()
+                if esito is not False:
+                    break
+                print(
+                    f"ATTENZIONE: {nome} e' ancora in arresto; "
+                    "attendo che i worker terminino prima di chiudere le risorse."
+                )
+            except Exception as errore:  # noqa: BLE001
+                print(
+                    f"ATTENZIONE: errore durante l'arresto di {nome}: {errore}. "
+                    "Riprovo senza chiudere le risorse."
+                )
 
     for nome, oggetto, metodo in (
         ("Conversazione", pezzi.get("conversazione"), "chiudi"),
@@ -2571,10 +2574,14 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
         if oggetto is None:
             continue
         try:
-            esito = getattr(oggetto, metodo)()
-            if esito is False:
-                print(f"ATTENZIONE: {nome} non ha terminato.")
-                return False
+            while True:
+                esito = getattr(oggetto, metodo)()
+                if esito is not False:
+                    break
+                print(
+                    f"ATTENZIONE: {nome} e' ancora attivo; "
+                    "attendo prima di terminare l'applicazione."
+                )
         except Exception as errore:  # noqa: BLE001
             print(f"ATTENZIONE: errore durante la chiusura di {nome}: {errore}")
             return False
