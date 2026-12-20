@@ -2,10 +2,10 @@
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
 version: 0.1.4
 
-0.1.4 - ESITO DELLO STOP E THREAD NON-DAEMON
+0.1.4 - ESITO DELLO STOP
   stop() restituisce True solo quando il worker unico e' realmente terminato;
   il coordinatore puo' segnalare un arresto incompleto senza dichiararlo concluso.
-  Il worker non-daemon non viene troncato dall'uscita del thread principale.
+  Il coordinatore ripete stop() finche' il worker non e' terminato.
 
 UN solo worker: ogni richiesta a LM Studio passa da qui e viene
 eseguita in sequenza. La concorrenza e' impossibile per costruzione
@@ -158,7 +158,7 @@ class IsolaLLM:
         self._ultimi_modelli: list[str] = []
 
         self._worker = threading.Thread(
-            target=self._lavoratore, daemon=False, name="isola-llm"
+            target=self._lavoratore, daemon=True, name="isola-llm"
         )
         self._worker.start()
 
