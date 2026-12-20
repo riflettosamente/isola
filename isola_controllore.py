@@ -1675,9 +1675,16 @@ class Controllore:
                 self.memoria.rigenera_proiezione()
             LOGGER.info("resoconto episodio %s salvato: %s",
                         str(episodio.get("id") or "")[:12], stato)
-            self._pubblica_report_tempo_libero(episodio)
         except Exception:  # noqa: BLE001 — mai bloccare il ciclo azioni
             LOGGER.exception("Resoconto azione non salvato")
+        finally:
+            # La consegna in chat è indipendente dalla persistenza SQLite:
+            # un errore di archivio non deve cancellare il racconto dell'esito
+            # che il motore ha comunque registrato nell'episodio.
+            try:
+                self._pubblica_report_tempo_libero(episodio)
+            except Exception:  # noqa: BLE001 — il report non blocca le azioni
+                LOGGER.exception("Pubblicazione report Tempo Libero fallita")
 
     def _pubblica_report_tempo_libero(self, episodio: dict) -> None:
         """Racconta la decisione AFK e il suo esito, senza inventare fatti.
