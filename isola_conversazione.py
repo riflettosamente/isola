@@ -544,6 +544,24 @@ class Conversazione:
                 "La ricerca è vuota:",
                 "Modalità non riconosciuta.",
             )
+            risultato_json = {}
+            try:
+                risultato_json = json.loads(risultato)
+            except (TypeError, json.JSONDecodeError):
+                pass
+            errore_visivo_strutturato = (
+                nome in visivi
+                and isinstance(risultato_json, dict)
+                and risultato_json.get("__isola_visual_error__") is True
+            )
+            if errore_visivo_strutturato:
+                dettaglio = (
+                    f"{risultato_json.get('fase', 'analisi')}: "
+                    f"{risultato_json.get('dettaglio', 'operazione visiva non riuscita')}"
+                )
+                self._registra_audit(nome, argomenti, "ERROR", dettaglio, inizio)
+                notifica("ERROR")
+                return risultato
             if nome in visivi and risultato.startswith(prefissi_errore):
                 self._registra_audit(nome, argomenti, "ERROR", "analisi visiva non riuscita", inizio)
                 notifica("ERROR")
