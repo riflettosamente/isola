@@ -1,3 +1,74 @@
+# Verifica — affidabilità dell'osservazione visiva e MemoryVision
+
+**Aggiornato:** 20-12-2026  
+**Riferimento:** branch `main`, dopo gli interventi sulla catena di osservazione delle immagini.  
+**Natura della verifica:** ispezione statica dei quattro file correnti su GitHub. Non sono stati eseguiti test sul PC Windows, `py_compile` o prove runtime con LM Studio.
+
+Questa sezione descrive lo stato più recente e prevale sulle precedenti note storiche relative alla sola conversione JFIF e al collegamento della Visione Web al worker.
+
+## 1. File e versioni correnti
+
+- `isola_strumento_visione_web.py` **0.3.1**: normalizzazione dei pixel prima dell'invio multimodale e osservazione neutrale tramite `identify_image()`.
+- `isola_strumento_memoria_visiva.py` **0.5.0**: normalizzazione delle immagini MemoryVision, validazione delle osservazioni e protezione delle note salvate.
+- `isola_conversazione.py` **0.5.12**: classificazione degli errori degli strumenti visivi e interruzione del ciclo conversazionale in caso di analisi fallita.
+- `isola_customtkinter.pyw` **1.6.8**: descrizione e schema di `visual_search()` allineati alle quattro modalità effettivamente supportate.
+
+## 2. Preparazione delle immagini inviate a Gemma
+
+### Visione Web
+
+`_prepare_for_vision()` applica la trasformazione EXIF ai pixel effettivamente serializzati, normalizza i formati supportati e non restituisce più i byte originali quando ciò vanificherebbe la correzione dell'orientamento. Le GIF vengono analizzate usando il primo fotogramma, convertito in JPEG.
+
+`identify_image()` mantiene il limite di **700 token** e la temperatura già configurata. Il prompt è orientato all'osservazione dei contenuti visibili: non deve indovinare identità, nomi, luoghi o contesti e deve dichiarare i dettagli incerti. L'identificazione visiva non avvia automaticamente una ricerca web.
+
+### MemoryVision
+
+`_encode_image()` usa Pillow per normalizzare i formati, applicare l'orientamento EXIF, ridimensionare le immagini con lato massimo di 1600 pixel e contenere il payload entro il limite previsto. Restituisce insieme Base64 e MIME coerente con i byte prodotti. Le GIF animate vengono analizzate sul primo fotogramma; non viene effettuata un'analisi dell'intera animazione.
+
+Il limite di **1100 token** e la temperatura già configurata restano invariati. Modello, worker condiviso, configurazione LM Studio e budget token non sono stati modificati.
+
+## 3. Integrità delle osservazioni e delle note
+
+- `normalizza_analisi()` richiede una sezione esplicita `OSSERVAZIONE:` con contenuto non vuoto. Una risposta non strutturata o priva di osservazione valida viene rifiutata, invece di essere trasformata automaticamente in una descrizione.
+- `save_visual_note()` accetta soltanto note con una sezione `OSSERVAZIONE:` non vuota, verifica che l'immagine corrispondente esista nella memoria visiva e conserva una copia della nota precedente prima di sovrascriverla.
+- Le note testuali già presenti non vengono cancellate né riscritte automaticamente.
+- Quando `check_visual_memories()` trova una nota già salvata, la restituisce come memoria testuale preesistente, non come una nuova osservazione dei pixel. Una vecchia descrizione errata può quindi continuare a essere mostrata come ricordo non verificato: per ottenere una nuova osservazione dell'immagine occorre usare `identify_image()`, oppure rimuovere/spostare manualmente la nota associata prima di chiedere a MemoryVision di rigenerarla.
+
+## 4. Errori visivi e prevenzione delle descrizioni inventate
+
+`identify_image()` rilancia gli errori di analisi invece di convertirli in una normale risposta testuale. Nel ciclo conversazionale, gli errori riconosciuti per gli strumenti visivi vengono registrati come `ERROR` nell'audit e trasformati in un marcatore interno. Il ciclo riconosce il marcatore e interrompe la richiesta prima di una nuova chiamata a Gemma: Isola comunica che l'immagine non è stata osservata e non genera una descrizione sostitutiva.
+
+La gestione è circoscritta agli strumenti visivi interessati (`identify_image`, `check_visual_memories`, `visual_search` e `identify_reverse_image`). Gli strumenti non visivi mantengono il comportamento precedente. Lo stato audit `RETURNED` continua a indicare soltanto che l'handler ha restituito normalmente, non che l'osservazione sia corretta.
+
+## 5. Contratto di `visual_search()`
+
+La descrizione e lo schema esposti a Gemma riportano ora le quattro modalità reali:
+
+- `mirata`
+- `temporanea`
+- `esplorativa`
+- `memoria`
+
+Solo la modalità `memoria` salva permanentemente i risultati web. Se il target è già un'immagine locale, lo strumento la osserva e restituisce l'analisi, senza salvarla nuovamente.
+
+## 6. Verifiche statiche effettuate
+
+- Rifetch su GitHub dei quattro file e conferma delle versioni e dei blob correnti.
+- Verificata la normalizzazione EXIF e la serializzazione dei pixel in Visione Web.
+- Verificata la normalizzazione MemoryVision e il ritorno congiunto di Base64 e MIME.
+- Verificata la validazione della sezione `OSSERVAZIONE:` prima del salvataggio.
+- Verificata la conservazione delle note precedenti e la distinzione tra nota testuale già esistente e nuova osservazione.
+- Verificata l'interruzione del ciclo conversazionale in presenza del marcatore di errore visivo.
+- Verificato l'allineamento dello schema `visual_search` alle quattro modalità.
+
+**Non ancora verificato a runtime:** qualità e coerenza della descrizione della stessa immagine tramite `identify_image()` e MemoryVision su Windows/LM Studio; lettura di immagini grandi e orientate via EXIF; comportamento con GIF; risposta vuota o malformata; worker non disponibile; corretta visualizzazione dell'errore nella chat. Non dichiarare quindi risolto il problema empirico finché la stessa immagine non viene provata nel runtime.
+
+**Vincoli preservati:** nessuna modifica a Gemma 4, modello, configurazione LM Studio, worker unico, temperatura o budget di 700/1100 token.
+
+**Riferimento implementazione:** commit finale della serie di interventi sulla shell: [`abae00c`](https://github.com/riflettosamente/isola/commit/abae00c69f89389f5ead5e8265081af74a4dad16).
+
+---
+
 ## Analisi MACRO problemi (commit `788b634`)
 
 **Riferimento:** branch `main` di `riflettosamente/isola`, commit `788b634` (sola analisi statica + `py_compile`, nessuna modifica al codice né al repository).  
