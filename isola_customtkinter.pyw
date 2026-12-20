@@ -736,6 +736,9 @@ class CicloPonte:
         nessun template. Nessuna pianificazione progressiva.
         """
         try:
+            ctrl = getattr(self, "_controllore", None)
+            if ctrl is None or not ctrl.afk_abilitato():
+                return
             esito = None
             try:
                 from isola_posizioni import contesto_presenza, leggi_presenza
@@ -769,7 +772,7 @@ class CicloPonte:
                 return
             # OFF durante la chiamata a Gemma: la decisione non viene
             # avviata né registrata come iniziativa eseguita.
-            if not ctrl.afk_abilitato():
+            if ctrl is None or not ctrl.afk_abilitato():
                 LOGGER.info("AFK: disattivato durante la decisione")
                 return
             # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
