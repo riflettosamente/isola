@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.0
+version: 1.3.1
+
+1.3.1 — ARRESTO CENTRALIZZATO E VERIFICABILE
+  I timer UI si fermano separatamente; il coordinatore arresta Ponte e
+  Controllore prima di Conversazione, Memoria e LLM. Un worker non
+  terminato impedisce la chiusura delle risorse che potrebbe usare.
 
 1.2.0 — PRESERVA IL NUOVO STATO CORPOREO
   componi_stato() conserva le attività corporee strutturate e non
@@ -2540,6 +2545,7 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
     Se Ponte o Controllore non terminano, Conversazione, Memoria e LLM
     restano aperti: chiuderli sotto un worker attivo sarebbe insicuro.
     """
+    arresto_completo = True
     for nome, oggetto, metodo in (
         ("Ponte", pezzi.get("ciclo_ponte"), "chiudi"),
         ("Controllore", controllore, "chiudi"),
@@ -2550,10 +2556,12 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
             esito = getattr(oggetto, metodo)()
             if esito is False:
                 print(f"ATTENZIONE: {nome} non ha completato l'arresto.")
-                return False
+                arresto_completo = False
         except Exception as errore:  # noqa: BLE001
             print(f"ATTENZIONE: errore durante l'arresto di {nome}: {errore}")
-            return False
+            arresto_completo = False
+    if not arresto_completo:
+        return False
 
     for nome, oggetto, metodo in (
         ("Conversazione", pezzi.get("conversazione"), "chiudi"),
@@ -2563,7 +2571,10 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
         if oggetto is None:
             continue
         try:
-            getattr(oggetto, metodo)()
+            esito = getattr(oggetto, metodo)()
+            if esito is False:
+                print(f"ATTENZIONE: {nome} non ha terminato.")
+                return False
         except Exception as errore:  # noqa: BLE001
             print(f"ATTENZIONE: errore durante la chiusura di {nome}: {errore}")
             return False
@@ -2596,6 +2607,7 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
         except Exception:  # noqa: BLE001
             pass
 
+    codice = 0
     try:
         # exec() torna quando l'ultima finestra e' chiusa (anche in
         # modo anomalo): da qui in poi si chiude tutto, come la shell.
