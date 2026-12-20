@@ -441,17 +441,21 @@ class Tools:
                 except Exception:
                     nota_precedente = {}
 
-            titolo_finale = str(
-                title or nota["titolo"] or nota_precedente.get("titolo") or ""
-            ).strip()
-            impressione_finale = str(
-                impressione or nota["impressione"]
-                or nota_precedente.get("impressione") or ""
-            ).strip()
-            emozione_finale = str(
-                emotion or nota["emozione"]
-                or nota_precedente.get("emozione") or ""
-            ).strip()
+            titolo_finale = (
+                str(title or "").strip()
+                or str(nota["titolo"] or "").strip()
+                or str(nota_precedente.get("titolo") or "").strip()
+            )
+            impressione_finale = (
+                str(impressione or "").strip()
+                or str(nota["impressione"] or "").strip()
+                or str(nota_precedente.get("impressione") or "").strip()
+            )
+            emozione_finale = (
+                str(emotion or "").strip()
+                or str(nota["emozione"] or "").strip()
+                or str(nota_precedente.get("emozione") or "").strip()
+            )
             content = formatta_nota(
                 titolo_finale,
                 nota["osservazione"],
