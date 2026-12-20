@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.2
+version: 0.1.3
+
+0.1.3 - ESITO DELLO STOP
+  stop() restituisce True solo quando il worker unico e' realmente terminato;
+  il coordinatore puo' segnalare un arresto incompleto senza dichiararlo concluso.
 
 UN solo worker: ogni richiesta a LM Studio passa da qui e viene
 eseguita in sequenza. La concorrenza e' impossibile per costruzione
