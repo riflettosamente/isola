@@ -385,9 +385,9 @@ class Tools:
         :param title: Un titolo breve che cattura l'essenza del ricordo (opzionale).
         :param description: Il testo completo della descrizione.
         :param emotion: L'emozione predominante o il "mood" di Isola (opzionale).
-        :param impressione: (0.2.0, FACOLTATIVO) L'impressione di Isola: quando
-            presente, la nota viene salvata nelle due sezioni OSSERVAZIONE e
-            IMPRESSIONE DI ISOLA. Senza, il file resta nel formato di prima.
+        :param impressione: (FACOLTATIVO) L'impressione di Isola. Se omessa,
+            conserva quella già presente nella descrizione strutturata o nella
+            nota precedente, senza convertirla nel vecchio formato.
         """
         try:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
