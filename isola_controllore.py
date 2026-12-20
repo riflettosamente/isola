@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.2.0
+version: 1.3.0
 
 1.1.4 — CONSEGNA AFFIDABILE DEL REPORT TEMPO LIBERO
   Un report AFK resta pendente fino al completamento effettivo della
@@ -2141,6 +2141,20 @@ class Controllore:
             return False
         if adesso - self._ultima_iniziativa < INIZIATIVA_INTERVALLO_S:
             return False
+        # Un contatto fisico attivo con Emi ha precedenza sull'autonomia:
+        # AFK resta ON, ma non parte una nuova iniziativa estranea.
+        try:
+            from isola_posizioni import leggi_interazione_corporea
+            uploads = getattr(getattr(self, "cognizione", None),
+                              "uploads_dir", None)
+            interazione = leggi_interazione_corporea(uploads)
+            if (interazione.get("attiva")
+                    and interazione.get("tipo")
+                    in {"contatto", "reciproca", "condivisa"}):
+                return False
+        except Exception:  # noqa: BLE001 — un errore di lettura non ferma AFK
+            LOGGER.debug("Stato corporeo non disponibile per AFK",
+                         exc_info=True)
         # Si segna il tentativo anche se il CicloPonte è occupato:
         # niente richieste ripetute a ogni tick.
         self._ultima_iniziativa = adesso
