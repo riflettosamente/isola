@@ -825,8 +825,6 @@ class Controllore:
         self, target: Callable, *, args: tuple = (), name: str
     ) -> Optional[threading.Thread]:
         """Registra e avvia un worker; dopo chiudi() non ne accetta altri."""
-        riferimento: list[threading.Thread] = []
-
         def esegui() -> None:
             try:
                 target(*args)
@@ -840,7 +838,6 @@ class Controllore:
             if self._chiuso.is_set():
                 return None
             self._workers.add(worker)
-            riferimento.append(worker)
             try:
                 worker.start()
             except Exception:
