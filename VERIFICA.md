@@ -1,3 +1,73 @@
+# Stato aggiornato per revisione Gemini — 20-12-2026
+
+**Riferimento:** branch `main`, HEAD `7d47eb59e1ad7182b6afbf753483461350516cef`.
+**Scopo:** aggiornare la fotografia del codice dopo le correzioni MemoryVision e chiarire lo stato reale della continuità tra sessioni.
+**Metodo:** ispezione statica dei file su GitHub. Non sono stati eseguiti `py_compile`, test automatici o prove runtime su Windows/LM Studio.
+
+## 1. Stato dei file correnti
+
+- `isola_conversazione.py`: versione **0.5.15**, blob `cc614469ec7d6c3615789ca0f943413b1ff88606`.
+- `isola_customtkinter.pyw`: versione **1.6.9**, blob `594cdd1448b620e465fe608a34415869b286dbd0`.
+- `isola_memoria.py`: versione **0.2.5**, blob `1c2fc37a42781f6da5b62d6ac987440136d9d463`.
+- `isola_strumento_visione_web.py`: versione **0.3.3**, blob `07762ea17c087a7b68e9b95a08303ce959a9ff9e`.
+- `isola_strumento_memoria_visiva.py`: versione **0.6.0**, blob `a9e00b2f42e646079f52827aff4c13e55b668929`.
+
+Gli ultimi commit rilevanti individuati su `main`:
+- `0d87a51` — migliora verifiche visive e follow-up MemoryVision.
+- `58cc537` — corregge riconoscimento follow-up visivi.
+- `7d47eb5` — evita riferimenti visivi obsoleti dopo un errore.
+
+## 2. MemoryVision: attivazione e verifica continua
+
+La versione 0.5.15 di `isola_conversazione.py`:
+- riconosce il nome univoco di un'immagine realmente presente in `memoryvision` e forza `identify_image` senza dipendere dalla scelta spontanea di tool-calling di Gemma;
+- passa a `identify_image` anche il testo originale del messaggio di Emi come domanda;
+- conserva in memoria dell'istanza il riferimento all'ultima immagine MemoryVision osservata con successo;
+- riconosce follow-up visivi espliciti e riapre il file per una nuova analisi dei pixel;
+- riutilizza il risultato se la stessa immagine viene richiesta nuovamente nello stesso turno, evitando una seconda analisi identica;
+- non mantiene un riferimento visivo quando l'analisi di `identify_image` fallisce.
+
+Il riferimento all'ultima immagine è temporaneo e vive nell'istanza di `Conversazione`: non è una memoria persistente tra riavvii. Se Isola viene chiusa e riaperta, questo riferimento non viene ripristinato dal database.
+
+## 3. Conteggio delle immagini MemoryVision
+
+La versione 0.3.3 di `isola_strumento_visione_web.py` aggiunge `count_memory_images()`, registrato dalla shell 1.6.9. Il metodo conta i file immagine supportati e distingue:
+- totale immagini;
+- immagini con file di nota `.txt` associato;
+- immagini senza nota associata.
+
+Il conteggio non apre i pixel, non interroga Gemma e non modifica le note.
+
+## 4. Continuità della conversazione tra sessioni: stato effettivo
+
+La cronologia conversazionale è persistita in SQLite tramite `Memoria` e il database `isola.db`. La shell costruisce una nuova istanza di `Memoria` e una nuova istanza di `Conversazione` all'avvio, apre la memoria e chiama `conversazione.apri()`. I messaggi precedenti non vengono quindi cancellati semplicemente chiudendo l'applicazione.
+
+La funzione `Conversazione.storia()` legge i record dal database, esclude gli archivi di azioni e le decisioni AFK dalla normale cronologia chat, e applica il limite `max_storia` (default 20) prima di costruire il contesto OpenAI-compatible. Pertanto la cronologia completa resta archiviata, ma non viene inviata integralmente a Gemma a ogni turno.
+
+**Funzionalità non ancora implementata:** non risulta presente un riepilogo persistente della sessione precedente, né una procedura dedicata che identifichi l'ultima sessione, sintetizzi i temi aperti e reinserisca tale sintesi nel contesto al riavvio. La richiesta concordata è che Isola riprenda il filo dell'ultima conversazione, inclusi argomenti in sospeso, senza caricare migliaia di messaggi e senza confondere le sessioni. Questa è una proposta di lavoro successiva, non una modifica già presente nel codice. Non è stato modificato lo schema SQLite né aggiunto alcun riepilogo in questo aggiornamento documentale.
+
+### Revisione richiesta a Gemini sulla continuità
+
+1. Verificare il ciclo di apertura e chiusura di `Memoria` e `Conversazione`: confermare che i messaggi siano persistiti e ricaricati correttamente dopo un riavvio.
+2. Verificare come `max_storia` viene inizializzato e applicato: confermare il limite effettivo e che i record esclusi (azioni e decisioni AFK) restino comunque conservati e accessibili ai rispettivi sistemi.
+3. Proporre il punto più sicuro per costruire un riepilogo persistente dell'ultima sessione, senza alterare o cancellare la cronologia SQLite esistente.
+4. Valutare come distinguere una sessione appena conclusa da una sessione ancora attiva, tenendo conto di chiusure anomale e arresti improvvisi.
+5. Proporre un recupero compatto del contesto: temi principali, fatti recenti, decisioni e questioni rimaste aperte. Evitare di reinviare l'intera cronologia al modello.
+6. Garantire che il riepilogo venga trattato come contesto storico e non come una nuova battuta pronunciata da Emi o Isola.
+7. Non introdurre un secondo motore cognitivo, un nuovo planner o modifiche al modello/worker LM Studio. Preferire una soluzione minima nei moduli di memoria e conversazione.
+8. Non modificare il database, il codice o i prompt durante la revisione. Restituire prima analisi, file/funzioni coinvolti, rischi e proposta minima.
+
+## 5. Verifiche ancora necessarie
+
+- Testare su Windows la chiusura e riapertura di Isola e verificare la persistenza della cronologia.
+- Verificare il comportamento di MemoryVision con immagini reali, follow-up ripetuti, file rinominati/eliminati e analisi fallite.
+- Eseguire `py_compile` e test mirati sui file modificati.
+- Verificare runtime del worker multimodale e richieste effettive a LM Studio.
+
+**Limite della verifica corrente:** i punti sopra descrivono ciò che risulta dall'ispezione statica del repository. Non attestano prove runtime superate.
+
+---
+
 # Verifica — affidabilità dell'osservazione visiva e MemoryVision
 
 **Aggiornato:** 20-12-2026  
