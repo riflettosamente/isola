@@ -1,6 +1,10 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.2
+version: 0.3.3
+
+0.3.3 — CONTEGGIO DELLA MEMORIA VISIVA
+  Aggiunge count_memory_images(): conta immagini totali e file con/senza
+  nota .txt associata, senza aprire o analizzare i pixel.
 
 0.3.2 — RISPOSTE VISIVE VERIFICABILI
   Rifiuta analisi multimodali troncate, supporta GIF locali e distingue
@@ -419,6 +423,40 @@ class Tools:
 
         elenco = "\n".join(f"- {name}" for name in images)
         return f"IMMAGINI PRESENTI IN MEMORYVISION ({len(images)}):\n{elenco}"
+
+    def count_memory_images(self) -> str:
+        """
+        Conta le immagini in memoryvision e distingue quelle con una nota
+        testuale .txt associata da quelle senza nota. Non legge i pixel.
+        """
+        base_dir = Path(self.valves.VISUAL_DIR)
+        if not base_dir.exists() or not base_dir.is_dir():
+            return "La cartella memoryvision non esiste o non è accessibile."
+
+        allowed_ext = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}
+        try:
+            images = [
+                f for f in base_dir.iterdir()
+                if f.is_file() and f.suffix.lower() in allowed_ext
+            ]
+            con_nota = sum(
+                1 for image_path in images
+                if image_path.with_suffix(".txt").is_file()
+            )
+        except OSError as exc:
+            return (
+                "Non riesco a contare le immagini in memoryvision: "
+                f"{type(exc).__name__}."
+            )
+
+        totale = len(images)
+        senza_nota = totale - con_nota
+        return (
+            f"MEMORYVISION: {totale} immagini totali. "
+            f"{con_nota} con nota testuale .txt associata; "
+            f"{senza_nota} senza nota. "
+            "Il conteggio riguarda i file presenti, non la verifica del loro contenuto."
+        )
 
     # ------------------------------------------------------------------
     # VALUTAZIONE VISIVA E IDENTIFICAZIONE CON GEMMA 4
