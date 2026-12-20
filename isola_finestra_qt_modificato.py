@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.1.0
+version: 1.2.0
+
+1.2.0 — PRESERVA IL NUOVO STATO CORPOREO
+  componi_stato() conserva le attività corporee strutturate e non
+  ripristina la frase di inattività finché un'attività è in corso.
 
 1.0.6 — INTUIZIONI DEDUPLICATE E CON METADATI
   Il TAB Intuizioni elimina i duplicati di visualizzazione usando il testo
@@ -588,7 +592,13 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
     m_isola = re.search(r"Isola si trova in ([^.]+)\.", letto or "")
     m_emi = re.search(r"Emi si trova in ([^.]+)\.", letto or "")
     m_stato = re.search(r"(Non sta compiendo[^.]*\.)", letto or "")
-    m_interazione = re.search(r"(Interazione fisica in corso: [^.]*\.)", letto or "")
+    m_attivita = re.search(
+        r"(Attività corporea in corso \[(?:individuale|contatto|reciproca|condivisa)\] \((?:Emi(?:, Isola)?|Isola)\): [^.]*\.)",
+        letto or "",
+    )
+    m_interazione_legacy = re.search(
+        r"(Interazione fisica in corso: [^.]*\.)", letto or ""
+    )
     if chi == "emi":
         etichetta_emi = (stanza_nuova or "").strip()
         etichetta_isola = m_isola.group(1).strip() if m_isola else ""
@@ -601,10 +611,12 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
         parti.append(f"Isola si trova in {etichetta_isola}.")
     if etichetta_emi:
         parti.append(f"Emi si trova in {etichetta_emi}.")
-    if m_stato:
+    if m_attivita:
+        parti.append(m_attivita.group(1).strip())
+    elif m_interazione_legacy:
+        parti.append(m_interazione_legacy.group(1).strip())
+    elif m_stato:
         parti.append(m_stato.group(1).strip())
-    if m_interazione:
-        parti.append(m_interazione.group(1).strip())
     return " ".join(parti)
 
 
