@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.1
+version: 1.8.2
 
 1.8.1 — ARRESTO ORDINATO DEI WORKER
   CicloPonte registra polling, iniziative e percezioni sonore; chiudi()
@@ -319,7 +319,7 @@ class CicloPonte:
                 with self._mx_worker:
                     self._workers.discard(threading.current_thread())
 
-        worker = threading.Thread(target=esegui, daemon=True, name=name)
+        worker = threading.Thread(target=esegui, daemon=False, name=name)
         with self._mx_worker:
             if self._chiuso.is_set():
                 return None
