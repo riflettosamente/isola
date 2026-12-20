@@ -1,34 +1,183 @@
-version: 2.27.0
+version: 2.28.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.27.0 — 19-12-2026
+Versione: 2.28.0 — 20-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
-La tabella e le sezioni tecniche riportate sotto conservano la fotografia
-del progetto al 15-12-2026 (versione 2.26.0). Dopo il ripristino e gli
-interventi del 19-12, quei riferimenti a versioni e flussi non descrivono
-piu' il runtime corrente e NON devono essere usati come istruzioni operative.
 
-Per lo stato corrente del codice fanno fede:
-- VERIFICA.md: moduli, comportamento implementato e verifiche statiche;
-- ROADMAP_ISOLA.md: attività operative e prove ancora da eseguire.
+Questa apertura descrive lo stato corrente del progetto su main dopo
+l'implementazione e la revisione integrata delle fasi A-D del Controllore.
+Le sezioni successive, a partire dalla fotografia del 15-12-2026,
+sono materiale storico: conservate per ricostruire decisioni e modifiche,
+ma NON devono essere interpretate come descrizione operativa del codice
+corrente quando riportano versioni o flussi precedenti.
 
-ALLINEAMENTO CORRENTE SU main (19-12-2026)
-- isola_controllore.py 1.1.4: decisioni AFK, applicazione degli esiti,
-  report colloquiale Tempo Libero mantenuto in coda fino alla generazione
-  effettiva; nessuna duplicazione del report in un turno chat.
-- isola_pianificatore.py 0.15.5: decisione Gemma per richieste Emi e
-  iniziative AFK; nessun parametro o ramo staged progressivo.
-- isola_validazione_piano.py: normalizzazione strutturale; i campi
-  condivisa e rivalutabile accettano solo booleani effettivi.
-- isola_azioni.py: motore degli episodi e dei passi; non viene sostituito
-  dal Controllore e non contiene il vecchio ingresso staged nel flusso
-  operativo corrente.
-- Il Controllore non è un secondo decisore: mantiene coerenza di stato,
-  tempo e mondo e applica gli esiti decisi da Isola tramite Gemma.
+Per lo stato corrente fanno fede:
+- i sorgenti effettivi sul branch main;
+- VERIFICA.md, per modifiche implementate, controlli statici e limiti noti;
+- ROADMAP_ISOLA.md, per le attività operative, da riallineare alle
+  versioni correnti prima di usarla come checklist esecutiva.
 
-La verifica attuale è statica. Le nuove modifiche AFK e la validazione
-dei booleani richiedono ancora prove sul PC con LM Studio.
+RIFERIMENTO
+
+- Repository: riflettosamente/isola, branch main.
+- Ultimo commit documentale: fe5aaed57bf15e2de7904d9dfe1cedb08deb8326.
+- Snapshot del codice verificato per le fasi A-D:
+  0b3ec499bc2e57be484c34bd1082c20014df5025.
+- VERIFICA.md è stato aggiornato con la revisione integrata delle fasi A-D.
+- Le modifiche successive a quello snapshot sono documentali.
+
+STATO CORRENTE DEI MODULI PRINCIPALI
+
+MODULO                           VERSIONE   RUOLO
+isola_customtkinter.pyw          1.8.2      Shell di avvio e CicloPonte;
+                                             coordina i servizi e i worker
+isola_controllore.py             1.3.5      Controllore: iniziative AFK,
+                                             ripresa, report, Pensieri,
+                                             worker e coordinamento
+isola_finestra_qt_modificato.py  1.3.2      UI PySide6; timer e arresto
+                                             centralizzato dei servizi
+isola_pianificatore.py            0.15.5     Decisioni Gemma per richieste
+                                             Emi e iniziative autonome
+isola_azioni.py                  0.12.1     Motore degli episodi e dei passi;
+                                             richieste Emi e iniziative AFK
+isola_conversazione.py           0.5.17     Chat, prompt, strumenti e
+                                             contesto corporeo
+isola_llm.py                     0.1.4      Worker unico verso LM Studio
+isola_memoria.py                 0.2.6      Memoria SQLite e proiezione
+isola_posizioni.py               0.8.0      Presenza e stato corporeo
+isola_cognizione.py              0.3.1      Ciclo cognitivo di Isola
+isola_cognitive_engine.py        0.7.3      Nucleo cognitivo e tracce interiori
+
+Il file isola_pensiero.pyw resta fuori dal runtime attivo e non deve essere
+modificato come parte delle attività correnti, salvo richiesta esplicita.
+OpenWebUI è fuori dal percorso applicativo attivo. Il runtime di riferimento
+è la shell con finestra PySide6/Qt.
+
+REVISIONE INTEGRATA DEL CONTROLLore — FASI A-D
+
+FASE A — RIPRESA ATOMICA DELLE ATTIVITÀ
+- La ripresa e l'abbandono verificano l'identificatore dell'episodio
+  valutato prima di modificare lo stato.
+- La cancellazione e il rilascio della sospensione sono coordinati sotto
+  _mx_avanzamento.
+- Il resoconto terminale viene acquisito dopo la cancellazione, evitando
+  di registrare una copia precedente dello stato.
+- Anche il fallback senza Pianificatore passa l'ID atteso: una valutazione
+  obsoleta non deve poter liberare la sospensione di un episodio nuovo.
+
+FASE B — REPORT E VOCI
+- _mx_report protegge coda, prenotazioni e stato dei report pendenti.
+- _mx_voce rende atomica la prenotazione della generazione vocale.
+- Chat e voce autonoma condividono le prenotazioni: un report non viene
+  consegnato due volte dai due percorsi.
+- Il report viene rimosso soltanto dopo generazione riuscita; in caso di
+  errore resta pendente.
+- Le chiamate a Conversazione/Gemma e gli aggiornamenti UI avvengono fuori
+  dai lock.
+
+FASE C — CACHE DEI DESIDERI
+- Letture, scritture, coda e tentativi sono sincronizzati con _mx_sintesi.
+- Le letture pubbliche restituiscono una copia della cache.
+- Le scritture della cache sono atomiche.
+- Un ID resta prenotato durante l'elaborazione, impedendo richieste
+  duplicate per lo stesso desiderio.
+- Il worker ricontrolla la cache prima della chiamata a Gemma e rilascia
+  sempre la prenotazione nel finally.
+- La chiamata al modello avviene fuori dal lock.
+
+FASE D — ARRESTO ORDINATO
+- Controllore e CicloPonte registrano i worker gestiti, rifiutano nuovi
+  avvii dopo l'inizio dell'arresto e attendono i worker già attivi.
+- I worker gestiti da Controllore e Ponte sono non-daemon.
+- Memoria.chiudi() acquisisce il lock del database prima di commit/close.
+- La UI ferma i timer; il coordinatore arresta Ponte e Controllore prima
+  di Conversazione, Memoria e LLM.
+- IsolaLLM.stop() restituisce un esito verificabile; il coordinatore
+  ripete l'attesa finché il worker LLM non risulta terminato.
+
+TRADE-OFF DI CHIUSURA
+Se un worker del Ponte o del Controllore resta bloccato, la chiusura
+dell'applicazione può attendere indefinitamente. È una scelta deliberata:
+non si chiudono risorse ancora utilizzate e non si lascia terminare il
+processo mentre un worker non-daemon è ancora attivo.
+
+INTERAZIONI CORPOREE E AFK
+
+- Lo stato corporeo strutturato distingue attività individuali, contatti
+  in entrambe le direzioni, interazioni reciproche e attività condivise.
+- La decisione AFK riceve lo stato corporeo verificato. Se Isola mantiene
+  un contatto, la decisione può essere registrata come condivisa senza
+  creare un episodio fittizio né inventare un'escalation.
+- Il Controllore non blocca un'iniziativa AFK soltanto perché è attivo un
+  contatto corporeo.
+- La UI AZIONI può mostrare lo stato corporeo anche senza un episodio
+  del motore azioni.
+- Se il contatto è ancora attivo quando Emi disattiva AFK, viene accodato
+  un report dedicato.
+
+Limite noto: il report del contatto viene accodato alla disattivazione
+AFK soltanto se il contatto risulta ancora attivo in quel momento.
+Questa revisione non dimostra che ogni decisione di terminare il contatto
+sia già collegata alla chiamata dello strumento
+aggiorna_interazione_corporea(..., fine=True).
+
+VERIFICHE E LIMITI
+
+- 17 controlli statici integrati sulle fasi A-D sono risultati superati.
+- Sono stati verificati i lock, le prenotazioni, le identità degli episodi,
+  la registrazione dei worker e l'ordine di arresto.
+- Non sono stati eseguiti py_compile, test automatici o test runtime
+  su Windows/LM Studio per questa revisione.
+- La verifica statica non dimostra da sola il comportamento temporale
+  dei thread, la consegna reale dei report, né la chiusura con richieste
+  Gemma effettivamente in corso.
+
+PROSSIME VERIFICHE PRATICHE
+
+1. Avviare Isola e chiuderla mentre Gemma sta generando una risposta.
+2. Chiudere Isola con un'iniziativa AFK in corso.
+3. Chiudere Isola mentre è in corso una sintesi di un Desiderio.
+4. Verificare che report AFK e report di contatto arrivino una sola volta
+   e restino pendenti se la generazione fallisce.
+5. Verificare la coerenza tra stato corporeo, TAB AZIONI e report quando
+   un contatto condiviso continua durante AFK.
+6. Verificare il comportamento in caso di worker che supera il timeout
+   di attesa.
+
+VINCOLI ARCHITETTURALI DA PRESERVARE
+
+- Gemma 4 e LM Studio restano il decisore linguistico; il Controllore
+  coordina stato, tempi, thread e applicazione degli esiti.
+- IsolaLLM resta il worker unico verso LM Studio.
+- Non modificare modello, configurazione LM Studio, temperatura,
+  parametri di campionamento o budget token senza una richiesta esplicita.
+- Le richieste di azione di Emi restano distinte dalle iniziative autonome
+  di Isola. La semplificazione del flusso AFK non deve alterare il percorso
+  delle azioni richieste da Emi.
+- Il motore isola_azioni.py resta responsabile degli episodi e dei passi.
+- La cronologia conversazionale e i resoconti delle azioni restano distinti:
+  i record origine="azione" sono conservati in SQLite ma esclusi dalla
+  normale storia chat.
+- Non reintrodurre il flusso progressivo staged rimosso.
+- Non riattivare il runtime OpenWebUI né modificare i file legacy fuori
+  perimetro.
+- Non introdurre un secondo motore cognitivo o un secondo worker LLM.
+
+NOTA SULLE NOTE NEI FILE PYTHON
+
+Le intestazioni, i commenti e le docstring dei moduli Python non vengono
+inviati automaticamente a Gemma e non rallentano LM Studio. Possono
+incidere sul prompt soltanto se il programma li legge esplicitamente e
+li inserisce nel contesto della richiesta. Non eliminare documentazione
+utile per un presunto vantaggio prestazionale senza aver prima verificato
+un percorso concreto che la carichi nel prompt.
+
+==============================================================
+ARCHIVIO DELLE FOTOGRAFIE E DELLE ANALISI PRECEDENTI
+Le sezioni seguenti sono storiche e vanno consultate come cronologia,
+non come fotografia del runtime corrente.
+==============================================================
 
 ==============================================================
 FOTOGRAFIA STORICA DEL 15-12-2026 (VERSIONE 2.26.0)
