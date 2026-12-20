@@ -2,10 +2,12 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.3.2
 
-1.3.1 — ARRESTO CENTRALIZZATO E VERIFICABILE
+1.3.2 — ARRESTO CENTRALIZZATO E VERIFICABILE
   I timer UI si fermano separatamente; il coordinatore arresta Ponte e
   Controllore prima di Conversazione, Memoria e LLM. Un worker non
   terminato impedisce la chiusura delle risorse che potrebbe usare.
+  Il coordinatore attende nuovamente e non lascia che il processo esca
+  mentre un worker non-daemon e' ancora attivo.
 
 1.2.0 — PRESERVA IL NUOVO STATO CORPOREO
   componi_stato() conserva le attività corporee strutturate e non
@@ -2543,8 +2545,9 @@ class FinestraQt(QMainWindow):
 def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
     """Arresta i worker prima di chiudere le risorse che usano.
 
-    Se Ponte o Controllore non terminano, Conversazione, Memoria e LLM
-    restano aperti: chiuderli sotto un worker attivo sarebbe insicuro.
+    Attende Ponte e Controllore prima di chiudere Conversazione, Memoria
+    e LLM. I timeout vengono ritentati: il processo non esce lasciando
+    worker attivi e risorse ancora in uso.
     """
     for nome, oggetto, metodo in (
         ("Ponte", pezzi.get("ciclo_ponte"), "chiudi"),
