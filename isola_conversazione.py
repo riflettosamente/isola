@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.15
+version: 0.5.16
 
 0.5.15 — VERIFICA VISIVA CONTINUA
   La domanda originale accompagna l'analisi automatica; i follow-up
@@ -525,7 +525,10 @@ class Conversazione:
                 risultato = asyncio.run(risultato)
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
-            visivi = {"identify_image", "check_visual_memories", "visual_search", "identify_reverse_image"}
+            visivi = {
+                "identify_image", "check_visual_memories", "visual_search",
+                "identify_reverse_image", "search_and_save_image",
+            }
             prefissi_errore = (
                 "Errore durante l'analisi visiva:",
                 "Analisi visiva non riuscita:",
@@ -553,8 +556,15 @@ class Conversazione:
             self._registra_audit(nome, argomenti, "ERROR",
                                  type(errore).__name__, inizio)
             notifica("ERROR")
-            if nome in {"identify_image", "check_visual_memories", "visual_search", "identify_reverse_image"}:
-                return json.dumps({"__isola_visual_error__": True}, ensure_ascii=False)
+            if nome in {
+                "identify_image", "check_visual_memories", "visual_search",
+                "identify_reverse_image", "search_and_save_image",
+            }:
+                return json.dumps({
+                    "__isola_visual_error__": True,
+                    "fase": "esecuzione",
+                    "dettaglio": f"{type(errore).__name__}: {errore}",
+                }, ensure_ascii=False)
             return json.dumps({"errore": f"{type(errore).__name__}: {errore}"})
 
     def _registra_audit(self, nome: str, argomenti: Any, esito: str,
@@ -796,7 +806,7 @@ class Conversazione:
         strumento_non_visivo_richiesto = False
         nomi_strumenti_visivi = {
             "identify_image", "check_visual_memories",
-            "visual_search", "identify_reverse_image",
+            "visual_search", "identify_reverse_image", "search_and_save_image",
         }
 
         # Un nome immagine reale e univoco in MemoryVision attiva la
