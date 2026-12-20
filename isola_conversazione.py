@@ -394,7 +394,7 @@ class Conversazione:
             else "posizione di Isola non verificabile: non assumere alcuna stanza"
         )
         attivita_corporea = re.search(
-            r"(Attività corporea in corso [[](?:individuale|contatto|reciproca|condivisa)[]]: [^.]*\.)",
+            r"(Attività corporea in corso \[(?:individuale|contatto|reciproca|condivisa)\] \((?:Emi(?:, Isola)?|Isola)\): [^.]*\.)",
             stato_corporeo or "",
         )
         interazione_legacy = re.search(
