@@ -398,9 +398,10 @@ class Tools:
             if not str(description or "").strip():
                 return "Errore: OSSERVAZIONE vuota. Nessuna nota è stata salvata."
             nota = leggi_nota(description)
-            if nota["formato"] == "sezioni":
-                if not nota["osservazione"].strip():
-                    return "Errore: la sezione OSSERVAZIONE è vuota. Nessuna nota è stata salvata."
+            if nota["formato"] != "sezioni":
+                return "Errore: la descrizione deve contenere la sezione OSSERVAZIONE:. Nessuna nota è stata salvata."
+            if not nota["osservazione"].strip():
+                return "Errore: la sezione OSSERVAZIONE è vuota. Nessuna nota è stata salvata."
                 content = formatta_nota(
                     title or nota["titolo"],
                     nota["osservazione"],
