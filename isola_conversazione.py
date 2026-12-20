@@ -704,6 +704,7 @@ class Conversazione:
                     except Exception:  # noqa: BLE001 — il callback non blocca i tool
                         LOGGER.debug("Callback chiamata strumento fallito", exc_info=True)
 
+                inizio_validazione = time.perf_counter()
                 raw_argomenti = funzione.get("arguments")
                 try:
                     argomenti = json.loads(
@@ -716,7 +717,7 @@ class Conversazione:
                         f"argomenti JSON non validi: {type(errore).__name__}: {errore}"
                     )
                     self._registra_audit(
-                        nome, raw_argomenti, "INVALID_ARGS", dettaglio, time.perf_counter()
+                        nome, raw_argomenti, "INVALID_ARGS", dettaglio, inizio_validazione
                     )
                     risultato = json.dumps(
                         {"errore": dettaglio,
