@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.0
+version: 1.8.1
+
+1.8.1 — ARRESTO ORDINATO DEI WORKER
+  CicloPonte registra polling, iniziative e percezioni sonore; chiudi()
+  attende tutti i worker e segnala se il timeout viene superato.
 
 1.8.0 — ESTENSIONE DELLO STATO CORPOREO
   Lo strumento registra attività individuali, contatti in entrambe le
@@ -187,7 +191,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 sys.dont_write_bytecode = True
 
