@@ -112,14 +112,15 @@ def leggi_interazione_corporea(uploads_dir) -> dict:
         return {"attiva": False, "tipo": "", "descrizione": ""}
 
     nuova = re.search(
-        r"Attività corporea in corso [[](individuale|contatto|reciproca|condivisa)[]]: ([^.]+)\.",
+        r"Attività corporea in corso \[(individuale|contatto|reciproca|condivisa)\] \((Emi(?:, Isola)?|Isola)\): ([^.]+)\.",
         testo, flags=re.IGNORECASE,
     )
     if nuova:
         return {
             "attiva": True,
             "tipo": nuova.group(1).lower(),
-            "descrizione": nuova.group(2).strip(),
+            "partecipanti": [x.strip() for x in nuova.group(2).split(",")],
+            "descrizione": nuova.group(3).strip(),
             "legacy": False,
         }
     legacy = re.search(r"Interazione fisica in corso: ([^.]+)\.", testo)
@@ -127,6 +128,7 @@ def leggi_interazione_corporea(uploads_dir) -> dict:
         return {
             "attiva": True,
             "tipo": "contatto",
+            "partecipanti": ["Emi", "Isola"],
             "descrizione": legacy.group(1).strip(),
             "legacy": True,
         }
@@ -211,7 +213,11 @@ def aggiorna_interazione_corporea(
     if not partecipanti_norm:
         return "Partecipanti dell'attività non validi."
 
-    frase = f"Attività corporea in corso [{tipo}]: {descrizione}."
+    partecipanti_testo = ", ".join(partecipanti_norm)
+    frase = (
+        f"Attività corporea in corso [{tipo}] ({partecipanti_testo}): "
+        f"{descrizione}."
+    )
 
     def inizia(testo):
         testo = re.sub(pattern_attivita, "", testo, count=1).strip()
