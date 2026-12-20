@@ -2,6 +2,10 @@
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
 version: 0.2.6
 
+0.2.6 - CHIUSURA SQLITE SINCRONIZZATA
+  chiudi() acquisisce lo stesso RLock usato dalle operazioni sul database,
+  attende quelle gia' in corso e resta idempotente.
+
 0.2.4 — RICERCA PER ARGOMENTO (H24 recupero ricordi)
   messaggi() accetta anche q: filtro di lettura "instr(lower(testo),
   lower(?)) > 0" aggiunto alla WHERE esistente. Nessun jolly (no LIKE),
