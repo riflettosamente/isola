@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.0.6
+version: 1.1.0
 
 1.0.6 — INTUIZIONI DEDUPLICATE E CON METADATI
   Il TAB Intuizioni elimina i duplicati di visualizzazione usando il testo
@@ -712,6 +712,7 @@ class FinestraQt(QMainWindow):
         self._anim_colore = QT_TESTO
 
         self._costruisci()
+        self._aggiorna_afk()
 
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
@@ -934,6 +935,43 @@ class FinestraQt(QMainWindow):
             self._tool_widget_in_corso.pop(chiave, None)
         self._scorri_in_fondo()
 
+    def _imposta_afk(self, abilitato: bool) -> None:
+        """Comanda le iniziative autonome, senza toccare i Pensieri."""
+        try:
+            self.ctrl.imposta_afk_abilitato(bool(abilitato))
+        except Exception:  # noqa: BLE001
+            self.interruttore_afk.blockSignals(True)
+            self.interruttore_afk.setChecked(not abilitato)
+            self.interruttore_afk.blockSignals(False)
+            return
+        self._aggiorna_afk()
+        self.barra.setText(
+            "AFK attivato: iniziative disponibili tra 30 secondi"
+            if abilitato else
+            "AFK disattivato: l'attività in corso terminerà")
+
+    def _aggiorna_afk(self) -> None:
+        """Allinea pulsante e conto alla rovescia allo stato del Controllore."""
+        try:
+            stato = self.ctrl.stato_afk()
+        except Exception:  # noqa: BLE001
+            return
+        abilitato = bool(stato.get("abilitato"))
+        rimanenti = int(stato.get("secondi_rimanenti") or 0)
+        self.interruttore_afk.blockSignals(True)
+        if self.interruttore_afk.isChecked() != abilitato:
+            self.interruttore_afk.setChecked(abilitato)
+        self.interruttore_afk.setText(
+            f"AFK ON · {rimanenti}s" if abilitato and rimanenti > 0
+            else "AFK ON" if abilitato else "AFK OFF")
+        self.interruttore_afk.blockSignals(False)
+        self.interruttore_afk.setToolTip(
+            "AFK attivo: Isola può avviare iniziative autonome"
+            if abilitato and rimanenti == 0 else
+            f"AFK attivo: prima iniziativa tra {rimanenti} secondi"
+            if abilitato else
+            "AFK disattivato: nessuna nuova iniziativa autonoma")
+
     def _imposta_pensieri(self, abilitati: bool) -> None:
         """Comanda il solo ciclo dei pensieri autonomi."""
         try:
@@ -975,6 +1013,22 @@ class FinestraQt(QMainWindow):
         lt.addWidget(self.etichetta_titolo)
         lt.addWidget(sotto)
         lt.addStretch()
+        self.interruttore_afk = QPushButton("AFK OFF")
+        self.interruttore_afk.setObjectName("interruttore_afk")
+        self.interruttore_afk.setCheckable(True)
+        self.interruttore_afk.setChecked(False)
+        self.interruttore_afk.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.interruttore_afk.setFixedWidth(112)
+        self.interruttore_afk.setToolTip(
+            "Attiva le iniziative autonome dopo 30 secondi")
+        self.interruttore_afk.setStyleSheet(
+            "QPushButton { background: #49363a; color: #e4a6a6; "
+            "border: 1px solid #80565b; border-radius: 8px; "
+            "padding: 5px 8px; font-weight: bold; }"
+            "QPushButton:checked { background: #25483f; color: #a9dfbd; "
+            "border-color: #477a62; }")
+        self.interruttore_afk.toggled.connect(self._imposta_afk)
+        lt.addWidget(self.interruttore_afk)
         self.spia = QLabel("●")
         self.spia.setStyleSheet(f"color: {QT_VERDE}; font-size: 12px;")
         self.etichetta_versione = QLabel("in ascolto")
@@ -1705,6 +1759,7 @@ class FinestraQt(QMainWindow):
     def _tick(self) -> None:
         try:
             self.ctrl.tick()
+            self._aggiorna_afk()
             for pacco in self.ctrl.svuota_pensieri():
                 try:
                     emozione, colore, testo, categoria, provenienza = pacco
