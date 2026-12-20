@@ -568,13 +568,13 @@ class Tools:
             return f"Immagine '{raw_target}' non trovata in memoryvision."
 
         extra = (
-            f"DOMANDA SPECIFICA: {domanda.strip()}\\n"
+            f"DOMANDA SPECIFICA: {domanda.strip()}\n"
             if domanda and domanda.strip()
             else ""
         )
         risposta = (
             "RISPOSTA ALLA DOMANDA: [risposta puntuale, basata esclusivamente "
-            "sui pixel; se il dettaglio non e' visibile, dichiaralo].\\n"
+            "sui pixel; se il dettaglio non e' visibile, dichiaralo].\n"
             if domanda and domanda.strip()
             else ""
         )
@@ -604,15 +604,15 @@ class Tools:
                                     "Non aggiungere elementi plausibili ma non visibili. "
                                     "Se un dettaglio e' piccolo, sfocato, coperto o "
                                     "ambiguo, dichiaralo esplicitamente. Distingui "
-                                    "sempre osservazioni certe e incertezze.\\n"
-                                    f"{extra}\\n"
-                                    "Organizza la risposta in questo formato:\\n"
+                                    "sempre osservazioni certe e incertezze.\n"
+                                    f"{extra}\n"
+                                    "Organizza la risposta in questo formato:\n"
                                     f"{risposta}"
                                     "DESCRIZIONE: [soggetti, oggetti, numero e posizione "
                                     "degli elementi, posture, abiti, colori, sfondo, "
-                                    "composizione e dettagli effettivamente visibili]\\n"
+                                    "composizione e dettagli effettivamente visibili]\n"
                                     "TESTI VISIBILI: [trascrizione fedele di scritte e "
-                                    "numeri leggibili, oppure 'Nessuno' o 'Non leggibili']\\n"
+                                    "numeri leggibili, oppure 'Nessuno' o 'Non leggibili']\n"
                                     "DETTAGLI INCERTI: [elementi non distinguibili con "
                                     "sicurezza, oppure 'Nessuno']"
                                 ),
@@ -633,7 +633,7 @@ class Tools:
             return f"Errore durante l'analisi visiva: {str(e)}"
 
         return (
-            f"OSSERVAZIONE DIRETTA DEI PIXEL ({source_label})\\n\\n"
+            f"OSSERVAZIONE DIRETTA DEI PIXEL ({source_label})\n\n"
             f"{vision_text}"
         )
 
