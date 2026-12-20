@@ -822,7 +822,10 @@ class Conversazione:
                 errore_tool_visivo = (
                     nome in nomi_strumenti_visivi
                     and isinstance(risultato_json, dict)
-                    and risultato_json.get("__isola_visual_error__") is True
+                    and (
+                        risultato_json.get("__isola_visual_error__") is True
+                        or "errore" in risultato_json
+                    )
                 )
                 if errore_tool_visivo:
                     errore_visivo = True
