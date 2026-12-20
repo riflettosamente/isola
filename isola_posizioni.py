@@ -161,7 +161,7 @@ def aggiorna_interazione_corporea(
         return "Stato non valido."
 
     pattern_attivita = (
-        r"\s*(?:Attività corporea in corso \[[^]]+\] \([^)]*\]|"
+        r"\s*(?:Attività corporea in corso \[[^]]+\] \([^)]*\)|"
         r"Interazione fisica in corso): [^.]*\."
     )
     frase_inattiva = "Non sta compiendo alcuna azione fisica."
