@@ -546,10 +546,9 @@ class Tools:
 
     def identify_image(self, target: str, domanda: str = "") -> str:
         """
-        Osserva un'immagine (nome file in memoryvision oppure URL http/https)
-        con Gemma 4 per estrarre indizi visivi oggettivi, iscrizioni ed eventuali
-        ipotesi, e cerca riscontri testuali sul web tramite search_web.
-        'domanda' (opzionale): domanda puntuale su un dettaglio visivo.
+        Osserva direttamente i pixel di un'immagine (memoryvision oppure URL).
+        Restituisce una descrizione visiva neutrale, senza ricerca web automatica.
+        'domanda' (opzionale): domanda puntuale su un dettaglio visibile.
         """
         raw_target = (target or "").strip()
         if not raw_target:
@@ -568,11 +567,16 @@ class Tools:
         else:
             return f"Immagine '{raw_target}' non trovata in memoryvision."
 
-        extra = f"DOMANDA SPECIFICA: {domanda.strip()}\n\n" if domanda and domanda.strip() else ""
+        extra = (
+            f"DOMANDA SPECIFICA: {domanda.strip()}\\n"
+            if domanda and domanda.strip()
+            else ""
+        )
         risposta = (
-            "RISPOSTA ALLA DOMANDA: [risposta puntuale e dettagliata, basata solo su cio\u00e8 che e' "
-            "visibile nell'immagine; se non e' visibile, dillo esplicitamente]\n"
-            if domanda and domanda.strip() else ""
+            "RISPOSTA ALLA DOMANDA: [risposta puntuale, basata esclusivamente "
+            "sui pixel; se il dettaglio non e' visibile, dichiaralo].\\n"
+            if domanda and domanda.strip()
+            else ""
         )
 
         try:
@@ -593,19 +597,24 @@ class Tools:
                             {
                                 "type": "text",
                                 "text": (
-                                    "Analizza questa immagine per aiutare Isola a capire chi o cosa "
-                                    "raffigura (ad esempio un attore, un personaggio, una statua, "
-                                    "un'opera d'arte o un monumento). Non inventare nomi se non sei "
-                                    "certa: distingue chiaramente ciò che vedi da eventuali ipotesi.\n"
-                                    f"{extra}"
-                                    "\n"
-                                    "Rispondi in italiano esattamente in questo formato:\n"
+                                    "Descrivi questa immagine in italiano basandoti "
+                                    "esclusivamente sui pixel che puoi osservare. "
+                                    "Non cercare di indovinare identita', nomi, luoghi, "
+                                    "epoche o contesti non dimostrabili dall'immagine. "
+                                    "Non aggiungere elementi plausibili ma non visibili. "
+                                    "Se un dettaglio e' piccolo, sfocato, coperto o "
+                                    "ambiguo, dichiaralo esplicitamente. Distingui "
+                                    "sempre osservazioni certe e incertezze.\\n"
+                                    f"{extra}\\n"
+                                    "Organizza la risposta in questo formato:\\n"
                                     f"{risposta}"
-                                    "SOGGETTO VISIBILE: [descrizione oggettiva di tratti somatici, posa, abiti, materiale o stile]\n"
-                                    "TESTI O ISCRIZIONI: [eventuali scritte, targhe, firme o numeri visibili, oppure 'Nessuno']\n"
-                                    "IPOTESI IDENTITA: [eventuale nome o titolo se riconoscibile, altrimenti 'Incerto']\n"
-                                    "QUERY WEB 1: [3-6 parole chiave secche per verificare l'ipotesi o il soggetto]\n"
-                                    "QUERY WEB 2: [3-6 parole chiave alternative su stile, epoca, iscrizioni o contesto visivo]"
+                                    "DESCRIZIONE: [soggetti, oggetti, numero e posizione "
+                                    "degli elementi, posture, abiti, colori, sfondo, "
+                                    "composizione e dettagli effettivamente visibili]\\n"
+                                    "TESTI VISIBILI: [trascrizione fedele di scritte e "
+                                    "numeri leggibili, oppure 'Nessuno' o 'Non leggibili']\\n"
+                                    "DETTAGLI INCERTI: [elementi non distinguibili con "
+                                    "sicurezza, oppure 'Nessuno']"
                                 ),
                             },
                         ],
@@ -623,32 +632,9 @@ class Tools:
         except Exception as e:
             return f"Errore durante l'analisi visiva: {str(e)}"
 
-        extracted_queries = []
-        for q_tag in ("QUERY WEB 1", "QUERY WEB 2"):
-            match = re.search(rf"{q_tag}[:\s]*(.+)", vision_text, re.IGNORECASE)
-            if match:
-                cleaned_q = self._clean_extracted_query(match.group(1))
-                if cleaned_q and cleaned_q.lower() not in {
-                    q.lower() for q in extracted_queries
-                }:
-                    extracted_queries.append(cleaned_q)
-
-        web_sections = []
-        for q in extracted_queries[:2]:
-            risultati = self.search_web(query=q, depth=3)
-            web_sections.append(f"--- RICERCA WEB PER: '{q}' ---\n{risultati}")
-
-        web_output = (
-            "\n\n".join(web_sections)
-            if web_sections
-            else "Nessuna query web utile generata dall'osservazione."
-        )
-
         return (
-            f"IDENTIFICAZIONE VISIVA + VERIFICA WEB ({source_label})\n\n"
-            f"--- ANALISI VISIVA DI GEMMA 4 ---\n"
-            f"{vision_text}\n\n"
-            f"{web_output}"
+            f"OSSERVAZIONE DIRETTA DEI PIXEL ({source_label})\\n\\n"
+            f"{vision_text}"
         )
 
     # ------------------------------------------------------------------
