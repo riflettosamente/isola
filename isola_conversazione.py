@@ -499,6 +499,18 @@ class Conversazione:
                 risultato = asyncio.run(risultato)
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
+            visivi = {"identify_image", "check_visual_memories", "visual_search", "identify_reverse_image"}
+            prefissi_errore = (
+                "Errore durante l'analisi visiva:",
+                "Analisi visiva non riuscita:",
+                "Non sono riuscita ad analizzare l'immagine",
+                "Non sono riuscita a scaricare l'immagine",
+                "Impossibile scaricare l'immagine",
+            )
+            if nome in visivi and risultato.startswith(prefissi_errore):
+                self._registra_audit(nome, argomenti, "ERROR", "analisi visiva non riuscita", inizio)
+                notifica("ERROR")
+                return json.dumps({"__isola_visual_error__": True}, ensure_ascii=False)
             self._registra_audit(nome, argomenti, "RETURNED", "", inizio)
             notifica("RETURNED")
             return risultato
@@ -687,6 +699,7 @@ class Conversazione:
         giri_strumenti = 0
         sequenza_tool = 0
         tentativi = 0
+        errore_visivo = False
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
             tentativi += 1
             esito = self.llm.esegui(
@@ -770,12 +783,26 @@ class Conversazione:
                         tool_call_id=tool_call_id,
                         sequence=sequenza_tool,
                     )
+                try:
+                    risultato_json = json.loads(risultato)
+                except (TypeError, json.JSONDecodeError):
+                    risultato_json = {}
+                if nome in {"identify_image", "check_visual_memories", "visual_search", "identify_reverse_image"} and isinstance(risultato_json, dict) and risultato_json.get("__isola_visual_error__") is True:
+                    contenuto = (
+                        "Non sono riuscita a osservare l'immagine: "
+                        "l'analisi visiva non è andata a buon fine. "
+                        "Non voglio inventare una descrizione."
+                    )
+                    errore_visivo = True
+                    break
                 messaggi.append({
                     "role": "tool",
                     "tool_call_id": richiesta.get("id") or "",
                     "name": nome,
                     "content": risultato,
                 })
+            if errore_visivo:
+                break
             payload["messages"] = messaggi
 
             if giri_strumenti >= MAX_GIRI_STRUMENTI:
