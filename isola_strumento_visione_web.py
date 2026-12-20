@@ -1,6 +1,6 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.3
+version: 0.3.4
 
 0.3.3 — CONTEGGIO DELLA MEMORIA VISIVA
   Aggiunge count_memory_images(): conta immagini totali e file con/senza
@@ -491,14 +491,18 @@ class Tools:
             necessita_riduzione = (
                 max(im.size) > max_side or len(img_bytes) > max_bytes
             )
-            if source_format in {"jpeg", "jpg", "jfif", "gif"} or necessita_riduzione or animated:
+            if (
+                source_format not in {"png", "webp"}
+                or necessita_riduzione
+                or animated
+            ):
                 im = im.convert("RGB")
                 if max(im.size) > max_side:
                     im.thumbnail((max_side, max_side))
                 buf = BytesIO()
                 im.save(buf, format="JPEG", quality=92, optimize=True)
                 return buf.getvalue(), "jpeg"
-            formato = "PNG" if str(mime).lower() == "png" else "WEBP"
+            formato = "PNG" if source_format == "png" else "WEBP"
             buf = BytesIO()
             if formato == "PNG":
                 im.save(buf, format=formato, optimize=True)
@@ -602,8 +606,18 @@ class Tools:
 
             content = self._chiama_llm(payload)
             match = re.search(r"punteggio[:\s]*(\d+)", content, re.IGNORECASE)
-            score = int(match.group(1)) if match else 5
-            score = max(1, min(10, score))
+            if not match:
+                raise ValueError(
+                    "Gemma non ha restituito un punteggio esplicito: "
+                    "il candidato non può essere valutato."
+                )
+            score = int(match.group(1))
+            if not 1 <= score <= 10:
+                raise ValueError(
+                    f"Punteggio Gemma fuori intervallo (1-10): {score}."
+                )
+            if not content.strip():
+                raise ValueError("Gemma ha restituito un'analisi vuota.")
             return score, content
 
         except Exception as exc:
@@ -1072,7 +1086,7 @@ class Tools:
     def _download_image(self, image_url: str):
         headers = {"User-Agent": "Mozilla/5.0"}
         max_bytes = max(1024, int(self.valves.MAX_IMAGE_BYTES))
-        allowed_types = {
+        known_types = {
             "image/jpeg": ("jpeg", ".jpg"),
             "image/png": ("png", ".png"),
             "image/webp": ("webp", ".webp"),
@@ -1110,7 +1124,10 @@ class Tools:
             )
             content_length = response.headers.get("Content-Length")
 
-            if content_type not in allowed_types:
+            if not (
+                content_type.startswith("image/")
+                or content_type == "application/octet-stream"
+            ):
                 response.close()
                 return None
 
@@ -1141,7 +1158,9 @@ class Tools:
             if not chunks:
                 return None
 
-            mime, extension = allowed_types[content_type]
+            mime, extension = known_types.get(
+                content_type, ("unknown", ".img")
+            )
             return b"".join(chunks), mime, extension
 
         return None
@@ -1201,25 +1220,51 @@ class Tools:
         best_source_url = ""
         best_title = ""
         best_extension = ".jpg"
+        diagnostica = {
+            "risultati": len(results),
+            "url_mancanti": 0,
+            "filtrati_per_sito": 0,
+            "download_falliti": 0,
+            "immagini_non_decodificabili": 0,
+            "analisi_fallite": 0,
+        }
+        errori_analisi = []
 
         for item in results:
             image_url = item.get("image")
             source_url = item.get("url", "")
             if not image_url:
+                diagnostica["url_mancanti"] += 1
                 continue
             if site_domain and not self._source_matches_site(source_url, site_domain):
+                diagnostica["filtrati_per_sito"] += 1
                 continue
             downloaded = self._download_image(image_url)
             if not downloaded:
+                diagnostica["download_falliti"] += 1
                 continue
 
             img_bytes, mime, extension = downloaded
             try:
+                img_bytes, mime = self._prepare_for_vision(img_bytes, mime)
+                extension = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}.get(
+                    mime, ".jpg"
+                )
+            except Exception as exc:
+                diagnostica["immagini_non_decodificabili"] += 1
+                errori_analisi.append(
+                    f"decodifica {type(exc).__name__}: {exc}"
+                )
+                continue
+            try:
                 score, analysis = self._evaluate_image_candidate(
                     img_bytes, mime, query, mode, domanda=domanda
                 )
-            except Exception:
-                # Un candidato non analizzato non puo' essere selezionato.
+            except Exception as exc:
+                diagnostica["analisi_fallite"] += 1
+                errori_analisi.append(
+                    f"Gemma {type(exc).__name__}: {exc}"
+                )
                 continue
 
             if score > best_score:
@@ -1237,8 +1282,13 @@ class Tools:
         if best_candidate is None:
             return {
                 "error": (
-                    "Nessuna immagine candidata e' stata analizzata correttamente "
-                    "da Gemma 4; non posso presentare un risultato come osservato."
+                    "Nessuna immagine candidata è arrivata a un'analisi valida. "
+                    f"Diagnostica: {diagnostica}. "
+                    + (
+                        "Ultimi errori: " + " | ".join(errori_analisi[-3:])
+                        if errori_analisi else
+                        "Nessuna eccezione di analisi disponibile."
+                    )
                 )
             }
 
@@ -1282,7 +1332,7 @@ class Tools:
             file_path = folder_path / f"{safe_name}_{counter}{extension}"
             counter += 1
 
-        file_path.write_bytes(result["image"])
+        note_path = file_path.with_suffix(".txt")
         timestamp_str = datetime.now().strftime("%d-%m-%Y %H:%M")
 
         metadata_content = (
@@ -1298,7 +1348,18 @@ class Tools:
             f"{result['analysis']}\n"
         )
 
-        file_path.with_suffix(".txt").write_text(metadata_content, encoding="utf-8")
+        try:
+            file_path.write_bytes(result["image"])
+            note_path.write_text(metadata_content, encoding="utf-8")
+        except Exception:
+            # La coppia immagine/nota è un'unica unità logica: se una delle
+            # due scritture fallisce, non lasciare un'immagine orfana.
+            for path in (note_path, file_path):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
         return file_path.name
 
     # ------------------------------------------------------------------
@@ -1455,7 +1516,11 @@ class Tools:
         )
 
         if "error" in result:
-            return result["error"]
+            return json.dumps({
+                "__isola_visual_error__": True,
+                "fase": "ricerca_download_analisi",
+                "dettaglio": result["error"],
+            }, ensure_ascii=False)
 
         try:
             filename = self._save_visual_memory(
@@ -1471,7 +1536,11 @@ class Tools:
             )
 
         except Exception as e:
-            return f"Errore durante il salvataggio della memoria visiva: {str(e)}"
+            return json.dumps({
+                "__isola_visual_error__": True,
+                "fase": "salvataggio",
+                "dettaglio": f"{type(e).__name__}: {e}",
+            }, ensure_ascii=False)
 
         finally:
             result.pop("image", None)
