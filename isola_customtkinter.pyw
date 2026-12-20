@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.8
+version: 1.6.9
+
+1.6.9 — CONTEGGIO MEMORYVISION
+  Registra count_memory_images per ottenere totale immagini e note
+  testuali associate, senza avviare analisi visive.
 
 1.6.8 — SCHEMI VISIONE ALLINEATI
   visual_search espone le quattro modalità effettivamente supportate
@@ -1180,6 +1184,12 @@ def costruisci(
              "memoryvision. Usalo quando Emi chiede quali immagini sono "
              "disponibili o quando non identifica un'immagine precisa.",
              {}, _vw.list_memory_images),
+            ("count_memory_images",
+             "Conta i file immagine presenti in memoryvision e distingue "
+             "quelli con una nota testuale .txt associata da quelli senza. "
+             "Usalo quando Emi chiede quante immagini sono archiviate. "
+             "Non apre le immagini e non avvia analisi con Gemma.",
+             {}, _vw.count_memory_images),
             ("identify_image",
              "Osserva direttamente i pixel dell'immagine con Gemma 4 "
              "e restituisce una descrizione visiva neutrale, senza ricerca "
