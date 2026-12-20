@@ -95,20 +95,16 @@ MAX_GIRI_STRUMENTI = 4
 LOGGER = logging.getLogger("isola.conversazione")
 
 # --- AUDIT DEGLI STRUMENTI (isola_tool_audit.jsonl) ---
-# Chiavi mai registrate: contenuti, credenziali, immagini grezze.
+# L'audit descrive la forma degli argomenti, non ne conserva i testi:
+# query, URL, percorsi e testo libero possono contenere dati personali
+# o credenziali anche quando il nome del parametro sembra innocuo.
 _AUDIT_SENSIBILI = ("key", "token", "password", "secret", "authorization",
                     "base64", "content", "prompt", "system")
-_AUDIT_LUNGO = 120       # massimo caratteri per un argomento testuale
 _AUDIT_FILE = "isola_tool_audit.jsonl"
 
 
 def _argomenti_sicuri(argomenti: Any) -> dict:
-    """Argomenti della chiamata, senza dati sensibili e senza corpi lunghi.
-
-    Servono per DIPINGERE l'esecuzione (quale strumento, con che parametri),
-    non per conservare il contenuto: i valori lunghi vengono troncati e le
-    chiavi sensibili omesse.
-    """
+    """Metadati degli argomenti: nessun valore testuale viene registrato."""
     if not isinstance(argomenti, dict):
         return {}
     fuori: dict[str, Any] = {}
@@ -116,19 +112,18 @@ def _argomenti_sicuri(argomenti: Any) -> dict:
         nome = str(chiave)
         if any(t in nome.casefold() for t in _AUDIT_SENSIBILI):
             fuori[nome] = "<omesso>"
-            continue
-        if isinstance(valore, (int, float, bool)) or valore is None:
+        elif isinstance(valore, bool) or valore is None:
+            fuori[nome] = valore
+        elif isinstance(valore, (int, float)):
             fuori[nome] = valore
         elif isinstance(valore, str):
-            fuori[nome] = (valore if len(valore) <= _AUDIT_LUNGO
-                           else valore[:_AUDIT_LUNGO] + "…")
+            fuori[nome] = f"<testo omesso; {len(valore)} caratteri>"
         elif isinstance(valore, (list, tuple)):
             fuori[nome] = f"[{len(valore)} elementi]"
         elif isinstance(valore, dict):
-            chiavi = ", ".join(str(k) for k in list(valore)[:6])
-            fuori[nome] = "{" + chiavi + ("…}" if len(valore) > 6 else "}")
+            fuori[nome] = f"{{oggetto; {len(valore)} campi}}"
         else:
-            fuori[nome] = type(valore).__name__
+            fuori[nome] = f"<{type(valore).__name__}>"
     return fuori
 
 # ------------------------------------------------------------------
@@ -490,7 +485,7 @@ class Conversazione:
         except Exception as errore:  # noqa: BLE001 — mai far morire il turno
             LOGGER.exception("Strumento %s fallito", nome)
             self._registra_audit(nome, argomenti, "ERROR",
-                                 f"{type(errore).__name__}: {errore}", inizio)
+                                 type(errore).__name__, inizio)
             return json.dumps({"errore": f"{type(errore).__name__}: {errore}"})
 
     def _registra_audit(self, nome: str, argomenti: Any, esito: str,
@@ -714,7 +709,7 @@ class Conversazione:
                         raise ValueError("gli argomenti dello strumento devono essere un oggetto JSON")
                 except (json.JSONDecodeError, TypeError, ValueError) as errore:
                     dettaglio = (
-                        f"argomenti JSON non validi: {type(errore).__name__}: {errore}"
+                        f"argomenti JSON non validi: {type(errore).__name__}"
                     )
                     self._registra_audit(
                         nome, raw_argomenti, "INVALID_ARGS", dettaglio, inizio_validazione
