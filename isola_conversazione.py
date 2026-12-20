@@ -660,7 +660,7 @@ class Conversazione:
             r"puoi verificare|puoi controllare|sei sicura|sei sicuro|"
             r"ricontrolla|osserva meglio|ingrandisci|"
             r"che cosa si vede|cosa si vede|cosa c['’]è|che cosa c['’]è|"
-            r"cosa dice|che cosa dice|che colore|quanti[e]?\b|"
+            r"cosa dice|che cosa dice|che colore|quant[ie]\b|"
             r"quale oggetto|quale persona|che animale|quale animale)\b"
         )
         return bool(re.search(indicatori, normalizzato, flags=re.IGNORECASE))
