@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.2
+version: 1.8.3
+
+1.8.3 — RESOCONTO DELLE ATTIVITÀ CONDIVISE AFK
+  Lo strumento corporeo notifica il Controllore solo quando la conclusione
+  dell’attività è stata effettivamente registrata, passando lo stato
+  precedente per il resoconto. Nessun episodio artificiale viene creato.
 
 1.8.2 — ARRESTO ORDINATO DEI WORKER
   CicloPonte registra polling, iniziative e percezioni sonore; chiudi()
@@ -1499,7 +1504,10 @@ def costruisci(
 
     # --- 5g. STATO CORPOREO: attività corporee ---
     try:
-        from isola_posizioni import aggiorna_interazione_corporea
+        from isola_posizioni import (
+            aggiorna_interazione_corporea,
+            leggi_interazione_corporea,
+        )
 
         def _aggiorna_interazione(
             stato: str = "", chi: str = "", azione: str = "",
@@ -1507,12 +1515,31 @@ def costruisci(
             tipo: str = "contatto", descrizione: str = "",
             partecipanti: str = "",
         ) -> str:
-            return aggiorna_interazione_corporea(
+            precedente = (
+                leggi_interazione_corporea(uploads)
+                if str(stato or "").strip().lower() == "termina"
+                else None
+            )
+            risultato = aggiorna_interazione_corporea(
                 uploads, stato=stato, chi=chi, azione=azione,
                 parte_corpo=parte_corpo, destinatario=destinatario,
                 tipo=tipo, descrizione=descrizione,
                 partecipanti=partecipanti,
             )
+            if (precedente and precedente.get("attiva")
+                    and risultato == "Attività corporea conclusa."):
+                ctrl = getattr(self, "_controllore", None)
+                notifica = getattr(
+                    ctrl, "registra_conclusione_condivisa_afk", None
+                )
+                if callable(notifica):
+                    try:
+                        notifica(precedente)
+                    except Exception:  # noqa: BLE001 — non alterare l'esito dello strumento
+                        LOGGER.exception(
+                            "Notifica conclusione attività condivisa AFK fallita"
+                        )
+            return risultato
 
         conversazione.registra_strumento(
             "aggiorna_interazione_corporea",
