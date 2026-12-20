@@ -2481,10 +2481,30 @@ class Controllore:
         except Exception:  # noqa: BLE001 — mai fermare l'invio
             LOGGER.debug("ricongiungimento non rinnovato", exc_info=True)
 
+    def _rifiuta_chat_durante_afk(self, testo: str) -> Optional[dict[str, Any]]:
+        """Riserva la chat a Isola quando AFK è ON e consuma il messaggio Ponte."""
+        if not self._afk_abilitato.is_set():
+            return None
+        try:
+            self._segna_ponte(testo)
+        except Exception:  # noqa: BLE001 — il rifiuto non dipende dal Ponte
+            LOGGER.debug("messaggio AFK non marcato per il Ponte", exc_info=True)
+        self._mostra_stato(
+            "AFK attivo: la chat è riservata a Isola. "
+            "Disattiva AFK per inviare un messaggio."
+        )
+        return {
+            "eseguito": False,
+            "motivo": "chat riservata a Isola durante AFK",
+        }
+
     def invia(self, testo: str) -> dict[str, Any]:
         testo = (testo or "").strip()
         if not testo:
             return {"eseguito": False, "motivo": "messaggio vuoto"}
+        rifiuto_afk = self._rifiuta_chat_durante_afk(testo)
+        if rifiuto_afk is not None:
+            return rifiuto_afk
         # FASE 1: qui si decide se il messaggio entra o no.
         # Prima di segnala_attivita_chat(): nessun turno comincia.
         bloccato, blocco, stato = self.gate_presenza()
@@ -2839,6 +2859,11 @@ class Controllore:
 
     def _inoltra(self, testo: str) -> dict[str, Any]:
         """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        # Seconda barriera: copre chiamate dirette e cambi AFK successivi
+        # al controllo iniziale di invia()/invia_in_thread().
+        rifiuto_afk = self._rifiuta_chat_durante_afk(testo)
+        if rifiuto_afk is not None:
+            return rifiuto_afk
         # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA. Va letta PRIMA di
         # segnala_attivita_chat(), che aggiorna l'orologio: altrimenti la
         # finestra partirebbe da questo messaggio e non da quello
@@ -3208,6 +3233,10 @@ class Controllore:
         return self._chat(testo)          # nessuna azione: chat
 
     def invia_in_thread(self, testo: str) -> None:
+        # AFK ON riserva la chat a Isola anche per l'ingresso asincrono Qt.
+        rifiuto_afk = self._rifiuta_chat_durante_afk(testo)
+        if rifiuto_afk is not None:
+            return
         # FASE 1: gate PRIMA del thread — il percorso asincrono non deve
         # mai arrivare a conversazione.rispondi()
         # E' QUESTO il percorso della finestra Qt (_invia → qui): per
