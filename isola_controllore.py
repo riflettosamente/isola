@@ -1324,7 +1324,7 @@ class Controllore:
     # ------------------------------------------------------------------
     def registra_decisione_afk(self, decisione: str, attivita: str,
                                frase: str, avviata: bool = False,
-                               motivo: str = "") -> None:
+                               motivo: str = "", mantenuta: bool = False) -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
 
         Conserva: decisione (condivisa | tempo libero), attivita' scelta,
@@ -1338,7 +1338,9 @@ class Controllore:
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
         # STATO coerente con il motore, mai anticipato: "si" SOLO dopo
         # event.ok. Se l'avvio e' stato rifiutato lo si DICE.
-        if avviata:
+        if mantenuta:
+            stato, riga_avvio = "attività condivisa mantenuta", "mantenuta"
+        elif avviata:
             stato, riga_avvio = "attività avviata", "si"
         elif motivo:
             stato, riga_avvio = ("attività non partita",
