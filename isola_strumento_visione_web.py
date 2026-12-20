@@ -1,6 +1,6 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.0
+version: 0.3.1
 
 0.3.0 — IDENTIFY_IMAGE COME OSSERVATORE VISIVO PURO
   Il prompt descrive i pixel senza imporre identificazioni o query web.
@@ -413,21 +413,30 @@ class Tools:
         try:
             im = Image.open(BytesIO(img_bytes))
             im.load()
-            # Ogni JPEG, inclusi i JFIF, viene riscritto in un JPEG RGB
-            # standard. Gli altri formati restano originali se gia' adeguati.
+            # EXIF va applicato ai byte effettivamente inviati. Le GIF
+            # vengono analizzate sul primo fotogramma, non come animazione.
             im = ImageOps.exif_transpose(im)
-            necessita_jpeg = str(mime).lower() in {"jpeg", "jpg"}
+            animated = bool(getattr(im, "is_animated", False))
+            if animated:
+                im.seek(0)
+                im.load()
             necessita_riduzione = (
                 max(im.size) > max_side or len(img_bytes) > max_bytes
             )
-            if not necessita_jpeg and not necessita_riduzione:
-                return img_bytes, mime
-            im = im.convert("RGB")
-            if max(im.size) > max_side:
-                im.thumbnail((max_side, max_side))
+            if str(mime).lower() in {"jpeg", "jpg", "gif"} or necessita_riduzione or animated:
+                im = im.convert("RGB")
+                if max(im.size) > max_side:
+                    im.thumbnail((max_side, max_side))
+                buf = BytesIO()
+                im.save(buf, format="JPEG", quality=92, optimize=True)
+                return buf.getvalue(), "jpeg"
+            formato = "PNG" if str(mime).lower() == "png" else "WEBP"
             buf = BytesIO()
-            im.save(buf, format="JPEG", quality=92, optimize=True)
-            return buf.getvalue(), "jpeg"
+            if formato == "PNG":
+                im.save(buf, format=formato, optimize=True)
+            else:
+                im.save(buf, format=formato, quality=92, method=4)
+            return buf.getvalue(), str(mime).lower()
         except Exception as exc:
             raise ValueError(
                 "Immagine non decodificabile o non convertibile in JPEG "
@@ -635,7 +644,7 @@ class Tools:
                 raise RuntimeError("LM Studio ha restituito un'analisi vuota.")
 
         except Exception as e:
-            return f"Errore durante l'analisi visiva: {str(e)}"
+            raise RuntimeError(f"Analisi visiva non riuscita: {type(e).__name__}: {e}") from e
 
         return (
             f"OSSERVAZIONE DIRETTA DEI PIXEL ({source_label})\n\n"
