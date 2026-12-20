@@ -1,6 +1,13 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.3.1
+version: 0.4.0
+
+0.4.0 — NOTE VISIVE PROTETTE E RICORDI NON SPACCIATI PER OSSERVAZIONI
+  - save_visual_note() richiede un'immagine esistente nella cartella.
+  - Prima di ogni aggiornamento conserva la nota precedente in un file
+    .precedente numerato, senza sovrascrivere copie già esistenti.
+  - check_visual_memories() marca esplicitamente le note già salvate
+    come ricordi testuali non verificati sui pixel.
 
 0.3.1 — CONVERSIONE JFIF REALE
   I file .jfif vengono decodificati con Pillow e ricodificati come JPEG
@@ -51,6 +58,7 @@ requirements: pydantic, requests, pillow
 import base64
 from pathlib import Path
 import re
+import shutil
 import requests
 from pydantic import BaseModel, Field
 
@@ -350,10 +358,31 @@ class Tools:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
             folder_path.mkdir(parents=True, exist_ok=True)
 
-            # Sicurezza: impedisce path traversal
-            img_path = (folder_path / image_name).resolve()
-            if not str(img_path).startswith(str(folder_path)):
+            # Accetta solo un nome file contenuto direttamente in memoryvision.
+            nome = str(image_name or "").strip()
+            if (
+                not nome
+                or Path(nome).name != nome
+                or "/" in nome
+                or "\\" in nome
+            ):
+                return "Errore di sicurezza: indica solo il nome del file immagine."
+
+            img_path = (folder_path / nome).resolve()
+            try:
+                img_path.relative_to(folder_path)
+            except ValueError:
                 return "Errore di sicurezza: percorso non consentito."
+
+            if not img_path.is_file():
+                return (
+                    f"Errore: l'immagine '{nome}' non esiste in memoryvision. "
+                    "Nessuna nota è stata creata."
+                )
+            if img_path.suffix.lower() not in {
+                ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"
+            }:
+                return "Errore: il file indicato non ha un'estensione immagine supportata."
 
             txt_path = img_path.with_suffix(".txt")
 
@@ -380,8 +409,28 @@ class Tools:
                 if emotion:
                     content += f"{SEZ_EMOZIONE} {emotion}"
 
+            # Conserva ogni versione precedente prima di sostituirla.
+            backup = None
+            if txt_path.is_file():
+                backup = txt_path.with_name(txt_path.name + ".precedente")
+                indice = 1
+                while backup.exists():
+                    backup = txt_path.with_name(
+                        txt_path.name + f".precedente.{indice}"
+                    )
+                    indice += 1
+                shutil.copy2(txt_path, backup)
+
             txt_path.write_text(content, encoding="utf-8")
-            return f"Successo: il file di testo '{txt_path.name}' è stato aggiornato."
+            dettaglio_backup = (
+                f" Copia precedente: '{backup.name}'."
+                if backup is not None
+                else ""
+            )
+            return (
+                f"Successo: il file di testo '{txt_path.name}' è stato aggiornato."
+                f"{dettaglio_backup}"
+            )
         except Exception as e:
             return f"Errore critico durante la scrittura del file txt: {str(e)}"
 
@@ -467,9 +516,19 @@ class Tools:
                     # riscrittura, nessuna rianalisi. Il richiamo al formato
                     # precedente vale solo per l'uscita, mai per il file.
                     description = txt_path.read_text(encoding="utf-8")
-                    if leggi_nota(description)["formato"] == "precedente":
+                    formato_nota = leggi_nota(description)["formato"]
+                    if formato_nota == "precedente":
                         description = (
-                            "(nota nel formato precedente — non riscritta)\n"
+                            "(NOTA TESTUALE SALVATA, FORMATO PRECEDENTE; "
+                            "NON E' UNA NUOVA OSSERVAZIONE DEI PIXEL. "
+                            "NON CONSIDERARLA VERIFICATA.)\n"
+                            + description
+                        )
+                    else:
+                        description = (
+                            "(NOTA TESTUALE GIA' SALVATA; NON E' UNA NUOVA "
+                            "OSSERVAZIONE DEI PIXEL E NON E' STATA VERIFICATA "
+                            "DURANTE QUESTA CONSULTAZIONE.)\n"
                             + description
                         )
 
