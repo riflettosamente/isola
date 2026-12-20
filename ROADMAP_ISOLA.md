@@ -1,32 +1,67 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.5  
-**Aggiornata:** 19-12-2026 (allineamento Controllore 1.1.4 e rimozione riferimenti staged superati)  
+**Versione:** 1.0.6  
+**Aggiornata:** 20-12-2026 (allineamento Controllore 1.3.5 e revisione integrata fasi A-D)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
-Questo documento è il registro operativo condiviso del progetto. Serve a distinguere il codice presente, le verifiche pratiche ancora necessarie e le funzioni concordate ma non ancora realizzate.
+Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
 
-### Stato operativo e verifiche correnti — 19-12-2026
+## Stato operativo corrente — 20-12-2026
 
-- [x] Il branch `main` contiene il runtime Qt e gli interventi successivi al ripristino del 19 dicembre.
-- [x] Controllore **1.1.4**: report AFK in coda fino alla generazione effettiva; nessuna duplicazione durante un invio in corso.
-- [x] Pianificatore **0.15.5**: decisione affidata a Gemma, senza parametro o ramo progressivo staged.
-- [x] Validazione: i campi `condivisa` e `rivalutabile` accettano solo booleani effettivi.
-- [x] `VERIFICA.md` descrive lo stato implementato; `ANALISI_riutilizzo_cervello.txt` conserva la fotografia del 15 dicembre marcata come storica.
-- [ ] Sul PC: verificare con LM Studio la generazione del report AFK, un errore di generazione seguito da nuovo tentativo e l'interruzione di un'iniziativa.
-- [ ] Sul PC: riconfermare il corretto funzionamento di chat, TAB Pensieri, TAB Azioni, posizione e attività condivise dopo l'aggiornamento dei file.
+Il riferimento operativo è il branch `main`. Le sezioni storiche più avanti nel documento conservano decisioni e verifiche precedenti: quando riportano versioni o comportamenti superati, prevale questo allineamento e, per i dettagli tecnici, `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 2.28.0.
 
-Le verifiche indicate come completate qui sopra sono prove pratiche riferite al PC di Emi, non certificano automaticamente ogni funzione o ogni percorso del codice.
+### Versioni correnti dei moduli principali
 
-### Allineamento codice corrente su main
+| Modulo | Versione | Stato |
+|---|---:|---|
+| `isola_customtkinter.pyw` | 1.8.2 | Shell e CicloPonte, gestione worker |
+| `isola_controllore.py` | 1.3.5 | AFK, ripresa, report, Pensieri e coordinamento |
+| `isola_finestra_qt_modificato.py` | 1.3.2 | UI PySide6 e arresto coordinato |
+| `isola_pianificatore.py` | 0.15.5 | Decisioni Gemma per richieste e iniziative |
+| `isola_azioni.py` | 0.12.1 | Motore episodi e passi |
+| `isola_conversazione.py` | 0.5.17 | Chat, prompt, strumenti e contesto corporeo |
+| `isola_llm.py` | 0.1.4 | Worker unico verso LM Studio |
+| `isola_memoria.py` | 0.2.6 | SQLite e proiezione |
+| `isola_posizioni.py` | 0.8.0 | Presenza e stato corporeo |
+| `isola_cognizione.py` | 0.3.1 | Ciclo cognitivo |
+| `isola_cognitive_engine.py` | 0.7.3 | Nucleo cognitivo e tracce interiori |
 
-- [x] Controllore **1.1.4**: il report del Tempo Libero resta in coda fino alla generazione effettiva della risposta; gli invii in corso non vengono duplicati né reinseriti nel turno chat contemporaneamente.
-- [x] Validazione piano: `condivisa` e `rivalutabile` accettano soltanto booleani effettivi; niente conversione permissiva di stringhe come `"false"`.
-- [x] Il flusso progressivo staged è stato rimosso dal percorso attuale: `fase_progressiva`, `start_staged()`, `plan_next_phase()` e `judge_reply()` non sono componenti del flusso operativo da verificare o ripristinare.
-- [ ] Da verificare sul PC: report AFK generato correttamente con LM Studio, inclusi errore di generazione, interruzione e successivo nuovo tentativo.
-- [ ] Da verificare sul PC: iniziativa AFK completata e abbandonata, con coerenza tra TAB AZIONI, resoconto e messaggio in chat.
+### Implementato nel codice su main
 
-Le sezioni storiche più avanti in questo documento possono contenere riferimenti a versioni e flussi precedenti. In caso di conflitto prevalgono questo allineamento e la sezione operativa corrente di `VERIFICA.md`.
+- [x] Runtime applicativo di riferimento basato sulla shell e sulla finestra PySide6/Qt; OpenWebUI non è il percorso attivo.
+- [x] AFK manuale ON/OFF: parte soltanto quando Emi lo abilita; è previsto un intervallo iniziale di 30 secondi e un intervallo di 240 secondi tra le iniziative.
+- [x] Disattivare AFK impedisce nuove iniziative, senza interrompere automaticamente un'attività già avviata.
+- [x] Le iniziative autonome sono decise da Gemma tramite il Pianificatore e utilizzano il motore azioni esistente.
+- [x] La ripresa autonoma verifica l'identità dell'episodio prima di riprendere o abbandonare; una valutazione obsoleta non deve modificare un episodio successivo.
+- [x] I report AFK restano in coda fino alla generazione riuscita; chat e voce condividono prenotazioni per evitare doppie consegne.
+- [x] Cache delle sintesi dei Desideri sincronizzata, con prenotazione degli ID per evitare lavori duplicati.
+- [x] Stato corporeo strutturato: attività individuali, contatti, interazioni reciproche e attività condivise.
+- [x] Il Controllore e il CicloPonte registrano i worker gestiti e attendono la loro conclusione durante l'arresto.
+- [x] Chiusura SQLite protetta dal lock del database; arresto coordinato dei servizi prima della chiusura del worker LLM.
+- [x] Il flusso progressivo staged è stato rimosso dal percorso operativo: non reintrodurre `fase_progressiva`, `start_staged()`, `plan_next_phase()` o `judge_reply()` come compatibilità con versioni locali obsolete.
+
+### Verifiche statiche e prove ancora necessarie
+
+- [x] Revisione integrata delle fasi A-D: 17 controlli statici superati, documentati in `VERIFICA.md`.
+- [x] `ANALISI_riutilizzo_cervello.txt` aggiornata alla versione 2.28.0 e riallineata alle versioni correnti.
+- [ ] Eseguire `py_compile` o una verifica equivalente di compilazione sui moduli aggiornati.
+- [ ] Sul PC Windows: verificare chiusura dell'app mentre Gemma sta generando una risposta.
+- [ ] Sul PC: verificare chiusura con iniziativa AFK o sintesi di un Desiderio in corso.
+- [ ] Sul PC: verificare report AFK, errore di generazione e successivo nuovo tentativo.
+- [ ] Sul PC: verificare coerenza tra contatto corporeo, TAB AZIONI e report quando un'interazione condivisa continua durante AFK.
+- [ ] Verificare che un worker bloccato oltre il timeout mantenga il comportamento di attesa previsto.
+
+**Limite importante:** le 17 verifiche sono statiche. Non sono stati eseguiti `py_compile`, test automatici o prove runtime per la revisione A-D. Le voci sopra non vanno segnate come verificate sul PC finché non viene effettuato il collaudo con la finestra reale e LM Studio.
+
+### Regole di precedenza documentale
+
+1. Il codice su `main` determina ciò che è effettivamente implementato.
+2. `VERIFICA.md` descrive le modifiche tecniche e il tipo di verifica svolta.
+3. `ANALISI_riutilizzo_cervello.txt` descrive architettura, vincoli e fotografia corrente, mantenendo lo storico.
+4. Questa roadmap guida il lavoro futuro e distingue implementazione da collaudo.
+5. Le sezioni storiche di questa roadmap non prevalgono su questo riepilogo quando riportano versioni o flussi precedenti.
+
+---
 
 ## Legenda
 
@@ -63,8 +98,11 @@ Le sezioni storiche più avanti in questo documento possono contenere riferiment
 
 ### Da implementare
 
-- [ ] FASE 2: sospensione o interruzione ordinata dell'attività autonoma quando Emi torna a scrivere, e ripresa quando torna inattivo, senza perdere lo stato dell'attività.
-- [ ] Definire e verificare la gestione delle attività autonome che restano in corso quando arriva un nuovo messaggio di Emi.
+### Ripresa e sospensione: implementato, collaudo pendente
+
+- [x] Il Controllore gestisce sospensione e valutazione della ripresa delle attività autonome quando Emi torna a interagire.
+- [x] La decisione di riprendere o abbandonare è applicata soltanto se l'ID dell'episodio è ancora quello valutato.
+- [ ] Verificare sul PC i casi di messaggio di Emi durante un'attività, successiva inattività e ripresa/abbandono, controllando TAB AZIONI e resoconto.
 
 ---
 
@@ -73,7 +111,7 @@ Le sezioni storiche più avanti in questo documento possono contenere riferiment
 ### Implementato
 
 - [x] Pianificazione delle azioni attraverso il Pianificatore e il motore azioni esistente.
-- [x] Azioni progressive: obiettivo generale, prima fase e rivalutazione al termine di ogni fase.
+- [x] Il motore azioni gestisce gli episodi e i relativi passi; il vecchio flusso di pianificazione progressiva staged è stato rimosso. Non confondere i passi del motore con il precedente protocollo staged.
 - [x] TAB AZIONE con obiettivo, passaggi decisi e stato dell'episodio.
 - [x] Le iniziative autonome sono distinte dalle richieste di Emi.
 - [x] Le attività con `requester="isola"` non producono messaggi automatici in chat.
@@ -251,9 +289,7 @@ Il 19-12-2026 il runtime è stato riportato al commit `9590128d9f5ecda6be7f7ae2b
 
 ## 10. Nota sullo stato delle versioni
 
-La documentazione tecnica `ANALISI_riutilizzo_cervello.txt` presente nel repository deve essere confrontata con il runtime ripristinato il 19-12-2026. Le versioni e le descrizioni riferite al codice successivo al commit `9590128d9f5ecda6be7f7ae2bdf788430cb1f993` non vanno considerate automaticamente attuali.
-
-L'analisi tecnica non è stata aggiornata in questa attività. Prima di modificarla, verificare le versioni effettive dei file e preservare le informazioni storiche ancora utili.
+L'analisi tecnica è stata aggiornata alla versione 2.28.0 il 20-12-2026. La sua apertura descrive lo stato corrente e le sezioni successive conservano le fotografie storiche. In caso di discordanza prevalgono i sorgenti su `main` e le sezioni iniziali aggiornate di `VERIFICA.md` e di questa roadmap.
 
 ---
 
@@ -274,7 +310,7 @@ L'analisi tecnica non è stata aggiornata in questa attività. Prima di modifica
 
 ## 12. Controllore: confini tra coordinamento e decisione
 
-**Stato: analisi statica e interventi circoscritti sul branch `main` del 19-12-2026. Verifica runtime ancora pendente.**
+**Stato: sezione storica del 19-12-2026.** Per lo stato corrente del Controllore, comprese le fasi A-D e la sincronizzazione dei worker, fare riferimento al riepilogo iniziale e a `VERIFICA.md`.
 
 ### Responsabilità da mantenere nel Controllore
 
