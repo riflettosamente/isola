@@ -2,6 +2,11 @@
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
 version: 0.5.16
 
+0.5.16 — ERRORI DI RICERCA E ARCHIVIAZIONE MEMORYVISION
+  search_and_save_image è classificato come strumento visivo; gli errori
+  strutturati arrivano al ciclo conversazionale senza diventare narrazione
+  e vengono registrati nell'audit con esito ERROR.
+
 0.5.15 — VERIFICA VISIVA CONTINUA
   La domanda originale accompagna l'analisi automatica; i follow-up
   visivi espliciti riaprono l'ultima immagine MemoryVision osservata.
