@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.6  
-**Aggiornata:** 20-12-2026 (allineamento Controllore 1.3.5 e revisione integrata fasi A-D)  
+**Versione:** 1.0.7  
+**Aggiornata:** 20-12-2026 (aggiunta roadmap per mappa laterale della casa e movimento continuo)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
@@ -363,3 +363,40 @@ La verifica del codice attuale distingue i seguenti casi:
 
 **Prossimo passo:** verificare a runtime il comportamento del report AFK e la validazione dei dati con LM Studio, senza riaprire il vecchio flusso staged.
 
+
+
+## 13. Mappa visiva della casa e movimento continuo
+
+**Stato: requisito concordato, da progettare e implementare.** Questa funzione sostituirà i pulsanti statici usati per scegliere le stanze con una rappresentazione visiva e dinamica della casa.
+
+### Rappresentazione della casa
+
+- [ ] Creare una piantina illustrata della casa con visuale laterale, come una sezione/casa aperta che renda visibili gli ambienti interni e i collegamenti tra le stanze.
+- [ ] Rappresentare Emi e Isola con due indicatori circolari distinti (dot) posizionati all'interno degli ambienti.
+- [ ] Fare in modo che la posizione dei due dot corrisponda allo stato spaziale effettivo gestito dal runtime: la grafica non deve diventare una seconda fonte indipendente o contraddittoria della posizione.
+- [ ] Sostituire con questa mappa l'attuale interazione basata sui pulsanti statici delle stanze. La selezione o lo spostamento di Emi dovrà avvenire direttamente sulla rappresentazione della casa, secondo modalità da definire in fase di progettazione.
+
+### Movimento fluido
+
+- [ ] Quando Emi o Isola si spostano, il rispettivo dot deve attraversare lo spazio in modo continuo e fluido, non saltare istantaneamente da una stanza all'altra.
+- [ ] Il percorso deve seguire i collegamenti reali tra gli ambienti, passando da porte e passaggi rappresentati nella piantina; niente attraversamenti visivi di pareti.
+- [ ] La velocità e le transizioni devono suggerire il passo di una persona che cammina, evitando scatti e teletrasporti tra le stanze.
+- [ ] La posizione logica del runtime e la posizione grafica devono restare sincronizzate durante il movimento, al termine di un percorso e in caso di interruzione o cambio di destinazione.
+
+### Orientamento e coni di visione
+
+- [ ] Disegnare per ciascun dot un cono di visione che indichi la direzione verso cui il personaggio sta guardando.
+- [ ] Il cono rappresenta l'orientamento visivo, non soltanto la direzione dell'ultimo spostamento: una persona può fermarsi e guardare in un'altra direzione.
+- [ ] Aggiornare l'orientamento in modo fluido quando Emi o Isola girano o cambiano direzione.
+- [ ] Quando Emi e Isola sono vicini e si guardano, orientare i due coni l'uno verso l'altro, così che risultino frontalmente contrapposti.
+- [ ] Distinguere il semplice fatto di trovarsi vicini dal guardarsi reciprocamente: i coni devono fronteggiarsi quando l'interazione visiva è effettiva, non per la sola prossimità.
+- [ ] Definire come rappresentare visivamente i casi in cui uno dei due guarda altrove, non vede l'altro o si trova in un ambiente diverso.
+
+### Vincoli di coerenza
+
+- [ ] Conservare le regole già stabilite sulla posizione: Emi si sposta attraverso un'azione esplicita nella UI; Isola non deve conoscere automaticamente la stanza di Emi se il sistema non gliel'ha comunicata.
+- [ ] Integrare la mappa con il sistema esistente di posizioni, percezione e movimento, senza creare un secondo modello spaziale autonomo.
+- [ ] La mappa deve visualizzare lo stato reale disponibile al sistema e non inventare contatti visivi, direzioni dello sguardo o movimenti non avvenuti.
+- [ ] Definire in fase di progetto il layout degli ambienti, le coordinate dei percorsi, le porte, le scale o gli eventuali dislivelli, prima di implementare animazioni e coni di visione.
+
+**Criterio di completamento:** Emi e Isola sono rappresentati contemporaneamente nella casa; possono muoversi tra gli ambienti con animazioni continue lungo percorsi plausibili; ciascuno ha un orientamento visivo indipendente; quando si fermano vicini e si guardano, i coni di visione si fronteggiano. La mappa riflette sempre le posizioni e gli eventi effettivamente registrati dal runtime.
