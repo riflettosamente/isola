@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.14
+version: 0.5.15
+
+0.5.15 — VERIFICA VISIVA CONTINUA
+  La domanda originale accompagna l'analisi automatica; i follow-up
+  visivi espliciti riaprono l'ultima immagine MemoryVision osservata.
+  Il riferimento si aggiorna solo dopo un'analisi riuscita e una
+  seconda richiesta identica nello stesso turno riusa il risultato.
 
 0.5.14 — RICONOSCIMENTO DETERMINISTICO IMMAGINI MEMORYVISION
   Se il testo di Emi contiene il nome univoco di un'immagine realmente
@@ -258,6 +264,10 @@ class Conversazione:
             uploads_dir=self.uploads
         )
         self.max_storia = int(max_storia)
+
+        # Riferimento volatile all'ultima immagine MemoryVision osservata
+        # con successo. Si conserva solo il nome, mai i byte dell'immagine.
+        self._ultima_immagine_memoryvision: Optional[str] = None
 
         # O3: disattivata di default. OWUI Function scrive ancora il file.
         self._proiezione_attiva = bool(proiezione_attiva)
@@ -639,6 +649,22 @@ class Conversazione:
 
         return next(iter(corrispondenze)) if len(corrispondenze) == 1 else None
 
+    def _messaggio_riferisce_immagine(self, testo: str) -> bool:
+        """Riconosce follow-up visivi espliciti, evitando deittici generici."""
+        normalizzato = re.sub(r"\s+", " ", (testo or "").casefold()).strip()
+        indicatori = (
+            r"\b(nell['’]immagine|nell['’]immagini|nella foto|nella fotografia|"
+            r"nello scatto|sullo sfondo|in primo piano|nell['’]angolo|"
+            r"quel dettaglio|questo dettaglio|quel particolare|"
+            r"controlla meglio|guarda meglio|verifica meglio|"
+            r"puoi verificare|puoi controllare|sei sicura|sei sicuro|"
+            r"ricontrolla|osserva meglio|ingrandisci|"
+            r"che cosa si vede|cosa si vede|cosa c['’]è|che cosa c['’]è|"
+            r"cosa dice|che cosa dice|che colore|quanti[e]?\b|"
+            r"quale oggetto|quale persona|che animale|quale animale)\b"
+        )
+        return bool(re.search(indicatori, normalizzato, flags=re.IGNORECASE))
+
     # ------------------------------------------------------------------
     # Turno di chat
     # ------------------------------------------------------------------
@@ -782,22 +808,39 @@ class Conversazione:
             if not solo_isola and "identify_image" in self.strumenti
             else None
         )
+        immagine_followup = (
+            self._ultima_immagine_memoryvision
+            if (
+                not solo_isola
+                and not immagine_menzionata
+                and self._ultima_immagine_memoryvision
+                and "identify_image" in self.strumenti
+                and self._messaggio_riferisce_immagine(testo)
+            )
+            else None
+        )
+        target_immagine_turno = immagine_menzionata or immagine_followup
+        osservazione_immagine_turno = ""
         richiesta_immagine_forzata = None
-        if immagine_menzionata:
+        if target_immagine_turno:
             richiesta_immagine_forzata = [{
                 "id": f"memoryvision-{time.time_ns()}",
                 "type": "function",
                 "function": {
                     "name": "identify_image",
                     "arguments": json.dumps(
-                        {"target": immagine_menzionata},
+                        {
+                            "target": target_immagine_turno,
+                            "domanda": testo,
+                        },
                         ensure_ascii=False,
                     ),
                 },
             }]
             LOGGER.info(
-                "Immagine MemoryVision riconosciuta nel messaggio: %s",
-                immagine_menzionata,
+                "Analisi MemoryVision attivata: immagine=%s, origine=%s",
+                target_immagine_turno,
+                "nome esplicito" if immagine_menzionata else "follow-up visivo",
             )
 
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
@@ -892,12 +935,49 @@ class Conversazione:
                     )
                     notifica_evento_tool("INVALID_ARGS")
                 else:
-                    risultato = self.esegui_strumento(
-                        nome, argomenti,
-                        tool_event_callback=tool_event_callback,
-                        tool_call_id=tool_call_id,
-                        sequence=sequenza_tool,
+                    target_richiesto = str(argomenti.get("target") or "").strip()
+                    immagine_richiesta = (
+                        self._immagine_memoryvision_menzionata(target_richiesto)
+                        if nome == "identify_image" and target_richiesto
+                        else None
                     )
+                    if (
+                        nome == "identify_image"
+                        and osservazione_immagine_turno
+                        and immagine_richiesta
+                        and target_immagine_turno
+                        and immagine_richiesta.casefold() == target_immagine_turno.casefold()
+                    ):
+                        # Gemma ha richiesto una seconda volta la stessa immagine
+                        # già osservata in questo turno: restituiamo lo stesso
+                        # risultato senza ripetere la chiamata multimodale.
+                        risultato = osservazione_immagine_turno
+                        self._registra_audit(
+                            nome, argomenti, "RETURNED",
+                            "riuso osservazione già ottenuta nel turno",
+                            inizio_validazione,
+                        )
+                        notifica_evento_tool("RETURNED")
+                    else:
+                        risultato = self.esegui_strumento(
+                            nome, argomenti,
+                            tool_event_callback=tool_event_callback,
+                            tool_call_id=tool_call_id,
+                            sequence=sequenza_tool,
+                        )
+                if (
+                    nome == "identify_image"
+                    and isinstance(risultato, str)
+                    and risultato.startswith("OSSERVAZIONE DIRETTA DEI PIXEL")
+                ):
+                    osservazione_immagine_turno = risultato
+                    target_osservato = str(argomenti.get("target") or "").strip()
+                    immagine_osservata = self._immagine_memoryvision_menzionata(
+                        target_osservato
+                    ) if target_osservato else None
+                    if immagine_osservata:
+                        self._ultima_immagine_memoryvision = immagine_osservata
+                        target_immagine_turno = immagine_osservata
                 try:
                     risultato_json = json.loads(risultato)
                 except (TypeError, json.JSONDecodeError):
