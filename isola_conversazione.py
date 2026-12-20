@@ -394,14 +394,14 @@ class Conversazione:
             else "posizione di Isola non verificabile: non assumere alcuna stanza"
         )
         attivita_corporea = re.search(
-            r"(Attività corporea in corso \\[(?:individuale|contatto|reciproca|condivisa)\\]: [^.]*\\.)",
+            r"(Attività corporea in corso [[](?:individuale|contatto|reciproca|condivisa)[]]: [^.]*\.)",
             stato_corporeo or "",
         )
         interazione_legacy = re.search(
-            r"(Interazione fisica in corso: [^.]*\\.)", stato_corporeo or ""
+            r"(Interazione fisica in corso: [^.]*\.)", stato_corporeo or ""
         )
         frase_stato = re.search(
-            r"(Non sta compiendo[^.]*\\.)", stato_corporeo or ""
+            r"(Non sta compiendo[^.]*\.)", stato_corporeo or ""
         )
         if posizione_valida and frase_stato:
             dove += " " + frase_stato.group(1).strip()
@@ -411,9 +411,9 @@ class Conversazione:
             else "Nessuna attività corporea in corso."
         )
         contesto_interazione = (
-            "\\n\\n[Stato corporeo attuale, verificato dal sistema]\\n"
+            "\n\n[Stato corporeo attuale, verificato dal sistema]\n"
             + frase_corporea
-            + "\\nQuesto dato descrive un'attività corporea effettivamente "
+            + "\nQuesto dato descrive un'attività corporea effettivamente "
               "registrata. Se è condivisa o reciproca, considerala ancora in "
               "corso finché non viene registrata la sua conclusione. Non "
               "confonderla con un'azione autonoma del motore."
