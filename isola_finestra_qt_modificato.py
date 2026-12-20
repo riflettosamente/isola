@@ -106,6 +106,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -2560,12 +2561,15 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
                     f"ATTENZIONE: {nome} e' ancora in arresto; "
                     "attendo che i worker terminino prima di chiudere le risorse."
                 )
+                time.sleep(1.0)
             except Exception as errore:  # noqa: BLE001
                 print(
                     f"ATTENZIONE: errore durante l'arresto di {nome}: {errore}. "
                     "Riprovo senza chiudere le risorse."
                 )
+                time.sleep(1.0)
 
+    chiusura_completa = True
     for nome, oggetto, metodo in (
         ("Conversazione", pezzi.get("conversazione"), "chiudi"),
         ("Memoria", pezzi.get("memoria"), "chiudi"),
@@ -2573,8 +2577,8 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
     ):
         if oggetto is None:
             continue
-        try:
-            while True:
+        while True:
+            try:
                 esito = getattr(oggetto, metodo)()
                 if esito is not False:
                     break
@@ -2582,10 +2586,12 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
                     f"ATTENZIONE: {nome} e' ancora attivo; "
                     "attendo prima di terminare l'applicazione."
                 )
-        except Exception as errore:  # noqa: BLE001
-            print(f"ATTENZIONE: errore durante la chiusura di {nome}: {errore}")
-            return False
-    return True
+                time.sleep(1.0)
+            except Exception as errore:  # noqa: BLE001
+                print(f"ATTENZIONE: errore durante la chiusura di {nome}: {errore}")
+                chiusura_completa = False
+                break
+    return chiusura_completa
 
 
 def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
