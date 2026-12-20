@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.9
+version: 1.7.0
 
 1.6.9 — CONTEGGIO MEMORYVISION
   Registra count_memory_images per ottenere totale immagini e note
@@ -650,6 +650,9 @@ class CicloPonte:
         """
         if not (self.pianificatore and self.azioni and self.cognizione):
             return False
+        ctrl = getattr(self, "_controllore", None)
+        if ctrl is None or not ctrl.afk_abilitato():
+            return False
         # 1.5.0 — L'ATTIVITA' CONDIVISA NON BLOCCA PIU' LA PORTA: e' Gemma
         # a valutarla, dentro la SUA unica decisione AFK (vedi _iniziativa).
         # Il residuo viene passato come contesto, non usato come divieto.
@@ -764,6 +767,11 @@ class CicloPonte:
             if not esito:
                 LOGGER.info("AFK: nessuna decisione utilizzabile")
                 return
+            # OFF durante la chiamata a Gemma: la decisione non viene
+            # avviata né registrata come iniziativa eseguita.
+            if not ctrl.afk_abilitato():
+                LOGGER.info("AFK: disattivato durante la decisione")
+                return
             # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
             # (Doppia difesa rispetto a sanitize_afk: qui si controlla
             # anche il caso di un chiamante che bypassi il validatore.)
@@ -792,11 +800,16 @@ class CicloPonte:
             # 1) PRIMA il motore: l'avvio vale SOLO se event.ok.
             event = None
             if vuole_avviare:
-                event = self.azioni.start_afk(
-                    attivita,
-                    descrizione=frase,
-                    condivisa=(decisione == "condivisa"),
+                event = ctrl.avvia_afk_se_abilitato(
+                    lambda: self.azioni.start_afk(
+                        attivita,
+                        descrizione=frase,
+                        condivisa=(decisione == "condivisa"),
+                    )
                 )
+                if event is None:
+                    LOGGER.info("AFK: OFF ha preceduto l'avvio dell'attività")
+                    return
                 if not event.ok:
                     LOGGER.info("AFK non avviata (%s): %s",
                                 event.reason, event.display)
