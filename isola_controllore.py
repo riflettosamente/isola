@@ -709,6 +709,7 @@ class Controllore:
         self._mostra_pensiero = mostra_pensiero or (lambda *a, **k: None)
         self._mostra_risposta = mostra_risposta or (lambda *a, **k: None)
         self._mostra_stato = mostra_stato or (lambda *a: None)
+        self._mostra_tool = lambda *a, **k: None
 
         self._pausa = pausa_ms
         self._attesa_riposo = attesa_riposo_ms / 1000.0
@@ -2474,26 +2475,19 @@ class Controllore:
                 )
             callback_tool = registra_tool_memoryvision
 
+        callback_eventi_tool = self._mostra_tool
         if contesto_decisione.strip():
-            if callback_tool is not None:
-                esito = self.conversazione.rispondi(
-                    testo, contesto_decisione=contesto_decisione,
-                    tool_call_callback=callback_tool,
-                )
-            else:
-                esito = self.conversazione.rispondi(
-                    testo, contesto_decisione=contesto_decisione
-                )
+            esito = self.conversazione.rispondi(
+                testo, contesto_decisione=contesto_decisione,
+                tool_call_callback=callback_tool,
+                tool_event_callback=callback_eventi_tool,
+            )
         else:
-            if callback_tool is not None:
-                esito = self.conversazione.rispondi(
-                    testo, contesto_assenza=assenza,
-                    tool_call_callback=callback_tool,
-                )
-            else:
-                esito = self.conversazione.rispondi(
-                    testo, contesto_assenza=assenza
-                )
+            esito = self.conversazione.rispondi(
+                testo, contesto_assenza=assenza,
+                tool_call_callback=callback_tool,
+                tool_event_callback=callback_eventi_tool,
+            )
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
             for report_id in report_ids:
@@ -2518,7 +2512,8 @@ class Controllore:
             riuscito = False
             try:
                 esito = self.conversazione.rispondi(
-                    "", contesto_decisione=contesto_decisione, solo_isola=True
+                    "", contesto_decisione=contesto_decisione, solo_isola=True,
+                    tool_event_callback=self._mostra_tool,
                 )
                 riuscito = bool(esito.get("eseguito"))
                 if riuscito:
