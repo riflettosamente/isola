@@ -1,6 +1,11 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.2.2
+version: 0.3.0
+
+0.3.0 — IDENTIFY_IMAGE COME OSSERVATORE VISIVO PURO
+  Il prompt descrive i pixel senza imporre identificazioni o query web.
+  La ricerca web non parte automaticamente e resta uno strumento separato.
+  max_tokens (700), modello, worker e preparazione immagini invariati.
 
 0.2.2 — WORKER UNICO E GESTIONE DELLE ANALISI FALLITE
   Le richieste multimodali usano IsolaLLM.interprete() quando il worker
