@@ -112,7 +112,7 @@ def leggi_interazione_corporea(uploads_dir) -> dict:
         return {"attiva": False, "tipo": "", "descrizione": ""}
 
     nuova = re.search(
-        r"Attività corporea in corso \\[(individuale|contatto|reciproca|condivisa)\\]: ([^.]+)\.",
+        r"Attività corporea in corso [[](individuale|contatto|reciproca|condivisa)[]]: ([^.]+)\.",
         testo, flags=re.IGNORECASE,
     )
     if nuova:
