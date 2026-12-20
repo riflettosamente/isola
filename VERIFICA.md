@@ -1,71 +1,117 @@
 # Verifica — affidabilità dell'osservazione visiva e MemoryVision
 
 **Aggiornato:** 20-12-2026  
-**Riferimento:** branch `main`, dopo gli interventi sulla catena di osservazione delle immagini.  
-**Natura della verifica:** ispezione statica dei quattro file correnti su GitHub. Non sono stati eseguiti test sul PC Windows, `py_compile` o prove runtime con LM Studio.
+**Riferimento:** branch `main`, HEAD `86ba532298deb24ca9e01e861f480a06402cb244`.  
+**Scopo:** documentare a Gemini la modifica appena applicata e chiedere una revisione indipendente del codice.  
+**Natura della verifica di Vale:** ispezione statica dei file su GitHub e confronto dei commit. Non sono stati eseguiti `py_compile`, test automatici o prove runtime su Windows/LM Studio.
 
-Questa sezione descrive lo stato più recente e prevale sulle precedenti note storiche relative alla sola conversione JFIF e al collegamento della Visione Web al worker.
+Questa sezione sostituisce la precedente fotografia dello stato visivo. Le sezioni storiche successive sono conservate, ma non descrivono necessariamente il codice attuale.
 
-## 1. File e versioni correnti
+## 1. File modificati e versioni correnti
 
-- `isola_strumento_visione_web.py` **0.3.1**: normalizzazione dei pixel prima dell'invio multimodale e osservazione neutrale tramite `identify_image()`.
-- `isola_strumento_memoria_visiva.py` **0.5.0**: normalizzazione delle immagini MemoryVision, validazione delle osservazioni e protezione delle note salvate.
-- `isola_conversazione.py` **0.5.12**: classificazione degli errori degli strumenti visivi e interruzione del ciclo conversazionale in caso di analisi fallita.
-- `isola_customtkinter.pyw` **1.6.8**: descrizione e schema di `visual_search()` allineati alle quattro modalità effettivamente supportate.
+- `isola_strumento_visione_web.py` **0.3.2**  
+  Blob: `9f8ebdc2e486265430debaa668b83b1135e623a8`
+- `isola_strumento_memoria_visiva.py` **0.6.0**  
+  Blob: `a9e00b2f42e646079f52827aff4c13e55b668929`
+- `isola_conversazione.py` **0.5.13**  
+  Blob: `3e730af05b15b092ed146fe5fd2f1b4d94bc8265`
 
-## 2. Preparazione delle immagini inviate a Gemma
+La serie comprende 9 commit da `83d80b3` a `86ba532`. Il confronto GitHub conferma che sono stati modificati soltanto questi tre file: `isola_conversazione.py` (+62/-8), `isola_strumento_memoria_visiva.py` (+150/-94), `isola_strumento_visione_web.py` (+50/-31). Nessun workflow CI è risultato associato al commit.
 
-### Visione Web
+## 2. Modifiche a Visione Web e MemoryVision
 
-`_prepare_for_vision()` applica la trasformazione EXIF ai pixel effettivamente serializzati, normalizza i formati supportati e non restituisce più i byte originali quando ciò vanificherebbe la correzione dell'orientamento. Le GIF vengono analizzate usando il primo fotogramma, convertito in JPEG.
+### Integrità della risposta multimodale
 
-`identify_image()` mantiene il limite di **700 token** e la temperatura già configurata. Il prompt è orientato all'osservazione dei contenuti visibili: non deve indovinare identità, nomi, luoghi o contesti e deve dichiarare i dettagli incerti. L'identificazione visiva non avvia automaticamente una ricerca web.
+Entrambi i moduli ora controllano `finish_reason`: se la risposta termina con `length`, l'analisi viene considerata incompleta e genera un errore esplicito, non una descrizione apparentemente valida. Il controllo viene applicato sia alle risposte del worker condiviso sia al percorso HTTP diretto.
 
-### MemoryVision
+L'estrazione del contenuto accetta testo semplice o segmenti testuali. `reasoning_content` non viene concatenato all'osservazione e non viene mostrato come descrizione: resta escluso dal testo destinato a Isola. Risposte vuote o prive di testo utile vengono rifiutate.
 
-`_encode_image()` usa Pillow per normalizzare i formati, applicare l'orientamento EXIF, ridimensionare le immagini con lato massimo di 1600 pixel e contenere il payload entro il limite previsto. Restituisce insieme Base64 e MIME coerente con i byte prodotti. Le GIF animate vengono analizzate sul primo fotogramma; non viene effettuata un'analisi dell'intera animazione.
+### Preparazione dei pixel
 
-Il limite di **1100 token** e la temperatura già configurata restano invariati. Modello, worker condiviso, configurazione LM Studio e budget token non sono stati modificati.
+- In entrambi i percorsi viene conservato il formato originale prima di applicare `ImageOps.exif_transpose`, così la scelta della serializzazione non dipende da `image.format` dopo la trasformazione.
+- MemoryVision mantiene normalizzazione, ridimensionamento a lato massimo 1600 pixel e limite di dimensione del payload già previsti. Il MIME restituito corrisponde al formato effettivamente serializzato.
+- Visione Web mantiene la normalizzazione dei formati già supportati.
+- Le GIF vengono gestite usando il primo fotogramma. Non viene analizzata l'intera animazione.
+- Il payload multimodale MemoryVision usa ora lo stesso ordine di Visione Web: `image_url` prima del testo.
 
-## 3. Integrità delle osservazioni e delle note
+### Limiti e parametri preservati
 
-- `normalizza_analisi()` richiede una sezione esplicita `OSSERVAZIONE:` con contenuto non vuoto. Una risposta non strutturata o priva di osservazione valida viene rifiutata, invece di essere trasformata automaticamente in una descrizione.
-- `save_visual_note()` accetta soltanto note con una sezione `OSSERVAZIONE:` non vuota, verifica che l'immagine corrispondente esista nella memoria visiva e conserva una copia della nota precedente prima di sovrascriverla.
-- Le note testuali già presenti non vengono cancellate né riscritte automaticamente.
-- Quando `check_visual_memories()` trova una nota già salvata, la restituisce come memoria testuale preesistente, non come una nuova osservazione dei pixel. Una vecchia descrizione errata può quindi continuare a essere mostrata come ricordo non verificato: per ottenere una nuova osservazione dell'immagine occorre usare `identify_image()`, oppure rimuovere/spostare manualmente la nota associata prima di chiedere a MemoryVision di rigenerarla.
+Non sono stati modificati Gemma 4, il modello configurato, LM Studio, il worker unico, la temperatura, né i budget: **700 token** per Visione Web e **1100 token** per MemoryVision. Il controllo di `finish_reason` non aumenta né riduce i limiti.
 
-## 4. Errori visivi e prevenzione delle descrizioni inventate
+## 3. Salvataggio delle note visive
 
-`identify_image()` rilancia gli errori di analisi invece di convertirli in una normale risposta testuale. Nel ciclo conversazionale, gli errori riconosciuti per gli strumenti visivi vengono registrati come `ERROR` nell'audit e trasformati in un marcatore interno. Il ciclo riconosce il marcatore e interrompe la richiesta prima di una nuova chiamata a Gemma: Isola comunica che l'immagine non è stata osservata e non genera una descrizione sostitutiva.
+`save_visual_note()` ricostruisce le sezioni strutturate della nota e corregge il precedente ramo irraggiungibile. Se i parametri facoltativi non vengono forniti o sono vuoti, titolo, impressione ed emozione già presenti vengono conservati quando disponibili nella descrizione ricevuta o nella nota esistente. Prima della sovrascrittura viene mantenuto il backup previsto.
 
-La gestione è circoscritta agli strumenti visivi interessati (`identify_image`, `check_visual_memories`, `visual_search` e `identify_reverse_image`). Gli strumenti non visivi mantengono il comportamento precedente. Lo stato audit `RETURNED` continua a indicare soltanto che l'handler ha restituito normalmente, non che l'osservazione sia corretta.
+Resta obbligatoria una sezione `OSSERVAZIONE:` non vuota e resta necessario che l'immagine corrispondente esista nella memoria visiva. Non è stato introdotto un sistema per verificare semanticamente se il testo della nota corrisponda davvero ai pixel: questa validazione dipende dall'analisi visiva e dal corretto uso dello strumento.
 
-## 5. Contratto di `visual_search()`
+## 4. Comportamento di check_visual_memories()
 
-La descrizione e lo schema esposti a Gemma riportano ora le quattro modalità reali:
+Il percorso distingue ora tre casi:
 
-- `mirata`
-- `temporanea`
-- `esplorativa`
-- `memoria`
+1. **Nuova osservazione:** se manca una nota testuale, l'immagine viene analizzata. La descrizione viene salvata soltanto dopo un'osservazione valida.
+2. **Nota preesistente:** se esiste già il file `.txt`, il testo viene presentato come memoria testuale storica, esplicitando che non è una nuova osservazione dei pixel e non è stata verificata durante quella consultazione.
+3. **Errore di analisi:** il fallimento di una singola immagine viene registrato separatamente, non contato come corrispondenza e non usato come descrizione. Se tutte le analisi falliscono e non ci sono risultati o note valide, la funzione restituisce un errore riconoscibile dal livello conversazionale. Se alcune immagini riescono, i risultati validi vengono mantenuti e gli errori sono riportati separatamente.
 
-Solo la modalità `memoria` salva permanentemente i risultati web. Se il target è già un'immagine locale, lo strumento la osserva e restituisce l'analisi, senza salvarla nuovamente.
+Le note storiche già esistenti non vengono rianalizzate automaticamente. Per ottenere una nuova osservazione della stessa immagine si può usare `identify_image()`; in alternativa, occorre rimuovere/spostare la vecchia nota associata prima di chiedere a MemoryVision di rigenerarla.
 
-## 6. Verifiche statiche effettuate
+## 5. Ciclo conversazionale dopo una richiesta visiva
 
-- Rifetch su GitHub dei quattro file e conferma delle versioni e dei blob correnti.
-- Verificata la normalizzazione EXIF e la serializzazione dei pixel in Visione Web.
-- Verificata la normalizzazione MemoryVision e il ritorno congiunto di Base64 e MIME.
-- Verificata la validazione della sezione `OSSERVAZIONE:` prima del salvataggio.
-- Verificata la conservazione delle note precedenti e la distinzione tra nota testuale già esistente e nuova osservazione.
-- Verificata l'interruzione del ciclo conversazionale in presenza del marcatore di errore visivo.
-- Verificato l'allineamento dello schema `visual_search` alle quattro modalità.
+La versione **0.5.13** di `isola_conversazione.py` modifica la gestione delle tornate con più tool call:
 
-**Non ancora verificato a runtime:** qualità e coerenza della descrizione della stessa immagine tramite `identify_image()` e MemoryVision su Windows/LM Studio; lettura di immagini grandi e orientate via EXIF; comportamento con GIF; risposta vuota o malformata; worker non disponibile; corretta visualizzazione dell'errore nella chat. Non dichiarare quindi risolto il problema empirico finché la stessa immagine non viene provata nel runtime.
+- Le chiamate della stessa tornata vengono processate tutte. Il fallimento di uno strumento visivo non interrompe la tornata e non scarta eventuali risultati già ottenuti.
+- Gli errori visivi, inclusi gli argomenti non validi, vengono restituiti al modello come contenuto tool esplicito, invece di usare il precedente marcatore che interrompeva immediatamente il ciclo.
+- Se tutte le chiamate visive falliscono e non sono stati richiesti strumenti non visivi, viene restituita una risposta sicura deterministica senza una seconda generazione di Gemma.
+- Dopo una tornata che contiene strumenti visivi viene aggiunto un messaggio di sistema contestuale per la risposta successiva. Le istruzioni distinguono osservazioni dirette dei pixel, note storiche, corrispondenze web e analisi fallite. Isola deve riferire soltanto i dettagli osservati, attribuire correttamente le note storiche e non colmare le lacune con dettagli plausibili o con il nome del file.
+- I risultati web e quelli di strumenti non visivi possono essere riferiti separatamente dall'osservazione diretta.
 
-**Vincoli preservati:** nessuna modifica a Gemma 4, modello, configurazione LM Studio, worker unico, temperatura o budget di 700/1100 token.
+La protezione è pensata per impedire che un errore visivo venga trasformato in una descrizione inventata, senza perdere risultati validi provenienti da altre chiamate nella stessa tornata.
 
-**Riferimento implementazione:** commit finale della serie di interventi sulla shell: [`abae00c`](https://github.com/riflettosamente/isola/commit/abae00c69f89389f5ead5e8265081af74a4dad16).
+## 6. Visione Web: ricerca inversa e GIF
+
+- `_load_local_memory_image()` e l'elenco delle immagini locali includono ora il formato GIF.
+- `identify_reverse_image()` etichetta chiaramente l'analisi Gemma come non disponibile se la visione rapida fallisce. La ricerca inversa può comunque produrre corrispondenze web valide, ma queste non vengono presentate come conferma visiva di Gemma.
+- Un errore della componente visiva non invalida automaticamente eventuali risultati indipendenti della ricerca inversa.
+
+## 7. Verifiche statiche effettuate da Vale
+
+- Rifetch dei tre file aggiornati da `main`; versioni e blob SHA corrispondono ai contenuti descritti.
+- Confronto tra commit iniziale e finale: 9 commit, 3 file modificati, nessuna divergenza rispetto al commit base.
+- Ispezione della gestione di `finish_reason`, contenuto testuale e separazione da `reasoning_content` nei due moduli visivi.
+- Ispezione della conservazione del formato originale prima della trasposizione EXIF e della coerenza tra formato serializzato e MIME.
+- Ispezione del flusso di `check_visual_memories()`, inclusi risultati misti, errori parziali, filtro per argomento e salvataggio soltanto dopo analisi valida.
+- Ispezione del ramo di salvataggio delle note e della conservazione dei campi facoltativi.
+- Ispezione del ciclo tool-calling con più strumenti, del comportamento quando falliscono tutte le chiamate visive e delle istruzioni contestuali post-tool.
+- Nessun workflow CI associato all'HEAD.
+
+**Non verificato:** compilazione Python, test unitari, comportamento runtime del worker, richieste effettive a LM Studio, qualità delle descrizioni, gestione di file reali con EXIF/GIF, rendering degli errori nella UI e comportamento in presenza di più tool call reali.
+
+## 8. Revisione indipendente richiesta a Gemini
+
+Verificare il codice corrente su `main`, partendo dal commit `86ba532298deb24ca9e01e861f480a06402cb244`, non basandosi soltanto su questa descrizione.
+
+Concentrarsi in particolare su:
+
+1. **Correttezza del controllo di troncamento:** `finish_reason` viene letto correttamente in tutte le forme di risposta effettivamente restituite da `IsolaLLM.interprete()` e dal percorso HTTP? Ci sono risposte valide che potrebbero essere scartate oppure risposte troncate che potrebbero passare?
+2. **Estrazione del testo:** la gestione di `message.content` stringa/lista è compatibile con le risposte reali di LM Studio? Ci sono forme di contenuto che vengono perse o convertite male?
+3. **EXIF e formati:** la scelta del formato sorgente prima di `exif_transpose` risolve il rischio segnalato? MIME e byte restano coerenti in tutti i rami, compresi JPEG, PNG, WebP e GIF?
+4. **MemoryVision parziale:** se alcune immagini riescono e altre falliscono, il risultato distingue sempre in modo non ambiguo osservazioni, note storiche ed errori? Un errore può ancora diventare un match o una descrizione?
+5. **Salvataggio note:** il ramo corretto conserva davvero osservazione, impressione, emozione e titolo senza cancellare informazioni quando i parametri opzionali sono omessi? Individuare eventuali casi di regressione.
+6. **Tool calling multiplo:** la gestione della tornata conserva tutti i risultati validi? Il criterio «tutte le chiamate visive fallite» distingue correttamente le chiamate non visive e gestisce anche argomenti invalidi, tool mancanti ed eccezioni?
+7. **Risposta finale:** il messaggio di sistema post-tool è collocato nel punto giusto e resta efficace nella generazione successiva? Esiste un percorso in cui Gemma può ancora presentare come osservazione diretta una nota storica o un risultato web, oppure inventare dettagli dopo un errore?
+8. **Ricerca inversa:** il fallimento della visione Gemma resta separato dai risultati web validi, senza dichiarare osservata l'immagine?
+9. **Compatibilità e regressioni:** cercare errori di sintassi, riferimenti a variabili non definite, rami irraggiungibili, firme non compatibili e cambiamenti involontari fuori dal perimetro.
+
+Per ogni rilievo, indicare file, funzione e righe, gravità, scenario concreto e correzione minima suggerita. Separare rigorosamente:
+- bug dimostrabili dal codice;
+- rischi plausibili non dimostrati;
+- aspetti che richiedono un test runtime.
+
+**Vincoli della revisione:** non proporre modifiche a Gemma 4, modello, configurazione LM Studio, worker unico, temperatura o budget token. Non ampliare l'architettura e non introdurre nuovi motori, parser o livelli decisionali. Cercare prima eventuali bug nel codice appena modificato.
+
+**Criterio di accettazione:** nessun errore visivo deve poter essere trasformato in una descrizione inventata; le osservazioni valide devono restare disponibili anche quando un'altra immagine o un altro tool fallisce; le note storiche devono restare riconoscibili come note e non come nuove osservazioni dei pixel.
+
+**Commit implementazione:** [`86ba532`](https://github.com/riflettosamente/isola/commit/86ba532298deb24ca9e01e861f480a06402cb244).
+
 
 ---
 
