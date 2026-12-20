@@ -947,6 +947,8 @@ class Controllore:
     def _lavora_sintesi(self) -> None:
         """Worker seriale: ogni ID resta prenotato fino alla conclusione."""
         while True:
+            if self._chiuso.is_set():
+                return
             with self._mx_sintesi:
                 if not self._sintesi_fila:
                     self._thread_sintesi = None
