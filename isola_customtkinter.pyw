@@ -927,9 +927,12 @@ def costruisci(
             (
                 "check_visual_memories",
                 "Consulta i ricordi visivi di Isola nella cartella "
-                "memoryvision: elenca i ricordi che corrispondono "
-                "all'argomento, analizzando al volo quelli privi di "
-                "descrizione.",
+                "memoryvision. Le descrizioni già salvate sono NOTE TESTUALI "
+                "NON VERIFICATE sui pixel: riportale come ricordi, mai come "
+                "osservazioni appena effettuate. Analizza al volo e salva "
+                "solo le immagini prive di descrizione. Se Emi chiede di "
+                "guardare o descrivere una specifica immagine, usa invece "
+                "identify_image.",
                 {
                     "query_topic": {
                         "type": "string",
@@ -944,10 +947,13 @@ def costruisci(
             (
                 "save_visual_note",
                 "Salva o aggiorna la nota di un ricordo visivo nel file "
-                ".txt associato all'immagine, in DUE sezioni distinte: "
-                "OSSERVAZIONE (solo i pixel) e IMPRESSIONE DI ISOLA (la "
-                "tua lettura personale), piu' titolo ed emozione. Usala "
-                "quando un'immagine ha un valore e vuoi poterci tornare.",
+                ".txt associato a un'immagine ESISTENTE. Usala solo dopo "
+                "aver osservato davvero i pixel con identify_image o dopo "
+                "un'analisi visiva diretta riuscita. Non ricostruire "
+                "l'OSSERVAZIONE da supposizioni, impressioni o vecchie note. "
+                "Mantieni distinte OSSERVAZIONE (solo pixel) e IMPRESSIONE "
+                "DI ISOLA (lettura personale). La nota precedente viene "
+                "conservata automaticamente prima dell'aggiornamento.",
                 {
                     "image_name": {
                         "type": "string",
@@ -1170,13 +1176,14 @@ def costruisci(
              "disponibili o quando non identifica un'immagine precisa.",
              {}, _vw.list_memory_images),
             ("identify_image",
-             "Osserva davvero i pixel di un'immagine e restituisce "
-             "un'analisi visiva. Usalo quando Emi chiede di guardare, "
-             "osservare, riconoscere o descrivere un'immagine specifica "
-             "presente in memoryvision (nome file) o indicata da URL. "
-             "Non sostituire questa osservazione con descrizioni ricordate "
-             "o supposizioni. Se il file non è identificabile, usa prima "
-             "list_memory_images.",
+             "Osserva direttamente i pixel dell'immagine con Gemma 4 "
+             "e restituisce una descrizione visiva neutrale, senza ricerca "
+             "web automatica. È lo strumento da usare quando Emi chiede di "
+             "guardare, osservare o descrivere una specifica immagine in "
+             "memoryvision o un URL. Non usare le vecchie descrizioni al "
+             "posto dell'osservazione. Distingui dettagli visibili e "
+             "incertezze; non inventare identità o contesti. Per cercare "
+             "nomi o riscontri sul web, usa separatamente search_web.",
              {"target": {"type": "string",
                          "description": "Nome del file oppure URL."},
               "domanda": {"type": "string",
