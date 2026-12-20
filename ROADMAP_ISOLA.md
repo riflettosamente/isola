@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.7  
-**Aggiornata:** 20-12-2026 (aggiunta roadmap per mappa laterale della casa e movimento continuo)  
+**Versione:** 1.0.8  
+**Aggiornata:** 20-12-2026 (corretta la mappa della casa: visuale dall'alto)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
@@ -371,7 +371,7 @@ La verifica del codice attuale distingue i seguenti casi:
 
 ### Rappresentazione della casa
 
-- [ ] Creare una piantina illustrata della casa con visuale laterale, come una sezione/casa aperta che renda visibili gli ambienti interni e i collegamenti tra le stanze.
+- [ ] Creare una piantina illustrata della casa con visuale dall'alto (vista in pianta), mostrando la disposizione degli ambienti interni e i collegamenti tra le stanze.
 - [ ] Rappresentare Emi e Isola con due indicatori circolari distinti (dot) posizionati all'interno degli ambienti.
 - [ ] Fare in modo che la posizione dei due dot corrisponda allo stato spaziale effettivo gestito dal runtime: la grafica non deve diventare una seconda fonte indipendente o contraddittoria della posizione.
 - [ ] Sostituire con questa mappa l'attuale interazione basata sui pulsanti statici delle stanze. La selezione o lo spostamento di Emi dovrà avvenire direttamente sulla rappresentazione della casa, secondo modalità da definire in fase di progettazione.
