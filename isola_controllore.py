@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.1.4
+version: 1.2.0
 
 1.1.4 — CONSEGNA AFFIDABILE DEL REPORT TEMPO LIBERO
   Un report AFK resta pendente fino al completamento effettivo della
@@ -738,6 +738,11 @@ class Controllore:
         # iniziativa viene mai richiesta.
         self.iniziativa: Optional[Callable[[], bool]] = None
         self._ultima_iniziativa = 0.0
+        # AFK manuale: resta disattivato all'avvio. ON concede 30 s
+        # prima della prima iniziativa; OFF non interrompe episodi avviati.
+        self._afk_lock = threading.Lock()
+        self._afk_abilitato = threading.Event()
+        self._afk_attivo_da = 0.0
         self._riposo_da = 0.0
         self._thread: Optional[threading.Thread] = None
         self._thread_invio: Optional[threading.Thread] = None
@@ -1617,16 +1622,14 @@ class Controllore:
     def _pubblica_report_tempo_libero(self, episodio: dict) -> None:
         """Racconta la decisione AFK e il suo esito, senza inventare fatti.
 
-        Si applica soltanto alle iniziative AFK di Isola non condivise
-        (decisione "tempo libero"). Il piano AFK corrente contiene un
-        solo passo: il confronto usa goal, display del passo e
-        current_index, non una sequenza immaginata.
+        Si applica a tutte le iniziative AFK di Isola, condivise o
+        individuali. Il piano AFK corrente contiene un solo passo:
+        il confronto usa goal, display del passo e current_index.
         """
         if not isinstance(episodio, dict):
             return
         if (str(episodio.get("type") or "").upper() != "AFK"
-                or str(episodio.get("requester") or "").lower() != "isola"
-                or bool(episodio.get("condivisa"))):
+                or str(episodio.get("requester") or "").lower() != "isola"):
             return
         stato = str(episodio.get("status") or "")
         if stato not in ("COMPLETATO", "ANNULLATO"):
@@ -2082,28 +2085,56 @@ class Controllore:
     # ------------------------------------------------------------------
     # FASE H24-1 — INIZIATIVA AUTONOMA: solo il "quando"
     # ------------------------------------------------------------------
-    def _iniziativa_autonoma(self) -> bool:
-        """Chiede al CicloPonte un'attivita' autonoma, se e' il momento.
+    def imposta_afk_abilitato(self, abilitato: bool) -> None:
+        """Abilita AFK manuale; OFF blocca solo le iniziative future."""
+        with self._afk_lock:
+            if abilitato:
+                if not self._afk_abilitato.is_set():
+                    self._afk_attivo_da = time.monotonic()
+                    self._ultima_iniziativa = 0.0
+                    self._afk_abilitato.set()
+            else:
+                self._afk_abilitato.clear()
+                self._afk_attivo_da = 0.0
 
-        Regole di tempo (lo stato temporale era gia' disponibile):
-          - Emi deve essere ferma da INIZIATIVA_RIPOSO_S, misurato
-            dall'ultimo messaggio o dall'avvio della sessione;
-          - tra due richieste devono passare INIZIATIVA_INTERVALLO_S,
-            cosi' il pianificatore non viene interpellato a ogni tick.
-        Il "come" (pianificatore, scelta, avvio, mutex) e' tutto nel
-        CicloPonte: qui non nasce nessun secondo ciclo di lavoro.
+    def afk_abilitato(self) -> bool:
+        return self._afk_abilitato.is_set()
+
+    def stato_afk(self) -> dict:
+        """Stato per il pulsante Qt, incluso il conto alla rovescia iniziale."""
+        with self._afk_lock:
+            abilitato = self._afk_abilitato.is_set()
+            trascorsi = (time.monotonic() - self._afk_attivo_da
+                         if abilitato and self._afk_attivo_da else 0.0)
+        rimanenti = max(0.0, 30.0 - trascorsi) if abilitato else 0.0
+        return {
+            "abilitato": abilitato,
+            "secondi_rimanenti": int(rimanenti + 0.999),
+        }
+
+    def avvia_afk_se_abilitato(self, avvio: Callable[[], Any]) -> Any:
+        """Serializza OFF con l'avvio: se OFF arriva prima, non parte."""
+        with self._afk_lock:
+            if not self._afk_abilitato.is_set():
+                return None
+            return avvio()
+
+    def _iniziativa_autonoma(self) -> bool:
+        """Richiede iniziative solo quando AFK manuale è ON da 30 secondi.
+
+        Dopo il primo via, mantiene l'intervallo esistente fra i tentativi.
+        La chat e gli altri gate del Controllore restano invariati.
         """
         richiesta = getattr(self, "iniziativa", None)
-        if richiesta is None:
+        if richiesta is None or not self._afk_abilitato.is_set():
             return False
         adesso = time.monotonic()
-        riposa_da = adesso - max(self._ultimo_messaggio, self._riposo_da)
-        if riposa_da < INIZIATIVA_RIPOSO_S:
+        if not self._afk_attivo_da or adesso - self._afk_attivo_da < 30.0:
             return False
         if adesso - self._ultima_iniziativa < INIZIATIVA_INTERVALLO_S:
             return False
-        # si segna il tentativo anche se poi non parte: senza questo, un
-        # CicloPonte impegnato provocherebbe una richiesta ogni 500 ms
+        # Si segna il tentativo anche se il CicloPonte è occupato:
+        # niente richieste ripetute a ogni tick.
         self._ultima_iniziativa = adesso
         try:
             return bool(richiesta())
