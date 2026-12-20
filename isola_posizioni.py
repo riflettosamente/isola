@@ -67,7 +67,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 LOGGER = logging.getLogger("isola.posizioni")
 
 FILE_STATO = "isola_stato_corporeo.txt"
