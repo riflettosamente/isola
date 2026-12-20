@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.1
+version: 1.3.2
+
+1.3.2 — SINCRONIZZAZIONE REPORT E VOCI
+  Lock dedicati proteggono la prenotazione delle voci e la coda dei report.
+  Chat e voce autonoma condividono le prenotazioni dei report: un report
+  non può essere consegnato due volte o perso in caso di errore.
+
 
 1.3.0 — PROTEZIONE DELLE INTERAZIONI CORPOREE DURANTE AFK
   Il Controllore non consuma un tentativo AFK e non richiede una nuova
@@ -786,8 +792,13 @@ class Controllore:
         # e nessun saluto parte. None = prima lettura della sessione:
         # si inizializza senza salutare all'avvio.
         self._ricongiungimento_prev: Optional[tuple[str, str]] = None
-        # Una sola voce alla volta (vedi _voce_isola).
+        # Una sola voce alla volta: controllo e prenotazione atomici.
+        self._mx_voce = threading.Lock()
         self._voce_in_corso = threading.Event()
+        # Coda e prenotazioni condivise fra tick, thread chat e worker voce.
+        self._mx_report = threading.Lock()
+        self._report_tempo_libero_pendenti: dict[str, str] = {}
+        self._report_tempo_libero_in_corso: set[str] = set()
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
         # RISPOSTA UNICA (1.1.2): episodi per cui la chat ha GIA'
@@ -1685,9 +1696,8 @@ class Controllore:
             "del mondo simulato, non di una verifica fisica esterna."
         )
         contesto = "\n".join(parti)
-        pendenti = self.__dict__.setdefault(
-            "_report_tempo_libero_pendenti", {})
-        pendenti[episode_id] = contesto
+        with self._mx_report:
+            self._report_tempo_libero_pendenti[episode_id] = contesto
         try:
             chat_attiva = bool(
                 getattr(getattr(self, "cognizione", None), "chat_attiva", False)
@@ -1706,36 +1716,38 @@ class Controllore:
             episodio["_report_tempo_libero_avviato"] = True
 
     def _invia_report_tempo_libero_pendenti(self) -> bool:
-        """Avvia il primo report pendente e lo rimuove solo a risposta riuscita."""
-        pendenti = self.__dict__.get("_report_tempo_libero_pendenti", {})
-        if not pendenti:
-            return False
+        """Prenota un report e avvia una sola voce; resta pendente se fallisce."""
+        # I controlli esterni evitano lavoro inutile; la prenotazione sotto
+        # _mx_report decide atomicamente chi può usare il report.
         voce = getattr(self, "_voce_in_corso", None)
         if (self.sta_scrivendo or self.cognizione.chat_attiva
                 or (voce is not None and voce.is_set())):
             return False
-        in_corso = self.__dict__.setdefault(
-            "_report_tempo_libero_in_corso", set())
-        episode_id = next(
-            (key for key in pendenti if key not in in_corso), None)
-        if episode_id is None:
-            return False
-        contesto = pendenti.get(episode_id) or ""
-        if not contesto:
-            pendenti.pop(episode_id, None)
-            return False
-
-        in_corso.add(episode_id)
+        with self._mx_report:
+            pendenti = self._report_tempo_libero_pendenti
+            in_corso = self._report_tempo_libero_in_corso
+            episode_id = next(
+                (key for key in pendenti if key not in in_corso), None)
+            if episode_id is None:
+                return False
+            contesto = pendenti.get(episode_id) or ""
+            if not contesto:
+                pendenti.pop(episode_id, None)
+                return False
+            in_corso.add(episode_id)
 
         def concluso(riuscito: bool) -> None:
-            in_corso.discard(episode_id)
+            with self._mx_report:
+                self._report_tempo_libero_in_corso.discard(episode_id)
+                if riuscito:
+                    self._report_tempo_libero_pendenti.pop(episode_id, None)
             if riuscito:
-                pendenti.pop(episode_id, None)
                 LOGGER.info("report Tempo Libero consegnato: %s",
                             episode_id[:12])
             else:
-                LOGGER.warning("report Tempo Libero non generato; resta in coda: %s",
-                               episode_id[:12])
+                LOGGER.warning(
+                    "report Tempo Libero non generato; resta in coda: %s",
+                    episode_id[:12])
 
         try:
             avvio = self._voce_isola(contesto, on_complete=concluso)
@@ -2148,9 +2160,10 @@ class Controllore:
         frase = str(decisione.get("frase") or "").strip()
         quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
         chiave = "contatto-afk-" + quando.replace(":", "").replace(" ", "-")
-        pendenti = self.__dict__.setdefault("_report_tempo_libero_pendenti", {})
-        if chiave in pendenti:
-            return
+        with self._mx_report:
+            pendenti = self._report_tempo_libero_pendenti
+            if chiave in pendenti:
+                return
         parti = [
             "[Esperienza condivisa da raccontare a Emi]",
             f"Durante AFK hai scelto di mantenere questa attività: {descrizione or 'il contatto già in corso'}.",
@@ -2162,7 +2175,10 @@ class Controllore:
             "che hai scelto di restare in questa attività fino alla disattivazione di AFK. "
             "Non inventare gesti, durata precisa, sensazioni o dettagli non registrati."
         )
-        pendenti[chiave] = "\n".join(parti)
+        with self._mx_report:
+            pendenti = self._report_tempo_libero_pendenti
+            if chiave not in pendenti:
+                pendenti[chiave] = "\n".join(parti)
 
     def afk_abilitato(self) -> bool:
         return self._afk_abilitato.is_set()
@@ -2543,17 +2559,20 @@ class Controllore:
         # Un report maturato mentre Emi scriveva viene incorporato nel
         # prossimo turno, senza avviare una seconda voce concorrente.
         report_ids = []
-        report_pendenti = self.__dict__.get("_report_tempo_libero_pendenti", {})
-        report_in_corso = self.__dict__.get(
-            "_report_tempo_libero_in_corso", set())
-        if report_pendenti:
+        with self._mx_report:
+            report_pendenti = self._report_tempo_libero_pendenti
+            report_in_corso = self._report_tempo_libero_in_corso
             report_ids = [
                 key for key in report_pendenti if key not in report_in_corso
             ]
+            # La chat prenota gli stessi ID usati dalla voce autonoma:
+            # nessun altro percorso può selezionarli durante la generazione.
+            report_in_corso.update(report_ids)
+            report_testi = [report_pendenti[key] for key in report_ids]
         if report_ids:
             blocco_report = (
                 "[Esperienza di Isola da raccontare a Emi in questo turno]\n"
-                + "\n\n".join(report_pendenti[x] for x in report_ids)
+                + "\n\n".join(report_testi)
                 + "\nRaccontala brevemente e in modo colloquiale, senza "
                   "formule da relazione; poi rispondi al messaggio di Emi."
             )
@@ -2580,24 +2599,36 @@ class Controllore:
             callback_tool = registra_tool_memoryvision
 
         callback_eventi_tool = self._mostra_tool
-        if contesto_decisione.strip():
-            esito = self.conversazione.rispondi(
-                testo, contesto_decisione=contesto_decisione,
-                tool_call_callback=callback_tool,
-                tool_event_callback=callback_eventi_tool,
-            )
-        else:
-            esito = self.conversazione.rispondi(
-                testo, contesto_assenza=assenza,
-                tool_call_callback=callback_tool,
-                tool_event_callback=callback_eventi_tool,
-            )
+        try:
+            if contesto_decisione.strip():
+                esito = self.conversazione.rispondi(
+                    testo, contesto_decisione=contesto_decisione,
+                    tool_call_callback=callback_tool,
+                    tool_event_callback=callback_eventi_tool,
+                )
+            else:
+                esito = self.conversazione.rispondi(
+                    testo, contesto_assenza=assenza,
+                    tool_call_callback=callback_tool,
+                    tool_event_callback=callback_eventi_tool,
+                )
+        except Exception:
+            # Se la generazione solleva un'eccezione, i report restano
+            # pendenti e tornano selezionabili al prossimo tentativo.
+            if report_ids:
+                with self._mx_report:
+                    self._report_tempo_libero_in_corso.difference_update(report_ids)
+            raise
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
-            for report_id in report_ids:
-                report_pendenti.pop(report_id, None)
         else:
             self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
+        if report_ids:
+            with self._mx_report:
+                if esito.get("eseguito"):
+                    for report_id in report_ids:
+                        self._report_tempo_libero_pendenti.pop(report_id, None)
+                self._report_tempo_libero_in_corso.difference_update(report_ids)
         return esito
 
     def _voce_isola(
@@ -2605,12 +2636,13 @@ class Controllore:
         on_complete: Optional[Callable[[bool], None]] = None,
     ) -> dict[str, Any]:
         """Genera una battuta in background e notifica l'esito reale."""
-        # GUARD — una voce alla volta. Le chiamate esistenti (fasi di
-        # attivita' chieste da Emi) restano invariate.
-        if self._voce_in_corso.is_set():
-            return {"eseguito": False, "motivo": "voce in corso",
-                    "in_corso": True}
-        self._voce_in_corso.set()
+        # Il controllo e il set sono una sola operazione: due chiamanti
+        # concorrenti non possono avviare due worker vocali.
+        with self._mx_voce:
+            if self._voce_in_corso.is_set():
+                return {"eseguito": False, "motivo": "voce in corso",
+                        "in_corso": True}
+            self._voce_in_corso.set()
 
         def genera() -> None:
             riuscito = False
@@ -2629,16 +2661,23 @@ class Controllore:
             except Exception:  # noqa: BLE001
                 LOGGER.exception("Generazione della voce di Isola fallita")
             finally:
-                self._voce_in_corso.clear()
+                with self._mx_voce:
+                    self._voce_in_corso.clear()
                 if on_complete is not None:
                     try:
                         on_complete(riuscito)
                     except Exception:  # noqa: BLE001 — callback non blocca la voce
                         LOGGER.exception("Callback completamento voce fallita")
 
-        threading.Thread(
+        worker = threading.Thread(
             target=genera, name="Isola-voce-decisione", daemon=True
-        ).start()
+        )
+        try:
+            worker.start()
+        except Exception:
+            with self._mx_voce:
+                self._voce_in_corso.clear()
+            raise
         return {"eseguito": True, "in_corso": True}
 
     def _registra_turno(self, testo: str, risposta: str) -> None:
