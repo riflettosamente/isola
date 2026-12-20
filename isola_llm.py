@@ -264,14 +264,15 @@ class IsolaLLM:
             return {"ok": False, "modello_presente": False, "modelli": []}
         return req
 
-    def stop(self, timeout: float = 5.0) -> None:
-        """Ferma il worker e libera chi sta aspettando."""
+    def stop(self, timeout: float = 15.0) -> bool:
+        """Ferma il worker e riferisce se e' terminato davvero."""
         self._stop.set()
         with self._mx:
             for req in self._vivi:
                 req.annulla.set()
                 req.completato.set()
-        self._worker.join(timeout=timeout)
+        self._worker.join(timeout=max(0.0, float(timeout)))
+        return not self._worker.is_alive()
 
     # ------------------------------------------------------------------
     # Interni
