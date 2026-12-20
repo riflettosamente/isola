@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.7.0
+version: 1.8.0
 
 1.6.9 — CONTEGGIO MEMORYVISION
   Registra count_memory_images per ottenere totale immagini e note
@@ -653,6 +653,10 @@ class CicloPonte:
         ctrl = getattr(self, "_controllore", None)
         if ctrl is None or not ctrl.afk_abilitato():
             return False
+        # Un contatto fisico condiviso ancora registrato ha precedenza:
+        # l'AFK resta armato, ma non avvia un'attività estranea.
+        if self._interazione_corporea_condivisa_attiva():
+            return False
         # 1.5.0 — L'ATTIVITA' CONDIVISA NON BLOCCA PIU' LA PORTA: e' Gemma
         # a valutarla, dentro la SUA unica decisione AFK (vedi _iniziativa).
         # Il residuo viene passato come contesto, non usato come divieto.
@@ -708,6 +712,19 @@ class CicloPonte:
                 battute.append(f"{voce}: {testo}")
         return "\n".join(battute)
 
+    def _interazione_corporea_condivisa_attiva(self) -> bool:
+        """True se il file corporeo registra un contatto attivo con Emi."""
+        try:
+            from isola_posizioni import leggi_interazione_corporea
+            stato = leggi_interazione_corporea(self.cognizione.uploads_dir)
+            return bool(
+                stato.get("attiva")
+                and stato.get("tipo") in {"contatto", "reciproca", "condivisa"}
+            )
+        except Exception:  # noqa: BLE001 — in dubbio non bloccare il ponte
+            LOGGER.debug("Stato corporeo non leggibile per AFK", exc_info=True)
+            return False
+
     @staticmethod
     def _testo_attivita_condivisa(residuo: Any) -> str:
         """Riduce il residuo persistente a un blocco di contesto."""
@@ -737,6 +754,9 @@ class CicloPonte:
         try:
             ctrl = getattr(self, "_controllore", None)
             if ctrl is None or not ctrl.afk_abilitato():
+                return
+            if self._interazione_corporea_condivisa_attiva():
+                LOGGER.info("AFK in attesa: attività corporea condivisa in corso")
                 return
             esito = None
             try:
@@ -773,6 +793,10 @@ class CicloPonte:
             # avviata né registrata come iniziativa eseguita.
             if ctrl is None or not ctrl.afk_abilitato():
                 LOGGER.info("AFK: disattivato durante la decisione")
+                return
+            # Il contatto potrebbe essere iniziato mentre Gemma decideva.
+            if self._interazione_corporea_condivisa_attiva():
+                LOGGER.info("AFK non avviata: attività corporea condivisa sopraggiunta")
                 return
             # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
             # (Doppia difesa rispetto a sanitize_afk: qui si controlla
@@ -1382,38 +1406,55 @@ def costruisci(
     except Exception:  # noqa: BLE001 — senza, la chat funziona lo stesso
         LOGGER.exception("Strumento ricordi_webui non registrato")
 
-    # --- 5g. STATO CORPOREO: interazioni fisiche esplicite ---
+    # --- 5g. STATO CORPOREO: attività corporee ---
     try:
         from isola_posizioni import aggiorna_interazione_corporea
 
-        def _aggiorna_interazione(stato: str = "", chi: str = "",
-                                  azione: str = "", parte_corpo: str = "",
-                                  destinatario: str = "") -> str:
+        def _aggiorna_interazione(
+            stato: str = "", chi: str = "", azione: str = "",
+            parte_corpo: str = "", destinatario: str = "",
+            tipo: str = "contatto", descrizione: str = "",
+            partecipanti: str = "",
+        ) -> str:
             return aggiorna_interazione_corporea(
                 uploads, stato=stato, chi=chi, azione=azione,
                 parte_corpo=parte_corpo, destinatario=destinatario,
+                tipo=tipo, descrizione=descrizione,
+                partecipanti=partecipanti,
             )
 
         conversazione.registra_strumento(
             "aggiorna_interazione_corporea",
-            "Aggiorna lo stato corporeo persistente quando avviene davvero "
-            "un'interazione fisica tra Emi e Isola. Usalo SOLO per un gesto "
-            "fisico esplicito che sta iniziando o terminando adesso, non per "
-            "ipotesi, ricordi, desideri, metafore o gesti soltanto narrati "
-            "come immaginari. All'inizio registra chi compie il gesto, "
-            "quale gesto, la parte del corpo e chi lo riceve. Quando il gesto "
-            "finisce, usa stato='termina'. Non inventare contatti non descritti.",
+            "Aggiorna lo stato corporeo persistente SOLO quando un'attività "
+            "fisica inizia, cambia o termina davvero nel presente. Supporta "
+            "quattro tipi: individuale (una persona agisce su di sé), contatto "
+            "(Emi verso Isola o Isola verso Emi), reciproca (gesto reciproco, "
+            "come un abbraccio) e condivisa (attività svolta insieme, come "
+            "fare il bagno insieme). Per individuale indica tipo, chi e "
+            "descrizione. Per contatto indica tipo, chi, destinatario, azione "
+            "e parte_corpo. Per reciproca o condivisa indica tipo, "
+            "partecipanti='Emi, Isola' e descrizione concreta. La descrizione "
+            "deve riferire cosa sta accadendo adesso, senza punti finali. "
+            "Quando termina, usa stato='termina'. Non registrare ipotesi, "
+            "ricordi, desideri o narrazioni immaginarie.",
             {
                 "stato": {"type": "string", "enum": ["inizia", "termina"],
-                          "description": "Inizia o termina l'interazione fisica."},
-                "chi": {"type": "string", "enum": ["Emi"],
-                        "description": "Chi compie il gesto fisico."},
+                          "description": "Inizia o conclude l'attività corporea."},
+                "tipo": {"type": "string",
+                         "enum": ["individuale", "contatto", "reciproca", "condivisa"],
+                         "description": "Natura dell'attività corporea."},
+                "chi": {"type": "string", "enum": ["Emi", "Isola"],
+                        "description": "Chi compie l'azione individuale o il gesto unidirezionale."},
                 "azione": {"type": "string",
-                           "description": "Verbo al gerundio, per esempio massaggiando, accarezzando, tenendo."},
+                           "description": "Verbo al gerundio per un contatto unidirezionale, per esempio massaggiando."},
                 "parte_corpo": {"type": "string",
-                                "description": "Parte del corpo coinvolta, per esempio i piedi o la mano."},
-                "destinatario": {"type": "string", "enum": ["Isola"],
-                                 "description": "Chi riceve il gesto fisico."},
+                                "description": "Parte del corpo coinvolta, per esempio i piedi o la schiena."},
+                "destinatario": {"type": "string", "enum": ["Emi", "Isola"],
+                                 "description": "Chi riceve il gesto unidirezionale."},
+                "descrizione": {"type": "string",
+                                "description": "Descrizione concreta e breve dell'attività in corso."},
+                "partecipanti": {"type": "string",
+                                 "description": "Partecipanti, per esempio 'Emi, Isola', per attività reciproche o condivise."},
             },
             _aggiorna_interazione,
         )
