@@ -877,7 +877,9 @@ class CicloPonte:
                 try:
                     ctrl.registra_decisione_afk(
                         decisione, attivita, frase,
-                        avviata=avviata, motivo=motivo)
+                        avviata=avviata, motivo=motivo,
+                        mantenuta=bool(stato_corporeo_corrente.get("attiva")
+                                       and decisione == "condivisa"))
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
