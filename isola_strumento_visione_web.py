@@ -138,7 +138,22 @@ class Tools:
 
     def _chiama_llm(self, payload: dict) -> str:
         """Usa il worker condiviso; HTTP resta disponibile standalone."""
-worker call block
+        if self.llm is not None:
+            contenuto = self._contenuto_da_worker(self.llm.interprete(payload))
+            if contenuto:
+                return contenuto
+            raise RuntimeError("Il worker LM Studio non ha restituito contenuto visivo.")
+        response = requests.post(
+            self.valves.LMSTUDIO_API_URL, json=payload, timeout=90
+        )
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Errore API LM Studio ({response.status_code}): {response.text}"
+            )
+        contenuto = self._contenuto_da_worker(response.json())
+        if not contenuto:
+            raise RuntimeError("LM Studio ha restituito una risposta multimodale vuota.")
+        return contenuto
     # ------------------------------------------------------------------
     # MOTORE DI RICERCA
     # ------------------------------------------------------------------
