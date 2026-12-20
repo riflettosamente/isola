@@ -289,6 +289,8 @@ class CicloPonte:
         self._intervallo = intervallo_s
         self._chiuso = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._mx_worker = threading.Lock()
+        self._workers: set[threading.Thread] = set()
         # Un solo pianificatore alla volta (come la finestra originale:
         # _planner_busy). plan_action puo' richiedere decine di secondi.
         self._pianificatore_occupato = False
@@ -301,6 +303,29 @@ class CicloPonte:
         # istante (monotono) prima del quale non si riprova.
         self._rumore_percepito = ""
         self._rumore_ripresa_da = 0.0
+
+    def _avvia_worker(
+        self, target: Callable, *, args: tuple = (), name: str
+    ) -> Optional[threading.Thread]:
+        """Registra ogni worker e rifiuta nuovi avvii durante la chiusura."""
+        def esegui() -> None:
+            try:
+                target(*args)
+            finally:
+                with self._mx_worker:
+                    self._workers.discard(threading.current_thread())
+
+        worker = threading.Thread(target=esegui, daemon=True, name=name)
+        with self._mx_worker:
+            if self._chiuso.is_set():
+                return None
+            self._workers.add(worker)
+            try:
+                worker.start()
+            except Exception:
+                self._workers.discard(worker)
+                raise
+        return worker
 
     def prenota_pianificatore(self) -> bool:
         """Riserva il planner per l'intero ciclo decisione e avvio."""
@@ -511,12 +536,17 @@ class CicloPonte:
             self._pianificatore_occupato = True
             self._rumore_percepito = stimolo
             self._rumore_ripresa_da = time.monotonic() + RIPROVA_RUMORE_S
-        threading.Thread(
-            target=self._pianifica_rumore,
-            args=(stimolo, evento),
-            daemon=True,
-            name="isola-rumore",
-        ).start()
+        try:
+            if self._avvia_worker(
+                self._pianifica_rumore, args=(stimolo, evento),
+                name="isola-rumore",
+            ) is None:
+                with self._lock_pianificatore:
+                    self._pianificatore_occupato = False
+        except Exception:
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
+            LOGGER.exception("Avvio worker percezione sonora fallito")
 
     def _pianifica_rumore(self, stimolo: str, evento=None) -> None:
         """Thread: una decisione sul singolo movimento reale registrato."""
@@ -681,12 +711,21 @@ class CicloPonte:
                 return False
             self._iniziativa_in_corso = True
             self._pianificatore_occupato = True
-        self._thread_pianificatore = threading.Thread(
-            target=self._iniziativa,
-            daemon=True,
-            name="isola-pianificatore",
-        )
-        self._thread_pianificatore.start()
+        try:
+            self._thread_pianificatore = self._avvia_worker(
+                self._iniziativa, name="isola-pianificatore"
+            )
+        except Exception:
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
+                self._iniziativa_in_corso = False
+            LOGGER.exception("Avvio worker Pianificatore fallito")
+            return False
+        if self._thread_pianificatore is None:
+            with self._lock_pianificatore:
+                self._pianificatore_occupato = False
+                self._iniziativa_in_corso = False
+            return False
         return True
 
     def _ultime_battute(self, limite: int = 6) -> str:
@@ -905,15 +944,34 @@ class CicloPonte:
             while not self._chiuso.wait(self._intervallo):
                 self.tick()
 
-        self._thread = threading.Thread(
-            target=_ciclo, daemon=True, name="isola-ponte"
+        self._thread = self._avvia_worker(
+            _ciclo, name="isola-ponte"
         )
-        self._thread.start()
 
-    def chiudi(self) -> None:
+    def chiudi(self, timeout: float = 15.0) -> bool:
+        """Ferma il polling e attende anche i worker di rumore e planner."""
         self._chiuso.set()
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=3.0)
+        scadenza = time.monotonic() + max(0.0, float(timeout))
+        corrente = threading.current_thread()
+        with self._mx_worker:
+            workers = tuple(self._workers)
+        for thread in workers:
+            if thread is corrente:
+                continue
+            residuo = scadenza - time.monotonic()
+            if residuo <= 0:
+                break
+            if thread.is_alive():
+                thread.join(timeout=residuo)
+        with self._mx_worker:
+            vivi = [t.name for t in self._workers if t.is_alive()]
+        if vivi:
+            LOGGER.error(
+                "Chiusura Ponte incompleta: worker ancora attivi: %s",
+                ", ".join(sorted(vivi)),
+            )
+            return False
+        return True
 
 # base_dir del motore: uploads_dir ne e' DERIVATO come
 # base_dir / "data" / "uploads" (NON passare uploads come base_dir).
