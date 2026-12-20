@@ -630,8 +630,8 @@ class Conversazione:
                 candidati.append(immagine.stem)
             for candidato in candidati:
                 pattern = (
-                    r"(?<![\\w.-])" + re.escape(candidato)
-                    + r"(?![\\w.-])"
+                    r"(?<![\w.-])" + re.escape(candidato)
+                    + r"(?![\w.-])"
                 )
                 if re.search(pattern, testo or "", flags=re.IGNORECASE):
                     corrispondenze.add(immagine.name)
