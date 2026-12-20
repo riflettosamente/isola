@@ -2,9 +2,10 @@
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
 version: 1.3.5
 
-1.3.4 — ARRESTO ORDINATO DEI WORKER
+1.3.5 — ARRESTO ORDINATO DEI WORKER
   Tutti i worker del Controllore vengono registrati e attesi in chiudi();
-  durante l'arresto non si accettano nuovi worker e il timeout e' esplicito.
+  durante l'arresto non si accettano nuovi worker; i thread non-daemon
+  impediscono l'uscita del processo se il timeout segnala worker ancora vivi.
 
 1.3.3 — SINCRONIZZAZIONE CACHE DESIDERI
   Letture, scritture e prenotazioni delle sintesi sono protette da lock;
