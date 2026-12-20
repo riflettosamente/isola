@@ -1,3 +1,19 @@
+## Tracciamento delle chiamate agli strumenti nella chat Qt (20-12-2026)
+
+La catena di osservabilità degli strumenti è collegata al runtime Qt senza confondere le notifiche tecniche con i messaggi conversazionali.
+
+- `isola_conversazione.py`: `rispondi()` emette `ATTEMPT` appena Gemma richiede uno strumento. Dopo la validazione o l'esecuzione emette uno stato terminale: `INVALID_ARGS`, `MISSING`, `ERROR` oppure `RETURNED`. Ogni evento contiene ID della chiamata, nome dello strumento, stato e sequenza; non contiene argomenti né risultato.
+- `RETURNED` significa soltanto che l'handler ha restituito normalmente. Non certifica che l'operazione abbia avuto successo sul piano funzionale.
+- `isola_controllore.py`: inoltra gli eventi sia nei turni chat ordinari sia nelle voci autonome generate da `_voce_isola()`. Il callback MemoryVision per l'associazione agli episodi resta separato e invariato.
+- `isola_finestra_qt_modificato.py`: un Signal Qt dedicato trasferisce gli eventi dal thread di lavoro al thread GUI. La chat mostra una nota tecnica separata dai fumetti; il testo della nota viene aggiornato da tentativo a esito usando l'ID della chiamata. Le notifiche non sono inviate a Conversazione e non entrano nella memoria.
+- Il callback è protetto: un errore nella visualizzazione non interrompe la validazione o l'esecuzione dello strumento.
+
+**Verifica statica:** copertura dei percorsi chat e voce; evento iniziale e stati terminali; correlazione delle chiamate multiple; uso del Signal Qt; nessun argomento o risultato passato alla UI.
+
+**Non ancora verificato a runtime:** resa grafica, aggiornamento della stessa nota per ogni chiamata, chiamate multiple in un turno, errori JSON e strumenti con errore/non disponibili. Non sono stati eseguiti test runtime né compilazione Python per questa modifica.
+
+---
+
 # Aggiornamento architetturale e stato delle verifiche
 **Aggiornato:** 20-12-2026  
 **Riferimento:** branch `main`, dopo gli interventi su runtime Qt, Controllore, Pianificatore e consegna report AFK.  
