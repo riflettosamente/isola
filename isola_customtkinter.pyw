@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.6.7
+version: 1.6.8
+
+1.6.8 — SCHEMI VISIONE ALLINEATI
+  visual_search espone le quattro modalità effettivamente supportate
+  e chiarisce quando un'immagine viene salvata in memoria permanente.
+
 
 1.6.7 — VISIONE WEB COLLEGATA AL WORKER UNICO
   Lo strumento Visione Web riceve lo stesso IsolaLLM usato da
