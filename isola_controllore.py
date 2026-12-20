@@ -2619,16 +2619,16 @@ class Controllore:
                 with self._mx_report:
                     self._report_tempo_libero_in_corso.difference_update(report_ids)
             raise
-        if esito.get("eseguito"):
-            self._mostra_risposta(esito.get("risposta", ""))
-        else:
-            self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
         if report_ids:
             with self._mx_report:
                 if esito.get("eseguito"):
                     for report_id in report_ids:
                         self._report_tempo_libero_pendenti.pop(report_id, None)
                 self._report_tempo_libero_in_corso.difference_update(report_ids)
+        if esito.get("eseguito"):
+            self._mostra_risposta(esito.get("risposta", ""))
+        else:
+            self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
         return esito
 
     def _voce_isola(
