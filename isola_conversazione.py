@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.11
+version: 0.5.12
+
+0.5.12 — ERRORI DEGLI STRUMENTI VISIVI
+  Gli errori visivi sono distinti dai ritorni regolari nell'audit e
+  interrompono il ciclo prima che Gemma possa inventare un'osservazione.
+  Gli strumenti non visivi mantengono il comportamento precedente.
+
 
 0.5.11 — CONTESTO DELLE INTERAZIONI FISICHE
   system_prompt() include l'interazione corporea attualmente registrata,
