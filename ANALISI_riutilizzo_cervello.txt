@@ -21,7 +21,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Ultimo commit documentale: fe5aaed57bf15e2de7904d9dfe1cedb08deb8326.
+- Commit precedente di aggiornamento di VERIFICA.md: fe5aaed57bf15e2de7904d9dfe1cedb08deb8326.
+- Questo aggiornamento dell'analisi è registrato nel commit cc019eaa4ab7a11e6c59c827384cefd4865ce4e8.
 - Snapshot del codice verificato per le fasi A-D:
   0b3ec499bc2e57be484c34bd1082c20014df5025.
 - VERIFICA.md è stato aggiornato con la revisione integrata delle fasi A-D.
@@ -54,7 +55,7 @@ modificato come parte delle attività correnti, salvo richiesta esplicita.
 OpenWebUI è fuori dal percorso applicativo attivo. Il runtime di riferimento
 è la shell con finestra PySide6/Qt.
 
-REVISIONE INTEGRATA DEL CONTROLLore — FASI A-D
+REVISIONE INTEGRATA DEL CONTROLLORE — FASI A-D
 
 FASE A — RIPRESA ATOMICA DELLE ATTIVITÀ
 - La ripresa e l'abbandono verificano l'identificatore dell'episodio
