@@ -2,6 +2,10 @@
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
 version: 1.3.0
 
+1.3.0 — PROTEZIONE DELLE INTERAZIONI CORPOREE DURANTE AFK
+  Il Controllore non consuma un tentativo AFK e non richiede una nuova
+  iniziativa finché il file corporeo registra un contatto attivo con Emi.
+
 1.1.4 — CONSEGNA AFFIDABILE DEL REPORT TEMPO LIBERO
   Un report AFK resta pendente fino al completamento effettivo della
   risposta di Conversazione. Gli invii in corso non vengono duplicati
