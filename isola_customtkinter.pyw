@@ -1430,8 +1430,11 @@ def costruisci(
 
         conversazione.registra_strumento(
             "aggiorna_interazione_corporea",
-            "Aggiorna lo stato corporeo persistente SOLO quando un'attività "
-            "fisica inizia, cambia o termina davvero nel presente. Supporta "
+            "Aggiorna lo stato corporeo persistente quando un'attività "
+            "fisica inizia, cambia o termina davvero. Se il contesto attuale "
+            "descrive esplicitamente un'attività già in corso ma non registrata, "
+            "registrala come attiva. Non dedurre contatti da ricordi, ipotesi "
+            "o narrazioni immaginarie. Supporta "
             "quattro tipi: individuale (una persona agisce su di sé), contatto "
             "(Emi verso Isola o Isola verso Emi), reciproca (gesto reciproco, "
             "come un abbraccio) e condivisa (attività svolta insieme, come "
