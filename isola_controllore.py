@@ -1935,15 +1935,20 @@ class Controllore:
                         or str(corrente.get("id") or "") != episodio_id):
                     LOGGER.info("ripresa: episodio cambiato, nessuna azione")
                     return
-                attuale = dict(corrente)
                 try:
                     annullamento = self.azioni.cancel(
                         ("Attivita' autonoma non piu' pertinente: " + motivo)[:200])
                 except Exception:  # noqa: BLE001
                     LOGGER.exception("Annullamento dell'attivita' autonoma fallito")
+                # Copia lo stato DOPO cancel: il resoconto deve vedere
+                # status=ANNULLATO, non la fotografia IN_CORSO precedente.
+                corrente_dopo = getattr(self.azioni, "episode", None)
+                if (annullamento is not None and annullamento.ok
+                        and isinstance(corrente_dopo, dict)
+                        and str(corrente_dopo.get("id") or "") == episodio_id):
+                    attuale = dict(corrente_dopo)
                 # Se il cancel non riesce, si rimuove comunque la sospensione
                 # dell'episodio ancora corrente, come nel comportamento storico.
-                corrente_dopo = getattr(self.azioni, "episode", None)
                 if (isinstance(corrente_dopo, dict)
                         and str(corrente_dopo.get("id") or "") == episodio_id):
                     if self._sospeso_da:
