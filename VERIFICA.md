@@ -1,3 +1,35 @@
+## Analisi MACRO problemi (commit `788b634`)
+
+**Riferimento:** branch `main` di `riflettosamente/isola`, commit `788b634` (sola analisi statica + `py_compile`, nessuna modifica al codice né al repository).  
+**Stato verificato positivo:** `python3 -m py_compile` passa senza errori di sintassi su tutti i file `.py`/`.pyw`. Il cablaggio degli eventi tool in Qt (`4e7929e`: `segnale_tool`, `_tool_widget_in_corso`, `_cb_tool`, `_su_tool_evento`) è coerente e thread-safe tramite `Signal`. `isola_validazione_piano.py` usa booleani rigorosi (`1dd88be`) e `Visione Web` è stato instradato sul worker unico `IsolaLLM` (`751b136`, `48692ac`).
+
+### 1. Latenza strutturale e inversione di priorità su ogni messaggio *(impatto alto)*
+- `Controllore._inoltra()` esegue **due chiamate sequenziali `stream=False`** (`plan_action` → `Conversazione.rispondi`), con eventuale secondo tentativo di `plan_action`.
+- In `isola_llm.py:195-196`, `annulla_cognitivi` scatta **solo** per `PRIORITA_CHAT` (`0`), **non** per `PRIORITA_PIANIFICATORE` (`1`). Quindi, se è in corso un pensiero (`2`) o un'interpretazione (`3`), il messaggio di Emi attende che quella richiesta finisca prima ancora di avviare il Pianificatore.
+- *Ipotesi da verificare su LM Studio*: alternare due `system` prompt diversi (Pianificatore vs Chat) sullo stesso modello può invalidare la KV cache ad ogni turno.
+
+### 2. Assenza di rete di sicurezza automatica *(rischio regressioni alto)*
+- Con **26.324 righe Python** in evoluzione rapida (24 commit nell'ultimo ciclo), **non esistono più test automatici nel repository** (cartella `tests/` rimossa) né un file `requirements.txt` / `pyproject.toml` che dichiari e fissi le dipendenze reali (`PySide6`, `requests`, `pydantic`, `Pillow`, `bs4`, `ddgs`, ecc.).
+
+### 3. Flusso immagini ancora parziale e fragile *(impatto medio-alto)*
+- Anche dopo la conversione JFIF → JPEG (`7bf24fe`), **`isola_strumento_memoria_visiva.py` non ridimensiona ancora** le immagini grandi (`thumbnail` / `max_side` assenti), a differenza di `isola_strumento_visione_web.py`.
+- Sia Memoria Visiva sia Visione Web chiamano **`llm.interprete()` (`PRIORITA_INTERPRETE = 3`)**, la priorità più bassa: l'analisi visiva richiesta tramite tool in chat può accodarsi dietro pensieri/pianificatore o essere annullata dall'arrivo di un nuovo messaggio chat.
+
+### 4. File monolitici e debito legacy *(manutenibilità)*
+- Tre moduli concentrano gran parte del sistema: `isola_controllore.py` (**3.006 righe**), `isola_finestra_qt_modificato.py` (**2.519 righe**) e `isola_cognitive_engine.py` (**2.488 righe**), aumentando il rischio di effetti collaterali ad ogni intervento.
+- Restano file duplicati/legacy non usati dal runtime Qt: `isola_pensiero.pyw` (**4.958 righe**, duplica `IsolaCognitiveEngine`), `isola_finestra_qt.py` (**893 righe**) e la dipendenza attiva della finestra Qt da `isola_ui.py` (**2.357 righe**, legacy CustomTkinter).
+
+### 5. Configurazione sparsa e disallineamento versioni *(ordine operativo)*
+- Il percorso `F:\OPEN WebUI` è ripetuto come default in **10 file diversi** (`impulsi_isola.py`, `isola_cognitive_engine.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_memoria.py`, `isola_strumento_memoria_cognitiva.py`, `isola_strumento_memoria_visiva.py`, `isola_strumento_visione_web.py`, `isola_webui.py`, `ispeziona_webui.py`).
+- Alcune versioni in testata restano indietro rispetto ai commit (es. `isola_conversazione.py` segna ancora `0.5.11` dopo 4 commit funzionali su tool calling e audit).
+
+### Ordine di priorità consigliato (in attesa di approvazione)
+1. **Minimo rischio, alto beneficio**: far sì che la chiamata `PRIORITA_PIANIFICATORE` originata da un messaggio di Emi annulli subito pensieri/interpreti in corso (`isola_llm.py`) e aggiungere il ridimensionamento JPEG anche in `isola_strumento_memoria_visiva.py`.
+2. **Stabilità**: introdurre un `requirements.txt` minimale e smoke test sui contratti critici (`Controllore`, `Conversazione`/tool-calling, `IsolaLLM`, `isola_validazione_piano`).
+3. **Pulizia graduale**: archiviare o rimuovere i file legacy non più importati solo dopo verifica d'uso.
+
+---
+
 ## Tracciamento delle chiamate agli strumenti nella chat Qt (20-12-2026)
 
 La catena di osservabilità degli strumenti è collegata al runtime Qt senza confondere le notifiche tecniche con i messaggi conversazionali.
