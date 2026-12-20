@@ -2131,6 +2131,10 @@ class Controllore:
         adesso = time.monotonic()
         if not self._afk_attivo_da or adesso - self._afk_attivo_da < 30.0:
             return False
+        # Se Emi è tornata, l'AFK resta armato ma aspetta che la
+        # conversazione sia davvero terminata prima di consumare un tentativo.
+        if self.emi_attivo():
+            return False
         if adesso - self._ultima_iniziativa < INIZIATIVA_INTERVALLO_S:
             return False
         # Si segna il tentativo anche se il CicloPonte è occupato:
