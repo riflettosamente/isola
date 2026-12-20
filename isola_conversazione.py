@@ -992,6 +992,10 @@ class Conversazione:
                 )
                 if errore_tool_visivo:
                     errore_visivo = True
+                    if nome == "identify_image":
+                        # Non mantenere un riferimento che ha appena fallito:
+                        # il file potrebbe essere stato rinominato o rimosso.
+                        self._ultima_immagine_memoryvision = None
                     risultato = (
                         "ANALISI VISIVA NON RIUSCITA. Non è stata ottenuta "
                         "un'osservazione dei pixel da questo strumento. "
