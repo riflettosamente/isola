@@ -2,6 +2,12 @@
 isola_strumento_visione_web.py — visione e web di ISOLA
 version: 0.3.1
 
+0.3.1 — NORMALIZZAZIONE COMPLETA DEI PIXEL
+  Applica EXIF ai byte inviati, serializza i formati immagine normalizzati
+  e converte le GIF usando il primo fotogramma. identify_image rilancia
+  gli errori visivi per una gestione affidabile nel ciclo conversazionale.
+
+
 0.3.0 — IDENTIFY_IMAGE COME OSSERVATORE VISIVO PURO
   Il prompt descrive i pixel senza imporre identificazioni o query web.
   La ricerca web non parte automaticamente e resta uno strumento separato.
