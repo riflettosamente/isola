@@ -421,7 +421,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from isola_cognizione import Cognizione
+from isola_cognitive_engine import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import Memoria
