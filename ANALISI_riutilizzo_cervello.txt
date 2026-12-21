@@ -1,6 +1,6 @@
-version: 2.33.0
+version: 2.34.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.33.0 — 21-12-2026
+Versione: 2.34.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,10 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 14e7641b2fce3430e2401db99722f2234bedc33c.
-- VERIFICA.md aggiornato sul passaggio 2 del motore cognitivo,
-  commit: 6a9a6f80280c60d220af04981ab598450729bdaa.
-- Questo snapshot include i passaggi 1 e 2 di ottimizzazione I/O e salvataggio delle tracce in isola_cognitive_engine.py.
+- Snapshot del codice analizzato: 2ba063e6d0b174a28b3db170a67838c178f69af3.
+- VERIFICA.md aggiornato sul passaggio 3 del motore cognitivo,
+  commit: 8fcba8b6bcf9fa50a17a681a3768b351c827abab.
+- Questo snapshot include i passaggi 1, 2 e 3 di ottimizzazione I/O, salvataggio delle tracce e scomposizione del ciclo cognitivo in isola_cognitive_engine.py.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
@@ -40,7 +40,40 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.7.5      Nucleo cognitivo, cache JSONL e salvataggio tracce
+isola_cognitive_engine.py        0.7.6      Nucleo cognitivo, cache JSONL, tracce e ciclo modulare
+
+PASSAGGIO 3 — SCOMPOSIZIONE DEL CICLO DI GENERAZIONE DEI PENSIERI
+21-12-2026 · branch main · isola_cognitive_engine.py 0.7.6
+
+generate_thought_via_lm_studio() delega tre blocchi a helper privati:
+
+1. _prepare_thought_payload(): carica DNA e memoria interna, sceglie il
+   focus, raccoglie conversazione/visione/web/percezioni, seleziona la
+   modalità del pensiero e costruisce il payload.
+2. _request_thought_completion(): applica i budget della modalità,
+   invia la richiesta a LM Studio e gestisce il retry per finish_reason
+   "length".
+3. _finalize_thought_traces(): aggiorna uso/progresso/consolidamento
+   delle tracce, esegue la singola scrittura JSONL accorpata e aggiorna
+   lo stato interiore.
+
+Il metodo pubblico conserva il coordinamento, l'estrazione del testo,
+l'anti-duplicazione, classificazione, interpretazione semantica,
+salvataggio del pensiero e return.
+
+Sono stati preservati l'ordine delle fasi, payload, parametri LLM,
+budget, temperatura, modalità flash/normale/profondo, criteri di
+anti-duplicazione, ordine degli aggiornamenti delle tracce e gestione
+Timeout/Offline. Un dizionario diagnostico condiviso mantiene fase,
+tentativo e finish_reason anche se l'helper LLM solleva un'eccezione
+prima di restituire.
+
+Verifica statica sul commit
+2ba063e6d0b174a28b3db170a67838c178f69af3. Non ancora eseguiti
+py_compile, test automatici, confronto del payload prima/dopo o test
+runtime Windows/LM Studio. La riorganizzazione va collaudata localmente.
+
+---
 
 PASSAGGIO 2 — SALVATAGGIO ACCORPATO DELLE INTUIZIONI
 21-12-2026 · branch main · isola_cognitive_engine.py 0.7.5
