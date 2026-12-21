@@ -1,13 +1,29 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `edf3423ea1ca598c408a05b5775fe39bde98dd3a`
+**HEAD codice:** `804efba82b5ce0b9f039203e027f52e9c2569884`
 **Ultimo passaggio:** passaggio 3, propagazione del timeout del Pianificatore al worker LM Studio.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_pianificatore.py` | 0.17.1 | `d6b18c2b668fee0df5167819ff9d901c24ce2625` |
+| `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
+
+## Correzione successiva — importazione degli schemi JSON
+
+Dopo la prova locale è emerso un `NameError` all'importazione di
+`isola_pianificatore.py`: gli enum booleani dello schema erano stati
+scritti con i letterali JSON minuscoli `false` e `true`, non validi
+come nomi nel codice Python.
+
+Correzione su main:
+- `isola_pianificatore.py` v0.17.2 usa `False` e `True` Python nei
+  due enum condizionali di `PLAN_RESPONSE_SCHEMA`.
+- Nessuna modifica alla struttura o alla semantica dello schema JSON.
+
+Verifica statica: i due letterali sono stati sostituiti e il modulo è
+stato versionato. La compilazione Python e il test di avvio devono ancora
+essere eseguiti localmente.
 
 ## Passaggio 3 — timeout effettivo del Pianificatore
 
