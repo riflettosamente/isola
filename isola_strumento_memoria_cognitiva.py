@@ -431,11 +431,10 @@ class Tools:
                 # Si legge il file una volta e si normalizza ogni riga
                 # una sola volta, senza due scansioni lower() complete.
                 lines = file_path.read_text(encoding="utf-8").splitlines()
-                lower_lines = [line.lower() for line in lines]
                 data = self._data_di(file_path.name)
 
-                for indice, (line, lower_line) in enumerate(zip(lines, lower_lines)):
-                    if query_lower not in lower_line:
+                for indice, line in enumerate(lines):
+                    if query_lower not in line.lower():
                         continue
                     following = lines[indice + 1] if indice + 1 < len(lines) else ""
                     risultato = (
