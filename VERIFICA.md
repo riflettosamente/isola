@@ -1,14 +1,36 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `2ba063e6d0b174a28b3db170a67838c178f69af3`
-**Ultimo passaggio:** passaggio 3, scomposizione del ciclo di generazione dei pensieri.
+**HEAD codice:** `616aa4098328fc939358ca3459512a0f9f69cfd9`
+**Ultimo passaggio:** passaggio 4, lettura mirata del contesto delle iniziative H24.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.7.6 | `6721df995fe4ee44765031a9080e15f8f37f16bf` |
+| `isola_cognitive_engine.py` | 0.7.7 | `d212424d6fa05860ca7aad1f7d1adfbad1afbaf8` |
+
+## Passaggio 4 — lettura mirata del contesto delle iniziative H24
+
+**Codice:** `isola_cognitive_engine.py` v0.7.7  
+**Commit codice:** `616aa4098328fc939358ca3459512a0f9f69cfd9`  
+**Blob:** `d212424d6fa05860ca7aad1f7d1adfbad1afbaf8`
+
+Modifiche applicate:
+
+- `_read_jsonl()` accetta ora il parametro opzionale `copy_records`, predefinito `True`: tutti i chiamanti esistenti conservano la copia difensiva. Con `False`, il chiamante riceve la lista in cache e deve trattarla rigorosamente in sola lettura.
+- `contesto_iniziativa_autonoma()` usa questa modalità soltanto per le quattro fonti JSONL che consulta senza modificarle: intuizioni, pensieri, azioni e ricerche web.
+- Le intuizioni vengono percorse dal record più recente verso il passato e la scansione si ferma dopo aver trovato le ultime tre ancora aperte.
+- I temi vengono letti a ritroso e si conservano soltanto gli ultimi tre temi non vuoti.
+- Azioni e ricerche web usano direttamente la lista in cache, senza duplicare l'intero archivio.
+
+**Comportamento preservato:** criterio di apertura delle intuizioni (`status != ARCHIVED` e assenza di `archived_at`), ordine cronologico dei tre record selezionati, priorità delle fonti, selezione casuale indipendente, limite di caratteri, formato del contesto e fonti SQLite/Markdown/MemoryVision.
+
+**Controlli statici:** verificare che la copia difensiva resti predefinita, che solo il contesto H24 richieda la lista condivisa in sola lettura, che intuizioni e temi siano selezionati a ritroso con arresto anticipato e che non vi siano mutazioni o scritture negli archivi.
+
+**Non ancora verificato:** compilazione Python, test automatici, confronto byte-per-byte del contesto prodotto prima/dopo e prova runtime su Windows. La prima lettura dopo cache assente deve comunque caricare e decodificare il JSONL; il risparmio riguarda soprattutto le copie e le scansioni ripetute nelle iniziative successive.
+
+---
 
 ## Passaggio 3 — scomposizione del ciclo di generazione dei pensieri
 
