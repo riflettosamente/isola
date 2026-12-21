@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.24
+version: 0.5.25
+
+0.5.25 — CORREZIONI MIRATE AL RECUPERO AUTOBIOGRAFICO
+  Le date esplicite vengono normalizzate e validate prima delle ricerche;
+  la selezione del contesto usa gli indici dei record per evitare duplicati.
+  Rimossi calcoli e variabili inutilizzati nel percorso di recupero.
 
 0.5.24 — RICERCA AUTOBIOGRAFICA ROBUSTA
   Le parole chiave vengono cercate separatamente in isola.db e nei diari;
@@ -417,7 +422,6 @@ class Conversazione:
         # Posizione e presenza vengono ricavate dallo STESSO contenuto letto
         # all'inizio del turno: nessuna seconda lettura e nessuna divergenza.
         isola = re.search(r"Isola si trova in ([^.]+)\.", stato_corporeo or "")
-        emi = re.search(r"Emi si trova in ([^.]+)\.", stato_corporeo or "")
         etichetta_isola = isola.group(1).strip() if isola else ""
         try:
             from isola_cognitive_engine import HOUSE_ROOM_NAMES
@@ -616,25 +620,31 @@ class Conversazione:
         selezionati_eventi, usato_eventi, omessi_eventi = seleziona(
             strutturati, budget_eventi
         )
+        # L'indice identifica il record originale anche quando il testo
+        # selezionato viene abbreviato: non confrontare le tuple complete.
+        indici_chat = {voce[1] for voce in selezionati_chat}
+        indici_eventi = {voce[1] for voce in selezionati_eventi}
 
         # Se uno dei gruppi non consuma il proprio budget, trasferiamo lo
         # spazio residuo all'altro senza togliere la quota garantita alla chat.
         residuo = spazio - usato_chat - usato_eventi
         if residuo > 0 and omessi_chat:
             extra, usato_extra, omessi_extra = seleziona(
-                [r for r in conversazioni if r not in selezionati_chat],
+                [r for r in conversazioni if r[1] not in indici_chat],
                 residuo,
             )
             selezionati_chat.extend(extra)
+            indici_chat.update(voce[1] for voce in extra)
             usato_chat += usato_extra
             omessi_chat = max(0, omessi_chat - len(extra)) + omessi_extra
             residuo = spazio - usato_chat - usato_eventi
         if residuo > 0 and omessi_eventi:
             extra, usato_extra, omessi_extra = seleziona(
-                [r for r in strutturati if r not in selezionati_eventi],
+                [r for r in strutturati if r[1] not in indici_eventi],
                 residuo,
             )
             selezionati_eventi.extend(extra)
+            indici_eventi.update(voce[1] for voce in extra)
             usato_eventi += usato_extra
             omessi_eventi = max(0, omessi_eventi - len(extra)) + omessi_extra
 
@@ -1021,8 +1031,8 @@ class Conversazione:
         )
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
         inizio_posizione = system.find(marcatore_posizione)
-        fine_posizione = system.find("\n[", inizio_posizione + 1)
         if inizio_posizione >= 0:
+            fine_posizione = system.find("\n[", inizio_posizione + 1)
             blocco_posizione = system[
                 inizio_posizione:fine_posizione if fine_posizione >= 0 else None
             ].strip()
@@ -1139,7 +1149,7 @@ class Conversazione:
                     if p not in stopwords and len(p) > 2
                 ]
                 if termini_tema:
-                    termini = list(dict.fromkeys(termini_tema))[:5]
+                    termini = list(dict.fromkeys(termini_tema))[:3]
 
             # Le date esplicite e i riferimenti a ieri/l'altro ieri
             # diventano filtri temporali, non parole da cercare nel testo.
@@ -1149,7 +1159,14 @@ class Conversazione:
                 testo,
             )
             if data_esplicita:
-                data_memoria = data_esplicita.group(0)
+                data_bruta = data_esplicita.group(0)
+                formato = "%Y-%m-%d" if len(data_bruta.split("-")[0]) == 4 else "%d-%m-%Y"
+                try:
+                    data_memoria = datetime.strptime(data_bruta, formato).date().isoformat()
+                except ValueError:
+                    # Una data impossibile non deve disattivare il filtro
+                    # e trasformare la ricerca in una scansione senza data.
+                    data_memoria = ""
             else:
                 mesi = {
                     "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4,
@@ -1174,7 +1191,6 @@ class Conversazione:
             elif not data_memoria and re.search(r"\bieri\b", testo, re.IGNORECASE):
                 data_memoria = (datetime.now().date() - timedelta(days=1)).isoformat()
 
-            query_memoria = " ".join(termini) or testo[:120]
             chiamate_preliminari = []
             risultati_memoria = []
 
@@ -1220,7 +1236,7 @@ class Conversazione:
 
             # Ogni parola viene cercata separatamente in entrambi gli archivi
             # correnti. Il limite mantiene contenuto il numero di chiamate.
-            parole_ricerca = termini[:3]
+            parole_ricerca = termini
             if "ricordi" in self.strumenti:
                 if parole_ricerca:
                     for parola in parole_ricerca:
