@@ -1,6 +1,11 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.6
+version: 0.1.7
+
+0.1.7 - TIMEOUT PER SINGOLA RICHIESTA PLANNER
+  Il timeout specifico del Pianificatore viene conservato nella richiesta
+  e applicato alla chiamata HTTP non-streaming, senza cambiare il timeout
+  globale usato da chat, pensiero e interprete.
 
 0.1.6 - TEMPI DI PRIMO TOKEN E GENERAZIONE
   Registra nei log il tempo al primo token e la durata complessiva
@@ -111,7 +116,7 @@ class Richiesta:
     __slots__ = (
         "priorita", "seq", "payload", "stream", "tipo",
         "annulla_cognitivi", "cancel_check", "on_token",
-        "annulla", "completato", "risultato",
+        "annulla", "completato", "risultato", "request_timeout",
     )
 
     def __init__(
@@ -124,6 +129,7 @@ class Richiesta:
         annulla_cognitivi: bool,
         cancel_check: Optional[Callable[[], bool]],
         on_token: Optional[Callable[[str], None]] = None,
+        request_timeout: Optional[float] = None,
     ) -> None:
         self.priorita = priorita
         self.seq = seq
@@ -133,6 +139,10 @@ class Richiesta:
         self.annulla_cognitivi = annulla_cognitivi
         self.cancel_check = cancel_check
         self.on_token = on_token
+        self.request_timeout = (
+            max(1.0, float(request_timeout))
+            if request_timeout is not None else None
+        )
         self.annulla = threading.Event()
         self.completato = threading.Event()
         self.risultato: Any = None
@@ -201,6 +211,7 @@ class IsolaLLM:
         annulla_cognitivi: Optional[bool] = None,
         attesa: Optional[float] = None,
         on_token: Optional[Callable[[str], None]] = None,
+        request_timeout: Optional[float] = None,
     ) -> Any:
         """Accoda una richiesta e ne attende il risultato.
 
@@ -224,6 +235,7 @@ class IsolaLLM:
                 annulla_cognitivi=annulla_cognitivi,
                 cancel_check=cancel_check,
                 on_token=on_token,
+                request_timeout=request_timeout,
             )
             self._vivi.add(req)
             self._coda.put(req)
@@ -254,9 +266,14 @@ class IsolaLLM:
         """Priorita' assoluta. Annulla le richieste cognitive."""
         return self.esegui(payload, PRIORITA_CHAT, stream=True, cancel_check=cancel_check)
 
-    def pianificatore(self, payload: dict) -> Any:
-        """Non-streaming, non annulla nulla."""
-        return self.esegui(payload, PRIORITA_PIANIFICATORE, stream=False)
+    def pianificatore(
+        self, payload: dict, timeout: Optional[float] = None
+    ) -> Any:
+        """Non-streaming, non annulla nulla; timeout HTTP opzionale per tentativo."""
+        return self.esegui(
+            payload, PRIORITA_PIANIFICATORE, stream=False,
+            request_timeout=timeout,
+        )
 
     def pensiero(
         self, payload: dict, cancel_check: Optional[Callable[[], bool]] = None
@@ -392,7 +409,10 @@ class IsolaLLM:
             self.chat_url,
             json=req.payload,
             headers=self._headers(),
-            timeout=(self.connect_timeout, self.timeout),
+            timeout=(
+                self.connect_timeout,
+                req.request_timeout if req.request_timeout is not None else self.timeout,
+            ),
             stream=False,
         ) as response:
             response.raise_for_status()
