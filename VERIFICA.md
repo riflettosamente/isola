@@ -930,6 +930,6 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 
 ### Verifiche e limiti
 
-- Controlli statici sul limite temporale, ordine di arresto, gestione di `False`/eccezioni, protezione delle risorse dipendenti e chiusura non duplicata della Memoria: da completare sul contenuto GitHub aggiornato.
+- 12 controlli statici su 12 superati sul contenuto GitHub aggiornato: limite temporale, ordine di arresto, gestione di `False`/eccezioni, protezione delle risorse dipendenti, chiusura non duplicata della Memoria e ordine Conversazione/LLM.
 - Non eseguiti `py_compile`, test automatici, test Qt o prove runtime su Windows.
 - Il comportamento in caso di worker bloccati o eccezioni durante la chiusura richiede una prova runtime controllata; il codice evita di dichiarare arresto completo quando non può verificarlo.
