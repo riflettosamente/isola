@@ -883,7 +883,6 @@ class IsolaCognitiveEngine:
         if not trace_id:
             return False
         try:
-            owns_records = records is None
             if records is None:
                 records = self._read_jsonl(self.intuitions_file, strict=True)
             now_iso = datetime.now().isoformat()
@@ -903,7 +902,7 @@ class IsolaCognitiveEngine:
                     record["status"] = "ARCHIVED"
                     record["archived_at"] = now_iso
                 record["updated_at"] = now_iso
-                if persist and (owns_records or records is not None):
+                if persist:
                     self._atomic_write_jsonl(self.intuitions_file, records)
                 LOGGER.info(
                     "Traccia %s: esito=%s%s",
