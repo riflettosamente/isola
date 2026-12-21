@@ -1582,11 +1582,12 @@ Modifiche:
 
 ## Correzione callback conclusione attività corporea
 
-**Commit codice:** `2b1222adc30479534fbf8730afa3e2e54d98cfad`
+**Commit codice finale:** `785744e902613a2232ceec6a1fbd957bf1cf0e02`
 
 - In `_aggiorna_interazione()`, callback locale definito in `costruisci()`, sostituito il riferimento a `self._controllore` con la variabile locale `controllore` catturata dalla closure.
 - La notifica `registra_conclusione_condivisa_afk()` non viene più interrotta dal NameError dovuto a `self` non definito.
-- Versione shell: `1.8.10`.
+- Il riferimento `self._controllore` in `CicloPonte._emi_attivo()` è rimasto invariato; la sostituzione riguarda esclusivamente la closure `_aggiorna_interazione()`.
+- Versione shell: `1.8.11`.
 
 **Controllo statico:** verificata la riga corretta su `main`.
 
