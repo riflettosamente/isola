@@ -1410,6 +1410,6 @@ Modifiche:
 - Rimossi `DATABASE_DEFAULT` e `statistiche_webui`, non utilizzati da altri file del repository.
 - Il controllo diagnostico nello shell continua a verificare solo l'esistenza del file, senza aprirlo.
 
-**Controlli statici previsti sullo snapshot finale:** assenza del modulo rimosso, zero import legacy, due import corretti, protezioni SQLite read-only presenti, firma pubblica conservata, date a una cifra normalizzate, numero file Python ridotto da 17 a 16.
+**Controlli statici:** 13/13 positivi. Scansione completa dei 16 sorgenti Python: modulo rimosso, zero import legacy, zero riferimenti a statistiche_webui/DATABASE_DEFAULT, due import corretti, firma pubblica conservata, helper prefissati, URI mode=ro, PRAGMA query_only, normalizzazione delle date a una cifra e protezione dall'importazione di webui.db in isola.db.
 
 **Non eseguiti:** `py_compile`, test automatici, lettura di un database OWUI reale o prova runtime Windows/LM Studio.
