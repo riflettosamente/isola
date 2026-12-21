@@ -1243,3 +1243,15 @@ La classe `Cognizione(IsolaCognitiveEngine)` e' stata trasferita in fondo a `iso
 
 **Controlli statici GitHub:** 9/9 positivi (versione motore, classe Cognizione, assenza di auto-import, logger distinti, import LLM differito, due import locali del caricatore prompt, import aggiornato nel Controllore, import aggiornato nella shell, assenza dei vecchi import runtime).
 **Non eseguiti:** `py_compile`, test automatici, test d'import effettivi o prova runtime Windows/LM Studio.
+
+
+## Fix metadati corporei dell'interprete semantico
+
+**Codice:** `isola_cognitive_engine.py` v0.8.2  
+**Commit codice:** `ad14cdb8bcb355be3a220e670317d8f346570cfa`  
+**Blob:** `c50b1d12ed0dadc48ba0347572a84edcc342be90`
+
+`interpret_thought_semantically()` ora trasferisce nel dizionario restituito i campi `corpo` e `corpo_parola` richiesti dal prompt. Il primo viene normalizzato in minuscolo; il secondo viene ripulito e limitato a 60 caratteri. Il chiamante può così impostare il badge corporeo e salvare la parola associata. Se il modello non restituisce i campi, rimangono valori vuoti e il fallback resta invariato.
+
+**Controlli statici:** da eseguire dopo l'aggiornamento documentale.  
+**Non eseguiti:** `py_compile`, test automatici, prova con LM Studio o runtime Windows.
