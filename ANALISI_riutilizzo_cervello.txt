@@ -2044,3 +2044,16 @@ I due strumenti mantengono i rispettivi helper locali come wrapper di compatibil
 **Controlli statici:** da completare con refetch finale di sorgenti e documenti.
 
 **Non eseguiti:** `py_compile`, test unitari, test con risposte campione o prova runtime LM Studio.
+
+
+## Correzione percorso DEFAULT_UPLOADS
+
+**Versione analisi:** 0.6.2
+
+**Commit codice:** `8069b2f9b69ba247ac6f22f55905bb0e2aa2502c`
+
+In `isola_memoria.py`, il percorso `DEFAULT_UPLOADS` è stato uniformato rimuovendo il backslash duplicato nella raw string. Il percorso ora è `F:\\OPEN WebUI\\data\\uploads`. Nessun comportamento di memoria o accesso ai database è stato modificato.
+
+**Controllo statico:** verificata la riga aggiornata sul branch `main`.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
