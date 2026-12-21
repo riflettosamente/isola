@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.4
+version: 0.8.5
+
+0.8.5 — SINCRONIZZAZIONE DELLA CACHE JSONL
+  Un RLock dedicato protegge letture, aggiornamenti e invalidazioni
+  della cache JSONL. Stat, lettura e pubblicazione in cache sono
+  sincronizzati; la sostituzione atomica del file e l'invalidazione
+  avvengono nella stessa sezione critica. La generazione del file
+  temporaneo resta fuori dal lock per non bloccare inutilmente i lettori.
 
 0.8.4 — SCRITTURA CONDIZIONALE DELLO STATO INTERIORE
   _finalize_thought_traces() aggiorna il file destinato alla chat soltanto
@@ -728,9 +735,11 @@ class IsolaCognitiveEngine:
         self.source_cooldown = 25 * 60
         self._source_last_used = {}
         self._keyword_cache = {}
-        # Cache JSONL: path -> (mtime_ns, size, records). I record vengono
-        # copiati in lettura perché i chiamanti possono modificarli.
+        # Cache JSONL: path -> (mtime_ns, size, records). Il lock dedicato
+        # sincronizza stat/lettura/pubblicazione e invalidazione; non
+        # protegge l'elaborazione cognitiva né le copie restituite.
         self._jsonl_cache = {}
+        self._jsonl_cache_lock = threading.RLock()
         self.last_focus_label = ""
         self.latest_thought = ""
 
@@ -1279,43 +1288,46 @@ class IsolaCognitiveEngine:
         self, path: Path, strict: bool = False, copy_records: bool = True
     ):
         cache_key = str(path.resolve())
-        try:
-            stat = path.stat()
-        except FileNotFoundError:
-            self._jsonl_cache.pop(cache_key, None)
-            return []
-        except OSError:
-            LOGGER.exception("Impossibile leggere %s", path)
-            if strict:
-                raise
-            return []
+        # La firma, la lettura del file e la pubblicazione nella cache
+        # costituiscono un'unica operazione rispetto alle scritture atomiche.
+        with self._jsonl_cache_lock:
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                self._jsonl_cache.pop(cache_key, None)
+                return []
+            except OSError:
+                LOGGER.exception("Impossibile leggere %s", path)
+                if strict:
+                    raise
+                return []
 
-        signature = (stat.st_mtime_ns, stat.st_size)
-        cached = self._jsonl_cache.get(cache_key)
-        if cached and cached[:2] == signature:
-            return copy.deepcopy(cached[2]) if copy_records else cached[2]
+            signature = (stat.st_mtime_ns, stat.st_size)
+            cached = self._jsonl_cache.get(cache_key)
+            if cached and cached[:2] == signature:
+                return copy.deepcopy(cached[2]) if copy_records else cached[2]
 
-        records = []
-        try:
-            with path.open("r", encoding="utf-8") as handle:
-                for line_number, line in enumerate(handle, start=1):
-                    if not line.strip():
-                        continue
-                    try:
-                        records.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        LOGGER.warning(
-                            "Record JSONL non valido in %s, riga %s",
-                            path.name,
-                            line_number,
-                        )
-            self._jsonl_cache[cache_key] = (*signature, records)
-            return copy.deepcopy(records) if copy_records else records
-        except OSError:
-            LOGGER.exception("Impossibile leggere %s", path)
-            if strict:
-                raise
-            return []
+            records = []
+            try:
+                with path.open("r", encoding="utf-8") as handle:
+                    for line_number, line in enumerate(handle, start=1):
+                        if not line.strip():
+                            continue
+                        try:
+                            records.append(json.loads(line))
+                        except json.JSONDecodeError:
+                            LOGGER.warning(
+                                "Record JSONL non valido in %s, riga %s",
+                                path.name,
+                                line_number,
+                            )
+                self._jsonl_cache[cache_key] = (*signature, records)
+                return copy.deepcopy(records) if copy_records else records
+            except OSError:
+                LOGGER.exception("Impossibile leggere %s", path)
+                if strict:
+                    raise
+                return []
 
     @staticmethod
     def _record_timestamp(record: dict) -> float:
@@ -1349,8 +1361,12 @@ class IsolaCognitiveEngine:
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(temporary_name, path)
-            self._jsonl_cache.pop(str(path.resolve()), None)
+            # La sostituzione e l'invalidazione sono indivisibili
+            # rispetto a _read_jsonl(): nessun lettore può ripubblicare
+            # in cache la vecchia versione dopo l'invalidazione.
+            with self._jsonl_cache_lock:
+                os.replace(temporary_name, path)
+                self._jsonl_cache.pop(str(path.resolve()), None)
         except OSError:
             LOGGER.exception("Scrittura atomica fallita per %s", path)
             if temporary_name:
