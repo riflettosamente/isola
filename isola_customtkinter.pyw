@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.10
+version: 1.8.11
 
-1.8.10 — FIX CONCLUSIONE ATTIVITÀ CORPOREA
+1.8.11 — FIX CONCLUSIONE ATTIVITÀ CORPOREA
   Il callback _aggiorna_interazione usa il Controllore catturato
   dalla funzione costruisci(), senza riferimenti a self inesistente.
 
@@ -678,7 +678,7 @@ class CicloPonte:
         standalone) vale il segnale locale, e in caso di dubbio si
         lascia il comportamento di prima.
         """
-        ctrl = controllore
+        ctrl = getattr(self, "_controllore", None)
         if ctrl is None:
             return bool(getattr(self.cognizione, "chat_attiva", False))
         try:
@@ -1556,7 +1556,7 @@ def costruisci(
             )
             if (precedente and precedente.get("attiva")
                     and risultato == "Attività corporea conclusa."):
-                ctrl = getattr(self, "_controllore", None)
+                ctrl = controllore
                 notifica = getattr(
                     ctrl, "registra_conclusione_condivisa_afk", None
                 )
