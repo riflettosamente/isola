@@ -1,6 +1,9 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.5
+version: 1.4.6
+
+1.4.6 — LETTORE JSONL CONDIVISO
+  Riutilizza leggi_jsonl() da isola_memoria per gli archivi in sola lettura.
 
 1.4.5 — CONSERVAZIONE DEL TRIGGER DI RIPRESA
   Il trigger RIPRESA DOPO ATTIVITA resta pendente finché un pensiero
@@ -440,7 +443,7 @@ from typing import Any, Callable, Optional
 from isola_cognitive_engine import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
-from isola_memoria import Memoria
+from isola_memoria import Memoria, leggi_jsonl
 from isola_posizioni import (
     CONSENTITA,
     DIVERSE,
@@ -579,24 +582,6 @@ REGOLE
 - Se nel testo non emerge un desiderio identificabile, rispondi esattamente: NESSUN DESIDERIO
 Rispondi solo con la frase."""
 
-def _leggi_jsonl(percorso: Path) -> list[dict]:
-    """Lettura in sola di un JSONL del motore. Nessuna scrittura."""
-    try:
-        if not percorso.exists():
-            return []
-        out = []
-        for riga in percorso.read_text(
-            encoding="utf-8", errors="replace"
-        ).splitlines():
-            riga = riga.strip()
-            if riga:
-                try:
-                    out.append(json.loads(riga))
-                except Exception:  # noqa: BLE001
-                    continue
-        return out
-    except OSError:
-        return []
 
 # ---------------------------------------------------------------------
 # RIEPILOGO DEI RESOCONTI per il prompt (docs/VERIFICA.md)
@@ -1157,7 +1142,7 @@ class Controllore:
     def pensieri(self, limite: int = 40) -> list[dict]:
         """Ultimi pensieri da isola_thoughts.jsonl, dal piu' recente."""
         try:
-            records = _leggi_jsonl(Path(self.cognizione.thoughts_file))
+            records = leggi_jsonl(Path(self.cognizione.thoughts_file))
         except Exception:  # noqa: BLE001
             return []
         return records[-limite:][::-1] if limite else records[::-1]
@@ -1174,7 +1159,7 @@ class Controllore:
     def intuizioni(self) -> list[dict]:
         """Tutte le intuizioni con il loro STATO REALE."""
         try:
-            return _leggi_jsonl(Path(self.cognizione.intuitions_file))
+            return leggi_jsonl(Path(self.cognizione.intuitions_file))
         except Exception:  # noqa: BLE001
             return []
 
@@ -1221,7 +1206,7 @@ class Controllore:
             messaggi = rapporto.get("messaggi", {})
         except Exception:  # noqa: BLE001
             messaggi = {}
-        pensieri = len(_leggi_jsonl(Path(self.cognizione.thoughts_file)))
+        pensieri = len(leggi_jsonl(Path(self.cognizione.thoughts_file)))
         intuizioni = self.intuizioni()
         per_stato = {s: 0 for s in STATI_INTUIZIONE}
         for record in intuizioni:
