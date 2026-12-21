@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** ae64bc78750dba9f6d2527295ec956960721a0ae
-**Ultimo passaggio:** centralizzazione dell'estrazione delle risposte multimodali in `isola_llm.py`.
+**HEAD codice:** b77ff843ac9f8136bc5ddcb415d475290bcf5b11
+**Ultimo passaggio:** query SQLite limitata per la proiezione conversazionale in `isola_memoria.py`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -13,7 +13,7 @@
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 | `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
 | `isola_customtkinter.pyw` | 1.8.9 | `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d` |
-| `isola_memoria.py` | 0.2.9 | `3137dc01236162d0e12cad6b6790fe5696aa840d` |
+| `isola_memoria.py` | 0.3.0 | `0f7c8774230dc576764dae20c13b310be1390cea` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.5 | `d1a0b24771679b5503b80681194354a16fbf5cb9` |
 
@@ -1633,3 +1633,19 @@ Modifiche:
 **Controllo statico:** verificata la delega al writer atomico.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Query SQLite limitata per la proiezione conversazionale
+
+**Codice:** `isola_memoria.py` v0.3.0  
+**Commit:** `b77ff843ac9f8136bc5ddcb415d475290bcf5b11`  
+**Blob:** `0f7c8774230dc576764dae20c13b310be1390cea`
+
+- Introdotto `messaggi_proiezione()` con conteggio totale separato e selezione SQL limitata.
+- Esclusione di azioni e decisioni AFK prima del `LIMIT`.
+- Recupero in ordine inverso con ripristino dell'ordine cronologico in Python.
+- `rigenera_proiezione()` non richiama più `messaggi()` senza limite.
+
+**Controlli statici:** verificare versione, query COUNT, filtro, LIMIT, inversione cronologica e delega da `rigenera_proiezione()`.
+
+**Non eseguiti:** `py_compile`, test automatici, confronto funzionale su SQLite reale o prova runtime.
