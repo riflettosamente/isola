@@ -1,6 +1,12 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.9
+version: 0.3.0
+
+0.3.0 — PROIEZIONE SQLITE CON QUERY LIMITATA
+  rigenera_proiezione() recupera direttamente da SQLite soltanto le
+  ultime righe conversazionali necessarie, escludendo azioni e decisioni
+  AFK nella query. Il conteggio totale resta separato e non carica lo
+  storico completo in memoria.
 
 0.2.9 — LETTORE JSONL CONDIVISO
   Aggiunta leggi_jsonl(): lettura in sola lettura, righe malformate
@@ -647,6 +653,35 @@ class Memoria:
         return righe
 
     @protetto
+    def messaggi_proiezione(
+        self, limite: int = MAX_RIGHE_PROIEZIONE
+    ) -> tuple[int, list[dict]]:
+        """Conta l'archivio e legge solo la coda utile alla proiezione.
+
+        Il conteggio comprende tutti i record, come il precedente
+        len(self.messaggi()). La selezione esclude azioni e decisioni AFK
+        direttamente in SQL, prima del LIMIT, e torna in ordine cronologico.
+        Un limite <= 0 conserva il comportamento senza tetto.
+        """
+        totale = int(
+            self.conn.execute("SELECT COUNT(*) FROM messaggi").fetchone()[0]
+        )
+        sql = (
+            "SELECT origine, riga, ts, label, ruolo, testo FROM messaggi "
+            "WHERE origine NOT IN ('azione', 'decisione_afk') "
+            "ORDER BY id DESC"
+        )
+        param: list[Any] = []
+        if int(limite) > 0:
+            sql += " LIMIT ?"
+            param.append(int(limite))
+        righe = [
+            dict(r) for r in self.conn.execute(sql, param).fetchall()
+        ]
+        righe.reverse()
+        return totale, righe
+
+    @protetto
     def conteggi(self) -> dict[str, int]:
         righe = self.conn.execute(
             "SELECT ruolo, COUNT(*) AS n FROM messaggi GROUP BY ruolo"
@@ -784,34 +819,12 @@ class Memoria:
                     )
                     return out
 
-        # SQLite e' letto per INTERO: il conteggio qui e' la prova che
-        # il limite non tocca l'archivio permanente.
-        archivio = self.messaggi()
-        totale_sqlite = len(archivio)
-
-        # SEPARAZIONE archivio azioni / cronologia conversazionale
-        # (decisione di Emi, 16-12-2026): la proiezione e' la CRONOLOGIA
-        # CONVERSAZIONALE, non l'archivio. I resoconti (origine="azione")
-        # non ci entrano: li leggono il tool leggi_conversazione e
-        # isola_chat_ponte, e non devono essere battute di Isola.
-        # Il filtro agisce SOLO su questo file DERIVATO: SQLite viene
-        # letto per intero (totale_sqlite invariato) e non viene toccato,
-        # migrato ne' cancellato.
-        # 0.2.5 — la decisione AFK non entra nella proiezione: non e'
-        # una battuta (stesso filtro di storia()).
-        cronologia = [r for r in archivio
-                      if str(r.get("origine") or "") != "azione"
-                      and str(r.get("origine") or "") != "decisione_afk"]
-
-        # TETTO applicato SOLO qui, alla proiezione. Prendiamo la CODA
-        # (le piu' recenti), non la testa: la memoria temporanea deve
-        # contenere le battute piu' vicine, esattamente come faceva
-        # _truncate della Function (che teneva le ultime N righe).
-        limite = self.max_righe_proiezione
-        if limite > 0:
-            selezione = cronologia[-limite:]
-        else:
-            selezione = cronologia
+        # Il conteggio totale resta sull'intero archivio, ma la query
+        # carica soltanto le ultime battute ammesse nella proiezione.
+        # Azioni e decisioni AFK vengono escluse prima del LIMIT.
+        totale_sqlite, selezione = self.messaggi_proiezione(
+            self.max_righe_proiezione
+        )
 
         righe = [formatta_riga(r["ts"], r["label"], r["testo"]) for r in selezione]
         # Fine riga CRLF ESPlicitA: la diagnostica ha confermato che
