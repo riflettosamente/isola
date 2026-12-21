@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.30
+version: 0.5.31
+
+0.5.31 — BLOCCO TOOL MEMORIA CON DATA NON VALIDA
+  Quando la data richiesta non esiste, rimuove dal payload tutti gli strumenti
+  di recupero mnemonico, impedendo a Gemma di aggirare il blocco preliminare.
 
 0.5.30 — PROTEZIONE DATE MNEMONICHE NON VALIDE
   Una data esplicita impossibile interrompe il recupero mnemonico e induce
@@ -1502,6 +1506,24 @@ class Conversazione:
                     ),
                 })
                 payload["messages"] = messaggi
+                # Il prompt da solo non impedisce a Gemma di invocare i tool
+                # autonomamente: rimuovi dal payload ogni strumento di lettura
+                # della memoria per chiudere il bypass della data non valida.
+                strumenti_recupero_memoria = {
+                    "ricordi", "ricordi_webui", "find_memory_by_keyword",
+                    "list_memories", "read_log_file", "check_visual_memories",
+                }
+                strumenti_disponibili = [
+                    strumento for strumento in payload.get("tools", [])
+                    if (
+                        (strumento.get("function") or {}).get("name")
+                        not in strumenti_recupero_memoria
+                    )
+                ]
+                if strumenti_disponibili:
+                    payload["tools"] = strumenti_disponibili
+                else:
+                    payload.pop("tools", None)
 
         # Un nome immagine reale e univoco in MemoryVision attiva la
         # lettura dei pixel senza affidarsi alla scelta di tool-calling
