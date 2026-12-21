@@ -1859,6 +1859,6 @@ Blob:
 - isola_cognitive_engine.py 0.8.8: 383cf474fc0a2e2dbde7f8950a6ea4cafec39dd4
 - isola_webui.py: eliminato.
 
-Verifiche statiche: da completare sullo snapshot finale. Non ancora
-eseguiti py_compile, test automatici, interrogazioni su un webui.db
-reale o prova runtime Windows/LM Studio.
+Verifiche statiche finali: 13/13 positive. Scansione di tutti i 16 sorgenti Python: nessun import residuo di isola_webui e nessun riferimento a statistiche_webui o DATABASE_DEFAULT. Verificati firma pubblica, helper prefissati, URI mode=ro, PRAGMA query_only, import locali/corretti, normalizzazione data e protezione dall'importazione di webui.db in isola.db.
+
+Non eseguiti py_compile, test automatici, interrogazioni su un webui.db reale o prova runtime Windows/LM Studio.
