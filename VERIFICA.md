@@ -1447,3 +1447,11 @@ Modifiche:
 **Controlli statici:** da completare con il refetch finale di codice e documenti.
 
 **Non eseguiti:** `py_compile`, test automatici, test LM Studio o prova runtime Windows.
+
+
+## Correzione SyntaxWarning in isola_memoria.py
+
+- Corretto il backslash nel percorso Windows di esempio della docstring, evitando la sequenza escape non valida `\d`.
+- Nessuna modifica alla logica applicativa o ai percorsi runtime.
+- Codice: `isola_memoria.py` v0.2.8, commit `176737927ad8e3934864a1b07a45313aaf62f3f1`, blob `01db5c4cebf7795f59f566b87e22aca0d6ee2768`.
+- Verifica statica del sorgente; non eseguiti `py_compile` o test runtime.
