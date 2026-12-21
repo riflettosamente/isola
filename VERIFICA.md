@@ -1455,3 +1455,11 @@ Modifiche:
 - Nessuna modifica alla logica applicativa o ai percorsi runtime.
 - Codice: `isola_memoria.py` v0.2.8, commit `176737927ad8e3934864a1b07a45313aaf62f3f1`, blob `01db5c4cebf7795f59f566b87e22aca0d6ee2768`.
 - Verifica statica del sorgente; non eseguiti `py_compile` o test runtime.
+
+
+## Completamento correzione escape percorsi docstring memoria
+
+- Corretti tutti i percorsi della sezione PERCORSI nella docstring di `isola_memoria.py`: uploads, database e proiezione.
+- Nessuna modifica alla logica applicativa o ai percorsi runtime.
+- Codice: commit `1684735c3d8a05fed4172ada4acdecc2ec83e7b1`, blob `7d51acc0de875fdac98097a70796e6777faeb310`.
+- Verifica statica delle tre righe; non eseguiti `py_compile` o test runtime.
