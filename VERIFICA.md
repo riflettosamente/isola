@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 7c5242ff0ada9a6049ebcb42d509b874700bb9eb
-**Ultimo passaggio:** isola_cognitive_engine.py 0.8.5, sincronizzazione della cache JSONL.
+**HEAD codice:** e1b0eb5fa0174155d4808699dabe52a8c3cb3560
+**Ultimo passaggio:** isola_cognitive_engine.py 0.8.6, cache DNA invalidabile.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.8.5 | `e31d9666b27dcc23c50fa8de29e996810b8bb807` |
+| `isola_cognitive_engine.py` | 0.8.6 | `3caa589c60a81f15897c8d6e8596ce1bf58b0b39` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
@@ -1305,3 +1305,22 @@ Modifiche applicate:
 **Controlli statici:** inizializzazione, lettura protetta, sostituzione/invalidation coordinate e scrittura temporanea fuori dal lock.
 
 **Non ancora verificato:** `py_compile`, test di concorrenza e prova runtime su Windows/LM Studio.
+
+
+## Ottimizzazione — cache DNA invalidabile
+
+**Codice:** `isola_cognitive_engine.py` v0.8.6  
+**Commit codice:** `e1b0eb5fa0174155d4808699dabe52a8c3cb3560`  
+**Blob:** `3caa589c60a81f15897c8d6e8596ce1bf58b0b39`
+
+Modifiche applicate:
+
+- `Cognizione.load_dna()` memorizza il testo caricato e riusa la cache se la firma dei sorgenti non cambia.
+- La firma comprende nomi, `mtime_ns` e dimensioni di tutti i `.txt` direttamente in `prompts/`, più il fallback legacy.
+- Aggiunta, rimozione o modifica di un file invalida la cache.
+- Un `RLock` dedicato sincronizza firma, caricamento e pubblicazione.
+- Il caricamento continua a usare `carica_prompt_da()`; `verifica_dna()` resta una diagnostica indipendente e aggiornata.
+
+**Controlli statici:** firma file e fallback, lock, riuso, invalidazione e separazione della diagnostica.
+
+**Non ancora verificato:** `py_compile`, test automatici, modifica reale dei prompt durante l'esecuzione e prova runtime su Windows.
