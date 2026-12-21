@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.5
+version: 1.8.6
+
+1.8.6 — MODULO COGNITIVO UNIFICATO
+  Cognizione viene importata da isola_cognitive_engine insieme alle
+  funzioni pure delle stanze; eliminata la dipendenza da isola_cognizione.
 
 1.8.5 — CONTESTO CONVERSAZIONALE NELLE PERCEZIONI AMBIENTALI
   Il Pianificatore riceve le battute recenti di Emi e Isola quando valuta
