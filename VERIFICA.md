@@ -1,16 +1,18 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 81cb6bb7cbb414b44d09239ce08f4286ec321c5f
-**Ultimo passaggio:** isola_controllore.py 1.4.4, sincronizzazione chat/riposo.
+**HEAD codice:** 4a4061448a6251c68748694fbdf0437bcfec17db
+**Ultimo passaggio:** accorpamento del lettore Open WebUI in isola_memoria.py e rimozione di isola_webui.py.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.8.6 | `3caa589c60a81f15897c8d6e8596ce1bf58b0b39` |
+| `isola_cognitive_engine.py` | 0.8.8 | `383cf474fc0a2e2dbde7f8950a6ea4cafec39dd4` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |\n| `isola_controllore.py` | 1.4.4 | `ce4b2a9b932c99c7496e413f9e7f7b3dea81265e` |
+| `isola_customtkinter.pyw` | 1.8.7 | `b561f71aa6faf79be13e635851d8923c138cf2a5` |
+| `isola_memoria.py` | 0.2.8 | `f37d9e01f27a22ef296bf2a7956ddefb0b89eade` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
 
@@ -1384,3 +1386,29 @@ Modifiche applicate:
 **Controlli statici:** 5/5 positivi (versione, controllo stato cartella, controllo errore caricatore, invalidazione cache, caching nel percorso regolare).
 
 **Non ancora verificato:** \`py_compile\`, test automatici e prova runtime con errore di accesso e successivo ripristino della cartella.
+
+
+## Accorpamento del lettore Open WebUI in isola_memoria.py
+
+**Snapshot codice:** `4a4061448a6251c68748694fbdf0437bcfec17db`
+
+**File aggiornati:**
+- `isola_memoria.py` v0.2.8, blob `f37d9e01f27a22ef296bf2a7956ddefb0b89eade`
+- `isola_customtkinter.pyw` v1.8.7, blob `b561f71aa6faf79be13e635851d8923c138cf2a5`
+- `isola_cognitive_engine.py` v0.8.8, blob `383cf474fc0a2e2dbde7f8950a6ea4cafec39dd4`
+
+**Rimozione:** `isola_webui.py`, commit `4a4061448a6251c68748694fbdf0437bcfec17db`.
+
+Modifiche:
+- Trasferiti in `isola_memoria.py` `ricordi_webui()` e i suoi helper, rinominati `_webui_ts`, `_webui_testo`, `_apri_webui_ro` e `_webui_esiste`.
+- Costanti rinominate `_WEBUI_MAX_CARATTERI` e `_WEBUI_RUOLI`.
+- `ricordi_webui()` mantiene la firma pubblica e il limite dei risultati.
+- La connessione usa ancora `mode=ro` e `PRAGMA query_only=ON`; `webui.db` non viene scritto, migrato o importato in `isola.db`.
+- `_giorno_iso()` accetta anche `5-3-2026` e normalizza a `2026-03-05`, mantenendo il formato ISO già supportato.
+- I due importatori runtime usano `from isola_memoria import ricordi_webui`; quello del motore cognitivo resta locale.
+- Rimossi `DATABASE_DEFAULT` e `statistiche_webui`, non utilizzati da altri file del repository.
+- Il controllo diagnostico nello shell continua a verificare solo l'esistenza del file, senza aprirlo.
+
+**Controlli statici previsti sullo snapshot finale:** assenza del modulo rimosso, zero import legacy, due import corretti, protezioni SQLite read-only presenti, firma pubblica conservata, date a una cifra normalizzate, numero file Python ridotto da 17 a 16.
+
+**Non eseguiti:** `py_compile`, test automatici, lettura di un database OWUI reale o prova runtime Windows/LM Studio.
