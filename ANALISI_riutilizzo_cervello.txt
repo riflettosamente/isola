@@ -1,6 +1,6 @@
-version: 2.84.0
+version: 2.85.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.84.0 — 21-12-2026
+Versione: 2.85.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: b3efa60c4afd3e1e75fe64653df221dd6268fb38.
+- Snapshot del codice analizzato: aa7de93f561937a07d66ebb8f45e04fc65eab60b.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -2139,3 +2139,20 @@ Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono sta
 **Controlli statici:** verificati inizializzazione prima dello start, uso esclusivo di `self._session.get/post`, assenza di chiamate dirette `requests.get/post`, chiusura nel `finally` del worker.
 
 **Non eseguiti:** `py_compile`, test HTTP con mock, misurazioni di riuso TCP o prova runtime con LM Studio.
+
+
+## Ottimizzazione — ordinamento e limiti della ricerca nei diari
+
+**Codice:** `isola_strumento_memoria_cognitiva.py` v0.3.3  
+**Commit codice:** `aa7de93f561937a07d66ebb8f45e04fc65eab60b`  
+**Blob:** `20159216dd6894e1f513c104c007a5cc432886c8`
+
+- Aggiunto un criterio condiviso di ordinamento basato sulla data reale nel nome del diario, sul numero progressivo e sul nome file come spareggio.
+- `list_memories()` presenta i diari dal più recente al più vecchio, senza ordinamento lessicografico sul giorno.
+- `find_memory_by_keyword()` visita i file nello stesso ordine deterministico, più recenti prima.
+- La ricerca normalizza una sola volta ciascuna riga, evitando il controllo preliminare sull'intero testo seguito da una seconda scansione delle righe.
+- L'output è limitato a 40 frammenti e 12000 caratteri; se il tetto viene raggiunto, la risposta lo segnala.
+
+**Controlli statici:** verificati parser data/numero, ordinamento applicato a entrambi i metodi, singola normalizzazione per riga, limiti e avviso di troncamento.
+
+**Non eseguiti:** `py_compile`, test con diari campione, verifica di date anomale o prova runtime dello strumento.
