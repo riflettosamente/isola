@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.33
+version: 0.5.34
 
 0.5.31 — BLOCCO TOOL MEMORIA CON DATA NON VALIDA
   Quando la data richiesta non esiste, rimuove dal payload tutti gli strumenti
@@ -208,6 +208,43 @@ LOGGER = logging.getLogger("isola.conversazione")
 _AUDIT_SENSIBILI = ("key", "token", "password", "secret", "authorization",
                     "base64", "content", "prompt", "system")
 _AUDIT_FILE = "isola_tool_audit.jsonl"
+
+_STRUMENTI_VISIVI = frozenset({
+    "identify_image", "check_visual_memories", "visual_search",
+    "identify_reverse_image", "search_and_save_image",
+})
+_PREFISSI_ERRORE_VISIVO = (
+    "Errore durante l'analisi visiva:",
+    "Analisi visiva non riuscita:",
+    "Non sono riuscita ad analizzare l'immagine",
+    "Non sono riuscita a scaricare l'immagine",
+    "Impossibile scaricare l'immagine",
+    "Immagine '",
+    "Specifica il nome di un'immagine",
+    "Nessuna immagine candidata",
+    "Nessuna immagine trovata",
+    "Motore di ricerca non disponibile",
+    "Errore nella ricerca immagini:",
+    "La ricerca è vuota:",
+    "Modalità non riconosciuta.",
+)
+_STOPWORDS_RICERCA_MEMORIA = frozenset({
+    "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+    "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
+    "ti", "te", "non", "ricordi", "ricordo", "ricordami",
+    "ricordarmi", "ricordare", "memoria", "memorie", "nei",
+    "nostri", "nostre", "diari", "diario", "una", "uno", "un",
+    "il", "lo", "la", "le", "gli", "dei", "delle", "del",
+    "della", "di", "in", "cui", "che", "abbiamo", "avete",
+    "parlato", "parlavamo", "detto", "cosa", "quando", "dove",
+    "cerca", "cercare", "cercami", "trova", "trovami", "leggi",
+    "documento", "completo", "dimmi", "avevamo", "deciso",
+    "conversazione", "conversazioni", "passata", "passate",
+    "prima", "poi", "per", "favore", "mi", "puoi", "ieri",
+    "settimana", "scorsa", "altra", "volta", "ultima", "mente",
+    "fatto", "viene", "l", "altro", "giorni", "giorno", "fa",
+    "insieme", "noi", "nostro", "nostra",
+})
 
 
 def _argomenti_sicuri(argomenti: Any) -> dict:
@@ -804,11 +841,7 @@ class Conversazione:
     @staticmethod
     def _errore_risultato_visivo(nome: str, risultato: Any) -> bool:
         """Riconosce gli errori strutturati restituiti dagli strumenti visivi."""
-        visivi = {
-            "identify_image", "check_visual_memories", "visual_search",
-            "identify_reverse_image", "search_and_save_image",
-        }
-        if nome not in visivi:
+        if nome not in _STRUMENTI_VISIVI:
             return False
         valore = Conversazione._json_oggetto(risultato)
         return (
@@ -865,29 +898,9 @@ class Conversazione:
                 risultato = self._esegui_awaitable_sync(risultato)
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
-            visivi = {
-                "identify_image", "check_visual_memories", "visual_search",
-                "identify_reverse_image", "search_and_save_image",
-            }
-            prefissi_errore = (
-                "Errore durante l'analisi visiva:",
-                "Analisi visiva non riuscita:",
-                "Non sono riuscita ad analizzare l'immagine",
-                "Non sono riuscita a scaricare l'immagine",
-                "Impossibile scaricare l'immagine",
-                "Immagine '",
-                "Specifica il nome di un'immagine",
-                "Nessuna immagine candidata",
-                "Nessuna immagine trovata",
-                "Motore di ricerca non disponibile",
-                "Errore nella ricerca immagini:",
-                "La ricerca è vuota:",
-                "Modalità non riconosciuta.",
-            )
             risultato_json = self._json_oggetto(risultato)
             errore_visivo_strutturato = (
-                nome in visivi
-                and isinstance(risultato_json, dict)
+                nome in _STRUMENTI_VISIVI
                 and risultato_json.get("__isola_visual_error__") is True
             )
             if errore_visivo_strutturato:
@@ -898,7 +911,7 @@ class Conversazione:
                 self._registra_audit(nome, argomenti, "ERROR", dettaglio, inizio)
                 notifica("ERROR")
                 return risultato
-            if nome in visivi and risultato.startswith(prefissi_errore):
+            if nome in _STRUMENTI_VISIVI and risultato.startswith(_PREFISSI_ERRORE_VISIVO):
                 self._registra_audit(nome, argomenti, "ERROR", "analisi visiva non riuscita", inizio)
                 notifica("ERROR")
                 return json.dumps({"__isola_visual_error__": True}, ensure_ascii=False)
@@ -910,10 +923,7 @@ class Conversazione:
             self._registra_audit(nome, argomenti, "ERROR",
                                  type(errore).__name__, inizio)
             notifica("ERROR")
-            if nome in {
-                "identify_image", "check_visual_memories", "visual_search",
-                "identify_reverse_image", "search_and_save_image",
-            }:
+            if nome in _STRUMENTI_VISIVI:
                 return json.dumps({
                     "__isola_visual_error__": True,
                     "fase": "esecuzione",
@@ -1193,10 +1203,7 @@ class Conversazione:
         vincolo_visivo_inserito = False
         strumento_visivo_utile = False
         strumento_non_visivo_richiesto = False
-        nomi_strumenti_visivi = {
-            "identify_image", "check_visual_memories",
-            "visual_search", "identify_reverse_image", "search_and_save_image",
-        }
+        nomi_strumenti_visivi = _STRUMENTI_VISIVI
 
         # Le richieste autobiografiche attivano una ricerca deterministica.
         # Le parole chiave sono cercate separatamente: gli archivi usano
@@ -1218,23 +1225,7 @@ class Conversazione:
         )
         if richiesta_memoria:
             parole = re.findall(r"[\wàèéìòù]+", testo.lower())
-            stopwords = {
-                "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
-                "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
-                "ti", "te", "non", "ricordi", "ricordo", "ricordami",
-                "ricordarmi", "ricordare", "memoria", "memorie", "nei",
-                "nostri", "nostre", "diari", "diario", "una", "uno", "un",
-                "il", "lo", "la", "le", "gli", "dei", "delle", "del",
-                "della", "di", "in", "cui", "che", "abbiamo", "avete",
-                "parlato", "parlavamo", "detto", "cosa", "quando", "dove",
-                "cerca", "cercare", "cercami", "trova", "trovami", "leggi",
-                "documento", "completo", "dimmi", "avevamo", "deciso",
-                "conversazione", "conversazioni", "passata", "passate",
-                "prima", "poi", "per", "favore", "mi", "puoi", "ieri",
-                "settimana", "scorsa", "altra", "volta", "ultima", "mente",
-                "fatto", "viene", "l", "altro", "giorni", "giorno", "fa",
-                "insieme", "noi", "nostro", "nostra",
-            }
+            stopwords = _STOPWORDS_RICERCA_MEMORIA
             termini = list(dict.fromkeys(
                 p for p in parole
                 if p not in stopwords and len(p) > 2 and not p.isdigit()
@@ -1251,7 +1242,7 @@ class Conversazione:
                 )
                 termini_tema = [
                     p for p in parole_tema
-                    if p not in stopwords and len(p) > 2
+                    if p not in stopwords and len(p) > 2 and not p.isdigit()
                 ]
                 if termini_tema:
                     termini = list(dict.fromkeys(termini_tema))[:3]
@@ -1395,6 +1386,7 @@ class Conversazione:
 
             # Legge integralmente i diari trovati, senza duplicare file.
             nomi_diari = []
+            diari_letti = 0
             for nome, risultato in risultati_memoria:
                 if nome == "find_memory_by_keyword":
                     nomi_diari.extend(re.findall(
@@ -1404,13 +1396,14 @@ class Conversazione:
             for nome_file in dict.fromkeys(nomi_diari):
                 if caratteri_memoria_usati >= MAX_CARATTERI_RICERCA_MEMORIA:
                     break
-                if len([n for n, _ in risultati_memoria if n == "read_log_file"]) >= 3:
+                if diari_letti >= 3:
                     break
                 if "read_log_file" not in self.strumenti:
                     break
                 _aggiungi_ricerca(
                     "read_log_file", {"data": nome_file}
                 )
+                diari_letti += 1
 
             def _ha_riscontri_correnti() -> bool:
                 for nome, risultato in risultati_memoria:
@@ -1726,10 +1719,7 @@ class Conversazione:
                     and risultato.startswith("OSSERVAZIONE DIRETTA DEI PIXEL")
                 ):
                     osservazione_immagine_turno = risultato
-                    target_osservato = str(argomenti.get("target") or "").strip()
-                    immagine_osservata = self._immagine_memoryvision_menzionata(
-                        target_osservato, immagini_memoryvision
-                    ) if target_osservato else None
+                    immagine_osservata = immagine_richiesta
                     if immagine_osservata:
                         self._ultima_immagine_memoryvision = immagine_osservata
                         target_immagine_turno = immagine_osservata
@@ -1902,8 +1892,6 @@ class Conversazione:
 
 
 def _timestamp() -> str:
-    from datetime import datetime
-
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
