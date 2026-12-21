@@ -376,6 +376,52 @@ def sanitize_plan(
     return validate_plan(raw, min_steps=min_steps, max_steps=max_steps)
 
 
+# Schemi JSON di risposta. I campi condizionali restano facoltativi,
+# mentre i campi principali e i tipi vengono vincolati da LM Studio.
+PLAN_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "azione": {"type": "boolean"},
+        "obiettivo": {"type": "string"},
+        "obiettivo_fase": {"type": "string"},
+        "condivisa": {"type": "boolean"},
+        "attivita_condivisa_conclusa": {"type": "boolean"},
+        "frase": {"type": "string"},
+        "passi": {"type": "array", "items": {"type": "object", "properties": {
+            "testo": {"type": "string"}, "durata": {"type": "number"},
+            "intent": {"type": "string", "enum": ["muovi", "prendi", "posa", "apri", "chiudi", "usa", "aspetta", "guarda", "cerca", "parla", "altro"]},
+            "oggetto": {"type": "string"}, "luogo": {"type": "string"}
+        }}},
+        "imprevisto": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {
+            "domanda": {"type": "string"}, "dopo_passo": {"type": "integer"},
+            "probabilita": {"type": "number"}, "passi_dopo": {"type": "array", "items": {"type": "object"}}
+        }}]},
+        "conclusione": {"type": "string"}, "rifiuto": {"type": "string"},
+        "ragione": {"type": "string"},
+        "categoria": {"type": "string", "enum": ["AUTOLESIONE", "VIOLENZA", "PERICOLO", "PRINCIPIO", "IMPOSSIBILE", "INTIMITA"]},
+        "rivalutabile": {"type": "boolean"}, "condizioni": {"type": "array", "items": {"type": "string"}}
+    },
+    "required": ["azione"]
+}
+
+AFK_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "azione": {"type": "boolean"},
+        "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
+        "attivita": {"type": "string"}, "frase": {"type": "string"}
+    },
+    "required": ["azione", "decisione"]
+}
+
+RIPRESA_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "esito": {"type": "string", "enum": ["riprendi", "abbandona"]},
+        "motivo": {"type": "string"}
+    },
+    "required": ["esito"]
+}
 # ---------------------------------------------------------------------
 # Client LM Studio
 # ---------------------------------------------------------------------
