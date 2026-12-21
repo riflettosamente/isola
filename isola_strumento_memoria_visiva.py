@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.5
+version: 0.6.6
+
+0.6.6 — ESTRAZIONE RISPOSTE WORKER CENTRALIZZATA
+  Delega a isola_llm l'estrazione del contenuto multimodale, mantenendo
+  il wrapper locale per compatibilità e invariati i messaggi d'errore.
 
 0.6.5 — CONSERVAZIONE LIMITATA DEI BACKUP
   Mantiene al massimo tre copie .precedente per ogni nota visiva, eliminando
@@ -313,32 +317,9 @@ def normalizza_analisi(testo: str) -> dict:
 
 
 def _contenuto_da_worker(esito) -> str:
-    """Estrae il testo visibile dai formati worker/OpenAI e rifiuta output troncati."""
-    if not isinstance(esito, dict):
-        return ""
-
-    messaggio = esito.get("message")
-    finish_reason = esito.get("finish_reason")
-    if not isinstance(messaggio, dict):
-        scelte = esito.get("choices") or []
-        if scelte and isinstance(scelte[0], dict):
-            scelta = scelte[0]
-            messaggio = scelta.get("message")
-            finish_reason = scelta.get("finish_reason", finish_reason)
-
-    if finish_reason == "length":
-        raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
-    if not isinstance(messaggio, dict):
-        return ""
-
-    contenuto = messaggio.get("content")
-    if isinstance(contenuto, list):
-        contenuto = "".join(
-            str(blocco.get("text") or "")
-            for blocco in contenuto
-            if isinstance(blocco, dict) and blocco.get("type") == "text"
-        )
-    return str(contenuto or "").strip()
+    """Wrapper di compatibilità per l'estrattore condiviso."""
+    from isola_llm import estrai_contenuto_worker
+    return estrai_contenuto_worker(esito)
 
 
 class Tools:
