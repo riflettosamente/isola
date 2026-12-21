@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.34
+version: 0.5.35
+
+0.5.35 — ROTAZIONE NON DISTRUTTIVA DELL'AUDIT TOOL
+  Il file attivo isola_tool_audit.jsonl viene ruotato oltre 5 MiB in un
+  archivio datato, senza cancellare gli archivi precedenti.
 
 0.5.34 — PULIZIA DEL PERCORSO MEMORIA E TOOL VISIVI
   Centralizzate le costanti riutilizzate, esclusi i numeri dalle parole chiave
@@ -213,6 +217,8 @@ LOGGER = logging.getLogger("isola.conversazione")
 _AUDIT_SENSIBILI = ("key", "token", "password", "secret", "authorization",
                     "base64", "content", "prompt", "system")
 _AUDIT_FILE = "isola_tool_audit.jsonl"
+_AUDIT_MAX_BYTES = 5 * 1024 * 1024
+_AUDIT_LOCK = threading.Lock()
 
 _STRUMENTI_VISIVI = frozenset({
     "identify_image", "check_visual_memories", "visual_search",
@@ -957,8 +963,23 @@ class Conversazione:
             }
             percorso = Path(self.uploads) / _AUDIT_FILE
             percorso.parent.mkdir(parents=True, exist_ok=True)
-            with open(percorso, "a", encoding="utf-8") as handle:
-                handle.write(json.dumps(riga, ensure_ascii=False) + "\n")
+            contenuto = json.dumps(riga, ensure_ascii=False) + "\n"
+            dimensione = len(contenuto.encode("utf-8"))
+            with _AUDIT_LOCK:
+                if percorso.exists() and percorso.stat().st_size + dimensione > _AUDIT_MAX_BYTES:
+                    suffisso = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    archivio = percorso.with_name(
+                        f"{percorso.stem}_{suffisso}{percorso.suffix}"
+                    )
+                    indice = 1
+                    while archivio.exists():
+                        archivio = percorso.with_name(
+                            f"{percorso.stem}_{suffisso}_{indice:02d}{percorso.suffix}"
+                        )
+                        indice += 1
+                    percorso.replace(archivio)
+                with open(percorso, "a", encoding="utf-8") as handle:
+                    handle.write(contenuto)
         except Exception:  # noqa: BLE001 — l'audit non interrompe il turno
             LOGGER.debug("audit strumenti non scritto", exc_info=True)
 
