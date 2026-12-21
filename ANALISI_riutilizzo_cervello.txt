@@ -1,6 +1,6 @@
-version: 2.74.0
+version: 2.75.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.74.0 — 21-12-2026
+Versione: 2.75.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -578,7 +578,6 @@ isola_strumento_memoria_cognitiva 0.3.0 11 strumenti (diario: UN
                                              file per giornata)
 isola_strumento_memoria_visiva  0.6.1 3 strumenti
 isola_strumento_visione_web     0.1.0 7 strumenti
-impulsi_isola.py                0.3.0      riconoscimento desideri (NON collegato)
 diagnostica_cronologia.py       0.1.0      CLI di lettura cronologia
 isola_emoji_prototipo.py        0.1.0      PROTOTIPO emoji PNG (solo prova)
 isola_pensiero.pyw              3.43.0     ARCHETIPO: mai caricato
@@ -1929,3 +1928,14 @@ Verifica statica dell'intera docstring e delle tre righe di percorso: eseguita. 
 La docstring iniziale del modulo è stata convertita in raw docstring (`r"""`). I percorsi Windows possono quindi contenere backslash letterali senza che Python tenti di interpretarli come sequenze di escape. La modifica copre l'intera docstring, non soltanto le righe dei percorsi. Nessuna modifica alla logica applicativa.
 
 Verifica statica dell'apertura e chiusura della docstring e del contenuto dei percorsi: eseguita. Non eseguiti `py_compile` o runtime.
+
+
+## Rimozione dello strumento manuale impulsi
+
+**Commit codice finale:** `f79c77a99c2e8196e29e7a32e32cd7e6ca84ce32`
+
+Eliminato `impulsi_isola.py` (v0.3.0), utility standalone non importata dal runtime e utilizzabile soltanto manualmente con `--una-volta`. Rimosso anche il commento nello shell che descriveva ancora il modulo come disponibile.
+
+La rimozione non modifica il riconoscimento cognitivo della categoria DESIDERIO, il pannello SEZ-11, le intuizioni, `isola_thoughts.jsonl` o gli archivi dei desideri già esistenti. Non viene introdotta alcuna pubblicazione automatica dei desideri in chat.
+
+Verifica statica dei riferimenti al modulo e della conservazione delle componenti desideri: eseguita. Non eseguiti `py_compile`, test automatici o prova runtime.
