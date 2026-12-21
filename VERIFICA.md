@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 1bc6267fdd95e6146623cba975789402f6849b3c
-**Ultimo passaggio:** isola_cognitive_engine.py 0.8.4, scrittura condizionale dello stato interiore.
+**HEAD codice:** 7c5242ff0ada9a6049ebcb42d509b874700bb9eb
+**Ultimo passaggio:** isola_cognitive_engine.py 0.8.5, sincronizzazione della cache JSONL.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.8.4 | `08ce478529dbab218ab67e227615095a2acd59d4` |
+| `isola_cognitive_engine.py` | 0.8.5 | `e31d9666b27dcc23c50fa8de29e996810b8bb807` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
@@ -1285,3 +1285,23 @@ Modifiche applicate:
 **Controlli statici:** versione, condizione su `intuition_changed`, confronto del contenuto in entrambi i rami (vuoto e popolato), presenza della ricostruzione all'avvio.
 
 **Non ancora verificato:** `py_compile`, test automatici e prova runtime su Windows/LM Studio.
+
+
+## Ottimizzazione — sincronizzazione della cache JSONL
+
+**Codice:** `isola_cognitive_engine.py` v0.8.5  
+**Commit codice:** `7c5242ff0ada9a6049ebcb42d509b874700bb9eb`  
+**Blob:** `e31d9666b27dcc23c50fa8de29e996810b8bb807`
+
+Modifiche applicate:
+
+- Aggiunto `self._jsonl_cache_lock = threading.RLock()` accanto alla cache.
+- `_read_jsonl()` sincronizza controllo firma, lettura, accesso e aggiornamento della cache.
+- `_atomic_write_jsonl()` esegue sostituzione atomica e invalidazione sotto lo stesso lock.
+- La creazione e il flush del file temporaneo restano fuori dalla sezione critica.
+
+**Limite:** il lock protegge la cache e la coerenza con le sostituzioni atomiche; non rende sicure modifiche in-place alle liste restituite con `copy_records=False`. Tali percorsi devono restare in sola lettura.
+
+**Controlli statici:** inizializzazione, lettura protetta, sostituzione/invalidation coordinate e scrittura temporanea fuori dal lock.
+
+**Non ancora verificato:** `py_compile`, test di concorrenza e prova runtime su Windows/LM Studio.
