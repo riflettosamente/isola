@@ -1,6 +1,6 @@
-version: 2.36.0
+version: 2.37.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.36.0 — 21-12-2026
+Versione: 2.37.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
