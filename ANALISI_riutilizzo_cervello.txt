@@ -1842,7 +1842,7 @@ Aggiornati i due importatori runtime:
 - isola_cognitive_engine.py mantiene l'import locale da isola_memoria,
   eseguito solo se webui.db esiste.
 
-_isola_memoria._giorno_iso() resta il normalizzatore condiviso e ora
+isola_memoria._giorno_iso() resta il normalizzatore condiviso e ora
 accetta anche date GG-MM-AAAA con giorno o mese a una cifra, ad esempio
 5-3-2026 -> 2026-03-05. DATABASE_DEFAULT e statistiche_webui non sono
 stati trasferiti perché non hanno chiamanti nel repository.
