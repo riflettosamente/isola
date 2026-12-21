@@ -1479,8 +1479,7 @@ class FinestraQt(QMainWindow):
         riga_invio.setSpacing(12)
         self.campo = QLineEdit()
         self.campo.setObjectName("campo")
-        self.campo.setPlaceholderText(_c("SEGNAPOSTO_INVIO",
-                                         "Scrivi a Isola…"))
+        self.campo.setPlaceholderText("Scrivi a Isola…")
         self.campo.setFixedHeight(48)
         self.campo.returnPressed.connect(self._invia)
         self.btn_invia = QPushButton("Invia")
