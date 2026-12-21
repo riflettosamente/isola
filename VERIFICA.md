@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `685d52bd956637274da88f69fced72f6176f43ab`
-**Ultimo passaggio:** conversazione 0.5.29, inizializzazione della ricerca mnemonica.
+**HEAD codice:** `ed352f7049bd308005df4b8e491fcc6e5c6af7fa`
+**Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.29 | `46d588d73c5a0141127012175bc29e877723a6cd` |
+| `isola_conversazione.py` | 0.5.30 | `8e48ac95bc230877d8b3bd31acc84db65ebd2a5a` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1123,3 +1123,16 @@ primo uso, assegnazione unica, conservazione del ramo `list_memories`).
 **Non eseguiti:** `py_compile`, test automatici e prova runtime Windows.
 La correzione deve essere confermata ripetendo la richiesta mnemonica
 che aveva prodotto il traceback.
+
+
+## Correzione date mnemoniche impossibili — conversazione 0.5.30
+
+**Commit codice:** `ed352f7049bd308005df4b8e491fcc6e5c6af7fa`  
+**Blob:** `8e48ac95bc230877d8b3bd31acc84db65ebd2a5a`
+
+- Una data esplicita numerica o in forma "giorno mese anno" che non esiste nel calendario viene marcata come richiesta non valida.
+- In questo caso vengono saltate tutte le ricerche mnemoniche, comprese quelle senza filtro temporale e il fallback all'archivio WebUI.
+- La richiesta non viene reinterpretata come "ieri" o "l'altro ieri". Isola riceve un'istruzione esplicita per chiedere a Emi di correggere la data, senza affermare di aver consultato gli archivi.
+- Le date valide mantengono il percorso precedente e la normalizzazione ISO.
+- Controlli statici GitHub: da completare sul contenuto pubblicato.
+- Non eseguiti `py_compile`, test automatici, test con database reali o prove runtime Windows/LM Studio.
