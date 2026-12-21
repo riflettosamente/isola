@@ -542,7 +542,7 @@ class Conversazione:
             f"e oggi {oggi.isoformat()}]"
         )
         limite = MAX_CARATTERI_AUTOBIOGRAFIA
-        riserva_nota = 90
+        riserva_nota = 120
         spazio = max(0, limite - len(intestazione) - riserva_nota - 1)
         selezionati: list[tuple[str, int, str]] = []
         parziale = False
