@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: c9e49006d96e209c3a5e8d5e5286676852920c31.
+- Snapshot del codice analizzato: 14e7641b2fce3430e2401db99722f2234bedc33c.
 - VERIFICA.md aggiornato sul passaggio 2 del motore cognitivo,
-  commit: aacfe59e1951ec87506f6e7ebd603d284779b9dd.
+  commit: 6a9a6f80280c60d220af04981ab598450729bdaa.
 - Questo snapshot include i passaggi 1 e 2 di ottimizzazione I/O e salvataggio delle tracce in isola_cognitive_engine.py.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
