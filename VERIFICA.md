@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** ba43ae40c46754b36a86fc822617a2ff63612069
+**HEAD codice:** 1bc6267fdd95e6146623cba975789402f6849b3c
 **Ultimo passaggio:** isola_cognitive_engine.py 0.8.4, scrittura condizionale dello stato interiore.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.8.4 | `14f4af56bf28cd4d43b44c7a95be1aff80264fe8` |
+| `isola_cognitive_engine.py` | 0.8.4 | `08ce478529dbab218ab67e227615095a2acd59d4` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
@@ -1272,8 +1272,8 @@ Aggiunto `_active_model_name()`: quando è presente il gestore LLM legge `self.l
 ## Ottimizzazione — scrittura condizionale dello stato interiore
 
 **Codice:** `isola_cognitive_engine.py` v0.8.4  
-**Commit codice:** `ba43ae40c46754b36a86fc822617a2ff63612069`  
-**Blob:** `14f4af56bf28cd4d43b44c7a95be1aff80264fe8`
+**Commit codice:** `1bc6267fdd95e6146623cba975789402f6849b3c`  
+**Blob:** `08ce478529dbab218ab67e227615095a2acd59d4`
 
 Modifiche applicate:
 
