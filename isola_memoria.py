@@ -846,7 +846,7 @@ class Memoria:
 
         # difesa: mai toccare il database OWUI
         if percorso.name == DATABASE_OWUI_VIETATO:
-            out["motivo"] = "RIFIUTATO: webui.db non viene mai aperto"
+            out["motivo"] = "RIFIUTATO: webui.db non può essere importato nella memoria corrente"
             return out
 
         if not percorso.exists():
