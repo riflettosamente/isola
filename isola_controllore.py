@@ -1,8 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.8
+version: 1.3.9
 
-1.3.8 — TOKEN CHAT IN TEMPO REALE
+1.3.9 — MISURA DEI TEMPI CHAT
+  Registra separatamente la durata del Pianificatore e quella della
+  generazione conversazionale, per individuare il collo di bottiglia.
   Il Controllore inoltra alla UI i token progressivi della risposta e
   azzera l'anteprima se Gemma passa all'uso di uno strumento.
 
@@ -2744,6 +2746,7 @@ class Controllore:
             callback_tool = registra_tool_memoryvision
 
         callback_eventi_tool = self._mostra_tool
+        inizio_conversazione = time.perf_counter()
         try:
             if contesto_decisione.strip():
                 esito = self.conversazione.rispondi(
@@ -2769,6 +2772,10 @@ class Controllore:
                 with self._mx_report:
                     self._report_tempo_libero_in_corso.difference_update(report_ids)
             raise
+        LOGGER.info(
+            "LATENZA Conversazione (recupero, strumenti e Gemma): %.2fs",
+            time.perf_counter() - inizio_conversazione,
+        )
         if report_ids:
             with self._mx_report:
                 if esito.get("eseguito"):
@@ -3056,6 +3063,7 @@ class Controllore:
                 contesto_posizioni = contesto_presenza(None)
                 LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
         try:
+            inizio_pianificatore = time.perf_counter()
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, positions=contesto_posizioni,
                 conversation=contesto,
@@ -3063,6 +3071,10 @@ class Controllore:
                 valuta_conclusione_condivisa=bool(
                     attivita and not episodio_aperto
                 ))
+            LOGGER.info(
+                "LATENZA Pianificatore: %.2fs",
+                time.perf_counter() - inizio_pianificatore,
+            )
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
