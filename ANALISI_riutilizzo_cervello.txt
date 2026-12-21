@@ -2083,3 +2083,16 @@ In `isola_strumento_visione_web.py` è stato aggiunto l'import standard `json`, 
 **Controllo statico:** verificata la presenza dell'import e dei due callsite.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Scrittura atomica delle intuizioni esplorate
+
+**Versione analisi:** 0.6.5
+
+**Commit codice:** `38234cf5fe77a01d0b85a6fb2bb8590d11ad6a6b`
+
+In `isola_strumento_memoria_cognitiva.py`, `marca_intuizione_esplorata()` non tronca più direttamente `isola_intuizioni.jsonl`. Il contenuto aggiornato viene scritto in un file temporaneo nella stessa directory, flushato e sincronizzato con `fsync`, quindi pubblicato con `os.replace()`. In caso di errore il temporaneo viene rimosso e l'errore resta gestito dal metodo. La modifica garantisce la sostituzione atomica del file; non introduce un lock condiviso con il motore cognitivo e non pretende di risolvere eventuali conflitti logici tra due aggiornamenti concorrenti basati su snapshot differenti.
+
+**Controllo statico:** verificati temporaneo nella stessa directory, flush/fsync, os.replace e pulizia in caso di errore.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime.
