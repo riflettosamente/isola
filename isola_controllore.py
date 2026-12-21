@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.2
+version: 1.4.3
+
+1.4.3 — IMPORT COGNIZIONE DAL MOTORE UNIFICATO
+  Cognizione viene importata direttamente da isola_cognitive_engine;
+  rimosso il modulo intermedio isola_cognizione.py. Nessun cambio al
+  ciclo del Controllore o alle API del servizio.
 
 1.4.2 — BONIFICA STRUTTURALE E PULIZIA
   Estratta la preparazione del contesto del Pianificatore da _inoltra().
