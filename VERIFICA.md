@@ -1591,3 +1591,16 @@ Modifiche:
 **Controllo statico:** verificata la riga corretta su `main`.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Correzione serializzazione errori Visione Web
+
+**Commit codice:** `07bcb0d36c2becf6ef8b49ceadd59377b9b2ac1a`
+
+- Aggiunto `import json` in `isola_strumento_visione_web.py`.
+- Risolto il NameError nei due rami di errore di `search_and_save_image()` che chiamano `json.dumps()`.
+- Versione modulo: `0.3.6`.
+
+**Controllo statico:** verificata la presenza dell'import e dei riferimenti a `json.dumps()`.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
