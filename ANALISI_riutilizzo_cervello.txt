@@ -1,6 +1,6 @@
-version: 2.31.0
+version: 2.32.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.31.0 — 21-12-2026
+Versione: 2.32.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,11 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 804efba82b5ce0b9f039203e027f52e9c2569884.
-- VERIFICA.md aggiornato sul passaggio 3 e sul successivo fix degli schemi,
-  commit: 7a260ebb7617376d7e9c5bbd400ef4c4d3cb988e.
-- Questo aggiornamento riguarda il timeout effettivo per tentativo del Pianificatore.
-- Sono stati modificati soltanto isola_pianificatore.py e isola_llm.py; nessun prompt, modello, schema SQLite o dato persistente è stato modificato.
+- Snapshot del codice analizzato: 0a4e7138fbeb7fb12e341b5920fe918d99d8d552.
+- VERIFICA.md aggiornato sul passaggio 1 del motore cognitivo,
+  commit: 75a96b0251509b2caa368799eb81ce544e0266c2.
+- Questo snapshot include il passaggio 1 di ottimizzazione I/O e regex in isola_cognitive_engine.py.
+- Il passaggio ha modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o dato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
@@ -40,7 +40,35 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.7.3      Nucleo cognitivo e archivi interiori
+isola_cognitive_engine.py        0.7.4      Nucleo cognitivo, cache JSONL e archivi interiori
+
+PASSAGGIO 1 — OTTIMIZZAZIONE I/O E REGEX DEL MOTORE COGNITIVO
+21-12-2026 · branch main · isola_cognitive_engine.py 0.7.4
+
+- _read_jsonl() usa una cache per percorso, mtime_ns e dimensione.
+  Restituisce copie profonde dei record per impedire che le modifiche
+  effettuate dai chiamanti contaminino i dati conservati in cache.
+- I file mancanti rimuovono la relativa voce dalla cache.
+- _atomic_write_jsonl() invalida la cache dopo os.replace().
+- write_interior_state() scrive ora su file temporaneo, esegue flush e
+  fsync, quindi pubblica con os.replace(); il percorso vuoto usa la
+  stessa scrittura atomica.
+- Le regex di _clean_discussion_line() sono compilate una volta a livello
+  di modulo e riutilizzate.
+
+Non sono stati modificati prompt, modello, temperature, ciclo dei pensieri,
+selezione delle intuizioni, formati JSONL o logica cognitiva.
+
+Verifiche statiche: cache, copia difensiva, invalidazione, scrittura
+atomica e regex precompilate controllate sul commit
+0a4e7138fbeb7fb12e341b5920fe918d99d8d552.
+
+Da verificare localmente: py_compile, test automatici, confronto funzionale
+delle regex su campioni reali, concorrenza su Windows e misurazione dei
+tempi/I/O. La cache si basa su mtime_ns e dimensione: una modifica esterna
+che preservasse entrambi i valori non verrebbe rilevata.
+
+---
 
 CORREZIONE — BOOLEANI PYTHON NEGLI SCHEMI JSON
 21-12-2026 · branch main · planner 0.17.2
