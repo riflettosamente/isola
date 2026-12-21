@@ -169,8 +169,8 @@ tutta la coordinazione vive in isola_controllore.Controllore.
 
 UI
     La finestra e' isola_finestra_qt_modificato.FinestraQt (PySide6).
-    isola_ui.py resta solo come insieme di costanti e regole condivise
-    (le legge la finestra Qt).
+    Le costanti e gli helper della UI sono definiti direttamente nella
+    finestra Qt; non esiste più una dipendenza da moduli UI legacy.
 
 WIREFRAME
     IsolaLLM           -> isola_llm         (gestore unico Gemma)
