@@ -1259,6 +1259,10 @@ class Conversazione:
                 for nome, risultato in risultati_memoria:
                     testo_risultato = str(risultato or "").strip().casefold()
                     if nome == "ricordi":
+                        # Senza parole chiave o data, le ultime battute
+                        # non provano che il ricordo richiesto sia stato trovato.
+                        if not parole_ricerca and not data_memoria:
+                            continue
                         if testo_risultato and not testo_risultato.startswith((
                             "nessuna corrispondenza",
                             "la memoria di isola e' vuota",
