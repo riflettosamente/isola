@@ -1,14 +1,40 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `616aa4098328fc939358ca3459512a0f9f69cfd9`
-**Ultimo passaggio:** passaggio 4, lettura mirata del contesto delle iniziative H24.
+**HEAD codice:** `70448b6685fc3b7e51997f6a448f3b7102eb139a`
+**Ultimo passaggio:** passaggio 5, eliminazione delle copie profonde nei recuperi JSONL in sola lettura.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.7.7 | `d212424d6fa05860ca7aad1f7d1adfbad1afbaf8` |
+| `isola_cognitive_engine.py` | 0.7.8 | `27172e23f63c31a9692538c69fe1dba8b26c2551` |
+
+## Passaggio 5 — letture JSONL senza copie profonde inutili
+
+**Codice:** `isola_cognitive_engine.py` v0.7.8  
+**Commit codice:** `70448b6685fc3b7e51997f6a448f3b7102eb139a`  
+**Blob:** `27172e23f63c31a9692538c69fe1dba8b26c2551`
+
+Dopo aver verificato i callsite, i percorsi che leggono i JSONL senza modificarne i record ora passano `copy_records=False`:
+
+- contesto delle azioni recenti e delle ricerche web;
+- generazione dello stato interiore;
+- selezione dei temi;
+- recupero di pensieri e intuizioni per il contesto interno;
+- statistiche delle categorie;
+- controllo anti-duplicazione degli ultimi pensieri;
+- contesto delle iniziative H24 (già introdotto nel passaggio 4).
+
+I percorsi che modificano i record mantengono il valore predefinito `copy_records=True`: aggiornamento delle tracce, salvataggio dei pensieri, consolidamento delle intuizioni e registrazione delle ricerche web. Non vengono quindi esposti alla mutazione accidentale della cache.
+
+**Comportamento preservato:** dati, ordinamento, selezione casuale, cooldown, score, criteri anti-duplicazione, scritture e invalidazione della cache.
+
+**Controlli statici:** callsite di sola lettura distinti da quelli mutanti; parametro predefinito ancora difensivo; nessun percorso mutante passato a `copy_records=False`.
+
+**Non ancora verificato:** compilazione Python, test automatici, confronto funzionale con archivi reali, misurazione del tempo e della memoria risparmiati e prova runtime su Windows.
+
+---
 
 ## Passaggio 4 — lettura mirata del contesto delle iniziative H24
 
