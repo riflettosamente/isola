@@ -480,7 +480,8 @@ class IsolaPlanner:
         max_tokens: int,
         temperature: float,
         timeout: Optional[float] = None,
-    ) -> str:
+        response_schema: Optional[Dict[str, Any]] = None,
+    ) -> tuple[str, Optional[str]]:
         payload = {
             "model": self.model,
             "messages": [
@@ -491,7 +492,17 @@ class IsolaPlanner:
             "top_p": 0.92,
             "max_tokens": max_tokens,
             "stream": False,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "isola_response",
+                    "strict": False,
+                    "schema": response_schema,
+                },
+            } if response_schema else None,
         }
+        if payload["response_format"] is None:
+            payload.pop("response_format")
         read_timeout = max(5.0, float(timeout if timeout is not None else self.timeout))
         if self.gestore is not None:
             # FASE 6 — routing al gestore unico (isola_llm): nessuna
@@ -502,6 +513,7 @@ class IsolaPlanner:
             if not esito:
                 raise ValueError("Pianificatore: nessuna risposta dal gestore")
             message = esito.get("message") or {}
+            finish_reason = esito.get("finish_reason")
         else:
             # Fallback storico, usato solo se il gestore non e' passato.
             response = requests.post(
@@ -512,21 +524,31 @@ class IsolaPlanner:
             )
             response.raise_for_status()
             data = response.json()
-            message = ((data.get("choices") or [{}])[0]).get("message") or {}
+            choice = (data.get("choices") or [{}])[0]
+            message = choice.get("message") or {}
+            finish_reason = choice.get("finish_reason")
         content = message.get("content")
         if isinstance(content, list):
             content = "\n".join(
                 item.get("text", "") for item in content if isinstance(item, dict)
             )
-        return str(content or "")
+        return str(content or ""), finish_reason
 
-    def _ask_json(self, system: str, user: str, budgets, temperature: float):
+    def _ask_json(
+        self, system: str, user: str, budgets, temperature: float,
+        response_schema: Optional[Dict[str, Any]] = None,
+    ):
         # Il lock vive nel Pianificatore, quindi serializza anche richieste
         # provenienti da Controllore, rumori e iniziative autonome.
         with self._request_lock:
-            return self._ask_json_unlocked(system, user, budgets, temperature)
+            return self._ask_json_unlocked(
+                system, user, budgets, temperature, response_schema
+            )
 
-    def _ask_json_unlocked(self, system: str, user: str, budgets, temperature: float):
+    def _ask_json_unlocked(
+        self, system: str, user: str, budgets, temperature: float,
+        response_schema: Optional[Dict[str, Any]] = None,
+    ):
         deadline = time.monotonic() + max(15.0, self.max_total_seconds)
         for max_tokens in budgets:
             remaining = deadline - time.monotonic()
@@ -535,12 +557,13 @@ class IsolaPlanner:
                 break
             attempt_timeout = min(self.timeout, remaining)
             try:
-                text = self._chat(
+                text, finish_reason = self._chat(
                     system,
                     user,
                     max_tokens=max_tokens,
                     temperature=temperature,
                     timeout=attempt_timeout,
+                    response_schema=response_schema,
                 )
             except (requests.RequestException, ValueError) as error:
                 LOGGER.warning("Pianificatore: LM Studio non risponde (%s)", error)
