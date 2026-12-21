@@ -1,6 +1,6 @@
-version: 2.30.0
+version: 2.31.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.30.0 — 21-12-2026
+Versione: 2.31.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: edf3423ea1ca598c408a05b5775fe39bde98dd3a.
-- VERIFICA.md aggiornato sul passaggio 3, commit:
-  4692f3f12b42852af7f31f70e002a467c136e09b.
+- Snapshot del codice analizzato: 804efba82b5ce0b9f039203e027f52e9c2569884.
+- VERIFICA.md aggiornato sul passaggio 3 e sul successivo fix degli schemi,
+  commit: 7a260ebb7617376d7e9c5bbd400ef4c4d3cb988e.
 - Questo aggiornamento riguarda il timeout effettivo per tentativo del Pianificatore.
 - Sono stati modificati soltanto isola_pianificatore.py e isola_llm.py; nessun prompt, modello, schema SQLite o dato persistente è stato modificato.
 
@@ -33,7 +33,7 @@ isola_customtkinter.pyw          1.8.5      Shell, costruzione e wiring
 isola_controllore.py             1.4.1      Controllore, AFK, report,
                                              worker e coordinamento
 isola_finestra_qt_modificato.py  1.3.5      UI PySide6, AFK e invio chat
-isola_pianificatore.py           0.17.1     Decisioni Gemma per azioni
+isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
 isola_conversazione.py           0.5.24     Chat, prompt, strumenti
 isola_llm.py                     0.1.7      Worker unico verso LM Studio
@@ -41,6 +41,19 @@ isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
 isola_cognitive_engine.py        0.7.3      Nucleo cognitivo e archivi interiori
+
+CORREZIONE — BOOLEANI PYTHON NEGLI SCHEMI JSON
+21-12-2026 · branch main · planner 0.17.2
+
+La prima prova locale del passaggio 2 ha evidenziato un NameError
+all'importazione del Pianificatore: due enum dello schema usavano i
+letterali JSON minuscoli false/true direttamente in un dizionario Python.
+Sono stati sostituiti con False/True, che json.dumps serializza
+correttamente come booleani JSON. Nessuna modifica alla logica degli
+schemi o alle decisioni del planner.
+
+La correzione è stata verificata staticamente. La compilazione Python
+e il riavvio dell'applicazione restano da verificare localmente.
 
 ULTIMO AGGIORNAMENTO — TIMEOUT PER TENTATIVO DEL PIANIFICATORE
 21-12-2026 · branch main · HEAD edf3423ea1ca598c408a05b5775fe39bde98dd3a
