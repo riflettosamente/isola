@@ -1,6 +1,6 @@
-version: 2.82.0
+version: 2.83.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.82.0 — 21-12-2026
+Versione: 2.83.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: ae64bc78750dba9f6d2527295ec956960721a0ae.
+- Snapshot del codice analizzato: b77ff843ac9f8136bc5ddcb415d475290bcf5b11.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -2106,3 +2106,19 @@ In `isola_azioni.py`, `Azioni._aggiorna_matrice()` delega ora a `_scrivi_matrice
 **Versione corrente:** 2.82.0 — 21-12-2026
 
 Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono state verificate nuovamente sul branch `main`. Il fix del callback corporeo è consolidato nel commit finale `785744e902613a2232ceec6a1fbd957bf1cf0e02` e nella shell `isola_customtkinter.pyw` v1.8.11. Le versioni delle singole sezioni sono state ricondotte alla versione effettiva del documento.
+
+
+## Ottimizzazione — query SQLite limitata per la proiezione conversazionale
+
+**Codice:** `isola_memoria.py` v0.3.0  
+**Commit codice:** `b77ff843ac9f8136bc5ddcb415d475290bcf5b11`  
+**Blob:** `0f7c8774230dc576764dae20c13b310be1390cea`
+
+- Aggiunto `messaggi_proiezione()`: esegue un `COUNT(*)` separato sull'archivio e una query mirata per le sole battute ammesse nella proiezione.
+- La query esclude `origine='azione'` e `origine='decisione_afk'` direttamente in SQL, ordina per `id DESC`, applica `LIMIT` e inverte il risultato per restituire l'ordine cronologico.
+- `rigenera_proiezione()` non carica più l'intera tabella `messaggi` in Python a ogni rigenerazione.
+- Il conteggio totale continua a comprendere l'intero archivio; SQLite resta intatto e la proiezione conserva il limite configurato. Con limite <= 0 viene mantenuto il comportamento senza tetto.
+
+**Controlli statici:** verificati filtro SQL prima del LIMIT, conteggio totale separato, ordinamento cronologico finale, uso del nuovo metodo e rimozione della lettura completa da `rigenera_proiezione()`.
+
+**Non eseguiti:** `py_compile`, test automatici, confronto funzionale su database campione o prova runtime Windows.
