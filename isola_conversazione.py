@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.20
+version: 0.5.21
+
+0.5.21 — STREAMING DELLA RISPOSTA CON STRUMENTI
+  Il turno chat usa lo stream anche quando gli strumenti sono disponibili.
+  I token arrivano alla UI progressivamente; se Gemma sceglie uno strumento,
+  l'eventuale testo provvisorio viene azzerato prima del ciclo successivo.
 
 0.5.20 — LETTURA RAPIDA DELLA CRONOLOGIA
   storia() chiede a SQLite soltanto le ultime battute reali, escludendo
@@ -840,6 +845,8 @@ class Conversazione:
         contesto_assenza: str = "",
         tool_call_callback: Optional[Callable[[str], None]] = None,
         tool_event_callback: Optional[Callable[[dict], None]] = None,
+        token_callback: Optional[Callable[[str], None]] = None,
+        stream_reset_callback: Optional[Callable[[], None]] = None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -954,11 +961,10 @@ class Conversazione:
             "top_p": TOP_P,
             "min_p": MIN_P,
             "max_tokens": MAX_TOKENS,
-            # Con gli strumenti si risponde SENZA streaming: i
-            # tool_calls con lo streaming arrivano a pezzi e si
-            # perdono. Senza strumenti il comportamento resta
-            # identico a quello di prima.
-            "stream": not usa_strumenti,
+            # Il gestore ricostruisce anche i tool_calls incrementali
+            # dello stream OpenAI-compatible: non serve più disattivarlo
+            # quando gli strumenti sono disponibili.
+            "stream": True,
         }
         if usa_strumenti:
             payload["tools"] = strumenti
@@ -1037,9 +1043,13 @@ class Conversazione:
                     "finish_reason": "tool_calls",
                 }
             else:
+                opzioni_stream = {}
+                if token_callback is not None:
+                    opzioni_stream["on_token"] = token_callback
                 esito = self.llm.esegui(
                     payload, PRIORITA_CHAT,
                     stream=payload["stream"], cancel_check=cancel_check,
+                    **opzioni_stream,
                 )
             if not esito:
                 out["motivo"] = (
@@ -1057,6 +1067,13 @@ class Conversazione:
                 break
 
             # --- il modello ha chiamato uno strumento ---
+            # Un eventuale testo emesso prima della tool call era soltanto
+            # provvisorio: non va confuso con la risposta finale.
+            if stream_reset_callback is not None:
+                try:
+                    stream_reset_callback()
+                except Exception:  # noqa: BLE001 — la UI non blocca il ciclo tool
+                    LOGGER.debug("Reset stream UI fallito", exc_info=True)
             giri_strumenti += 1
             out["strumenti"] = out.get("strumenti", 0) + len(richieste)
             messaggi.append({
