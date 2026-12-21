@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.2
+version: 0.8.3
+
+0.8.3 — MODELLO COGNITIVO ALLINEATO A ISOLALLM
+  I payload di pensiero e interprete, insieme allo stato diagnostico,
+  leggono il modello effettivo da self.llm.model tramite _active_model_name.
+  Il valore predefinito del motore resta disponibile come fallback.
 
 0.8.2 — RIPRISTINO DEI METADATI CORPO NELL'INTERPRETE
   interpret_thought_semantically() trasferisce nel risultato i campi
@@ -667,6 +672,12 @@ class IsolaCognitiveEngine:
         "isola_world_events.jsonl",
     }
     IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+
+    def _active_model_name(self) -> str:
+        """Restituisce il modello effettivamente configurato nel gestore LLM."""
+        llm = getattr(self, "llm", None)
+        model = getattr(llm, "model", None)
+        return str(model or self.model_name)
 
     def __init__(self, base_dir: str = r"F:\OPEN WebUI"):
         self.base_dir = Path(base_dir)
@@ -2392,7 +2403,7 @@ class IsolaCognitiveEngine:
             user_content += f"\n\n[Percezione]: {percezione}"
 
         payload = {
-            "model": self.model_name,
+            "model": self._active_model_name(),
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
@@ -3012,7 +3023,7 @@ class Cognizione(IsolaCognitiveEngine):
             )
 
         payload = {
-            "model": self.model_name,
+            "model": self._active_model_name(),
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
@@ -3139,7 +3150,7 @@ class Cognizione(IsolaCognitiveEngine):
             "uploads_dir": str(self.uploads_dir),
             "prompts": dna,
             "chat_attiva": self._chat_attiva,
-            "modello": self.model_name,
+            "modello": self._active_model_name(),
             # l'URL REALMENTE usato e' quello del gestore, non quello
             # del motore (che dopo gli override non viene piu' usato)
             "url_llm": self.llm.url,
