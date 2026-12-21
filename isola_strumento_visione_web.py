@@ -1,6 +1,9 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.5
+version: 0.3.6
+
+0.3.6 — FIX ERRORI RICERCA IMMAGINI
+  Importa json per serializzare gli esiti di errore di search_and_save_image.
 
 0.3.5 — ESTRAZIONE RISPOSTE WORKER CENTRALIZZATA
   Delega a isola_llm l'estrazione del contenuto multimodale, mantenendo
@@ -58,6 +61,7 @@ requirements: requests, beautifulsoup4, pydantic, duckduckgo_search, pillow
 
 from pydantic import BaseModel, Field
 import requests
+import json
 from pathlib import Path
 from urllib.parse import urlparse, urljoin, unquote, quote_plus
 import ipaddress
