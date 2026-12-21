@@ -1,13 +1,34 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `0a4e7138fbeb7fb12e341b5920fe918d99d8d552`
-**Ultimo passaggio:** passaggio 3, propagazione del timeout del Pianificatore al worker LM Studio.
+**HEAD codice:** `c9e49006d96e209c3a5e8d5e5286676852920c31`
+**Ultimo passaggio:** passaggio 2, riduzione delle letture e scritture di `isola_intuizioni.jsonl`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
+
+## Passaggio 2 — salvataggio accorpato delle intuizioni
+
+**Codice:** `isola_cognitive_engine.py` v0.7.5  
+**Commit codice:** `c9e49006d96e209c3a5e8d5e5286676852920c31`  
+**Blob:** `623aa9c32a003fcc01ffaeb62736b234d2d396b4`
+
+Modifiche applicate su `main`:
+
+- Nel ciclo di un pensiero, `_mark_intuition_used()`, `_mark_trace_progress()` e `_save_or_consolidate_intuition()` possono operare sulla stessa lista di record già caricata.
+- La finalizzazione del pensiero carica `isola_intuizioni.jsonl` una sola volta, applica gli aggiornamenti nell'ordine precedente e pubblica il file una sola volta se qualcosa è cambiato.
+- Le chiamate autonome ai tre metodi mantengono il comportamento precedente: se non viene passata una lista condivisa, leggono e salvano autonomamente.
+- `_save_thought()` calcola lo score del nuovo pensiero e ricalcola quello dei record storici soltanto se manca o è nullo; non ricalcola più tutti gli score a ogni inserimento.
+
+**Comportamento preservato:** ordine degli aggiornamenti (uso, avanzamento/chiusura, consolidamento), criteri di similarità, cooldown, stati AVAILABLE/RESTING/ARCHIVED, limiti degli archivi, schema e contenuto dei record.
+
+**Controlli statici:** verificare firme compatibili, un solo caricamento e una sola scrittura nel flusso di finalizzazione, parametri predefiniti compatibili per i chiamanti esistenti, e calcolo condizionale degli score storici.
+
+**Non ancora verificato:** compilazione Python, test automatici, confronto funzionale con archivi reali, conteggio effettivo delle operazioni I/O e prova runtime su Windows. L'obiettivo di una singola scrittura riguarda il percorso di finalizzazione del singolo pensiero, quando gli aggiornamenti hanno successo.
+
+---
 
 ## Passaggio 1 — ottimizzazione I/O e regex del motore cognitivo
 
