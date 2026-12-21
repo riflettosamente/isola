@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.7
+version: 1.8.8
+
+1.8.8 — LETTORE JSONL CONDIVISO
+  CicloPonte riutilizza leggi_jsonl() da isola_memoria; rimossa la copia locale.
 
 1.8.7 — LETTORE WEBUI ACCORPATO ALLA MEMORIA
   Lo strumento ricordi_webui importa il lettore read-only da
@@ -227,7 +230,7 @@ from isola_cognitive_engine import (
 )
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
-from isola_memoria import Memoria
+from isola_memoria import Memoria, leggi_jsonl
 from isola_controllore import Controllore
 
 
@@ -259,24 +262,6 @@ except ImportError:
 LOGGER = logging.getLogger("isola.shell")
 
 
-def _leggi_jsonl(percorso: Path) -> list[dict]:
-    """Lettura di un JSONL in sola lettura (registri di Isola)."""
-    try:
-        if not percorso.exists():
-            return []
-        out = []
-        for riga in percorso.read_text(
-            encoding="utf-8", errors="replace"
-        ).splitlines():
-            riga = riga.strip()
-            if riga:
-                try:
-                    out.append(json.loads(riga))
-                except json.JSONDecodeError:
-                    continue
-        return out
-    except OSError:
-        return []
 
 # Il ponte viene interrogato con la stessa cadenza della finestra
 # originale (_check_chat_commands: root.after(2500)).
@@ -488,7 +473,7 @@ class CicloPonte:
             "conditions": list(kwargs.get("conditions") or []),
         }
         try:
-            records = _leggi_jsonl(percorso)
+            records = leggi_jsonl(percorso)
             records.append(record)
             self._scrivi_jsonl(percorso, records)
         except OSError:
