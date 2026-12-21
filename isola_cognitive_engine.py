@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.7
+version: 0.8.8
 
 0.8.6 — CACHE DNA CON INVALIDAZIONE PER FIRMA FILE
   Cognizione.load_dna() riusa il DNA finché nomi, mtime_ns e dimensioni
@@ -134,8 +134,8 @@ version: 0.8.7
   _stato_corporeo, load_dna. Adattamenti isolati (stessi percorsi di
   lettura, scelta deterministica) per tracce, temi, azioni e ricerche web.
   Memorie storiche: isola.db via self.memoria (sola lettura) e webui.db via
-  isola_webui.ricordi_webui (mode=ro, import lazily, solo se il file
-  esiste). Archivi DISTINTI, non fusi.
+  ricordi_webui da isola_memoria (mode=ro, import lazily, solo se il
+  file esiste). Archivi DISTINTI, non fusi.
   Output: stringa corta, <= 560 caratteri, per il canale "Spunto di Isola"
   (limite 600) di IsolaPlanner.plan_action(origine="iniziativa").
 
@@ -2169,7 +2169,7 @@ class IsolaCognitiveEngine:
         try:
             db = self.base_dir / "data" / "webui.db"
             if db.exists():
-                from isola_webui import ricordi_webui   # mode=ro, mai scrittura
+                from isola_memoria import ricordi_webui   # mode=ro, mai scrittura
                 aggiungi(2, "Conversazioni precedenti (webui.db)",
                          ricordi_webui(db, limite=3))
         except Exception:  # noqa: BLE001 — file assente o schema diverso
