@@ -1,6 +1,6 @@
-version: 2.55.0
+version: 2.56.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.55.0 — 21-12-2026
+Versione: 2.56.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 1836dda4dca1e3905eb81419581eeb382790bf5f.
-- VERIFICA.md aggiornato alla conversazione 0.5.31 e al blocco dei tool di memoria,
-  commit: b19b6fea315a92fe509f678a36bbc6024c441a59.
+- Snapshot del codice analizzato: 3a351df2c005029c7c42d7e27b3fb3a9c8320495.
+- VERIFICA.md aggiornato alla conversazione 0.5.32 e alla quota per singola ricerca,
+  commit: 0a71d20fe67e51778ee3f572087fa6d67ca11bfe.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1510,3 +1510,23 @@ viene rimosso del tutto.
 La modifica non cambia il percorso delle richieste con date valide né
 la disponibilità dei tool di memoria negli altri turni. Controlli statici GitHub: 8/8 positivi. Non sono stati eseguiti
 py_compile, test automatici o prove runtime con LM Studio/Windows.
+
+
+==============================================================
+AGGIORNAMENTO 2.56.0 — CONVERSAZIONE v0.5.32
+21-12-2026
+==============================================================
+
+Commit codice: 3a351df2c005029c7c42d7e27b3fb3a9c8320495
+Blob isola_conversazione.py: 0af83a665c0784976bc43f344dff7be1b8a47895
+Commit VERIFICA.md: 0a71d20fe67e51778ee3f572087fa6d67ca11bfe
+
+Il budget complessivo del recupero mnemonico resta 12.000 caratteri.
+Aggiunta la costante MAX_CARATTERI_PER_RICERCA_MEMORIA = 3000.
+Ogni risultato preliminare viene troncato al minore tra il residuo
+complessivo e 3.000 caratteri, con indicazione esplicita del limite
+raggiunto. La regola è centralizzata in _aggiungi_ricerca e copre tutte
+le fonti del recupero preliminare.
+
+Non sono stati eseguiti py_compile, test automatici, misurazioni reali
+dei risultati o prove runtime con LM Studio/Windows.
