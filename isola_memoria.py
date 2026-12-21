@@ -74,8 +74,8 @@ PRINCIPI (decisioni architetturali v1.3.0 / v1.4.0 / v1.5.0)
 
 PERCORSI
   uploads : F:\\OPEN WebUI\\data\\uploads
-  database: F:\\OPEN WebUI\data\\uploads\\memoria\\isola.db
-  proiez.: F:\\OPEN WebUI\data\\uploads\\isola_conversazione.txt
+  database: F:\\OPEN WebUI\\data\\uploads\\memoria\\isola.db
+  proiez.: F:\\OPEN WebUI\\data\\uploads\\isola_conversazione.txt
 
 FASE 2 del progetto Isola CustomTkinter.
 Vedere ANALISI_riutilizzo_cervello.txt v1.4.0, sez. 14 (fase 2).
@@ -98,7 +98,7 @@ from typing import Any, Iterable, Optional
 # ------------------------------------------------------------------
 # Percorsi e costanti
 # ------------------------------------------------------------------
-DEFAULT_UPLOADS = Path(r"F:\OPEN WebUI\data\uploads")
+DEFAULT_UPLOADS = Path(r"F:\OPEN WebUI\\data\uploads")
 NOME_DB = Path("memoria") / "isola.db"
 NOME_PROIEZIONE = "isola_conversazione.txt"
 
