@@ -1,6 +1,12 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.9
+version: 0.2.0
+
+0.2.0 — SESSIONE HTTP PERSISTENTE
+  Il worker unico riutilizza una requests.Session per GET /models e
+  POST /chat/completions. Le singole risposte vengono comunque chiuse
+  con il context manager; la sessione viene chiusa alla terminazione
+  del worker.
 
 0.1.9 — ESTRAZIONE RISPOSTE WORKER MULTIMODALI CONDIVISA
   Aggiunge estrai_contenuto_worker(): normalizza le risposte multimodali
@@ -43,9 +49,10 @@ La chat ha priorita' assoluta: quando ne arriva una, le richieste
 cognitive gia' in coda o in corso vengono annullate. Il contrario non
 succede mai: una richiest cognitiva non annulla mai una chat.
 
-RILASCIO RISORSE: tutte le chiamate HTTP usano il contesto `with`,
-quindi la connessione viene chiusa sempre — anche in caso di errore
-o di interruzione a meta' stream.
+RILASCIO RISORSE: ogni risposta HTTP usa il contesto `with`, quindi
+viene chiusa anche in caso di errore o interruzione dello stream.
+La sessione persistente appartiene al worker unico e viene chiusa
+quando il worker termina.
 
 CONTRATTO DI RITORNO identico a
 IsolaCognitiveEngine._stream_chat_completion, cosi' l'override in
@@ -262,6 +269,9 @@ class IsolaLLM:
         self._stop = threading.Event()
         self._occupato = threading.Event()
         self._ultimi_modelli: list[str] = []
+        # La sessione è usata esclusivamente dal worker unico: riutilizza
+        # le connessioni TCP senza introdurre accessi HTTP concorrenti.
+        self._session = requests.Session()
 
         self._worker = threading.Thread(
             target=self._lavoratore, daemon=True, name="isola-llm"
@@ -419,32 +429,35 @@ class IsolaLLM:
 
     def _lavoratore(self) -> None:
         """UNICO thread che tocca LM Studio. Non deve mai morire."""
-        while not self._stop.is_set():
-            try:
-                req = self._coda.get(timeout=0.2)
-            except queue.Empty:
-                continue
+        try:
+            while not self._stop.is_set():
+                try:
+                    req = self._coda.get(timeout=0.2)
+                except queue.Empty:
+                    continue
 
-            self._occupato.set()
-            try:
-                if req.annulla.is_set():
-                    # Annullata prima di partire: nessuna chiamata HTTP.
-                    req.risultato = None
-                else:
-                    req.risultato = self._esegui(req)
-            except Exception as errore:  # noqa: BLE001 — il worker resta vivo
-                LOGGER.exception("Errore non gestito in %s", req)
-                req.risultato = (
-                    {"ok": False, "modello_presente": False, "modelli": []}
-                    if req.tipo == _TIPO_MODELS
-                    else None
-                )
-            finally:
-                with self._mx:
-                    self._vivi.discard(req)
-                req.completato.set()
-                self._coda.task_done()
-                self._occupato.clear()
+                self._occupato.set()
+                try:
+                    if req.annulla.is_set():
+                        # Annullata prima di partire: nessuna chiamata HTTP.
+                        req.risultato = None
+                    else:
+                        req.risultato = self._esegui(req)
+                except Exception as errore:  # noqa: BLE001 — il worker resta vivo
+                    LOGGER.exception("Errore non gestito in %s", req)
+                    req.risultato = (
+                        {"ok": False, "modello_presente": False, "modelli": []}
+                        if req.tipo == _TIPO_MODELS
+                        else None
+                    )
+                finally:
+                    with self._mx:
+                        self._vivi.discard(req)
+                    req.completato.set()
+                    self._coda.task_done()
+                    self._occupato.clear()
+        finally:
+            self._session.close()
 
     def _esegui(self, req: Richiesta) -> Any:
         try:
@@ -478,7 +491,7 @@ class IsolaLLM:
         response.encoding = "utf-8"
 
     def _get_models(self) -> dict:
-        with requests.get(self.models_url, timeout=3) as response:
+        with self._session.get(self.models_url, timeout=3) as response:
             response.raise_for_status()
             dati = response.json().get("data", []) or []
         ids = [str(m.get("id", "")) for m in dati if isinstance(m, dict)]
@@ -489,7 +502,7 @@ class IsolaLLM:
         return {"ok": True, "modello_presente": presente, "modelli": ids}
 
     def _post_json(self, req: Richiesta) -> Any:
-        with requests.post(
+        with self._session.post(
             self.chat_url,
             json=req.payload,
             headers=self._headers(),
