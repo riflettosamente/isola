@@ -868,3 +868,26 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 
 - Controllo statico del percorso, della scansione inversa e della conservazione dell'ordine: completato.
 - Non eseguiti `py_compile`, test automatici, confronto runtime pre/post o test su Windows con LM Studio.
+
+
+## 9. Motore cognitivo: recupero mirato delle azioni recenti (21-12-2026)
+
+**Codice:** `isola_cognitive_engine.py` v0.8.0  
+**Commit codice:** `83f219d0653c9f153f88287843ae4e43a313d13a`  
+**Blob:** `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1`
+
+### Modifica
+
+`get_recent_actions_context()` raccoglie ora le ultime `pool` azioni completate scorrendo l'archivio dalla fine. Evita così di costruire una lista secondaria contenente tutte le azioni completate quando ne servono soltanto le più recenti.
+
+### Comportamento preservato
+
+- I candidati sono mantenuti nell'ordine cronologico originale prima di `random.choice()`.
+- Per `pool <= 0` è mantenuta la precedente semantica della slice.
+- Il formato del contesto e i campi `goal` e `conclusion` non cambiano.
+- L'archivio resta in sola lettura; nessuna modifica a record o criteri di completamento.
+
+### Verifiche e limiti
+
+- Controllo statico del percorso e della semantica di selezione: completato.
+- Non eseguiti `py_compile`, test automatici, confronto runtime pre/post o test su Windows con LM Studio.
