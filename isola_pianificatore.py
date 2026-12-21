@@ -146,7 +146,7 @@ def _ultimi_caratteri(testo: str, limite: int) -> str:
     separatore = coda.find("\n")
     # Se il carattere prima della coda è newline, il taglio coincide
     # già con un confine: conserva la prima battuta completa.
-    if testo[-limite - 1] != "\\n" and separatore >= 0:
+    if testo[-limite - 1] != "\n" and separatore >= 0:
         coda = coda[separatore + 1:]
     return coda.strip()
 
@@ -546,16 +546,16 @@ class IsolaPlanner:
         user = ""
         if valuta_conclusione_condivisa:
             user += (
-                "ISTRUZIONE CONDIZIONALE — CONCLUSIONE ATTIVITÀ CONDIVISA:\\n"
+                "ISTRUZIONE CONDIZIONALE — CONCLUSIONE ATTIVITÀ CONDIVISA:\n"
                 "Valuta il messaggio corrente rispetto all'attività condivisa "
                 "aperta e restituisci SEMPRE il booleano JSON "
-                "\\"attivita_condivisa_conclusa\\". True soltanto se Emi dichiara "
+                "\"attivita_condivisa_conclusa\". True soltanto se Emi dichiara "
                 "chiaramente conclusa proprio quell'attività e non intende "
                 "proseguirla. False per cambio di argomento/obiettivo, nuova "
                 "attività, pausa, prosecuzione, ripresa o ambiguità. Un'attività "
                 "diversa non chiude la precedente. La decisione è indipendente "
                 "da azione, condivisa e rifiuto; il campo va incluso anche se "
-                "azione è false o il piano è un rifiuto.\\n\\n"
+                "azione è false o il piano è un rifiuto.\n\n"
             )
         if conversation.strip():
             user += (
