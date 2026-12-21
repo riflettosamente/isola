@@ -1190,7 +1190,7 @@ il timeout e quello di eccezione durante l'arresto.
 
 AGGIORNAMENTO 2.41.0 — CONSOLIDAMENTO UI QT E RIMOZIONE DEI MODULI LEGACY
 
-Commit finale su main: e4e1d00852c77817e5b946e2d488c08f65fc0ead
+Commit finale su main: 70a8a4ee281c1fba74395cdfe71bab21db108390
 
 isola_finestra_qt_modificato.py non importa più isola_ui: costanti e
 helper necessari sono stati trasferiti nel modulo Qt. Il parser Markdown
