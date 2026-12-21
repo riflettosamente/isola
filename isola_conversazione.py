@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.25
+version: 0.5.26
+
+0.5.26 — BUDGET COMPLESSIVO DEL RECUPERO MEMORIA
+  I risultati delle ricerche preliminari condividono un tetto di caratteri;
+  le risposte vengono limitate prima di entrare nel contesto di Gemma e le
+  ricerche successive si fermano quando il budget è esaurito. L’elenco dei
+  diari viene richiesto soltanto quando non ci sono parole chiave.
 
 0.5.25 — CORREZIONI MIRATE AL RECUPERO AUTOBIOGRAFICO
   Le date esplicite vengono normalizzate e validate prima delle ricerche;
@@ -224,6 +230,9 @@ MAX_TOKENS = 1024
 # Quante battute precedenti tornano al modello.
 DEFAULT_STORIA = 20
 MAX_CARATTERI_AUTOBIOGRAFIA = 2000
+# Tetto complessivo dei risultati delle ricerche mnemoniche preliminari.
+# Include frammenti, diari letti e fallback WebUI, prima dell’invio a Gemma.
+MAX_CARATTERI_RICERCA_MEMORIA = 12000
 
 
 def _ruolo_per_llm(ruolo: str) -> str:
@@ -1225,13 +1234,29 @@ class Conversazione:
                     tool_call_id=tool_id, sequence=sequenza_tool,
                 )
 
+            caratteri_memoria_usati = 0
+
             def _aggiungi_ricerca(nome: str, argomenti: dict) -> str:
+                nonlocal caratteri_memoria_usati
+                residuo = MAX_CARATTERI_RICERCA_MEMORIA - caratteri_memoria_usati
+                if residuo <= 0:
+                    return ""
                 risultato = _consulta_memoria_obbligatoria(nome, argomenti)
+                risultato = str(risultato or "")
+                if len(risultato) > residuo:
+                    suffisso = (
+                        "\n[Risultato abbreviato: raggiunto il limite "
+                        "complessivo del recupero memoria.]"
+                    )
+                    risultato = risultato[:max(0, residuo - len(suffisso))] + suffisso[:residuo]
+                caratteri_memoria_usati += len(risultato)
                 risultati_memoria.append((nome, risultato))
                 return risultato
 
-            # L'elenco è informativo, non viene contato come corrispondenza.
-            if "list_memories" in self.strumenti:
+            # L'elenco dei diari è utile come orientamento soltanto quando
+            # non esistono termini specifici da cercare. Evita una lettura
+            # ampia e spesso ridondante nelle richieste tematiche.
+            if not parole_ricerca and "list_memories" in self.strumenti:
                 _aggiungi_ricerca("list_memories", {})
 
             # Ogni parola viene cercata separatamente in entrambi gli archivi
@@ -1240,16 +1265,20 @@ class Conversazione:
             if "ricordi" in self.strumenti:
                 if parole_ricerca:
                     for parola in parole_ricerca:
+                        if caratteri_memoria_usati >= MAX_CARATTERI_RICERCA_MEMORIA:
+                            break
                         _aggiungi_ricerca(
                             "ricordi",
                             {"limite": 100, "query": parola, "data": data_memoria},
                         )
-                else:
+                elif caratteri_memoria_usati < MAX_CARATTERI_RICERCA_MEMORIA:
                     _aggiungi_ricerca(
                         "ricordi", {"limite": 100, "query": "", "data": data_memoria}
                     )
             if "find_memory_by_keyword" in self.strumenti:
                 for parola in parole_ricerca:
+                    if caratteri_memoria_usati >= MAX_CARATTERI_RICERCA_MEMORIA:
+                        break
                     _aggiungi_ricerca(
                         "find_memory_by_keyword", {"query": parola}
                     )
@@ -1263,6 +1292,8 @@ class Conversazione:
                         risultato,
                     ))
             for nome_file in dict.fromkeys(nomi_diari):
+                if caratteri_memoria_usati >= MAX_CARATTERI_RICERCA_MEMORIA:
+                    break
                 if len([n for n, _ in risultati_memoria if n == "read_log_file"]) >= 3:
                     break
                 if "read_log_file" not in self.strumenti:
@@ -1309,11 +1340,13 @@ class Conversazione:
             ):
                 if parole_ricerca:
                     for parola in parole_ricerca:
+                        if caratteri_memoria_usati >= MAX_CARATTERI_RICERCA_MEMORIA:
+                            break
                         _aggiungi_ricerca(
                             "ricordi_webui",
                             {"limite": 100, "query": parola, "data": data_memoria},
                         )
-                else:
+                elif caratteri_memoria_usati < MAX_CARATTERI_RICERCA_MEMORIA:
                     _aggiungi_ricerca(
                         "ricordi_webui",
                         {"limite": 100, "query": "", "data": data_memoria},
@@ -1327,7 +1360,11 @@ class Conversazione:
                     "content": (
                         "RECUPERO AUTOBIOGRAFICO OBBLIGATORIO. Leggi tutti i "
                         "risultati degli strumenti che seguono e confrontali "
-                        "prima di rispondere. Le ricerche per parole chiave "
+                        "prima di rispondere. Il recupero preliminare ha un "
+                        "budget complessivo limitato: alcuni risultati possono "
+                        "essere abbreviati o non consultati dopo l'esaurimento. "
+                        "Non dedurre che una fonte sia vuota se non è stata "
+                        "interrogata. Le ricerche per parole chiave "
                         "sono state eseguite separatamente: considera insieme "
                         "i risultati, senza pretendere che i termini fossero "
                         "consecutivi. ricordi legge isola.db; find_memory_by_keyword "
