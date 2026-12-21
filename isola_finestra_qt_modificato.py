@@ -684,13 +684,12 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
             dati = json.loads(mp.read_text(encoding="utf-8", errors="replace"))
         if not isinstance(dati, dict):
             dati = {}
-        id_per_label = {v: k for k, v in HOUSE_ROOM_NAMES.items()}
         cambiato = False
         for trovato, campo in (
                 (re.search(r"Isola si trova in ([^.]+)\.", nuovo), "room"),
                 (re.search(r"Emi si trova in ([^.]+)\.", nuovo), "emi_room")):
             valore = trovato.group(1).strip() if trovato else ""
-            id_stanza = id_per_label.get(valore)
+            id_stanza = HOUSE_ROOM_ID_BY_LABEL.get(valore.lower())
             if id_stanza:
                 if dati.get(campo) != id_stanza:
                     dati[campo] = id_stanza
@@ -2227,8 +2226,11 @@ class FinestraQt(QMainWindow):
         uploads = self.ctrl.cognizione.uploads_dir
         percorso = Path(uploads) / "isola_stato_corporeo.txt"
         try:
-            stat = percorso.stat()
-            firma = (stat.st_mtime_ns, stat.st_size)
+            try:
+                stat = percorso.stat()
+                firma = (stat.st_mtime_ns, stat.st_size)
+            except OSError:
+                firma = None
             if not forza and firma == self._firma_casa:
                 return
             p = leggi_presenza(uploads)
