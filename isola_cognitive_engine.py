@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.4
+version: 0.7.5
+
+0.7.5 — SALVATAGGIO INTUIZIONI IN UN SOLO PASSAGGIO
+  Nel ciclo di un pensiero, uso, progresso e consolidamento delle tracce
+  condividono una sola lista in memoria e producono al massimo una
+  scrittura JSONL finale. _save_thought() non ricalcola gli score già
+  presenti nei record storici. Le chiamate esterne ai metodi mantengono
+  il comportamento precedente tramite i parametri predefiniti.
 
 0.7.4 — CACHE JSONL, SCRITTURA ATOMICA E REGEX PRECOMPILATE
   _read_jsonl() riusa in memoria i record finché percorso, mtime_ns e
@@ -864,17 +871,21 @@ class IsolaCognitiveEngine:
             # in jsonl ma mai mostrato nella finestra.
             LOGGER.exception("Scrittura stato interiore fallita")
 
-    def _mark_trace_progress(self, trace_id, esito: str, nota: str = ""):
-        """Giudizio sul lavoro fatto su una traccia: avvicinato -> nota di
-        progresso; chiuso -> ARCHIVED (la via d'uscita che non veniva mai
-        scritta: finalmente un dubbio puo' essere chiuso).
-
-        NOTA: vive sull'ENGINE perche' generate_thought_via_lm_studio la
-        chiama con self=engine: qui sopra non sarebbe trovata (AttributeError)."""
+    def _mark_trace_progress(
+        self,
+        trace_id,
+        esito: str,
+        nota: str = "",
+        records: Optional[list] = None,
+        persist: bool = True,
+    ) -> bool:
+        """Aggiorna una traccia; può operare su una lista condivisa dal ciclo."""
         if not trace_id:
-            return
+            return False
         try:
-            records = self._read_jsonl(self.intuitions_file, strict=True)
+            owns_records = records is None
+            if records is None:
+                records = self._read_jsonl(self.intuitions_file, strict=True)
             now_iso = datetime.now().isoformat()
             for record in records:
                 if str(record.get("id") or "") != str(trace_id):
@@ -892,18 +903,19 @@ class IsolaCognitiveEngine:
                     record["status"] = "ARCHIVED"
                     record["archived_at"] = now_iso
                 record["updated_at"] = now_iso
-                self._atomic_write_jsonl(self.intuitions_file, records)
+                if persist and (owns_records or records is not None):
+                    self._atomic_write_jsonl(self.intuitions_file, records)
                 LOGGER.info(
                     "Traccia %s: esito=%s%s",
                     str(trace_id)[:8],
                     esito,
                     f" ({str(nota)[:60]})" if nota else "",
                 )
-                return
+                return True
+            return False
         except Exception:
-            # Un errore qui non deve mai interrompere generate -> il
-            # pensiero resterebbe in archivio ma mai mostrato.
             LOGGER.exception("Aggiornamento progresso traccia fallito")
+            return False
 
     def get_theme_context(self, pool: int = 30) -> str:
         """Retroalimentazione del tema: restituisce a Isola cio' che ha gia'
@@ -1358,14 +1370,20 @@ class IsolaCognitiveEngine:
         category = chosen.get("category", "INTUIZIONE")
         return last_thought, f"[{category} SOSPESO]: {text}", chosen_id
 
-    def _mark_intuition_used(self, intuition_id: str):
+    def _mark_intuition_used(
+        self,
+        intuition_id: str,
+        records: Optional[list] = None,
+        persist: bool = True,
+    ) -> bool:
         if not intuition_id:
-            return
+            return False
 
         try:
-            records = self._read_jsonl(self.intuitions_file, strict=True)
+            owns_records = records is None
+            if records is None:
+                records = self._read_jsonl(self.intuitions_file, strict=True)
             now = datetime.now().isoformat()
-            changed = False
             for record in records:
                 if self._intuition_id(record) != intuition_id:
                     continue
@@ -1374,12 +1392,13 @@ class IsolaCognitiveEngine:
                 record["last_used_at"] = now
                 record["status"] = "RESTING"
                 record["score"] = self._calculate_intuition_score(record)
-                changed = True
-                break
-            if changed:
-                self._atomic_write_jsonl(self.intuitions_file, records)
+                if persist and (owns_records or records is not None):
+                    self._atomic_write_jsonl(self.intuitions_file, records)
+                return True
+            return False
         except OSError:
             LOGGER.exception("Impossibile aggiornare l'intuizione utilizzata")
+            return False
 
     def _save_thought(
         self,
@@ -1438,7 +1457,8 @@ class IsolaCognitiveEngine:
         try:
             records = self._read_jsonl(self.thoughts_file, strict=True)
             for existing in records:
-                existing["score"] = self._calculate_thought_score(existing)
+                if existing.get("score") is None:
+                    existing["score"] = self._calculate_thought_score(existing)
             records.append(record)
             if len(records) > max_records:
                 records.sort(
@@ -1508,9 +1528,13 @@ class IsolaCognitiveEngine:
         category: str,
         max_records: int = 50,
         category_free: str = "",
-    ):
+        records: Optional[list] = None,
+        persist: bool = True,
+    ) -> bool:
         try:
-            records = self._read_jsonl(self.intuitions_file, strict=True)
+            owns_records = records is None
+            if records is None:
+                records = self._read_jsonl(self.intuitions_file, strict=True)
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
 
@@ -1524,9 +1548,6 @@ class IsolaCognitiveEngine:
                 ) + 1
                 record["last_reinforced_at"] = now_iso
                 record["emotion"] = emotion
-                # La categoria canonica puo' arrivare in un secondo giro
-                # (prima era nata libera): aggiorna se manca o se e' solo
-                # il segnaposto.
                 if category and (
                     not record.get("category") or record.get("category") == "SCONOSCIUTA"
                 ):
@@ -1547,16 +1568,15 @@ class IsolaCognitiveEngine:
                 )
                 record["score"] = self._calculate_intuition_score(record)
                 records.sort(key=self._record_timestamp)
-                self._atomic_write_jsonl(self.intuitions_file, records)
-                return
+                if persist and (owns_records or records is not None):
+                    self._atomic_write_jsonl(self.intuitions_file, records)
+                return True
 
             record = {
                 "id": uuid.uuid4().hex,
                 "timestamp": now_iso,
                 "source": source,
                 "category": category,
-                # La spinta libera (anche fuori dal set delle6) viene
-                # conservata: e' la prova della nascita semantica.
                 "category_free": (category_free or "").strip(),
                 "intuition_desire": thought,
                 "emotion": emotion,
@@ -1577,11 +1597,14 @@ class IsolaCognitiveEngine:
                     ),
                     reverse=True,
                 )
-                records = records[:max_records]
+                del records[max_records:]
             records.sort(key=self._record_timestamp)
-            self._atomic_write_jsonl(self.intuitions_file, records)
+            if persist and (owns_records or records is not None):
+                self._atomic_write_jsonl(self.intuitions_file, records)
+            return True
         except OSError:
             LOGGER.exception("Intuizione non salvata per errore I/O")
+            return False
 
     @staticmethod
     def _coerce_message_content(content) -> str:
@@ -2446,42 +2469,59 @@ class IsolaCognitiveEngine:
             # non deve MAI impedire il return: il pensiero e' gia' in
             # jsonl e deve arrivare in coda e nella finestra.
             try:
-                self._mark_intuition_used(intuition_id)
+                # Tutti gli aggiornamenti della traccia lavorano sulla stessa
+                # lista: il JSONL viene pubblicato una sola volta a fine ciclo.
+                spinta_canonica = intuition_type or ""
+                spinta_libera = (interpretation or {}).get("category_free", "") or ""
+                salva_traccia = bool(
+                    (spinta_canonica or spinta_libera)
+                    and self._is_meaningful_intuition(thought_text)
+                )
+                intuition_records = None
+                intuition_changed = False
+                if intuition_id or salva_traccia:
+                    intuition_records = self._read_jsonl(
+                        self.intuitions_file, strict=True
+                    )
 
-                # Giudizio sul lavoro fatto sulla traccia attiva: avvicinato ->
-                # nota di progresso; chiuso -> ARCHIVED (la via d'uscita che non
-                # veniva mai scritta). A costo zero: e' l'interprete che gia'
-                # gira per ogni pensiero.
+                if intuition_id:
+                    intuition_changed |= self._mark_intuition_used(
+                        intuition_id, records=intuition_records, persist=False
+                    )
+
+                # Il giudizio sulla traccia viene applicato dopo il suo uso,
+                # mantenendo l'ordine del flusso precedente.
                 if interpretation and intuition_id:
                     esito = interpretation.get("traccia_esito")
                     if esito in ("avvicinato", "chiuso"):
-                        self._mark_trace_progress(
+                        intuition_changed |= self._mark_trace_progress(
                             intuition_id,
                             esito,
                             interpretation.get("traccia_nota", ""),
+                            records=intuition_records,
+                            persist=False,
                         )
 
-                # Nascita semantica: la traccia nasce se c'e' una SPINTA, anche
-                # libera (fuori dal set delle6). Senza interprete si ricade sul
-                # filtro lessicale (rete di sicurezza, invariata).
-                spinta_canonica = intuition_type or ""
-                spinta_libera = (interpretation or {}).get("category_free", "") or ""
-                if (
-                    (spinta_canonica or spinta_libera)
-                    and self._is_meaningful_intuition(thought_text)
-                ):
-                    self._save_or_consolidate_intuition(
+                if salva_traccia:
+                    intuition_changed |= self._save_or_consolidate_intuition(
                         thought_text,
                         emotion,
                         trigger_source,
                         spinta_canonica or "SCONOSCIUTA",
                         category_free=spinta_libera,
+                        records=intuition_records,
+                        persist=False,
                     )
                 elif spinta_canonica or spinta_libera:
                     LOGGER.info(
                         "Traccia interiore non archiviata: pensiero troppo breve "
                         "o incompleto (%s)",
                         thought_text[:80],
+                    )
+
+                if intuition_changed and intuition_records is not None:
+                    self._atomic_write_jsonl(
+                        self.intuitions_file, intuition_records
                     )
 
                 # Le tracce possono essere nate/promosse/chiuse in questo ciclo:
