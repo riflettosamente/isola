@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `e4e1d00852c77817e5b946e2d488c08f65fc0ead`
+**HEAD codice:** `70a8a4ee281c1fba74395cdfe71bab21db108390`
 **Ultimo passaggio:** finestra Qt 1.3.8, consolidamento degli helper UI e rimozione dei due moduli legacy.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
-| `isola_finestra_qt_modificato.py` | 1.3.8 | `6c68cbc7902644be21fdc86bb6bc1b8078a5d1dd` |
+| `isola_finestra_qt_modificato.py` | 1.3.8 | `f609b0a95e4fb3afff0d7d753d34d936668b9a0c` |
 
 ## Passaggio 5 — letture JSONL senza copie profonde inutili
 
