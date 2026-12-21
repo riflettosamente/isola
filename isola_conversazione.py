@@ -1101,7 +1101,7 @@ class Conversazione:
             # Se Emi nomina esplicitamente l'argomento della conversazione,
             # conserva la frase invece di ridurla a parole isolate.
             tema = re.search(
-                r"\\bparlat[oi]\\s+(?:di|della|del|dell['’]|sulla|sul|su)\\s+([^,.!?]+)",
+                r"\bparlat[oi]\s+(?:di|della|del|dell['’]|sulla|sul|su)\s+([^,.!?]+)",
                 testo, re.IGNORECASE,
             )
             if tema:
