@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `9572ed4957208cb556fa43b0cf8cc5c4190a5b28`
-**Ultimo passaggio:** conversazione 0.5.28, gestione errori e modularizzazione dei tool.
+**HEAD codice:** `685d52bd956637274da88f69fced72f6176f43ab`
+**Ultimo passaggio:** conversazione 0.5.29, inizializzazione della ricerca mnemonica.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.28 | `766cb48fde8b3c462f7da30c7421f706f966b971` |
+| `isola_conversazione.py` | 0.5.29 | `46d588d73c5a0141127012175bc29e877723a6cd` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1100,3 +1100,26 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 
 **Controlli statici GitHub:** 10/10 positivi sulle modifiche e sulle invarianti.  
 **Non eseguiti:** `py_compile`, test automatici, test con database reali o prove runtime su Windows/LM Studio.
+
+
+## Correzione UnboundLocalError nella ricerca mnemonica (21-12-2026)
+
+**Codice:** `isola_conversazione.py` v0.5.29  
+**Commit codice:** `685d52bd956637274da88f69fced72f6176f43ab`  
+**Blob:** `46d588d73c5a0141127012175bc29e877723a6cd`
+
+Il test su Windows ha rilevato che `parole_ricerca` veniva consultata
+nel controllo di `list_memories` prima dell'assegnazione. Il percorso
+delle richieste mnemoniche terminava quindi con `UnboundLocalError`.
+
+La variabile viene ora inizializzata da `termini` immediatamente prima
+del primo utilizzo. Le richieste senza termini continuano a poter
+consultare `list_memories`; le ricerche con parole chiave mantengono
+gli stessi strumenti, argomenti, budget e ordine successivo.
+
+**Controlli statici:** 4/4 positivi (versione, assegnazione prima del
+primo uso, assegnazione unica, conservazione del ramo `list_memories`).
+
+**Non eseguiti:** `py_compile`, test automatici e prova runtime Windows.
+La correzione deve essere confermata ripetendo la richiesta mnemonica
+che aveva prodotto il traceback.
