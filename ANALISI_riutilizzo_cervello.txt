@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: aa7de93f561937a07d66ebb8f45e04fc65eab60b.
+- Snapshot del codice analizzato: fdd2339af7805052300b6c9375c6f6e0d339236b.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -2144,8 +2144,8 @@ Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono sta
 ## Ottimizzazione — ordinamento e limiti della ricerca nei diari
 
 **Codice:** `isola_strumento_memoria_cognitiva.py` v0.3.3  
-**Commit codice:** `aa7de93f561937a07d66ebb8f45e04fc65eab60b`  
-**Blob:** `20159216dd6894e1f513c104c007a5cc432886c8`
+**Commit codice:** `fdd2339af7805052300b6c9375c6f6e0d339236b`  
+**Blob:** `1f4e9e95a2c212146a72eaa6e12fd64e8a412f0a`
 
 - Aggiunto un criterio condiviso di ordinamento basato sulla data reale nel nome del diario, sul numero progressivo e sul nome file come spareggio.
 - `list_memories()` presenta i diari dal più recente al più vecchio, senza ordinamento lessicografico sul giorno.
