@@ -1,6 +1,12 @@
 """
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.6
+version: 0.2.7
+
+0.2.7 - LETTURA RAPIDA DELLA CRONOLOGIA CHAT
+  Aggiunto ultimi_messaggi_chat(): filtra nel database battute reali,
+  esclude azioni e decisioni AFK prima del LIMIT e restituisce gli
+  ultimi record in ordine cronologico. Indice leggero su (ts,id).
+  Nessuna modifica o duplicazione dei dati esistenti.
 
 0.2.6 - CHIUSURA SQLITE SINCRONIZZATA
   chiudi() acquisisce lo stesso RLock usato dalle operazioni sul database,
@@ -320,6 +326,7 @@ class Memoria:
             );
             CREATE INDEX IF NOT EXISTS idx_messaggi_ruolo ON messaggi(ruolo, id);
             CREATE INDEX IF NOT EXISTS idx_messaggi_origine ON messaggi(origine, riga);
+            CREATE INDEX IF NOT EXISTS idx_messaggi_ts_id ON messaggi(ts, id);
 
             CREATE TABLE IF NOT EXISTS stato (
                 chiave TEXT PRIMARY KEY,
@@ -445,6 +452,29 @@ class Memoria:
         righe = [dict(r) for r in self.conn.execute(sql, param).fetchall()]
         if recenti:
             righe.reverse()          # torna in ordine cronologico
+        return righe
+
+    @protetto
+    def ultimi_messaggi_chat(self, limite: Optional[int] = None) -> list[dict]:
+        """Legge direttamente dal DB le ultime battute reali di chat.
+
+        Azioni e decisioni AFK vengono escluse nella query, prima del
+        LIMIT: non vengono caricate in Python e non possono sottrarre
+        spazio alla cronologia conversazionale.
+        """
+        sql = (
+            "SELECT origine, riga, ts, label, ruolo, testo "
+            "FROM messaggi "
+            "WHERE ruolo IN ('emi', 'isola') "
+            "AND origine NOT IN ('azione', 'decisione_afk') "
+            "ORDER BY ts DESC, id DESC"
+        )
+        param: list[Any] = []
+        if limite is not None and int(limite) > 0:
+            sql += " LIMIT ?"
+            param.append(int(limite))
+        righe = [dict(r) for r in self.conn.execute(sql, param).fetchall()]
+        righe.reverse()
         return righe
 
     @protetto
