@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.18
+version: 0.5.19
+
+0.5.19 — MEMORIA AUTOBIOGRAFICA RECENTE
+  Prima di salvare il nuovo messaggio, la chat recupera da isola.db
+  i record di ieri e oggi. Conversazioni, resoconti di attività e
+  decisioni AFK restano distinti; il contesto è temporaneo e limitato
+  a 2.000 caratteri. Nessuna modifica o duplicazione dell’archivio.
 
 0.5.18 — CONTESTO DI PRESENZA NEL TURNO DI CHAT
   Il prompt usa il parser condiviso di isola_posizioni sullo snapshot
@@ -119,7 +125,7 @@ import json
 import logging
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -189,6 +195,7 @@ MAX_TOKENS = 1024
 
 # Quante battute precedenti tornano al modello.
 DEFAULT_STORIA = 20
+MAX_CARATTERI_AUTOBIOGRAFIA = 2000
 
 
 def _ruolo_per_llm(ruolo: str) -> str:
@@ -487,6 +494,85 @@ class Conversazione:
             )
         except OSError:
             return ""
+
+    def _contesto_autobiografico(self) -> str:
+        """Recupera in forma compatta i ricordi registrati ieri e oggi."""
+        oggi = datetime.now().date()
+        ieri = oggi - timedelta(days=1)
+        record: list[dict] = []
+        for giorno in (ieri.isoformat(), oggi.isoformat()):
+            record.extend(self.memoria.messaggi(data=giorno))
+        if not record:
+            return ""
+
+        # messaggi() restituisce i record in ordine ID; il sort stabile per
+        # timestamp ordina cronologicamente e conserva l'ID come spareggio.
+        record.sort(key=lambda r: str(r.get("ts") or ""))
+        strutturati: list[tuple[str, int, str]] = []
+        conversazioni: list[tuple[str, int, str]] = []
+
+        for indice, riga in enumerate(record):
+            origine = str(riga.get("origine") or "chat").strip().lower()
+            ruolo = str(riga.get("ruolo") or "").strip().lower()
+            timestamp = str(riga.get("ts") or "").strip()
+            testo = str(riga.get("testo") or "").strip()
+            if not testo:
+                continue
+            if origine == "azione":
+                etichetta, destinazione = "Resoconto attività, contesto interno", strutturati
+            elif origine == "decisione_afk":
+                etichetta = "Decisione AFK interna, non pronunciata in chat"
+                destinazione = strutturati
+            elif ruolo == "emi":
+                etichetta, destinazione = "Emi", conversazioni
+            elif ruolo == "isola":
+                etichetta, destinazione = "Isola", conversazioni
+            else:
+                continue
+            destinazione.append((
+                timestamp, indice, f"[{timestamp}] {etichetta}: {testo}"
+            ))
+
+        candidati = strutturati + conversazioni
+        if not candidati:
+            return ""
+
+        intestazione = (
+            f"[Memoria autobiografica recente: ieri {ieri.isoformat()} "
+            f"e oggi {oggi.isoformat()}]"
+        )
+        limite = MAX_CARATTERI_AUTOBIOGRAFIA
+        riserva_nota = 90
+        spazio = max(0, limite - len(intestazione) - riserva_nota - 1)
+        selezionati: list[tuple[str, int, str]] = []
+        parziale = False
+
+        # Gli eventi strutturati hanno precedenza; l'output torna cronologico.
+        for timestamp, indice, testo_riga in candidati:
+            if len(testo_riga) <= spazio:
+                selezionati.append((timestamp, indice, testo_riga))
+                spazio -= len(testo_riga) + 1
+                continue
+            parziale = True
+            suffisso = " … [contenuto abbreviato]"
+            if spazio > len(suffisso) + 20:
+                selezionati.append((
+                    timestamp, indice,
+                    testo_riga[:spazio - len(suffisso)].rstrip() + suffisso,
+                ))
+            break
+
+        if len(selezionati) < len(candidati):
+            parziale = True
+        selezionati.sort(key=lambda voce: (voce[0], voce[1]))
+        corpo = "\n".join(voce[2] for voce in selezionati)
+        if parziale:
+            nota = (
+                "[Contesto parziale: l'archivio conserva anche i contenuti "
+                "non inclusi; per i dettagli usa gli strumenti di memoria.]"
+            )
+            return f"{intestazione}\n{corpo}\n{nota}"[:limite]
+        return f"{intestazione}\n{corpo}"[:limite]
 
     # ------------------------------------------------------------------
     # STRUMENTI — il ciclo di function calling
@@ -799,6 +885,16 @@ class Conversazione:
             return out
         out["prompt_file"] = len(prompt["file"])
 
+        # Legge la memoria autobiografica prima di registrare il messaggio
+        # corrente, così la battuta appena ricevuta non viene duplicata.
+        autobiografia = ""
+        if not solo_isola:
+            try:
+                autobiografia = self._contesto_autobiografico()
+            except Exception:  # noqa: BLE001 — la memoria recente è facoltativa
+                LOGGER.exception("Memoria autobiografica recente non disponibile")
+                autobiografia = ""
+
         # 1. il messaggio di Emi entra PRIMA, cosi' la storia inviata
         #    al modello lo include.
         if not solo_isola:
@@ -815,6 +911,16 @@ class Conversazione:
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
+        if autobiografia:
+            system += (
+                "\n\n" + autobiografia
+                + "\nQueste sono informazioni autobiografiche recuperate "
+                  "dall'archivio, non messaggi da ripetere. Distingui sempre "
+                  "chi ha scritto o compiuto qualcosa. I resoconti di attività "
+                  "e le decisioni AFK sono registrazioni interne, non battute "
+                  "pronunciate in chat. Se il contesto è parziale, non "
+                  "presumere di conoscere ciò che non è incluso."
+            )
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
         inizio_posizione = system.find(marcatore_posizione)
         fine_posizione = system.find("\n[", inizio_posizione + 1)
