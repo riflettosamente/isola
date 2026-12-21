@@ -1,6 +1,10 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.4
+version: 0.3.5
+
+0.3.5 — ESTRAZIONE RISPOSTE WORKER CENTRALIZZATA
+  Delega a isola_llm l'estrazione del contenuto multimodale, mantenendo
+  il metodo statico locale per compatibilità.
 
 0.3.4 — RICERCA E ARCHIVIAZIONE VISIVA AFFIDABILI
   Accetta formati immagine decodificabili da Pillow, rifiuta valutazioni
@@ -113,37 +117,9 @@ class Tools:
 
     @staticmethod
     def _contenuto_da_worker(esito) -> str:
-        """Estrae solo il testo visibile e rifiuta output multimodali troncati."""
-        if not isinstance(esito, dict):
-            return ""
-        messaggio = esito.get("message")
-        if isinstance(messaggio, dict):
-            if esito.get("finish_reason") == "length":
-                raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
-            contenuto = messaggio.get("content")
-            if isinstance(contenuto, list):
-                contenuto = "".join(
-                    str(blocco.get("text") or "")
-                    for blocco in contenuto
-                    if isinstance(blocco, dict) and blocco.get("type") == "text"
-                )
-            return str(contenuto or "").strip()
-        scelte = esito.get("choices") or []
-        if scelte and isinstance(scelte[0], dict):
-            scelta = scelte[0]
-            if scelta.get("finish_reason") == "length":
-                raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
-            alt = scelta.get("message") or {}
-            if isinstance(alt, dict):
-                contenuto = alt.get("content")
-                if isinstance(contenuto, list):
-                    contenuto = "".join(
-                        str(blocco.get("text") or "")
-                        for blocco in contenuto
-                        if isinstance(blocco, dict) and blocco.get("type") == "text"
-                    )
-                return str(contenuto or "").strip()
-        return ""
+        """Wrapper di compatibilità per l'estrattore condiviso."""
+        from isola_llm import estrai_contenuto_worker
+        return estrai_contenuto_worker(esito)
 
     def _chiama_llm(self, payload: dict) -> str:
         """Usa il worker condiviso; HTTP resta disponibile standalone."""
