@@ -176,7 +176,7 @@ WIREFRAME
     IsolaLLM           -> isola_llm         (gestore unico Gemma)
     Memoria            -> isola_memoria     (SQLite, archivio)
     Conversazione      -> isola_conversazione (prompt + turni)
-    Cognizione         -> isola_cognizione  (sottoclasse del motore)
+    Cognizione         -> isola_cognitive_engine (sottoclasse del motore)
     Controllore        -> isola_controllore  (gate, coda, chat)
     Finestra           -> isola_finestra_qt_modificato  (PySide6)
 
@@ -211,9 +211,8 @@ from typing import Any, Callable, Optional
 
 sys.dont_write_bytecode = True
 
-from isola_cognizione import Cognizione
-# funzioni pure del nucleo: casa, stanze, accenti
 from isola_cognitive_engine import (
+    Cognizione,
     HOUSE_ROOM_NAMES,
     resolve_declared_room,
     room_chat_label,
