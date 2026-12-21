@@ -1,4 +1,4 @@
-version: 2.59.0
+version: 2.59.1
 ISOLA — ANALISI DEL PROGETTO
 Versione: 2.59.0 — 21-12-2026
 ==============================================================
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 74d9a12341a399b460169281ea120794585b481f.
-- VERIFICA.md aggiornato alla conversazione 0.5.35 e alla rotazione audit non distruttiva,
-  commit: 73b61b439ff79742494ea8f61585eaeb857a2243.
+- Snapshot del codice analizzato: 54369820c760ba00f1fac80b0c6d0c984dc4e776.
+- VERIFICA.md aggiornato alla conversazione 0.5.36 e al timeout strumenti asincroni,
+  commit: 1b3e9e146e4362e7f6179945ba5b3190b0c4ab33.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1588,3 +1588,23 @@ non vengono cancellati né limitati. Coordinamento multi-processo non incluso.
 
 Controlli statici GitHub: 9/9 positivi. Nessun py_compile, test automatico,
 test di rotazione su file reale o prova runtime Windows/LM Studio eseguito.
+
+
+==============================================================
+AGGIORNAMENTO 2.59.1 — CONVERSAZIONE v0.5.36
+21-12-2026
+==============================================================
+
+Commit codice: 54369820c760ba00f1fac80b0c6d0c984dc4e776
+Blob isola_conversazione.py: 09b797528b248a16b31556eae3d990325e4f964f
+Commit VERIFICA.md: 1b3e9e146e4362e7f6179945ba5b3190b0c4ab33
+
+Gli awaitable degli strumenti sono eseguiti in un thread daemon con timeout
+complessivo di 60 secondi, anche quando il chiamante non possiede un event
+loop attivo. Il timeout solleva TimeoutError e consente al ciclo tool di
+registrare l'errore e proseguire. Python non offre una terminazione sicura
+di un thread arbitrario: il lavoro scaduto può continuare in background e
+produrre effetti collaterali; il risultato tardivo non viene riutilizzato.
+
+Controlli statici GitHub: 7/7 positivi. Nessun py_compile, test automatico,
+test con coroutine bloccante o prova runtime Windows/LM Studio eseguito.
