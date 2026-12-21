@@ -1578,3 +1578,16 @@ Modifiche:
 - Verificata staticamente la riga sul branch `main`.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Correzione callback conclusione attività corporea
+
+**Commit codice:** `2b1222adc30479534fbf8730afa3e2e54d98cfad`
+
+- In `_aggiorna_interazione()`, callback locale definito in `costruisci()`, sostituito il riferimento a `self._controllore` con la variabile locale `controllore` catturata dalla closure.
+- La notifica `registra_conclusione_condivisa_afk()` non viene più interrotta dal NameError dovuto a `self` non definito.
+- Versione shell: `1.8.10`.
+
+**Controllo statico:** verificata la riga corretta su `main`.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
