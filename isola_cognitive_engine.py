@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.7
+version: 0.7.8
+
+0.7.8 — LETTURE JSONL SENZA COPIE INUTILI
+  I percorsi di sola lettura usano copy_records=False: contesti azioni,
+  web, stato interiore, temi, memoria interna, statistiche e controllo
+  anti-duplicato. I percorsi che modificano i record mantengono la copia
+  difensiva predefinita e la loro persistenza invariata.
 
 0.7.7 — LETTURA MIRATA DEL CONTESTO H24
   contesto_iniziativa_autonoma riusa la cache JSONL in sola lettura,
@@ -788,7 +794,7 @@ class IsolaCognitiveEngine:
         # Fonte filtrata: pesca UNA azione recente conclusa, come spunto di
         # riflessione ("cosa ho fatto di recente"). Non sempre presente:
         # resta una fonte fra le altre nel pool del pensiero.
-        records = self._read_jsonl(self.actions_file)
+        records = self._read_jsonl(self.actions_file, copy_records=False)
         done = [r for r in records if r.get("outcome") == "COMPLETATO"]
         if not done:
             return ""
@@ -802,7 +808,7 @@ class IsolaCognitiveEngine:
 
     def get_websearch_memory(self, pool: int = 10) -> str:
         # Fonte filtrata: a volte riaffiora una cosa cercata sul web.
-        records = self._read_jsonl(self.web_searches_file)
+        records = self._read_jsonl(self.web_searches_file, copy_records=False)
         if not records:
             return ""
         chosen = random.choice(records[-pool:])
@@ -846,7 +852,7 @@ class IsolaCognitiveEngine:
         un obbligo. Scritto solo quando le tracce cambiano (nascita,
         chiusura), non a ogni pensiero."""
         try:
-            records = self._read_jsonl(self.intuitions_file)
+            records = self._read_jsonl(self.intuitions_file, copy_records=False)
             open_traces = [
                 r for r in records
                 if r.get("status") != "ARCHIVED"
@@ -934,7 +940,7 @@ class IsolaCognitiveEngine:
         sua frequenza) +1 raro scelto a caso. Non e' un ordine: e' uno
         specchio. Se gli ultimi3 pensieri consecutivi hanno lo stesso tema,
         si aggiunge una nota meta-cognitiva che le restituisce la scelta."""
-        records = self._read_jsonl(self.thoughts_file)
+        records = self._read_jsonl(self.thoughts_file, copy_records=False)
         themes = [
             (str(r.get("theme") or "").strip(), self._record_timestamp(r))
             for r in records
@@ -1307,7 +1313,7 @@ class IsolaCognitiveEngine:
         return score
 
     def get_internal_memory_context(self):
-        thoughts = self._read_jsonl(self.thoughts_file)
+        thoughts = self._read_jsonl(self.thoughts_file, copy_records=False)
         last_thought = ""
         self.latest_thought = ""
         self.latest_thought_emotion = ""
@@ -1323,7 +1329,7 @@ class IsolaCognitiveEngine:
             # direttiva quando non c'e' una traccia attiva.
             self.latest_thought_emotion = str(chosen_thought.get("emotion") or "").strip()
 
-        records = self._read_jsonl(self.intuitions_file)
+        records = self._read_jsonl(self.intuitions_file, copy_records=False)
         now = time.time()
         candidates = []
         last_used_id = None
@@ -1489,7 +1495,7 @@ class IsolaCognitiveEngine:
 
     def get_category_stream_stats(self, active_category: str, window_size: int = 100):
         target = active_category or "SCONOSCIUTA"
-        records = self._read_jsonl(self.thoughts_file)
+        records = self._read_jsonl(self.thoughts_file, copy_records=False)
         if not records:
             return 0.0, "→", 0.0
 
@@ -2544,7 +2550,7 @@ class IsolaCognitiveEngine:
             # chiamata al modello.
             ultimi = [
                 str(r.get("thought") or "")
-                for r in self._read_jsonl(self.thoughts_file)[-8:]
+                for r in self._read_jsonl(self.thoughts_file, copy_records=False)[-8:]
             ]
             if any(
                 self._normalized_similarity(thought_text, precedente) >= 0.80
