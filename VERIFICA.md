@@ -1413,3 +1413,18 @@ Modifiche:
 **Controlli statici:** 13/13 positivi. Scansione completa dei 16 sorgenti Python: modulo rimosso, zero import legacy, zero riferimenti a statistiche_webui/DATABASE_DEFAULT, due import corretti, firma pubblica conservata, helper prefissati, URI mode=ro, PRAGMA query_only, normalizzazione delle date a una cifra e protezione dall'importazione di webui.db in isola.db.
 
 **Non eseguiti:** `py_compile`, test automatici, lettura di un database OWUI reale o prova runtime Windows/LM Studio.
+
+## Accorpamento del validatore dei piani
+
+**Codice:** `isola_pianificatore.py` v0.17.4  
+**Commit finale codice:** `ff2f8d3e2b5356dec603c4070a366f8a3bda4b1a`  
+**Blob:** `620be2f34542e82c89153b5b44984e79760dfb27`
+
+- Trasferite nel Planner le costanti e le funzioni pure del validatore: `REFUSAL_CATEGORIES`, `ALLOWED_INTENTS`, `MAX_STEP_CHARS`, `MAX_RESUME_STEPS`, `_clip()`, `_number()`, `_json_bool()`, `sanitize_step()`, `validate_plan()` e `sanitize_ripresa()`.
+- Conservata `sanitize_plan()`, che continua a chiamare `validate_plan()`; invariati schema e comportamento delle funzioni.
+- Rimosso l'import di `isola_validazione_piano` ed eliminato il file separato.
+- Scansione dei 15 sorgenti Python: nessun import o riferimento residuo al modulo eliminato.
+
+**Verifiche statiche:** controlli su versione, definizioni e simboli trasferiti, import legacy, riferimenti residui e conteggio file.
+
+**Non eseguiti:** `py_compile`, test automatici, test con LM Studio o prova runtime Windows.
