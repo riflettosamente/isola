@@ -1098,6 +1098,14 @@ class Conversazione:
             }
             termini = [p for p in parole if p not in stopwords and len(p) > 2]
             query_memoria = " ".join(termini[:5]).strip() or testo[:120]
+            # Se Emi nomina esplicitamente l'argomento della conversazione,
+            # conserva la frase invece di ridurla a parole isolate.
+            tema = re.search(
+                r"\\bparlat[oi]\\s+(?:di|della|del|dell['’]|sulla|sul|su)\\s+([^,.!?]+)",
+                testo, re.IGNORECASE,
+            )
+            if tema:
+                query_memoria = tema.group(1).strip()[:120]
             chiamate_preliminari = []
 
             def _consulta_memoria_obbligatoria(nome: str, argomenti: dict) -> str:
