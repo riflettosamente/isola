@@ -336,8 +336,8 @@ def carica_prompt_da(cartella: Path | str) -> dict:
     o di nome (decisione O1).
 
     E' l'unica definizione di "tutti i file .txt" del progetto:
-    la usano sia isola_conversazione (chat) sia isola_cognizione
-    (DNA del motore, load_dna), cosi' i due motori caricano lo
+    la usano sia isola_conversazione (chat) sia Cognizione nel modulo
+    isola_cognitive_engine (DNA del motore, load_dna), cosi' entrambi caricano lo
     STESSO insieme di prompt senza duplicare la logica.
 
     Ritorna {"testo", "file", "errore"}.
@@ -450,7 +450,7 @@ class Conversazione:
         """Legge TUTTI i .txt di prompts/. Nessun prefisso, nessun nome.
 
         Delegato a carica_prompt_da(): e' lo stesso caricatore che
-        usa isola_cognizione.load_dna(), cosi' chat e motore
+        usa Cognizione.load_dna() in isola_cognitive_engine, cosi' chat e motore
         cognitivo caricano lo STESSO insieme di prompt.
         """
         if self._prompt_cache is None or forza:
