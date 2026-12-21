@@ -1,6 +1,6 @@
-version: 2.65.0
+version: 2.66.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.65.0 — 21-12-2026
+Versione: 2.66.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: e1b0eb5fa0174155d4808699dabe52a8c3cb3560.
+- Snapshot del codice analizzato: 81cb6bb7cbb414b44d09239ce08f4286ec321c5f.
 - VERIFICA.md aggiornato alla conversazione 0.5.36 e al timeout strumenti asincroni,
   commit: 1b3e9e146e4362e7f6179945ba5b3190b0c4ab33.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
@@ -30,7 +30,7 @@ STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.5      Shell, costruzione e wiring
-isola_controllore.py             1.4.1      Controllore, AFK, report,
+isola_controllore.py             1.4.4      Controllore, AFK, report,
                                              worker e coordinamento
 isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
@@ -1744,3 +1744,31 @@ Controlli statici: firma dei .txt e fallback, invalidazione, lock,
 riuso del testo, mantenimento del caricatore condiviso e diagnostica
 separata. Non ancora eseguiti py_compile, test automatici o prova
 runtime con modifica effettiva dei prompt.
+
+
+PASSAGGIO — SINCRONIZZAZIONE DELLE TRANSIZIONI CHAT/RIPOSO
+21-12-2026 · branch main · isola_controllore.py 1.4.4
+
+Aggiunto il lock dedicato _mx_stato_chat. L'attivazione della chat e
+l'aggiornamento coordinato dei timestamp monotonic e di parete avvengono
+nella stessa sezione critica. emi_attivo() legge lo stato e il timestamp
+sotto lo stesso lock.
+
+segnala_riposo_chat() ora ricontrolla, sotto lock, sia che la chat sia
+ancora attiva sia che sia trascorso _attesa_riposo. La verifica e la
+transizione a riposo sono atomiche rispetto all'arrivo di un nuovo
+messaggio: se il messaggio ha già aggiornato lo stato, il vecchio tick
+non può chiudere la conversazione. _ripresa_dopo_chat viene aggiornato
+nella stessa transizione.
+
+La cattura della finestra di assenza in _inoltra() legge insieme i due
+timestamp sotto lock. Callback UI, logging e sospensione delle azioni
+restano fuori dalla sezione critica. Nessun lock viene acquisito in
+ordine inverso rispetto a _mx_avanzamento.
+
+Codice: commit 81cb6bb7cbb414b44d09239ce08f4286ec321c5f,
+blob ce4b2a9b932c99c7496e413f9e7f7b3dea81265e.
+Controlli statici: inizializzazione lock, aggiornamento atomico dei tre
+campi, lettura sincronizzata, ricontrollo della scadenza, callback fuori
+lock e cattura coordinata della finestra di assenza.
+Non ancora eseguiti py_compile, test concorrenti o prova runtime.
