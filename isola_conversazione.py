@@ -591,6 +591,7 @@ class Conversazione:
                     breve = riga[:max(1, residuo - len(suffisso))].rstrip()
                     scelti.append((timestamp, indice, breve + suffisso))
                     usato = budget
+                    omessi += 1
                 else:
                     omessi += 1
             return scelti, usato, omessi
