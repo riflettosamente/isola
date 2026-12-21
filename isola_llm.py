@@ -1,6 +1,11 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.4
+version: 0.1.5
+
+0.1.5 - STREAMING DEL TESTO E TOOL CALL
+  Le richieste chat possono ricevere token progressivi. Lo stream
+  ricostruisce anche tool_calls OpenAI-compatible (id, nome e argomenti),
+  così la chat può usare gli strumenti senza rinunciare allo streaming.
 
 0.1.4 - ESITO DELLO STOP
   stop() restituisce True solo quando il worker unico e' realmente terminato;
@@ -100,7 +105,7 @@ class Richiesta:
 
     __slots__ = (
         "priorita", "seq", "payload", "stream", "tipo",
-        "annulla_cognitivi", "cancel_check",
+        "annulla_cognitivi", "cancel_check", "on_token",
         "annulla", "completato", "risultato",
     )
 
@@ -113,6 +118,7 @@ class Richiesta:
         tipo: str,
         annulla_cognitivi: bool,
         cancel_check: Optional[Callable[[], bool]],
+        on_token: Optional[Callable[[str], None]] = None,
     ) -> None:
         self.priorita = priorita
         self.seq = seq
@@ -121,6 +127,7 @@ class Richiesta:
         self.tipo = tipo
         self.annulla_cognitivi = annulla_cognitivi
         self.cancel_check = cancel_check
+        self.on_token = on_token
         self.annulla = threading.Event()
         self.completato = threading.Event()
         self.risultato: Any = None
@@ -188,6 +195,7 @@ class IsolaLLM:
         cancel_check: Optional[Callable[[], bool]] = None,
         annulla_cognitivi: Optional[bool] = None,
         attesa: Optional[float] = None,
+        on_token: Optional[Callable[[str], None]] = None,
     ) -> Any:
         """Accoda una richiesta e ne attende il risultato.
 
@@ -210,6 +218,7 @@ class IsolaLLM:
                 tipo=_TIPO_CHAT,
                 annulla_cognitivi=annulla_cognitivi,
                 cancel_check=cancel_check,
+                on_token=on_token,
             )
             self._vivi.add(req)
             self._coda.put(req)
@@ -409,6 +418,7 @@ class IsolaLLM:
     def _post_stream(self, req: Richiesta) -> Any:
         parti_contenuto: list[str] = []
         parti_ragionamento: list[str] = []
+        parti_tool_calls: dict[int, dict] = {}
         finish_reason = None
         annullata = False
 
@@ -469,6 +479,37 @@ class IsolaLLM:
                 contenuto = self._coerce(delta.get("content"))
                 if contenuto:
                     parti_contenuto.append(contenuto)
+                    if req.on_token is not None:
+                        try:
+                            req.on_token(fix_mojibake(contenuto))
+                        except Exception:  # noqa: BLE001 — la UI non deve interrompere lo stream
+                            LOGGER.debug("Callback token chat fallito", exc_info=True)
+
+                # Ricostruzione incrementale del formato OpenAI:
+                # ogni frammento usa l'indice della chiamata; gli
+                # argomenti JSON arrivano spesso spezzati tra più eventi.
+                for frammento in delta.get("tool_calls") or []:
+                    if not isinstance(frammento, dict):
+                        continue
+                    try:
+                        indice = int(frammento.get("index", 0))
+                    except (TypeError, ValueError):
+                        continue
+                    chiamata = parti_tool_calls.setdefault(indice, {
+                        "id": "", "type": "function",
+                        "function": {"name": "", "arguments": ""},
+                    })
+                    if frammento.get("id"):
+                        chiamata["id"] = str(frammento["id"])
+                    if frammento.get("type"):
+                        chiamata["type"] = str(frammento["type"])
+                    funzione = frammento.get("function") or {}
+                    if funzione.get("name"):
+                        chiamata["function"]["name"] = str(funzione["name"])
+                    argomenti = funzione.get("arguments")
+                    if argomenti:
+                        chiamata["function"]["arguments"] += str(argomenti)
+
                 ragionamento = self._coerce(delta.get("reasoning_content"))
                 if ragionamento:
                     parti_ragionamento.append(ragionamento)
@@ -486,6 +527,11 @@ class IsolaLLM:
                 "reasoning_content": fix_mojibake(
                     "".join(parti_ragionamento)
                 ),
+                "tool_calls": [
+                    parti_tool_calls[i]
+                    for i in sorted(parti_tool_calls)
+                ] or None,
+                "role": "assistant",
             },
         }
 
