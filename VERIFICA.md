@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `3a351df2c005029c7c42d7e27b3fb3a9c8320495`
+**HEAD codice:** `7d6c812c9bbb896c0062e16123c5f6689b5e151f`
 **Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide; rimozione del file legacy `isola_pensiero.pyw`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.32 | `0af83a665c0784976bc43f344dff7be1b8a47895` |
+| `isola_conversazione.py` | 0.5.33 | `922031735d921cd5bc2aa4765454bf4a52d25737` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1171,3 +1171,15 @@ Il budget complessivo del recupero preliminare resta di 12.000 caratteri. È sta
 
 **Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
 **Non eseguiti:** `py_compile`, test automatici, misurazioni reali dei risultati e prova runtime Windows/LM Studio.
+
+
+## Passaggio mirato 3 — vincolo sulle fonti visive una sola volta
+
+**Codice:** `isola_conversazione.py` v0.5.33  
+**Commit codice:** `7d6c812c9bbb896c0062e16123c5f6689b5e151f`  
+**Blob:** `922031735d921cd5bc2aa4765454bf4a52d25737`
+
+Il ciclo degli strumenti mantiene il flag `vincolo_visivo_inserito`. Il messaggio system con il vincolo sulle fonti visive viene aggiunto soltanto quando è stato richiesto uno strumento visivo, solo se non è già stato inserito e dopo il controllo che può terminare immediatamente il turno per errore visivo. In questo modo non viene duplicato nelle iterazioni successive e non viene aggiunto nel ramo che esce subito senza una risposta del modello successiva.
+
+**Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
+**Non eseguiti:** `py_compile`, test automatici, test multi-iterazione tool e prova runtime Windows/LM Studio.
