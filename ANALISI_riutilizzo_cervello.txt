@@ -1,6 +1,6 @@
-version: 2.70.0
+version: 2.71.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.70.0 — 21-12-2026
+Versione: 2.71.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1875,3 +1875,24 @@ Le costanti e le funzioni pure del validatore sono state trasferite in `isola_pi
 **Controlli statici:** trasferimento di tutti i dieci simboli, definizioni presenti, versione aggiornata, import legacy assente, scansione dei sorgenti Python per riferimenti residui e conteggio dei file. Il repository passa da 16 a 15 file `.py`/`.pyw`.
 
 **Non eseguiti:** `py_compile`, test automatici, test delle risposte del modello o prova runtime Windows/LM Studio. La fusione è verificata staticamente, non ancora collaudata a runtime.
+
+
+## Rafforzamento del validatore e coerenza dello schema Planner
+
+**Codice:** `isola_pianificatore.py` v0.17.5  
+**Commit codice:** `c2c2e5180782ceda0b36a42c568bec6dd3c4eff4`  
+**Blob:** `cc0fbf127a234c520324d99f9440d27513851552`
+
+Modifiche:
+- Gli enum JSON di `intent` e `categoria` sono derivati rispettivamente da `list(ALLOWED_INTENTS)` e `sorted(REFUSAL_CATEGORIES)`: schema e validatore condividono ora le stesse fonti.
+- `validate_plan()` rifiuta input non-dizionario e valori di `azione` che non siano booleani Python effettivi, anche quando viene chiamata direttamente.
+- Per un piano operativo, `validate_plan()` richiede che `passi` sia una lista; valori di altro tipo non vengono iterati né interpretati come conteggi.
+- `sanitize_plan()` mantiene il controllo booleano all'ingresso e calcola il warning di troncamento soltanto per liste effettive.
+- L'istruzione generale su `attivita_condivisa_conclusa` è stata ridotta; i criteri dettagliati restano nel blocco condizionale inviato solo quando la valutazione è richiesta.
+- Conservata la validazione difensiva del campo legacy `imprevisto`, con commento che chiarisce che lo schema corrente lo vincola a null e `plan_action()` lo azzera.
+- Spostata la docstring di `plan_action()` all'inizio del metodo ed eliminata la sezione commentata vuota.
+- Nessuna modifica alla temperatura, al contratto operativo o al flusso delle richieste.
+
+**Controlli statici:** da completare con il refetch finale di codice e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test LM Studio o prova runtime Windows.
