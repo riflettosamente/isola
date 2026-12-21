@@ -681,7 +681,7 @@ Per ogni rilievo, indicare file, funzione e righe, gravità, scenario concreto e
 - Restano file duplicati/legacy non usati dal runtime Qt: `isola_pensiero.pyw` (**4.958 righe**, duplica `IsolaCognitiveEngine`), `isola_finestra_qt.py` (**893 righe**) e la dipendenza attiva della finestra Qt da `isola_ui.py` (**2.357 righe**, legacy CustomTkinter).
 
 ### 5. Configurazione sparsa e disallineamento versioni *(ordine operativo)*
-- Il percorso `F:\OPEN WebUI` è ripetuto come default in **9 file diversi** (`impulsi_isola.py`, `isola_cognitive_engine.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_memoria.py`, `isola_strumento_memoria_cognitiva.py`, `isola_strumento_memoria_visiva.py`, `isola_strumento_visione_web.py`, `isola_webui.py`).
+- Il percorso `F:\\OPEN WebUI` è ripetuto come default in **7 file diversi** (`isola_cognitive_engine.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_memoria.py`, `isola_strumento_memoria_cognitiva.py`, `isola_strumento_memoria_visiva.py`, `isola_strumento_visione_web.py`).
 - Alcune versioni in testata restano indietro rispetto ai commit (es. `isola_conversazione.py` segna ancora `0.5.11` dopo 4 commit funzionali su tool calling e audit).
 
 ### Ordine di priorità consigliato (in attesa di approvazione)
