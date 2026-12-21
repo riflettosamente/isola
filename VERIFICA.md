@@ -6,11 +6,12 @@
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
-| `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
+| `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
+| `isola_pianificatore.py` | 0.17.3 | `5ef9264bc37767165db44d8566415cfff08675b6` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.8 | `383cf474fc0a2e2dbde7f8950a6ea4cafec39dd4` |
-| `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |\n| `isola_controllore.py` | 1.4.4 | `ce4b2a9b932c99c7496e413f9e7f7b3dea81265e` |
+| `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
+| `isola_controllore.py` | 1.4.5 | `c65aea5f004b90a470f0e5352500703c56efeec0` |
 | `isola_customtkinter.pyw` | 1.8.7 | `b561f71aa6faf79be13e635851d8923c138cf2a5` |
 | `isola_memoria.py` | 0.2.8 | `f37d9e01f27a22ef296bf2a7956ddefb0b89eade` |
 
