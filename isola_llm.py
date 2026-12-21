@@ -546,7 +546,7 @@ class IsolaLLM:
         finish_reason = None
         annullata = False
 
-        with requests.post(
+        with self._session.post(
             self.chat_url,
             json=req.payload,
             headers=self._headers(),
