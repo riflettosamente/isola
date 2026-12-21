@@ -1,18 +1,41 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `14e7641b2fce3430e2401db99722f2234bedc33c`
-**Ultimo passaggio:** passaggio 2, riduzione delle letture e scritture di `isola_intuizioni.jsonl`.
+**HEAD codice:** `2ba063e6d0b174a28b3db170a67838c178f69af3`
+**Ultimo passaggio:** passaggio 3, scomposizione del ciclo di generazione dei pensieri.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
+| `isola_cognitive_engine.py` | 0.7.6 | `6721df995fe4ee44765031a9080e15f8f37f16bf` |
+
+## Passaggio 3 — scomposizione del ciclo di generazione dei pensieri
+
+**Codice:** `isola_cognitive_engine.py` v0.7.6  
+**Commit codice:** `2ba063e6d0b174a28b3db170a67838c178f69af3`  
+**Blob:** `6721df995fe4ee44765031a9080e15f8f37f16bf`
+
+`generate_thought_via_lm_studio()` è stata suddivisa in tre helper privati:
+
+- `_prepare_thought_payload()`: raccolta di memoria, focus, conversazione, visione, web, percezioni, modalità e costruzione del payload.
+- `_request_thought_completion()`: invio a LM Studio, budget per modalità e retry in caso di risposta troncata.
+- `_finalize_thought_traces()`: aggiornamento delle tracce, scrittura accorpata di `isola_intuizioni.jsonl` e aggiornamento dello stato interiore.
+
+Il metodo pubblico mantiene il coordinamento, la classificazione/interpretazione, il salvataggio del pensiero e i valori restituiti.
+
+**Preservato intenzionalmente:** ordine delle fasi, payload e parametri del modello, budget token, temperatura, modalità flash/normale/profondo, anti-duplicazione, ordine degli aggiornamenti delle tracce, return anticipati, gestione Timeout/Offline e diagnostica. La diagnostica usa un piccolo dizionario condiviso con l'helper LLM, così un'eccezione durante lo streaming conserva fase e numero del tentativo.
+
+**Controlli statici:** helper presenti e richiamati; preparazione payload separata; retry separato; finalizzazione separata; marcatori diagnostici aggiornati; nessuna modifica a prompt o parametri LLM.
+
+**Non ancora verificato:** compilazione Python, test automatici, confronto del payload generato prima/dopo e prova runtime su Windows con LM Studio. Questa modifica è una riorganizzazione strutturale e deve essere collaudata localmente prima di considerare conclusa la fase.
+
+---
 
 ## Passaggio 2 — salvataggio accorpato delle intuizioni
 
 **Codice:** `isola_cognitive_engine.py` v0.7.5  
-**Commit codice:** `c9e49006d96e209c3a5e8d5e5286676852920c31`  
+**Commit codice:** `14e7641b2fce3430e2401db99722f2234bedc33c`  
 **Blob:** `2db0a46ceff31d1ae3b627c9b78e78bf61b577a5`
 
 Modifiche applicate su `main`:
