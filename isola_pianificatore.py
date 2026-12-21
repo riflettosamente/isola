@@ -409,12 +409,12 @@ PLAN_RESPONSE_SCHEMA = {
     "required": ["azione"],
     "anyOf": [
         {
-            "properties": {"azione": {"enum": [false]}},
+            "properties": {"azione": {"enum": [False]}},
             "required": ["azione"]
         },
         {
             "properties": {
-                "azione": {"enum": [true]},
+                "azione": {"enum": [True]},
                 "obiettivo": {"type": "string"},
                 "condivisa": {"type": "boolean"},
                 "passi": {"type": "array", "minItems": 1}
