@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.26
+version: 0.5.27
+
+0.5.27 — ORDINE DEL PROMPT E CACHE MEMORYVISION
+  Le regole autobiografiche stabili precedono i dati variabili; le istruzioni
+  del recupero vengono collocate subito dopo il system principale e prima
+  della cronologia. L'elenco MemoryVision viene costruito una volta per turno
+  e riutilizzato; il conteggio dei nomi base evita scansioni quadratiche.
 
 0.5.26 — BUDGET COMPLESSIVO DEL RECUPERO MEMORIA
   I risultati delle ricerche preliminari condividono un tetto di caratteri;
@@ -157,6 +163,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import Counter
 import re
 import time
 from datetime import datetime, timedelta
@@ -875,33 +882,38 @@ class Conversazione:
             if r["ruolo"] in ("emi", "isola")
         ]
 
-    def _immagine_memoryvision_menzionata(self, testo: str) -> Optional[str]:
+    def _elenco_immagini_memoryvision(self) -> list[Path]:
+        """Fotografie disponibili, lette una sola volta per turno."""
+        cartella = self.uploads / "memoryvision"
+        estensioni = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}
+        try:
+            return [
+                p for p in cartella.iterdir()
+                if p.is_file() and p.suffix.lower() in estensioni
+            ]
+        except OSError:
+            return []
+
+    def _immagine_memoryvision_menzionata(
+        self, testo: str, immagini: Optional[list[Path]] = None
+    ) -> Optional[str]:
         """Risolve un nome immagine citato nel testo, solo se univoco.
 
         Accetta il basename completo oppure il nome senza estensione
         quando esiste una sola immagine con quel nome. Non interpreta
         descrizioni o argomenti: confronta esclusivamente nomi reali.
+        L'elenco può essere condiviso tra tutte le verifiche dello stesso turno.
         """
-        cartella = self.uploads / "memoryvision"
-        estensioni = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}
-        try:
-            immagini = [
-                p for p in cartella.iterdir()
-                if p.is_file() and p.suffix.lower() in estensioni
-            ]
-        except OSError:
-            return None
+        if immagini is None:
+            immagini = self._elenco_immagini_memoryvision()
         if not immagini:
             return None
 
+        conteggio_stem = Counter(p.stem.casefold() for p in immagini)
         corrispondenze: set[str] = set()
         for immagine in immagini:
             candidati = [immagine.name]
-            stesso_nome = [
-                p for p in immagini
-                if p.stem.casefold() == immagine.stem.casefold()
-            ]
-            if len(stesso_nome) == 1:
+            if conteggio_stem[immagine.stem.casefold()] == 1:
                 candidati.append(immagine.stem)
             for candidato in candidati:
                 pattern = (
@@ -1016,8 +1028,8 @@ class Conversazione:
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
-        if autobiografia:
-            system += "\n\n" + autobiografia
+        # Le regole stabili precedono i dati autobiografici variabili:
+        # favorisce il riuso del prefisso del prompt tra turni consecutivi.
         system += (
             "\n\nRegole di memoria autobiografica: considera ricordo "
             "verificato soltanto ciò che compare esplicitamente nei record "
@@ -1038,6 +1050,8 @@ class Conversazione:
             "e decisioni AFK sono registrazioni interne, non battute "
             "pronunciate in chat."
         )
+        if autobiografia:
+            system += "\n\n" + autobiografia
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
         inizio_posizione = system.find(marcatore_posizione)
         if inizio_posizione >= 0:
@@ -1355,7 +1369,7 @@ class Conversazione:
             if chiamate_preliminari:
                 # Le istruzioni vengono prima della sequenza tool-call, non
                 # dopo i risultati: il modello le riceve nel corretto ordine.
-                messaggi.append({
+                messaggi.insert(1, {
                     "role": "system",
                     "content": (
                         "RECUPERO AUTOBIOGRAFICO OBBLIGATORIO. Leggi tutti i "
@@ -1399,9 +1413,16 @@ class Conversazione:
         # lettura dei pixel senza affidarsi alla scelta di tool-calling
         # di Gemma. La chiamata usa comunque il normale esecutore, audit
         # ed eventi UI, poi il risultato torna al modello per la risposta.
-        immagine_menzionata = (
-            self._immagine_memoryvision_menzionata(testo)
+        immagini_memoryvision = (
+            self._elenco_immagini_memoryvision()
             if not solo_isola and "identify_image" in self.strumenti
+            else []
+        )
+        immagine_menzionata = (
+            self._immagine_memoryvision_menzionata(
+                testo, immagini_memoryvision
+            )
+            if immagini_memoryvision
             else None
         )
         immagine_followup = (
@@ -1544,7 +1565,7 @@ class Conversazione:
                 else:
                     target_richiesto = str(argomenti.get("target") or "").strip()
                     immagine_richiesta = (
-                        self._immagine_memoryvision_menzionata(target_richiesto)
+                        self._immagine_memoryvision_menzionata(target_richiesto, immagini_memoryvision)
                         if nome == "identify_image" and target_richiesto
                         else None
                     )
@@ -1580,7 +1601,7 @@ class Conversazione:
                     osservazione_immagine_turno = risultato
                     target_osservato = str(argomenti.get("target") or "").strip()
                     immagine_osservata = self._immagine_memoryvision_menzionata(
-                        target_osservato
+                        target_osservato, immagini_memoryvision
                     ) if target_osservato else None
                     if immagine_osservata:
                         self._ultima_immagine_memoryvision = immagine_osservata
