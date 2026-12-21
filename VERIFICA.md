@@ -1,16 +1,38 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `b5446daa75dec2d5bd60172e2d82f94643e0a201`
-**Ultimo passaggio:** conversazione 0.5.27, ordine del prompt e scansione MemoryVision riutilizzata.
+**HEAD codice:** `eba56cdd5d785e77922bea0cd580972606734344`
+**Ultimo passaggio:** conversazione 0.5.28, gestione errori e modularizzazione dei tool.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.27 | `c377ae0cd5f7b52eebdb396d22104332454cf7df` |
+| `isola_conversazione.py` | 0.5.28 | `6f8d6fd7b441a526e97890130cfc2115e0fd1a57` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
+
+## Passaggio 4 — gestione degli errori e modularizzazione
+
+**Codice:** `isola_conversazione.py` v0.5.28  
+**Commit codice:** `eba56cdd5d785e77922bea0cd580972606734344`  
+**Blob:** `6f8d6fd7b441a526e97890130cfc2115e0fd1a57`
+
+Modifiche applicate:
+
+- Il log dello stato corporeo registra percorso, disponibilità e lunghezza, non il contenuto del file.
+- Gli handler asincroni vengono eseguiti tramite un helper dedicato. Se il chiamante ha già un event loop attivo, l'awaitable viene eseguito in un thread separato con un proprio loop, evitando `asyncio.run()` sul loop attivo.
+- Estratti helper per validare gli argomenti JSON delle tool call, decodificare oggetti JSON e riconoscere gli errori degli strumenti visivi.
+- Il reset dello stream UI non viene chiamato per la tool call MemoryVision sintetica, che non ha prodotto uno stream provvisorio.
+- Se il turno termina senza alcuna analisi visiva riuscita e senza altri strumenti utili, `finish_reason` riporta `visual_error` invece del generico `tool_calls`.
+
+**Comportamento preservato:** schema degli strumenti, contenuto dei risultati, audit, notifiche UI, limite dei giri, risposta finale e persistenza. La scomposizione di `rispondi()` è stata avviata estraendo responsabilità circoscritte; non è stata effettuata una riscrittura integrale del ciclo conversazionale.
+
+**Controlli statici:** helper presenti e richiamati, assenza del log del contenuto corporeo, reset condizionato, gestione esplicita dell'esito visivo, aggiornamento versione e documentazione.
+
+**Non ancora verificato:** compilazione Python, test automatici, esecuzione di handler asincroni dentro un event loop reale, callback UI, test di errore visivo e prova runtime completa. L'esecuzione asincrona in thread presuppone che l'awaitable restituito dall'handler possa essere eseguito su un loop dedicato; Future già associati a un altro loop potrebbero non essere trasferibili.
+
+---
 
 ## Passaggio 3 — ordine del prompt e scansione MemoryVision
 
