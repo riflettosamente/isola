@@ -612,7 +612,7 @@ Per ogni rilievo, indicare file, funzione e righe, gravità, scenario concreto e
 - Restano file duplicati/legacy non usati dal runtime Qt: `isola_pensiero.pyw` (**4.958 righe**, duplica `IsolaCognitiveEngine`), `isola_finestra_qt.py` (**893 righe**) e la dipendenza attiva della finestra Qt da `isola_ui.py` (**2.357 righe**, legacy CustomTkinter).
 
 ### 5. Configurazione sparsa e disallineamento versioni *(ordine operativo)*
-- Il percorso `F:\OPEN WebUI` è ripetuto come default in **10 file diversi** (`impulsi_isola.py`, `isola_cognitive_engine.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_memoria.py`, `isola_strumento_memoria_cognitiva.py`, `isola_strumento_memoria_visiva.py`, `isola_strumento_visione_web.py`, `isola_webui.py`, `ispeziona_webui.py`).
+- Il percorso `F:\OPEN WebUI` è ripetuto come default in **9 file diversi** (`impulsi_isola.py`, `isola_cognitive_engine.py`, `isola_conversazione.py`, `isola_customtkinter.pyw`, `isola_memoria.py`, `isola_strumento_memoria_cognitiva.py`, `isola_strumento_memoria_visiva.py`, `isola_strumento_visione_web.py`, `isola_webui.py`).
 - Alcune versioni in testata restano indietro rispetto ai commit (es. `isola_conversazione.py` segna ancora `0.5.11` dopo 4 commit funzionali su tool calling e audit).
 
 ### Ordine di priorità consigliato (in attesa di approvazione)
@@ -954,3 +954,12 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - Verificati i valori delle costanti trasferite e la corrispondenza delle implementazioni di sintesi, date, pausa, markup e suddivisione delle frasi con la precedente UI.
 - Verificato che `TICK_MS` sia importato soltanto nel blocco di avvio Qt e che il modulo Qt continui a importare direttamente `spezza_in_blocchi`.
 - Non eseguiti `python -m py_compile`, test automatici o avvio runtime su Windows in questo ambiente. Restano da eseguire sul PC il controllo di compilazione richiesto e i test visivi di chat, Pensieri e schede Intuizioni.
+
+
+## Rimozione dello script diagnostico ispeziona_webui.py (21-12-2026)
+
+- Eliminato `ispeziona_webui.py` perché era uno script standalone di diagnostica in sola lettura di `webui.db`, non importato né richiamato dal runtime.
+- Nessuna funzione applicativa è stata trasferita: lo script serviva soltanto a ispezionare manualmente tabelle, colonne e conteggi.
+- `isola_webui.py` resta invariato e continua a fornire il recupero in sola lettura delle conversazioni storiche di Open WebUI.
+- Commit della rimozione: `9f341e11ab817bcd492aa01c0cf76a060a3a1640`.
+- Verifica statica: file rimosso; nessun riferimento operativo a `ispeziona_webui.py` nei file Python/PYW. Nessuna modifica al database e nessun test runtime richiesto per la rimozione.
