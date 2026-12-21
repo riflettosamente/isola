@@ -1428,3 +1428,22 @@ Modifiche:
 **Verifiche statiche:** controlli su versione, definizioni e simboli trasferiti, import legacy, riferimenti residui e conteggio file.
 
 **Non eseguiti:** `py_compile`, test automatici, test con LM Studio o prova runtime Windows.
+
+
+## Rafforzamento del validatore e coerenza dello schema Planner
+
+**Codice:** `isola_pianificatore.py` v0.17.5  
+**Commit codice:** `c2c2e5180782ceda0b36a42c568bec6dd3c4eff4`  
+**Blob:** `cc0fbf127a234c520324d99f9440d27513851552`
+
+- Gli enum dello schema per `intent` e `categoria` derivano dalle costanti Python `ALLOWED_INTENTS` e `REFUSAL_CATEGORIES`.
+- `validate_plan()` verifica direttamente il tipo booleano di `azione` e richiede una lista per `passi` nei piani operativi.
+- `sanitize_plan()` conserva il controllo del booleano e limita il conteggio del troncamento alle liste.
+- Ridotta l'istruzione generale su `attivita_condivisa_conclusa`; i criteri completi restano nel blocco condizionale.
+- Conservata la validazione difensiva di `imprevisto`, documentata come compatibilità legacy non attiva nel contratto corrente.
+- Docstring di `plan_action()` ripristinata come docstring effettiva; rimossa la sezione commentata vuota.
+- Temperatura e flusso operativo invariati.
+
+**Controlli statici:** da completare con il refetch finale di codice e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test LM Studio o prova runtime Windows.
