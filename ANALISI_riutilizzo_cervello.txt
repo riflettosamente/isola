@@ -1,6 +1,6 @@
-version: 2.67.0
+version: 2.68.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.67.0 — 21-12-2026
+Versione: 2.68.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1796,3 +1796,25 @@ Controlli statici: versione, inizializzazione e incremento sequenza,
 selezione non distruttiva, conferma dopo accodamento, protezione lock
 e conservazione di una ripresa più recente. Non ancora eseguiti
 py_compile, test automatici, test concorrenti o prova runtime.
+
+
+PASSAGGIO — CACHE DNA SOLO DOPO LETTURA SENZA ERRORI
+21-12-2026 · branch main · isola_cognitive_engine.py 0.8.7
+
+load_dna() non memorizza più il testo quando la firma segnala un
+errore di accesso alla cartella prompts/ oppure carica_prompt_da()
+restituisce un errore. In questi casi la cache viene invalidata,
+così la chiamata successiva riprova a leggere i file invece di
+riutilizzare un risultato di ripiego ottenuto durante un errore.
+
+La cartella mancante resta distinta da un errore di accesso: il
+fallback legacy continua a poter essere caricato e memorizzato quando
+non ci sono errori di lettura. Non cambiano ordine dei prompt,
+fallback o testo DNA restituito.
+
+Codice: commit 9bae56c189ca5febf44bba600aa85eb7681d7927,
+blob a8f608bb7176438248298012afe6c242a00168dd.
+Controlli statici: versione, condizione su folder_state, controllo
+esito["errore"], invalidazione cache in caso di errore e caching
+conservato nel percorso senza errori. Non ancora eseguiti py_compile,
+test automatici o prova runtime.
