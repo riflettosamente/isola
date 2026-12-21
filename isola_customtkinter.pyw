@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.4
+version: 1.8.5
+
+1.8.5 — CONTESTO CONVERSAZIONALE NELLE PERCEZIONI AMBIENTALI
+  Il Pianificatore riceve le battute recenti di Emi e Isola quando valuta
+  un rumore, così può riconoscere uno spostamento già annunciato senza
+  trasformare automaticamente la percezione in un movimento.
 
 1.8.4 — MEMORIA AUTOBIOGRAFICA NELLE INIZIATIVE AFK
   CicloPonte riutilizza il recupero autobiografico della Conversazione
@@ -573,13 +578,30 @@ class CicloPonte:
                 contesto_presenza, consuma_evento_ambientale,
             )
 
-            # Il rumore resta una percezione; il contesto aggiunge soltanto
-            # lo stato di presenza verificato, senza identificare la stanza di Emi.
+            # La percezione resta distinta da una richiesta di Emi. Il
+            # Pianificatore riceve anche le battute recenti: può collegare
+            # il rumore a uno spostamento che Emi ha appena annunciato.
             presenza = leggi_presenza(self.cognizione.uploads_dir)
             pos = presenza.isola or ""
+            conversazione = ""
+            try:
+                ctrl = self._controllore
+                servizio = getattr(ctrl, "conversazione", None)
+                if servizio is not None:
+                    conversazione = "\n".join(
+                        ("Emi: " if m.get("role") == "user" else "Isola: ")
+                        + str(m.get("content") or "")
+                        for m in servizio.storia()
+                    )
+            except Exception:  # noqa: BLE001 — la percezione resta valutabile
+                LOGGER.debug(
+                    "Contesto chat non disponibile per la percezione sonora",
+                    exc_info=True,
+                )
             outcome = self.pianificatore.plan_action(
                 stimolo, origine="percezione ambientale", posizione=pos,
-                positions=contesto_presenza(presenza))
+                positions=contesto_presenza(presenza),
+                conversation=conversazione)
 
             # Un errore non consuma l'evento: può essere ritentato dopo il backoff.
             if outcome is None:
