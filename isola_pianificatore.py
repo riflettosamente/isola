@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.16.0
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.0
 # =====================================================================
 # 0.17.0 — JSON STRUTTURATO E RETRY SU TRONCAMENTO
 #   Conserva finish_reason; riprova solo se LM Studio segnala "length".
