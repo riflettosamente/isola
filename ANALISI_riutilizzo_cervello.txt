@@ -1182,7 +1182,7 @@ istanza di Memoria; la chiusura separata viene eseguita solo quando
 il wiring fornisce un oggetto Memoria distinto. Un errore nella chiusura
 di Conversazione non impedisce il tentativo indipendente di arrestare LLM.
 
-Controlli statici del flusso di arresto: in corso di completamento.
+Controlli statici GitHub: 12/12 positivi sul flusso di arresto.
 Non eseguiti py_compile, test automatici, test Qt o prove runtime su
 Windows. Restano da provare in runtime il caso di worker che supera
 il timeout e quello di eccezione durante l'arresto.
