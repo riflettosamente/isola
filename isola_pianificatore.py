@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.1
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.2
 # =====================================================================
+# 0.17.2 — BOOLEANI PYTHON NEGLI SCHEMI JSON
+#   Usa True/False Python negli enum dello schema, evitando NameError
+#   durante l'importazione del modulo.
 # 0.17.1 — TIMEOUT PER TENTATIVO NEL WORKER CONDIVISO
 #   Propaga al gestore LLM il timeout calcolato dal budget del Planner.
 # 0.17.0 — JSON STRUTTURATO E RETRY SU TRONCAMENTO
@@ -119,7 +122,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.1"
+PLANNER_VERSION = "v0.17.2"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
