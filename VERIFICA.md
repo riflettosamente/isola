@@ -1,3 +1,128 @@
+# Aggiornamento — continuità autobiografica e memoria tra sessioni (21-12-2026)
+
+**Riferimento codice:** branch `main`, HEAD `6ee1c1bd9f5ee2acb062a849a1b7e7e4e52622e7`.
+**Metodo:** revisione statica dei sorgenti correnti su GitHub. Nessun file Python è stato modificato; non sono stati eseguiti compilazione, test automatici o prove runtime.
+**Scopo:** documentare perché Isola non recupera automaticamente gli eventi del giorno precedente e definire una soluzione che riutilizzi `isola.db`, senza creare un secondo archivio autobiografico.
+
+## 1. Stato verificato dei moduli
+
+| File | Versione | Blob SHA |
+|---|---:|---|
+| `isola_memoria.py` | 0.2.6 | `00843b6e1ac8c3272e4ff6d0d0b38c86a6fc500a` |
+| `isola_conversazione.py` | 0.5.18 | `fe21ec62594c21ba89725966883350300961f7c9` |
+| `isola_controllore.py` | 1.3.7 | `6e88d10d373aadb61b03f2adb3c7474f0830621b` |
+| `isola_customtkinter.pyw` | 1.8.3 | `9b2498d2ca22b3411666bc433d8463a5d17de506` |
+| `isola_azioni.py` | 0.12.1 | `d42b5d4233c3e8d14dd6933ea29fd73acb5dbf1b` |
+| `isola_cognizione.py` | 0.3.1 | `00416e98614aff06a4a34648eff81e2f67a12b74` |
+| `isola_cognitive_engine.py` | 0.7.3 | `abfbca46811135e67d632d0f5447c0c8dec8a815` |
+| `isola_pianificatore.py` | 0.15.5 | verificato su `main` |
+
+La shell costruisce una sola istanza di `Memoria` e la passa sia a `Conversazione` sia a `Cognizione`. I due motori condividono quindi il database, ma non un contesto autobiografico già ricostruito e mantenuto tra sessioni.
+
+## 2. Cosa conserva realmente isola.db
+
+Lo schema SQLite contiene:
+
+- `messaggi`: `id` autoincrementale, `origine`, `riga`, `ts`, `label`, `ruolo`, `testo`, `inserito_il`;
+- `stato`: coppie chiave/valore;
+- `importazione`: stato delle importazioni.
+
+La tabella `stato` contiene attualmente chiavi tecniche per revisione e proiezione (`revisione`, `proiezione_revisione`, `proiezione_digest`, `proiezione_righe`). **Non contiene un cursore di sessione o l'ultimo evento autobiografico assimilato.** La struttura chiave/valore può ospitare in futuro un cursore senza una nuova tabella, ma tale chiave non esiste ancora.
+
+Le righe SQLite distinguono già le principali categorie:
+- conversazioni, con ruoli Emi/Isola;
+- resoconti terminali delle azioni, `origine="azione"`;
+- decisioni AFK, `origine="decisione_afk"`;
+- altre origini eventualmente registrate dagli strumenti.
+
+I resoconti d'azione distinguono `COMPLETATO` da `ANNULLATO`, richiedente, obiettivo, passi pianificati, passi completati e passi non eseguiti. Le decisioni AFK registrano scelta, attività, frase formulata e stato effettivo dell'avvio: una decisione non viene presentata come azione già compiuta.
+
+## 3. Limiti attuali del lettore SQLite
+
+In `Memoria.messaggi()` sono stati rilevati quattro limiti rilevanti per un recupero autobiografico:
+
+1. La SELECT non restituisce `id`, anche se la colonna è la chiave primaria autoincrementale.
+2. L'ordinamento corrente è per `id`, non per timestamp.
+3. Il filtro incrementale `da_ts` usa il confronto stretto `ts > ?`. Eventi con lo stesso timestamp al secondo possono essere esclusi al confine del cursore.
+4. `_giorno_iso()` restituisce una stringa vuota per una data non riconosciuta; in quel caso il filtro data viene omesso e la query può restituire record di altri giorni. È un comportamento degradato silenzioso, non un errore esplicito.
+
+La query senza limite può leggere tutti i record corrispondenti. Il recupero completo di una giornata non è quindi bloccato dal limite delle 20 battute della chat.
+
+**Scelta consigliata per il futuro cursore:** usare l'`id` autoincrementale come punto di avanzamento persistente, perché garantisce di intercettare anche record inseriti successivamente con un timestamp storico o retrodatato. Recuperare i record con `id > ultimo_id`, includere `id` nella SELECT e ordinare il gruppo recuperato per `ts, id` per la presentazione cronologica. Il timestamp da solo, o la coppia `ts,id` usata come filtro incrementale, non garantiscono il recupero di inserimenti tardivi con data precedente.
+
+I timestamp applicativi sono stringhe locali con precisione al secondo e senza offset esplicito. È sufficiente per la continuità sullo stesso PC, ma il contesto deve mantenere la provenienza e non trattare l'orario locale come un timestamp UTC.
+
+## 4. Perché la prima risposta non ricorda automaticamente ieri
+
+Il percorso di `Conversazione.rispondi()` è:
+
+1. legge lo snapshot corporeo;
+2. carica i prompt;
+3. salva il messaggio di Emi in SQLite;
+4. chiama `storia()`;
+5. costruisce `system_prompt()`;
+6. invia il payload a Gemma.
+
+`storia()` legge SQLite, esclude `origine="azione"` e `origine="decisione_afk"`, quindi conserva soltanto le ultime 20 battute conversazionali. Questa separazione è intenzionale: resoconti e decisioni non devono essere trasformati in frasi pronunciate in chat.
+
+Il system prompt riceve lo stato corporeo e il registro operativo del Controllore: episodio eventualmente attivo, ultimi cinque resoconti e residuo dell'attività condivisa. Non riceve un riepilogo completo della giornata precedente né una ricostruzione automatica degli eventi di ieri.
+
+Gli strumenti `ricordi`, `ricordi_webui` e `check_awakening` sono disponibili al modello, ma non vengono invocati automaticamente dal flusso di avvio o da `rispondi()`. La loro disponibilità non equivale a un recupero garantito.
+
+### check_awakening()
+
+La funzione è uno strumento invocabile, non un bootstrap automatico. Legge il diario Markdown modificato più recentemente, usa il suo `mtime` per stimare il tempo di inattività e aggiunge fino a tre pensieri e due intuizioni selezionati dagli archivi interiori. Non legge la cronologia completa di `isola.db`, le decisioni AFK o tutti i resoconti delle azioni. Non sostituisce quindi il recupero autobiografico richiesto.
+
+## 5. Stato delle attività e degli eventi AFK
+
+- Gli episodi operativi di `isola_azioni.py` vivono in RAM e ripartono puliti all'avvio. Non viene salvato uno snapshot completo del piano dopo ogni passo.
+- Il residuo di un'attività condivisa viene scritto nella chiave `attivita_condivisa` di `isola_azione_stato.json`, con obiettivo, passi fatti, passi rimanenti, intenti, inizio e ultimo aggiornamento. La scrittura avviene quando l'episodio condiviso viene completato o annullato, non dopo ogni singolo passo.
+- `isola_azione_stato.json` non è un archivio generale degli episodi. `isola_stato_corporeo.txt` conserva la posizione e l'interazione corporea attuale, non lo storico delle transizioni.
+- I resoconti terminali delle azioni vengono salvati in SQLite. Le decisioni AFK vengono salvate in SQLite con origine separata.
+- I report AFK in attesa di consegna sono accodati in RAM. Se l'applicazione si chiude prima della consegna, la coda pendente può andare persa; una risposta Isola già consegnata viene invece registrata in SQLite.
+
+Queste fonti consentono di ricostruire molti fatti, ma non garantiscono la ricostruzione di ogni passo di un episodio interrotto bruscamente.
+
+## 6. Come il motore cognitivo riceve oggi la memoria
+
+La classe attiva `Cognizione` sovrascrive `load_dna()` e legge **tutti i file .txt della cartella `uploads/prompts`**, tramite lo stesso caricatore della chat. Le costanti `DNA_PROMPT_FOLDER="systemprompt"` e `DNA_PROMPT_PREFIXES=("01_", "02_", "05_")` presenti nella classe base `IsolaCognitiveEngine` non descrivono il caricamento effettivo della sottoclasse attiva. Questa precisazione corregge la precedente lettura basata sulle sole costanti della classe base.
+
+Il pensiero flash usa il DNA e una richiesta sensoriale breve; non riceve la cronologia autobiografica estesa. I pensieri normali e profondi ricevono direttiva temporale, evento scatenante, fino a 15 righe di discussione ripulite, visione, eventuale ricerca web, ricordi web, azioni selezionate, pensiero precedente, tema, intuizione, stato corporeo e percezione locale.
+
+Il contesto di discussione perde i nomi dei parlanti durante la pulizia delle righe. Inoltre, la ricerca web automatica del pensiero cerca parole-segnale nelle righe ripulite: non dispone più dell'attribuzione Emi/Isola e può quindi scegliere una frase di Isola come segnale. È un limite di provenienza da tenere separato dal recupero autobiografico.
+
+L'iniziativa autonoma usa un percorso distinto: `contesto_iniziativa_autonoma(max_caratteri=560)` combina fonti candidate, ne seleziona al massimo tre e aggiunge il contesto stabile di corpo e identità. Può includere intuizioni aperte, stato interiore, resoconti SQLite, due ricordi recenti, memoria visiva, temi, azioni JSONL, ricerche web, conversazioni da `webui.db` in sola lettura e discussione recente. Non costituisce una ricostruzione cronologica completa; alcuni frammenti perdono ruolo, data o provenienza.
+
+## 7. Diagnosi e architettura proposta (NON IMPLEMENTATA)
+
+La diagnosi è confermata: **il database contiene la memoria, ma non esiste ancora un recupero autobiografico obbligatorio all'inizio della sessione.** Chat e cognizione condividono l'oggetto `Memoria`, ma ciascun percorso costruisce contesti parziali e differenti.
+
+Proposta da sottoporre ad approvazione prima di qualsiasi modifica:
+
+1. All'avvio della nuova sessione, recuperare da SQLite gli eventi successivi all'ultimo cursore persistente; al primo avvio del nuovo meccanismo, ricostruire almeno la giornata precedente e quella corrente.
+2. Usare l'`id` SQLite come cursore incrementale e `ts,id` per l'ordinamento leggibile. Salvare il cursore in una nuova chiave della tabella `stato`, senza creare un secondo database o una nuova tabella.
+3. Preparare una memoria autobiografica di sessione una sola volta e renderla disponibile sia alla chat sia al motore cognitivo.
+4. Conservare le categorie e la provenienza: conversazione, azione completata, azione annullata, decisione AFK, attività condivisa aperta, pensiero, intuizione e fonte esterna non devono diventare un'unica narrazione indistinta.
+5. Aggiornare il contesto con i nuovi eventi senza rileggere l'intero archivio a ogni turno.
+6. Se il materiale è troppo esteso, produrre un riepilogo con riferimenti agli eventi originali e indicazione delle omissioni. Non trasformare piani in fatti, decisioni in azioni o deduzioni in ricordi.
+7. Mantenere il pensiero flash leggero; fornire la memoria autobiografica ai pensieri normali/profondi e all'iniziativa AFK in forma calibrata.
+
+La tabella `stato` è tecnicamente riutilizzabile come archivio chiave/valore del cursore, ma al momento contiene soltanto le chiavi di revisione/proiezione: non esiste già una sessione persistente da riutilizzare.
+
+## 8. Verifiche ancora necessarie
+
+- Definire il criterio iniziale di recupero: giornata precedente completa, finestra temporale o ultimo punto di continuità; la proposta corrente privilegia ieri e oggi al primo bootstrap.
+- Verificare che il cursore venga aggiornato soltanto dopo aver assimilato e reso disponibile il contesto, senza avanzarlo in caso di errore.
+- Verificare inserimenti tardivi/retrodatati, record con lo stesso secondo e date non valide.
+- Verificare il recupero distinto di chat, azioni, decisioni AFK e attività condivise.
+- Verificare la continuità dopo chiusura ordinata e dopo interruzione improvvisa.
+- Verificare che il contesto sia disponibile a entrambi i motori senza duplicazioni o crescita incontrollata del prompt.
+- Eseguire in seguito compilazione, test automatici e prove runtime su Windows con LM Studio.
+
+**Esito:** audit statico completato; nessuna modifica al codice, allo schema SQLite o ai prompt. La proposta di implementazione resta in attesa di approvazione.
+
+---
+
 # Verifica integrata del Controllore: fasi A-D — 20-12-2026
 
 **Riferimento:** branch `main`, HEAD `0b3ec499bc2e57be484c34bd1082c20014df5025`.
