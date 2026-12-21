@@ -102,7 +102,7 @@ from typing import Any, Iterable, Optional
 # ------------------------------------------------------------------
 # Percorsi e costanti
 # ------------------------------------------------------------------
-DEFAULT_UPLOADS = Path(r"F:\OPEN WebUI\\data\uploads")
+DEFAULT_UPLOADS = Path(r"F:\OPEN WebUI\data\uploads")
 NOME_DB = Path("memoria") / "isola.db"
 NOME_PROIEZIONE = "isola_conversazione.txt"
 
