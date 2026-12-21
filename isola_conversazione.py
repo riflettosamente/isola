@@ -1,6 +1,13 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.27
+version: 0.5.28
+
+0.5.28 — ERROR HANDLING E SEPARAZIONE DEL TURNO
+  Il contenuto del file corporeo non viene più scritto nei log; la gestione
+  degli awaitable evita asyncio.run dentro un event loop attivo. Estratti
+  helper per validazione JSON dei tool e riconoscimento degli errori visivi.
+  Il reset dello stream non viene invocato per tool call sintetiche e gli
+  errori visivi hanno un finish_reason esplicito.
 
 0.5.27 — ORDINE DEL PROMPT E CACHE MEMORYVISION
   Le regole autobiografiche stabili precedono i dati variabili; le istruzioni
@@ -728,6 +735,70 @@ class Conversazione:
             return None
         return [s["schema"] for s in self.strumenti.values()]
 
+    @staticmethod
+    def _esegui_awaitable_sync(risultato: Any) -> Any:
+        """Esegue un awaitable anche se il chiamante si trova in un event loop.
+
+        Il thread dedicato evita di invocare asyncio.run sul loop già attivo.
+        """
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(risultato)
+
+        risultato_thread: dict[str, Any] = {}
+
+        def esegui() -> None:
+            try:
+                risultato_thread["valore"] = asyncio.run(risultato)
+            except BaseException as errore:  # propagato al thread chiamante
+                risultato_thread["errore"] = errore
+
+        thread = threading.Thread(
+            target=esegui, name="isola-tool-async", daemon=True
+        )
+        thread.start()
+        thread.join()
+        if "errore" in risultato_thread:
+            raise risultato_thread["errore"]
+        return risultato_thread.get("valore")
+
+    @staticmethod
+    def _decodifica_argomenti_tool(raw_argomenti: Any) -> dict:
+        """Valida gli argomenti JSON di una tool call."""
+        argomenti = json.loads(
+            raw_argomenti if raw_argomenti not in (None, "") else "{}"
+        )
+        if not isinstance(argomenti, dict):
+            raise ValueError(
+                "gli argomenti dello strumento devono essere un oggetto JSON"
+            )
+        return argomenti
+
+    @staticmethod
+    def _json_oggetto(risultato: Any) -> dict:
+        """Decodifica un risultato JSON quando è un oggetto, altrimenti {}."""
+        try:
+            valore = json.loads(risultato)
+        except (TypeError, json.JSONDecodeError):
+            return {}
+        return valore if isinstance(valore, dict) else {}
+
+    @staticmethod
+    def _errore_risultato_visivo(nome: str, risultato: Any) -> bool:
+        """Riconosce gli errori strutturati restituiti dagli strumenti visivi."""
+        visivi = {
+            "identify_image", "check_visual_memories", "visual_search",
+            "identify_reverse_image", "search_and_save_image",
+        }
+        if nome not in visivi:
+            return False
+        valore = Conversazione._json_oggetto(risultato)
+        return (
+            valore.get("__isola_visual_error__") is True
+            or "errore" in valore
+        )
+
     def esegui_strumento(
         self, nome: str, argomenti: dict, *,
         tool_event_callback: Optional[Callable[[dict], None]] = None,
@@ -774,10 +845,7 @@ class Conversazione:
             handler = voce["handler"]
             risultato = handler(**(argomenti or {}))
             if hasattr(risultato, "__await__"):
-                # handler async: il turno e' sincrono, lo eseguiamo qui
-                import asyncio
-
-                risultato = asyncio.run(risultato)
+                risultato = self._esegui_awaitable_sync(risultato)
             if not isinstance(risultato, str):
                 risultato = json.dumps(risultato, ensure_ascii=False)
             visivi = {
@@ -799,11 +867,7 @@ class Conversazione:
                 "La ricerca è vuota:",
                 "Modalità non riconosciuta.",
             )
-            risultato_json = {}
-            try:
-                risultato_json = json.loads(risultato)
-            except (TypeError, json.JSONDecodeError):
-                pass
+            risultato_json = self._json_oggetto(risultato)
             errore_visivo_strutturato = (
                 nome in visivi
                 and isinstance(risultato_json, dict)
@@ -987,8 +1051,8 @@ class Conversazione:
         stato_corporeo = self._stato_corporeo()
         percorso_stato = self.uploads / "isola_stato_corporeo.txt"
         LOGGER.info(
-            "STATO CORPOREO letto per il turno: file=%s contenuto=%r",
-            percorso_stato.resolve(), stato_corporeo,
+            "STATO CORPOREO letto per il turno: file=%s disponibile=%s caratteri=%d",
+            percorso_stato.resolve(), bool(stato_corporeo), len(stato_corporeo),
         )
 
         prompt = self.carica_prompt()
@@ -1462,7 +1526,8 @@ class Conversazione:
 
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
             tentativi += 1
-            if richiesta_immagine_forzata is not None:
+            chiamata_immagine_forzata = richiesta_immagine_forzata is not None
+            if chiamata_immagine_forzata:
                 richieste_forzate = richiesta_immagine_forzata
                 richiesta_immagine_forzata = None
                 esito = {
@@ -1499,7 +1564,10 @@ class Conversazione:
             # --- il modello ha chiamato uno strumento ---
             # Un eventuale testo emesso prima della tool call era soltanto
             # provvisorio: non va confuso con la risposta finale.
-            if stream_reset_callback is not None:
+            if (
+                stream_reset_callback is not None
+                and not chiamata_immagine_forzata
+            ):
                 try:
                     stream_reset_callback()
                 except Exception:  # noqa: BLE001 — la UI non blocca il ciclo tool
@@ -1544,11 +1612,7 @@ class Conversazione:
                 inizio_validazione = time.perf_counter()
                 raw_argomenti = funzione.get("arguments")
                 try:
-                    argomenti = json.loads(
-                        raw_argomenti if raw_argomenti not in (None, "") else "{}"
-                    )
-                    if not isinstance(argomenti, dict):
-                        raise ValueError("gli argomenti dello strumento devono essere un oggetto JSON")
+                    argomenti = self._decodifica_argomenti_tool(raw_argomenti)
                 except (json.JSONDecodeError, TypeError, ValueError) as errore:
                     dettaglio = (
                         f"argomenti JSON non validi: {type(errore).__name__}"
@@ -1606,17 +1670,8 @@ class Conversazione:
                     if immagine_osservata:
                         self._ultima_immagine_memoryvision = immagine_osservata
                         target_immagine_turno = immagine_osservata
-                try:
-                    risultato_json = json.loads(risultato)
-                except (TypeError, json.JSONDecodeError):
-                    risultato_json = {}
-                errore_tool_visivo = (
-                    nome in nomi_strumenti_visivi
-                    and isinstance(risultato_json, dict)
-                    and (
-                        risultato_json.get("__isola_visual_error__") is True
-                        or "errore" in risultato_json
-                    )
+                errore_tool_visivo = self._errore_risultato_visivo(
+                    nome, risultato
                 )
                 if errore_tool_visivo:
                     errore_visivo = True
@@ -1699,7 +1754,12 @@ class Conversazione:
         out.update({
             "eseguito": True,
             "risposta": contenuto,
-            "finish_reason": esito.get("finish_reason"),
+            "finish_reason": (
+                "visual_error"
+                if errore_visivo and not strumento_visivo_utile
+                and not strumento_non_visivo_richiesto
+                else esito.get("finish_reason")
+            ),
         })
 
         # 5. proiezione: SOLO se attivata esplicitamente.
