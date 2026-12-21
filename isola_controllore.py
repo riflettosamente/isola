@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.4
+version: 1.4.5
+
+1.4.5 — CONSERVAZIONE DEL TRIGGER DI RIPRESA
+  Il trigger RIPRESA DOPO ATTIVITA resta pendente finché un pensiero
+  valido viene generato e accodato. Un annullamento o un errore non
+  consuma il contesto corporeo; un contatore evita di cancellare una
+  ripresa più recente durante una generazione già in corso.
 
 1.4.4 — SINCRONIZZAZIONE DELLE TRANSIZIONI CHAT/RIPOSO
   Un lock dedicato coordina timestamp e stato chat. Il passaggio al
@@ -806,6 +812,7 @@ class Controllore:
         # --- da dove parte il prossimo pensiero (vedi _prossimo_trigger) ---
         self._primo_pensiero = True      # primo della sessione -> CONTESTO CORPOREO
         self._ripresa_dopo_chat = False  # dopo che Emi ha finito -> CONTESTO CORPOREO
+        self._ripresa_dopo_chat_seq = 0  # distingue riprese successive durante una generazione
 
         # --- avanzamento azioni (PARTE AC sez.89): scadenza del passo ---
         self._azione_scadenza = 0.0
@@ -1140,6 +1147,7 @@ class Controllore:
                 return
             self.cognizione.segnala_riposo()
             self._ripresa_dopo_chat = True
+            self._ripresa_dopo_chat_seq += 1
         # Callback esterne sempre fuori dal lock.
         self._mostra_stato("A riposo — il flusso di pensiero riprende")
 
@@ -2407,30 +2415,39 @@ class Controllore:
             or self.cognizione.chat_attiva
         )
 
-    def _prossimo_trigger(self) -> str:
-        """Da dove parte il prossimo pensiero.
+    def _prossimo_trigger(self) -> tuple[str, Optional[int]]:
+        """Seleziona il trigger senza consumare prematuramente la ripresa.
 
-        Il motore aggiunge il CONTESTO CORPOREO solo per "AVVIO SISTEMA"
-        e "RIPRESA DOPO ATTIVITA" (isola_cognitive_engine, riga1741):
-        con un trigger sempre uguale ("FLUSSO INTERIORE") il primo
-        pensiero della sessione non riceveva MAI il corpo.
+        Il contesto corporeo resta pendente fino al salvataggio riuscito
+        del pensiero. Il contatore identifica la specifica ripresa, così
+        una transizione più recente non viene cancellata da un worker lento.
         """
         if self._primo_pensiero:
             self._primo_pensiero = False
-            return "AVVIO SISTEMA"
-        if self._ripresa_dopo_chat:
-            self._ripresa_dopo_chat = False
-            return "RIPRESA DOPO ATTIVITA"
-        return "FLUSSO INTERIORE"
+            return "AVVIO SISTEMA", None
+        with self._mx_stato_chat:
+            if self._ripresa_dopo_chat:
+                return "RIPRESA DOPO ATTIVITA", self._ripresa_dopo_chat_seq
+        return "FLUSSO INTERIORE", None
+
+    def _conferma_trigger_ripresa(self, sequenza: Optional[int]) -> None:
+        """Consuma solo la ripresa effettivamente usata dal pensiero valido."""
+        if sequenza is None:
+            return
+        with self._mx_stato_chat:
+            if self._ripresa_dopo_chat_seq == sequenza:
+                self._ripresa_dopo_chat = False
 
     def _genera(self) -> None:
         try:
+            trigger, sequenza_ripresa = self._prossimo_trigger()
             esito = self.cognizione.generate_thought_via_lm_studio(
-                trigger_source=self._prossimo_trigger(),
+                trigger_source=trigger,
                 cancel_check=self._annulla,
             )
             if esito and self._pensieri_abilitati.is_set():
                 self._coda_pensieri.put(esito)
+                self._conferma_trigger_ripresa(sequenza_ripresa)
         except Exception:  # noqa: BLE001
             LOGGER.exception("Generazione del pensiero fallita")
         finally:
