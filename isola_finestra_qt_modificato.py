@@ -261,7 +261,7 @@ PAUSA_LETTURA = pausa_lettura
 
 # --- parser markdown condiviso dalla precedente UI, ora locale ---
 _MARKUP = re.compile(
-    r"(\\*\\*\\*.+?\\*\\*\\*|\\*\\*.+?\\*\\*|__.+?__|\\*[^*\\n]+?\\*)",
+    r"(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\*[^*\n]+?\*)",
     re.DOTALL,
 )
 
@@ -300,10 +300,10 @@ def spezza_frasi(testo: str, max_lung: int = LUNGHEZZA_FRASE) -> list[str]:
     pulito = str(testo or "").strip()
     if not pulito:
         return []
-    paragrafi = [p.strip() for p in re.split(r"\\n\\s*\\n", pulito) if p.strip()]
+    paragrafi = [p.strip() for p in re.split(r"\n\s*\n", pulito) if p.strip()]
     blocchi: list[str] = []
     for paragrafo in paragrafi or [pulito]:
-        frasi = [s for s in re.split(r"(?<=[.!?…])\\s+", paragrafo) if s]
+        frasi = [s for s in re.split(r"(?<=[.!?…])\s+", paragrafo) if s]
         if not frasi:
             blocchi.append(paragrafo)
             continue
