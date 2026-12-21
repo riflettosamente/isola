@@ -1,6 +1,8 @@
 # =====================================================================
 # ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.16.0
 # =====================================================================
+# 0.17.0 — JSON STRUTTURATO E RETRY SU TRONCAMENTO
+#   Conserva finish_reason; riprova solo se LM Studio segnala "length".
 # 0.16.0 — PROMPT COMPATTO
 #   Deduplicate le regole del planner.
 # 0.15.9 — CRONOLOGIA RECENTE, PROMPT E PULIZIA
@@ -115,7 +117,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.16.0"
+PLANNER_VERSION = "v0.17.0"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -571,15 +573,18 @@ class IsolaPlanner:
             data = extract_json_object(text)
             if data is not None:
                 return data
-            # DIAGNOSI: senza vedere COME risponde il modello non si
-            # distingue "prosa al posto del JSON" da "JSON troncato".
-            # Si logga l'inizio della risposta (240 car, spazi compattati).
+            # Il budget maggiore serve soltanto quando LM Studio segnala
+            # un troncamento per limite token. Prosa o JSON malformato
+            # con un altro finish_reason non giustificano un secondo giro.
             LOGGER.info(
-                "Pianificatore: nessun JSON nella risposta (budget %d) | "
-                "risposta: %s",
+                "Pianificatore: risposta JSON inutilizzabile "
+                "(budget %d, finish_reason=%s) | risposta: %s",
                 max_tokens,
+                finish_reason,
                 " ".join(str(text or "").split())[:240],
             )
+            if finish_reason != "length":
+                return None
         return None
 
     def plan_action(
@@ -676,7 +681,7 @@ class IsolaPlanner:
             # richiesta che Emi non ha mai fatto.
             user += (f"Percezione ambientale ({origine}) — NON e' un "
                      f"messaggio di Emi:\n{_clip(message, 600)}")
-        raw = self._ask_json(system, user, budgets=(1100, 1800), temperature=0.6)
+        raw = self._ask_json(system, user, budgets=(1100, 1800), temperature=0.6, response_schema=PLAN_RESPONSE_SCHEMA)
         plan = sanitize_plan(raw, min_steps=MIN_STEPS, max_steps=MAX_STEPS)
         if plan and plan.get("azione"):
             # Decisione unica: gli ostacoli non aprono un secondo ciclo
@@ -741,7 +746,7 @@ class IsolaPlanner:
             user += f"Posizione attuale di Isola: {posizione.strip()[:80]}\n"
         if positions.strip():
             user += "STATO DI PRESENZA VERIFICATO:\n" + positions.strip()[:240] + "\n"
-        raw = self._ask_json(system, user, budgets=(700, 900), temperature=0.6)
+        raw = self._ask_json(system, user, budgets=(700, 900), temperature=0.6, response_schema=AFK_RESPONSE_SCHEMA)
         return sanitize_afk(raw)
 
     def valuta_ripresa(
@@ -793,7 +798,8 @@ class IsolaPlanner:
         try:
             raw = self._ask_json(
                 self._system_per_compito(RIPRESA_SYSTEM_PROMPT), user,
-                budgets=(300, 600), temperature=0.2
+                budgets=(300, 600), temperature=0.2,
+                response_schema=RIPRESA_RESPONSE_SCHEMA,
             )
         except Exception:  # noqa: BLE001 — nessuna eccezione deve uscire da qui
             # Il chiamante ha un try/finally sul thread, ma un errore non
