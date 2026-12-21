@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.8
+version: 0.1.9
+
+0.1.9 — ESTRAZIONE RISPOSTE WORKER MULTIMODALI CONDIVISA
+  Aggiunge estrai_contenuto_worker(): normalizza le risposte multimodali
+  del worker/endpoint OpenAI-compatible e rifiuta output troncati.
 
 0.1.8 — PARSER JSON BILANCIATO CONDIVISO
   Aggiunta estrai_oggetto_json(): estrae il primo oggetto JSON valido
@@ -128,6 +132,41 @@ _ETICHETTE = {
 # Tipo di richiesta: solo "chat" genera testo.
 _TIPO_CHAT = "chat"
 _TIPO_MODELS = "models"
+
+
+def estrai_contenuto_worker(esito: Any) -> str:
+    """Estrae il testo visibile da una risposta worker/OpenAI.
+
+    Accetta sia il formato interno {"message": ..., "finish_reason": ...}
+    sia il formato OpenAI-compatible {"choices": [...]}. I blocchi
+    multimodali non testuali vengono ignorati; output troncati vengono
+    rifiutati esplicitamente.
+    """
+    if not isinstance(esito, dict):
+        return ""
+
+    messaggio = esito.get("message")
+    finish_reason = esito.get("finish_reason")
+    if not isinstance(messaggio, dict):
+        scelte = esito.get("choices") or []
+        if scelte and isinstance(scelte[0], dict):
+            scelta = scelte[0]
+            messaggio = scelta.get("message")
+            finish_reason = scelta.get("finish_reason", finish_reason)
+
+    if finish_reason == "length":
+        raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
+    if not isinstance(messaggio, dict):
+        return ""
+
+    contenuto = messaggio.get("content")
+    if isinstance(contenuto, list):
+        contenuto = "".join(
+            str(blocco.get("text") or "")
+            for blocco in contenuto
+            if isinstance(blocco, dict) and blocco.get("type") == "text"
+        )
+    return str(contenuto or "").strip()
 
 
 def fix_mojibake(testo: str) -> str:
