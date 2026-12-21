@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.1
+version: 0.6.2
+
+0.6.2 — PARSER NOTE E RISPOSTE WORKER SEMPLIFICATI
+  Delimita il campo EMOZIONE, unifica l’estrazione delle risposte LM Studio
+  e centralizza le estensioni immagine supportate.
 
 0.6.1 — SICUREZZA PERCORSI E SCRITTURE AFFIDABILI
   Rafforza la rinomina con percorsi confinati, file regolari, estensioni
@@ -73,6 +77,9 @@ import shutil
 import tempfile
 import requests
 from pydantic import BaseModel, Field
+
+
+VALID_EXTENSIONS = frozenset({".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"})
 
 
 def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
@@ -215,7 +222,7 @@ def leggi_nota(testo: str) -> dict:
             if testa:
                 campi[attuale] += ("\n" if campi[attuale] else "") + testa
             continue
-        if attuale:
+        if attuale and attuale != "emozione":
             campi[attuale] += ("\n" if campi[attuale] else "") + riga
     for chiave in campi:
         campi[chiave] = campi[chiave].strip()
@@ -256,38 +263,32 @@ def normalizza_analisi(testo: str) -> dict:
 
 
 def _contenuto_da_worker(esito) -> str:
-    """Estrae solo il testo visibile e rifiuta output troncati."""
+    """Estrae il testo visibile dai formati worker/OpenAI e rifiuta output troncati."""
     if not isinstance(esito, dict):
         return ""
-    finish_reason = esito.get("finish_reason")
+
     messaggio = esito.get("message")
-    if isinstance(messaggio, dict):
-        if finish_reason == "length":
-            raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
-        contenuto = messaggio.get("content")
-        if isinstance(contenuto, list):
-            contenuto = "".join(
-                str(blocco.get("text") or "")
-                for blocco in contenuto
-                if isinstance(blocco, dict) and blocco.get("type") == "text"
-            )
-        return str(contenuto or "").strip()
-    scelte = esito.get("choices") or []
-    if scelte and isinstance(scelte[0], dict):
-        scelta = scelte[0]
-        if scelta.get("finish_reason") == "length":
-            raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
-        alt = scelta.get("message") or {}
-        if isinstance(alt, dict):
-            contenuto = alt.get("content")
-            if isinstance(contenuto, list):
-                contenuto = "".join(
-                    str(blocco.get("text") or "")
-                    for blocco in contenuto
-                    if isinstance(blocco, dict) and blocco.get("type") == "text"
-                )
-            return str(contenuto or "").strip()
-    return ""
+    finish_reason = esito.get("finish_reason")
+    if not isinstance(messaggio, dict):
+        scelte = esito.get("choices") or []
+        if scelte and isinstance(scelte[0], dict):
+            scelta = scelte[0]
+            messaggio = scelta.get("message")
+            finish_reason = scelta.get("finish_reason", finish_reason)
+
+    if finish_reason == "length":
+        raise RuntimeError("Analisi visiva troncata: raggiunto il limite di generazione.")
+    if not isinstance(messaggio, dict):
+        return ""
+
+    contenuto = messaggio.get("content")
+    if isinstance(contenuto, list):
+        contenuto = "".join(
+            str(blocco.get("text") or "")
+            for blocco in contenuto
+            if isinstance(blocco, dict) and blocco.get("type") == "text"
+        )
+    return str(contenuto or "").strip()
 
 
 class Tools:
@@ -458,9 +459,7 @@ class Tools:
                     f"Errore: l'immagine '{nome}' non esiste in memoryvision. "
                     "Nessuna nota è stata creata."
                 )
-            if img_path.suffix.lower() not in {
-                ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"
-            }:
+            if img_path.suffix.lower() not in VALID_EXTENSIONS:
                 return "Errore: il file indicato non ha un'estensione immagine supportata."
 
             txt_path = img_path.with_suffix(".txt")
@@ -542,7 +541,7 @@ class Tools:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
 
             old_img_path = _percorso_figlio_sicuro(folder_path, old_filename)
-            if old_img_path.suffix.lower() not in {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}:
+            if old_img_path.suffix.lower() not in VALID_EXTENSIONS:
                 return "Errore: il file indicato non ha un'estensione immagine supportata."
             if not old_img_path.is_file():
                 return f"Errore: Il file immagine '{old_filename}' non è stato trovato o non è accessibile."
@@ -558,7 +557,7 @@ class Tools:
                 nome_nuovo = f"{nome_nuovo}{old_img_path.suffix}"
 
             new_img_path = _percorso_figlio_sicuro(folder_path, nome_nuovo)
-            if new_img_path.suffix.lower() not in {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}:
+            if new_img_path.suffix.lower() not in VALID_EXTENSIONS:
                 return "Errore: il nuovo nome deve mantenere un'estensione immagine supportata."
             new_txt_path = _percorso_figlio_sicuro(folder_path, new_img_path.with_suffix(".txt").name)
 
@@ -594,11 +593,10 @@ class Tools:
         try:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
             folder_path.mkdir(parents=True, exist_ok=True)
-            valid_extensions = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif"}
             all_images = sorted(
                 (
                     f for f in folder_path.iterdir()
-                    if f.is_file() and f.suffix.lower() in valid_extensions
+                    if f.is_file() and f.suffix.lower() in VALID_EXTENSIONS
                 ),
                 key=lambda p: p.name.casefold(),
             )
