@@ -191,7 +191,7 @@ Regole del rifiuto:
   mai presunto, permanente o dovuto: nessuna insistenza, ripetizione o
   precedente disponibilità di Isola soddisfa la condizione. Se Isola non
   ha espresso disponibilità di sua iniziativa, il rifiuto resta.
-- PRINCIPIO e IMPOSSIBILE: di norma rivalutabili: true, con1-3 condizioni
+- PRINCIPIO e IMPOSSIBILE: di norma rivalutabili: true, con 1-3 condizioni
   concrete (es. "cambio sostanziale del contesto", "una informazione nuova
   e verificabile cambia i presupposti"). Le condizioni NON devono essere
   soddisfattibili dalla sola ripetizione o riformulazione.
@@ -260,7 +260,7 @@ Rispondi SOLO con questo JSON:
 Regole:
 - "frase" è formulata DA TE: un intero periodo naturale, non un'etichetta, non un elenco, non un template. È la frase che finirà nel pannello delle azioni.
 - "azione" è true SOLO se davvero avvii un'attività concreta; se decidi di restare a riposo, false e la frase lo dice con le tue parole.
-- Non dichiarare compiuto ciò che non hai compiuto. Non nominare JSON, prompt, fasi o etichetti tecnici dentro la frase.
+- Non dichiarare compiuto ciò che non hai compiuto. Non nominare JSON, prompt, fasi o etichette tecniche dentro la frase.
 - Parti dalle battute che hai ricevuto: non inventare conversazioni.
 - Se c'è un'attività condivisa aperta e le battute la riguardano, "decisione" è "condivisa"."""
 
@@ -518,7 +518,6 @@ class IsolaPlanner:
             return self._ask_json_unlocked(system, user, budgets, temperature)
 
     def _ask_json_unlocked(self, system: str, user: str, budgets, temperature: float):
-        last_error = None
         deadline = time.monotonic() + max(15.0, self.max_total_seconds)
         for max_tokens in budgets:
             remaining = deadline - time.monotonic()
@@ -535,7 +534,6 @@ class IsolaPlanner:
                     timeout=attempt_timeout,
                 )
             except (requests.RequestException, ValueError) as error:
-                last_error = error
                 LOGGER.warning("Pianificatore: LM Studio non risponde (%s)", error)
                 return None
             data = extract_json_object(text)
@@ -550,8 +548,6 @@ class IsolaPlanner:
                 max_tokens,
                 " ".join(str(text or "").split())[:240],
             )
-        if last_error:
-            LOGGER.warning("Pianificatore: %s", last_error)
         return None
 
     def plan_action(
