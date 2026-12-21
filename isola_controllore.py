@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.3
+version: 1.4.4
+
+1.4.4 — SINCRONIZZAZIONE DELLE TRANSIZIONI CHAT/RIPOSO
+  Un lock dedicato coordina timestamp e stato chat. Il passaggio al
+  riposo ricontrolla sotto lock che non sia arrivato un messaggio nuovo;
+  notifiche UI e sospensione delle azioni restano fuori dalla sezione critica.
 
 1.4.3 — IMPORT COGNIZIONE DAL MOTORE UNIFICATO
   Cognizione viene importata direttamente da isola_cognitive_engine;
@@ -771,6 +776,9 @@ class Controllore:
         self._pensieri_abilitati.set()
         self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
 
+        # Stato chat e timestamp formano un'unica transizione: il tick non
+        # deve poter chiudere una chat dopo l'arrivo di un nuovo messaggio.
+        self._mx_stato_chat = threading.Lock()
         self._ultimo_messaggio = 0.0
         # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA.
         # _ultimo_messaggio e' monotonic (serve per ATTESA_RIPRESA_S);
@@ -1037,11 +1045,16 @@ class Controllore:
                     self._sintesi_in_corso.discard(tid)
 
     def segnala_attivita_chat(self, motivo: str = "chat in corso") -> None:
-        self.cognizione.segnala_attivita(motivo)
-        self._ultimo_messaggio = time.monotonic()
-        # H24 Fase 2, passo 5: l'orologio di parete va aggiornato qui,
-        # ma la FINESTRA dell'assenza si legge prima (vedi _inoltra).
-        self._ultimo_messaggio_orologio = time.strftime("%Y-%m-%d %H:%M:%S")
+        # Stato cognitivo e i due timestamp vengono pubblicati insieme:
+        # il tick non può osservare una combinazione intermedia.
+        monotonic = time.monotonic()
+        orologio = time.strftime("%Y-%m-%d %H:%M:%S")
+        with self._mx_stato_chat:
+            self.cognizione.segnala_attivita(motivo)
+            self._ultimo_messaggio = monotonic
+            # H24 Fase 2, passo 5: l'orologio di parete viene aggiornato
+            # insieme al monotonic; _inoltra cattura prima la finestra.
+            self._ultimo_messaggio_orologio = orologio
         self._mostra_stato(f"Chat attiva — {motivo}")
         # H24 Fase 2, passo 2: il SOSPENSIONE avviene QUI, al messaggio,
         # non al riposo. Ogni messaggio successivo rinfresca solo
@@ -1112,17 +1125,22 @@ class Controllore:
         stimolo va riconvalidato, non temporizzato, per non ritardare il
         ricongiungimento.
         """
-        if self.cognizione.chat_attiva:
-            return True
-        return (time.monotonic() - self._ultimo_messaggio) < ATTESA_RIPRESA_S
+        with self._mx_stato_chat:
+            if self.cognizione.chat_attiva:
+                return True
+            return (time.monotonic() - self._ultimo_messaggio) < ATTESA_RIPRESA_S
 
     def segnala_riposo_chat(self) -> None:
-        if not self.cognizione.chat_attiva:
-            return
-        self.cognizione.segnala_riposo()
-        # il pensiero che seguira' riparte dal corpo, come nel motore
-        # originale ("RIPRESA DOPO ATTIVITA")
-        self._ripresa_dopo_chat = True
+        # Il controllo della scadenza e la transizione sono atomici rispetto
+        # a segnala_attivita_chat(): un messaggio appena arrivato vince.
+        with self._mx_stato_chat:
+            if not self.cognizione.chat_attiva:
+                return
+            if time.monotonic() - self._ultimo_messaggio < self._attesa_riposo:
+                return
+            self.cognizione.segnala_riposo()
+            self._ripresa_dopo_chat = True
+        # Callback esterne sempre fuori dal lock.
         self._mostra_stato("A riposo — il flusso di pensiero riprende")
 
     # ------------------------------------------------------------------
@@ -2929,8 +2947,9 @@ class Controllore:
         # finestra partirebbe da questo messaggio e non da quello
         # precedente. Orologio di parete per SQLite + monotonic per la
         # soglia: due valori, due usi, nessuna confusione.
-        self._finestra_assenza = (
-            self._ultimo_messaggio_orologio, self._ultimo_messaggio)
+        with self._mx_stato_chat:
+            self._finestra_assenza = (
+                self._ultimo_messaggio_orologio, self._ultimo_messaggio)
         self.segnala_attivita_chat()
 
         # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
