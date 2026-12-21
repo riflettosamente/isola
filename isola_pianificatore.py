@@ -1,9 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.2
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.3
 # =====================================================================
-# 0.17.2 — BOOLEANI PYTHON NEGLI SCHEMI JSON
-#   Usa True/False Python negli enum dello schema, evitando NameError
-#   durante l'importazione del modulo.
+# 0.17.3 — BONIFICA DEL PIANIFICATORE
+#   Validazione stretta del booleano azione, schema coerente con il
+#   contratto (imprevisto sempre null) e commenti aggiornati.
 # 0.17.1 — TIMEOUT PER TENTATIVO NEL WORKER CONDIVISO
 #   Propaga al gestore LLM il timeout calcolato dal budget del Planner.
 # 0.17.0 — JSON STRUTTURATO E RETRY SU TRONCAMENTO
@@ -45,16 +45,17 @@
 #   Tutti i compiti decisionali usano prima il testo identitario già
 #   caricato dalla Conversazione; i prompt specifici definiscono solo
 #   il compito e il formato. Lo Statuto non viene duplicato.
-# Modulo autonomo (solo libreria standard + requests). Fa due lavori,
-# entrambi con UNA chiamata a LM Studio:
+# Modulo autonomo (libreria standard + requests). Gestisce tre decisioni,
+# ciascuna con una singola chiamata a LM Studio:
 #
-#   plan_action(messaggio)  -> decide se Emi sta chiedendo a Isola di
-#                              compiere un'azione fisica e, in caso,
-#                              ne genera il piano narrativo.
+#   plan_action(messaggio) -> classifica richiesta/percezione/iniziativa
+#                              e, se necessario, genera un piano fisico.
+#   decidi_afk(...)        -> decide se Isola avvia un'attività autonoma.
+#   valuta_ripresa(...)    -> decide se riprendere un'attività sospesa.
 #
-# Il piano e' SOLO narrativo/simulato. Ogni passo porta anche un campo
-# facoltativo "intent" (muovi, prendi, ...) con oggetto e luogo: oggi e'
-# ignorato, domani lo leggera' l'ambiente virtuale (Python Arcade).
+# I passi contengono testo narrativo e metadati strutturati (intent,
+# oggetto, luogo) normalizzati dal modulo di validazione e usati dal
+# motore operativo.
 #
 # Il ragionamento del modello (LM Studio con "separate reasoning_content"
 # disattivo) arriva mescolato al contenuto: qui viene ripulito prima di
@@ -122,7 +123,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.2"
+PLANNER_VERSION = "v0.17.3"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -369,7 +370,11 @@ def sanitize_plan(
 
     Il log del troncamento resta qui, fuori dal modulo di validazione.
     """
-    if isinstance(raw, dict) and raw.get("azione"):
+    # Il campo è un booleano JSON: non accettare stringhe come "false",
+    # che in Python sono truthy e potrebbero avviare un piano per errore.
+    if not isinstance(raw, dict) or not isinstance(raw.get("azione"), bool):
+        return None
+    if raw.get("azione") is True:
         raw_steps = raw.get("passi") or []
         try:
             count = len(raw_steps)
@@ -377,7 +382,7 @@ def sanitize_plan(
             count = 0
         if count > max_steps:
             LOGGER.warning(
-                "Piano troncato da %d a %d passi (limite fase)",
+                "Piano ridotto da %d a %d passi (limite configurato)",
                 count, max_steps,
             )
     return validate_plan(raw, min_steps=min_steps, max_steps=max_steps)
@@ -400,10 +405,8 @@ PLAN_RESPONSE_SCHEMA = {
             "oggetto": {"type": "string"}, "luogo": {"type": "string"}
         }, "required": ["testo"]}},
 
-        "imprevisto": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {
-            "domanda": {"type": "string"}, "dopo_passo": {"type": "integer"},
-            "probabilita": {"type": "number"}, "passi_dopo": {"type": "array", "items": {"type": "object"}}
-        }}]},
+        # Il planner attuale non apre rivalutazioni nello stesso episodio.
+        "imprevisto": {"type": "null"},
         "conclusione": {"type": "string"}, "rifiuto": {"type": "string"},
         "ragione": {"type": "string"},
         "categoria": {"type": "string", "enum": ["AUTOLESIONE", "VIOLENZA", "PERICOLO", "PRINCIPIO", "IMPOSSIBILE", "INTIMITA"]},
