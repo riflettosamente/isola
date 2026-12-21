@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: eba56cdd5d785e77922bea0cd580972606734344.
+- Snapshot del codice analizzato: 9572ed4957208cb556fa43b0cf8cc5c4190a5b28.
 - VERIFICA.md aggiornato al passaggio 4 di isola_conversazione.py,
-  commit: ee2d372b4dfedb8396022c534d870428b805480b.
+  commit: 814729eae89cd8bbc02cb178132efc0c8953dabf.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -62,7 +62,7 @@ invariati schema strumenti, audit, notifiche, limiti dei giri,
 risultati e persistenza.
 
 Codice: commit eba56cdd5d785e77922bea0cd580972606734344,
-blob 6f8d6fd7b441a526e97890130cfc2115e0fd1a57.
+blob 766cb48fde8b3c462f7da30c7421f706f966b971.
 Verifica: commit documentazione VERIFICA.md
 ee2d372b4dfedb8396022c534d870428b805480b.
 
