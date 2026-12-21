@@ -1,6 +1,6 @@
-version: 2.72.0
+version: 2.73.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.72.0 — 21-12-2026
+Versione: 2.73.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1907,3 +1907,14 @@ Modifiche:
 Corretto il backslash singolo prima di `data` nell'esempio del percorso Windows nella docstring del modulo. Il percorso ora usa escape espliciti e non genera più il warning relativo alla sequenza `\d`. Nessuna modifica alla logica o ai percorsi effettivamente utilizzati dal programma.
 
 Verifica statica del testo sorgente: eseguita. Non eseguiti `py_compile` o avvio runtime.
+
+
+## Completamento correzione escape dei percorsi nella docstring memoria
+
+**Codice:** `isola_memoria.py` v0.2.8  
+**Commit:** `1684735c3d8a05fed4172ada4acdecc2ec83e7b1`  
+**Blob:** `7d51acc0de875fdac98097a70796e6777faeb310`
+
+La prima correzione aveva sistemato il percorso uploads ma lasciato due occorrenze con backslash singolo nelle righe database e proiezione. Sono stati corretti tutti i percorsi della sezione PERCORSI della docstring, raddoppiando i backslash prima di `data`. Nessuna modifica alla logica applicativa o ai percorsi runtime.
+
+Verifica statica dell'intera docstring e delle tre righe di percorso: eseguita. Non eseguiti `py_compile` o avvio runtime.
