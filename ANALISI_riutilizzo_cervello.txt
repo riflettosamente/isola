@@ -1,6 +1,6 @@
-version: 2.54.0
+version: 2.55.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.54.0 — 21-12-2026
+Versione: 2.55.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: ed352f7049bd308005df4b8e491fcc6e5c6af7fa.
+- Snapshot del codice analizzato: 1836dda4dca1e3905eb81419581eeb382790bf5f.
 - VERIFICA.md aggiornato alla conversazione 0.5.30 e alla rimozione di isola_pensiero.pyw,
   commit: 76d512038cf167fbdc713dd55e06cecc51f7b1c2.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
@@ -1489,3 +1489,24 @@ commenti che documentano la provenienza storica di porzioni migrate.
 La cancellazione non modifica il motore corrente e non elimina la
 possibilità di recuperare il vecchio file dalla cronologia Git.
 Nessun altro sorgente è stato modificato in questo intervento.
+
+
+==============================================================
+AGGIORNAMENTO 2.55.0 — CONVERSAZIONE v0.5.31
+21-12-2026
+==============================================================
+
+Commit codice: 1836dda4dca1e3905eb81419581eeb382790bf5f
+Blob isola_conversazione.py: 588774bfcb08e9f9cf0f3f29eb9bcdd9df8e4a0a
+Commit VERIFICA.md: e00d02eab9298639861d879c73caf64ba76b751a
+
+Chiuso il bypass dei tool mnemonici quando la richiesta contiene una
+data impossibile. Il blocco ora agisce anche sul payload inviato a Gemma:
+sono esclusi ricordi, ricordi_webui, find_memory_by_keyword,
+list_memories, read_log_file e check_visual_memories. Gli strumenti non
+mnemonici rimangono disponibili. Se non restano strumenti, il campo tools
+viene rimosso del tutto.
+
+La modifica non cambia il percorso delle richieste con date valide né
+la disponibilità dei tool di memoria negli altri turni. Non sono stati
+eseguiti py_compile, test automatici o prove runtime con LM Studio/Windows.
