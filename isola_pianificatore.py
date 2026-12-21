@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.4
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.5
 # =====================================================================
+# 0.17.5 — VALIDAZIONE E SCHEMA COERENTI
+#   Enum derivati dalle costanti; validate_plan() verifica i tipi anche
+#   quando è chiamata direttamente. Prompt condiviso più compatto.
 # 0.17.4 — ACCORPAMENTO DEL VALIDATORE
 #   Le funzioni pure di normalizzazione e validazione sono nello stesso
 #   modulo del Planner; rimosso il modulo separato senza cambiare i contratti.
@@ -126,7 +129,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.4"
+PLANNER_VERSION = "v0.17.5"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -193,9 +196,9 @@ def validate_plan(
     Restituisce un esito conversazionale/rifiuto, un piano eseguibile
     strutturalmente oppure None se il contenuto non è utilizzabile.
     """
-    if not isinstance(raw, dict):
+    if not isinstance(raw, dict) or not isinstance(raw.get("azione"), bool):
         return None
-    if not raw.get("azione"):
+    if raw.get("azione") is False:
         out: Dict[str, Any] = {
             "azione": False,
             "attivita_condivisa_conclusa": (
@@ -221,7 +224,9 @@ def validate_plan(
                 out["condizioni"] = [single] if single else []
         return out
 
-    raw_steps = raw.get("passi") or []
+    raw_steps = raw.get("passi", [])
+    if not isinstance(raw_steps, list):
+        return None
     steps = [
         step for step in (sanitize_step(item) for item in raw_steps)
         if step
@@ -244,6 +249,8 @@ def validate_plan(
         "conclusione": _clip(raw.get("conclusione")),
     }
 
+    # Compatibilità difensiva per eventuali input legacy: lo schema e
+    # plan_action() mantengono oggi imprevisto obbligatoriamente null.
     obstacle = raw.get("imprevisto")
     if isinstance(obstacle, dict):
         question = _clip(obstacle.get("domanda"))
@@ -338,7 +345,7 @@ REGOLE DEL PIANO
 - "luogo" è destinazione fisica solo con intent "muovi"; negli altri casi descrive il luogo dell'azione e non sposta Isola. Un "muovi" senza destinazione non sposta Isola. Se il testo dice che Isola entra, torna, raggiunge o si sposta in un'altra stanza, deve esserci il corrispondente passo "muovi".
 - "imprevisto" è sempre null: la decisione è completa in questa chiamata, senza attese, chiarimenti o rivalutazioni nello stesso episodio.
 - "condivisa" è true se un'attività condivisa aperta viene proseguita/ripresa/ampliata secondo l'istruzione contestuale, anche senza ripetere «insieme». Se Emi propone un obiettivo realmente diverso, false, ma non chiudere per questo l'attività precedente. Senza attività aperta, true solo se Emi dichiara chiaramente che lo fate insieme («insieme», «tu e io», «a due», «per entrambi», «continuiamo la nostra...»); altrimenti false. Campo sempre presente.
-- "attivita_condivisa_conclusa": se è fornito il blocco separato «ATTIVITÀ CONDIVISA APERTA DA VALUTARE», true solo quando Emi dichiara chiaramente e intenzionalmente conclusa proprio quell'attività; false per prosecuzione, ripresa, ampliamento, cambio argomento/attività, pausa o ambiguità. Un nuovo obiettivo o "condivisa": false non significa conclusione. Non dedurre conclusioni da stanchezza o cambio di argomento. Senza quel blocco, o se l'ingresso non è un messaggio di Emi, sempre false. Deve essere booleano JSON.
+- "attivita_condivisa_conclusa": senza il blocco separato di valutazione, o se l'ingresso non è un messaggio di Emi, restituisci sempre false. Se il blocco è presente, segui l'istruzione condizionale ricevuta nel messaggio. Il campo deve essere un booleano JSON.
 - "frase": una sola frase completa, naturale, in prima persona, che esprime l'attività scelta; è il testo principale del TAB AZIONI, non elencare i passi, non usare etichette tecniche e non dichiarare già compiuto ciò che deve ancora accadere.
 - "conclusione": riepilogo fattuale e neutro dell'esito, solo per motore e memoria, mai per il TAB.
 - Per una verifica scegli tu l'esito, di solito positivo; puoi usare ironia/autoironia se adatta a Isola.
@@ -473,9 +480,6 @@ def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------
-# Validazione del piano
-# ---------------------------------------------------------------------
-# ---------------------------------------------------------------------
 # FASE H24-1 — INIZIATIVA AUTONOMA: il terzo tipo di ingresso.
 # Non e' una richiesta di Emi e non e' una percezione ambientale: Gemma
 # deve ricevere l'ora, la fascia della giornata e la posizione di Isola,
@@ -517,12 +521,9 @@ def sanitize_plan(
     if not isinstance(raw, dict) or not isinstance(raw.get("azione"), bool):
         return None
     if raw.get("azione") is True:
-        raw_steps = raw.get("passi") or []
-        try:
+        raw_steps = raw.get("passi", [])
+        if isinstance(raw_steps, list) and len(raw_steps) > max_steps:
             count = len(raw_steps)
-        except TypeError:
-            count = 0
-        if count > max_steps:
             LOGGER.warning(
                 "Piano ridotto da %d a %d passi (limite configurato)",
                 count, max_steps,
@@ -543,7 +544,7 @@ PLAN_RESPONSE_SCHEMA = {
         "frase": {"type": "string"},
         "passi": {"type": "array", "items": {"type": "object", "properties": {
             "testo": {"type": "string"}, "durata": {"type": "number"},
-            "intent": {"type": "string", "enum": ["muovi", "prendi", "posa", "apri", "chiudi", "usa", "aspetta", "guarda", "cerca", "parla", "altro"]},
+            "intent": {"type": "string", "enum": list(ALLOWED_INTENTS)},
             "oggetto": {"type": "string"}, "luogo": {"type": "string"}
         }, "required": ["testo"]}},
 
@@ -551,7 +552,7 @@ PLAN_RESPONSE_SCHEMA = {
         "imprevisto": {"type": "null"},
         "conclusione": {"type": "string"}, "rifiuto": {"type": "string"},
         "ragione": {"type": "string"},
-        "categoria": {"type": "string", "enum": ["AUTOLESIONE", "VIOLENZA", "PERICOLO", "PRINCIPIO", "IMPOSSIBILE", "INTIMITA"]},
+        "categoria": {"type": "string", "enum": sorted(REFUSAL_CATEGORIES)},
         "rivalutabile": {"type": "boolean"}, "condizioni": {"type": "array", "items": {"type": "string"}}
     },
     "required": ["azione"],
@@ -765,6 +766,11 @@ class IsolaPlanner:
         attivita_condivisa: str = "",
         valuta_conclusione_condivisa: bool = False,
     ) -> Optional[Dict[str, Any]]:
+        """None = errore (LM Studio non raggiungibile o risposta inutilizzabile).
+
+        conversation: battute recenti della chat (ruoli conservati), così
+        la decisione avviene sulla stessa realtà che vede la conversazione.
+        """
         # "posizione" resta la posizione di Isola (punto di partenza).
         # "positions" contiene lo stato di presenza verificato, senza
         # rivelare la stanza di Emi quando le due posizioni sono diverse.
@@ -773,9 +779,6 @@ class IsolaPlanner:
         #   origine="iniziativa" -> FASE H24-1: iniziativa autonoma di Isola
         #   altro                -> percezione ambientale (rumore)
         # In nessun caso l'ingresso va confuso con una richiesta di Emi.
-        """None = errore (LM Studio non raggiungibile o risposta inutilizzabile).
-        conversation: battute recenti della chat (ruoli conservati), così
-        la decisione avviene sulla stessa realta' che vede la conversazione."""
         system = self._system_per_compito(PLAN_SYSTEM_PROMPT, persona=persona)
         valuta_conclusione_condivisa = bool(
             valuta_conclusione_condivisa
