@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.2
+version: 0.3.3
+
+0.3.3 — ORDINAMENTO E LIMITI RICERCA DIARI
+  list_memories() e find_memory_by_keyword() ordinano i diari per data
+  reale decrescente e numero progressivo. La ricerca abbassa ogni riga
+  una sola volta e limita l'output a 40 frammenti e 12000 caratteri.
 
 0.3.2 — SCRITTURA ATOMICA DELLE INTUIZIONI ESPLORATE
   marca_intuizione_esplorata() scrive su file temporaneo e pubblica con
@@ -151,6 +156,17 @@ class Tools:
         """
         m = re.search(r"_(\d{2}-\d{2}-\d{4})(?:_\d+)?\.", str(nome_file or ""))
         return m.group(1) if m else ""
+
+    def _chiave_ordinamento_memoria(self, file_path: Path) -> tuple:
+        """Ordina i diari dal più recente, usando data e numero reali."""
+        data = self._data_di(file_path.name)
+        try:
+            giorno = datetime.strptime(data, "%d-%m-%Y")
+        except ValueError:
+            giorno = datetime.min
+        numero_match = re.search(r"_(\d+)\.md$", file_path.name)
+        numero = int(numero_match.group(1)) if numero_match else 0
+        return giorno, numero, file_path.name.casefold()
 
     @staticmethod
     def _normalizza_data(data) -> str:
@@ -365,17 +381,20 @@ class Tools:
             if not self.discussions_dir.exists():
                 return "La cartella dei log non esiste ancora."
             files = sorted(
-                f.name
-                for f in self.discussions_dir.iterdir()
-                if f.is_file() and f.name.startswith("discussione_")
+                (
+                    f for f in self.discussions_dir.iterdir()
+                    if f.is_file() and f.name.startswith("discussione_")
+                ),
+                key=self._chiave_ordinamento_memoria,
+                reverse=True,
             )
             if not files:
                 return "Nessun file di log trovato."
-            # nome file + DATA: il modello puo' scegliere senza conoscere
-            # il nome in anticipo, e puo' passare la data a read_log_file.
+            # I diari sono mostrati dal più recente al più vecchio.
             righe = [
-                f"{n}" + (f"  (data {self._data_di(n)})" if self._data_di(n) else "")
-                for n in files
+                f"{file.name}"
+                + (f"  (data {self._data_di(file.name)})" if self._data_di(file.name) else "")
+                for file in files
             ]
             return "File di memoria disponibili:\n" + "\n".join(righe)
         except Exception as e:
@@ -383,43 +402,74 @@ class Tools:
 
     def find_memory_by_keyword(self, query: str) -> str:
         """
-        Cerca parole o frasi nei file di memoria delle discussioni.
-        Restituisce esclusivamente i frammenti corrispondenti.
+        Cerca parole o frasi nei diari, dal più recente al più vecchio.
+        Restituisce frammenti ordinati con un tetto di risultati e caratteri.
         """
         try:
             if not self.discussions_dir.exists():
                 return "La cartella dei log non esiste ancora."
-            query_lower = query.lower().strip()
+            query_lower = str(query or "").lower().strip()
             if not query_lower:
                 return "Specificare una parola o una frase da cercare."
-            results = []
-            for file in self.discussions_dir.iterdir():
-                if not (file.is_file() and file.name.startswith("discussione_")):
-                    continue
-                # il FILE si legge ORIGINALE: la ricerca e' case
-                # insensitive (query_lower) ma i frammenti restano come
-                # scritti, con maiuscole, nomi propri e formattazione.
-                content = file.read_text(encoding="utf-8")
-                if query_lower in content.lower():
-                    lines = content.split("\n")
-                    for i, line in enumerate(lines):
-                        if query_lower in line.lower():
-                            following = lines[i + 1] if i + 1 < len(lines) else ""
-                            # nome file + DATA (dal nome
-                            # discussione_DD-MM-YYYY_N.md): il modello
-                            # puo' poi richiamare read_log_file() senza
-                            # dover conoscere il nome in anticipo.
-                            data = self._data_di(file.name)
-                            risultato = (
-                                f"In {file.name}"
-                                + (f" (data {data})" if data else "")
-                                + f":\n{line}\n{following}"
-                            )
-                            if risultato not in results:
-                                results.append(risultato)
-            if not results:
-                return f"Nessun ricordo trovato per " f"la parola chiave: '{query}'."
-            return "Ecco i frammenti di memoria trovati:\n\n" + "\n\n".join(results)
+
+            files = sorted(
+                (
+                    f for f in self.discussions_dir.iterdir()
+                    if f.is_file() and f.name.startswith("discussione_")
+                ),
+                key=self._chiave_ordinamento_memoria,
+                reverse=True,
+            )
+            risultati = []
+            visti = set()
+            caratteri = 0
+            limite_risultati = 40
+            limite_caratteri = 12000
+            limite_raggiunto = False
+
+            for file_path in files:
+                # Si legge il file una volta e si normalizza ogni riga
+                # una sola volta, senza due scansioni lower() complete.
+                lines = file_path.read_text(encoding="utf-8").splitlines()
+                lower_lines = [line.lower() for line in lines]
+                data = self._data_di(file_path.name)
+
+                for indice, (line, lower_line) in enumerate(zip(lines, lower_lines)):
+                    if query_lower not in lower_line:
+                        continue
+                    following = lines[indice + 1] if indice + 1 < len(lines) else ""
+                    risultato = (
+                        f"In {file_path.name}"
+                        + (f" (data {data})" if data else "")
+                        + f":\n{line}\n{following}"
+                    )
+                    if risultato in visti:
+                        continue
+                    if len(risultati) >= limite_risultati:
+                        limite_raggiunto = True
+                        break
+                    spazio = limite_caratteri - caratteri
+                    if spazio <= 0:
+                        limite_raggiunto = True
+                        break
+                    if len(risultato) > spazio:
+                        risultato = risultato[:spazio]
+                        limite_raggiunto = True
+                    risultati.append(risultato)
+                    visti.add(risultato)
+                    caratteri += len(risultato)
+                    if limite_raggiunto:
+                        break
+                if limite_raggiunto:
+                    break
+
+            if not risultati:
+                return f"Nessun ricordo trovato per la parola chiave: '{query}'."
+            nota = (
+                "\n\n[Risultati limitati: mostrati i frammenti più recenti entro il tetto previsto.]"
+                if limite_raggiunto else ""
+            )
+            return "Ecco i frammenti di memoria trovati:\n\n" + "\n\n".join(risultati) + nota
         except Exception as e:
             return f"Errore durante la ricerca: {str(e)}"
 
