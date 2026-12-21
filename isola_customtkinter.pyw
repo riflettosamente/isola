@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.3
+version: 1.8.4
+
+1.8.4 — MEMORIA AUTOBIOGRAFICA NELLE INIZIATIVE AFK
+  CicloPonte riutilizza il recupero autobiografico della Conversazione
+  negli spunti AFK, mantenendo il contesto entro 600 caratteri.
+  Nessun nuovo archivio o accesso SQLite duplicato.
 
 1.8.3 — RESOCONTO DELLE ATTIVITÀ CONDIVISE AFK
   Lo strumento corporeo notifica il Controllore solo quando la conclusione
@@ -288,6 +293,7 @@ class CicloPonte:
         azioni: Any,
         pianificatore: Optional[Any] = None,
         cognizione: Optional[Any] = None,
+        autobiografia: Optional[Callable[[], str]] = None,
         *,
         intervallo_s: float = INTERVALLO_PONTE_S,
     ) -> None:
@@ -296,6 +302,7 @@ class CicloPonte:
         self.pianificatore = pianificatore
         # La cognizione fornisce percorsi e contesto per la percezione.
         self.cognizione = cognizione
+        self.autobiografia = autobiografia
         self._intervallo = intervallo_s
         self._chiuso = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -840,6 +847,19 @@ class CicloPonte:
                 except Exception:  # noqa: BLE001 — una fonte che fallisce
                     LOGGER.debug("Contesto cognitivo non disponibile",
                                  exc_info=True)
+                # Riusa il recupero autobiografico della chat, senza duplicare
+                # query o logica. L'intero spunto AFK resta entro 600 caratteri.
+                try:
+                    recupera = self.autobiografia
+                    autobiografia = str(recupera() or "").strip() if callable(recupera) else ""
+                except Exception:  # noqa: BLE001 — fonte facoltativa
+                    LOGGER.debug("Memoria autobiografica AFK non disponibile",
+                                 exc_info=True)
+                    autobiografia = ""
+                if autobiografia:
+                    spunto = (spunto[:280].rstrip() + "\n" + autobiografia[:300]).strip()
+                else:
+                    spunto = spunto[:600]
                 esito = self.pianificatore.decidi_afk(
                     conversation=self._ultime_battute(),
                     attivita_condivisa=self._testo_attivita_condivisa(
@@ -1669,6 +1689,7 @@ def costruisci(
 
     ciclo_ponte = CicloPonte(
         ponte, azioni, pianificatore, cognizione=cognizione,
+        autobiografia=conversazione._contesto_autobiografico,
     )
     ciclo_ponte._controllore = controllore
     controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
