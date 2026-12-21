@@ -1104,6 +1104,8 @@ class Conversazione:
         if richiesta_memoria:
             parole = re.findall(r"[\wàèéìòù]+", testo.lower())
             stopwords = {
+                "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+                "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre",
                 "ti", "te", "non", "ricordi", "ricordo", "ricordami",
                 "ricordarmi", "ricordare", "memoria", "memorie", "nei",
                 "nostri", "nostre", "diari", "diario", "una", "uno", "un",
@@ -1119,8 +1121,9 @@ class Conversazione:
                 "insieme", "noi", "nostro", "nostra",
             }
             termini = list(dict.fromkeys(
-                p for p in parole if p not in stopwords and len(p) > 2
-            ))[:5]
+                p for p in parole
+                if p not in stopwords and len(p) > 2 and not p.isdigit()
+            ))[:3]
             # Una frase tematica viene scomposta in parole indipendenti,
             # non passata come sottostringa contigua all'archivio.
             tema = re.search(
@@ -1147,9 +1150,28 @@ class Conversazione:
             )
             if data_esplicita:
                 data_memoria = data_esplicita.group(0)
-            elif re.search(r"\bl['’]altro\s+ieri\b", testo, re.IGNORECASE):
+            else:
+                mesi = {
+                    "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4,
+                    "maggio": 5, "giugno": 6, "luglio": 7, "agosto": 8,
+                    "settembre": 9, "ottobre": 10, "novembre": 11, "dicembre": 12,
+                }
+                data_naturale = re.search(
+                    r"\b(\d{1,2})\s+(" + "|".join(mesi) + r")\s+(\d{4})\b",
+                    testo, re.IGNORECASE,
+                )
+                if data_naturale:
+                    try:
+                        data_memoria = datetime(
+                            int(data_naturale.group(3)),
+                            mesi[data_naturale.group(2).lower()],
+                            int(data_naturale.group(1)),
+                        ).date().isoformat()
+                    except ValueError:
+                        data_memoria = ""
+            if not data_memoria and re.search(r"\bl['’]altro\s+ieri\b", testo, re.IGNORECASE):
                 data_memoria = (datetime.now().date() - timedelta(days=2)).isoformat()
-            elif re.search(r"\bieri\b", testo, re.IGNORECASE):
+            elif not data_memoria and re.search(r"\bieri\b", testo, re.IGNORECASE):
                 data_memoria = (datetime.now().date() - timedelta(days=1)).isoformat()
 
             query_memoria = " ".join(termini) or testo[:120]
@@ -1198,7 +1220,7 @@ class Conversazione:
 
             # Ogni parola viene cercata separatamente in entrambi gli archivi
             # correnti. Il limite mantiene contenuto il numero di chiamate.
-            parole_ricerca = termini[:5]
+            parole_ricerca = termini[:3]
             if "ricordi" in self.strumenti:
                 if parole_ricerca:
                     for parola in parole_ricerca:
@@ -1225,7 +1247,7 @@ class Conversazione:
                         risultato,
                     ))
             for nome_file in dict.fromkeys(nomi_diari):
-                if len([n for n, _ in risultati_memoria if n == "read_log_file"]) >= 5:
+                if len([n for n, _ in risultati_memoria if n == "read_log_file"]) >= 3:
                     break
                 if "read_log_file" not in self.strumenti:
                     break
