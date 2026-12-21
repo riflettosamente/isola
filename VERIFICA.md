@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `7d6c812c9bbb896c0062e16123c5f6689b5e151f`
-**Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide; rimozione del file legacy `isola_pensiero.pyw`.
+**HEAD codice:** `e0063d5bcf6b2d04ef2d5795fcf3c6cdb47e6536`
+**Ultimo passaggio:** conversazione 0.5.34, ottimizzazioni mirate del percorso memoria e degli strumenti visivi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.33 | `922031735d921cd5bc2aa4765454bf4a52d25737` |
+| `isola_conversazione.py` | 0.5.34 | `7ddcc7664d74777cd6e47125943f104653ceb036` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1183,3 +1183,23 @@ Il ciclo degli strumenti mantiene il flag `vincolo_visivo_inserito`. Il messaggi
 
 **Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
 **Non eseguiti:** `py_compile`, test automatici, test multi-iterazione tool e prova runtime Windows/LM Studio.
+
+
+## Passaggio mirato 4 — ottimizzazioni secondarie senza cambio di flusso
+
+**Codice:** `isola_conversazione.py` v0.5.34  
+**Commit codice:** `e0063d5bcf6b2d04ef2d5795fcf3c6cdb47e6536`  
+**Blob:** `7ddcc7664d74777cd6e47125943f104653ceb036`
+
+Interventi:
+- Costanti dei cinque strumenti visivi, dei prefissi di errore e delle stopword spostate a livello di modulo e riutilizzate.
+- `termini_tema` ora esclude anche i token numerici puri, come già fa l'estrazione generale delle parole chiave.
+- Dopo un'analisi `identify_image` riuscita, viene riutilizzata la risoluzione `immagine_richiesta` già calcolata, evitando una seconda scansione/risoluzione dello stesso target.
+- Il limite di tre diari letti usa un contatore incrementale, non una nuova scansione della lista dei risultati a ogni iterazione.
+- Rimosso l'import locale ridondante di `datetime` da `_timestamp()`.
+- Eliminato un controllo `isinstance(..., dict)` ridondante dopo `_json_oggetto()`, che garantisce già un dizionario.
+
+Gli import locali di `HOUSE_ROOM_NAMES` e `isola_posizioni` restano intenzionalmente locali per conservare il caricamento differito e ridurre il rischio di dipendenze circolari. Non è stato modificato il formato né applicata una rotazione automatica a `isola_tool_audit.jsonl`: la politica di conservazione dell'audit va decisa prima di eliminare o archiviare righe storiche.
+
+**Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
+**Non eseguiti:** `py_compile`, test automatici, test MemoryVision reali o prova runtime Windows/LM Studio.
