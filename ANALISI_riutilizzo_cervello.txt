@@ -1,6 +1,6 @@
-version: 2.35.0
+version: 2.36.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.35.0 — 21-12-2026
+Versione: 2.36.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,10 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 616aa4098328fc939358ca3459512a0f9f69cfd9.
-- VERIFICA.md aggiornato sul passaggio 4 del motore cognitivo,
-  commit: c9fcf02e80bf43d75dde8117ab440aea1555974d.
-- Questo snapshot include i passaggi 1, 2, 3 e 4 di ottimizzazione I/O, salvataggio delle tracce, scomposizione del ciclo cognitivo e lettura mirata del contesto H24 in isola_cognitive_engine.py.
+- Snapshot del codice analizzato: 70448b6685fc3b7e51997f6a448f3b7102eb139a.
+- VERIFICA.md aggiornato sul passaggio 5 del motore cognitivo,
+  commit: bf3e3189bd46b8e3b4cec4e6a89aa5110e2f4993.
+- Questo snapshot include i passaggi 1, 2, 3, 4 e 5 di ottimizzazione I/O, salvataggio delle tracce, scomposizione del ciclo cognitivo, lettura mirata del contesto H24 e rimozione delle copie profonde non necessarie in isola_cognitive_engine.py.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
@@ -40,7 +40,31 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.7.7      Nucleo cognitivo, cache JSONL, ciclo modulare e contesto H24
+isola_cognitive_engine.py        0.7.8      Nucleo cognitivo, cache JSONL, ciclo modulare e letture senza copie
+
+PASSAGGIO 5 — LETTURE JSONL SENZA COPIE PROFONDE INUTILI
+21-12-2026 · branch main · isola_cognitive_engine.py 0.7.8
+
+Dopo la verifica dei callsite, i percorsi di sola lettura usano
+_read_jsonl(..., copy_records=False). Sono inclusi: contesto azioni e
+ricerche web, stato interiore, temi, memoria interna (pensieri e
+intuizioni), statistiche delle categorie, controllo anti-duplicazione
+degli ultimi pensieri e contesto delle iniziative H24.
+
+I percorsi che modificano i record mantengono copy_records=True
+(predefinito): aggiornamento delle tracce, salvataggio dei pensieri,
+consolidamento delle intuizioni e registrazione delle ricerche web.
+La cache non viene quindi esposta ai chiamanti mutanti.
+
+Comportamento preservato: contenuti, ordinamenti, selezione casuale,
+cooldown, score, criteri anti-duplicazione, scritture e invalidazione.
+
+Verifica statica sul commit
+70448b6685fc3b7e51997f6a448f3b7102eb139a. Non ancora eseguiti
+py_compile, test automatici, confronto funzionale, misure di memoria/
+tempo o prova runtime su Windows.
+
+---
 
 PASSAGGIO 4 — LETTURA MIRATA DEL CONTESTO DELLE INIZIATIVE H24
 21-12-2026 · branch main · isola_cognitive_engine.py 0.7.7
