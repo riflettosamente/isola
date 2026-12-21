@@ -963,3 +963,15 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - `isola_webui.py` resta invariato e continua a fornire il recupero in sola lettura delle conversazioni storiche di Open WebUI.
 - Commit della rimozione: `9f341e11ab817bcd492aa01c0cf76a060a3a1640`.
 - Verifica statica: file rimosso; nessun riferimento operativo a `ispeziona_webui.py` nei file Python/PYW. Nessuna modifica al database e nessun test runtime richiesto per la rimozione.
+
+
+## Bonifica sicurezza e ricerca della memoria visiva (21-12-2026)
+
+- `isola_strumento_memoria_visiva.py` aggiornato alla versione 0.6.1.
+- `rename_visual_memory()`: introdotto controllo condiviso dei percorsi con `Path.relative_to()`, accettazione di soli nomi file, verifica che l'immagine sorgente sia un file regolare e abbia estensione supportata; controllate anche la destinazione immagine e la destinazione .txt. Se la rinomina della nota fallisce dopo quella dell'immagine, viene tentato il rollback dell'immagine.
+- Aggiunto `_scrivi_testo_atomico()`: scrittura in file temporaneo nella stessa cartella, flush/fsync e sostituzione con `os.replace()`. Usato sia da `save_visual_note()` sia da `check_visual_memories()`.
+- Il filtro di `check_visual_memories()` cerca soltanto nel nome immagine e nei campi titolo, osservazione, impressione ed emozione, senza includere i marcatori fissi.
+- Le immagini vengono elaborate in ordine deterministico per nome; eliminata la seconda chiamata a `normalizza_analisi()` perché l'analizzatore restituisce già testo normalizzato. I campi sono estratti con `leggi_nota()`.
+- Commit finale codice: `d634cd299d1e1929c0f740d074c6d9c2ad349c28`.
+- Verifiche statiche: controllo dei percorsi, rollback, due scritture atomiche, filtro dei campi, ordinamento e assenza della doppia normalizzazione. Non eseguiti `py_compile`, test automatici o test runtime; la rinomina e le scritture vanno provate su una copia di memoryvision.
+- Non modificati encoder immagini, limite di nuove analisi per chiamata e gestione dei backup.
