@@ -1608,3 +1608,32 @@ produrre effetti collaterali; il risultato tardivo non viene riutilizzato.
 
 Controlli statici GitHub: 7/7 positivi. Nessun py_compile, test automatico,
 test con coroutine bloccante o prova runtime Windows/LM Studio eseguito.
+
+==============================================================
+AGGIORNAMENTO 2.60.0 — FUSIONE DEL MODULO COGNIZIONE
+21-12-2026
+==============================================================
+
+Ultimo commit codice: 8d2e5bc762bdf6058ac8a3bc802384006c7f6382
+Blob isola_cognitive_engine.py: 05a7c8ad09870105a89799cc2fb0a4e7d5953b4c
+Commit rimozione isola_cognizione.py: e33d8736e06b1431cbe154a06ae00a946002b41e
+
+La classe Cognizione(IsolaCognitiveEngine), con i suoi override, lo stato
+della chat, il caricamento DNA e la diagnostica, è stata trasferita in
+isola_cognitive_engine.py. La sottoclasse resta separata dalla classe base:
+non sono stati appiattiti i metodi né cambiato il contratto usato dal
+runtime. isola_controllore.py importa Cognizione dal modulo unificato;
+isola_customtkinter.pyw importa Cognizione e le funzioni pure delle stanze
+dallo stesso modulo. isola_cognizione.py è stato eliminato.
+
+Gli import di isola_llm.IsolaLLM e isola_conversazione.carica_prompt_da
+restano locali, così l'import del modulo unificato non introduce in anticipo
+dipendenze verso LLM o Conversazione. carica_prompt_da viene importato
+localmente sia da load_dna() sia da verifica_dna(). Il logger
+isola.cognizione resta distinto dal logger isola_pensiero.
+
+Versioni: isola_cognitive_engine.py 0.8.1; isola_controllore.py 1.4.3;
+isola_customtkinter.pyw 1.8.6.
+
+Controlli statici GitHub: 9/9 positivi. Non sono stati eseguiti py_compile,
+test automatici, test d'import effettivi o prove runtime Windows/LM Studio.
