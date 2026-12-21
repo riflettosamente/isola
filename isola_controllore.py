@@ -403,13 +403,9 @@ presenza, sintesi in cache, avanzamento delle azioni. Nessun widget,
 nessun import di Tk/CustomTkinter: e' la parte che deve poter girare
 sotto un altro toolkit (preparazione alla migrazione PySide6).
 
-La Finestra resta in isola_ui.py, che importa da QUI (senza cicli). I
-nomi condivisi (costanti, STATI_INTUIZIONE, _leggi_jsonl) vivono qui e
-vengono reimportati da isola_ui.
-
-COMPATIBILITA': isola_ui.Controllore continua a esistere (re-export),
-quindi `from isola_ui import Controllore` e `isola_ui.Controllore(...)`
-funzionano come prima.
+La finestra Qt vive in isola_finestra_qt_modificato.py e importa
+direttamente da questo modulo il Controllore e i servizi necessari.
+Il Controllore non dipende dal toolkit grafico né dai moduli UI legacy.
 """
 
 from __future__ import annotations
