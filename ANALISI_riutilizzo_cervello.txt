@@ -1,6 +1,6 @@
-version: 2.52.0
+version: 2.53.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.52.0 — 21-12-2026
+Versione: 2.53.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 685d52bd956637274da88f69fced72f6176f43ab.
+- Snapshot del codice analizzato: ed352f7049bd308005df4b8e491fcc6e5c6af7fa.
 - VERIFICA.md aggiornato al passaggio 4 di isola_conversazione.py,
-  commit: 55d32aa275ac76712f98c55105bcf89b335f36f0.
+  commit: 256f22f6db00b4c04bc705344e3bc2ec2bee5add.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1445,3 +1445,28 @@ a fonti, strumenti, argomenti, budget, database o prompt.
 Controlli statici: 4/4 positivi. Non eseguiti py_compile, test
 automatici o nuova prova runtime Windows. La conferma finale richiede
 ripetere il test mnemonico che aveva generato il traceback.
+
+
+==============================================================
+AGGIORNAMENTO 2.53.0 — CONVERSAZIONE v0.5.30
+21-12-2026
+==============================================================
+
+Commit codice: ed352f7049bd308005df4b8e491fcc6e5c6af7fa
+Blob isola_conversazione.py: 8e48ac95bc230877d8b3bd31acc84db65ebd2a5a
+Commit VERIFICA.md: 256f22f6db00b4c04bc705344e3bc2ec2bee5add
+
+Una data esplicita impossibile (numerica oppure "giorno mese anno")
+viene distinta dall'assenza di una data. Il recupero mnemonico viene
+interrotto: nessuna chiamata a ricordi, list_memories,
+find_memory_by_keyword, read_log_file o ricordi_webui, e nessun fallback
+a una ricerca senza filtro temporale. La data non valida non viene
+reinterpretata come "ieri" o "l'altro ieri".
+
+Il prompt informa Gemma che gli archivi non sono stati consultati e
+chiede di domandare a Emi una data corretta, senza inventare ricordi.
+Le date valide mantengono la normalizzazione e il percorso precedente.
+
+Verifiche statiche GitHub: da completare sul contenuto pubblicato.
+Non eseguiti py_compile, test automatici, test con database reali o
+prove runtime Windows/LM Studio.
