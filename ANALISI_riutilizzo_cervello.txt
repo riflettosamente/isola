@@ -1,6 +1,6 @@
-version: 2.50.0
+version: 2.51.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.50.0 — 21-12-2026
+Versione: 2.51.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: b5446daa75dec2d5bd60172e2d82f94643e0a201.
-- VERIFICA.md aggiornato al passaggio 3 di isola_conversazione.py,
-  commit: ec4ea43ae5a3c3dad4c2303044ac492b580ca458.
+- Snapshot del codice analizzato: eba56cdd5d785e77922bea0cd580972606734344.
+- VERIFICA.md aggiornato al passaggio 4 di isola_conversazione.py,
+  commit: ee2d372b4dfedb8396022c534d870428b805480b.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -35,12 +35,43 @@ isola_controllore.py             1.4.1      Controllore, AFK, report,
 isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
-isola_conversazione.py           0.5.27     Chat, prompt, strumenti
+isola_conversazione.py           0.5.28     Chat, prompt, strumenti
 isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
 isola_cognitive_engine.py        0.8.0      Nucleo cognitivo, cache JSONL e letture mirate
+
+PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
+21-12-2026 · branch main · isola_conversazione.py 0.5.28
+
+Il log dello stato corporeo registra soltanto percorso, disponibilità
+e lunghezza, senza riportare il contenuto del file. Gli handler asincroni
+passano da un helper che evita asyncio.run su un event loop già attivo:
+in tale condizione l'awaitable viene eseguito in un thread dedicato.
+
+Sono stati estratti helper per validazione degli argomenti JSON,
+decodifica di oggetti JSON e classificazione degli errori visivi.
+Il reset dello stream UI viene saltato per la chiamata MemoryVision
+sintetica. I turni conclusi senza analisi visiva riuscita e senza
+altri strumenti utili espongono finish_reason "visual_error".
+
+La scomposizione di rispondi() è stata avviata con responsabilità
+circoscritte, senza riscrivere il ciclo conversazionale. Restano
+invariati schema strumenti, audit, notifiche, limiti dei giri,
+risultati e persistenza.
+
+Codice: commit eba56cdd5d785e77922bea0cd580972606734344,
+blob 6f8d6fd7b441a526e97890130cfc2115e0fd1a57.
+Verifica: commit documentazione VERIFICA.md
+ee2d372b4dfedb8396022c534d870428b805480b.
+
+Controlli statici sui nuovi helper e sui callsite. Non ancora eseguiti
+py_compile, test automatici, prove con event loop attivo, callback UI,
+test di errore visivo o runtime completo. Gli awaitable trasferiti al
+thread dedicato devono poter essere eseguiti su un loop autonomo;
+Future già legati a un altro loop potrebbero non essere trasferibili.
+
 
 PASSAGGIO 3 — ORDINE DEL PROMPT E SCANSIONE MEMORYVISION
 21-12-2026 · branch main · isola_conversazione.py 0.5.27
