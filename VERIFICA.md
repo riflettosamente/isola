@@ -1217,3 +1217,17 @@ La soglia è verificata prima dell'append: il file attivo può superarla solo se
 
 **Verifiche statiche GitHub:** 9/9 positive (versione, soglia 5 MiB, lock, controllo dimensione, archivio datato, collisioni, rename non distruttivo, append successivo, assenza di cancellazione archivi).  
 **Non eseguiti:** `py_compile`, test automatici, test con file oltre soglia o prova runtime Windows/LM Studio.
+
+
+## Passaggio mirato 6 — timeout strumenti asincroni
+
+**Codice:** `isola_conversazione.py` v0.5.36  
+**Commit codice:** `54369820c760ba00f1fac80b0c6d0c984dc4e776`  
+**Blob:** `09b797528b248a16b31556eae3d990325e4f964f`
+
+Tutti gli awaitable degli strumenti vengono eseguiti in un thread daemon dedicato e attesi per un massimo di 60 secondi, indipendentemente dalla presenza di un event loop nel chiamante. Se il thread è ancora attivo, viene sollevato `TimeoutError`: il normale percorso di gestione tool lo registra come ERROR e restituisce il controllo al ciclo conversazionale. Le eccezioni dell'handler vengono propagate come prima.
+
+**Limite importante:** Python non consente di terminare in sicurezza un thread arbitrario. Dopo il timeout l'operazione asincrona può continuare in background e completare eventuali effetti collaterali; il risultato tardivo viene ignorato. Il timeout protegge l'attesa della conversazione, non annulla il lavoro sottostante.
+
+**Verifiche statiche GitHub:** 7/7 positive (versione, soglia 60 secondi, thread dedicato per entrambi i percorsi, rilevamento timeout, eccezione esplicita, nota sul lavoro residuo, propagazione eccezioni originali).  
+**Non eseguiti:** `py_compile`, test automatici, prova con coroutine bloccante o runtime Windows/LM Studio.
