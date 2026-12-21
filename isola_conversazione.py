@@ -518,18 +518,19 @@ class Conversazione:
             f"e oggi {oggi.isoformat()}]"
         )
         if not record:
-            LOGGER.info(
-                "MEMORIA AUTOBIOGRAFICA: nessun record per ieri e oggi "
-                "(ieri=%s oggi=%s caratteri=0)",
-                ieri.isoformat(), oggi.isoformat(),
-            )
-            return (
+            risultato = (
                 f"{intestazione}\n"
                 "[Nessun ricordo trovato nell'archivio per questi due giorni. "
                 "Non affermare di ricordare episodi, dettagli o attività di "
                 "questo periodo. Se Emi chiede di un fatto non presente, "
                 "dichiara con naturalezza che non hai riscontri.]"
             )
+            LOGGER.info(
+                "MEMORIA AUTOBIOGRAFICA: nessun record per ieri e oggi "
+                "(ieri=%s oggi=%s caratteri=%d)",
+                ieri.isoformat(), oggi.isoformat(), len(risultato),
+            )
+            return risultato
 
         # messaggi() restituisce i record in ordine ID; il sort stabile per
         # timestamp ordina cronologicamente e conserva l'ID come spareggio.
