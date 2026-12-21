@@ -1658,3 +1658,24 @@ restano vuoti e il comportamento precedente di fallback è conservato.
 Controlli statici: da eseguire dopo l'aggiornamento documentale.
 Non eseguiti: py_compile, test automatici, prova con LM Studio o runtime
 Windows.
+
+
+==============================================================
+AGGIORNAMENTO 2.62.0 — MOTORE COGNITIVO v0.8.3
+21-12-2026
+==============================================================
+
+Commit codice: 664d3221dfd04121ad311c4105eac759abdd1119
+Blob isola_cognitive_engine.py: 9c2eaf7be706aab88815f6a3cac68995e6f99e59
+
+Allineato il modello dichiarato e inviato dal motore cognitivo al gestore
+IsolaLLM. Il nuovo helper _active_model_name() legge llm.model quando il
+gestore è disponibile e usa self.model_name come fallback per la classe
+base o per istanze prive del gestore. I payload di generazione pensieri
+e interprete semantico, oltre al campo "modello" restituito da stato(),
+usano ora questo valore. La configurazione modificata in IsolaLLM viene
+quindi riflessa senza dover sincronizzare una copia locale.
+
+Controlli statici: da eseguire dopo l'aggiornamento documentale.
+Non eseguiti: py_compile, test automatici, prova con LM Studio o runtime
+Windows.
