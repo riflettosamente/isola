@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** b3efa60c4afd3e1e75fe64653df221dd6268fb38
-**Ultimo passaggio:** sessione HTTP persistente nel worker di `isola_llm.py`.
+**HEAD codice:** aa7de93f561937a07d66ebb8f45e04fc65eab60b
+**Ultimo passaggio:** ordinamento cronologico e limiti per la ricerca nei diari.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -14,6 +14,7 @@
 | `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
 | `isola_customtkinter.pyw` | 1.8.9 | `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d` |
 | `isola_memoria.py` | 0.3.0 | `0f7c8774230dc576764dae20c13b310be1390cea` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.3 | `20159216dd6894e1f513c104c007a5cc432886c8` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.5 | `d1a0b24771679b5503b80681194354a16fbf5cb9` |
 
@@ -1665,3 +1666,18 @@ Modifiche:
 **Controlli statici:** verificare versione, inizializzazione, callsite GET/POST, assenza dei callsite diretti e chiusura della sessione.
 
 **Non eseguiti:** `py_compile`, test HTTP con mock, misure di connessione o prova runtime LM Studio.
+
+
+## Ordinamento e limiti della ricerca nei diari
+
+**Codice:** `isola_strumento_memoria_cognitiva.py` v0.3.3  
+**Commit:** `aa7de93f561937a07d66ebb8f45e04fc65eab60b`  
+**Blob:** `20159216dd6894e1f513c104c007a5cc432886c8`
+
+- `list_memories()` e `find_memory_by_keyword()` ordinano per data reale e numero progressivo, dal più recente.
+- La ricerca normalizza ogni riga una sola volta.
+- Limite di 40 frammenti e 12000 caratteri con indicazione esplicita quando viene raggiunto.
+
+**Controlli statici:** verificati helper di ordinamento, entrambi i callsite, singolo passaggio di normalizzazione, limiti e messaggio di output parziale.
+
+**Non eseguiti:** `py_compile`, test automatici, fixture diari o prova runtime.
