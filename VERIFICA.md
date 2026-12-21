@@ -1604,3 +1604,17 @@ Modifiche:
 **Controllo statico:** verificata la presenza dell'import e dei riferimenti a `json.dumps()`.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Scrittura atomica delle intuizioni esplorate
+
+**Commit codice:** `38234cf5fe77a01d0b85a6fb2bb8590d11ad6a6b`
+
+- `marca_intuizione_esplorata()` scrive il JSONL aggiornato in un temporaneo nella stessa directory.
+- Eseguiti `flush()`, `os.fsync()` e `os.replace()`; il temporaneo viene eliminato se la pubblicazione fallisce.
+- Versione modulo: `0.3.2`.
+- La sostituzione è atomica, ma non è stato introdotto un lock condiviso con il motore cognitivo: possibili conflitti logici tra snapshot concorrenti restano un limite noto.
+
+**Controllo statico:** verificata la sequenza di scrittura e pulizia del temporaneo.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime.
