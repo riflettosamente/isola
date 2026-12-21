@@ -2096,3 +2096,16 @@ In `isola_strumento_memoria_cognitiva.py`, `marca_intuizione_esplorata()` non tr
 **Controllo statico:** verificati temporaneo nella stessa directory, flush/fsync, os.replace e pulizia in caso di errore.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime.
+
+
+## Scrittura atomica della matrice azioni
+
+**Versione analisi:** 0.6.6
+
+**Commit codice:** `a776114c50acbb4d57b447b0421f5f95b354c294`
+
+In `isola_azioni.py`, `Azioni._aggiorna_matrice()` delega ora a `_scrivi_matrice(percorso, dati)`, helper già presente nello stesso modulo. La matrice `isola_azione_stato.json` viene quindi pubblicata tramite file temporaneo e `os.replace()`, in coerenza con le altre scritture del modulo. Rimangono invariati il merge del campo `room` e la preservazione degli altri campi.
+
+**Controllo statico:** verificata la delega all'helper atomico e l'assenza della scrittura diretta in `_aggiorna_matrice()`.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
