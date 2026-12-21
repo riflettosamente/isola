@@ -1,6 +1,6 @@
-version: 2.81.0
+version: 2.82.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.81.0 — 21-12-2026
+Versione: 2.82.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -2048,8 +2048,6 @@ I due strumenti mantengono i rispettivi helper locali come wrapper di compatibil
 
 ## Correzione percorso DEFAULT_UPLOADS
 
-**Versione analisi:** 0.6.2
-
 **Commit codice:** `8069b2f9b69ba247ac6f22f55905bb0e2aa2502c`
 
 In `isola_memoria.py`, il percorso `DEFAULT_UPLOADS` è stato uniformato rimuovendo il backslash duplicato nella raw string. Il percorso ora è `F:\\OPEN WebUI\\data\\uploads`. Nessun comportamento di memoria o accesso ai database è stato modificato.
@@ -2061,11 +2059,9 @@ In `isola_memoria.py`, il percorso `DEFAULT_UPLOADS` è stato uniformato rimuove
 
 ## Correzione callback conclusione attività corporea
 
-**Versione analisi:** 0.6.3
+**Commit codice finale:** `785744e902613a2232ceec6a1fbd957bf1cf0e02`
 
-**Commit codice:** `2b1222adc30479534fbf8730afa3e2e54d98cfad`
-
-In `isola_customtkinter.pyw` il callback locale `_aggiorna_interazione()`, definito dentro `costruisci()`, non usa più `self` inesistente. Recupera il Controllore tramite la variabile locale catturata dalla closure (`controllore`), creata durante la costruzione dell'applicazione. La notifica `registra_conclusione_condivisa_afk()` può quindi essere eseguita dopo la conclusione effettiva di un'attività corporea.
+In `isola_customtkinter.pyw` il callback locale `_aggiorna_interazione()`, definito dentro `costruisci()`, non usa più `self` inesistente. Recupera il Controllore tramite la variabile locale catturata dalla closure (`controllore`), creata durante la costruzione dell'applicazione. La notifica `registra_conclusione_condivisa_afk()` può quindi essere eseguita dopo la conclusione effettiva di un'attività corporea. `CicloPonte._emi_attivo()` conserva invece il proprio riferimento `self._controllore`, non coinvolto in questa closure.
 
 **Controllo statico:** verificata la sostituzione del riferimento e l'aggiornamento della versione nel file.
 
@@ -2073,8 +2069,6 @@ In `isola_customtkinter.pyw` il callback locale `_aggiorna_interazione()`, defin
 
 
 ## Correzione serializzazione errori Visione Web
-
-**Versione analisi:** 0.6.4
 
 **Commit codice:** `07bcb0d36c2becf6ef8b49ceadd59377b9b2ac1a`
 
@@ -2087,8 +2081,6 @@ In `isola_strumento_visione_web.py` è stato aggiunto l'import standard `json`, 
 
 ## Scrittura atomica delle intuizioni esplorate
 
-**Versione analisi:** 0.6.5
-
 **Commit codice:** `38234cf5fe77a01d0b85a6fb2bb8590d11ad6a6b`
 
 In `isola_strumento_memoria_cognitiva.py`, `marca_intuizione_esplorata()` non tronca più direttamente `isola_intuizioni.jsonl`. Il contenuto aggiornato viene scritto in un file temporaneo nella stessa directory, flushato e sincronizzato con `fsync`, quindi pubblicato con `os.replace()`. In caso di errore il temporaneo viene rimosso e l'errore resta gestito dal metodo. La modifica garantisce la sostituzione atomica del file; non introduce un lock condiviso con il motore cognitivo e non pretende di risolvere eventuali conflitti logici tra due aggiornamenti concorrenti basati su snapshot differenti.
@@ -2100,8 +2092,6 @@ In `isola_strumento_memoria_cognitiva.py`, `marca_intuizione_esplorata()` non tr
 
 ## Scrittura atomica della matrice azioni
 
-**Versione analisi:** 0.6.6
-
 **Commit codice:** `a776114c50acbb4d57b447b0421f5f95b354c294`
 
 In `isola_azioni.py`, `Azioni._aggiorna_matrice()` delega ora a `_scrivi_matrice(percorso, dati)`, helper già presente nello stesso modulo. La matrice `isola_azione_stato.json` viene quindi pubblicata tramite file temporaneo e `os.replace()`, in coerenza con le altre scritture del modulo. Rimangono invariati il merge del campo `room` e la preservazione degli altri campi.
@@ -2109,3 +2099,10 @@ In `isola_azioni.py`, `Azioni._aggiorna_matrice()` delega ora a `_scrivi_matrice
 **Controllo statico:** verificata la delega all'helper atomico e l'assenza della scrittura diretta in `_aggiorna_matrice()`.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Allineamento versione analisi
+
+**Versione corrente:** 2.82.0 — 21-12-2026
+
+Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono state verificate nuovamente sul branch `main`. Il fix del callback corporeo è consolidato nel commit finale `785744e902613a2232ceec6a1fbd957bf1cf0e02` e nella shell `isola_customtkinter.pyw` v1.8.11. Le versioni delle singole sezioni sono state ricondotte alla versione effettiva del documento.
