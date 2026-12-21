@@ -1,11 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `93f2081ea0bcb0c54a289860539ff8c4518b0fa6`
-**Ultimo passaggio:** finestra Qt 1.3.8, consolidamento degli helper UI e rimozione dei due moduli legacy.
+**HEAD codice:** `4f34e9ce2f509a2d4af9ea6b61e84b4b6bd79a74`
+**Ultimo passaggio:** conversazione 0.5.25, normalizzazione delle date e selezione autobiografica senza duplicati.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
+| `isola_conversazione.py` | 0.5.25 | `d41556b43f19cefad2588f5da385bf23d761673a` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1020,3 +1021,17 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - Controlli statici GitHub: 11/11 positivi. Non eseguiti `py_compile`, test automatici o runtime.
 - Commit codice finale: `72aa3eb498541ed8bbec8173803354b07de9dcf5`.
 - Blob `isola_strumento_memoria_visiva.py`: `33e31e535ba124c8d5a23363b0521a90dfd32bc9`.
+
+## Passaggio 1 — correzioni mirate a isola_conversazione.py
+
+**Codice:** `isola_conversazione.py` v0.5.25  
+**Commit codice:** `4f34e9ce2f509a2d4af9ea6b61e84b4b6bd79a74`  
+**Blob:** `d41556b43f19cefad2588f5da385bf23d761673a`
+
+- Le date esplicite nel formato `GG-MM-AAAA` vengono validate e normalizzate in `AAAA-MM-GG` prima di essere passate agli strumenti `ricordi` e `ricordi_webui`. Le date ISO restano ISO; le date impossibili non vengono passate come filtri malformati.
+- La selezione del contesto autobiografico tiene traccia degli indici dei record originali. Se un record è abbreviato per rientrare nel budget, il confronto continua a riconoscerlo come già selezionato e non lo reinserisce nel recupero dello spazio residuo.
+- Rimossi il calcolo inutilizzato `query_memoria`, l'estrazione non usata della posizione di Emi e il calcolo anticipato di `fine_posizione`.
+- Il limite delle parole chiave tematiche è reso coerente: massimo tre termini effettivi, senza calcolare cinque termini per poi scartarne due.
+
+**Controlli statici GitHub:** 10/10 positivi sulle modifiche e sulle invarianti.  
+**Non eseguiti:** `py_compile`, test automatici, test con database reali o prove runtime su Windows/LM Studio.
