@@ -1134,5 +1134,5 @@ che aveva prodotto il traceback.
 - In questo caso vengono saltate tutte le ricerche mnemoniche, comprese quelle senza filtro temporale e il fallback all'archivio WebUI.
 - La richiesta non viene reinterpretata come "ieri" o "l'altro ieri". Isola riceve un'istruzione esplicita per chiedere a Emi di correggere la data, senza affermare di aver consultato gli archivi.
 - Le date valide mantengono il percorso precedente e la normalizzazione ISO.
-- Controlli statici GitHub: da completare sul contenuto pubblicato.
+- Controlli statici GitHub: 11/11 positivi (versione, inizializzazione del flag, gestione delle date numeriche e naturali impossibili, protezione dei riferimenti relativi, blocco delle ricerche, istruzione di chiarimento e allineamento documentale).
 - Non eseguiti `py_compile`, test automatici, test con database reali o prove runtime Windows/LM Studio.
