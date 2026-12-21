@@ -1,12 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.9
+version: 1.4.0
 
-1.3.9 — MISURA DEI TEMPI CHAT
-  Registra separatamente la durata del Pianificatore e quella della
-  generazione conversazionale, per individuare il collo di bottiglia.
-  Il Controllore inoltra alla UI i token progressivi della risposta e
-  azzera l'anteprima se Gemma passa all'uso di uno strumento.
+1.4.0 — DIAGNOSTICA ATTESA E DURATA DEL PIANIFICATORE
+  Registra separatamente attesa prenotazione, durata di plan_action e
+  percorsi in cui il Pianificatore e' occupato, assente o fallisce.
+  La misura della chiamata viene emessa anche in caso di eccezione.
 
 1.3.7 — CHAT RISERVATA A ISOLA DURANTE AFK
   Il Controllore rifiuta i messaggi di Emi in tutti i punti d'ingresso
@@ -2957,6 +2956,9 @@ class Controllore:
 
         pianificatore = getattr(self, "pianificatore", None)
         if pianificatore is None:
+            LOGGER.warning(
+                "Pianificatore assente: richiesta di Emi instradata direttamente alla chat"
+            )
             return self._chat(testo)      # nessun pianificatore: chat
 
         # La posizione di Isola e lo stato di presenza sono dati distinti:
@@ -3014,12 +3016,22 @@ class Controllore:
                     prenotato = False
 
         if prenota is not None:
+            inizio_prenotazione = time.perf_counter()
             try:
                 prenotato = bool(prenota())
             except Exception:  # noqa: BLE001
                 LOGGER.exception("Prenotazione Pianificatore fallita")
                 prenotato = False
+            LOGGER.info(
+                "LATENZA Prenotazione Pianificatore: %.2fs (%s)",
+                time.perf_counter() - inizio_prenotazione,
+                "ottenuta" if prenotato else "occupato/non disponibile",
+            )
             if not prenotato:
+                LOGGER.warning(
+                    "Pianificatore occupato: richiesta di Emi instradata "
+                    "alla chat senza valutazione operativa"
+                )
                 return self._chat(
                     testo,
                     contesto_decisione=(
@@ -3028,6 +3040,11 @@ class Controllore:
                         "tue, chiedendole di attendere un momento."
                     ),
                 ) | {"tipo": "planner_occupato"}
+        else:
+            LOGGER.warning(
+                "Prenotazione Pianificatore non configurata: "
+                "la chiamata prosegue senza prenotazione"
+            )
         # Durante la decisione, congela temporaneamente un episodio
         # richiesto da Emi: il piano non deve partire da una posizione
         # di Isola che cambia mentre Gemma sta ancora elaborando.
@@ -3062,8 +3079,8 @@ class Controllore:
             except Exception:  # noqa: BLE001
                 contesto_posizioni = contesto_presenza(None)
                 LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
+        inizio_pianificatore = time.perf_counter()
         try:
-            inizio_pianificatore = time.perf_counter()
             outcome = pianificatore.plan_action(
                 testo, posizione=pos, positions=contesto_posizioni,
                 conversation=contesto,
@@ -3071,13 +3088,15 @@ class Controllore:
                 valuta_conclusione_condivisa=bool(
                     attivita and not episodio_aperto
                 ))
-            LOGGER.info(
-                "LATENZA Pianificatore: %.2fs",
-                time.perf_counter() - inizio_pianificatore,
-            )
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None
+        finally:
+            LOGGER.info(
+                "LATENZA Pianificatore: %.2fs (esito=%s)",
+                time.perf_counter() - inizio_pianificatore,
+                "errore" if outcome is None else "risposta",
+            )
         if outcome is None:
             _rilascia_planner()
             if episodio_in_pausa:
