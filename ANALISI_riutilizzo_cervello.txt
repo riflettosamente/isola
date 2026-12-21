@@ -1,6 +1,6 @@
-version: 2.57.0
+version: 2.58.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.57.0 — 21-12-2026
+Versione: 2.58.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 7d6c812c9bbb896c0062e16123c5f6689b5e151f.
-- VERIFICA.md aggiornato alla conversazione 0.5.33 e al vincolo visivo singolo,
-  commit: 299033194d9f67f5839f3e481b8f76424378c943.
+- Snapshot del codice analizzato: e0063d5bcf6b2d04ef2d5795fcf3c6cdb47e6536.
+- VERIFICA.md aggiornato alla conversazione 0.5.34 e alle ottimizzazioni secondarie,
+  commit: 0b1aded91a65458f85f03d277cc0d587ca56da7f.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1548,3 +1548,24 @@ così non si aggiungono messaggi system inutilizzati nel ramo di uscita.
 
 Non sono stati eseguiti py_compile, test automatici, test multi-iterazione
 del ciclo tool o prove runtime con LM Studio/Windows.
+
+
+==============================================================
+AGGIORNAMENTO 2.58.0 — CONVERSAZIONE v0.5.34
+21-12-2026
+==============================================================
+
+Commit codice: e0063d5bcf6b2d04ef2d5795fcf3c6cdb47e6536
+Blob isola_conversazione.py: 7ddcc7664d74777cd6e47125943f104653ceb036
+Commit VERIFICA.md: 0b1aded91a65458f85f03d277cc0d587ca56da7f
+
+Ottimizzazioni secondarie: costanti visive, prefissi di errore e stopword
+centralizzati; numeri puri esclusi dai termini tematici; riuso del nome
+immagine già risolto; contatore incrementale dei diari; import datetime
+ridondante rimosso; controllo dict ridondante eliminato dopo _json_oggetto.
+Gli import locali relativi a HOUSE_ROOM_NAMES e isola_posizioni restano
+intenzionalmente differiti. Nessuna rotazione dell'audit è stata introdotta,
+in attesa di una decisione sulla conservazione dei record storici.
+
+Controlli statici GitHub: 10/10 positivi. Nessun py_compile, test automatico
+o test runtime Windows/LM Studio eseguito.
