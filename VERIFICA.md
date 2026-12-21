@@ -1567,3 +1567,14 @@ Modifiche:
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test unitari, risposte campione o prova runtime LM Studio.
+
+
+## Correzione percorso DEFAULT_UPLOADS
+
+**Commit codice:** `8069b2f9b69ba247ac6f22f55905bb0e2aa2502c`
+
+- In `isola_memoria.py`, corretto il percorso raw `DEFAULT_UPLOADS`, eliminando il backslash duplicato tra `WebUI` e `data`.
+- Nessuna modifica alla logica di accesso ai database o alle altre funzioni.
+- Verificata staticamente la riga sul branch `main`.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
