@@ -1,6 +1,6 @@
-version: 2.41.0
+version: 2.42.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.41.0 — 21-12-2026
+Versione: 2.42.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,10 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 4c01e939f487f8ded4f87bbdee59428f5eaae6fc.
+- Snapshot del codice analizzato: 9f341e11ab817bcd492aa01c0cf76a060a3a1640.
 - VERIFICA.md aggiornato sulla chiusura Qt 1.3.7,
   commit: 95fa0e78e5cc011729cdb012782f2195df828e1a.
-- Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0 e la finestra Qt v1.3.7, con arresto dei servizi a tempo limitato e gestione esplicita degli errori.
+- Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
@@ -1213,3 +1213,12 @@ documenti e nella cronologia sono conservati. Costanti e helper trasferiti
 confrontati con le implementazioni precedenti.
 
 Non eseguiti py_compile, test automatici o avvio runtime Windows.
+
+
+AGGIORNAMENTO 2.42.0 — RIMOZIONE SCRIPT DIAGNOSTICO WEBUI
+
+- Rimosso `ispeziona_webui.py` (37 righe circa), utility standalone per ispezione manuale in sola lettura dello schema di `webui.db`.
+- L'audit delle dipendenze ha confermato che nessun modulo `.py` o `.pyw` lo importa o lo esegue. I riferimenti residui erano documentali.
+- Nessun codice applicativo è stato trasferito o modificato. `isola_webui.py` resta presente e invariato: è il modulo runtime che interroga in sola lettura le conversazioni storiche.
+- Commit della rimozione: `9f341e11ab817bcd492aa01c0cf76a060a3a1640`.
+- Nessuna modifica a `webui.db`, schema, memoria o recupero dei ricordi.
