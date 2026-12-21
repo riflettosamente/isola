@@ -2,7 +2,7 @@
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
 version: 0.5.22
 
-0.5.22 — MEMORIA AUTOBIOGRAFICA AFFIDABILE\n  La selezione riserva spazio alle conversazioni reali e separa gli\n  eventi interni; nessun record/errore viene dichiarato esplicitamente.\n  Il prompt vieta ricordi inventati e il log registra solo metadati.\n\n0.5.21 — STREAMING DELLA RISPOSTA CON STRUMENTI
+0.5.22 — MEMORIA AUTOBIOGRAFICA AFFIDABILE\n  La selezione riserva spazio alle conversazioni reali e separa gli\n  eventi interni; assenza ed errore di lettura sono dichiarati. Il prompt\n  richiede gli strumenti di memoria prima di negare un ricordo e vieta\n  dettagli inventati; il log registra solo metadati.\n\n0.5.21 — STREAMING DELLA RISPOSTA CON STRUMENTI
   Il turno chat usa lo stream anche quando gli strumenti sono disponibili.
   I token arrivano alla UI progressivamente; se Gemma sceglie uno strumento,
   l'eventuale testo provvisorio viene azzerato prima del ciclo successivo.
@@ -982,19 +982,27 @@ class Conversazione:
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
+        if autobiografia:
+            system += "\n\n" + autobiografia
         system += (
-            "\n\n" + autobiografia
-            + "\nRegole di memoria autobiografica: considera ricordo "
-              "verificato soltanto ciò che compare esplicitamente nei record "
-              "qui sopra o che recuperi tramite uno strumento di memoria. "
-              "Non trasformare una domanda suggestiva di Emi in un ricordo "
-              "condiviso e non inventare scene, gesti, luoghi, sensazioni o "
-              "dettagli per sembrare di ricordare. Se non trovi riscontri, "
-              "dillo con naturalezza e chiedi a Emi di raccontartelo. Se trovi "
-              "solo una parte, separa chiaramente i dettagli verificati da "
-              "ciò che non sai. Distingui sempre chi ha scritto o compiuto "
-              "qualcosa: resoconti di attività e decisioni AFK sono "
-              "registrazioni interne, non battute pronunciate in chat."
+            "\n\nRegole di memoria autobiografica: considera ricordo "
+            "verificato soltanto ciò che compare esplicitamente nei record "
+            "recuperati o che leggi tramite uno strumento di memoria. "
+            "Non trasformare una domanda suggestiva di Emi in un ricordo "
+            "condiviso e non inventare scene, gesti, luoghi, sensazioni o "
+            "dettagli per sembrare di ricordare. Se Emi chiede se ricordi "
+            "un episodio e i record recenti non contengono riscontri "
+            "sufficienti, consulta prima lo strumento 'ricordi' usando "
+            "parole chiave concrete della domanda; per conversazioni "
+            "precedenti alla migrazione consulta anche 'ricordi_webui' "
+            "quando pertinente. Non dichiarare di non ricordare prima di "
+            "aver consultato le fonti pertinenti disponibili. Se dopo la "
+            "ricerca non trovi riscontri, dillo con naturalezza e chiedi "
+            "a Emi di raccontartelo. Se trovi solo una parte, separa "
+            "chiaramente i dettagli verificati da ciò che non sai. Distingui "
+            "sempre chi ha scritto o compiuto qualcosa: resoconti di attività "
+            "e decisioni AFK sono registrazioni interne, non battute "
+            "pronunciate in chat."
         )
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
         inizio_posizione = system.find(marcatore_posizione)
