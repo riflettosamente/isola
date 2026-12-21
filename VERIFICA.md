@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `74d9a12341a399b460169281ea120794585b481f`
-**Ultimo passaggio:** conversazione 0.5.35, rotazione non distruttiva dell'audit strumenti oltre 5 MiB.nversazione 0.5.34, ottimizzazioni mirate del percorso memoria e degli strumenti visivi.
+**HEAD codice:** ba43ae40c46754b36a86fc822617a2ff63612069
+**Ultimo passaggio:** isola_cognitive_engine.py 0.8.4, scrittura condizionale dello stato interiore.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
+| `isola_cognitive_engine.py` | 0.8.4 | `14f4af56bf28cd4d43b44c7a95be1aff80264fe8` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
@@ -1267,3 +1267,21 @@ Aggiunto `_active_model_name()`: quando è presente il gestore LLM legge `self.l
 
 **Controlli statici:** da eseguire dopo l'aggiornamento documentale.  
 **Non eseguiti:** `py_compile`, test automatici, prova con LM Studio o runtime Windows.
+
+
+## Ottimizzazione — scrittura condizionale dello stato interiore
+
+**Codice:** `isola_cognitive_engine.py` v0.8.4  
+**Commit codice:** `ba43ae40c46754b36a86fc822617a2ff63612069`  
+**Blob:** `14f4af56bf28cd4d43b44c7a95be1aff80264fe8`
+
+Modifiche applicate:
+
+- `_finalize_thought_traces()` richiama `write_interior_state()` soltanto quando `intuition_changed` è vero.
+- `write_interior_state()` confronta il contenuto generato con il file esistente e non esegue la scrittura atomica se è identico.
+- Anche lo stato vuoto evita una sostituzione se il file è già vuoto.
+- La ricostruzione dello stato interiore in fase di inizializzazione resta invariata.
+
+**Controlli statici:** versione, condizione su `intuition_changed`, confronto del contenuto in entrambi i rami (vuoto e popolato), presenza della ricostruzione all'avvio.
+
+**Non ancora verificato:** `py_compile`, test automatici e prova runtime su Windows/LM Studio.
