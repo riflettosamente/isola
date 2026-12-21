@@ -1637,3 +1637,24 @@ isola_customtkinter.pyw 1.8.6.
 
 Controlli statici GitHub: 9/9 positivi. Non sono stati eseguiti py_compile,
 test automatici, test d'import effettivi o prove runtime Windows/LM Studio.
+
+
+==============================================================
+AGGIORNAMENTO 2.61.0 — MOTORE COGNITIVO v0.8.2
+21-12-2026
+==============================================================
+
+Commit codice: ad14cdb8bcb355be3a220e670317d8f346570cfa
+Blob isola_cognitive_engine.py: c50b1d12ed0dadc48ba0347572a84edcc342be90
+
+Corretto il trasferimento dei metadati corporei prodotti dall'interprete
+semantico. interpret_thought_semantically() ora include nel dizionario
+restituito i campi "corpo" (normalizzato in minuscolo) e "corpo_parola"
+(ripulito e limitato a 60 caratteri). generate_thought_via_lm_studio()
+può quindi valorizzare il badge corporeo e la parola associata quando
+l'interprete identifica un riferimento al corpo. Se i campi mancano,
+restano vuoti e il comportamento precedente di fallback è conservato.
+
+Controlli statici: da eseguire dopo l'aggiornamento documentale.
+Non eseguiti: py_compile, test automatici, prova con LM Studio o runtime
+Windows.
