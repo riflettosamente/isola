@@ -73,7 +73,7 @@ PRINCIPI (decisioni architetturali v1.3.0 / v1.4.0 / v1.5.0)
      tronca, cancella o riduce MAI i dati presenti in SQLite.
 
 PERCORSI
-  uploads : F:\\OPEN WebUI\data\\uploads
+  uploads : F:\\OPEN WebUI\\data\\uploads
   database: F:\\OPEN WebUI\data\\uploads\\memoria\\isola.db
   proiez.: F:\\OPEN WebUI\data\\uploads\\isola_conversazione.txt
 
