@@ -1,8 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.4
+version: 1.3.5
 
-1.3.4 — RISPOSTA VISIBILE DURANTE LA GENERAZIONE
+1.3.5 — PULIZIA ANTEPRIMA STREAM
+  Se Gemma passa a una tool call, il fumetto provvisorio e la relativa
+  riga di layout vengono rimossi completamente.
   La chat mostra i token appena arrivano da LM Studio. Il fumetto
   provvisorio viene completato con il testo finale e il markup; se
   Gemma avvia uno strumento, l'anteprima viene azzerata.
@@ -960,10 +962,20 @@ class FinestraQt(QMainWindow):
         """Rimuove un'anteprima se il modello passa a una tool call."""
         f = self._fumetto_stream
         if f is not None:
-            f.hide()
-            f.setText("")
+            # Rimuove anche la riga di layout, così una tool call non
+            # lascia contenitori vuoti nella cronologia visibile.
+            for indice in range(self._lay_chat.count() - 1, -1, -1):
+                elemento = self._lay_chat.itemAt(indice)
+                riga = elemento.layout() if elemento is not None else None
+                if riga is not None and riga.indexOf(f) >= 0:
+                    self._lay_chat.takeAt(indice)
+                    riga.removeWidget(f)
+                    riga.deleteLater()
+                    break
             if f in self._fumetti:
                 self._fumetti.remove(f)
+            f.setParent(None)
+            f.deleteLater()
         self._fumetto_stream = None
         self._stream_testo = ""
         self._chat_animando = False
