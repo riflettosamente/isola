@@ -1,6 +1,6 @@
-version: 2.78.0
+version: 2.79.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.78.0 — 21-12-2026
+Versione: 2.79.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 9c15326ff3997876df1b2719dff76cc6fb08b864.
+- Snapshot del codice analizzato: 4a9e22bc32e9d69d18c5245f896d8791ecc46bf2.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -1996,3 +1996,19 @@ Non sono stati modificati prompt, payload, modelli, temperature o flusso HTTP.
 **Controlli statici:** da completare con refetch finale di sorgenti e documenti.
 
 **Non eseguiti:** `py_compile`, test unitari di parità o prova runtime con LM Studio.
+
+
+## Centralizzazione fix_mojibake
+
+**Commit codice:** `4a9e22bc32e9d69d18c5245f896d8791ecc46bf2`
+
+**File aggiornato:**
+- `isola_cognitive_engine.py` v0.9.0, blob `c40805fa4767b2e250ad34f310709a6cedb03772`
+
+La funzione `fix_mojibake()` in `isola_llm.py` era già l'implementazione condivisa usata dal trasporto LM Studio. La copia identica nel motore cognitivo è stata sostituita da un wrapper di compatibilità che mantiene il nome pubblico e delega alla funzione canonica tramite import locale.
+
+Il comportamento di conversione Latin-1 → UTF-8 e il fallback al testo originale restano invariati. Nessun altro callsite è stato modificato; il punto che corregge la risposta dell'interprete continua a chiamare `fix_mojibake()`.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test unitari o prova runtime.
