@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.3
+version: 0.8.4
+
+0.8.4 — SCRITTURA CONDIZIONALE DELLO STATO INTERIORE
+  _finalize_thought_traces() aggiorna il file destinato alla chat soltanto
+  quando le tracce sono cambiate. write_interior_state() confronta inoltre
+  il testo generato con quello esistente e salta la scrittura atomica se
+  il contenuto è identico. La ricostruzione all'avvio resta invariata.
 
 0.8.3 — MODELLO COGNITIVO ALLINEATO A ISOLALLM
   I payload di pensiero e interprete, insieme allo stato diagnostico,
@@ -934,7 +940,13 @@ class IsolaCognitiveEngine:
                     continue
                 category = str(record.get("category") or "SCONOSCIUTA")
                 lines.append(f"[{category}] {text}")
-            self._atomic_write_text(self.interior_state_file, "\n".join(lines))
+            content = "\n".join(lines)
+            try:
+                if self.interior_state_file.read_text(encoding="utf-8") == content:
+                    return
+            except FileNotFoundError:
+                pass
+            self._atomic_write_text(self.interior_state_file, content)
         except Exception:
             # MAI far fallire la generazione del pensiero per questo: il
             # worker intercetta in silenzio e il pensiero verrebbe salvato
@@ -2537,9 +2549,11 @@ class IsolaCognitiveEngine:
                 self.intuitions_file, intuition_records
             )
 
-        # Le tracce possono essere nate/promosse/chiuse in questo ciclo:
-        # riscrivo lo stato interiore per la chat.
-        self.write_interior_state()
+        # Lo stato destinato alla chat cambia soltanto se è cambiata
+        # almeno una traccia. write_interior_state() applica anche un
+        # confronto del contenuto per evitare sostituzioni identiche.
+        if intuition_changed:
+            self.write_interior_state()
 
     def generate_thought_via_lm_studio(
         self,
