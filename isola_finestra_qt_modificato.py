@@ -150,7 +150,6 @@ from PySide6.QtWidgets import (
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
-import isola_ui as _ui
 from isola_posizioni import (
     leggi_interazione_corporea,
     leggi_presenza,
@@ -165,41 +164,177 @@ from isola_cognitive_engine import (
     HOUSE_ROOM_NAMES,
     INTUITION_COLOR,
     INTUITION_ICON,
+    spezza_in_blocchi,
 )
 
 HOUSE_ROOM_ID_BY_LABEL = {
     str(label).strip().lower(): room_id
     for room_id, label in HOUSE_ROOM_NAMES.items()
 }
-_PATTERN_SEGMENTI_LOCALE = re.compile(
-    r"(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\*[^*\n]+\*)", re.DOTALL)
+
+# --- ritmo e regole della finestra Qt ---
+TICK_MS = 500
+TICK_PANNELLI = 6
+ANIM_VEL_MS = 16
+ANIM_PASSO = 4
+ANIM_PAUSA_MS = 320
+ATTESA_SCRITTURA_MS = 200
+LUNGHEZZA_FRASE = 160
+SINTESI_RIGHE = 4
+ANIMA_RISPOSTE = True
+MOSTRA_TONALITA_PENSIERI = False
+MAX_SCHEDE_INTUIZIONI = 12
+CHIAVI_PROVENIENZA = (
+    "dna", "chat", "visione", "web", "memoria",
+    "traccia", "azione", "tema", "corpo",
+)
+ICONA_NASCITA = "◈"
+ICONA_AGGIORNATA = "↻"
+ICONA_DETTA = "♪"
+STATI_INTUIZIONE = ("AVAILABLE", "RESTING", "ARCHIVED")
+GEOMETRIA = "1480x940"
+
+# --- sintesi delle intuizioni ---
+SINTESI_INTUIZIONE_MAX = 200
+_SINTESI_INTUIZIONI = {}
 
 
-def _c(nome: str, predefinito: Any) -> Any:
-    return getattr(_ui, nome, predefinito)
+def _frasi_complete(testo: str) -> list:
+    """Battute con il delimitatore finale (mai un taglio a meta')."""
+    parti, buf = [], ""
+    for ch in testo:
+        buf += ch
+        if ch in ".!?…":
+            if buf.strip():
+                parti.append(buf.strip())
+            buf = ""
+    if buf.strip():
+        parti.append(buf.strip())
+    return parti
 
 
-# --- ritmo e regole: condivisi con isola_ui ---
-TICK_MS = _c("TICK_MS", 500)
-TICK_PANNELLI = _c("TICK_PANNELLI", 6)
-ANIM_VEL_MS = _c("ANIMAZIONE_VEL_MS", 16)
-ANIM_PASSO = _c("ANIMAZIONE_PASSO", 4)
-ANIM_PAUSA_MS = _c("ANIMAZIONE_PAUSA_MS", 320)
-ATTESA_SCRITTURA_MS = _c("ATTESA_SCRITTURA_MS", 200)
-LUNGHEZZA_FRASE = _c("LUNGHEZZA_FRASE", 160)
-ANIMA_RISPOSTE = _c("ANIMA_RISPOSTE", True)
-MOSTRA_TONALITA_PENSIERI = _c("MOSTRA_TONALITA_PENSIERI", False)
-MAX_SCHEDE_INTUIZIONI = _c("MAX_SCHEDE_INTUIZIONI", 12)
-SINTESI_RIGHE = _c("SINTESI_RIGHE", 4)
-CHIAVI_PROVENIENZA = _c("CHIAVI_PROVENIENZA",
-                        ("dna", "chat", "visione", "web", "memoria",
-                         "traccia", "azione", "tema", "corpo"))
-ICONA_NASCITA = _c("ICONA_NASCITA", "◈")
-ICONA_AGGIORNATA = _c("ICONA_AGGIORNATA", "↻")
-ICONA_DETTA = _c("ICONA_DETTA", "♪")
-STATI_INTUIZIONE = _c("STATI_INTUIZIONE",
-                      ("AVAILABLE", "RESTING", "ARCHIVED"))
-GEOMETRIA = _c("GEOMETRIA", "1480x940")
+def sintesi_intuizione(tid: str, testo: str) -> str:
+    """Sintesi breve e fedele: calcolata UNA volta, poi in cache."""
+    chiave = str(tid or "")
+    if chiave and chiave in _SINTESI_INTUIZIONI:
+        return _SINTESI_INTUIZIONI[chiave]
+    originale = " ".join((testo or "").split())
+    if not originale:
+        return ""
+    if len(originale) <= SINTESI_INTUIZIONE_MAX:
+        sintesi = originale
+    else:
+        scelti, tot = [], 0
+        for battuta in _frasi_complete(originale):
+            if tot + len(battuta) + 1 > SINTESI_INTUIZIONE_MAX:
+                break
+            scelti.append(battuta)
+            tot += len(battuta) + 1
+        sintesi = " ".join(scelti) if scelti else originale
+    if chiave:
+        _SINTESI_INTUIZIONI[chiave] = sintesi
+    return sintesi
+
+
+SINTESI_INTUIZIONE = sintesi_intuizione
+
+
+def _data_leggibile(valore: Any) -> str:
+    """ISO -> 'GG-MM-AAAA HH:MM'; mancante -> '—' (mai inventato)."""
+    if not valore:
+        return "—"
+    try:
+        return datetime.fromisoformat(str(valore)).strftime("%d-%m-%Y %H:%M")
+    except (ValueError, TypeError):
+        return "—"
+
+
+DATA_LEGGIBILE = _data_leggibile
+
+
+def pausa_lettura(n_car: int) -> int:
+    """Pausa proporzionale alla lunghezza della frase: 2,5-9 secondi."""
+    return min(max(2500, int(n_car) * 45), 9000)
+
+
+PAUSA_LETTURA = pausa_lettura
+
+# --- parser markdown condiviso dalla precedente UI, ora locale ---
+_MARKUP = re.compile(
+    r"(\\*\\*\\*.+?\\*\\*\\*|\\*\\*.+?\\*\\*|__.+?__|\\*[^*\\n]+?\\*)",
+    re.DOTALL,
+)
+
+
+def _segmenti(testo):
+    """Testo markdown -> [(contenuto, tag)]; i delimitatori spariscono."""
+    out = []
+    for pezzo in _MARKUP.split(testo or ""):
+        if not pezzo:
+            continue
+        if pezzo.startswith("***") and pezzo.endswith("***") and len(pezzo) >= 7:
+            out.append((pezzo[3:-3], "mBI"))
+        elif pezzo.startswith("**") and pezzo.endswith("**") and len(pezzo) >= 5:
+            out.append((pezzo[2:-2], "mB"))
+        elif pezzo.startswith("__") and pezzo.endswith("__") and len(pezzo) >= 5:
+            out.append((pezzo[2:-2], "mI"))
+        elif pezzo.startswith("*") and pezzo.endswith("*") and len(pezzo) >= 3:
+            out.append((pezzo[1:-1], "mI"))
+        else:
+            out.append((pezzo, None))
+    return out
+
+
+SEGMENTI = _segmenti
+
+
+def _lunghezza(segmenti):
+    return sum(len(t) for t, _ in segmenti)
+
+
+LUNGHEZZA = _lunghezza
+
+
+def spezza_frasi(testo: str, max_lung: int = LUNGHEZZA_FRASE) -> list[str]:
+    """FRASI, non paragrafi: mantiene la pausa di lettura progressiva."""
+    pulito = str(testo or "").strip()
+    if not pulito:
+        return []
+    paragrafi = [p.strip() for p in re.split(r"\\n\\s*\\n", pulito) if p.strip()]
+    blocchi: list[str] = []
+    for paragrafo in paragrafi or [pulito]:
+        frasi = [s for s in re.split(r"(?<=[.!?…])\\s+", paragrafo) if s]
+        if not frasi:
+            blocchi.append(paragrafo)
+            continue
+        buffer = ""
+        for frase in frasi:
+            if not buffer:
+                buffer = frase
+            elif len(buffer) + 1 + len(frase) <= max_lung:
+                buffer = f"{buffer} {frase}"
+            else:
+                blocchi.append(buffer)
+                buffer = frase
+        if buffer:
+            blocchi.append(buffer)
+    return blocchi or [pulito]
+
+
+SPEZZA_FRASI = spezza_frasi
+
+
+def _prepara_blocchi(testo) -> list:
+    """Testo -> blocchi segmentati per il markup."""
+    out = []
+    for blocco in spezza_in_blocchi(testo):
+        segmenti = SEGMENTI(blocco)
+        if segmenti:
+            out.append(segmenti)
+    return out
+
+
+PREPARA_BLOCCHI = _prepara_blocchi
 
 # --- palette "Ardesia e ambra": PROPRIA della finestra Qt ---
 QT_BG = "#0f1216"           # fondo finestra
