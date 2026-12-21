@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `c9e49006d96e209c3a5e8d5e5286676852920c31`
+**HEAD codice:** `14e7641b2fce3430e2401db99722f2234bedc33c`
 **Ultimo passaggio:** passaggio 2, riduzione delle letture e scritture di `isola_intuizioni.jsonl`.
 
 | File | Versione | Blob SHA |
@@ -13,7 +13,7 @@
 
 **Codice:** `isola_cognitive_engine.py` v0.7.5  
 **Commit codice:** `c9e49006d96e209c3a5e8d5e5286676852920c31`  
-**Blob:** `623aa9c32a003fcc01ffaeb62736b234d2d396b4`
+**Blob:** `2db0a46ceff31d1ae3b627c9b78e78bf61b577a5`
 
 Modifiche applicate su `main`:
 
