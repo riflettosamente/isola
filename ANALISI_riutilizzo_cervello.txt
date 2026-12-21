@@ -1,179 +1,266 @@
-version: 2.28.0
+version: 2.29.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.28.0 — 20-12-2026
+Versione: 2.29.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
-Questa apertura descrive lo stato corrente del progetto su main dopo
-l'implementazione e la revisione integrata delle fasi A-D del Controllore.
-Le sezioni successive, a partire dalla fotografia del 15-12-2026,
-sono materiale storico: conservate per ricostruire decisioni e modifiche,
-ma NON devono essere interpretate come descrizione operativa del codice
-corrente quando riportano versioni o flussi precedenti.
+Questa apertura descrive lo stato operativo verificato sul branch main
+al 21-12-2026. Le sezioni successive, a partire dall'archivio delle
+fotografie precedenti, sono materiale storico: conservate per ricostruire
+decisioni e modifiche, ma NON devono essere interpretate come descrizione
+del codice corrente quando riportano versioni o flussi precedenti.
 
 Per lo stato corrente fanno fede:
 - i sorgenti effettivi sul branch main;
-- VERIFICA.md, per modifiche implementate, controlli statici e limiti noti;
-- ROADMAP_ISOLA.md, per le attività operative, da riallineare alle
-  versioni correnti prima di usarla come checklist esecutiva.
+- VERIFICA.md, per audit statici, limiti noti e verifiche ancora da fare;
+- ROADMAP_ISOLA.md, per le attività future, da riallineare prima di usarla
+  come checklist esecutiva.
 
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Commit precedente di aggiornamento di VERIFICA.md: fe5aaed57bf15e2de7904d9dfe1cedb08deb8326.
-- Questo aggiornamento dell'analisi è registrato nel commit cc019eaa4ab7a11e6c59c827384cefd4865ce4e8.
-- Snapshot del codice verificato per le fasi A-D:
-  0b3ec499bc2e57be484c34bd1082c20014df5025.
-- VERIFICA.md è stato aggiornato con la revisione integrata delle fasi A-D.
-- Le modifiche successive a quello snapshot sono documentali.
+- Snapshot del codice analizzato: 6ee1c1bd9f5ee2acb062a849a1b7e7e4e52622e7.
+- VERIFICA.md aggiornato nell'audit del 21-12-2026, commit:
+  40a6134c182ad78abaeb38b386ca2db9b09fd04d.
+- Questo aggiornamento riguarda la continuità autobiografica fra sessioni.
+- Nessun sorgente, prompt, schema SQLite o configurazione è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
-isola_customtkinter.pyw          1.8.2      Shell di avvio e CicloPonte;
-                                             coordina i servizi e i worker
-isola_controllore.py             1.3.5      Controllore: iniziative AFK,
-                                             ripresa, report, Pensieri,
+isola_customtkinter.pyw          1.8.3      Shell, costruzione e wiring
+isola_controllore.py             1.3.7      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.3.2      UI PySide6; timer e arresto
-                                             centralizzato dei servizi
-isola_pianificatore.py            0.15.5     Decisioni Gemma per richieste
-                                             Emi e iniziative autonome
-isola_azioni.py                  0.12.1     Motore degli episodi e dei passi;
-                                             richieste Emi e iniziative AFK
-isola_conversazione.py           0.5.17     Chat, prompt, strumenti e
-                                             contesto corporeo
+isola_finestra_qt_modificato.py  1.3.3      UI PySide6, AFK e invio chat
+isola_pianificatore.py           0.15.5     Decisioni Gemma per azioni
+isola_azioni.py                  0.12.1     Episodi operativi e passi
+isola_conversazione.py           0.5.18     Chat, prompt, strumenti
 isola_llm.py                     0.1.4      Worker unico verso LM Studio
-isola_memoria.py                 0.2.6      Memoria SQLite e proiezione
-isola_posizioni.py               0.8.0      Presenza e stato corporeo
-isola_cognizione.py              0.3.1      Ciclo cognitivo di Isola
-isola_cognitive_engine.py        0.7.3      Nucleo cognitivo e tracce interiori
+isola_memoria.py                 0.2.6      SQLite e proiezione
+isola_posizioni.py               0.9.0      Presenza e stato corporeo
+isola_cognizione.py              0.3.1      Ciclo cognitivo
+isola_cognitive_engine.py        0.7.3      Nucleo cognitivo e archivi interiori
 
-Il file isola_pensiero.pyw resta fuori dal runtime attivo e non deve essere
-modificato come parte delle attività correnti, salvo richiesta esplicita.
-OpenWebUI è fuori dal percorso applicativo attivo. Il runtime di riferimento
-è la shell con finestra PySide6/Qt.
+Il runtime di riferimento è la shell con finestra PySide6/Qt.
+OpenWebUI è fuori dal percorso applicativo attivo. isola_pensiero.pyw
+resta fuori ambito e non va modificato salvo richiesta esplicita.
+systemprompt_Isola.txt è obsoleto e non va usato come prompt attivo.
 
-REVISIONE INTEGRATA DEL CONTROLLORE — FASI A-D
+==============================================================
+CONTINUITÀ AUTOBIOGRAFICA E MEMORIA TRA SESSIONI — AUDIT 21-12-2026
+==============================================================
 
-FASE A — RIPRESA ATOMICA DELLE ATTIVITÀ
-- La ripresa e l'abbandono verificano l'identificatore dell'episodio
-  valutato prima di modificare lo stato.
-- La cancellazione e il rilascio della sospensione sono coordinati sotto
-  _mx_avanzamento.
-- Il resoconto terminale viene acquisito dopo la cancellazione, evitando
-  di registrare una copia precedente dello stato.
-- Anche il fallback senza Pianificatore passa l'ID atteso: una valutazione
-  obsoleta non deve poter liberare la sospensione di un episodio nuovo.
+OBIETTIVO
 
-FASE B — REPORT E VOCI
-- _mx_report protegge coda, prenotazioni e stato dei report pendenti.
-- _mx_voce rende atomica la prenotazione della generazione vocale.
-- Chat e voce autonoma condividono le prenotazioni: un report non viene
-  consegnato due volte dai due percorsi.
-- Il report viene rimosso soltanto dopo generazione riuscita; in caso di
-  errore resta pendente.
-- Le chiamate a Conversazione/Gemma e gli aggiornamenti UI avvengono fuori
-  dai lock.
+L'obiettivo espresso da Emi è che Isola ricordi almeno ciò che è successo
+il giorno precedente, senza iniziare ogni nuova chat come se avesse
+dimenticato tutto. L'audit ha verificato se i dati esistono, chi li legge
+e in quale punto vengono inseriti nei prompt.
 
-FASE C — CACHE DEI DESIDERI
-- Letture, scritture, coda e tentativi sono sincronizzati con _mx_sintesi.
-- Le letture pubbliche restituiscono una copia della cache.
-- Le scritture della cache sono atomiche.
-- Un ID resta prenotato durante l'elaborazione, impedendo richieste
-  duplicate per lo stesso desiderio.
-- Il worker ricontrolla la cache prima della chiamata a Gemma e rilascia
-  sempre la prenotazione nel finally.
-- La chiamata al modello avviene fuori dal lock.
+DIAGNOSI
 
-FASE D — ARRESTO ORDINATO
-- Controllore e CicloPonte registrano i worker gestiti, rifiutano nuovi
-  avvii dopo l'inizio dell'arresto e attendono i worker già attivi.
-- I worker gestiti da Controllore e Ponte sono non-daemon.
-- Memoria.chiudi() acquisisce il lock del database prima di commit/close.
-- La UI ferma i timer; il coordinatore arresta Ponte e Controllore prima
-  di Conversazione, Memoria e LLM.
-- IsolaLLM.stop() restituisce un esito verificabile; il coordinatore
-  ripete l'attesa finché il worker LLM non risulta terminato.
+Il problema non è l'assenza di un archivio: isola.db conserva conversazioni,
+resoconti d'azione, decisioni AFK e altri eventi. Il problema è che non
+esiste ancora una routine obbligatoria di recupero autobiografico all'avvio
+di una nuova sessione. La cronologia ordinaria della chat è limitata e i
+percorsi cognitivi usano frammenti di fonti diverse.
 
-TRADE-OFF DI CHIUSURA
-Se un worker del Ponte o del Controllore resta bloccato, la chiusura
-dell'applicazione può attendere indefinitamente. È una scelta deliberata:
-non si chiudono risorse ancora utilizzate e non si lascia terminare il
-processo mentre un worker non-daemon è ancora attivo.
+1. MEMORIA SQLITE: DATI E LIMITI DEL LETTORE
 
-INTERAZIONI CORPOREE E AFK
+La shell costruisce una sola istanza Memoria e la passa sia a
+Conversazione sia a Cognizione. I due motori condividono quindi il DB,
+ma non un contesto autobiografico già ricostruito e mantenuto fra sessioni.
 
-- Lo stato corporeo strutturato distingue attività individuali, contatti
-  in entrambe le direzioni, interazioni reciproche e attività condivise.
-- La decisione AFK riceve lo stato corporeo verificato. Se Isola mantiene
-  un contatto, la decisione può essere registrata come condivisa senza
-  creare un episodio fittizio né inventare un'escalation.
-- Il Controllore non blocca un'iniziativa AFK soltanto perché è attivo un
-  contatto corporeo.
-- La UI AZIONI può mostrare lo stato corporeo anche senza un episodio
-  del motore azioni.
-- Se il contatto è ancora attivo quando Emi disattiva AFK, viene accodato
-  un report dedicato.
+Schema corrente:
+- messaggi: id autoincrementale, origine, riga, ts, label, ruolo, testo,
+  inserito_il;
+- stato: archivio chiave/valore;
+- importazione: tracciamento delle importazioni.
 
-Limite noto: il report del contatto viene accodato alla disattivazione
-AFK soltanto se il contatto risulta ancora attivo in quel momento.
-Questa revisione non dimostra che ogni decisione di terminare il contatto
-sia già collegata alla chiamata dello strumento
-aggiorna_interazione_corporea(..., fine=True).
+La tabella stato contiene attualmente chiavi tecniche di revisione e
+proiezione: revisione, proiezione_revisione, proiezione_digest e
+proiezione_righe. Non contiene un cursore di sessione o l'ultimo evento
+autobiografico assimilato. Può ospitare una nuova chiave senza creare una
+nuova tabella, ma il meccanismo non è ancora implementato.
 
-VERIFICHE E LIMITI
+Limiti di Memoria.messaggi():
+- la SELECT non restituisce id;
+- l'ordinamento attuale è per id, non per timestamp;
+- da_ts usa ts > e può saltare record nello stesso secondo al confine;
+- una data non riconosciuta da _giorno_iso() diventa filtro vuoto:
+  la query prosegue senza filtro temporale;
+- senza limite è possibile leggere tutti i record corrispondenti.
 
-- 17 controlli statici integrati sulle fasi A-D sono risultati superati.
-- Sono stati verificati i lock, le prenotazioni, le identità degli episodi,
-  la registrazione dei worker e l'ordine di arresto.
-- Non sono stati eseguiti py_compile, test automatici o test runtime
-  su Windows/LM Studio per questa revisione.
-- La verifica statica non dimostra da sola il comportamento temporale
-  dei thread, la consegna reale dei report, né la chiusura con richieste
-  Gemma effettivamente in corso.
+Per il futuro cursore incrementale è preferibile usare id come watermark:
+recuperare id > ultimo_id, includere id nella SELECT e ordinare i record
+recuperati per ts,id. L'id monotono intercetta anche record inseriti
+successivamente con timestamp storico; una coppia ts,id usata come filtro
+incrementale potrebbe non recuperare un inserimento retrodatato.
+I timestamp applicativi sono locali, senza offset esplicito, con precisione
+al secondo: devono essere trattati come orari locali, non UTC.
 
-PROSSIME VERIFICHE PRATICHE
+2. CHAT: PERCHÉ IERI NON VIENE CARICATO AUTOMATICAMENTE
 
-1. Avviare Isola e chiuderla mentre Gemma sta generando una risposta.
-2. Chiudere Isola con un'iniziativa AFK in corso.
-3. Chiudere Isola mentre è in corso una sintesi di un Desiderio.
-4. Verificare che report AFK e report di contatto arrivino una sola volta
-   e restino pendenti se la generazione fallisce.
-5. Verificare la coerenza tra stato corporeo, TAB AZIONI e report quando
-   un contatto condiviso continua durante AFK.
-6. Verificare il comportamento in caso di worker che supera il timeout
-   di attesa.
+Conversazione.rispondi():
+1) legge lo stato corporeo;
+2) carica i prompt;
+3) salva il messaggio di Emi in SQLite;
+4) costruisce storia();
+5) costruisce system_prompt();
+6) invia il payload a Gemma.
+
+storia() legge SQLite, esclude origine="azione" e
+origine="decisione_afk" perché non sono battute pronunciate, poi mantiene
+soltanto le ultime 20 battute conversazionali.
+
+system_prompt() riceve lo stato corporeo e il registro operativo del
+Controllore: episodio eventualmente attivo, ultimi cinque resoconti e
+residuo dell'attività condivisa. Non inserisce il riepilogo completo
+della giornata precedente né recupera automaticamente gli eventi di ieri.
+
+Gli strumenti ricordi, ricordi_webui e check_awakening sono disponibili
+al modello, ma non vengono chiamati automaticamente all'avvio o in
+rispondi(). La loro presenza nel catalogo strumenti non garantisce che
+Gemma li invochi.
+
+3. check_awakening(): FUNZIONE DIVERSA DAL RECUPERO AUTOBIOGRAFICO
+
+check_awakening è uno strumento invocabile, non un bootstrap automatico.
+Legge il diario Markdown modificato più recentemente, usa il suo mtime
+per stimare il tempo di inattività e seleziona fino a tre pensieri e due
+intuizioni dagli archivi interiori. Non legge la cronologia completa di
+isola.db, le decisioni AFK o tutti i resoconti d'azione.
+
+Va mantenuto per il contesto di risveglio e la continuità interiore, ma
+non può sostituire il recupero autobiografico da SQLite.
+
+4. EVENTI E ATTIVITÀ: FONTI DISTINTE
+
+SQLite:
+- conversazioni: ruoli Emi/Isola e timestamp;
+- azioni terminali: origine="azione", con richiedente, obiettivo,
+  passi pianificati, completati e non eseguiti, esito COMPLETATO/ANNULLATO;
+- decisioni AFK: origine="decisione_afk", con decisione, attività, frase
+  formulata e stato reale dell'avvio.
+
+Attività condivisa:
+- il residuo è nella chiave attivita_condivisa di
+  isola_azione_stato.json;
+- contiene obiettivo, passi fatti, passi rimanenti, intenti, inizio e
+  ultimo aggiornamento;
+- viene scritto al completamento o annullamento di un episodio condiviso,
+  non dopo ogni singolo passo;
+- non è un archivio generale degli episodi.
+
+Gli episodi operativi ordinari di isola_azioni.py vivono in RAM e ripartono
+puliti all'avvio. isola_stato_corporeo.txt conserva la posizione e
+l'interazione corporea attuale, non lo storico delle transizioni.
+
+I report AFK in attesa di consegna sono accodati in RAM. Se l'applicazione
+si chiude prima della consegna, la coda pendente può andare persa. Se il
+report è già stato consegnato, la risposta Isola viene registrata in
+SQLite.
+
+5. MOTORE COGNITIVO: CONTESTO ATTUALE
+
+Precisazione importante sul caricamento prompt:
+la classe attiva Cognizione sovrascrive load_dna() e legge tutti i file
+.txt di uploads/prompts tramite carica_prompt_da(), lo stesso caricatore
+usato dalla chat. Le costanti DNA_PROMPT_FOLDER="systemprompt" e
+DNA_PROMPT_PREFIXES=("01_", "02_", "05_") nella classe base
+IsolaCognitiveEngine non descrivono il caricamento effettivo della
+sottoclasse attiva. Non applicare quindi al runtime la sola lettura
+delle costanti della classe base.
+
+Il pensiero flash usa il DNA e una richiesta sensoriale breve; non riceve
+un riepilogo autobiografico esteso. I pensieri normali e profondi ricevono
+direttiva temporale, evento scatenante, fino a 15 righe di discussione,
+visione, eventuale ricerca web, ricordi web, azioni selezionate, pensiero
+precedente, tema, intuizione, stato corporeo e percezione locale.
+
+La discussione recente viene ripulita dai nomi dei parlanti. Il motore
+può quindi ricevere una frase senza sapere con certezza se l'ha pronunciata
+Emi o Isola. La ricerca web automatica del pensiero cerca parole-segnale
+nelle righe ripulite: senza attribuzione del parlante può selezionare anche
+una frase di Isola come segnale. È un limite di provenienza.
+
+L'iniziativa autonoma usa un percorso distinto:
+contesto_iniziativa_autonoma(max_caratteri=560) raccoglie fonti candidate,
+ne seleziona al massimo tre e aggiunge il contesto stabile di corpo e DNA.
+Le fonti candidate includono intuizioni aperte, stato interiore, resoconti
+SQLite, due ricordi recenti, memoria visiva, temi, azioni JSONL, ricerche
+web, conversazioni da webui.db in sola lettura e discussione recente.
+Non è una ricostruzione cronologica completa; alcuni frammenti perdono
+ruolo, data o provenienza.
+
+6. ARCHITETTURA PROPOSTA — NON IMPLEMENTATA
+
+Non creare un secondo database o un secondo archivio di ricordi.
+Riutilizzare l'istanza Memoria e la tabella stato già presenti.
+
+Proposta:
+1) Al primo bootstrap del nuovo meccanismo, recuperare almeno la giornata
+   precedente e quella corrente da SQLite, mantenendo distinte le origini.
+2) Memorizzare in stato un cursore persistente basato sull'id SQLite.
+3) A ogni nuova sessione, recuperare gli eventi inseriti dopo il cursore;
+   ordinare il gruppo recuperato per ts,id e aggiornare il cursore solo
+   dopo che il contesto è stato acquisito e reso disponibile.
+4) Conservare il contesto autobiografico in un oggetto condiviso da chat
+   e cognizione, inizializzato una volta per sessione e aggiornato con
+   gli eventi nuovi.
+5) Fornire alla chat una sintesi utile degli eventi precedenti, oltre
+   alle ultime 20 battute; fornire al pensiero normale/profondo e alle
+   iniziative AFK una versione calibrata. Il pensiero flash resta leggero.
+6) Distinguere sempre conversazione, azione completata, azione annullata,
+   decisione AFK, attività condivisa aperta, pensiero, intuizione e fonte
+   esterna. Non convertire piani o decisioni in fatti compiuti.
+7) Se il materiale è troppo esteso, sintetizzare con riferimenti agli
+   eventi originali e dichiarare le omissioni. Nessun fatto inventato.
+
+La tabella stato è riutilizzabile come archivio chiave/valore, ma al
+momento non contiene alcun cursore di sessione. La proposta richiede
+approvazione prima di qualsiasi modifica.
+
+7. VERIFICHE ANCORA NECESSARIE
+
+- Definire il criterio iniziale del recupero e il confine temporale.
+- Verificare che il cursore non avanzi in caso di errore o mancata
+  disponibilità del contesto ai due motori.
+- Testare record con lo stesso secondo, inserimenti tardivi e retrodatati,
+  date malformate e cambi dell'ora locale.
+- Verificare recupero distinto di chat, azioni, decisioni AFK e attività
+  condivise.
+- Verificare continuità dopo chiusura ordinata e interruzione improvvisa.
+- Verificare che chat e cognizione usino lo stesso contesto senza duplicarlo
+  né farlo crescere senza limite.
+- Eseguire compilazione, test automatici e prove runtime su Windows con
+  LM Studio.
+
+ESITO DELL'AUDIT
+
+Audit statico completato il 21-12-2026. Non sono state apportate modifiche
+al codice, ai prompt o allo schema SQLite. La continuità autobiografica
+automatica non è ancora implementata. VERIFICA.md contiene i dettagli
+tecnici, i limiti e i controlli ancora necessari.
 
 VINCOLI ARCHITETTURALI DA PRESERVARE
 
-- Gemma 4 e LM Studio restano il decisore linguistico; il Controllore
-  coordina stato, tempi, thread e applicazione degli esiti.
+- Gemma 4 e LM Studio restano il decisore linguistico.
 - IsolaLLM resta il worker unico verso LM Studio.
 - Non modificare modello, configurazione LM Studio, temperatura,
-  parametri di campionamento o budget token senza una richiesta esplicita.
-- Le richieste di azione di Emi restano distinte dalle iniziative autonome
-  di Isola. La semplificazione del flusso AFK non deve alterare il percorso
-  delle azioni richieste da Emi.
-- Il motore isola_azioni.py resta responsabile degli episodi e dei passi.
-- La cronologia conversazionale e i resoconti delle azioni restano distinti:
-  i record origine="azione" sono conservati in SQLite ma esclusi dalla
-  normale storia chat.
-- Non reintrodurre il flusso progressivo staged rimosso.
-- Non riattivare il runtime OpenWebUI né modificare i file legacy fuori
-  perimetro.
-- Non introdurre un secondo motore cognitivo o un secondo worker LLM.
+  parametri di campionamento o budget token senza richiesta esplicita.
+- Non creare un secondo motore cognitivo o un secondo worker LLM.
+- Non scrivere in webui.db: resta sola lettura.
+- ricordi_webui e memoryvision restano fonti distinte e non vanno confuse
+  con la cronologia autorevole di isola.db.
+- I record origine="azione" e origine="decisione_afk" restano distinti
+  dalle battute di chat.
+- isola_pensiero.pyw resta fuori dal runtime attivo.
+- Non modificare VERIFICA.md o questa analisi come effetto collaterale
+  di modifiche al codice, salvo richiesta esplicita.
 
-NOTA SULLE NOTE NEI FILE PYTHON
-
-Le intestazioni, i commenti e le docstring dei moduli Python non vengono
-inviati automaticamente a Gemma e non rallentano LM Studio. Possono
-incidere sul prompt soltanto se il programma li legge esplicitamente e
-li inserisce nel contesto della richiesta. Non eliminare documentazione
-utile per un presunto vantaggio prestazionale senza aver prima verificato
-un percorso concreto che la carichi nel prompt.
-
+==============================================================
 ==============================================================
 ARCHIVIO DELLE FOTOGRAFIE E DELLE ANALISI PRECEDENTI
 Le sezioni seguenti sono storiche e vanno consultate come cronologia,
