@@ -1,6 +1,6 @@
-version: 2.53.0
+version: 2.54.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.53.0 — 21-12-2026
+Versione: 2.54.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -21,8 +21,8 @@ RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: ed352f7049bd308005df4b8e491fcc6e5c6af7fa.
-- VERIFICA.md aggiornato al passaggio 4 di isola_conversazione.py,
-  commit: 6e08f3fd70a7d7329529127300687387a8c7b1bd.
+- VERIFICA.md aggiornato alla conversazione 0.5.30 e alla rimozione di isola_pensiero.pyw,
+  commit: 76d512038cf167fbdc713dd55e06cecc51f7b1c2.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1470,3 +1470,22 @@ Le date valide mantengono la normalizzazione e il percorso precedente.
 Verifiche statiche GitHub: 11/11 positive. Non eseguiti py_compile, test automatici, test con database reali o prove runtime Windows/LM Studio.
 Non eseguiti py_compile, test automatici, test con database reali o
 prove runtime Windows/LM Studio.
+
+
+==============================================================
+AGGIORNAMENTO 2.54.0 — RIMOZIONE FILE LEGACY isola_pensiero.pyw
+21-12-2026
+==============================================================
+
+Commit rimozione: be72ae476b0ea1e0d1fc73aa8f8fad9dde104b8c
+Commit VERIFICA.md: 76d512038cf167fbdc713dd55e06cecc51f7b1c2
+
+Il file isola_pensiero.pyw è stato eliminato dal branch main perché
+non apparteneva più al runtime attivo. Il motore corrente è già separato
+in isola_cognizione.py e isola_cognitive_engine.py. La shell attiva e il
+controller non lo importavano. I riferimenti rimasti nei sorgenti sono
+commenti che documentano la provenienza storica di porzioni migrate.
+
+La cancellazione non modifica il motore corrente e non elimina la
+possibilità di recuperare il vecchio file dalla cronologia Git.
+Nessun altro sorgente è stato modificato in questo intervento.
