@@ -1,16 +1,38 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `4f34e9ce2f509a2d4af9ea6b61e84b4b6bd79a74`
-**Ultimo passaggio:** conversazione 0.5.25, normalizzazione delle date e selezione autobiografica senza duplicati.
+**HEAD codice:** `2f3d062904a9008a7648d0191f89aee2838436bc`
+**Ultimo passaggio:** conversazione 0.5.26, budget complessivo dei risultati del recupero memoria.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.25 | `d41556b43f19cefad2588f5da385bf23d761673a` |
+| `isola_conversazione.py` | 0.5.26 | `70c8b0ff77d77355b761da0ed3f9abce0041577a` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
+
+## Passaggio 2 — budget complessivo del recupero memoria
+
+**Codice:** `isola_conversazione.py` v0.5.26  
+**Commit codice:** `2f3d062904a9008a7648d0191f89aee2838436bc`  
+**Blob:** `70c8b0ff77d77355b761da0ed3f9abce0041577a`
+
+Modifiche applicate:
+
+- Introdotto `MAX_CARATTERI_RICERCA_MEMORIA = 12000`, tetto condiviso da tutti i risultati preliminari: `ricordi`, ricerca nei diari, lettura dei Markdown e fallback `ricordi_webui`.
+- Ogni risultato viene limitato al budget residuo prima di essere inserito nei messaggi inviati a Gemma. Il risultato abbreviato include un'indicazione esplicita del limite.
+- Le ricerche successive e le letture integrali dei diari si fermano quando il budget è esaurito.
+- `list_memories` viene consultato soltanto quando non sono disponibili parole chiave specifiche, evitando l'elenco ampio e ridondante durante le ricerche tematiche.
+- Le istruzioni a Gemma chiariscono che il recupero può essere parziale e che una fonte non interrogata non va considerata vuota.
+
+**Comportamento preservato:** query separate per parola, ordine delle fonti, ricerca in entrambi gli archivi, fallback WebUI, audit e notifiche UI. Nessun dato viene eliminato o modificato negli archivi persistenti.
+
+**Verifiche statiche:** controllo del limite condiviso, troncamento con avviso, arresto delle ricerche al budget, applicazione anche al fallback WebUI e aggiornamento delle istruzioni di contesto.
+
+**Non ancora verificato:** compilazione Python, test automatici, misurazione dei token effettivi sul modello e prova runtime con archivi reali. Il limite è espresso in caratteri, non in token; il consumo effettivo dipende dalla tokenizzazione. Gli handler possono comunque leggere internamente il risultato completo prima che venga ridotto per il contesto.
+
+---
 
 ## Passaggio 5 — letture JSONL senza copie profonde inutili
 
