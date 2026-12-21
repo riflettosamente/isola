@@ -113,13 +113,10 @@ def _prossimo_backup_precedente(percorso_nota: Path) -> Path:
     """Restituisce un nome backup progressivo senza sovrascrivere copie."""
     pattern = re.compile(re.escape(percorso_nota.name) + r"\.precedente(?:\.(\d+))?$")
     indici = []
-    try:
-        for elemento in percorso_nota.parent.iterdir():
-            match = pattern.fullmatch(elemento.name)
-            if match and elemento.is_file():
-                indici.append(int(match.group(1) or 0))
-    except OSError:
-        pass
+    for elemento in percorso_nota.parent.iterdir():
+        match = pattern.fullmatch(elemento.name)
+        if match and elemento.is_file():
+            indici.append(int(match.group(1) or 0))
     if not indici:
         return percorso_nota.with_name(percorso_nota.name + ".precedente")
     return percorso_nota.with_name(
