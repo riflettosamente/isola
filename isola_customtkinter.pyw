@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.8
+version: 1.8.9
+
+1.8.9 — AVVIO WORKER CENTRALIZZATO
+  CicloPonte delega l'avvio e la registrazione dei thread ad
+  avvia_worker_condiviso() in isola_controllore.
 
 1.8.8 — LETTORE JSONL CONDIVISO
   CicloPonte riutilizza leggi_jsonl() da isola_memoria; rimossa la copia locale.
@@ -231,7 +235,7 @@ from isola_cognitive_engine import (
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
 from isola_memoria import Memoria, leggi_jsonl
-from isola_controllore import Controllore
+from isola_controllore import Controllore, avvia_worker_condiviso
 
 
 # --- PROIEZIONE: il file di Isola ---
@@ -321,25 +325,11 @@ class CicloPonte:
     def _avvia_worker(
         self, target: Callable, *, args: tuple = (), name: str
     ) -> Optional[threading.Thread]:
-        """Registra ogni worker e rifiuta nuovi avvii durante la chiusura."""
-        def esegui() -> None:
-            try:
-                target(*args)
-            finally:
-                with self._mx_worker:
-                    self._workers.discard(threading.current_thread())
-
-        worker = threading.Thread(target=esegui, daemon=False, name=name)
-        with self._mx_worker:
-            if self._chiuso.is_set():
-                return None
-            self._workers.add(worker)
-            try:
-                worker.start()
-            except Exception:
-                self._workers.discard(worker)
-                raise
-        return worker
+        """Avvia un worker tramite il meccanismo condiviso."""
+        return avvia_worker_condiviso(
+            self._mx_worker, self._workers, self._chiuso,
+            target, args=args, name=name,
+        )
 
     def prenota_pianificatore(self) -> bool:
         """Riserva il planner per l'intero ciclo decisione e avvio."""
