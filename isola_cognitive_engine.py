@@ -3,6 +3,14 @@ isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
 version: 0.8.8
 
+0.8.8 — LETTORE WEBUI ACCORPATO ALLA MEMORIA
+  Il recupero storico usa ricordi_webui da isola_memoria tramite import
+  locale. webui.db resta separato ed è aperto esclusivamente read-only.
+
+0.8.7 — CACHE DNA SOLO DOPO LETTURA SENZA ERRORI
+  load_dna() invalida la cache quando l'accesso a prompts/ o il caricatore
+  segnala un errore, così il tentativo successivo ripete la lettura.
+
 0.8.6 — CACHE DNA CON INVALIDAZIONE PER FIRMA FILE
   Cognizione.load_dna() riusa il DNA finché nomi, mtime_ns e dimensioni
   dei .txt in prompts/ e del fallback legacy restano invariati.
