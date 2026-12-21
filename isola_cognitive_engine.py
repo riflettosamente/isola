@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.5
+version: 0.7.6
+
+0.7.6 — SCOMPOSIZIONE DEL CICLO DI PENSIERO
+  generate_thought_via_lm_studio() delega preparazione del payload,
+  tentativi LLM e finalizzazione delle tracce a tre helper privati.
+  Ordine delle fasi, payload, budget, marcatori diagnostici, return e
+  gestione delle eccezioni restano invariati.
 
 0.7.5 — SALVATAGGIO INTUIZIONI IN UN SOLO PASSAGGIO
   Nel ciclo di un pensiero, uso, progresso e consolidamento delle tracce
@@ -2091,14 +2097,7 @@ class IsolaCognitiveEngine:
             return (max_pensiero, max_pensiero)
         return (default, retry)
 
-    def generate_thought_via_lm_studio(
-        self,
-        trigger_source: str = "FLUSSO",
-        cancel_check=None,
-    ):
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
-            return None
-
+    def _prepare_thought_payload(self, trigger_source: str):
         dna = self.load_dna()
         last_thought, top_intuition, intuition_id = self.get_internal_memory_context()
 
@@ -2323,6 +2322,142 @@ class IsolaCognitiveEngine:
             "stream": True,
         }
 
+        return {
+            "last_thought": last_thought,
+            "top_intuition": top_intuition,
+            "intuition_id": intuition_id,
+            "provenance": provenance,
+            "discussion": discussion,
+            "vision": vision,
+            "intuition_type": intuition_type if "intuition_type" in locals() else "",
+            "modalita": modalita,
+            "max_pensiero": max_pensiero,
+            "payload": payload,
+        }
+
+    def _request_thought_completion(
+        self, payload, modalita, max_pensiero, cancel_check=None
+    ):
+        """Esegue i tentativi LLM rispettando il budget della modalità."""
+        choice = None
+        finish_reason = None
+        tentativo = 0
+        fase = "richiesta"
+        budgets = self._budgeti_pensiero(
+            modalita, max_pensiero, self.max_tokens, self.retry_max_tokens
+        )
+        for attempt, token_budget in enumerate(budgets, start=1):
+            payload["max_tokens"] = token_budget
+            tentativo = attempt
+            choice = self._stream_chat_completion(payload, cancel_check)
+            if choice is None:
+                return None, finish_reason, tentativo, fase, None
+            fase = "stream"
+            if isinstance(choice, dict):
+                finish_reason = choice.get("finish_reason")
+            if choice.get("finish_reason") != "length":
+                break
+            if attempt < len(budgets):
+                continue
+            truncated = (
+                "Troncato",
+                "#ff9f43",
+                "Pensiero non archiviato: anche il secondo tentativo "
+                "ha esaurito il budget token.",
+                None,
+                None,
+            )
+            return choice, finish_reason, tentativo, fase, truncated
+        return choice, finish_reason, tentativo, fase, None
+
+    def _finalize_thought_traces(
+        self,
+        thought_text,
+        emotion,
+        trigger_source,
+        intuition_type,
+        interpretation,
+        intuition_id,
+    ) -> None:
+        """Aggiorna le tracce correlate e pubblica lo stato interiore."""
+        # Tutti gli aggiornamenti della traccia lavorano sulla stessa
+        # lista: il JSONL viene pubblicato una sola volta a fine ciclo.
+        spinta_canonica = intuition_type or ""
+        spinta_libera = (interpretation or {}).get("category_free", "") or ""
+        salva_traccia = bool(
+            (spinta_canonica or spinta_libera)
+            and self._is_meaningful_intuition(thought_text)
+        )
+        intuition_records = None
+        intuition_changed = False
+        if intuition_id or salva_traccia:
+            intuition_records = self._read_jsonl(
+                self.intuitions_file, strict=True
+            )
+
+        if intuition_id:
+            intuition_changed |= self._mark_intuition_used(
+                intuition_id, records=intuition_records, persist=False
+            )
+
+        # Il giudizio sulla traccia viene applicato dopo il suo uso,
+        # mantenendo l'ordine del flusso precedente.
+        if interpretation and intuition_id:
+            esito = interpretation.get("traccia_esito")
+            if esito in ("avvicinato", "chiuso"):
+                intuition_changed |= self._mark_trace_progress(
+                    intuition_id,
+                    esito,
+                    interpretation.get("traccia_nota", ""),
+                    records=intuition_records,
+                    persist=False,
+                )
+
+        if salva_traccia:
+            intuition_changed |= self._save_or_consolidate_intuition(
+                thought_text,
+                emotion,
+                trigger_source,
+                spinta_canonica or "SCONOSCIUTA",
+                category_free=spinta_libera,
+                records=intuition_records,
+                persist=False,
+            )
+        elif spinta_canonica or spinta_libera:
+            LOGGER.info(
+                "Traccia interiore non archiviata: pensiero troppo breve "
+                "o incompleto (%s)",
+                thought_text[:80],
+            )
+
+        if intuition_changed and intuition_records is not None:
+            self._atomic_write_jsonl(
+                self.intuitions_file, intuition_records
+            )
+
+        # Le tracce possono essere nate/promosse/chiuse in questo ciclo:
+        # riscrivo lo stato interiore per la chat.
+        self.write_interior_state()
+
+    def generate_thought_via_lm_studio(
+        self,
+        trigger_source: str = "FLUSSO",
+        cancel_check=None,
+    ):
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+
+        context = self._prepare_thought_payload(trigger_source)
+        last_thought = context["last_thought"]
+        top_intuition = context["top_intuition"]
+        intuition_id = context["intuition_id"]
+        provenance = context["provenance"]
+        discussion = context["discussion"]
+        vision = context["vision"]
+        modalita = context["modalita"]
+        max_pensiero = context["max_pensiero"]
+        payload = context["payload"]
+
         # --- DIAGNOSTICA PENSIERI (Isola Pensiero, 16-12-2026) ---
         # Inizializzata PRIMA del try, come richiesto: "tentativo" nasce
         # dentro il ciclo for e potrebbe non essere mai assegnato se
@@ -2335,39 +2470,15 @@ class IsolaCognitiveEngine:
         finish_reason = None
         choice = None
         try:
-            choice = None
-            # Il ciclo dei tentativi deve RISPETTARE il tetto della
-            # modalita'. Prima partiva da (max_tokens, retry_max_tokens)
-            # = (1024,1536) e riscriveva payload["max_tokens"] PRIMA
-            # della prima chiamata: in flash il limite di120 non veniva
-            # mai applicato, ne' al primo tentativo ne' al retry.
-            budgets = self._budgeti_pensiero(
-                modalita, max_pensiero, self.max_tokens, self.retry_max_tokens)
-
-            fase = "richiesta"
-            for attempt, token_budget in enumerate(budgets, start=1):
-                payload["max_tokens"] = token_budget
-                tentativo = attempt
-                choice = self._stream_chat_completion(payload, cancel_check)
-                if choice is None:
-                    return None
-                fase = "stream"
-                if isinstance(choice, dict):
-                    finish_reason = choice.get("finish_reason")
-                if choice.get("finish_reason") != "length":
-                    break
-
-                if attempt < len(budgets):
-                    continue
-
-                return (
-                    "Troncato",
-                    "#ff9f43",
-                    "Pensiero non archiviato: anche il secondo tentativo "
-                    "ha esaurito il budget token.",
-                    None,
-                    None,
+            choice, finish_reason, tentativo, fase, request_result = (
+                self._request_thought_completion(
+                    payload, modalita, max_pensiero, cancel_check
                 )
+            )
+            if choice is None:
+                return None
+            if request_result is not None:
+                return request_result
 
             fase = "estrazione"
             message = choice.get("message") or {}
@@ -2468,64 +2579,14 @@ class IsolaCognitiveEngine:
             # non deve MAI impedire il return: il pensiero e' gia' in
             # jsonl e deve arrivare in coda e nella finestra.
             try:
-                # Tutti gli aggiornamenti della traccia lavorano sulla stessa
-                # lista: il JSONL viene pubblicato una sola volta a fine ciclo.
-                spinta_canonica = intuition_type or ""
-                spinta_libera = (interpretation or {}).get("category_free", "") or ""
-                salva_traccia = bool(
-                    (spinta_canonica or spinta_libera)
-                    and self._is_meaningful_intuition(thought_text)
+                self._finalize_thought_traces(
+                    thought_text,
+                    emotion,
+                    trigger_source,
+                    intuition_type,
+                    interpretation,
+                    intuition_id,
                 )
-                intuition_records = None
-                intuition_changed = False
-                if intuition_id or salva_traccia:
-                    intuition_records = self._read_jsonl(
-                        self.intuitions_file, strict=True
-                    )
-
-                if intuition_id:
-                    intuition_changed |= self._mark_intuition_used(
-                        intuition_id, records=intuition_records, persist=False
-                    )
-
-                # Il giudizio sulla traccia viene applicato dopo il suo uso,
-                # mantenendo l'ordine del flusso precedente.
-                if interpretation and intuition_id:
-                    esito = interpretation.get("traccia_esito")
-                    if esito in ("avvicinato", "chiuso"):
-                        intuition_changed |= self._mark_trace_progress(
-                            intuition_id,
-                            esito,
-                            interpretation.get("traccia_nota", ""),
-                            records=intuition_records,
-                            persist=False,
-                        )
-
-                if salva_traccia:
-                    intuition_changed |= self._save_or_consolidate_intuition(
-                        thought_text,
-                        emotion,
-                        trigger_source,
-                        spinta_canonica or "SCONOSCIUTA",
-                        category_free=spinta_libera,
-                        records=intuition_records,
-                        persist=False,
-                    )
-                elif spinta_canonica or spinta_libera:
-                    LOGGER.info(
-                        "Traccia interiore non archiviata: pensiero troppo breve "
-                        "o incompleto (%s)",
-                        thought_text[:80],
-                    )
-
-                if intuition_changed and intuition_records is not None:
-                    self._atomic_write_jsonl(
-                        self.intuitions_file, intuition_records
-                    )
-
-                # Le tracce possono essere nate/promosse/chiuse in questo ciclo:
-                # riscrivo lo stato interiore per la chat.
-                self.write_interior_state()
             except Exception:
                 LOGGER.exception(
                     "Finalizzazione pensiero fallita (il pensiero e' gia' salvato)"
