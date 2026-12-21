@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `ed352f7049bd308005df4b8e491fcc6e5c6af7fa`
+**HEAD codice:** `1836dda4dca1e3905eb81419581eeb382790bf5f`
 **Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide; rimozione del file legacy `isola_pensiero.pyw`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.30 | `8e48ac95bc230877d8b3bd31acc84db65ebd2a5a` |
+| `isola_conversazione.py` | 0.5.31 | `588774bfcb08e9f9cf0f3f29eb9bcdd9df8e4a0a` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1147,3 +1147,15 @@ che aveva prodotto il traceback.
 - I riferimenti residui nei sorgenti sono commenti di provenienza storica, non import o dipendenze runtime.
 - La cronologia Git conserva il contenuto precedente, recuperabile dai commit antecedenti.
 - Nessun sorgente attivo è stato modificato. Verifica eseguita tramite controllo dei riferimenti nei file runtime principali e conferma della rimozione dal branch.
+
+
+## Passaggio mirato 1 — blocco dei tool di memoria con data non valida
+
+**Codice:** `isola_conversazione.py` v0.5.31  
+**Commit codice:** `1836dda4dca1e3905eb81419581eeb382790bf5f`  
+**Blob:** `588774bfcb08e9f9cf0f3f29eb9bcdd9df8e4a0a`
+
+Quando una richiesta mnemonica contiene una data impossibile, oltre a saltare la pre-ricerca e chiedere a Emi di correggere la data, il payload non espone più gli strumenti di lettura della memoria: `ricordi`, `ricordi_webui`, `find_memory_by_keyword`, `list_memories`, `read_log_file` e `check_visual_memories`. Gli eventuali strumenti non mnemonici restano disponibili; se non ne rimangono, la chiave `tools` viene rimossa dal payload.
+
+**Controlli statici GitHub:** da eseguire dopo l'aggiornamento documentale.  
+**Non eseguiti:** `py_compile`, test automatici, test con LM Studio o prova runtime Windows.
