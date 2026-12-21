@@ -917,6 +917,11 @@ class IsolaCognitiveEngine:
                 and str(r.get("intuition_desire") or "").strip()
             ]
             if not open_traces:
+                try:
+                    if self.interior_state_file.read_text(encoding="utf-8") == "":
+                        return
+                except FileNotFoundError:
+                    pass
                 self._atomic_write_text(self.interior_state_file, "")
                 return
 
