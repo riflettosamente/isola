@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.3
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.4
 # =====================================================================
+# 0.17.4 — ACCORPAMENTO DEL VALIDATORE
+#   Le funzioni pure di normalizzazione e validazione sono nello stesso
+#   modulo del Planner; rimosso il modulo separato senza cambiare i contratti.
 # 0.17.3 — BONIFICA DEL PIANIFICATORE
 #   Validazione stretta del booleano azione, schema coerente con il
 #   contratto (imprevisto sempre null) e commenti aggiornati.
@@ -54,7 +57,7 @@
 #   valuta_ripresa(...)    -> decide se riprendere un'attività sospesa.
 #
 # I passi contengono testo narrativo e metadati strutturati (intent,
-# oggetto, luogo) normalizzati dal modulo di validazione e usati dal
+# oggetto, luogo) normalizzati dalle funzioni di validazione e usati dal
 # motore operativo.
 #
 # Il ragionamento del modello (LM Studio con "separate reasoning_content"
@@ -123,19 +126,158 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.3"
+PLANNER_VERSION = "v0.17.4"
 LOGGER = logging.getLogger("isola_pensiero")
 
-# Limiti del piano generato dal modello. La normalizzazione pura vive
-# in isola_validazione_piano; qui resta soltanto il contesto del Planner.
+# Limiti del piano generato dal modello.
 MIN_STEPS = 1
 MAX_STEPS = 24
 
-from isola_validazione_piano import (
-    _clip,
-    sanitize_ripresa,
-    validate_plan,
+
+# Validazione pura dei dati prodotti dal modello.
+# Queste funzioni non chiamano LM Studio e non modificano lo stato operativo.
+REFUSAL_CATEGORIES = {
+    "AUTOLESIONE", "VIOLENZA", "PERICOLO", "PRINCIPIO", "IMPOSSIBILE",
+    "INTIMITA",
+}
+ALLOWED_INTENTS = (
+    "muovi", "prendi", "posa", "apri", "chiudi", "usa",
+    "aspetta", "guarda", "cerca", "parla", "altro",
 )
+MAX_STEP_CHARS = 280
+MAX_RESUME_STEPS = 6
+
+
+def _clip(value: Any, limit: int = MAX_STEP_CHARS) -> str:
+    return " ".join(str(value or "").split())[:limit].strip()
+
+
+def _number(value: Any, default: float, low: float, high: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = default
+    return max(low, min(high, number))
+
+
+def _json_bool(value: Any, default: bool) -> bool:
+    """Accetta soltanto booleani JSON reali, mai stringhe o numeri."""
+    return value if isinstance(value, bool) else default
+
+
+def sanitize_step(raw: Any) -> Optional[Dict[str, Any]]:
+    if isinstance(raw, str):
+        raw = {"testo": raw}
+    if not isinstance(raw, dict):
+        return None
+    text = _clip(raw.get("testo") or raw.get("display") or raw.get("descrizione"))
+    if not text:
+        return None
+    intent = _clip(raw.get("intent"), 20).lower()
+    return {
+        "testo": text,
+        "durata": _number(raw.get("durata"), 3.0, 1.0, 30.0),
+        "intent": intent if intent in ALLOWED_INTENTS else "altro",
+        "oggetto": _clip(raw.get("oggetto"), 60),
+        "luogo": _clip(raw.get("luogo"), 60),
+    }
+
+
+def validate_plan(
+    raw: Optional[Dict[str, Any]], *,
+    min_steps: int = 1,
+    max_steps: int = 24,
+) -> Optional[Dict[str, Any]]:
+    """Normalizza un esito del modello senza effetti collaterali.
+
+    Restituisce un esito conversazionale/rifiuto, un piano eseguibile
+    strutturalmente oppure None se il contenuto non è utilizzabile.
+    """
+    if not isinstance(raw, dict):
+        return None
+    if not raw.get("azione"):
+        out: Dict[str, Any] = {
+            "azione": False,
+            "attivita_condivisa_conclusa": (
+                raw.get("attivita_condivisa_conclusa") is True
+            ),
+        }
+        refusal = _clip(raw.get("rifiuto"), 80)
+        if refusal:
+            out["rifiuto"] = "non_accettata"
+            out["ragione"] = _clip(raw.get("ragione"), 400)
+            category = _clip(raw.get("categoria"), 30).upper()
+            out["categoria"] = (
+                category if category in REFUSAL_CATEGORIES else "PRINCIPIO"
+            )
+            out["rivalutabile"] = _json_bool(raw.get("rivalutabile"), True)
+            conditions = raw.get("condizioni")
+            if isinstance(conditions, list):
+                out["condizioni"] = [
+                    _clip(item, 160) for item in conditions[:3] if _clip(item, 160)
+                ]
+            else:
+                single = _clip(conditions, 400)
+                out["condizioni"] = [single] if single else []
+        return out
+
+    raw_steps = raw.get("passi") or []
+    steps = [
+        step for step in (sanitize_step(item) for item in raw_steps)
+        if step
+    ]
+    steps = steps[:max_steps]
+    if len(steps) < min_steps:
+        return None
+
+    plan: Dict[str, Any] = {
+        "azione": True,
+        "obiettivo": _clip(raw.get("obiettivo"), 160) or "Compiere l'azione",
+        "obiettivo_fase": _clip(raw.get("obiettivo_fase"), 160),
+        "condivisa": _json_bool(raw.get("condivisa"), False),
+        "attivita_condivisa_conclusa": (
+            raw.get("attivita_condivisa_conclusa") is True
+        ),
+        "frase": _clip(raw.get("frase"), 400),
+        "passi": steps,
+        "imprevisto": None,
+        "conclusione": _clip(raw.get("conclusione")),
+    }
+
+    obstacle = raw.get("imprevisto")
+    if isinstance(obstacle, dict):
+        question = _clip(obstacle.get("domanda"))
+        try:
+            after = int(obstacle.get("dopo_passo"))
+        except (TypeError, ValueError):
+            after = 0
+        if question and 1 <= after <= len(steps) - 1:
+            resume = [
+                step for step in (
+                    sanitize_step(item)
+                    for item in (obstacle.get("passi_dopo") or [])
+                ) if step
+            ][:MAX_RESUME_STEPS]
+            plan["imprevisto"] = {
+                "dopo_passo": after,
+                "probabilita": _number(
+                    obstacle.get("probabilita"), 0.3, 0.1, 0.6
+                ),
+                "domanda": question,
+                "passi_dopo": resume,
+            }
+    return plan
+
+
+def sanitize_ripresa(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Normalizza la scelta di ripresa senza prendere decisioni al posto del modello."""
+    if not isinstance(raw, dict):
+        return None
+    outcome = _clip(raw.get("esito"), 20).lower()
+    if outcome not in ("riprendi", "abbandona"):
+        return None
+    return {"esito": outcome, "motivo": _clip(raw.get("motivo"), 300)}
+
 
 
 def _ultimi_caratteri(testo: str, limite: int) -> str:
