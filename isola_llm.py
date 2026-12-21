@@ -505,7 +505,7 @@ class IsolaLLM:
                         chiamata["type"] = str(frammento["type"])
                     funzione = frammento.get("function") or {}
                     if funzione.get("name"):
-                        chiamata["function"]["name"] = str(funzione["name"])
+                        chiamata["function"]["name"] += str(funzione["name"])
                     argomenti = funzione.get("arguments")
                     if argomenti:
                         chiamata["function"]["arguments"] += str(argomenti)
