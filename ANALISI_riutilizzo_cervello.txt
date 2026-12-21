@@ -1,6 +1,6 @@
-version: 2.34.0
+version: 2.35.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.34.0 — 21-12-2026
+Versione: 2.35.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,10 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 2ba063e6d0b174a28b3db170a67838c178f69af3.
-- VERIFICA.md aggiornato sul passaggio 3 del motore cognitivo,
-  commit: 8fcba8b6bcf9fa50a17a681a3768b351c827abab.
-- Questo snapshot include i passaggi 1, 2 e 3 di ottimizzazione I/O, salvataggio delle tracce e scomposizione del ciclo cognitivo in isola_cognitive_engine.py.
+- Snapshot del codice analizzato: 616aa4098328fc939358ca3459512a0f9f69cfd9.
+- VERIFICA.md aggiornato sul passaggio 4 del motore cognitivo,
+  commit: c9fcf02e80bf43d75dde8117ab440aea1555974d.
+- Questo snapshot include i passaggi 1, 2, 3 e 4 di ottimizzazione I/O, salvataggio delle tracce, scomposizione del ciclo cognitivo e lettura mirata del contesto H24 in isola_cognitive_engine.py.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
@@ -40,7 +40,36 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.7.6      Nucleo cognitivo, cache JSONL, tracce e ciclo modulare
+isola_cognitive_engine.py        0.7.7      Nucleo cognitivo, cache JSONL, ciclo modulare e contesto H24
+
+PASSAGGIO 4 — LETTURA MIRATA DEL CONTESTO DELLE INIZIATIVE H24
+21-12-2026 · branch main · isola_cognitive_engine.py 0.7.7
+
+_read_jsonl() accetta il parametro opzionale copy_records, predefinito
+True. I chiamanti ordinari continuano quindi a ricevere una copia
+difensiva. Il solo contesto delle iniziative H24 passa False e tratta
+la lista in cache come rigorosamente in sola lettura.
+
+contesto_iniziativa_autonoma():
+- cerca le ultime tre intuizioni ancora aperte procedendo dal record
+  più recente verso il passato e si ferma appena le trova;
+- recupera soltanto gli ultimi tre temi non vuoti, sempre a ritroso;
+- legge azioni e ricerche web direttamente dalla cache senza duplicare
+  l'intero archivio;
+- non modifica né salva alcun record.
+
+Restano invariati criterio di apertura, ordine dei tre record selezionati,
+priorità delle fonti, casualità indipendente, limite di caratteri,
+formato del contesto e fonti non JSONL.
+
+Verifica statica sul commit
+616aa4098328fc939358ca3459512a0f9f69cfd9. Non ancora eseguiti
+py_compile, test automatici, confronto del contesto prima/dopo o test
+runtime su Windows. La prima lettura senza cache continua a caricare
+l'archivio; il beneficio principale riguarda le copie e le scansioni
+nelle successive iniziative.
+
+---
 
 PASSAGGIO 3 — SCOMPOSIZIONE DEL CICLO DI GENERAZIONE DEI PENSIERI
 21-12-2026 · branch main · isola_cognitive_engine.py 0.7.6
