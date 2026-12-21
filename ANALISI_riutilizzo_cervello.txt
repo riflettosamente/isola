@@ -1,6 +1,6 @@
-version: 2.38.0
+version: 2.39.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.38.0 — 21-12-2026
+Versione: 2.39.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1136,3 +1136,28 @@ completate; archivio e criteri di selezione restano invariati.
 
 Verifica statica del percorso e delle invarianti completata. Non eseguiti
 py_compile, test automatici o test runtime su Windows/LM Studio.
+
+
+AGGIORNAMENTO 2.39.0 — FINESTRA QT v1.3.6
+
+Commit codice: bbdefe5fae0e7439379b1fa13df9e260f6beb1e7
+Blob isola_finestra_qt_modificato.py: 31c89774995ff21e3bfde9e3098f22953b301adb
+
+La finestra Qt rimuove il vecchio rendering progressivo del TAB Azioni,
+ormai irraggiungibile dopo il return della vista a decisione singola.
+_aggiorna_pannelli() inoltra il parametro forza ai pannelli compatibili.
+_aggiorna_assi() usa una firma dei dati del pensiero e delle dimensioni
+barra per evitare setText/setStyleSheet e statistiche ripetute quando
+nulla è cambiato; la firma viene invalidata quando arriva un nuovo pensiero.
+
+scrivi_posizione() legge il file corporeo solo nel fallback e aggiorna
+isola_azione_stato.json con file temporaneo, flush, fsync e os.replace.
+I pannelli Casa e Azioni/AFK riusano le letture di presenza e interazione
+finché mtime e dimensione del file corporeo restano invariati. Il mapping
+delle stanze e il pattern regex del markup sono preparati una sola volta.
+Import condivisi spostati a livello modulo; import locali mantenuti nei
+parser per compatibilità con i test statici.
+
+Controlli statici GitHub: 16/16. Non eseguiti py_compile, test automatici,
+test Qt o runtime Windows. La funzione spegni_rieppilogo() resta invariata:
+la gestione sicura del timeout di arresto è rinviata a un intervento dedicato.
