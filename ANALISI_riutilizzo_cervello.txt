@@ -1,6 +1,6 @@
-version: 2.79.0
+version: 2.80.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.79.0 — 21-12-2026
+Versione: 2.80.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1978,7 +1978,7 @@ La funzione condivisa conserva il comportamento precedente: crea thread non-daem
 
 ## Parser JSON bilanciato condiviso
 
-**Commit codice finale:** `9c15326ff3997876df1b2719dff76cc6fb08b864`
+**Commit codice finale:** `5826a7264634b4c4ad532a36267eaa2dfe75af25`
 
 **File aggiornati:**
 - `isola_llm.py` v0.1.8, blob `8e9ab038006666201927a2b4b17d9194e48b6ee6`
@@ -2012,3 +2012,18 @@ Il comportamento di conversione Latin-1 → UTF-8 e il fallback al testo origina
 **Controlli statici:** da completare con refetch finale di sorgenti e documenti.
 
 **Non eseguiti:** `py_compile`, test unitari o prova runtime.
+
+## Centralizzazione strip_accents
+
+**Commit codice:** `5826a7264634b4c4ad532a36267eaa2dfe75af25`
+
+**File aggiornato:**
+- `isola_cognitive_engine.py` v0.9.1, blob `acb343aa1e388696976bb7334042e01aaf23cdb1`
+
+L'implementazione canonica di `strip_accents()` resta in `isola_chat_ponte.py`. Il motore cognitivo conserva il nome pubblico come wrapper con import locale, mantenendo compatibili i callsite interni ed eventuali import esterni. Rimossa la copia dell'algoritmo e l'import `unicodedata` non più necessario nel motore.
+
+La funzione canonica gestisce input `None` o falsey come stringa vuota; per le normali stringhe il comportamento di normalizzazione NFD, `casefold()` e rimozione dei caratteri `Mn` resta invariato. Il Ponte chat non importa il motore cognitivo, quindi il wrapper non introduce un ciclo di import.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test unitari di parità o prova runtime.
