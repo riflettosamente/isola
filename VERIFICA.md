@@ -1,13 +1,35 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `804efba82b5ce0b9f039203e027f52e9c2569884`
+**HEAD codice:** `0a4e7138fbeb7fb12e341b5920fe918d99d8d552`
 **Ultimo passaggio:** passaggio 3, propagazione del timeout del Pianificatore al worker LM Studio.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
+
+## Passaggio 1 — ottimizzazione I/O e regex del motore cognitivo
+
+**Codice:** `isola_cognitive_engine.py` v0.7.4  
+**Commit codice:** `0a4e7138fbeb7fb12e341b5920fe918d99d8d552`  
+**Blob:** `bf61bd85afaf653f9da33154cfd0326070b2572e`
+
+Modifiche applicate su `main`:
+
+- `_read_jsonl()` usa una cache per percorso, `st_mtime_ns` e dimensione del file. I record restituiti vengono copiati profondamente, così le modifiche dei chiamanti non alterano la copia in cache.
+- Se il file non esiste, la relativa voce viene rimossa dalla cache.
+- `_atomic_write_jsonl()` invalida la cache del file dopo la sostituzione atomica.
+- `write_interior_state()` ora pubblica sia il contenuto vuoto sia quello compilato attraverso un file temporaneo, `flush()`, `fsync()` e `os.replace()`; in caso di errore il temporaneo viene rimosso e il chiamante mantiene la gestione d'errore già esistente.
+- Le regex di `_clean_discussion_line()` sono compilate a livello di modulo e riutilizzate.
+
+**Ambito preservato:** nessuna modifica a prompt, modello, temperature, ciclo dei pensieri, selezione delle intuizioni, formati JSONL o logica cognitiva.
+
+**Controlli statici:** verificare presenza della cache e della copia difensiva, invalidazione dopo scrittura, scrittura atomica dello stato interiore e assenza di `re.compile()` dentro `_clean_discussion_line()`.
+
+**Non ancora verificato:** compilazione Python, test automatici, confronto funzionale delle regex su campioni reali, comportamento concorrente su Windows e misurazione dei tempi/I/O. La cache si basa sulla coppia mtime_ns/dimensione: modifiche esterne che preservassero entrambi i valori non verrebbero rilevate.
+
+---
 
 ## Correzione successiva — importazione degli schemi JSON
 
