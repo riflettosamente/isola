@@ -1,12 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.1
+version: 0.3.2
 
-0.3.1 — RICORDO PIU' LEGGIBILE (H24 recupero ricordi)
-  + _data_di(nome_file): data dal nome discussione_DD-MM-YYYY_N.md
-  ~ find_memory_by_keyword(): ogni frammento riporta nome file E data
-  ~ list_memories(): ogni file riporta la data accanto al nome
-  Nessun nuovo archivio, nessuna scrittura, nessun cambio di firma.
+0.3.2 — SCRITTURA ATOMICA DELLE INTUIZIONI ESPLORATE
+  marca_intuizione_esplorata() scrive su file temporaneo e pubblica con
+  os.replace(), evitando il troncamento diretto del JSONL.
 
 0.3.0 — DIARIO UNO PER GIORNATA: il criterio e' solo il calendario. La
 stessa giornata riusa lo stesso file (anche dopo pause lunghe, senza
@@ -38,6 +36,8 @@ e della comunicazione bidirezionale con Isola.
 from pathlib import Path
 from datetime import datetime
 import json
+import os
+import tempfile
 import random
 import re
 # OWUI non e' piu' nel mezzo: niente pydantic, solo attributi di classe.
@@ -556,8 +556,29 @@ class Tools:
                     f"Nessuna intuizione UNEXPLORED o RESTING "
                     f"corrispondente a '{frammento_testo}'."
                 )
-            with open(self.intuitions_file, "w", encoding="utf-8") as f:
-                f.write("\n".join(nuove_linee) + "\n")
+            temporary_name = None
+            try:
+                self.intuitions_file.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=self.intuitions_file.parent,
+                    prefix=f".{self.intuitions_file.name}.",
+                    suffix=".tmp",
+                    delete=False,
+                ) as handle:
+                    temporary_name = handle.name
+                    handle.write("\n".join(nuove_linee) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporary_name, self.intuitions_file)
+            except OSError:
+                if temporary_name:
+                    try:
+                        Path(temporary_name).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                raise
             return (
                 f"Successo: L'intuizione contenente "
                 f"'{frammento_testo}' è stata marchiata come EXPLORED."
