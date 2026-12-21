@@ -1,6 +1,6 @@
-version: 2.40.0
+version: 2.41.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.40.0 — 21-12-2026
+Versione: 2.41.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1190,7 +1190,7 @@ il timeout e quello di eccezione durante l'arresto.
 
 AGGIORNAMENTO 2.41.0 — CONSOLIDAMENTO UI QT E RIMOZIONE DEI MODULI LEGACY
 
-Commit finale su main: 4ceb12cd418d41634ef3cbadb19c7895ae56b2c6
+Commit finale su main: e4e1d00852c77817e5b946e2d488c08f65fc0ead
 
 isola_finestra_qt_modificato.py non importa più isola_ui: costanti e
 helper necessari sono stati trasferiti nel modulo Qt. Il parser Markdown
