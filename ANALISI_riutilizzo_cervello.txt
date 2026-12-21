@@ -1,6 +1,6 @@
-version: 2.63.0
+version: 2.64.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.63.0 — 21-12-2026
+Versione: 2.64.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 1bc6267fdd95e6146623cba975789402f6849b3c.
+- Snapshot del codice analizzato: 7c5242ff0ada9a6049ebcb42d509b874700bb9eb.
 - VERIFICA.md aggiornato alla conversazione 0.5.36 e al timeout strumenti asincroni,
   commit: 1b3e9e146e4362e7f6179945ba5b3190b0c4ab33.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
@@ -40,7 +40,7 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.8.4      Nucleo cognitivo, cache JSONL e letture mirate
+isola_cognitive_engine.py        0.8.5      Nucleo cognitivo, cache JSONL e letture mirate
 
 PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
 21-12-2026 · branch main · isola_conversazione.py 0.5.28
@@ -1698,3 +1698,26 @@ Controlli statici: versione, guard su intuition_changed, confronto
 contenuto sia per stato vuoto sia per stato popolato, conservazione
 della ricostruzione iniziale. Non ancora eseguiti py_compile, test
 automatici o prova runtime su Windows.
+
+
+PASSAGGIO — SINCRONIZZAZIONE DELLA CACHE JSONL
+21-12-2026 · branch main · isola_cognitive_engine.py 0.8.5
+
+La cache JSONL dispone ora di un threading.RLock dedicato. _read_jsonl()
+protegge con lo stesso lock controllo della firma (mtime_ns, size),
+lettura del file e pubblicazione dei record in cache. La sostituzione
+atomica del JSONL e la relativa invalidazione della cache avvengono
+nella stessa sezione critica. La preparazione e la scrittura del file
+temporaneo restano fuori dal lock per ridurre la contesa.
+
+Il lock protegge il dizionario e la coerenza tra lettura e sostituzione;
+non rende thread-safe la modifica in-place delle liste restituite da
+copy_records=False. I chiamanti in sola lettura devono continuare a
+trattare quei record come immutabili.
+
+Codice: commit 7c5242ff0ada9a6049ebcb42d509b874700bb9eb,
+blob e31d9666b27dcc23c50fa8de29e996810b8bb807.
+Controlli statici: inizializzazione lock prima del suo primo uso,
+sezione critica in lettura, sostituzione e invalidazione coordinate,
+scrittura temporanea fuori dal lock. Non ancora eseguiti py_compile,
+test di concorrenza o prova runtime su Windows.
