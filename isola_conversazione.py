@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.29
+version: 0.5.30
+
+0.5.30 — PROTEZIONE DATE MNEMONICHE NON VALIDE
+  Una data esplicita impossibile interrompe il recupero mnemonico e induce
+  Isola a chiedere una correzione, senza ricerche prive del filtro temporale.
 
 0.5.29 — INIZIALIZZAZIONE RICERCA MEMORIA
   Inizializza parole_ricerca prima di verificare se serve list_memories,
@@ -1247,6 +1251,7 @@ class Conversazione:
             # Le date esplicite e i riferimenti a ieri/l'altro ieri
             # diventano filtri temporali, non parole da cercare nel testo.
             data_memoria = ""
+            data_richiesta_non_valida = False
             data_esplicita = re.search(
                 r"\b(?:\d{1,2}-\d{1,2}-\d{4}|\d{4}-\d{2}-\d{2})\b",
                 testo,
@@ -1257,9 +1262,9 @@ class Conversazione:
                 try:
                     data_memoria = datetime.strptime(data_bruta, formato).date().isoformat()
                 except ValueError:
-                    # Una data impossibile non deve disattivare il filtro
-                    # e trasformare la ricerca in una scansione senza data.
+                    # Non degradare una data esplicita impossibile a ricerca generica.
                     data_memoria = ""
+                    data_richiesta_non_valida = True
             else:
                 mesi = {
                     "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4,
@@ -1279,9 +1284,10 @@ class Conversazione:
                         ).date().isoformat()
                     except ValueError:
                         data_memoria = ""
-            if not data_memoria and re.search(r"\bl['’]altro\s+ieri\b", testo, re.IGNORECASE):
+                        data_richiesta_non_valida = True
+            if not data_richiesta_non_valida and not data_memoria and re.search(r"\bl['’]altro\s+ieri\b", testo, re.IGNORECASE):
                 data_memoria = (datetime.now().date() - timedelta(days=2)).isoformat()
-            elif not data_memoria and re.search(r"\bieri\b", testo, re.IGNORECASE):
+            elif not data_richiesta_non_valida and not data_memoria and re.search(r"\bieri\b", testo, re.IGNORECASE):
                 data_memoria = (datetime.now().date() - timedelta(days=1)).isoformat()
 
             chiamate_preliminari = []
@@ -1322,6 +1328,8 @@ class Conversazione:
 
             def _aggiungi_ricerca(nome: str, argomenti: dict) -> str:
                 nonlocal caratteri_memoria_usati
+                if data_richiesta_non_valida:
+                    return ""
                 residuo = MAX_CARATTERI_RICERCA_MEMORIA - caratteri_memoria_usati
                 if residuo <= 0:
                     return ""
@@ -1480,6 +1488,19 @@ class Conversazione:
                         "name": nome,
                         "content": risultato,
                     })
+                payload["messages"] = messaggi
+            elif data_richiesta_non_valida:
+                messaggi.insert(1, {
+                    "role": "system",
+                    "content": (
+                        "La data richiesta da Emi non esiste nel calendario. "
+                        "Non hai consultato alcun archivio per questa richiesta "
+                        "e non devi cercare senza filtro temporale, inventare "
+                        "ricordi o sostituire la data con un altro giorno. "
+                        "Chiedi a Emi di correggere la data prima di rispondere "
+                        "sul ricordo richiesto."
+                    ),
+                })
                 payload["messages"] = messaggi
 
         # Un nome immagine reale e univoco in MemoryVision attiva la
