@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.5
+version: 0.1.6
+
+0.1.6 - TEMPI DI PRIMO TOKEN E GENERAZIONE
+  Registra nei log il tempo al primo token e la durata complessiva
+  di ogni stream, utile per distinguere attesa e generazione.
 
 0.1.5 - STREAMING DEL TESTO E TOOL CALL
   Le richieste chat possono ricevere token progressivi. Lo stream
@@ -49,6 +53,7 @@ import json
 import logging
 import queue
 import threading
+import time
 from typing import Any, Callable, Optional
 
 import requests
@@ -416,6 +421,8 @@ class IsolaLLM:
         }
 
     def _post_stream(self, req: Richiesta) -> Any:
+        inizio_stream = time.perf_counter()
+        primo_token: Optional[float] = None
         parti_contenuto: list[str] = []
         parti_ragionamento: list[str] = []
         parti_tool_calls: dict[int, dict] = {}
@@ -479,6 +486,13 @@ class IsolaLLM:
                 contenuto = self._coerce(delta.get("content"))
                 if contenuto:
                     parti_contenuto.append(contenuto)
+                    if primo_token is None:
+                        primo_token = time.perf_counter()
+                        if req.priorita == PRIORITA_CHAT:
+                            LOGGER.info(
+                                "LLM %s: primo token in %.2fs",
+                                req, primo_token - inizio_stream,
+                            )
                     if req.on_token is not None:
                         try:
                             req.on_token(fix_mojibake(contenuto))
@@ -516,6 +530,12 @@ class IsolaLLM:
 
         if annullata:
             return None
+
+        if req.priorita == PRIORITA_CHAT:
+            LOGGER.info(
+                "LLM %s: stream completato in %.2fs",
+                req, time.perf_counter() - inizio_stream,
+            )
 
         return {
             "finish_reason": finish_reason,
