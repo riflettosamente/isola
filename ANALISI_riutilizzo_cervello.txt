@@ -22,7 +22,7 @@ RIFERIMENTO
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: 6ee1c1bd9f5ee2acb062a849a1b7e7e4e52622e7.
 - VERIFICA.md aggiornato nell'audit del 21-12-2026, commit:
-  40a6134c182ad78abaeb38b386ca2db9b09fd04d.
+  cf898738c36eff1b467673f343e427c86853ae5b.
 - Questo aggiornamento riguarda la continuità autobiografica fra sessioni.
 - Nessun sorgente, prompt, schema SQLite o configurazione è stato modificato.
 
