@@ -1070,6 +1070,155 @@ class Conversazione:
             "visual_search", "identify_reverse_image", "search_and_save_image",
         }
 
+        # Le richieste autobiografiche non dipendono dalla scelta spontanea
+        # di tool-calling del modello: prima della risposta consultiamo le
+        # fonti pertinenti attraverso lo stesso esecutore, audit e callback UI.
+        richiesta_memoria = (
+            not solo_isola
+            and bool(re.search(
+                r"\\b(ti\\s+ricordi|ricordi|ricordo|memoria|memorie|"
+                r"diari|diario|conversazione\\s+passata|"
+                r"conversazioni\\s+passate|cosa\\s+abbiamo\\s+parlato|"
+                r"di\\s+cosa\\s+parlavamo|riprendiamo\\s+il\\s+discorso)\\b",
+                testo, re.IGNORECASE,
+            ))
+        )
+        if richiesta_memoria:
+            parole = re.findall(r"[\\wàèéìòù]+", testo.lower())
+            stopwords = {
+                "ti", "ricordi", "ricordo", "ricordare", "memoria", "memorie",
+                "nei", "nostri", "nostre", "diari", "diario", "una", "uno",
+                "un", "il", "lo", "la", "le", "gli", "dei", "delle", "del",
+                "della", "di", "in", "cui", "che", "abbiamo", "avete",
+                "parlato", "parlavamo", "detto", "cosa", "quando", "dove",
+                "cerca", "cercare", "cercami", "trova", "trovami", "leggi",
+                "documento", "completo", "dimmi", "avevamo", "deciso",
+                "conversazione", "conversazioni", "passata", "passate",
+                "prima", "poi", "per", "favore", "mi", "puoi", "puoi",
+            }
+            termini = [p for p in parole if p not in stopwords and len(p) > 2]
+            query_memoria = " ".join(termini[:5]).strip() or testo[:120]
+            chiamate_preliminari = []
+
+            def _consulta_memoria_obbligatoria(nome: str, argomenti: dict) -> str:
+                nonlocal sequenza_tool
+                sequenza_tool += 1
+                tool_id = f"isola-memory-{time.time_ns()}-{sequenza_tool}"
+                chiamate_preliminari.append({
+                    "id": tool_id,
+                    "type": "function",
+                    "function": {
+                        "name": nome,
+                        "arguments": json.dumps(argomenti, ensure_ascii=False),
+                    },
+                })
+                if tool_event_callback is not None:
+                    try:
+                        tool_event_callback({
+                            "tool_call_id": tool_id, "name": nome,
+                            "status": "ATTEMPT", "sequence": sequenza_tool,
+                        })
+                    except Exception:  # noqa: BLE001
+                        LOGGER.debug("Callback memoria preliminare fallito", exc_info=True)
+                if tool_call_callback is not None:
+                    try:
+                        tool_call_callback(nome)
+                    except Exception:  # noqa: BLE001
+                        LOGGER.debug("Callback nome memoria preliminare fallito", exc_info=True)
+                return self.esegui_strumento(
+                    nome, argomenti,
+                    tool_event_callback=tool_event_callback,
+                    tool_call_id=tool_id, sequence=sequenza_tool,
+                )
+
+            risultati_memoria = []
+            if "ricordi" in self.strumenti:
+                risultati_memoria.append((
+                    "ricordi",
+                    _consulta_memoria_obbligatoria(
+                        "ricordi", {"limite": 100, "query": query_memoria}
+                    ),
+                ))
+            if "list_memories" in self.strumenti:
+                risultati_memoria.append((
+                    "list_memories",
+                    _consulta_memoria_obbligatoria("list_memories", {}),
+                ))
+            if "find_memory_by_keyword" in self.strumenti:
+                risultati_memoria.append((
+                    "find_memory_by_keyword",
+                    _consulta_memoria_obbligatoria(
+                        "find_memory_by_keyword", {"query": query_memoria}
+                    ),
+                ))
+
+            # Se la ricerca individua un diario, leggiamo il documento
+            # completo prima di chiedere al modello di formulare la risposta.
+            nomi_diari = []
+            for nome, risultato in risultati_memoria:
+                if nome == "find_memory_by_keyword":
+                    nomi_diari.extend(re.findall(
+                        r"discussione_\\d{1,2}-\\d{1,2}-\\d{4}_\\d+\\.md",
+                        risultato,
+                    ))
+            for nome_file in dict.fromkeys(nomi_diari):
+                if len([n for n, _ in risultati_memoria if n == "read_log_file"]) >= 5:
+                    break
+                if "read_log_file" not in self.strumenti:
+                    break
+                risultati_memoria.append((
+                    "read_log_file",
+                    _consulta_memoria_obbligatoria(
+                        "read_log_file", {"data": nome_file}
+                    ),
+                ))
+
+            if (
+                re.search(r"prima\\s+della\\s+migrazione|open\\s*webui|"
+                          r"vecchie\\s+chat|chat\\s+precedenti",
+                          testo, re.IGNORECASE)
+                and "ricordi_webui" in self.strumenti
+            ):
+                risultati_memoria.append((
+                    "ricordi_webui",
+                    _consulta_memoria_obbligatoria(
+                        "ricordi_webui", {"limite": 100, "query": query_memoria}
+                    ),
+                ))
+
+            if chiamate_preliminari:
+                messaggi.append({
+                    "role": "assistant", "content": None,
+                    "tool_calls": chiamate_preliminari,
+                })
+                for (nome, risultato), chiamata in zip(
+                    risultati_memoria, chiamate_preliminari
+                ):
+                    messaggi.append({
+                        "role": "tool",
+                        "tool_call_id": chiamata["id"],
+                        "name": nome,
+                        "content": risultato,
+                    })
+                messaggi.append({
+                    "role": "system",
+                    "content": (
+                        "RECUPERO AUTOBIOGRAFICO OBBLIGATORIO GIÀ ESEGUITO. "
+                        "Prima di rispondere, leggi e confronta TUTTI i risultati "
+                        "degli strumenti presenti nei messaggi precedenti. "
+                        "I risultati di ricordi sono battute/record di isola.db; "
+                        "list_memories elenca i diari; find_memory_by_keyword "
+                        "restituisce solo frammenti; read_log_file restituisce "
+                        "il documento completo. Distingui sempre ciò che è "
+                        "documentato da ciò che non è stato trovato. Non "
+                        "inventare scene, gesti, luoghi, parole o decisioni. "
+                        "Se i risultati non contengono la risposta, dillo "
+                        "chiaramente. Non affermare di aver letto un diario "
+                        "completo se non è presente il risultato read_log_file."
+                    ),
+                })
+                payload["messages"] = messaggi
+
         # Un nome immagine reale e univoco in MemoryVision attiva la
         # lettura dei pixel senza affidarsi alla scelta di tool-calling
         # di Gemma. La chiamata usa comunque il normale esecutore, audit
