@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.7
+version: 1.3.8
+
+1.3.8 — CONSOLIDAMENTO UI E RIMOZIONE MODULI LEGACY
+  Costanti e helper prima importati da isola_ui sono ora locali; il
+  modulo usa direttamente spezza_in_blocchi dal motore cognitivo.
 
 1.3.7 — CHIUSURA CON TIMEOUT E GESTIONE ERRORI
   L'arresto dei worker ha un limite complessivo per servizio; i False
