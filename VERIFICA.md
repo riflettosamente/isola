@@ -986,3 +986,14 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - Controlli statici GitHub: 9/9 positivi. Non eseguiti `py_compile`, test automatici o prove runtime; restano da verificare su Windows il parsing delle note e le risposte effettive del worker LM Studio.
 - Commit codice: `f0a9295c2e98f69a3b7b71db9a9a6444e82f3ad1`.
 - Blob `isola_strumento_memoria_visiva.py`: `3f71be5cd1778f013a13964c2b1d9c6cc21d148a`.
+
+
+## Normalizzazione immagini della memoria visiva (21-12-2026)
+
+- `isola_strumento_memoria_visiva.py` aggiornato alla versione 0.6.3.
+- `_encode_image()` invia senza ricodifica i JPEG statici già entro 1600 px e 1.5 MB quando non richiedono correzione dell'orientamento EXIF.
+- I JPEG che richiedono trasformazione, le immagini animate e le immagini oltre i limiti continuano a essere convertiti in JPEG con ridimensionamento massimo 1600 px e qualità 92.
+- Prima della conversione in JPEG, i pixel con trasparenza vengono composti esplicitamente su fondo bianco, evitando l'interpretazione implicita dell'alpha durante la conversione RGB.
+- L'originale su disco non viene modificato. Controlli statici: 8/8 positivi. Non eseguiti `py_compile`, test con immagini campione, test automatici o runtime LM Studio.
+- Commit codice: `4eb7ce554d340adf3706bc5d6d17a59c341609b9`.
+- Blob `isola_strumento_memoria_visiva.py`: `02985e82f89969bfa36bbd0719a282cb334ecd7a`.
