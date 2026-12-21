@@ -1345,3 +1345,23 @@ Modifiche applicate:
 **Controlli statici:** 8/8 positivi (versione, lock inizializzato, attivazione sincronizzata, lettura sincronizzata, ricontrollo della scadenza, transizione atomica, callback fuori lock, snapshot della finestra protetto).
 
 **Non ancora eseguiti:** `py_compile`, test concorrenti e prova runtime Windows/LM Studio. La correzione è verificata staticamente, non ancora sotto carico reale.
+
+
+## Correzione — conservazione del trigger di ripresa cognitiva
+
+**Codice:** \`isola_controllore.py\` v1.4.5  
+**Commit codice:** \`88b0bc8753c19a8ad5523d4850921d6270481d06\`  
+**Blob:** \`c65aea5f004b90a470f0e5352500703c56efeec0\`
+
+Modifiche applicate:
+
+- \`_prossimo_trigger()\` seleziona \`RIPRESA DOPO ATTIVITA\` senza azzerare il flag.
+- Il worker conserva la sequenza della ripresa selezionata.
+- Il flag viene consumato soltanto dopo che un pensiero valido è stato accodato.
+- Annullamenti, errori e risultati vuoti lasciano pendente il trigger.
+- Un contatore distingue riprese successive; la conferma usa \`_mx_stato_chat\` e non può cancellare una ripresa più recente.
+- Il primo trigger di avvio e il motore cognitivo non sono stati modificati.
+
+**Controlli statici:** 8/8 positivi (versione, inizializzazione sequenza, incremento alla transizione, selezione non distruttiva, helper di conferma, conferma dopo accodamento, uso del lock, assenza del consumo anticipato).
+
+**Non ancora verificato:** \`py_compile\`, test automatici, test concorrenti e prova runtime Windows/LM Studio.
