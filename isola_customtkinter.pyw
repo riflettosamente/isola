@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.6
+version: 1.8.7
+
+1.8.7 — LETTORE WEBUI ACCORPATO ALLA MEMORIA
+  Lo strumento ricordi_webui importa il lettore read-only da
+  isola_memoria; rimosso il modulo autonomo isola_webui.py.
 
 1.8.6 — MODULO COGNITIVO UNIFICATO
   Cognizione viene importata da isola_cognitive_engine insieme alle
@@ -1513,11 +1517,11 @@ def costruisci(
 
     # --- 5f. STRUMENTO: ricordi delle chat PRECEDENTI (webui.db) ---
     # Stessa funzione di 'ricordi', ma sulla cronologia di OWUI, prima
-    # della migrazione. webui.db e' PROIBITO: lo apre SOLO questo
-    # modulo, SOLO in lettura (mode=ro + PRAGMA query_only), e solo
-    # quando Emi chiede un ricordo. All'avvio non viene toccato.
+    # della migrazione. webui.db resta separato da isola.db: il lettore
+    # in isola_memoria lo apre SOLO su richiesta, in mode=ro e con
+    # PRAGMA query_only. All'avvio non viene toccato.
     try:
-        from isola_webui import ricordi_webui
+        from isola_memoria import ricordi_webui
 
         _webui_db = base / "data" / "webui.db"
 
