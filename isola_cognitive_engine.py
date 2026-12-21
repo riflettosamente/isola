@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.8
+version: 0.7.9
+
+0.7.9 — LETTURA MIRATA DEI TEMI RECENTI
+  get_theme_context() scorre i pensieri a ritroso e conserva soltanto
+  gli ultimi temi necessari al pool e al controllo anti-ripetizione.
+  Output, ordine, frequenze e scelta casuale restano invariati.
 
 0.7.8 — LETTURE JSONL SENZA COPIE INUTILI
   I percorsi di sola lettura usano copy_records=False: contesti azioni,
@@ -941,13 +946,22 @@ class IsolaCognitiveEngine:
         specchio. Se gli ultimi3 pensieri consecutivi hanno lo stesso tema,
         si aggiunge una nota meta-cognitiva che le restituisce la scelta."""
         records = self._read_jsonl(self.thoughts_file, copy_records=False)
-        themes = [
-            (str(r.get("theme") or "").strip(), self._record_timestamp(r))
-            for r in records
-        ]
-        themes = [(t, ts) for t, ts in themes if t]
-        if not themes:
+
+        # I temi utili sono in coda: scorriamo all'indietro e ci fermiamo
+        # dopo aver raccolto il pool richiesto. Così evitiamo di creare una
+        # seconda lista grande quanto l'intero archivio a ogni pensiero.
+        # Con pool <= 0 manteniamo la semantica storica: nessun limite.
+        limite = max(3, pool) if pool > 0 else None
+        themes_reverse = []
+        for record in reversed(records):
+            theme = str(record.get("theme") or "").strip()
+            if theme:
+                themes_reverse.append((theme, self._record_timestamp(record)))
+                if limite is not None and len(themes_reverse) >= limite:
+                    break
+        if not themes_reverse:
             return ""
+        themes = list(reversed(themes_reverse))
 
         # --- Nota anti-ossessione:3 pensieri consecutivi sullo stesso tema ---
         last3 = [t for t, _ in themes[-3:]]
