@@ -205,7 +205,7 @@ Ricevi sei cose:
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
 - STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
 
-Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che siete separate.
+Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che vi trovate in stanze diverse.
 
 Valuta prima lo STATO CORPOREO VERIFICATO:
 - Se registra un contatto o un'attività condivisa ancora in corso, considera quel fatto prioritario. Decidi liberamente se mantenerlo oppure concluderlo.
