@@ -2,6 +2,11 @@
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
 version: 0.6.1
 
+0.6.1 — SICUREZZA PERCORSI E SCRITTURE AFFIDABILI
+  Rafforza la rinomina con percorsi confinati, file regolari, estensioni
+  ammesse e rollback; rende atomiche le note e corregge il filtro di ricerca.
+  Ordina le immagini in modo deterministico ed evita la seconda normalizzazione.
+
 0.6.0 — AFFIDABILITÀ OSSERVAZIONI E NOTE
   Separa osservazioni appena analizzate, note storiche ed errori parziali.
   Rifiuta risposte multimodali troncate, corregge EXIF/MIME e preserva
@@ -68,6 +73,7 @@ import shutil
 import tempfile
 import requests
 from pydantic import BaseModel, Field
+
 
 def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
     """Accetta solo un nome semplice e risolve il percorso dentro cartella."""
