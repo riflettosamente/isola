@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.31
+version: 0.5.32
 
 0.5.31 — BLOCCO TOOL MEMORIA CON DATA NON VALIDA
   Quando la data richiesta non esiste, rimuove dal payload tutti gli strumenti
@@ -261,6 +261,9 @@ MAX_CARATTERI_AUTOBIOGRAFIA = 2000
 # Tetto complessivo dei risultati delle ricerche mnemoniche preliminari.
 # Include frammenti, diari letti e fallback WebUI, prima dell’invio a Gemma.
 MAX_CARATTERI_RICERCA_MEMORIA = 12000
+# Quota massima per singolo risultato: impedisce a una chiamata ampia
+# di consumare da sola tutto il budget condiviso tra le fonti.
+MAX_CARATTERI_PER_RICERCA_MEMORIA = 3000
 
 
 def _ruolo_per_llm(ruolo: str) -> str:
@@ -1334,15 +1337,22 @@ class Conversazione:
                 nonlocal caratteri_memoria_usati
                 if data_richiesta_non_valida:
                     return ""
-                residuo = MAX_CARATTERI_RICERCA_MEMORIA - caratteri_memoria_usati
+                residuo_totale = MAX_CARATTERI_RICERCA_MEMORIA - caratteri_memoria_usati
+                residuo = min(
+                    residuo_totale, MAX_CARATTERI_PER_RICERCA_MEMORIA
+                )
                 if residuo <= 0:
                     return ""
                 risultato = _consulta_memoria_obbligatoria(nome, argomenti)
                 risultato = str(risultato or "")
                 if len(risultato) > residuo:
+                    limite_raggiunto = (
+                        "complessivo" if residuo_totale <= MAX_CARATTERI_PER_RICERCA_MEMORIA
+                        else "per singola ricerca"
+                    )
                     suffisso = (
                         "\n[Risultato abbreviato: raggiunto il limite "
-                        "complessivo del recupero memoria.]"
+                        + limite_raggiunto + " del recupero memoria.]"
                     )
                     risultato = risultato[:max(0, residuo - len(suffisso))] + suffisso[:residuo]
                 caratteri_memoria_usati += len(risultato)
