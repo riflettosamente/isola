@@ -891,3 +891,24 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 
 - Controllo statico del percorso e della semantica di selezione: completato.
 - Non eseguiti `py_compile`, test automatici, confronto runtime pre/post o test su Windows con LM Studio.
+
+
+## Finestra Qt 1.3.6 — ottimizzazione pannelli e scrittura matrice (21-12-2026)
+
+**Commit codice:** `bbdefe5fae0e7439379b1fa13df9e260f6beb1e7`  
+**Blob `isola_finestra_qt_modificato.py`:** `31c89774995ff21e3bfde9e3098f22953b301adb`
+
+### Modifiche
+
+- Rimossa la vecchia sezione di rendering progressivo del TAB Azioni, irraggiungibile dopo il `return` della vista a decisione singola. Rimossi anche i dati preparatori non più usati e il controllo duplicato su `lay is None`.
+- `_aggiorna_pannelli(forza=True)` propaga ora il parametro ai pannelli che lo accettano: Azioni, Casa e Intuizioni.
+- `_aggiorna_assi()` conserva una firma dei dati visualizzati e delle larghezze delle barre. Evita aggiornamenti Qt e ricalcolo delle statistiche se il pensiero visualizzato non è cambiato; la firma viene invalidata all'arrivo di un nuovo pensiero.
+- `scrivi_posizione()` legge il file di posizione soltanto nel fallback e scrive `isola_azione_stato.json` tramite file temporaneo, flush, fsync e `os.replace()`.
+- La vista Casa e il ramo AFK riutilizzano la lettura di presenza/interazione finché mtime e dimensione del file corporeo non cambiano. Il mapping stanza-etichetta e la regex del markup sono preparati a livello di modulo.
+- Gli import condivisi di `isola_posizioni`, `json`, `re` e `tempfile` sono stati spostati a livello modulo. Gli import locali richiesti dai test statici dei parser sono stati mantenuti.
+
+### Verifiche e limiti
+
+- 16 controlli statici su 16 superati sul contenuto GitHub del branch `main`.
+- Non eseguiti `py_compile`, test automatici, test Qt o prove runtime su Windows.
+- La chiusura dei worker in `spegni_rieppilogo()` non è stata modificata: richiede un intervento separato per non chiudere risorse ancora usate da thread attivi.
