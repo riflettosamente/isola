@@ -168,11 +168,13 @@ Vedere ANALISI_riutilizzo_cervello.txt v1.6.0, sez. 14 (fase 3).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
-from collections import Counter
 import re
+import threading
 import time
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Optional
