@@ -1,19 +1,21 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 5826a7264634b4c4ad532a36267eaa2dfe75af25
-**Ultimo passaggio:** centralizzazione di `strip_accents()` nel Ponte chat.
+**HEAD codice:** ae64bc78750dba9f6d2527295ec956960721a0ae
+**Ultimo passaggio:** centralizzazione dell'estrazione delle risposte multimodali in `isola_llm.py`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
-| `isola_llm.py` | 0.1.8 | `8e9ab038006666201927a2b4b17d9194e48b6ee6` |
+| `isola_llm.py` | 0.1.9 | `05fe4cd755b125bf987c3891298d586de8dc329e` |
 | `isola_cognitive_engine.py` | 0.9.1 | `acb343aa1e388696976bb7334042e01aaf23cdb1` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 | `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
 | `isola_customtkinter.pyw` | 1.8.9 | `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d` |
 | `isola_memoria.py` | 0.2.9 | `3137dc01236162d0e12cad6b6790fe5696aa840d` |
+| `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
+| `isola_strumento_visione_web.py` | 0.3.5 | `d1a0b24771679b5503b80681194354a16fbf5cb9` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
 
@@ -1552,3 +1554,16 @@ Modifiche:
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test unitari o prova runtime.
+
+## Centralizzazione estrazione risposte multimodali
+
+**Commit codice finale:** `ae64bc78750dba9f6d2527295ec956960721a0ae`
+
+- `isola_llm.py` v0.1.9 espone `estrai_contenuto_worker()` come implementazione canonica.
+- MemoryVision v0.6.6 e Visione Web v0.3.5 mantengono i rispettivi helper locali come wrapper di compatibilità.
+- Supportati il formato interno `message` e il formato OpenAI-compatible `choices[0].message`; i blocchi non testuali vengono ignorati e `finish_reason == "length"` produce un errore esplicito.
+- Restano invariati callsite, payload, modelli, limiti token e timeout HTTP (180s MemoryVision, 90s Visione Web). Nessuna fusione di `_chiama_llm()` o della preparazione immagini.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test unitari, risposte campione o prova runtime LM Studio.
