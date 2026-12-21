@@ -1,6 +1,10 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.8
+version: 0.2.9
+
+0.2.9 — LETTORE JSONL CONDIVISO
+  Aggiunta leggi_jsonl(): lettura in sola lettura, righe malformate
+  ignorate e file assente/non leggibile gestito con lista vuota.
 
 0.2.8 — LETTORE SEPARATO DELLE CHAT OWUI
   Trasferito qui ricordi_webui() con helper privati prefissati _webui_*.
@@ -203,6 +207,34 @@ def parse_riga(riga: str) -> Optional[dict]:
         # timestamp assente: si ricostruisce vuoto e l'import lo segnala
         ts = ""
     return {"ts": ts, "label": label, "ruolo": ruolo, "testo": testo}
+
+
+def leggi_jsonl(percorso: Path | str) -> list[dict]:
+    """Legge un JSONL in sola lettura, ignorando righe vuote e malformate.
+
+    File assente, non leggibile o record non valido non interrompono
+    il chiamante: in questi casi viene restituita la parte leggibile.
+    """
+    path = Path(percorso)
+    try:
+        if not path.exists():
+            return []
+        records: list[dict] = []
+        for riga in path.read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines():
+            riga = riga.strip()
+            if not riga:
+                continue
+            try:
+                record = json.loads(riga)
+            except Exception:  # noqa: BLE001 — riga JSONL malformata
+                continue
+            if isinstance(record, dict):
+                records.append(record)
+        return records
+    except OSError:
+        return []
 
 
 def sha256_di(contenuto: bytes) -> str:
