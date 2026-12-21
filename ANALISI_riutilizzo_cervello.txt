@@ -1103,3 +1103,20 @@ CRITICHE RILEVATE
     digest: nessuna migrazione dei file esistenti.
 
 NESSUN TEST MANUALE SU WINDOWS ESEGUITO.
+
+
+AGGIORNAMENTO 2.37.0 — MOTORE COGNITIVO v0.7.9
+
+Commit codice: 93f63a2b4e197a258da9df7475642d89529068d5
+Blob isola_cognitive_engine.py: 6ee365f58dfd001cd257dfc6b6bf06dadaabbc29
+
+get_theme_context() scorre ora i pensieri in ordine inverso e conserva
+soltanto gli ultimi temi non vuoti necessari al pool (almeno tre per il
+controllo anti-ripetizione). La raccolta viene invertita prima dei calcoli,
+così restano invariati ordine cronologico, tema recente, frequenze,
+selezione del tema ricorrente e campionamento del tema raro. Per pool <= 0
+si conserva il comportamento storico senza limite. Nessuna scrittura o
+modifica dei record.
+
+Verifica statica del percorso e delle invarianti completata. Non eseguiti
+py_compile, test automatici o test runtime su Windows/LM Studio.
