@@ -1,6 +1,13 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.22
+version: 0.5.23
+
+0.5.23 — CONSULTAZIONE AUTOBIOGRAFICA DETERMINISTICA
+  Le richieste esplicite di ricordi attivano prima gli strumenti pertinenti:
+  isola.db, elenco e ricerca dei diari, lettura integrale dei documenti trovati
+  e archivio WebUI quando viene richiesto il periodo precedente alla migrazione.
+  Le chiamate passano dall'esecutore comune, con audit e segnalazioni UI.
+  Gemma formula la risposta soltanto dopo aver ricevuto i risultati.
 
 0.5.22 — MEMORIA AUTOBIOGRAFICA AFFIDABILE\n  La selezione riserva spazio alle conversazioni reali e separa gli\n  eventi interni; assenza ed errore di lettura sono dichiarati. Il prompt\n  richiede gli strumenti di memoria prima di negare un ricordo e vieta\n  dettagli inventati; il log registra solo metadati.\n\n0.5.21 — STREAMING DELLA RISPOSTA CON STRUMENTI
   Il turno chat usa lo stream anche quando gli strumenti sono disponibili.
