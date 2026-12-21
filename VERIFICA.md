@@ -1255,3 +1255,15 @@ La classe `Cognizione(IsolaCognitiveEngine)` e' stata trasferita in fondo a `iso
 
 **Controlli statici:** da eseguire dopo l'aggiornamento documentale.  
 **Non eseguiti:** `py_compile`, test automatici, prova con LM Studio o runtime Windows.
+
+
+## Allineamento del modello cognitivo a IsolaLLM
+
+**Codice:** `isola_cognitive_engine.py` v0.8.3  
+**Commit codice:** `664d3221dfd04121ad311c4105eac759abdd1119`  
+**Blob:** `9c2eaf7be706aab88815f6a3cac68995e6f99e59`
+
+Aggiunto `_active_model_name()`: quando è presente il gestore LLM legge `self.llm.model`; altrimenti usa `self.model_name` come fallback. I due payload cognitivi (pensiero e interprete semantico) e il campo `modello` di `stato()` usano ora il nome effettivo del modello configurato nel gestore. Non viene duplicata la configurazione e non è necessario sincronizzare manualmente una copia.
+
+**Controlli statici:** da eseguire dopo l'aggiornamento documentale.  
+**Non eseguiti:** `py_compile`, test automatici, prova con LM Studio o runtime Windows.
