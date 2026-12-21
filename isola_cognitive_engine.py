@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.3
+version: 0.7.4
+
+0.7.4 — CACHE JSONL, SCRITTURA ATOMICA E REGEX PRECOMPILATE
+  _read_jsonl() riusa in memoria i record finché percorso, mtime_ns e
+  dimensione restano invariati; le scritture JSONL invalidano la cache.
+  write_interior_state() pubblica il testo con file temporaneo, fsync e
+  os.replace. Le regex di _clean_discussion_line() sono compilate una
+  sola volta a livello di modulo. Nessuna modifica alla logica cognitiva.
 
 0.7.3 — MINORE RIPETIZIONE DELLE TRACCE INTERIORI
   Cooldown delle intuizioni portato da 30 a 60 minuti; la penalità
@@ -87,6 +94,7 @@ Contenuto (righe di provenienza da isola_pensiero.pyw):
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -103,6 +111,22 @@ import requests
 import unicodedata
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+
+_DISCUSSION_TIMESTAMP_ONLY_RE = re.compile(
+    r"^\[?\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}"
+    r"(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\]?$"
+)
+_DISCUSSION_TIME_ONLY_RE = re.compile(r"^\[?\d{1,2}:\d{2}(?::\d{2})?\]?$")
+_DISCUSSION_BARE_FUNCTION_RE = re.compile(r"^[A-Za-z_]\w*\([^)]*\)\s*;?$")
+_DISCUSSION_TIMESTAMP_PREFIX_RE = re.compile(
+    r"^\[?\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}"
+    r"(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\]?\s*"
+)
+_DISCUSSION_SPEAKER_PREFIX_RE = re.compile(
+    r"^(?:utente|user|assistant|assistente|isola|system)\s*[:>-]\s*",
+    re.IGNORECASE,
+)
 
 
 # --- fix_mojibake  (isola_pensiero.pyw:183-191, riparazione mojibake) ---
@@ -635,6 +659,9 @@ class IsolaCognitiveEngine:
         self.source_cooldown = 25 * 60
         self._source_last_used = {}
         self._keyword_cache = {}
+        # Cache JSONL: path -> (mtime_ns, size, records). I record vengono
+        # copiati in lettura perché i chiamanti possono modificarli.
+        self._jsonl_cache = {}
         self.last_focus_label = ""
         self.latest_thought = ""
 
@@ -707,30 +734,15 @@ class IsolaCognitiveEngine:
         if not text:
             return ""
 
-        timestamp_only = re.compile(
-            r"^\[?\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}"
-            r"(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\]?$"
-        )
-        time_only = re.compile(r"^\[?\d{1,2}:\d{2}(?::\d{2})?\]?$")
-        bare_function = re.compile(r"^[A-Za-z_]\w*\([^)]*\)\s*;?$")
-
-        if timestamp_only.match(text) or time_only.match(text):
-            return ""
-        if bare_function.match(text):
+        if (
+            _DISCUSSION_TIMESTAMP_ONLY_RE.match(text)
+            or _DISCUSSION_TIME_ONLY_RE.match(text)
+            or _DISCUSSION_BARE_FUNCTION_RE.match(text)
+        ):
             return ""
 
-        text = re.sub(
-            r"^\[?\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}"
-            r"(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\]?\s*",
-            "",
-            text,
-        )
-        text = re.sub(
-            r"^(?:utente|user|assistant|assistente|isola|system)\s*[:>-]\s*",
-            "",
-            text,
-            flags=re.IGNORECASE,
-        )
+        text = _DISCUSSION_TIMESTAMP_PREFIX_RE.sub("", text)
+        text = _DISCUSSION_SPEAKER_PREFIX_RE.sub("", text)
         return text.strip()
 
     def get_recent_discussion(self, path=None) -> str:
@@ -781,6 +793,33 @@ class IsolaCognitiveEngine:
             return ""
         return "[Qualcosa che avevo cercato]: " + text
 
+    @staticmethod
+    def _atomic_write_text(path: Path, content: str) -> None:
+        """Pubblica un file di testo completo senza esporre scritture parziali."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_name = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as handle:
+                temporary_name = handle.name
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary_name, path)
+        except OSError:
+            if temporary_name:
+                try:
+                    Path(temporary_name).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
+
     def write_interior_state(self) -> None:
         """Stato interiore compatto: i2-3 dubbi/desideri aperti piu'
         rilevanti, in forma di elenco. La Function lo inietta in chat con
@@ -795,7 +834,7 @@ class IsolaCognitiveEngine:
                 and str(r.get("intuition_desire") or "").strip()
             ]
             if not open_traces:
-                self.interior_state_file.write_text("", encoding="utf-8")
+                self._atomic_write_text(self.interior_state_file, "")
                 return
 
             def _score(record):
@@ -818,7 +857,7 @@ class IsolaCognitiveEngine:
                     continue
                 category = str(record.get("category") or "SCONOSCIUTA")
                 lines.append(f"[{category}] {text}")
-            self.interior_state_file.write_text("\n".join(lines), encoding="utf-8")
+            self._atomic_write_text(self.interior_state_file, "\n".join(lines))
         except Exception:
             # MAI far fallire la generazione del pensiero per questo: il
             # worker intercetta in silenzio e il pensiero verrebbe salvato
@@ -1130,8 +1169,22 @@ class IsolaCognitiveEngine:
 
 
     def _read_jsonl(self, path: Path, strict: bool = False):
-        if not path.exists():
+        cache_key = str(path.resolve())
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            self._jsonl_cache.pop(cache_key, None)
             return []
+        except OSError:
+            LOGGER.exception("Impossibile leggere %s", path)
+            if strict:
+                raise
+            return []
+
+        signature = (stat.st_mtime_ns, stat.st_size)
+        cached = self._jsonl_cache.get(cache_key)
+        if cached and cached[:2] == signature:
+            return copy.deepcopy(cached[2])
 
         records = []
         try:
@@ -1147,7 +1200,8 @@ class IsolaCognitiveEngine:
                             path.name,
                             line_number,
                         )
-            return records
+            self._jsonl_cache[cache_key] = (*signature, records)
+            return copy.deepcopy(records)
         except OSError:
             LOGGER.exception("Impossibile leggere %s", path)
             if strict:
@@ -1187,6 +1241,7 @@ class IsolaCognitiveEngine:
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary_name, path)
+            self._jsonl_cache.pop(str(path.resolve()), None)
         except OSError:
             LOGGER.exception("Scrittura atomica fallita per %s", path)
             if temporary_name:
