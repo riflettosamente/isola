@@ -1232,3 +1232,19 @@ AGGIORNAMENTO 2.43.0 — BONIFICA MEMORIA VISIVA
 - La ricerca usa nome immagine e campi semantici estratti, non i marcatori fissi. Le immagini sono ordinate per nome e la seconda normalizzazione è stata eliminata.
 - Nessuna modifica all'encoder, al numero massimo di immagini analizzate per chiamata o al sistema di backup.
 - Controlli statici sul contenuto GitHub; nessuna compilazione Python, test automatico o prova runtime in questo passaggio.
+
+
+AGGIORNAMENTO 2.44.0 — MEMORIA VISIVA v0.6.2
+
+Commit codice: f0a9295c2e98f69a3b7b71db9a9a6444e82f3ad1
+Blob isola_strumento_memoria_visiva.py: 3f71be5cd1778f013a13964c2b1d9c6cc21d148a
+
+`leggi_nota()` delimita il campo EMOZIONE: le righe libere successive non
+vengono più concatenate all'emozione. `_contenuto_da_worker()` condivide
+l'estrazione del contenuto per i due formati di risposta LM Studio,
+conservando il rifiuto delle risposte troncate (`finish_reason=length`).
+La costante `VALID_EXTENSIONS` centralizza le estensioni immagine usate
+da salvataggio, rinomina e scansione.
+
+Controlli statici GitHub: 9/9 positivi. Non eseguiti py_compile, test
+automatici o runtime Windows/LM Studio.
