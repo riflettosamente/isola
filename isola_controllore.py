@@ -844,7 +844,6 @@ class Controllore:
         # nel TAB AZIONI e nel resoconto. Svuotato a fine resoconto.
         self._risposte_chat: set[str] = set()
         self._episodi_memoryvision: set[str] = set()
-        self._episodi_memoryvision: set[str] = set()
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
@@ -1611,7 +1610,7 @@ class Controllore:
         # "gia' risposto" si svuota qui, in un solo punto.
         episode_id = str((episodio or {}).get("id") or "")
         self._risposte().discard(episode_id)
-        self.__dict__.get("_episodi_memoryvision", set()).discard(episode_id)
+        self._episodi_memoryvision.discard(episode_id)
         if episodio.get("_resoconto_salvato"):
             return
         stato = str(episodio.get("status") or "")
