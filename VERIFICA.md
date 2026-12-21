@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `70a8a4ee281c1fba74395cdfe71bab21db108390`
+**HEAD codice:** `93f2081ea0bcb0c54a289860539ff8c4518b0fa6`
 **Ultimo passaggio:** finestra Qt 1.3.8, consolidamento degli helper UI e rimozione dei due moduli legacy.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
-| `isola_finestra_qt_modificato.py` | 1.3.8 | `f609b0a95e4fb3afff0d7d753d34d936668b9a0c` |
+| `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 
 ## Passaggio 5 — letture JSONL senza copie profonde inutili
 
@@ -942,7 +942,7 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 ### Modifiche
 
 - `isola_finestra_qt_modificato.py` non importa più `isola_ui` e non usa più il wrapper `_c()`.
-- Costanti, sintesi delle intuizioni con cache, formattazione delle date, pausa di lettura, parser Markdown, conteggio dei segmenti e suddivisione in frasi sono ora definiti direttamente nella finestra Qt.
+- Costanti, sintesi delle intuizioni con cache, formattazione delle date, pausa di lettura, parser Markdown, conteggio dei segmenti e suddivisione in frasi sono ora definiti direttamente nella finestra Qt. Il placeholder della chat è anch'esso letterale e non dipende più dal wrapper rimosso.
 - Il parser Markdown usa la stessa espressione regolare di `isola_ui`, inclusa la forma lazy del corsivo. `_prepara_blocchi()` usa direttamente `spezza_in_blocchi()` da `isola_cognitive_engine`.
 - `isola_customtkinter.pyw` non importa più `TICK_MS` all'avvio: lo importa insieme ad `avvia_applicazione` nel caricamento differito della finestra Qt, mantenendo PySide6 fuori dalla fase iniziale di costruzione dei servizi.
 - Aggiornati i commenti descrittivi non più validi in shell e Controllore.
