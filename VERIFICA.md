@@ -845,3 +845,26 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 
 - Analisi statica dei callsite e dei riferimenti interni prima della modifica: completata.
 - Test runtime e compilazione Python: **non eseguiti** in questa modifica. La verifica su Windows con LM Studio resta necessaria.
+
+
+## 8. Motore cognitivo: recupero mirato dei temi recenti (21-12-2026)
+
+**Codice:** `isola_cognitive_engine.py` v0.7.9  
+**Commit codice:** `93f63a2b4e197a258da9df7475642d89529068d5`  
+**Blob:** `6ee365f58dfd001cd257dfc6b6bf06dadaabbc29`
+
+### Modifica
+
+`get_theme_context()` non costruisce più una lista di temi grande quanto l'intero archivio dei pensieri a ogni generazione. Scorre i record dalla fine e raccoglie soltanto gli ultimi temi necessari al pool (almeno tre, per il controllo anti-ripetizione). La lista raccolta viene poi ripristinata nell'ordine cronologico originale.
+
+### Comportamento preservato
+
+- Il controllo degli ultimi tre temi non vuoti resta riferito agli ultimi tre temi dell'archivio.
+- Frequenze, tema recente, tema ricorrente, campionamento del tema raro e ordine cronologico mantengono gli stessi dati di input del comportamento precedente.
+- Nessun record viene modificato o scritto; la lettura usa la cache JSONL in sola lettura.
+- Per `pool <= 0` resta il comportamento senza limite della versione precedente.
+
+### Verifiche e limiti
+
+- Controllo statico del percorso, della scansione inversa e della conservazione dell'ordine: completato.
+- Non eseguiti `py_compile`, test automatici, confronto runtime pre/post o test su Windows con LM Studio.
