@@ -230,8 +230,7 @@ def leggi_jsonl(percorso: Path | str) -> list[dict]:
                 record = json.loads(riga)
             except Exception:  # noqa: BLE001 — riga JSONL malformata
                 continue
-            if isinstance(record, dict):
-                records.append(record)
+            records.append(record)
         return records
     except OSError:
         return []
