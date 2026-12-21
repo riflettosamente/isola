@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.3
+version: 0.6.4
+
+0.6.4 — LIMITE ANALISI PER CHIAMATA
+  Limita a tre le nuove analisi multimodali per richiesta; le immagini
+  successive restano intatte e vengono segnalate come ancora da analizzare.
 
 0.6.3 — NORMALIZZAZIONE IMMAGINI PIÙ FEDELE
   Preserva i JPEG già compatibili senza ricodificarli e compone esplicitamente
@@ -84,6 +88,7 @@ from pydantic import BaseModel, Field
 
 
 VALID_EXTENSIONS = frozenset({".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"})
+MAX_NUOVE_ANALISI_PER_CHIAMATA = 3
 
 
 def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
@@ -636,6 +641,8 @@ class Tools:
             osservazioni = []
             note_storiche = []
             errori = []
+            analisi_avviate = 0
+            analisi_rinviate = 0
             query_lower = (query_topic or "").strip().casefold()
 
             for img in all_images:
@@ -669,6 +676,13 @@ class Tools:
                 # Senza nota si analizza prima l'immagine: il filtro puo'
                 # quindi cercare anche nel contenuto appena osservato.
                 # Gli errori restano separati e non diventano corrispondenze.
+                # Il limite riguarda solo le nuove chiamate multimodali: le note
+                # già presenti vengono comunque consultate tutte.
+                if analisi_avviate >= MAX_NUOVE_ANALISI_PER_CHIAMATA:
+                    analisi_rinviate += 1
+                    continue
+
+                analisi_avviate += 1
                 try:
                     description = self._analyze_image_in_background(img)
                     # L'analizzatore restituisce già testo normalizzato e formattato.
@@ -700,13 +714,25 @@ class Tools:
                     "Errore durante l'analisi visiva: nessuna osservazione o nota "
                     "utilizzabile è stata recuperata.\n" + "\n".join(errori[:8])
                 )
+            if totale_valido == 0 and analisi_rinviate:
+                return (
+                    "Nessun ricordo visivo utilizzabile recuperato in questa chiamata. "
+                    f"{analisi_rinviate} immagini restano da analizzare nelle richieste successive."
+                )
             if totale_valido == 0:
                 return f"Nessun ricordo visivo trovato per il tema: '{query_topic}'."
 
             sezioni = [
                 f"MEMORIA VISIVA: {len(osservazioni)} nuove osservazioni sui pixel; "
-                f"{len(note_storiche)} note testuali storiche."
+                f"{len(note_storiche)} note testuali storiche; "
+                f"{analisi_avviate} nuove analisi avviate in questa chiamata."
             ]
+            if analisi_rinviate:
+                sezioni.append(
+                    f"ANALISI RINVIATE: {analisi_rinviate} immagini senza nota "
+                    "non sono state elaborate per rispettare il limite per chiamata. "
+                    "Restano intatte e potranno essere analizzate in una consultazione successiva."
+                )
             if osservazioni:
                 sezioni.append("OSSERVAZIONI APPENA GENERATE\n" + "\n".join(osservazioni))
             if note_storiche:
