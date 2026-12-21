@@ -1,6 +1,6 @@
-version: 2.32.0
+version: 2.33.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.32.0 — 21-12-2026
+Versione: 2.33.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,11 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 0a4e7138fbeb7fb12e341b5920fe918d99d8d552.
-- VERIFICA.md aggiornato sul passaggio 1 del motore cognitivo,
-  commit: 75a96b0251509b2caa368799eb81ce544e0266c2.
-- Questo snapshot include il passaggio 1 di ottimizzazione I/O e regex in isola_cognitive_engine.py.
-- Il passaggio ha modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o dato persistente è stato modificato.
+- Snapshot del codice analizzato: c9e49006d96e209c3a5e8d5e5286676852920c31.
+- VERIFICA.md aggiornato sul passaggio 2 del motore cognitivo,
+  commit: aacfe59e1951ec87506f6e7ebd603d284779b9dd.
+- Questo snapshot include i passaggi 1 e 2 di ottimizzazione I/O e salvataggio delle tracce in isola_cognitive_engine.py.
+- I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
@@ -40,7 +40,40 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.7.4      Nucleo cognitivo, cache JSONL e archivi interiori
+isola_cognitive_engine.py        0.7.5      Nucleo cognitivo, cache JSONL e salvataggio tracce
+
+PASSAGGIO 2 — SALVATAGGIO ACCORPATO DELLE INTUIZIONI
+21-12-2026 · branch main · isola_cognitive_engine.py 0.7.5
+
+Nel ciclo di finalizzazione di un pensiero, le funzioni
+_mark_intuition_used(), _mark_trace_progress() e
+_save_or_consolidate_intuition() accettano una lista di record condivisa
+e un parametro persist. Le chiamate ordinarie senza lista condivisa
+mantengono il comportamento precedente.
+
+Il ciclo:
+- carica isola_intuizioni.jsonl una sola volta quando ci sono modifiche
+  da applicare;
+- aggiorna la stessa lista nell'ordine precedente: uso, avanzamento o
+  chiusura della traccia, consolidamento/nascita;
+- scrive il JSONL una sola volta se almeno un aggiornamento è riuscito;
+- mantiene il successivo aggiornamento di isola_stato_interiore.txt.
+
+_save_thought() calcola lo score del nuovo record e calcola quello dei
+record storici soltanto quando il campo score manca o è nullo. Gli score
+storici già presenti non vengono ricalcolati a ogni nuovo pensiero.
+
+Restano invariati criteri di similarità, cooldown, stati
+AVAILABLE/RESTING/ARCHIVED, limiti degli archivi, schema e contenuto
+dei record. Non sono stati modificati prompt, modello, temperature o
+logica cognitiva.
+
+Verifiche statiche sul commit
+c9e49006d96e209c3a5e8d5e5286676852920c31. Da eseguire localmente:
+py_compile, test automatici, confronto funzionale con archivi reali,
+conteggio I/O e prova runtime Windows.
+
+---
 
 PASSAGGIO 1 — OTTIMIZZAZIONE I/O E REGEX DEL MOTORE COGNITIVO
 21-12-2026 · branch main · isola_cognitive_engine.py 0.7.4
