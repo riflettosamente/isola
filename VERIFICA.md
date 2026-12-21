@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** e1b0eb5fa0174155d4808699dabe52a8c3cb3560
-**Ultimo passaggio:** isola_cognitive_engine.py 0.8.6, cache DNA invalidabile.
+**HEAD codice:** 81cb6bb7cbb414b44d09239ce08f4286ec321c5f
+**Ultimo passaggio:** isola_controllore.py 1.4.4, sincronizzazione chat/riposo.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.6 | `3caa589c60a81f15897c8d6e8596ce1bf58b0b39` |
-| `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
+| `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |\n| `isola_controllore.py` | 1.4.4 | `ce4b2a9b932c99c7496e413f9e7f7b3dea81265e` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
 
@@ -1324,3 +1324,24 @@ Modifiche applicate:
 **Controlli statici:** firma file e fallback, lock, riuso, invalidazione e separazione della diagnostica.
 
 **Non ancora verificato:** `py_compile`, test automatici, modifica reale dei prompt durante l'esecuzione e prova runtime su Windows.
+
+
+## Correzione — sincronizzazione delle transizioni chat/riposo
+
+**Codice:** `isola_controllore.py` v1.4.4  
+**Commit codice:** `81cb6bb7cbb414b44d09239ce08f4286ec321c5f`  
+**Blob:** `ce4b2a9b932c99c7496e413f9e7f7b3dea81265e`
+
+Modifiche applicate:
+
+- Aggiunto `_mx_stato_chat`, lock dedicato alle transizioni dello stato chat.
+- `segnala_attivita_chat()` aggiorna sotto lock lo stato cognitivo e i timestamp monotonic/locale.
+- `emi_attivo()` legge stato e timestamp nella stessa sezione critica.
+- `segnala_riposo_chat()` ricontrolla sotto lock chat attiva e scadenza prima di passare a riposo. Un tick obsoleto non può chiudere una chat dopo l'arrivo di un messaggio più recente.
+- `_ripresa_dopo_chat` viene aggiornato insieme alla transizione.
+- `_inoltra()` cattura i timestamp della finestra di assenza sotto lock.
+- Callback UI e sospensione delle azioni restano fuori dal lock; non viene introdotto un ordine di acquisizione inverso rispetto a `_mx_avanzamento`.
+
+**Controlli statici:** 8/8 positivi (versione, lock inizializzato, attivazione sincronizzata, lettura sincronizzata, ricontrollo della scadenza, transizione atomica, callback fuori lock, snapshot della finestra protetto).
+
+**Non ancora eseguiti:** `py_compile`, test concorrenti e prova runtime Windows/LM Studio. La correzione è verificata staticamente, non ancora sotto carico reale.
