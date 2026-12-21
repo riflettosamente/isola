@@ -1,6 +1,6 @@
-version: 2.58.0
+version: 2.59.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.58.0 — 21-12-2026
+Versione: 2.59.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: e0063d5bcf6b2d04ef2d5795fcf3c6cdb47e6536.
-- VERIFICA.md aggiornato alla conversazione 0.5.34 e alle ottimizzazioni secondarie,
-  commit: 0b1aded91a65458f85f03d277cc0d587ca56da7f.
+- Snapshot del codice analizzato: 74d9a12341a399b460169281ea120794585b481f.
+- VERIFICA.md aggiornato alla conversazione 0.5.35 e alla rotazione audit non distruttiva,
+  commit: 73b61b439ff79742494ea8f61585eaeb857a2243.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1569,3 +1569,22 @@ in attesa di una decisione sulla conservazione dei record storici.
 
 Controlli statici GitHub: 10/10 positivi. Nessun py_compile, test automatico
 o test runtime Windows/LM Studio eseguito.
+
+
+==============================================================
+AGGIORNAMENTO 2.59.0 — CONVERSAZIONE v0.5.35
+21-12-2026
+==============================================================
+
+Commit codice: 74d9a12341a399b460169281ea120794585b481f
+Blob isola_conversazione.py: b7020d4579d7dc3fdafbcf72c8e09f4de4eae007
+Commit VERIFICA.md: 73b61b439ff79742494ea8f61585eaeb857a2243
+
+L'audit degli strumenti ruota in modo non distruttivo quando il file attivo
+supererebbe 5 MiB. Il file viene rinominato con timestamp; collisioni risolte
+con suffisso progressivo. La scrittura successiva crea un nuovo file attivo.
+Un lock protegge le scritture concorrenti nello stesso processo. Gli archivi
+non vengono cancellati né limitati. Coordinamento multi-processo non incluso.
+
+Controlli statici GitHub: 9/9 positivi. Nessun py_compile, test automatico,
+test di rotazione su file reale o prova runtime Windows/LM Studio eseguito.
