@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.4
+version: 0.6.5
+
+0.6.5 — CONSERVAZIONE LIMITATA DEI BACKUP
+  Mantiene al massimo tre copie .precedente per ogni nota visiva, eliminando
+  le più vecchie solo dopo il salvataggio atomico riuscito.
 
 0.6.4 — LIMITE ANALISI PER CHIAMATA
   Limita a tre le nuove analisi multimodali per richiesta; le immagini
@@ -89,6 +93,7 @@ from pydantic import BaseModel, Field
 
 VALID_EXTENSIONS = frozenset({".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"})
 MAX_NUOVE_ANALISI_PER_CHIAMATA = 3
+MAX_BACKUP_NOTA = 3
 
 
 def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
@@ -103,6 +108,45 @@ def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
         raise ValueError("Percorso non consentito fuori da memoryvision.") from exc
     return percorso
 
+
+def _prossimo_backup_precedente(percorso_nota: Path) -> Path:
+    """Restituisce un nome backup progressivo senza sovrascrivere copie."""
+    pattern = re.compile(re.escape(percorso_nota.name) + r"\.precedente(?:\.(\d+))?$")
+    indici = []
+    try:
+        for elemento in percorso_nota.parent.iterdir():
+            match = pattern.fullmatch(elemento.name)
+            if match and elemento.is_file():
+                indici.append(int(match.group(1) or 0))
+    except OSError:
+        pass
+    if not indici:
+        return percorso_nota.with_name(percorso_nota.name + ".precedente")
+    return percorso_nota.with_name(
+        percorso_nota.name + f".precedente.{max(indici) + 1}"
+    )
+
+
+def _limita_backup_precedenti(percorso_nota: Path, conserva: int = MAX_BACKUP_NOTA) -> int:
+    """Conserva le copie più recenti; non interrompe un salvataggio già riuscito."""
+    pattern = re.compile(re.escape(percorso_nota.name) + r"\.precedente(?:\.(\d+))?$")
+    backup = []
+    try:
+        for elemento in percorso_nota.parent.iterdir():
+            match = pattern.fullmatch(elemento.name)
+            if match and elemento.is_file():
+                backup.append((int(match.group(1) or 0), elemento))
+    except OSError:
+        return 0
+    backup.sort(key=lambda voce: voce[0], reverse=True)
+    rimossi = 0
+    for _, elemento in backup[max(0, int(conserva)):]:
+        try:
+            elemento.unlink()
+            rimossi += 1
+        except OSError:
+            continue
+    return rimossi
 
 def _scrivi_testo_atomico(percorso: Path, contenuto: str) -> None:
     """Sostituisce un file solo dopo aver scritto e sincronizzato il temporaneo."""
@@ -543,24 +587,23 @@ class Tools:
                 emozione_finale,
             )
 
-            # Conserva ogni versione precedente prima di sostituirla.
+            # Conserva la versione precedente prima di sostituirla.
             backup = None
             if txt_path.is_file():
-                backup = txt_path.with_name(txt_path.name + ".precedente")
-                indice = 1
-                while backup.exists():
-                    backup = txt_path.with_name(
-                        txt_path.name + f".precedente.{indice}"
-                    )
-                    indice += 1
+                backup = _prossimo_backup_precedente(txt_path)
                 shutil.copy2(txt_path, backup)
 
             _scrivi_testo_atomico(txt_path, content)
+            # La potatura avviene solo dopo la sostituzione riuscita: in caso
+            # di errore restano disponibili tutte le copie precedenti.
+            backup_rimossi = _limita_backup_precedenti(txt_path)
             dettaglio_backup = (
                 f" Copia precedente: '{backup.name}'."
                 if backup is not None
                 else ""
             )
+            if backup_rimossi:
+                dettaglio_backup += f" Rimosse {backup_rimossi} copie meno recenti; conservate al massimo {MAX_BACKUP_NOTA}."
             return (
                 f"Successo: il file di testo '{txt_path.name}' è stato aggiornato."
                 f"{dettaglio_backup}"
