@@ -123,7 +123,11 @@ La tabella `stato` è tecnicamente riutilizzabile come archivio chiave/valore de
 
 ---
 
-# Verifica integrata del Controllore: fasi A-D — 20-12-2026
+## Revisione precedente: fasi A-D del Controllore (20-12-2026)
+
+La sezione seguente conserva la verifica delle fasi A-D. Il suo riferimento HEAD e le versioni riportate sono lo snapshot del 20-12-2026, non lo stato corrente di main al 21-12-2026. Per la continuità autobiografica fa fede l'audit iniziale di questo documento.
+
+### Verifica integrata del Controllore: fasi A-D — 20-12-2026
 
 **Riferimento:** branch `main`, HEAD `0b3ec499bc2e57be484c34bd1082c20014df5025`.
 **Scopo:** registrare la revisione e le correzioni di concorrenza, ripresa delle attività e arresto ordinato del runtime.
