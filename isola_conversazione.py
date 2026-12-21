@@ -1,8 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.21
+version: 0.5.22
 
-0.5.21 — STREAMING DELLA RISPOSTA CON STRUMENTI
+0.5.22 — MEMORIA AUTOBIOGRAFICA AFFIDABILE\n  La selezione riserva spazio alle conversazioni reali e separa gli\n  eventi interni; nessun record/errore viene dichiarato esplicitamente.\n  Il prompt vieta ricordi inventati e il log registra solo metadati.\n\n0.5.21 — STREAMING DELLA RISPOSTA CON STRUMENTI
   Il turno chat usa lo stream anche quando gli strumenti sono disponibili.
   I token arrivano alla UI progressivamente; se Gemma sceglie uno strumento,
   l'eventuale testo provvisorio viene azzerato prima del ciclo successivo.
@@ -506,14 +506,30 @@ class Conversazione:
             return ""
 
     def _contesto_autobiografico(self) -> str:
-        """Recupera in forma compatta i ricordi registrati ieri e oggi."""
+        """Recupera ieri e oggi, garantendo spazio alle conversazioni reali."""
         oggi = datetime.now().date()
         ieri = oggi - timedelta(days=1)
         record: list[dict] = []
         for giorno in (ieri.isoformat(), oggi.isoformat()):
             record.extend(self.memoria.messaggi(data=giorno))
+
+        intestazione = (
+            f"[Memoria autobiografica recente: ieri {ieri.isoformat()} "
+            f"e oggi {oggi.isoformat()}]"
+        )
         if not record:
-            return ""
+            LOGGER.info(
+                "MEMORIA AUTOBIOGRAFICA: nessun record per ieri e oggi "
+                "(ieri=%s oggi=%s caratteri=0)",
+                ieri.isoformat(), oggi.isoformat(),
+            )
+            return (
+                f"{intestazione}\n"
+                "[Nessun ricordo trovato nell'archivio per questi due giorni. "
+                "Non affermare di ricordare episodi, dettagli o attività di "
+                "questo periodo. Se Emi chiede di un fatto non presente, "
+                "dichiara con naturalezza che non hai riscontri.]"
+            )
 
         # messaggi() restituisce i record in ordine ID; il sort stabile per
         # timestamp ordina cronologicamente e conserva l'ID come spareggio.
@@ -543,46 +559,95 @@ class Conversazione:
                 timestamp, indice, f"[{timestamp}] {etichetta}: {testo}"
             ))
 
-        candidati = strutturati + conversazioni
-        if not candidati:
-            return ""
-
-        intestazione = (
-            f"[Memoria autobiografica recente: ieri {ieri.isoformat()} "
-            f"e oggi {oggi.isoformat()}]"
-        )
         limite = MAX_CARATTERI_AUTOBIOGRAFIA
-        riserva_nota = 120
+        riserva_nota = 150
         spazio = max(0, limite - len(intestazione) - riserva_nota - 1)
-        selezionati: list[tuple[str, int, str]] = []
-        parziale = False
+        # Se sono presenti entrambi i gruppi, la conversazione reale riceve
+        # il 70% dello spazio e gli eventi interni il 30%. Se un gruppo manca,
+        # l'altro può usare tutto il budget.
+        if conversazioni and strutturati:
+            budget_chat = int(spazio * 0.70)
+            budget_eventi = spazio - budget_chat
+        elif conversazioni:
+            budget_chat, budget_eventi = spazio, 0
+        else:
+            budget_chat, budget_eventi = 0, spazio
 
-        # Gli eventi strutturati hanno precedenza; l'output torna cronologico.
-        for timestamp, indice, testo_riga in candidati:
-            if len(testo_riga) <= spazio:
-                selezionati.append((timestamp, indice, testo_riga))
-                spazio -= len(testo_riga) + 1
-                continue
-            parziale = True
-            suffisso = " … [contenuto abbreviato]"
-            if spazio > len(suffisso) + 20:
-                selezionati.append((
-                    timestamp, indice,
-                    testo_riga[:spazio - len(suffisso)].rstrip() + suffisso,
-                ))
-            break
+        def seleziona(gruppo: list[tuple[str, int, str]], budget: int):
+            scelti: list[tuple[str, int, str]] = []
+            usato = 0
+            omessi = 0
+            for timestamp, indice, riga in gruppo:
+                costo = len(riga) + 1
+                residuo = budget - usato
+                if costo <= residuo:
+                    scelti.append((timestamp, indice, riga))
+                    usato += costo
+                    continue
+                # Non interrompere il gruppo: una riga lunga non deve
+                # cancellare tutte le conversazioni successive.
+                if not scelti and residuo > 40:
+                    suffisso = " … [contenuto abbreviato]"
+                    breve = riga[:max(1, residuo - len(suffisso))].rstrip()
+                    scelti.append((timestamp, indice, breve + suffisso))
+                    usato = budget
+                else:
+                    omessi += 1
+            return scelti, usato, omessi
 
-        if len(selezionati) < len(candidati):
-            parziale = True
+        selezionati_chat, usato_chat, omessi_chat = seleziona(
+            conversazioni, budget_chat
+        )
+        selezionati_eventi, usato_eventi, omessi_eventi = seleziona(
+            strutturati, budget_eventi
+        )
+
+        # Se uno dei gruppi non consuma il proprio budget, trasferiamo lo
+        # spazio residuo all'altro senza togliere la quota garantita alla chat.
+        residuo = spazio - usato_chat - usato_eventi
+        if residuo > 0 and omessi_chat:
+            extra, usato_extra, omessi_extra = seleziona(
+                [r for r in conversazioni if r not in selezionati_chat],
+                residuo,
+            )
+            selezionati_chat.extend(extra)
+            usato_chat += usato_extra
+            omessi_chat = max(0, omessi_chat - len(extra)) + omessi_extra
+            residuo = spazio - usato_chat - usato_eventi
+        if residuo > 0 and omessi_eventi:
+            extra, usato_extra, omessi_extra = seleziona(
+                [r for r in strutturati if r not in selezionati_eventi],
+                residuo,
+            )
+            selezionati_eventi.extend(extra)
+            usato_eventi += usato_extra
+            omessi_eventi = max(0, omessi_eventi - len(extra)) + omessi_extra
+
+        selezionati = selezionati_chat + selezionati_eventi
         selezionati.sort(key=lambda voce: (voce[0], voce[1]))
         corpo = "\n".join(voce[2] for voce in selezionati)
+        parziale = bool(omessi_chat or omessi_eventi)
+        if not selezionati:
+            corpo = "[Nessun record autobiografico utilizzabile trovato.]"
+            parziale = True
+
+        nota = ""
         if parziale:
             nota = (
-                "[Contesto parziale: l'archivio conserva anche i contenuti "
-                "non inclusi; per i dettagli usa gli strumenti di memoria.]"
+                "\n[Contesto parziale: l'archivio conserva anche i contenuti "
+                "non inclusi. Non dedurre dettagli mancanti; se servono, "
+                "consulta gli strumenti di memoria.]"
             )
-            return f"{intestazione}\n{corpo}\n{nota}"[:limite]
-        return f"{intestazione}\n{corpo}"[:limite]
+        risultato = f"{intestazione}\n{corpo}{nota}"[:limite]
+        LOGGER.info(
+            "MEMORIA AUTOBIOGRAFICA: ieri=%s oggi=%s record_chat=%d "
+            "record_eventi=%d inclusi_chat=%d inclusi_eventi=%d "
+            "caratteri=%d parziale=%s",
+            ieri.isoformat(), oggi.isoformat(), len(conversazioni),
+            len(strutturati), len(selezionati_chat), len(selezionati_eventi),
+            len(risultato), parziale,
+        )
+        return risultato
 
     # ------------------------------------------------------------------
     # STRUMENTI — il ciclo di function calling
@@ -892,9 +957,14 @@ class Conversazione:
         if not solo_isola:
             try:
                 autobiografia = self._contesto_autobiografico()
-            except Exception:  # noqa: BLE001 — la memoria recente è facoltativa
+            except Exception:  # noqa: BLE001 — la chat resta disponibile
                 LOGGER.exception("Memoria autobiografica recente non disponibile")
-                autobiografia = ""
+                autobiografia = (
+                    "[Memoria autobiografica non disponibile per un errore "
+                    "di lettura. Non affermare di ricordare fatti di ieri o "
+                    "oggi senza riscontri; se necessario, consulta gli "
+                    "strumenti di memoria.]"
+                )
 
         # 1. il messaggio di Emi entra PRIMA, cosi' la storia inviata
         #    al modello lo include.
@@ -912,16 +982,20 @@ class Conversazione:
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
-        if autobiografia:
-            system += (
-                "\n\n" + autobiografia
-                + "\nQueste sono informazioni autobiografiche recuperate "
-                  "dall'archivio, non messaggi da ripetere. Distingui sempre "
-                  "chi ha scritto o compiuto qualcosa. I resoconti di attività "
-                  "e le decisioni AFK sono registrazioni interne, non battute "
-                  "pronunciate in chat. Se il contesto è parziale, non "
-                  "presumere di conoscere ciò che non è incluso."
-            )
+        system += (
+            "\n\n" + autobiografia
+            + "\nRegole di memoria autobiografica: considera ricordo "
+              "verificato soltanto ciò che compare esplicitamente nei record "
+              "qui sopra o che recuperi tramite uno strumento di memoria. "
+              "Non trasformare una domanda suggestiva di Emi in un ricordo "
+              "condiviso e non inventare scene, gesti, luoghi, sensazioni o "
+              "dettagli per sembrare di ricordare. Se non trovi riscontri, "
+              "dillo con naturalezza e chiedi a Emi di raccontartelo. Se trovi "
+              "solo una parte, separa chiaramente i dettagli verificati da "
+              "ciò che non sai. Distingui sempre chi ha scritto o compiuto "
+              "qualcosa: resoconti di attività e decisioni AFK sono "
+              "registrazioni interne, non battute pronunciate in chat."
+        )
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
         inizio_posizione = system.find(marcatore_posizione)
         fine_posizione = system.find("\n[", inizio_posizione + 1)
