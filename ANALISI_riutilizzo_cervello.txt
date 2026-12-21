@@ -2070,3 +2070,16 @@ In `isola_customtkinter.pyw` il callback locale `_aggiorna_interazione()`, defin
 **Controllo statico:** verificata la sostituzione del riferimento e l'aggiornamento della versione nel file.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime.
+
+
+## Correzione serializzazione errori Visione Web
+
+**Versione analisi:** 0.6.4
+
+**Commit codice:** `07bcb0d36c2becf6ef8b49ceadd59377b9b2ac1a`
+
+In `isola_strumento_visione_web.py` è stato aggiunto l'import standard `json`, necessario nei due rami di errore di `search_and_save_image()` che serializzano un risultato diagnostico con `json.dumps()`. La versione del modulo passa a `0.3.6`. Nessun comportamento della ricerca o del salvataggio riuscito è stato modificato.
+
+**Controllo statico:** verificata la presenza dell'import e dei due callsite.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
