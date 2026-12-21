@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.23
+version: 0.5.24
+
+0.5.24 — RICERCA AUTOBIOGRAFICA ROBUSTA
+  Le parole chiave vengono cercate separatamente in isola.db e nei diari;
+  il fallback WebUI parte quando le fonti correnti non danno riscontri o
+  quando viene indicato un anno passato. Il trigger riconosce più formule
+  naturali e le istruzioni precedono i risultati degli strumenti.
 
 0.5.23 — CONSULTAZIONE AUTOBIOGRAFICA DETERMINISTICA
   Le richieste esplicite di ricordi attivano prima gli strumenti pertinenti:
@@ -1077,43 +1083,78 @@ class Conversazione:
             "visual_search", "identify_reverse_image", "search_and_save_image",
         }
 
-        # Le richieste autobiografiche non dipendono dalla scelta spontanea
-        # di tool-calling del modello: prima della risposta consultiamo le
-        # fonti pertinenti attraverso lo stesso esecutore, audit e callback UI.
+        # Le richieste autobiografiche attivano una ricerca deterministica.
+        # Le parole chiave sono cercate separatamente: gli archivi usano
+        # ricerche per sottostringa e non supportano una query AND semantica.
         richiesta_memoria = (
             not solo_isola
             and bool(re.search(
-                r"\b(ti\s+ricordi|ricordi|ricordo|memoria|memorie|"
-                r"diari|diario|conversazione\s+passata|"
+                r"\b(?:ti\s+ricordi|te\s+lo\s+ricordi|non\s+ricordi|"
+                r"ricord(?:i|o|ami|armi)|ti\s+viene\s+in\s+mente|"
+                r"memoria|memorie|diari|diario|conversazione\s+passata|"
                 r"conversazioni\s+passate|cosa\s+abbiamo\s+parlato|"
-                r"di\s+cosa\s+parlavamo|riprendiamo\s+il\s+discorso)\b",
+                r"di\s+cosa\s+parlavamo|che\s+abbiamo\s+fatto|"
+                r"l['’]altra\s+volta|la\s+settimana\s+scorsa|"
+                r"settimana\s+scorsa|l['’]ultima\s+volta|"
+                r"qualche\s+giorno\s+fa|giorni\s+fa|ieri|l['’]altro\s+ieri|"
+                r"riprendiamo\s+(?:il\s+)?discorso)\b",
                 testo, re.IGNORECASE,
             ))
         )
         if richiesta_memoria:
             parole = re.findall(r"[\wàèéìòù]+", testo.lower())
             stopwords = {
-                "ti", "ricordi", "ricordo", "ricordare", "memoria", "memorie",
-                "nei", "nostri", "nostre", "diari", "diario", "una", "uno",
-                "un", "il", "lo", "la", "le", "gli", "dei", "delle", "del",
+                "ti", "te", "non", "ricordi", "ricordo", "ricordami",
+                "ricordarmi", "ricordare", "memoria", "memorie", "nei",
+                "nostri", "nostre", "diari", "diario", "una", "uno", "un",
+                "il", "lo", "la", "le", "gli", "dei", "delle", "del",
                 "della", "di", "in", "cui", "che", "abbiamo", "avete",
                 "parlato", "parlavamo", "detto", "cosa", "quando", "dove",
                 "cerca", "cercare", "cercami", "trova", "trovami", "leggi",
                 "documento", "completo", "dimmi", "avevamo", "deciso",
                 "conversazione", "conversazioni", "passata", "passate",
-                "prima", "poi", "per", "favore", "mi", "puoi", "puoi",
+                "prima", "poi", "per", "favore", "mi", "puoi", "ieri",
+                "settimana", "scorsa", "altra", "volta", "ultima", "mente",
+                "fatto", "viene", "l", "altro", "giorni", "giorno", "fa",
+                "insieme", "noi", "nostro", "nostra",
             }
-            termini = [p for p in parole if p not in stopwords and len(p) > 2]
-            query_memoria = " ".join(termini[:5]).strip() or testo[:120]
-            # Se Emi nomina esplicitamente l'argomento della conversazione,
-            # conserva la frase invece di ridurla a parole isolate.
+            termini = list(dict.fromkeys(
+                p for p in parole if p not in stopwords and len(p) > 2
+            ))[:5]
+            # Una frase tematica viene scomposta in parole indipendenti,
+            # non passata come sottostringa contigua all'archivio.
             tema = re.search(
                 r"\bparlat[oi]\s+(?:di|della|del|dell['’]|sulla|sul|su)\s+([^,.!?]+)",
                 testo, re.IGNORECASE,
             )
             if tema:
-                query_memoria = tema.group(1).strip()[:120]
+                parole_tema = re.findall(
+                    r"[\wàèéìòù]+", tema.group(1).lower()
+                )
+                termini_tema = [
+                    p for p in parole_tema
+                    if p not in stopwords and len(p) > 2
+                ]
+                if termini_tema:
+                    termini = list(dict.fromkeys(termini_tema))[:5]
+
+            # Le date esplicite e i riferimenti a ieri/l'altro ieri
+            # diventano filtri temporali, non parole da cercare nel testo.
+            data_memoria = ""
+            data_esplicita = re.search(
+                r"\b(?:\d{1,2}-\d{1,2}-\d{4}|\d{4}-\d{2}-\d{2})\b",
+                testo,
+            )
+            if data_esplicita:
+                data_memoria = data_esplicita.group(0)
+            elif re.search(r"\bl['’]altro\s+ieri\b", testo, re.IGNORECASE):
+                data_memoria = (datetime.now().date() - timedelta(days=2)).isoformat()
+            elif re.search(r"\bieri\b", testo, re.IGNORECASE):
+                data_memoria = (datetime.now().date() - timedelta(days=1)).isoformat()
+
+            query_memoria = " ".join(termini) or testo[:120]
             chiamate_preliminari = []
+            risultati_memoria = []
 
             def _consulta_memoria_obbligatoria(nome: str, argomenti: dict) -> str:
                 nonlocal sequenza_tool
@@ -1146,29 +1187,36 @@ class Conversazione:
                     tool_call_id=tool_id, sequence=sequenza_tool,
                 )
 
-            risultati_memoria = []
-            if "ricordi" in self.strumenti:
-                risultati_memoria.append((
-                    "ricordi",
-                    _consulta_memoria_obbligatoria(
-                        "ricordi", {"limite": 100, "query": query_memoria}
-                    ),
-                ))
-            if "list_memories" in self.strumenti:
-                risultati_memoria.append((
-                    "list_memories",
-                    _consulta_memoria_obbligatoria("list_memories", {}),
-                ))
-            if "find_memory_by_keyword" in self.strumenti:
-                risultati_memoria.append((
-                    "find_memory_by_keyword",
-                    _consulta_memoria_obbligatoria(
-                        "find_memory_by_keyword", {"query": query_memoria}
-                    ),
-                ))
+            def _aggiungi_ricerca(nome: str, argomenti: dict) -> str:
+                risultato = _consulta_memoria_obbligatoria(nome, argomenti)
+                risultati_memoria.append((nome, risultato))
+                return risultato
 
-            # Se la ricerca individua un diario, leggiamo il documento
-            # completo prima di chiedere al modello di formulare la risposta.
+            # L'elenco è informativo, non viene contato come corrispondenza.
+            if "list_memories" in self.strumenti:
+                _aggiungi_ricerca("list_memories", {})
+
+            # Ogni parola viene cercata separatamente in entrambi gli archivi
+            # correnti. Il limite mantiene contenuto il numero di chiamate.
+            parole_ricerca = termini[:5]
+            if "ricordi" in self.strumenti:
+                if parole_ricerca:
+                    for parola in parole_ricerca:
+                        _aggiungi_ricerca(
+                            "ricordi",
+                            {"limite": 100, "query": parola, "data": data_memoria},
+                        )
+                else:
+                    _aggiungi_ricerca(
+                        "ricordi", {"limite": 100, "query": "", "data": data_memoria}
+                    )
+            if "find_memory_by_keyword" in self.strumenti:
+                for parola in parole_ricerca:
+                    _aggiungi_ricerca(
+                        "find_memory_by_keyword", {"query": parola}
+                    )
+
+            # Legge integralmente i diari trovati, senza duplicare file.
             nomi_diari = []
             for nome, risultato in risultati_memoria:
                 if nome == "find_memory_by_keyword":
@@ -1181,27 +1229,78 @@ class Conversazione:
                     break
                 if "read_log_file" not in self.strumenti:
                     break
-                risultati_memoria.append((
-                    "read_log_file",
-                    _consulta_memoria_obbligatoria(
-                        "read_log_file", {"data": nome_file}
-                    ),
-                ))
+                _aggiungi_ricerca(
+                    "read_log_file", {"data": nome_file}
+                )
 
+            def _ha_riscontri_correnti() -> bool:
+                for nome, risultato in risultati_memoria:
+                    testo_risultato = str(risultato or "").strip().casefold()
+                    if nome == "ricordi":
+                        if testo_risultato and not testo_risultato.startswith((
+                            "nessuna corrispondenza",
+                            "la memoria di isola e' vuota",
+                            "la memoria di isola è vuota",
+                            "memoria non leggibile",
+                            "nessun ricordo per",
+                        )):
+                            return True
+                    elif nome == "find_memory_by_keyword":
+                        if testo_risultato.startswith("ecco i frammenti di memoria trovati"):
+                            return True
+                    elif nome == "read_log_file":
+                        if testo_risultato.startswith("contenuto del file"):
+                            return True
+                return False
+
+            # Fallback automatico all'archivio storico OWUI: non serve che
+            # Emi sappia nominare la migrazione. Si attiva se le fonti
+            # correnti non hanno trovato riscontri, oppure per date di anni
+            # precedenti, che possono appartenere all'archivio pre-migrazione.
+            anni = [
+                int(a) for a in re.findall(r"\b(?:19|20)\d{2}\b", testo)
+            ]
+            data_storica = any(a < datetime.now().year for a in anni)
             if (
-                re.search(r"prima\s+della\s+migrazione|open\s*webui|"
-                          r"vecchie\s+chat|chat\s+precedenti",
-                          testo, re.IGNORECASE)
-                and "ricordi_webui" in self.strumenti
+                "ricordi_webui" in self.strumenti
+                and (not _ha_riscontri_correnti() or data_storica)
             ):
-                risultati_memoria.append((
-                    "ricordi_webui",
-                    _consulta_memoria_obbligatoria(
-                        "ricordi_webui", {"limite": 100, "query": query_memoria}
-                    ),
-                ))
+                if parole_ricerca:
+                    for parola in parole_ricerca:
+                        _aggiungi_ricerca(
+                            "ricordi_webui",
+                            {"limite": 100, "query": parola, "data": data_memoria},
+                        )
+                else:
+                    _aggiungi_ricerca(
+                        "ricordi_webui",
+                        {"limite": 100, "query": "", "data": data_memoria},
+                    )
 
             if chiamate_preliminari:
+                # Le istruzioni vengono prima della sequenza tool-call, non
+                # dopo i risultati: il modello le riceve nel corretto ordine.
+                messaggi.append({
+                    "role": "system",
+                    "content": (
+                        "RECUPERO AUTOBIOGRAFICO OBBLIGATORIO. Leggi tutti i "
+                        "risultati degli strumenti che seguono e confrontali "
+                        "prima di rispondere. Le ricerche per parole chiave "
+                        "sono state eseguite separatamente: considera insieme "
+                        "i risultati, senza pretendere che i termini fossero "
+                        "consecutivi. ricordi legge isola.db; find_memory_by_keyword "
+                        "cerca nei diari e restituisce frammenti; read_log_file "
+                        "restituisce il documento completo; ricordi_webui legge "
+                        "le conversazioni precedenti alla migrazione. "
+                        "list_memories elenca i file ma non dimostra che un "
+                        "ricordo sia stato trovato. Distingui sempre ciò che "
+                        "è documentato da ciò che non è stato trovato. Non "
+                        "inventare scene, gesti, luoghi, parole o decisioni. "
+                        "Se i risultati non contengono la risposta, dillo "
+                        "chiaramente. Non affermare di aver letto un diario "
+                        "completo se non è presente il risultato read_log_file."
+                    ),
+                })
                 messaggi.append({
                     "role": "assistant", "content": None,
                     "tool_calls": chiamate_preliminari,
@@ -1215,23 +1314,6 @@ class Conversazione:
                         "name": nome,
                         "content": risultato,
                     })
-                messaggi.append({
-                    "role": "system",
-                    "content": (
-                        "RECUPERO AUTOBIOGRAFICO OBBLIGATORIO GIÀ ESEGUITO. "
-                        "Prima di rispondere, leggi e confronta TUTTI i risultati "
-                        "degli strumenti presenti nei messaggi precedenti. "
-                        "I risultati di ricordi sono battute/record di isola.db; "
-                        "list_memories elenca i diari; find_memory_by_keyword "
-                        "restituisce solo frammenti; read_log_file restituisce "
-                        "il documento completo. Distingui sempre ciò che è "
-                        "documentato da ciò che non è stato trovato. Non "
-                        "inventare scene, gesti, luoghi, parole o decisioni. "
-                        "Se i risultati non contengono la risposta, dillo "
-                        "chiaramente. Non affermare di aver letto un diario "
-                        "completo se non è presente il risultato read_log_file."
-                    ),
-                })
                 payload["messages"] = messaggi
 
         # Un nome immagine reale e univoco in MemoryVision attiva la
