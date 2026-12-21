@@ -1,6 +1,6 @@
-version: 2.73.0
+version: 2.74.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.73.0 — 21-12-2026
+Versione: 2.74.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1918,3 +1918,14 @@ Verifica statica del testo sorgente: eseguita. Non eseguiti `py_compile` o avvio
 La prima correzione aveva sistemato il percorso uploads ma lasciato due occorrenze con backslash singolo nelle righe database e proiezione. Sono stati corretti tutti i percorsi della sezione PERCORSI della docstring, raddoppiando i backslash prima di `data`. Nessuna modifica alla logica applicativa o ai percorsi runtime.
 
 Verifica statica dell'intera docstring e delle tre righe di percorso: eseguita. Non eseguiti `py_compile` o avvio runtime.
+
+
+## Prevenzione definitiva dei SyntaxWarning nella docstring memoria
+
+**Codice:** `isola_memoria.py` v0.2.8  
+**Commit:** `899e4ebb44c40b73ab5382bda382d4e0f49c4ffb`  
+**Blob:** `5884600b642622d1c1b2a9aa2095cf66593fdc5b`
+
+La docstring iniziale del modulo è stata convertita in raw docstring (`r"""`). I percorsi Windows possono quindi contenere backslash letterali senza che Python tenti di interpretarli come sequenze di escape. La modifica copre l'intera docstring, non soltanto le righe dei percorsi. Nessuna modifica alla logica applicativa.
+
+Verifica statica dell'apertura e chiusura della docstring e del contenuto dei percorsi: eseguita. Non eseguiti `py_compile` o runtime.
