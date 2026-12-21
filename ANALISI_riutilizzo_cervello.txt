@@ -1,6 +1,6 @@
-version: 2.37.0
+version: 2.38.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.37.0 — 21-12-2026
+Versione: 2.38.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1117,6 +1117,22 @@ così restano invariati ordine cronologico, tema recente, frequenze,
 selezione del tema ricorrente e campionamento del tema raro. Per pool <= 0
 si conserva il comportamento storico senza limite. Nessuna scrittura o
 modifica dei record.
+
+Verifica statica del percorso e delle invarianti completata. Non eseguiti
+py_compile, test automatici o test runtime su Windows/LM Studio.
+
+
+AGGIORNAMENTO 2.38.0 — MOTORE COGNITIVO v0.8.0
+
+Commit codice: 83f219d0653c9f153f88287843ae4e43a313d13a
+Blob isola_cognitive_engine.py: 4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1
+
+get_recent_actions_context() recupera ora le ultime azioni COMPLETATO
+scorrendo l'archivio dalla fine e fermandosi al numero richiesto da pool.
+La lista dei candidati viene ripristinata nell'ordine cronologico prima
+della scelta casuale. Per pool <= 0 resta la semantica precedente della
+slice. Evitata la costruzione di una lista contenente tutte le azioni
+completate; archivio e criteri di selezione restano invariati.
 
 Verifica statica del percorso e delle invarianti completata. Non eseguiti
 py_compile, test automatici o test runtime su Windows/LM Studio.
