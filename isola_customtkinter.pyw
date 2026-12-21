@@ -1709,12 +1709,10 @@ def costruisci(
     )
 
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
-    # (FASE 4c) I desideri restano parte della vita cognitiva di Isola:
-    # la categoria DESIDERIO, il pannello SEZ-11, le intuizioni e gli
-    # archivi .jsonl NON sono toccati. Non viene piu' scritto nulla in
-    # chat senza che Emi lo chieda. impulsi_isola.py resta INTATTO ed
-    # e' usabile solo in manuale (python impulsi_isola.py --una-volta):
-    # nessun altro percorso lo invoca piu'.
+    # I desideri restano parte della vita cognitiva di Isola:
+    # categoria DESIDERIO, pannello SEZ-11, intuizioni e archivi
+    # .jsonl non vengono modificati. Nessuna pubblicazione in chat
+    # avviene senza una richiesta esplicita di Emi.
 
     ciclo_ponte = CicloPonte(
         ponte, azioni, pianificatore, cognizione=cognizione,
