@@ -1,6 +1,6 @@
-version: 2.77.0
+version: 2.78.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.77.0 — 21-12-2026
+Versione: 2.78.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 0e421879ea8133e5af2528e56e033a1b2055c954.
+- Snapshot del codice analizzato: 9c15326ff3997876df1b2719dff76cc6fb08b864.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -33,13 +33,13 @@ isola_customtkinter.pyw          1.8.7      Shell, costruzione e wiring
 isola_controllore.py             1.4.5      Controllore, AFK, report,
                                              worker e coordinamento
 isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
-isola_pianificatore.py           0.17.3     Decisioni Gemma per azioni
+isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
 isola_conversazione.py           0.5.36     Chat, prompt, strumenti
-isola_llm.py                     0.1.7      Worker unico verso LM Studio
+isola_llm.py                     0.1.8      Worker unico verso LM Studio
 isola_memoria.py                 0.2.8      SQLite, proiezione e lettore OWUI read-only
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.8.8      Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.8.9      Nucleo cognitivo, cache e letture mirate
 
 PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
 21-12-2026 · branch main · isola_conversazione.py 0.5.28
@@ -1974,3 +1974,25 @@ La funzione condivisa conserva il comportamento precedente: crea thread non-daem
 **Controlli statici:** da completare con refetch finale di sorgenti e documenti.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime Windows.
+
+
+## Parser JSON bilanciato condiviso
+
+**Commit codice finale:** `9c15326ff3997876df1b2719dff76cc6fb08b864`
+
+**File aggiornati:**
+- `isola_llm.py` v0.1.8, blob `8e9ab038006666201927a2b4b17d9194e48b6ee6`
+- `isola_pianificatore.py` v0.17.6, blob `1bab8bc2719ad419a5ce7b822654f0bc0f019864`
+- `isola_cognitive_engine.py` v0.8.9, blob `015a3bce24cf008f6e04c2ed5ee18eb18a6799ec`
+
+Estratta in `isola_llm.py` la funzione pura `estrai_oggetto_json()`, che individua il primo oggetto JSON valido con scansione bilanciata di parentesi, stringhe e caratteri escaped.
+
+Le pulizie specifiche restano nei chiamanti:
+- Il Pianificatore conserva `clean_model_text()`, compreso il taglio del testo da un tag di ragionamento non chiuso; poi delega l'estrazione.
+- Il motore cognitivo conserva la propria rimozione dei tag completi e dei recinti Markdown e applica ancora `fix_mojibake()` prima dell'estrazione. L'import del parser è locale.
+
+Non sono stati modificati prompt, payload, modelli, temperature o flusso HTTP.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test unitari di parità o prova runtime con LM Studio.
