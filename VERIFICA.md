@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **HEAD codice:** `ed352f7049bd308005df4b8e491fcc6e5c6af7fa`
-**Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide.
+**Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide; rimozione del file legacy `isola_pensiero.pyw`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -1136,3 +1136,14 @@ che aveva prodotto il traceback.
 - Le date valide mantengono il percorso precedente e la normalizzazione ISO.
 - Controlli statici GitHub: 11/11 positivi (versione, inizializzazione del flag, gestione delle date numeriche e naturali impossibili, protezione dei riferimenti relativi, blocco delle ricerche, istruzione di chiarimento e allineamento documentale).
 - Non eseguiti `py_compile`, test automatici, test con database reali o prove runtime Windows/LM Studio.
+
+
+## Pulizia file legacy — rimozione `isola_pensiero.pyw`
+
+**Commit rimozione:** `be72ae476b0ea1e0d1fc73aa8f8fad9dde104b8c`
+
+- Eliminato `isola_pensiero.pyw` dal branch `main`: era una vecchia finestra di pensiero non più caricata dal runtime attivo.
+- Il motore attuale resta distribuito tra `isola_cognizione.py` e `isola_cognitive_engine.py`; la shell e il controller non importavano il file eliminato.
+- I riferimenti residui nei sorgenti sono commenti di provenienza storica, non import o dipendenze runtime.
+- La cronologia Git conserva il contenuto precedente, recuperabile dai commit antecedenti.
+- Nessun sorgente attivo è stato modificato. Verifica eseguita tramite controllo dei riferimenti nei file runtime principali e conferma della rimozione dal branch.
