@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.9
+version: 1.8.10
+
+1.8.10 — FIX CONCLUSIONE ATTIVITÀ CORPOREA
+  Il callback _aggiorna_interazione usa il Controllore catturato
+  dalla funzione costruisci(), senza riferimenti a self inesistente.
 
 1.8.9 — AVVIO WORKER CENTRALIZZATO
   CicloPonte delega l'avvio e la registrazione dei thread ad
@@ -674,7 +678,7 @@ class CicloPonte:
         standalone) vale il segnale locale, e in caso di dubbio si
         lascia il comportamento di prima.
         """
-        ctrl = getattr(self, "_controllore", None)
+        ctrl = controllore
         if ctrl is None:
             return bool(getattr(self.cognizione, "chat_attiva", False))
         try:
