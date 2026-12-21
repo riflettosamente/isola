@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.2
+version: 0.6.3
+
+0.6.3 — NORMALIZZAZIONE IMMAGINI PIÙ FEDELE
+  Preserva i JPEG già compatibili senza ricodificarli e compone esplicitamente
+  su fondo bianco le immagini trasparenti convertite in JPEG.
 
 0.6.2 — PARSER NOTE E RISPOSTE WORKER SEMPLIFICATI
   Delimita il campo EMOZIONE, unifica l’estrazione delle risposte LM Studio
@@ -327,9 +331,37 @@ class Tools:
                     source.seek(0)
                     source.load()
                 source_format = (source.format or "").upper()
+                orientamento = source.getexif().get(274, 1)
                 image = ImageOps.exif_transpose(source)
-                if source_format in {"JPEG", "JPG", "GIF"} or animated or max(image.size) > 1600 or len(raw) > 1_500_000:
-                    image = image.convert("RGB")
+
+                # Un JPEG già piccolo, statico e senza rotazione EXIF può
+                # essere inviato così com'è: evita una perdita generazionale.
+                if (
+                    source_format in {"JPEG", "JPG"}
+                    and not animated
+                    and orientamento == 1
+                    and max(image.size) <= 1600
+                    and len(raw) <= 1_500_000
+                ):
+                    mime = "jpeg"
+                elif (
+                    source_format in {"JPEG", "JPG", "GIF"}
+                    or animated
+                    or max(image.size) > 1600
+                    or len(raw) > 1_500_000
+                ):
+                    # JPEG non supporta l'alpha: rendiamo esplicito il fondo
+                    # invece di lasciare che la conversione produca nero.
+                    trasparente = (
+                        image.mode in {"RGBA", "LA"}
+                        or "transparency" in image.info
+                    )
+                    if trasparente:
+                        rgba = image.convert("RGBA")
+                        sfondo = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                        image = Image.alpha_composite(sfondo, rgba).convert("RGB")
+                    else:
+                        image = image.convert("RGB")
                     if max(image.size) > 1600:
                         image.thumbnail((1600, 1600))
                     out = BytesIO()
