@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 6d071348149b4c3a277affee391e90b21858528d
-**Ultimo passaggio:** estrazione del lettore JSONL condiviso in isola_memoria.py.
+**HEAD codice:** 0e421879ea8133e5af2528e56e033a1b2055c954
+**Ultimo passaggio:** centralizzazione dell'avvio dei worker fra Controllore e CicloPonte.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,8 +11,8 @@
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.8 | `383cf474fc0a2e2dbde7f8950a6ea4cafec39dd4` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
-| `isola_controllore.py` | 1.4.6 | `c48a8245a12968b1260e10a802db138a38414bf8` |
-| `isola_customtkinter.pyw` | 1.8.8 | `1e7c1a7ca3545a5f3cd553256dca5a2a660dd69b` |
+| `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
+| `isola_customtkinter.pyw` | 1.8.9 | `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d` |
 | `isola_memoria.py` | 0.2.9 | `3137dc01236162d0e12cad6b6790fe5696aa840d` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
@@ -1495,3 +1495,17 @@ Modifiche:
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici o prova runtime Windows.
+
+
+## Centralizzazione dell'avvio dei worker
+
+**Commit codice finale:** `0e421879ea8133e5af2528e56e033a1b2055c954`
+
+- Aggiunta `avvia_worker_condiviso()` in `isola_controllore.py`.
+- `Controllore._avvia_worker()` e `CicloPonte._avvia_worker()` restano delegati con la stessa firma.
+- Ogni servizio mantiene lock, insieme worker ed evento di chiusura separati.
+- Preservati thread non-daemon, registrazione prima di `start()`, rimozione in `finally`, rifiuto dopo chiusura e rollback della registrazione se l'avvio fallisce.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime Windows.
