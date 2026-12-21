@@ -975,3 +975,14 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - Commit finale codice: `d634cd299d1e1929c0f740d074c6d9c2ad349c28`.
 - Verifiche statiche: controllo dei percorsi, rollback, due scritture atomiche, filtro dei campi, ordinamento e assenza della doppia normalizzazione. Non eseguiti `py_compile`, test automatici o test runtime; la rinomina e le scritture vanno provate su una copia di memoryvision.
 - Non modificati encoder immagini, limite di nuove analisi per chiamata e gestione dei backup.
+
+
+## Bonifica parser e worker della memoria visiva (21-12-2026)
+
+- `isola_strumento_memoria_visiva.py` aggiornato alla versione 0.6.2.
+- `leggi_nota()` non ingloba più righe libere successive al marcatore `EMOZIONE:` nel campo emozione; le sezioni testuali multilinea continuano a raccogliere le proprie righe.
+- `_contenuto_da_worker()` unifica l'estrazione dai due formati di risposta supportati (messaggio diretto e `choices[0].message`), mantenendo il controllo di `finish_reason == "length"` e l'estrazione dei blocchi testuali multimodali.
+- Introdotta `VALID_EXTENSIONS`, usata da salvataggio, rinomina e scansione della memoria visiva.
+- Controlli statici GitHub: 9/9 positivi. Non eseguiti `py_compile`, test automatici o prove runtime; restano da verificare su Windows il parsing delle note e le risposte effettive del worker LM Studio.
+- Commit codice: `f0a9295c2e98f69a3b7b71db9a9a6444e82f3ad1`.
+- Blob `isola_strumento_memoria_visiva.py`: `3f71be5cd1778f013a13964c2b1d9c6cc21d148a`.
