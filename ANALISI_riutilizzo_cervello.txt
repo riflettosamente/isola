@@ -1,6 +1,6 @@
-version: 2.56.0
+version: 2.57.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.56.0 — 21-12-2026
+Versione: 2.57.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 3a351df2c005029c7c42d7e27b3fb3a9c8320495.
-- VERIFICA.md aggiornato alla conversazione 0.5.32 e alla quota per singola ricerca,
-  commit: 0a71d20fe67e51778ee3f572087fa6d67ca11bfe.
+- Snapshot del codice analizzato: 7d6c812c9bbb896c0062e16123c5f6689b5e151f.
+- VERIFICA.md aggiornato alla conversazione 0.5.33 e al vincolo visivo singolo,
+  commit: 299033194d9f67f5839f3e481b8f76424378c943.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1530,3 +1530,21 @@ le fonti del recupero preliminare.
 
 Non sono stati eseguiti py_compile, test automatici, misurazioni reali
 dei risultati o prove runtime con LM Studio/Windows.
+
+
+==============================================================
+AGGIORNAMENTO 2.57.0 — CONVERSAZIONE v0.5.33
+21-12-2026
+==============================================================
+
+Commit codice: 7d6c812c9bbb896c0062e16123c5f6689b5e151f
+Blob isola_conversazione.py: 922031735d921cd5bc2aa4765454bf4a52d25737
+Commit VERIFICA.md: 299033194d9f67f5839f3e481b8f76424378c943
+
+Il vincolo system sulle fonti visive viene aggiunto una sola volta nel
+ciclo tool, usando il flag vincolo_visivo_inserito. L'inserimento avviene
+dopo il controllo che può interrompere il turno in caso di errore visivo,
+così non si aggiungono messaggi system inutilizzati nel ramo di uscita.
+
+Non sono stati eseguiti py_compile, test automatici, test multi-iterazione
+del ciclo tool o prove runtime con LM Studio/Windows.
