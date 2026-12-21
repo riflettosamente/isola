@@ -22,7 +22,7 @@ RIFERIMENTO
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: ed352f7049bd308005df4b8e491fcc6e5c6af7fa.
 - VERIFICA.md aggiornato al passaggio 4 di isola_conversazione.py,
-  commit: 256f22f6db00b4c04bc705344e3bc2ec2bee5add.
+  commit: 6e08f3fd70a7d7329529127300687387a8c7b1bd.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -1467,6 +1467,6 @@ Il prompt informa Gemma che gli archivi non sono stati consultati e
 chiede di domandare a Emi una data corretta, senza inventare ricordi.
 Le date valide mantengono la normalizzazione e il percorso precedente.
 
-Verifiche statiche GitHub: da completare sul contenuto pubblicato.
+Verifiche statiche GitHub: 11/11 positive. Non eseguiti py_compile, test automatici, test con database reali o prove runtime Windows/LM Studio.
 Non eseguiti py_compile, test automatici, test con database reali o
 prove runtime Windows/LM Studio.
