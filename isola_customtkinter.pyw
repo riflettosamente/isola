@@ -222,7 +222,7 @@ from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
 from isola_memoria import Memoria
 from isola_controllore import Controllore
-from isola_ui import TICK_MS
+
 
 # --- PROIEZIONE: il file di Isola ---
 # Una sola costante, usata da Memoria e dal ponte: se cambia il nome,
@@ -1847,7 +1847,7 @@ def main(argv: list[str]) -> int:
     # PySide6 e la finestra si importano QUI, dentro main(): costruisci()
     # resta senza toolkit, quindi i test e ogni uso da script girano
     # anche senza Qt installato.
-    from isola_finestra_qt_modificato import avvia_applicazione
+    from isola_finestra_qt_modificato import TICK_MS, avvia_applicazione
 
     # I pezzi sono GIA' costruiti da costruisci(): qui non si crea
     # nessun servizio, quindi Controllore, memoria, LLM e ponte restano
