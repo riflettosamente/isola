@@ -1008,3 +1008,15 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - Controlli statici GitHub: 10/10 positivi. Non eseguiti `py_compile`, test automatici o runtime LM Studio.
 - Commit codice: `90fa65874ecea429c9dc97de9ec5b3ef4efa22e3`.
 - Blob `isola_strumento_memoria_visiva.py`: `470f985b172367c5d89c2b03cfe292c9dbf740a5`.
+
+
+## Conservazione limitata dei backup MemoryVision (21-12-2026)
+
+- `isola_strumento_memoria_visiva.py` aggiornato alla versione 0.6.5.
+- `save_visual_note()` continua a creare una copia della nota precedente prima della sostituzione atomica.
+- I backup sono numerati in modo progressivo e, dopo il salvataggio atomico riuscito, vengono conservate al massimo le tre copie più recenti per ogni nota.
+- La pulizia riguarda esclusivamente file con il nome esatto della nota seguito da `.precedente` o `.precedente.N`; non tocca immagini, note attuali o backup di altre note.
+- Se la scrittura atomica fallisce, la pulizia non viene eseguita e le copie precedenti restano disponibili. Eventuali errori di cancellazione non annullano un salvataggio già riuscito.
+- Controlli statici GitHub: 11/11 positivi. Non eseguiti `py_compile`, test automatici o runtime.
+- Commit codice finale: `72aa3eb498541ed8bbec8173803354b07de9dcf5`.
+- Blob `isola_strumento_memoria_visiva.py`: `33e31e535ba124c8d5a23363b0521a90dfd32bc9`.
