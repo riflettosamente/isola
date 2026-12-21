@@ -1,6 +1,6 @@
-version: 2.66.1
+version: 2.67.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.66.1 — 21-12-2026
+Versione: 2.67.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1771,3 +1771,28 @@ Controlli statici: inizializzazione lock, aggiornamento atomico dei tre
 campi, lettura sincronizzata, ricontrollo della scadenza, callback fuori
 lock e cattura coordinata della finestra di assenza.
 Non ancora eseguiti py_compile, test concorrenti o prova runtime.
+
+
+PASSAGGIO — CONSERVAZIONE DEL TRIGGER DI RIPRESA COGNITIVA
+21-12-2026 · branch main · isola_controllore.py 1.4.5
+
+Il trigger "RIPRESA DOPO ATTIVITA" non viene più consumato quando
+il worker seleziona il prossimo pensiero. Resta pendente se la
+generazione viene annullata, fallisce o non restituisce un pensiero
+valido. Viene confermato soltanto dopo che il risultato valido è
+stato inserito nella coda dei pensieri.
+
+Un contatore di sequenza distingue riprese successive: se una nuova
+transizione chat/riposo avviene mentre un pensiero è in generazione,
+la conferma del worker precedente non può cancellare il nuovo trigger.
+Lettura e conferma della sequenza usano _mx_stato_chat.
+
+Non cambia il trigger del primo pensiero di sessione né la logica
+di generazione del motore cognitivo.
+
+Codice: commit 88b0bc8753c19a8ad5523d4850921d6270481d06,
+blob c65aea5f004b90a470f0e5352500703c56efeec0.
+Controlli statici: versione, inizializzazione e incremento sequenza,
+selezione non distruttiva, conferma dopo accodamento, protezione lock
+e conservazione di una ripresa più recente. Non ancora eseguiti
+py_compile, test automatici, test concorrenti o prova runtime.
