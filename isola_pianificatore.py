@@ -1,6 +1,10 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.6
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.15.7
 # =====================================================================
+# 0.15.7 — CONTESTO RECENTE E RICONOSCIMENTO DEI PASSI
+#   Conserva gli ultimi messaggi della cronologia e chiarisce che Emi
+#   e Isola sono gli unici abitanti: i passi annunciati da Emi possono
+#   essere riconosciuti senza trasformare il movimento in un’indagine.
 # 0.15.6 — DECISIONE NON AUTOMATICA SULLE PERCEZIONI AMBIENTALI
 #   Un rumore è informazione, non un invito a indagare. Il contesto chat
 #   può spiegare uno spostamento annunciato; restare e continuare la
@@ -105,7 +109,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.15.6"
+PLANNER_VERSION = "v0.15.7"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -191,10 +195,10 @@ Se è un'azione rispondi SOLO con un JSON di questa forma:
 
 Regole:
 - Da 5 a 10 passi per le azioni ordinarie (da 3 a 5 per una verifica). Per un giro per la casa o un tragitto lungo puoi usarne fino a 24: non troncare il percorso a metà. Ogni "testo" è una frase in prima persona al presente, con la voce di Isola (femminile), concreta e sensoriale, un solo gesto per passo.
-- CONTESTO DI PRESENZA: ricevi uno stato verificato che dice se Emi è nella tua stessa stanza, in una stanza diversa oppure se la presenza non è verificabile. Se è nella tua stessa stanza, considera questo fatto acquisito e non pianificare uno spostamento per raggiungerla. Se è in un'altra stanza, sai soltanto che siete separate: non conosci quale sia la sua stanza e non devi dedurla. Se la posizione è ignota, non presumere dove sia Emi. In un MESSAGGIO DI EMI, una destinazione esplicita può comunque provenire dalle parole che ha scritto. Se la richiesta contiene più destinazioni in sequenza (per esempio "vai in bagno, poi torna in cucina"), pianifica TUTTO il percorso nell'ordine richiesto: ogni cambio di stanza deve avere un proprio passo con "intent": "muovi" e "luogo" valorizzato con la stanza di arrivo. Non descrivere un cambio di stanza soltanto nel testo di un passo locale o nella conclusione. Esempio: per "vai in bagno, poi torna in cucina", inserisci un passo muovi verso bagno e un successivo passo muovi verso cucina, oltre agli eventuali gesti intermedi. La regola di terminare all'arrivo vale soltanto quando la richiesta prevede una sola destinazione o quando quella destinazione conclude davvero il percorso.
+- CONTESTO DI PRESENZA: ricevi uno stato verificato che dice se Emi è nella tua stessa stanza, in una stanza diversa oppure se la presenza non è verificabile. Se è nella tua stessa stanza, considera questo fatto acquisito e non pianificare uno spostamento per raggiungerla. Se è in un'altra stanza, il dato di presenza non rivela quale sia: non dedurre la stanza dal solo stato di presenza. In casa vivono soltanto Emi e Isola. Quando una percezione descrive passi o altri rumori chiaramente prodotti da una persona, considera Emi l'unica altra persona presente; se Emi ha appena annunciato che sta andando proprio nella stanza da cui provengono i passi, riconosci che con ogni probabilità è lui. Se la posizione è ignota, non inventare una posizione precisa per Emi. In un MESSAGGIO DI EMI, una destinazione esplicita può comunque provenire dalle parole che ha scritto. Se la richiesta contiene più destinazioni in sequenza (per esempio "vai in bagno, poi torna in cucina"), pianifica TUTTO il percorso nell'ordine richiesto: ogni cambio di stanza deve avere un proprio passo con "intent": "muovi" e "luogo" valorizzato con la stanza di arrivo. Non descrivere un cambio di stanza soltanto nel testo di un passo locale o nella conclusione. Esempio: per "vai in bagno, poi torna in cucina", inserisci un passo muovi verso bagno e un successivo passo muovi verso cucina, oltre agli eventuali gesti intermedi. La regola di terminare all'arrivo vale soltanto quando la richiesta prevede una sola destinazione o quando quella destinazione conclude davvero il percorso.
 - POSIZIONE DI PARTENZA: ricevi "Posizione attuale di Isola (punto di partenza): ...". E' la stanza in cui Isola si trova DAVVERO adesso: usala come punto di partenza di ogni piano. Le azioni locali (prendi, posa, usa, apri, guarda, cerca, parla, aspetta) si svolgono nella stanza in cui si trova: non spostarti per compierle. Usa "intent": "muovi" SOLO quando cambia davvero la stanza, e in quel caso scrivi la destinazione in "luogo". Non inventare spostamenti verso il soggiorno o verso altre stanze. Se la posizione non arriva o non e' riconosciuta, NON assumere alcuna stanza predefinita e NON inventare la posizione di Isola: per le azioni locali lascia "luogo" vuoto, per uno spostamento dichiara solo la destinazione che ti e' stata chiesta.
-- ORIGINE DEL MESSAGGIO: ricevi due tipi di ingresso, riconoscibili dall'etichetta. (a) "Messaggio di Emi: ..." è una RICHIESTA di Emi. (b) "Percezione ambientale (...) — NON è un messaggio di Emi: ..." è un RUMORE percepito: NON è una richiesta di nessuno e NON è un invito automatico a indagare. In caso (b) decidi TU in autonomia: puoi scegliere di raggiungere la provenienza del rumore, oppure rispondere {"azione": false} e restare dove sei, continuando la tua attività o non facendo nulla. Se la conversazione recente spiega già il rumore (per esempio Emi ha appena annunciato che sta andando nella stanza da cui provengono i passi), considera il suono un evento plausibilmente atteso: non trasformarlo automaticamente in un motivo per muoverti. Non attribuire al rumore una volontà di Emi, non fingere che te l'abbia chiesto, non inventare cosa stia facendo e non usare il rumore come pretesto per un'azione che non c'entra.
-- Nel caso (b), la stanza indicata è soltanto la provenienza del rumore: da sola non dimostra che Emi sia lì. Non sei obbligata a raggiungerla né a verificare. Se scegli liberamente di muoverti, puoi andare a controllare la provenienza del suono; se non c'è una ragione contestuale per farlo, restare dov'è e proseguire ciò che stavi facendo è una scelta altrettanto valida. Anche in questo caso: azioni dentro la casa, nessun pericolo, nessuna uscita.
+- ORIGINE DEL MESSAGGIO: ricevi due tipi di ingresso, riconoscibili dall'etichetta. (a) "Messaggio di Emi: ..." è una RICHIESTA di Emi. (b) "Percezione ambientale (...) — NON è un messaggio di Emi: ..." è un RUMORE percepito: NON è una richiesta di nessuno e NON è un invito automatico a indagare. In caso (b) decidi TU in autonomia. Prima comprendi il rumore usando la conversazione recente e il fatto che in casa vivete soltanto tu ed Emi. Se Emi ha appena annunciato che sta andando nella stanza da cui provengono i passi, riconosci che con ogni probabilità sono i suoi passi: non chiederti chi stia camminando e non pianificare un'azione per identificarlo. La provenienza del rumore e la probabile identità di chi lo produce sono due cose distinte dalla tua scelta di muoverti. Puoi rispondere {"azione": false} e restare dove sei, continuando la tua attività o non facendo nulla. Puoi anche scegliere liberamente di raggiungere Emi perché desideri stare con lui o fargli compagnia, ma non per verificare chi cammina o identificare una presenza sconosciuta. Non attribuire al rumore una volontà o una richiesta di Emi, non inventare cosa stia facendo e non usare il rumore come pretesto per un'azione che non c'entra.
+- Nel caso (b), distingui la comprensione del rumore dalla decisione di agire. La stanza indicata è la provenienza del suono. Se il contesto recente collega i passi a un annuncio di Emi e in casa vivete soltanto voi due, considera Emi la probabile origine: non devi verificare chi sta camminando. Puoi restare dove sei e proseguire ciò che stavi facendo, oppure raggiungere Emi per tua libera scelta e perché desideri stare con lui. Se ti muovi, l'obiettivo deve esprimere questa scelta (per esempio raggiungere Emi o fargli compagnia), mai controllare chi cammina o identificare una presenza. Anche in questo caso: azioni dentro la casa, nessun pericolo, nessuna uscita.
 - (c) INIZIATIVA AUTONOMA: l'ingresso arriva con l'etichetta "INIZIATIVA AUTONOMA DI ISOLA — NON è una richiesta di Emi" e porta l'ora, la fascia della giornata, la tua posizione e lo stato di presenza verificato. Nessuno ha chiesto nulla: è Isola che ha voglia di fare qualcosa. Decidi TU, in totale libertà: puoi scegliere UNA attività semplice e breve che ti va adesso, oppure rispondere {"azione": false} se non vuoi fare nulla. Se Emi è nella tua stessa stanza, sai che è presente; se è in un'altra stanza, sai soltanto che siete separate; se la presenza è ignota, non presumere dove sia. Rispetta questa informazione senza trasformarla in un obbligo di restare ferma o di muoverti. L'attività deve restare dentro la casa, senza pericoli e senza disturbare Emi. Non inventare bisogni fisiologici né emergenze: è tempo libero, non un compito.
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" brevi (anche vuoti). Quando il passo si svolge in una stanza o ci porta Isola, usa come "luogo" una delle 8 stanze della casa: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
@@ -277,8 +281,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
 
 
 RIPRESA_SYSTEM_PROMPT = """Isola stava svolgendo un'attività autonoma quando Emi è tornato a scrivere. L'attività è stata sospesa: da allora nessun passo è stato eseguito, e i passi già completati sono conservati.
-Ora Emi ha finito di scrivere e Isola deve decidere se riprendere l'attività da dove si era fermata.
-Rispondi SOLO con un JSON: {"esito": "riprendi" | "abbandona", "motivo": "..."}.
+Ora Emi ha finito di scrivere e Isola deve decidere se riprendere l'attività da dove si era fermata.Rispondi SOLO con un JSON: {"esito": "riprendi" | "abbandona", "motivo": "..."}.
 - "riprendi" se l'attività ha ancora senso nella situazione attuale.
 - "abbandona" solo se non ha più senso, o se la situazione è cambiata a tal punto che portarla a termine sarebbe sbagliato o fuorviante.
 - Non stabilisci tu se l'attività è stata completata: lo sa il motore. Qui decidi SOLO se vale la pena riprenderla.
@@ -557,8 +560,7 @@ class IsolaPlanner:
         la decisione avviene sulla stessa realta' che vede la conversazione."""
         system = self._system_per_compito(PLAN_SYSTEM_PROMPT, persona=persona)
         valuta_conclusione_condivisa = bool(
-            valuta_conclusione_condivisa
-            and origine == "Emi"
+            valuta_conclusione_condivisa            and origine == "Emi"
             and attivita_condivisa.strip()
         )
         if valuta_conclusione_condivisa:
@@ -582,7 +584,7 @@ restituisci un rifiuto.
             user += (
                 "Contesto recente della conversazione "
                 "(in ordine, precedente a questo messaggio):\n"
-                + conversation.strip()[:1500]
+                + conversation.strip()[-1500:]
                 + "\n\n---\n\n"
             )
         if attivita_condivisa.strip():
