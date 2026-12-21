@@ -1,6 +1,6 @@
-version: 2.69.0
+version: 2.70.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.69.0 — 21-12-2026
+Versione: 2.70.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -1862,3 +1862,16 @@ Blob:
 Verifiche statiche finali: 13/13 positive. Scansione di tutti i 16 sorgenti Python: nessun import residuo di isola_webui e nessun riferimento a statistiche_webui o DATABASE_DEFAULT. Verificati firma pubblica, helper prefissati, URI mode=ro, PRAGMA query_only, import locali/corretti, normalizzazione data e protezione dall'importazione di webui.db in isola.db.
 
 Non eseguiti py_compile, test automatici, interrogazioni su un webui.db reale o prova runtime Windows/LM Studio.
+
+## Accorpamento del validatore dei piani in isola_pianificatore.py
+
+**Codice:** `isola_pianificatore.py` v0.17.4  
+**Commit finale codice:** `ff2f8d3e2b5356dec603c4070a366f8a3bda4b1a`  
+**Blob pianificatore:** `620be2f34542e82c89153b5b44984e79760dfb27`  
+**Rimozione:** `isola_validazione_piano.py` nello stesso commit finale.
+
+Le costanti e le funzioni pure del validatore sono state trasferite in `isola_pianificatore.py`: `REFUSAL_CATEGORIES`, `ALLOWED_INTENTS`, `MAX_STEP_CHARS`, `MAX_RESUME_STEPS`, `_clip()`, `_number()`, `_json_bool()`, `sanitize_step()`, `validate_plan()` e `sanitize_ripresa()`. La funzione preesistente `sanitize_plan()` resta nel Planner e continua a delegare a `validate_plan()`. Non sono cambiati i contratti di ingresso/uscita né la logica di validazione. Rimosso l'import dal modulo separato e cancellato `isola_validazione_piano.py`; nessun altro sorgente del repository lo importava o ne usava direttamente i simboli.
+
+**Controlli statici:** trasferimento di tutti i dieci simboli, definizioni presenti, versione aggiornata, import legacy assente, scansione dei sorgenti Python per riferimenti residui e conteggio dei file. Il repository passa da 16 a 15 file `.py`/`.pyw`.
+
+**Non eseguiti:** `py_compile`, test automatici, test delle risposte del modello o prova runtime Windows/LM Studio. La fusione è verificata staticamente, non ancora collaudata a runtime.
