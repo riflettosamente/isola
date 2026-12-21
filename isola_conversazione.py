@@ -2,6 +2,11 @@
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
 version: 0.5.34
 
+0.5.34 — PULIZIA DEL PERCORSO MEMORIA E TOOL VISIVI
+  Centralizzate le costanti riutilizzate, esclusi i numeri dalle parole chiave
+  tematiche, riutilizzata la risoluzione immagine già calcolata e semplificati
+  conteggio dei diari e timestamp.
+
 0.5.31 — BLOCCO TOOL MEMORIA CON DATA NON VALIDA
   Quando la data richiesta non esiste, rimuove dal payload tutti gli strumenti
   di recupero mnemonico, impedendo a Gemma di aggirare il blocco preliminare.
