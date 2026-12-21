@@ -1,6 +1,6 @@
-version: 2.49.0
+version: 2.50.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.49.0 — 21-12-2026
+Versione: 2.50.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 2f3d062904a9008a7648d0191f89aee2838436bc.
-- VERIFICA.md aggiornato al passaggio 2 di isola_conversazione.py,
-  commit: 78d3f56ec111ab10ab07606734bec60b581612ef.
+- Snapshot del codice analizzato: b5446daa75dec2d5bd60172e2d82f94643e0a201.
+- VERIFICA.md aggiornato al passaggio 3 di isola_conversazione.py,
+  commit: ec4ea43ae5a3c3dad4c2303044ac492b580ca458.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -35,12 +35,41 @@ isola_controllore.py             1.4.1      Controllore, AFK, report,
 isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
-isola_conversazione.py           0.5.26     Chat, prompt, strumenti
+isola_conversazione.py           0.5.27     Chat, prompt, strumenti
 isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
 isola_cognitive_engine.py        0.8.0      Nucleo cognitivo, cache JSONL e letture mirate
+
+PASSAGGIO 3 — ORDINE DEL PROMPT E SCANSIONE MEMORYVISION
+21-12-2026 · branch main · isola_conversazione.py 0.5.27
+
+Le regole autobiografiche stabili precedono il contenuto autobiografico
+variabile, mantenendo più stabile il prefisso del system prompt.
+Nelle richieste mnemoniche, le istruzioni di recupero vengono collocate
+subito dopo il system principale e prima della cronologia e delle tool call.
+
+MemoryVision costruisce l'elenco dei file una volta per turno e lo
+riutilizza per il riconoscimento del nome, i follow-up e la validazione
+del target. Counter calcola in un solo passaggio la frequenza dei basename,
+sostituendo la scansione annidata precedente.
+
+Restano invariati i criteri di corrispondenza univoca, le estensioni,
+i follow-up, l'esecuzione degli strumenti, l'audit e i vincoli sulle
+fonti visive. Nessun byte immagine viene conservato nel nuovo snapshot.
+
+Codice: commit b5446daa75dec2d5bd60172e2d82f94643e0a201,
+blob c377ae0cd5f7b52eebdb396d22104332454cf7df.
+Verifica: commit documentazione VERIFICA.md
+ec4ea43ae5a3c3dad4c2303044ac492b580ca458.
+
+Controlli statici sui callsite, l'ordine dei messaggi e il riuso
+dell'elenco immagini. Non ancora eseguiti py_compile, test automatici,
+confronto funzionale su MemoryVision reale, misure prestazionali o
+prova runtime con LM Studio. Il beneficio sulla cache KV non è misurato
+e dipende dal server e dal modello.
+ 
 
 PASSAGGIO 2 — BUDGET COMPLESSIVO DEL RECUPERO MEMORIA
 21-12-2026 · branch main · isola_conversazione.py 0.5.26
