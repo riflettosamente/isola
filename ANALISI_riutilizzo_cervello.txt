@@ -24,7 +24,7 @@ RIFERIMENTO
 - VERIFICA.md aggiornato al passaggio 1 di isola_conversazione.py,
   commit: 00d02910031eb8071ac9e138937cfa807af3b52d.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
-- I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
+- L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
@@ -32,7 +32,7 @@ MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.5      Shell, costruzione e wiring
 isola_controllore.py             1.4.1      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.3.7      UI PySide6, AFK e arresto servizi
+isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
 isola_conversazione.py           0.5.25     Chat, prompt, strumenti
