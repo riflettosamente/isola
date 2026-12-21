@@ -1,6 +1,6 @@
-version: 2.43.0
+version: 2.48.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.43.0 — 21-12-2026
+Versione: 2.48.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: d634cd299d1e1929c0f740d074c6d9c2ad349c28.
-- VERIFICA.md aggiornato sulla chiusura Qt 1.3.7,
-  commit: 95fa0e78e5cc011729cdb012782f2195df828e1a.
+- Snapshot del codice analizzato: 4f34e9ce2f509a2d4af9ea6b61e84b4b6bd79a74.
+- VERIFICA.md aggiornato al passaggio 1 di isola_conversazione.py,
+  commit: 00d02910031eb8071ac9e138937cfa807af3b52d.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -35,7 +35,7 @@ isola_controllore.py             1.4.1      Controllore, AFK, report,
 isola_finestra_qt_modificato.py  1.3.7      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
-isola_conversazione.py           0.5.24     Chat, prompt, strumenti
+isola_conversazione.py           0.5.25     Chat, prompt, strumenti
 isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
@@ -1300,3 +1300,36 @@ collisioni anche dopo la rimozione delle copie più vecchie.
 
 Controlli statici GitHub: 11/11 positivi. Nessun py_compile, test
 automatico o prova runtime eseguiti.
+
+==============================================================
+AGGIORNAMENTO 2.48.0 — CONVERSAZIONE v0.5.25
+21-12-2026
+==============================================================
+
+Commit codice: 4f34e9ce2f509a2d4af9ea6b61e84b4b6bd79a74
+Blob isola_conversazione.py: d41556b43f19cefad2588f5da385bf23d761673a
+Commit VERIFICA.md: 00d02910031eb8071ac9e138937cfa807af3b52d
+
+Corrette le date esplicite prima del recupero autobiografico:
+- GG-MM-AAAA viene convertito e validato come AAAA-MM-GG;
+- AAAA-MM-GG viene validato e mantenuto;
+- una data impossibile non viene inviata agli strumenti come filtro
+  malformato.
+
+La selezione del contesto autobiografico usa gli indici dei record
+originali per identificare quelli già inclusi. Questo evita che una riga
+abbreviata, diversa dalla tupla originale, venga selezionata una seconda
+volta quando si recupera lo spazio residuo.
+
+Pulizie circoscritte:
+- rimossa la variabile query_memoria, mai utilizzata;
+- rimossa l'estrazione della posizione di Emi, mai utilizzata nel prompt;
+- calcolato fine_posizione soltanto quando il marcatore iniziale esiste;
+- uniformato a tre il limite dei termini tematici effettivamente cercati.
+
+Nessuna modifica agli strumenti disponibili, alle fonti di memoria,
+all'ordine delle chiamate, al database, ai prompt esterni o ai parametri
+del modello.
+
+Controlli statici GitHub: 10/10 positivi. Non eseguiti py_compile,
+test automatici, test con database reali o prove runtime Windows/LM Studio.
