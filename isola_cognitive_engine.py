@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.9
+version: 0.8.0
+
+0.8.0 — RECUPERO MIRATO DELLE AZIONI RECENTI
+  get_recent_actions_context() raccoglie a ritroso soltanto le ultime
+  azioni completate necessarie al pool, evitando la lista di tutto
+  l'archivio. L'ordine dei candidati resta cronologico.
 
 0.7.9 — LETTURA MIRATA DEI TEMI RECENTI
   get_theme_context() scorre i pensieri a ritroso e conserva soltanto
@@ -800,10 +805,24 @@ class IsolaCognitiveEngine:
         # riflessione ("cosa ho fatto di recente"). Non sempre presente:
         # resta una fonte fra le altre nel pool del pensiero.
         records = self._read_jsonl(self.actions_file, copy_records=False)
-        done = [r for r in records if r.get("outcome") == "COMPLETATO"]
-        if not done:
+        if pool > 0:
+            # Le azioni più recenti sono in coda: evita di costruire una
+            # seconda lista con TUTTE le azioni completate dell'archivio.
+            recent_done = []
+            for record in reversed(records):
+                if record.get("outcome") == "COMPLETATO":
+                    recent_done.append(record)
+                    if len(recent_done) >= pool:
+                        break
+            candidates = list(reversed(recent_done))
+        else:
+            # Mantiene la semantica della precedente slice per pool <= 0.
+            done = [record for record in records
+                    if record.get("outcome") == "COMPLETATO"]
+            candidates = done[-pool:]
+        if not candidates:
             return ""
-        chosen = random.choice(done[-pool:])
+        chosen = random.choice(candidates)
         goal = str(chosen.get("goal", "")).strip()
         conclusion = str(chosen.get("conclusion", "")).strip()
         parts = [p for p in (goal, conclusion) if p]
