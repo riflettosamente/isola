@@ -1365,3 +1365,22 @@ Modifiche applicate:
 **Controlli statici:** 8/8 positivi (versione, inizializzazione sequenza, incremento alla transizione, selezione non distruttiva, helper di conferma, conferma dopo accodamento, uso del lock, assenza del consumo anticipato).
 
 **Non ancora verificato:** \`py_compile\`, test automatici, test concorrenti e prova runtime Windows/LM Studio.
+
+
+## Correzione — cache DNA soltanto dopo lettura senza errori
+
+**Codice:** \`isola_cognitive_engine.py\` v0.8.7  
+**Commit codice:** \`9bae56c189ca5febf44bba600aa85eb7681d7927\`  
+**Blob:** \`a8f608bb7176438248298012afe6c242a00168dd\`
+
+Modifiche applicate:
+
+- \`load_dna()\` non memorizza il risultato se \`folder_state\` inizia con \`error:\`.
+- Non memorizza il risultato neppure se \`carica_prompt_da()\` valorizza \`esito["errore"]\`.
+- In entrambi i casi invalida firma e testo in cache, forzando un nuovo tentativo alla chiamata successiva.
+- Una cartella semplicemente assente resta distinta da un errore di accesso; il fallback legacy continua a funzionare.
+- Testo restituito, ordine dei prompt e fallback non cambiano.
+
+**Controlli statici:** 5/5 positivi (versione, controllo stato cartella, controllo errore caricatore, invalidazione cache, caching nel percorso regolare).
+
+**Non ancora verificato:** \`py_compile\`, test automatici e prova runtime con errore di accesso e successivo ripristino della cartella.
