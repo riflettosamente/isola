@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.1.7
+version: 0.1.8
+
+0.1.8 — PARSER JSON BILANCIATO CONDIVISO
+  Aggiunta estrai_oggetto_json(): estrae il primo oggetto JSON valido
+  senza imporre pulizie del testo specifiche dei singoli chiamanti.
 
 0.1.7 - TIMEOUT PER SINGOLA RICHIESTA PLANNER
   Il timeout specifico del Pianificatore viene conservato nella richiesta
@@ -64,6 +68,47 @@ from typing import Any, Callable, Optional
 import requests
 
 LOGGER = logging.getLogger("isola.llm")
+
+
+def estrai_oggetto_json(testo: str) -> Optional[dict]:
+    """Restituisce il primo oggetto JSON bilanciato trovato nel testo.
+
+    Non applica pulizie specifiche del chiamante: rimozione dei tag
+    di ragionamento e dei recinti Markdown resta responsabilità locale.
+    """
+    if not testo:
+        return None
+    start = testo.find("{")
+    while start != -1:
+        depth = 0
+        in_string = False
+        escaped = False
+        for pos in range(start, len(testo)):
+            ch = testo[pos]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+            if ch == '"':
+                in_string = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        data = json.loads(testo[start:pos + 1])
+                        if isinstance(data, dict):
+                            return data
+                    except ValueError:
+                        pass
+                    break
+        start = testo.find("{", start + 1)
+    return None
 
 # ------------------------------------------------------------------
 # Priorita'. Numero minore = servito prima.
