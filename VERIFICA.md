@@ -1169,7 +1169,7 @@ Quando una richiesta mnemonica contiene una data impossibile, oltre a saltare la
 
 Il budget complessivo del recupero preliminare resta di 12.000 caratteri. È stato aggiunto `MAX_CARATTERI_PER_RICERCA_MEMORIA = 3000`: ogni singolo risultato viene limitato al minore tra il residuo globale e 3.000 caratteri. Il marker di troncamento distingue il raggiungimento del limite per singola ricerca dal limite complessivo. La regola vale per tutte le fonti che passano da `_aggiungi_ricerca`, incluse letture dei diari e fallback WebUI.
 
-**Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
+**Verifiche statiche GitHub:** 10/10 positive (versione, centralizzazione dei tre gruppi di costanti, esclusione dei numeri puri, riuso risoluzione immagine, contatore incrementale diari, import ridondante rimosso, controllo dict ridondante rimosso, riduzione righe).  
 **Non eseguiti:** `py_compile`, test automatici, misurazioni reali dei risultati e prova runtime Windows/LM Studio.
 
 
