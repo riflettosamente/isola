@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.9
+version: 0.9.0
+
+0.9.0 — FIX_MOJIBAKE CENTRALIZZATA
+  La funzione pubblica fix_mojibake resta disponibile come wrapper
+  compatibile e delega l'implementazione a isola_llm.
 
 0.8.9 — PARSER JSON CONDIVISO
   _extract_json_object() conserva la pulizia cognitiva e delega
@@ -217,15 +221,12 @@ _DISCUSSION_SPEAKER_PREFIX_RE = re.compile(
 )
 
 
-# --- fix_mojibake  (isola_pensiero.pyw:183-191, riparazione mojibake) ---
+# --- fix_mojibake: wrapper di compatibilità ---
 def fix_mojibake(text: str) -> str:
-    """Ripara stringhe UTF-8 interpretate erroneamente come Latin-1/Cp1252."""
-    if not text:
-        return ""
-    try:
-        return text.encode("latin-1").decode("utf-8")
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        return text
+    """Mantiene l'API storica e delega la riparazione a isola_llm."""
+    from isola_llm import fix_mojibake as _fix_mojibake
+
+    return _fix_mojibake(text)
 
 
 
