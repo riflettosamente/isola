@@ -1,14 +1,14 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** e7c623cc5ead3b9b8328c00757299ba6f734b81c
+**HEAD codice:** b3efa60c4afd3e1e75fe64653df221dd6268fb38
 **Ultimo passaggio:** sessione HTTP persistente nel worker di `isola_llm.py`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
-| `isola_llm.py` | 0.2.0 | `828d654aa5d5068b4dc58d343c7f08bb81543896` |
+| `isola_llm.py` | 0.2.0 | `137606fd0f4fdd46ae4727b51f257ce02ab46c3a` |
 | `isola_cognitive_engine.py` | 0.9.1 | `acb343aa1e388696976bb7334042e01aaf23cdb1` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 | `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
@@ -1654,8 +1654,8 @@ Modifiche:
 ## Sessione HTTP persistente nel worker LLM
 
 **Codice:** `isola_llm.py` v0.2.0  
-**Commit:** `e7c623cc5ead3b9b8328c00757299ba6f734b81c`  
-**Blob:** `828d654aa5d5068b4dc58d343c7f08bb81543896`
+**Commit:** `b3efa60c4afd3e1e75fe64653df221dd6268fb38`  
+**Blob:** `137606fd0f4fdd46ae4727b51f257ce02ab46c3a`
 
 - Sessione creata prima dell'avvio del worker.
 - GET /models e POST /chat/completions usano la sessione persistente.
