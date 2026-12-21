@@ -1,6 +1,6 @@
-version: 2.76.0
+version: 2.77.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.76.0 — 21-12-2026
+Versione: 2.77.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 6d071348149b4c3a277affee391e90b21858528d.
+- Snapshot del codice analizzato: 0e421879ea8133e5af2528e56e033a1b2055c954.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -1957,3 +1957,20 @@ Il Controllore e la shell importano la funzione da `isola_memoria`; le due imple
 **Controlli statici:** da completare con refetch finale di sorgenti e documenti.
 
 **Non eseguiti:** `py_compile`, test automatici, test su JSONL reali o prova runtime Windows.
+
+
+## Centralizzazione dell'avvio dei worker
+
+**Commit codice finale:** `0e421879ea8133e5af2528e56e033a1b2055c954`
+
+**File aggiornati:**
+- `isola_controllore.py` v1.4.7, blob `1ef520c932a7bee34d03dd170835d8dbdc436a82`
+- `isola_customtkinter.pyw` v1.8.9, blob `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d`
+
+Introdotta in `isola_controllore.py` la funzione `avvia_worker_condiviso()`. I metodi `_avvia_worker()` del Controllore e di CicloPonte restano presenti come delegati, quindi tutti i chiamanti e le rispettive API locali non cambiano.
+
+La funzione condivisa conserva il comportamento precedente: crea thread non-daemon, controlla il segnale di chiusura sotto il lock del servizio, registra il thread prima dell'avvio, rimuove la registrazione in `finally` e la ripulisce se `Thread.start()` solleva un'eccezione. Ogni servizio continua a possedere il proprio lock, insieme dei worker ed evento di chiusura; non viene condiviso lo stato fra Controllore e CicloPonte.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime Windows.
