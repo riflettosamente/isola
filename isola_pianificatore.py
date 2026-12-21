@@ -1,6 +1,8 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.0
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.1
 # =====================================================================
+# 0.17.1 — TIMEOUT PER TENTATIVO NEL WORKER CONDIVISO
+#   Propaga al gestore LLM il timeout calcolato dal budget del Planner.
 # 0.17.0 — JSON STRUTTURATO E RETRY SU TRONCAMENTO
 #   Conserva finish_reason; riprova solo se LM Studio segnala "length".
 # 0.16.0 — PROMPT COMPATTO
@@ -117,7 +119,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.0"
+PLANNER_VERSION = "v0.17.1"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello. La normalizzazione pura vive
@@ -527,7 +529,7 @@ class IsolaPlanner:
             # chiamata diretta a LM Studio, la coda a priorita' decide
             # quando gira. Il gestore non lancia mai: ritorna None.
             # Qui si alza ValueError, che _ask_json cattura gia'.
-            esito = self.gestore.pianificatore(payload)
+            esito = self.gestore.pianificatore(payload, timeout=read_timeout)
             if not esito:
                 raise ValueError("Pianificatore: nessuna risposta dal gestore")
             message = esito.get("message") or {}
