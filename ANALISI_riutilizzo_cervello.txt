@@ -1248,3 +1248,19 @@ da salvataggio, rinomina e scansione.
 
 Controlli statici GitHub: 9/9 positivi. Non eseguiti py_compile, test
 automatici o runtime Windows/LM Studio.
+
+
+AGGIORNAMENTO 2.45.0 — MEMORIA VISIVA v0.6.3: ENCODER IMMAGINI
+
+Commit codice: 4eb7ce554d340adf3706bc5d6d17a59c341609b9
+Blob isola_strumento_memoria_visiva.py: 02985e82f89969bfa36bbd0719a282cb334ecd7a
+
+`_encode_image()` evita la ricodifica dei JPEG statici già compatibili
+(limite 1600 px, 1.5 MB, orientamento EXIF standard), preservando i byte
+originali per la richiesta. Le immagini che richiedono trasformazione
+continuano a essere normalizzate; quando una conversione JPEG coinvolge
+pixel trasparenti, questi vengono composti su fondo bianco prima della
+conversione RGB. L'originale su disco resta invariato.
+
+Controlli statici GitHub: 8/8 positivi. Non eseguiti py_compile, test con
+immagini campione o prove runtime con LM Studio.
