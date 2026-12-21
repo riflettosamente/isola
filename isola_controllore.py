@@ -2808,10 +2808,12 @@ class Controllore:
                 if riuscito:
                     self._mostra_risposta(esito.get("risposta", ""))
                 else:
+                    self._reset_stream()
                     self._mostra_stato(
                         f"Chat: {esito.get('motivo', 'errore')}"
                     )
             except Exception:  # noqa: BLE001
+                self._reset_stream()
                 LOGGER.exception("Generazione della voce di Isola fallita")
             finally:
                 with self._mx_voce:
