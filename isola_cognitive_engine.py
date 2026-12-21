@@ -75,7 +75,7 @@ version: 0.8.1
   messaggio: NESSUN prompt, NESSUN DNA, NESSUNA cronologia della chat.
   Messaggio mostrato in UI INVARIATO, letteralmente.
   Non toccati: logica di generazione, _stream_chat_completion(),
-  isola_cognizione.py, isola_llm.py, chat, memoria, desideri, intuizioni,
+  isola_llm.py, chat, memoria, desideri, intuizioni,
   azioni, autonomia H24.
 
 0.7.1 — CORREZIONI MIRATE A contesto_iniziativa_autonoma()
@@ -2765,15 +2765,12 @@ SOGLIA_PENSIERO_S = 90.0
 # ------------------------------------------------------------------
 # FASE 4-D1 — IL CERVELLO E' NOSTRO
 # isola_pensiero.pyw NON viene piu' caricato, importato ne' ereditato.
-# IsolaCognitiveEngine vive in isola_cognitive_engine.py: estratto
-# meccanicamente dal file vecchio (righe 651-2599, meno12 metodi morti:
-# i7 sovrascritti qui sotto e i5 canali/inutilizzati).
+# IsolaCognitiveEngine e Cognizione convivono in questo modulo.
+# Il motore base e' l'estratto meccanico dal vecchio file (righe 651-2599,
+# meno12 metodi morti: i7 sovrascritti qui sotto e i5 canali/inutilizzati).
 # Il file vecchio resta intatto, come riferimento e come archetipo per
 # i test di parita' (vedi tools/test_pannelli.py, sezione 7l).
 # ------------------------------------------------------------------
-from isola_cognitive_engine import IsolaCognitiveEngine
-
-
 class Cognizione(IsolaCognitiveEngine):
     """Sottoclasse del Motore Cognitivo: stesso codice, nuovi canali."""
 
