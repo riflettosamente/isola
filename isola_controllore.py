@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.3.7
+version: 1.3.8
+
+1.3.8 — TOKEN CHAT IN TEMPO REALE
+  Il Controllore inoltra alla UI i token progressivi della risposta e
+  azzera l'anteprima se Gemma passa all'uso di uno strumento.
 
 1.3.7 — CHAT RISERVATA A ISOLA DURANTE AFK
   Il Controllore rifiuta i messaggi di Emi in tutti i punti d'ingresso
@@ -739,6 +743,8 @@ class Controllore:
         self._mostra_risposta = mostra_risposta or (lambda *a, **k: None)
         self._mostra_stato = mostra_stato or (lambda *a: None)
         self._mostra_tool = lambda *a, **k: None
+        self._mostra_token = lambda *a, **k: None
+        self._reset_stream = lambda *a, **k: None
 
         self._pausa = pausa_ms
         self._attesa_riposo = attesa_riposo_ms / 1000.0
@@ -2744,14 +2750,19 @@ class Controllore:
                     testo, contesto_decisione=contesto_decisione,
                     tool_call_callback=callback_tool,
                     tool_event_callback=callback_eventi_tool,
+                    token_callback=self._mostra_token,
+                    stream_reset_callback=self._reset_stream,
                 )
             else:
                 esito = self.conversazione.rispondi(
                     testo, contesto_assenza=assenza,
                     tool_call_callback=callback_tool,
                     tool_event_callback=callback_eventi_tool,
+                    token_callback=self._mostra_token,
+                    stream_reset_callback=self._reset_stream,
                 )
         except Exception:
+            self._reset_stream()
             # Se la generazione solleva un'eccezione, i report restano
             # pendenti e tornano selezionabili al prossimo tentativo.
             if report_ids:
@@ -2767,6 +2778,7 @@ class Controllore:
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
+            self._reset_stream()
             self._mostra_stato(f"Chat: {esito.get('motivo', 'errore')}")
         return esito
 
@@ -2789,6 +2801,8 @@ class Controllore:
                 esito = self.conversazione.rispondi(
                     "", contesto_decisione=contesto_decisione, solo_isola=True,
                     tool_event_callback=self._mostra_tool,
+                    token_callback=self._mostra_token,
+                    stream_reset_callback=self._reset_stream,
                 )
                 riuscito = bool(esito.get("eseguito"))
                 if riuscito:
