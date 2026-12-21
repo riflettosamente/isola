@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: ba43ae40c46754b36a86fc822617a2ff63612069.
+- Snapshot del codice analizzato: 1bc6267fdd95e6146623cba975789402f6849b3c.
 - VERIFICA.md aggiornato alla conversazione 0.5.36 e al timeout strumenti asincroni,
   commit: 1b3e9e146e4362e7f6179945ba5b3190b0c4ab33.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
@@ -1692,8 +1692,8 @@ sono identici. Se non esistono tracce aperte, anche il file già vuoto
 non viene riscritto. La ricostruzione dello stato all'avvio resta
 invariata.
 
-Codice: commit ba43ae40c46754b36a86fc822617a2ff63612069,
-blob 14f4af56bf28cd4d43b44c7a95be1aff80264fe8.
+Codice: commit 1bc6267fdd95e6146623cba975789402f6849b3c,
+blob 08ce478529dbab218ab67e227615095a2acd59d4.
 Controlli statici: versione, guard su intuition_changed, confronto
 contenuto sia per stato vuoto sia per stato popolato, conservazione
 della ricostruzione iniziale. Non ancora eseguiti py_compile, test
