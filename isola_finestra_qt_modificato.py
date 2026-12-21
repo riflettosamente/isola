@@ -413,51 +413,6 @@ STILE_STATO_QT = {
     "ARCHIVED": (QT_OFF, "ARCHIVIATE"),
 }
 
-# funzioni condivise con la UI esistenti (mai duplicate)
-SINTESI_INTUIZIONE = getattr(_ui, "sintesi_intuizione", lambda _i, t: t)
-DATA_LEGGIBILE = getattr(_ui, "_data_leggibile", lambda _v: "—")
-PAUSA_LETTURA = getattr(
-    _ui, "pausa_lettura",
-    lambda n: min(max(2500, int(n) * 45), 9000))
-def _segmenti_locali(testo) -> list:
-    """Piano B autonomo: stesso parser di isola_ui._segmenti.
-
-    Serve perche' il default precedente restituiva il testo GREZZO con
-    tag None: in quel caso gli asterischi restavano visibili nel
-    fumetto. Qui i delimitatori spariscono sempre, anche senza isola_ui.
-    Regole: ***t*** e '''t''' -> mBI, **t** -> mB, __t__ -> mI, *t* -> mI.
-    """
-    import re as _re
-
-    pattern = _PATTERN_SEGMENTI_LOCALE
-    out: list[tuple[str, Optional[str]]] = []
-    for pezzo in pattern.split(str(testo or "")):
-        if not pezzo:
-            continue
-        if pezzo.startswith("***") and pezzo.endswith("***") and len(pezzo) >= 7:
-            out.append((pezzo[3:-3], "mBI"))
-        elif pezzo.startswith("**") and pezzo.endswith("**") and len(pezzo) >= 5:
-            out.append((pezzo[2:-2], "mB"))
-        elif pezzo.startswith("__") and pezzo.endswith("__") and len(pezzo) >= 5:
-            out.append((pezzo[2:-2], "mI"))
-        elif pezzo.startswith("*") and pezzo.endswith("*") and len(pezzo) >= 3:
-            out.append((pezzo[1:-1], "mI"))
-        else:
-            out.append((pezzo, None))
-    return out
-
-
-SEGMENTI = getattr(_ui, "_segmenti", _segmenti_locali)
-LUNGHEZZA = getattr(_ui, "_lunghezza",
-                    lambda seg: sum(len(t) for t, _ in seg))
-SPEZZA_FRASI = getattr(
-    _ui, "spezza_frasi",
-    lambda t, max_lung=LUNGHEZZA_FRASE: [str(t).strip()] if str(t or "").strip() else [])
-PREPARA_BLOCCHI = getattr(
-    _ui, "_prepara_blocchi",
-    lambda t: [SEGMENTI(b) for b in SPEZZA_FRASI(t) if SEGMENTI(b)])
-
-
 def _blocchi_markup(testo) -> list:
     """Testo -> [[(pezzo, tag)], ...] con gli a capo ORIGINALI conservati.
 
