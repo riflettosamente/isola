@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.5
+version: 0.8.6
+
+0.8.6 — CACHE DNA CON INVALIDAZIONE PER FIRMA FILE
+  Cognizione.load_dna() riusa il DNA finché nomi, mtime_ns e dimensioni
+  dei .txt in prompts/ e del fallback legacy restano invariati.
+  Aggiunte, rimozioni e modifiche ai file invalidano la cache; il lock
+  dedicato sincronizza firma, caricamento e pubblicazione.
 
 0.8.5 — SINCRONIZZAZIONE DELLA CACHE JSONL
   Un RLock dedicato protegge letture, aggiornamenti e invalidazioni
@@ -2855,6 +2861,11 @@ class Cognizione(IsolaCognitiveEngine):
         self.prompts_dir = (
             Path(prompts_dir) if prompts_dir else self.uploads_dir / "prompts"
         )
+        # Cache DNA: la firma include ogni .txt della cartella e il
+        # fallback legacy. Le modifiche ai file invalidano automaticamente.
+        self._dna_cache_lock = threading.RLock()
+        self._dna_cache_signature = None
+        self._dna_cache_text = None
 
         # --- A1/A2: stato della chat interna (sostituisce lock OWUI
         #     e il rilevamento del titolo della finestra del browser)
@@ -3125,39 +3136,94 @@ class Cognizione(IsolaCognitiveEngine):
     # ------------------------------------------------------------------
     # C2 — DNA di Isola: TUTTI i .txt, nessun filtro (decisione O1-A)
     # ------------------------------------------------------------------
+    def _dna_files_signature(self) -> tuple:
+        """Firma economica dei prompt: rileva aggiunte, rimozioni e modifiche."""
+        try:
+            files = sorted(
+                (
+                    path for path in self.prompts_dir.iterdir()
+                    if path.is_file() and path.suffix.lower() == ".txt"
+                ),
+                key=lambda path: path.name.lower(),
+            )
+            folder_state = "present"
+        except FileNotFoundError:
+            files = []
+            folder_state = "missing"
+        except OSError as exc:
+            files = []
+            folder_state = f"error:{type(exc).__name__}"
+
+        entries = []
+        for path in files:
+            try:
+                stat = path.stat()
+                entries.append((path.name, stat.st_mtime_ns, stat.st_size))
+            except OSError as exc:
+                entries.append((path.name, "error", type(exc).__name__))
+
+        try:
+            fallback_stat = self.dna_file.stat()
+            fallback = (
+                fallback_stat.st_mtime_ns,
+                fallback_stat.st_size,
+            )
+        except OSError:
+            fallback = None
+        return folder_state, tuple(entries), fallback
+
     def load_dna(self) -> str:
-        """Carica l'identita' da prompts/ leggendo TUTTI i .txt.
+        """Carica e memorizza il DNA finché i file sorgente non cambiano.
 
-        A differenza del motore originale NON usa DNA_PROMPT_PREFIXES:
-        nessun file viene escluso in base a prefisso o nome. Il
-        caricatore e' lo stesso di isola_conversazione
-        (carica_prompt_da), cosi' chat e motore cognitivo leggono lo
-        STESSO insieme di prompt.
-
-        Fallback identici al motore originale: se prompts/ non da'
-        nulla, prova il file singolo e infine la frase di default.
+        La firma rileva file aggiunti, rimossi o modificati in prompts/,
+        oltre alle modifiche del fallback legacy. Il contenuto non viene
+        mantenuto in cache quando la lettura segnala un errore di cartella.
         """
         from isola_conversazione import carica_prompt_da
 
-        esito = carica_prompt_da(self.prompts_dir)
-        if esito["testo"]:
-            return esito["testo"]
+        with self._dna_cache_lock:
+            signature = self._dna_files_signature()
+            if (
+                signature == self._dna_cache_signature
+                and self._dna_cache_text is not None
+            ):
+                return self._dna_cache_text
 
-        if esito["errore"]:
-            LOGGER_COGNIZIONE.warning("DNA da prompts/: %s", esito["errore"])
+            esito = carica_prompt_da(self.prompts_dir)
+            if esito["testo"]:
+                dna = esito["testo"]
+            else:
+                if esito["errore"]:
+                    LOGGER_COGNIZIONE.warning(
+                        "DNA da prompts/: %s", esito["errore"]
+                    )
 
-        # compatibilita': il file singolo di sempre
-        try:
-            if self.dna_file.exists():
-                dna = self.dna_file.read_text(encoding="utf-8").strip()
-                if dna:
-                    LOGGER_COGNIZIONE.info("DNA dal file singolo %s", self.dna_file.name)
-                    return dna
-        except OSError:
-            LOGGER_COGNIZIONE.exception("Impossibile leggere il DNA di Isola")
+                # Compatibilità con il file singolo storico.
+                dna = ""
+                try:
+                    if self.dna_file.exists():
+                        dna = self.dna_file.read_text(
+                            encoding="utf-8"
+                        ).strip()
+                        if dna:
+                            LOGGER_COGNIZIONE.info(
+                                "DNA dal file singolo %s",
+                                self.dna_file.name,
+                            )
+                except OSError:
+                    LOGGER_COGNIZIONE.exception(
+                        "Impossibile leggere il DNA di Isola"
+                    )
 
-        LOGGER_COGNIZIONE.warning("DNA assente: uso la frase di default")
-        return DNA_FRASE_DEFAULT
+                if not dna:
+                    LOGGER_COGNIZIONE.warning(
+                        "DNA assente: uso la frase di default"
+                    )
+                    dna = DNA_FRASE_DEFAULT
+
+            self._dna_cache_signature = signature
+            self._dna_cache_text = dna
+            return dna
 
     # ------------------------------------------------------------------
     # Diagnostica (nessun testo di prompt, nessun testo di chat)
