@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 4a9e22bc32e9d69d18c5245f896d8791ecc46bf2
-**Ultimo passaggio:** centralizzazione di `fix_mojibake()` nel gestore LLM.
+**HEAD codice:** 5826a7264634b4c4ad532a36267eaa2dfe75af25
+**Ultimo passaggio:** centralizzazione di `strip_accents()` nel Ponte chat.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.1.8 | `8e9ab038006666201927a2b4b17d9194e48b6ee6` |
-| `isola_cognitive_engine.py` | 0.9.0 | `c40805fa4767b2e250ad34f310709a6cedb03772` |
+| `isola_cognitive_engine.py` | 0.9.1 | `acb343aa1e388696976bb7334042e01aaf23cdb1` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
 | `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
 | `isola_customtkinter.pyw` | 1.8.9 | `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d` |
@@ -1533,6 +1533,20 @@ Modifiche:
 - Il motore cognitivo conserva `fix_mojibake(text)` come wrapper pubblico di compatibilità.
 - Il wrapper usa un import locale per non introdurre dipendenze anticipate.
 - La correzione Latin-1 → UTF-8 e il fallback in caso di conversione impossibile non cambiano.
+- Nessun prompt, modello, parametro LLM o flusso di richiesta modificato.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test unitari o prova runtime.
+
+## Centralizzazione strip_accents
+
+**Commit codice:** `5826a7264634b4c4ad532a36267eaa2dfe75af25`
+
+- L'implementazione canonica resta in `isola_chat_ponte.py`.
+- `isola_cognitive_engine.py` v0.9.1 conserva `strip_accents(text)` come wrapper pubblico di compatibilità con import locale.
+- Rimossa la copia dell'algoritmo e l'import `unicodedata` non più necessario nel motore.
+- L'input `None`/falsey resta gestito come stringa vuota; la normalizzazione delle stringhe non cambia.
 - Nessun prompt, modello, parametro LLM o flusso di richiesta modificato.
 
 **Controlli statici:** da completare con refetch finale.
