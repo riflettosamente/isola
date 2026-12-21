@@ -1463,3 +1463,10 @@ Modifiche:
 - Nessuna modifica alla logica applicativa o ai percorsi runtime.
 - Codice: commit `1684735c3d8a05fed4172ada4acdecc2ec83e7b1`, blob `7d51acc0de875fdac98097a70796e6777faeb310`.
 - Verifica statica delle tre righe; non eseguiti `py_compile` o test runtime.
+
+
+## Prevenzione SyntaxWarning docstring isola_memoria.py
+
+- Convertita la docstring iniziale in raw docstring (`r"""`), così i backslash dei percorsi Windows non sono interpretati come escape.
+- Codice: commit `899e4ebb44c40b73ab5382bda382d4e0f49c4ffb`, blob `5884600b642622d1c1b2a9aa2095cf66593fdc5b`.
+- Verifica statica sorgente; non eseguiti `py_compile` o runtime.
