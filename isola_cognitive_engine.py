@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.6
+version: 0.8.7
 
 0.8.6 — CACHE DNA CON INVALIDAZIONE PER FIRMA FILE
   Cognizione.load_dna() riusa il DNA finché nomi, mtime_ns e dimensioni
@@ -3221,8 +3221,15 @@ class Cognizione(IsolaCognitiveEngine):
                     )
                     dna = DNA_FRASE_DEFAULT
 
-            self._dna_cache_signature = signature
-            self._dna_cache_text = dna
+            # Un risultato ottenuto durante un errore di accesso non va
+            # memorizzato: al prossimo tentativo dobbiamo rileggere i sorgenti.
+            folder_state = signature[0]
+            if folder_state.startswith("error:") or esito.get("errore"):
+                self._dna_cache_signature = None
+                self._dna_cache_text = None
+            else:
+                self._dna_cache_signature = signature
+                self._dna_cache_text = dna
             return dna
 
     # ------------------------------------------------------------------
