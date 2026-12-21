@@ -1,6 +1,14 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.1
+version: 1.4.2
+
+1.4.2 — BONIFICA STRUTTURALE E PULIZIA
+  Estratta la preparazione del contesto del Pianificatore da _inoltra().
+  Rimossi import locali duplicati e helper json_loads ridondante;
+  unificati rami duplicati del registro azioni e chiamata chat.
+  Inizializzata in __init__ la raccolta degli episodi MemoryVision;
+  rimossi variabile inutilizzata e refuso nello stato di presenza.
+  Nessuna modifica alle decisioni operative, ai lock o al ciclo AFK.
 
 1.4.1 — CONTESTO ESPLICITO DEL RICONGIUNGIMENTO
   La voce autonoma chiarisce che è Isola ad aver raggiunto Emi e
@@ -426,6 +434,8 @@ from isola_posizioni import (
     DIVERSE,
     avviso_blocco,
     leggi_presenza,
+    contesto_presenza,
+    leggi_interazione_corporea,
 )
 # 0.8.0 — stato residuo dell'attivita' condivisa: il file e' scritto dal
 # motore azioni, qui si legge e si toglie la chiave. Un solo
@@ -512,12 +522,6 @@ def riga_attivita_condivisa(residuo: dict) -> str:
              "o decisioni di Emi: i passi sono quelli del motore.")
     return riga
 
-def json_loads(testo: str) -> dict:
-    import json
-
-    return json.loads(testo)
-
-
 # Stati che il motore scrive davvero nelle intuizioni.
 STATI_INTUIZIONE = ("AVAILABLE", "RESTING", "ARCHIVED")
 
@@ -575,7 +579,7 @@ def _leggi_jsonl(percorso: Path) -> list[dict]:
             riga = riga.strip()
             if riga:
                 try:
-                    out.append(json_loads(riga))
+                    out.append(json.loads(riga))
                 except Exception:  # noqa: BLE001
                     continue
         return out
@@ -756,6 +760,7 @@ class Controllore:
         self._rand = rand or random.Random()
 
         self._chiuso = threading.Event()
+        # Lock distinti: evitare acquisizioni annidate e mantenere brevi le sezioni critiche.
         self._mx_worker = threading.Lock()
         self._workers: set[threading.Thread] = set()
         self._in_corso = threading.Event()
@@ -838,6 +843,7 @@ class Controllore:
         # gli echi dei passi e del completamento; stato ed esito restano
         # nel TAB AZIONI e nel resoconto. Svuotato a fine resoconto.
         self._risposte_chat: set[str] = set()
+        self._episodi_memoryvision: set[str] = set()
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
@@ -1525,23 +1531,22 @@ class Controllore:
             indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
             completati = indice
             totale_noto = len(piano)
-            if stato in (
-                "IN_CORSO", "IN_ATTESA_DI_EMI"
-            ):
-                riga = f"EPISODIO ATTUALE: {stato}; id={episodio.get('id', '')}"
+            if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI",
+                         "COMPLETATO", "ANNULLATO"):
+                etichetta = (
+                    "EPISODIO ATTUALE"
+                    if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI")
+                    else "ULTIMO EPISODIO"
+                )
+                riga = f"{etichetta}: {stato}; id={episodio.get('id', '')}"
                 if richiesta:
                     riga += f"; richiesta={richiesta}"
                 if obiettivo:
                     riga += f"; obiettivo={obiettivo}"
-                riga += f"; passi completati={completati}; passi pianificati finora={totale_noto}"
-                righe.append(riga)
-            elif stato in ("COMPLETATO", "ANNULLATO"):
-                riga = f"ULTIMO EPISODIO: {stato}; id={episodio.get('id', '')}"
-                if richiesta:
-                    riga += f"; richiesta={richiesta}"
-                if obiettivo:
-                    riga += f"; obiettivo={obiettivo}"
-                riga += f"; passi completati={completati}; passi pianificati finora={totale_noto}"
+                riga += (
+                    f"; passi completati={completati}; "
+                    f"passi pianificati finora={totale_noto}"
+                )
                 righe.append(riga)
 
         try:
@@ -1975,12 +1980,10 @@ class Controllore:
         except Exception:  # noqa: BLE001 — la conversazione e' contesto, non vincolo
             LOGGER.debug("Cronologia non leggibile per la ripresa", exc_info=True)
         try:
-            from isola_posizioni import contesto_presenza, leggi_presenza
             presenza = leggi_presenza(
                 getattr(getattr(self, "cognizione", None), "uploads_dir", None))
             contesto_posizioni = contesto_presenza(presenza)
         except Exception:  # noqa: BLE001 — l'incertezza resta esplicita
-            from isola_posizioni import contesto_presenza
             contesto_posizioni = contesto_presenza(None)
         return self.pianificatore.valuta_ripresa(
             obiettivo=str(episodio.get("goal") or episodio.get("obiettivo") or ""),
@@ -2226,7 +2229,6 @@ class Controllore:
         if not isinstance(decisione, dict) or decisione.get("decisione") != "condivisa":
             return
         try:
-            from isola_posizioni import leggi_interazione_corporea
             uploads = getattr(getattr(self, "cognizione", None), "uploads_dir", None)
             stato = leggi_interazione_corporea(uploads)
         except Exception:
@@ -2467,7 +2469,7 @@ class Controllore:
         if esito is None:
             return True, avviso_blocco(None), "posizione_sconosciuta"
         if not esito.consentita:
-            stato = str(esito.stato or "posizione_schiusa")
+            stato = str(esito.stato or "posizione_sconosciuta")
             # l'unico stato che apre il ricongiungimento e' DIVERSE:
             # tutto il resto (mancato, etichetta non riconosciuta) resta
             # posizione sconosciuta, come da regola FASE 2.
@@ -2742,9 +2744,7 @@ class Controllore:
                     "rename_visual_memory",
                 }:
                     return
-                self.__dict__.setdefault("_episodi_memoryvision", set()).add(
-                    str(episode_id)
-                )
+                self._episodi_memoryvision.add(str(episode_id))
                 LOGGER.info(
                     "episodio %s associato allo strumento MemoryVision %s",
                     episode_id, nome,
@@ -2754,22 +2754,16 @@ class Controllore:
         callback_eventi_tool = self._mostra_tool
         inizio_conversazione = time.perf_counter()
         try:
-            if contesto_decisione.strip():
-                esito = self.conversazione.rispondi(
-                    testo, contesto_decisione=contesto_decisione,
-                    tool_call_callback=callback_tool,
-                    tool_event_callback=callback_eventi_tool,
-                    token_callback=self._mostra_token,
-                    stream_reset_callback=self._reset_stream,
-                )
-            else:
-                esito = self.conversazione.rispondi(
-                    testo, contesto_assenza=assenza,
-                    tool_call_callback=callback_tool,
-                    tool_event_callback=callback_eventi_tool,
-                    token_callback=self._mostra_token,
-                    stream_reset_callback=self._reset_stream,
-                )
+            esito = self.conversazione.rispondi(
+                testo,
+                **({"contesto_decisione": contesto_decisione}
+                   if contesto_decisione.strip()
+                   else {"contesto_assenza": assenza}),
+                tool_call_callback=callback_tool,
+                tool_event_callback=callback_eventi_tool,
+                token_callback=self._mostra_token,
+                stream_reset_callback=self._reset_stream,
+            )
         except Exception:
             self._reset_stream()
             # Se la generazione solleva un'eccezione, i report restano
@@ -2890,6 +2884,38 @@ class Controllore:
         except Exception:  # noqa: BLE001
             return False
 
+    def _prepara_contesto_planner(self, attivita: dict) -> tuple[str, str, str, str]:
+        """Prepara posizione, presenza e cronologia senza decidere l'azione."""
+        presenza = None
+        try:
+            presenza = leggi_presenza(
+                getattr(self.cognizione, "uploads_dir", None))
+            posizione = presenza.isola or ""
+        except Exception:  # noqa: BLE001
+            posizione = ""
+        posizioni = contesto_presenza(presenza)
+        try:
+            conversazione = "\n".join(
+                ("Emi: " if m.get("role") == "user" else "Isola: ")
+                + str(m.get("content") or "")
+                for m in self.conversazione.storia()
+            )
+        except Exception:  # noqa: BLE001
+            conversazione = ""
+        if presenza is not None and getattr(presenza, "consentita", False):
+            conversazione += (
+                "\nSTATO ATTUALE VERIFICATO: Emi e Isola sono nella stessa "
+                f"stanza ({presenza.isola}). Una domanda come 'sei qui con me?' "
+                "può essere risposta direttamente in conversazione: non "
+                "pianificare un'azione per verificare una presenza già accertata."
+            )
+        riga_condivisa = riga_attivita_condivisa(attivita)
+        contesto_attivita = (
+            riga_condivisa + istruzione_proseguimento(attivita)
+            if riga_condivisa else ""
+        )
+        return posizione, posizioni, conversazione, contesto_attivita
+
     def _inoltra(self, testo: str) -> dict[str, Any]:
         """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
         # Seconda barriera: copre chiamate dirette e cambi AFK successivi
@@ -2944,8 +2970,6 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
 
-        attesa = (episodio_attivo or {}).get("waiting") or {};
-
         # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
         # dall'episodio operativo corrente, poi lo passa a Gemma.
         if episodio_aperto and episodio_attivo.get("condivisa"):
@@ -2968,47 +2992,8 @@ class Controllore:
             )
             return self._chat(testo)      # nessun pianificatore: chat
 
-        # La posizione di Isola e lo stato di presenza sono dati distinti:
-        # Gemma riceve la presenza verificata senza conoscere la stanza di
-        # Emi quando le due posizioni sono diverse.
-        from isola_posizioni import contesto_presenza
-        presenza = None
-        try:
-            presenza = leggi_presenza(
-                getattr(self.cognizione, "uploads_dir", None))
-            pos = presenza.isola or ""
-        except Exception:  # noqa: BLE001
-            pos = ""
-        contesto_posizioni = contesto_presenza(presenza)
-        # FASE 7: contesto conversazionale al pianificatore. La richiesta
-        # CORRENTE non e' ancora nello storico (viene registrata dopo, in
-        # _registra_turno/_chat): nessuna duplicazione fra `message` e
-        # `conversation`.
-        # il contesto e' FACOLTATIVO: se non si puo' costruire (storia
-        # non leggibile), il pianificatore lavora comunque sul messaggio
-        # singolo invece di non essere nemmeno chiamato.
-        try:
-            contesto = "\n".join(
-                ("Emi: " if m.get("role") == "user" else "Isola: ")
-                + str(m.get("content") or "")
-                for m in self.conversazione.storia())
-        except Exception:  # noqa: BLE001
-            contesto = ""
-        if presenza is not None and getattr(presenza, "consentita", False):
-            contesto += (
-                "\nSTATO ATTUALE VERIFICATO: Emi e Isola sono nella stessa "
-                f"stanza ({presenza.isola}). Una domanda come 'sei qui con me?' "
-                "può essere risposta direttamente in conversazione: non "
-                "pianificare un'azione per verificare una presenza già accertata."
-            )
-        # Il contesto dell'attività condivisa viaggia separato dalla
-        # cronologia: non può essere tagliato dal limite dei 1500 caratteri.
-        # La valutazione della conclusione è abilitata solo per Emi e
-        # quando non c'è un episodio operativo ancora aperto.
-        riga_condivisa = riga_attivita_condivisa(attivita)
-        contesto_attivita = (
-            riga_condivisa + istruzione_proseguimento(attivita)
-            if riga_condivisa else ""
+        pos, contesto_posizioni, contesto, contesto_attivita = (
+            self._prepara_contesto_planner(attivita)
         )
         prenotato = False
         prenota = getattr(self, "prenota_pianificatore", None)
