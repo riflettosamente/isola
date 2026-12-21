@@ -1470,3 +1470,12 @@ Modifiche:
 - Convertita la docstring iniziale in raw docstring (`r"""`), così i backslash dei percorsi Windows non sono interpretati come escape.
 - Codice: commit `899e4ebb44c40b73ab5382bda382d4e0f49c4ffb`, blob `5884600b642622d1c1b2a9aa2095cf66593fdc5b`.
 - Verifica statica sorgente; non eseguiti `py_compile` o runtime.
+
+
+## Rimozione dello strumento manuale impulsi
+
+- Eliminato `impulsi_isola.py` (utility standalone `--una-volta`, non importata dal runtime).
+- Rimosso il commento obsoleto nello shell che ne descriveva l'uso manuale.
+- Restano invariati categoria cognitiva DESIDERIO, pannello SEZ-11, intuizioni e archivi JSONL esistenti; nessuna pubblicazione automatica in chat.
+- Commit codice finale: `f79c77a99c2e8196e29e7a32e32cd7e6ca84ce32`.
+- Verifiche statiche dei riferimenti e dei componenti conservati; non eseguiti `py_compile`, test automatici o runtime.
