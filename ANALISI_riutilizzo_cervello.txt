@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: e7c623cc5ead3b9b8328c00757299ba6f734b81c.
+- Snapshot del codice analizzato: b3efa60c4afd3e1e75fe64653df221dd6268fb38.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -2127,8 +2127,8 @@ Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono sta
 ## Ottimizzazione — sessione HTTP persistente nel worker LLM
 
 **Codice:** `isola_llm.py` v0.2.0  
-**Commit codice:** `e7c623cc5ead3b9b8328c00757299ba6f734b81c`  
-**Blob:** `828d654aa5d5068b4dc58d343c7f08bb81543896`
+**Commit codice:** `b3efa60c4afd3e1e75fe64653df221dd6268fb38`  
+**Blob:** `137606fd0f4fdd46ae4727b51f257ce02ab46c3a`
 
 - `IsolaLLM` crea una sola `requests.Session()` prima dell'avvio del worker.
 - GET `/models` e POST `/chat/completions`, sia streaming sia JSON, riutilizzano la sessione e il relativo connection pool.
