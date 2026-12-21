@@ -1231,3 +1231,15 @@ Tutti gli awaitable degli strumenti vengono eseguiti in un thread daemon dedicat
 
 **Verifiche statiche GitHub:** 7/7 positive (versione, soglia 60 secondi, thread dedicato per entrambi i percorsi, rilevamento timeout, eccezione esplicita, nota sul lavoro residuo, propagazione eccezioni originali).  
 **Non eseguiti:** `py_compile`, test automatici, prova con coroutine bloccante o runtime Windows/LM Studio.
+
+## Fusione del modulo Cognizione nel motore cognitivo
+
+**Codice:** `isola_cognitive_engine.py` v0.8.1, `isola_controllore.py` v1.4.3, `isola_customtkinter.pyw` v1.8.6.
+**Ultimo commit codice:** `8d2e5bc762bdf6058ac8a3bc802384006c7f6382`
+**Blob principali:** motore `05a7c8ad09870105a89799cc2fb0a4e7d5953b4c`; Controllore `b67c7f18dbc7d5f7e7f469ee13af815725cbf050`; shell `0fd54a6d22f4a0e19a1de7fc6f70639fc03b7a17`; Conversazione `17705166c0aaffc9143f1ff8e87537135251b478`.
+**Rimozione:** `isola_cognizione.py`, commit `e33d8736e06b1431cbe154a06ae00a946002b41e`.
+
+La classe `Cognizione(IsolaCognitiveEngine)` e' stata trasferita in fondo a `isola_cognitive_engine.py`, mantenendo la sottoclasse e gli override esistenti. I due importatori runtime (Controllore e shell) ora importano Cognizione dal modulo unificato. Il logger `isola.cognizione` resta separato da `isola_pensiero`. Gli import di `IsolaLLM` e `carica_prompt_da` sono locali: l'import del modulo continua a non caricare in anticipo Conversazione o il gestore LLM. Anche `load_dna()` e `verifica_dna()` usano il caricatore prompt tramite import locale. Aggiornati i commenti che descrivono il vecchio modulo.
+
+**Controlli statici GitHub:** 9/9 positivi (versione motore, classe Cognizione, assenza di auto-import, logger distinti, import LLM differito, due import locali del caricatore prompt, import aggiornato nel Controllore, import aggiornato nella shell, assenza dei vecchi import runtime).
+**Non eseguiti:** `py_compile`, test automatici, test d'import effettivi o prova runtime Windows/LM Studio.
