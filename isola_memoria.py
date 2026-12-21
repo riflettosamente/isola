@@ -1,6 +1,11 @@
 """
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.2.7
+version: 0.2.8
+
+0.2.8 — LETTORE SEPARATO DELLE CHAT OWUI
+  Trasferito qui ricordi_webui() con helper privati prefissati _webui_*.
+  webui.db resta un archivio separato: apertura esclusivamente mode=ro
+  e PRAGMA query_only=ON, solo su richiesta. Nessuna scrittura o import.
 
 0.2.7 - LETTURA RAPIDA DELLA CRONOLOGIA CHAT
   Aggiunto ultimi_messaggi_chat(): filtra nel database battute reali,
@@ -57,7 +62,8 @@ PRINCIPI (decisioni architetturali v1.3.0 / v1.4.0 / v1.5.0)
      altrimenti si rifiuta, per non distruggere la fonte.
   6. Gli archivi JSONL esistenti non vengono mai troncati, cancellati
      o spostati: qui vengono solo LETTI per verifica (sha256).
-  7. webui.db non viene aperto, mai.
+  7. webui.db resta separato da isola.db; viene aperto solo dal lettore
+     ricordi_webui(), esclusivamente in sola lettura e su richiesta.
   8. DUE LIVELLI DISTINTI (decisione confermata dall'utente):
        SQLite    -> archivio PERMANENTE, cronologia intera, senza limiti
        TXT       -> memoria TEMPORANEA, ultime MAX_RIGHE_PROIEZIONE
@@ -127,7 +133,8 @@ ARCHIVI_JSONL = (
     "isola_chat_bridge.json",
 )
 
-# webui.db: dichiarato solo per ESCLUDERLO. Non viene aperto.
+# Nome vietato come sorgente di importazione nella memoria corrente.
+# Il lettore webui dedicato usa una connessione separata in sola lettura.
 DATABASE_OWUI_VIETATO = "webui.db"
 
 # ------------------------------------------------------------------
@@ -203,22 +210,153 @@ def sha256_di(contenuto: bytes) -> str:
 
 
 def _giorno_iso(data: str) -> str:
-    """GG-MM-AAAA oppure AAAA-MM-GG -> AAAA-MM-GG (prefisso LIKE su ts).
-
-    ts e' scritto in formato ISO (AAAA-MM-GG HH:MM:SS): basta il giorno.
-    Stringa non riconosciuta -> "" (nessun filtro, nessun errore): la
-    richiesta del modello degrada invece di fallire.
-    """
+    """GG-MM-AAAA (anche a una cifra) oppure AAAA-MM-GG -> ISO."""
     testo = str(data or "").strip()
     if not testo:
         return ""
-    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", testo)
+    m = re.match(r"^(\\d{4})-(\\d{2})-(\\d{2})$", testo)
     if m:
         return testo
-    m = re.match(r"^(\d{2})-(\d{2})-(\d{4})$", testo)
+    m = re.match(r"^(\\d{1,2})-(\\d{1,2})-(\\d{4})$", testo)
     if m:
-        return f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+        return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
     return ""
+
+
+# ------------------------------------------------------------------
+# Archivio storico Open WebUI: lettura separata, sempre read-only
+# ------------------------------------------------------------------
+_WEBUI_MAX_CARATTERI = 4000
+_WEBUI_RUOLI = {"user": "Emi", "assistant": "Isola", "system": "System"}
+
+
+def _webui_ts(bruto: Any) -> str:
+    """created_at -> timestamp leggibile, senza alterare il valore grezzo."""
+    if bruto is None:
+        return ""
+    testo = str(bruto).strip()
+    if not testo:
+        return ""
+    if testo.isdigit() and len(testo) in (10, 13):
+        try:
+            valore = int(testo) / (1000 if len(testo) == 13 else 1)
+            return datetime.fromtimestamp(valore).strftime("%Y-%m-%d %H:%M:%S")
+        except (OSError, OverflowError, ValueError):
+            return testo
+    return testo.replace("T", " ").split(".")[0][:19]
+
+
+def _webui_testo(riga: sqlite3.Row) -> str:
+    """Il testo è in content (utente) oppure output (assistente)."""
+    for chiave in ("content", "output"):
+        valore = riga[chiave] if chiave in riga.keys() else None
+        if valore and str(valore).strip():
+            return str(valore).strip()
+    return ""
+
+
+def _apri_webui_ro(percorso: Path | str) -> sqlite3.Connection:
+    """Apre webui.db esclusivamente in sola lettura, senza crearlo."""
+    path = Path(percorso)
+    con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA query_only = ON")
+    return con
+
+
+def _webui_esiste(percorso: Path | str) -> bool:
+    return Path(percorso).is_file()
+
+
+def ricordi_webui(
+    percorso: Path | str,
+    limite: int = 50,
+    data: str = "",
+    query: str = "",
+) -> str:
+    """Legge le conversazioni OWUI precedenti, senza modificarle."""
+    try:
+        conta = int(limite)
+    except (TypeError, ValueError):
+        conta = 50
+    conta = max(1, min(conta, 100))
+
+    if not _webui_esiste(percorso):
+        return (
+            "webui.db non trovato: non ho accesso alle conversazioni "
+            "precedenti di OWUI. Usa 'ricordi' per la memoria corrente."
+        )
+
+    try:
+        con = _apri_webui_ro(percorso)
+    except sqlite3.Error as e:
+        return f"webui.db non leggibile (sola lettura): {e}"
+
+    try:
+        sql = (
+            "SELECT m.role, m.content, m.output, m.created_at, m.chat_id,"
+            "       c.title"
+            " FROM chat_message AS m"
+            " LEFT JOIN chat AS c ON c.id = m.chat_id"
+        )
+        param: list[Any] = []
+        condizioni: list[str] = []
+        giorno = _giorno_iso(data)
+        if giorno:
+            condizioni.append("substr(m.created_at, 1, 10) = ?")
+            param.append(giorno)
+        termine = str(query or "").strip()
+        if termine:
+            condizioni.append(
+                "(instr(lower(m.content), lower(?)) > 0"
+                " OR instr(lower(coalesce(m.output, '')), lower(?)) > 0"
+                " OR instr(lower(coalesce(c.title, '')), lower(?)) > 0)"
+            )
+            param.extend([termine, termine, termine])
+        if condizioni:
+            sql += " WHERE " + " AND ".join(condizioni)
+        sql += " ORDER BY m.created_at DESC LIMIT ?"
+        param.append(conta)
+        righe = con.execute(sql, param).fetchall()
+    except sqlite3.Error as e:
+        return f"Interrogazione fallita: {e}"
+    finally:
+        con.close()
+
+    if not righe:
+        if data:
+            return (
+                f"Nessuna conversazione precedente per {data}. "
+                "Prova senza data, oppure usa 'ricordi' per il presente."
+            )
+        return (
+            "Nessuna conversazione precedente trovata in webui.db: usa "
+            "'ricordi' per la memoria corrente."
+        )
+
+    righe = list(reversed(righe))
+    uscite: list[str] = []
+    ultima_chat: Optional[str] = None
+    for riga in righe:
+        chat_id = str(riga["chat_id"] or "")
+        if chat_id != ultima_chat:
+            titolo = str(riga["title"] or "").strip() or "senza titolo"
+            suffisso = (
+                f" [{chat_id[:8]}]"
+                if not str(riga["title"] or "").strip() else ""
+            )
+            uscite.append(f"--- chat: {titolo}{suffisso} ---")
+            ultima_chat = chat_id
+        testo = _webui_testo(riga)
+        if not testo:
+            continue
+        ruolo_grezzo = str(riga["role"] or "")
+        ruolo = _WEBUI_RUOLI.get(ruolo_grezzo, ruolo_grezzo or "?")
+        uscite.append(f"[{_webui_ts(riga['created_at'])}] {ruolo}: {testo}")
+
+    if not uscite:
+        return "Conversazioni trovate ma nessun testo leggibile."
+    return "\\n".join(uscite)[:_WEBUI_MAX_CARATTERI]
 
 
 def _ora() -> str:
@@ -803,11 +941,9 @@ class Memoria:
             out.append(voce)
         return out
 
-    # PULIZIA CODICE — LOTTO 5 (16-12-2026):
-    # rimosso verifica_webui_db_non_toccato(): 0 chiamate nel repository e
-    # restituiva solo un dizionario statico. La PROTEZIONE REALE di
-    # webui.db non toccata: resta in isola_webui.py (mode=ro + PRAGMA
-    # query_only = ON) e la costante DATABASE_OWUI_VIETATO resta qui.
+    # webui.db viene letto esclusivamente da ricordi_webui(), tramite
+    # connessione separata in sola lettura. Non può essere importato in
+    # isola.db attraverso importa_conversazione().
 
     # ---------------- diagnostica di stato ----------------
     def rapporto(self) -> dict[str, Any]:
@@ -855,7 +991,7 @@ def main(argv: list[str]) -> int:
             else:
                 print(f"  [--] {voce['nome']:<32} assente")
         print()
-        print(f"webui.db            : {DATABASE_OWUI_VIETATO} (mai aperto)")
+        print(f"webui.db            : {DATABASE_OWUI_VIETATO} (lettore separato, solo ro su richiesta)")
         print("=" * 60)
     return 0
 
