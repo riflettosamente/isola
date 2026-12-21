@@ -1190,14 +1190,14 @@ il timeout e quello di eccezione durante l'arresto.
 
 AGGIORNAMENTO 2.41.0 — CONSOLIDAMENTO UI QT E RIMOZIONE DEI MODULI LEGACY
 
-Commit finale su main: 70a8a4ee281c1fba74395cdfe71bab21db108390
+Commit finale su main: 93f2081ea0bcb0c54a289860539ff8c4518b0fa6
 
 isola_finestra_qt_modificato.py non importa più isola_ui: costanti e
 helper necessari sono stati trasferiti nel modulo Qt. Il parser Markdown
 mantiene la regex lazy usata dalla precedente UI; sintesi intuizioni,
 date leggibili, pausa di lettura e suddivisione in frasi mantengono le
 implementazioni precedenti. _prepara_blocchi usa direttamente
-spezza_in_blocchi da isola_cognitive_engine.
+spezza_in_blocchi da isola_cognitive_engine. Anche il placeholder della chat è ora diretto e non richiede il wrapper _c.
 
 isola_customtkinter.pyw importa TICK_MS insieme ad avvia_applicazione
 nel blocco di caricamento differito della finestra: PySide6 non viene
