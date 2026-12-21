@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.0
+version: 0.9.1
+
+0.9.1 — STRIP_ACCENTS CENTRALIZZATA
+  La funzione pubblica strip_accents resta disponibile come wrapper
+  compatibile e delega la normalizzazione Unicode a isola_chat_ponte.
+  Gestisce anche input None/falsey come stringa vuota.
 
 0.9.0 — FIX_MOJIBAKE CENTRALIZZATA
   La funzione pubblica fix_mojibake resta disponibile come wrapper
@@ -200,7 +205,6 @@ from html.parser import HTMLParser
 from datetime import datetime
 from difflib import SequenceMatcher
 import requests
-import unicodedata
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
@@ -294,11 +298,11 @@ EMOTION_WEIGHT = {
 
 
 
-# --- strip_accents  (isola_pensiero.pyw:256-261, normalizzazione accenti) ---
+# --- strip_accents: wrapper di compatibilità verso il Ponte chat ---
 def strip_accents(text: str) -> str:
-    """Riduce il testo a lettere semplici e minuscole."""
-    normalized = unicodedata.normalize("NFD", text.casefold())
-    return "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+    """Normalizza il testo delegando al Ponte chat."""
+    from isola_chat_ponte import strip_accents as _strip_accents
+    return _strip_accents(text)
 
 
 
