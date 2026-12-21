@@ -844,6 +844,7 @@ class Controllore:
         # nel TAB AZIONI e nel resoconto. Svuotato a fine resoconto.
         self._risposte_chat: set[str] = set()
         self._episodi_memoryvision: set[str] = set()
+        self._episodi_memoryvision: set[str] = set()
 
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
