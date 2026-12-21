@@ -1,6 +1,6 @@
-version: 2.39.0
+version: 2.40.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.39.0 — 21-12-2026
+Versione: 2.40.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,10 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 70448b6685fc3b7e51997f6a448f3b7102eb139a.
-- VERIFICA.md aggiornato sul passaggio 5 del motore cognitivo,
-  commit: bf3e3189bd46b8e3b4cec4e6a89aa5110e2f4993.
-- Questo snapshot include i passaggi 1, 2, 3, 4 e 5 di ottimizzazione I/O, salvataggio delle tracce, scomposizione del ciclo cognitivo, lettura mirata del contesto H24 e rimozione delle copie profonde non necessarie in isola_cognitive_engine.py.
+- Snapshot del codice analizzato: 4c01e939f487f8ded4f87bbdee59428f5eaae6fc.
+- VERIFICA.md aggiornato sulla chiusura Qt 1.3.7,
+  commit: 95fa0e78e5cc011729cdb012782f2195df828e1a.
+- Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0 e la finestra Qt v1.3.7, con arresto dei servizi a tempo limitato e gestione esplicita degli errori.
 - I passaggi hanno modificato soltanto isola_cognitive_engine.py e i due documenti di verifica; nessun prompt, modello, schema SQLite o formato persistente è stato modificato.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
@@ -32,7 +32,7 @@ MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.5      Shell, costruzione e wiring
 isola_controllore.py             1.4.1      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.3.5      UI PySide6, AFK e invio chat
+isola_finestra_qt_modificato.py  1.3.7      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
 isola_conversazione.py           0.5.24     Chat, prompt, strumenti
@@ -40,7 +40,7 @@ isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognizione.py              0.3.1      Ciclo cognitivo
-isola_cognitive_engine.py        0.7.8      Nucleo cognitivo, cache JSONL, ciclo modulare e letture senza copie
+isola_cognitive_engine.py        0.8.0      Nucleo cognitivo, cache JSONL e letture mirate
 
 PASSAGGIO 5 — LETTURE JSONL SENZA COPIE PROFONDE INUTILI
 21-12-2026 · branch main · isola_cognitive_engine.py 0.7.8
@@ -1161,3 +1161,28 @@ parser per compatibilità con i test statici.
 Controlli statici GitHub: 16/16. Non eseguiti py_compile, test automatici,
 test Qt o runtime Windows. La funzione spegni_rieppilogo() resta invariata:
 la gestione sicura del timeout di arresto è rinviata a un intervento dedicato.
+
+
+AGGIORNAMENTO 2.40.0 — FINESTRA QT v1.3.7: ARRESTO FINITO
+
+Commit codice: 4c01e939f487f8ded4f87bbdee59428f5eaae6fc
+Blob isola_finestra_qt_modificato.py: e11e87e0e6788e27c6cffb0fbf2f358286ebf4ef
+Commit VERIFICA.md: 95fa0e78e5cc011729cdb012782f2195df828e1a
+
+spegni_rieppilogo() usa attendi_worker() con una scadenza complessiva
+di 45 secondi per Ponte e Controllore e 30 secondi per LLM. I ritorni
+False vengono ritentati entro la scadenza; un'eccezione interrompe i
+tentativi sul servizio interessato e viene segnalata.
+
+Ponte e Controllore vengono entrambi arrestati prima di toccare le
+risorse dipendenti. Se uno dei due non conferma l'arresto, Conversazione,
+Memoria e LLM restano aperti: non si rischia di chiudere una risorsa
+ancora utilizzata da un worker. Conversazione chiude già la propria
+istanza di Memoria; la chiusura separata viene eseguita solo quando
+il wiring fornisce un oggetto Memoria distinto. Un errore nella chiusura
+di Conversazione non impedisce il tentativo indipendente di arrestare LLM.
+
+Controlli statici del flusso di arresto: in corso di completamento.
+Non eseguiti py_compile, test automatici, test Qt o prove runtime su
+Windows. Restano da provare in runtime il caso di worker che supera
+il timeout e quello di eccezione durante l'arresto.
