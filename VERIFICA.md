@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 4a4061448a6251c68748694fbdf0437bcfec17db
-**Ultimo passaggio:** accorpamento del lettore Open WebUI in isola_memoria.py e rimozione di isola_webui.py.
+**HEAD codice:** 6d071348149b4c3a277affee391e90b21858528d
+**Ultimo passaggio:** estrazione del lettore JSONL condiviso in isola_memoria.py.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,9 +11,9 @@
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.8 | `383cf474fc0a2e2dbde7f8950a6ea4cafec39dd4` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
-| `isola_controllore.py` | 1.4.5 | `c65aea5f004b90a470f0e5352500703c56efeec0` |
-| `isola_customtkinter.pyw` | 1.8.7 | `b561f71aa6faf79be13e635851d8923c138cf2a5` |
-| `isola_memoria.py` | 0.2.8 | `f37d9e01f27a22ef296bf2a7956ddefb0b89eade` |
+| `isola_controllore.py` | 1.4.6 | `c48a8245a12968b1260e10a802db138a38414bf8` |
+| `isola_customtkinter.pyw` | 1.8.8 | `1e7c1a7ca3545a5f3cd553256dca5a2a660dd69b` |
+| `isola_memoria.py` | 0.2.9 | `3137dc01236162d0e12cad6b6790fe5696aa840d` |
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
 
@@ -1479,3 +1479,19 @@ Modifiche:
 - Restano invariati categoria cognitiva DESIDERIO, pannello SEZ-11, intuizioni e archivi JSONL esistenti; nessuna pubblicazione automatica in chat.
 - Commit codice finale: `f79c77a99c2e8196e29e7a32e32cd7e6ca84ce32`.
 - Verifiche statiche dei riferimenti e dei componenti conservati; non eseguiti `py_compile`, test automatici o runtime.
+
+
+## Lettore JSONL condiviso
+
+**Commit codice finale:** `6d071348149b4c3a277affee391e90b21858528d`
+
+- `isola_memoria.py` v0.2.9 espone `leggi_jsonl(percorso)`.
+- `isola_controllore.py` v1.4.6 importa il lettore condiviso; rimossa la funzione locale.
+- `isola_customtkinter.pyw` v1.8.8 importa il lettore condiviso; rimossa la funzione locale.
+- I chiamanti del Controllore e della shell usano ora la stessa implementazione.
+- Il lettore ignora righe vuote e JSON malformati, gestisce file assenti/errori di I/O e non modifica il file.
+- Cache JSONL del motore cognitivo e lettore dello strumento memoria cognitiva lasciati invariati.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime Windows.
