@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.19
+version: 0.5.20
+
+0.5.20 — LETTURA RAPIDA DELLA CRONOLOGIA
+  storia() chiede a SQLite soltanto le ultime battute reali, escludendo
+  azioni e decisioni AFK prima del LIMIT. Non carica più l'intero archivio
+  a ogni messaggio; l'ordine resta cronologico.
 
 0.5.19 — MEMORIA AUTOBIOGRAFICA RECENTE
   Prima di salvare il nuovo messaggio, la chat recupera da isola.db
@@ -756,21 +761,10 @@ class Conversazione:
     def storia(self, limite: Optional[int] = None) -> list[dict]:
         """Ultime battute in formato OpenAI-compatible."""
         n = self.max_storia if limite is None else int(limite)
-        record = self.memoria.messaggi()
-        # SEPARAZIONE archivio azioni / cronologia conversazionale
-        # (decisione di Emi, 16-12-2026): i resoconti (origine="azione")
-        # NON sono battute. Escono PRIMA di max_storia, altrimenti
-        # occuperebbero il posto di vere battute e Gemma le rileggerebbe
-        # come parole sue. Restano INTEGRI in isola.db e arrivano a lui
-        # solo tramite registro_azioni() (system prompt) e
-        # contesto_assenza() (passo 5).
-        # 0.5.2 — le decisioni AFK ("decisione_afk") non sono battute:
-        # restano FUORI dalla cronologia ordinaria della chat.
-        record = [r for r in record
-                  if str(r.get("origine") or "") != "azione"
-                  and str(r.get("origine") or "") != "decisione_afk"]
-        if n > 0:
-            record = record[-n:]
+        # Il filtro e il LIMIT vengono eseguiti in SQLite: non carichiamo
+        # l'intero archivio a ogni turno. Azioni e decisioni AFK restano
+        # fuori dalla cronologia ordinaria e non occupano posti in max_storia.
+        record = self.memoria.ultimi_messaggi_chat(n if n > 0 else None)
         return [
             {"role": _ruolo_per_llm(r["ruolo"]), "content": r["testo"]}
             for r in record
