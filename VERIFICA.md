@@ -1618,3 +1618,17 @@ Modifiche:
 **Controllo statico:** verificata la sequenza di scrittura e pulizia del temporaneo.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime.
+
+
+## Scrittura atomica della matrice azioni
+
+**Commit codice:** `a776114c50acbb4d57b447b0421f5f95b354c294`
+
+- `Azioni._aggiorna_matrice()` delega la persistenza a `_scrivi_matrice()`.
+- Rimossa la chiamata diretta a `Path.write_text()`; la matrice viene sostituita con il writer atomico già usato dal modulo.
+- Il merge mantiene gli altri campi JSON e aggiorna soltanto `room`.
+- Versione modulo: `0.12.2`.
+
+**Controllo statico:** verificata la delega al writer atomico.
+
+**Non eseguiti:** `py_compile`, test automatici o prova runtime.
