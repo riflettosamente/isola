@@ -933,3 +933,24 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - 12 controlli statici su 12 superati sul contenuto GitHub aggiornato: limite temporale, ordine di arresto, gestione di `False`/eccezioni, protezione delle risorse dipendenti, chiusura non duplicata della Memoria e ordine Conversazione/LLM.
 - Non eseguiti `py_compile`, test automatici, test Qt o prove runtime su Windows.
 - Il comportamento in caso di worker bloccati o eccezioni durante la chiusura richiede una prova runtime controllata; il codice evita di dichiarare arresto completo quando non può verificarlo.
+
+
+## Consolidamento UI Qt — rimozione dei moduli legacy (21-12-2026)
+
+**Commit finale su `main`:** `4ceb12cd418d41634ef3cbadb19c7895ae56b2c6`
+
+### Modifiche
+
+- `isola_finestra_qt_modificato.py` non importa più `isola_ui` e non usa più il wrapper `_c()`.
+- Costanti, sintesi delle intuizioni con cache, formattazione delle date, pausa di lettura, parser Markdown, conteggio dei segmenti e suddivisione in frasi sono ora definiti direttamente nella finestra Qt.
+- Il parser Markdown usa la stessa espressione regolare di `isola_ui`, inclusa la forma lazy del corsivo. `_prepara_blocchi()` usa direttamente `spezza_in_blocchi()` da `isola_cognitive_engine`.
+- `isola_customtkinter.pyw` non importa più `TICK_MS` all'avvio: lo importa insieme ad `avvia_applicazione` nel caricamento differito della finestra Qt, mantenendo PySide6 fuori dalla fase iniziale di costruzione dei servizi.
+- Aggiornati i commenti descrittivi non più validi in shell e Controllore.
+- Eliminati `isola_ui.py` e `isola_finestra_qt.py`. La finestra attiva resta `isola_finestra_qt_modificato.py`.
+
+### Verifiche e limiti
+
+- Controllato l'intero insieme dei file Python del repository: nessun import o riferimento operativo a `isola_ui` o `isola_finestra_qt.py` rimane. I riferimenti residui nei documenti e nei commenti della cronologia descrivono la migrazione passata.
+- Verificati i valori delle costanti trasferite e la corrispondenza delle implementazioni di sintesi, date, pausa, markup e suddivisione delle frasi con la precedente UI.
+- Verificato che `TICK_MS` sia importato soltanto nel blocco di avvio Qt e che il modulo Qt continui a importare direttamente `spezza_in_blocchi`.
+- Non eseguiti `python -m py_compile`, test automatici o avvio runtime su Windows in questo ambiente. Restano da eseguire sul PC il controllo di compilazione richiesto e i test visivi di chat, Pensieri e schede Intuizioni.
