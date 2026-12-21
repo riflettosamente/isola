@@ -1,4 +1,4 @@
-"""
+r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
 version: 0.2.8
 
