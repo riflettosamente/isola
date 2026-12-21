@@ -1,16 +1,37 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `2f3d062904a9008a7648d0191f89aee2838436bc`
-**Ultimo passaggio:** conversazione 0.5.26, budget complessivo dei risultati del recupero memoria.
+**HEAD codice:** `b5446daa75dec2d5bd60172e2d82f94643e0a201`
+**Ultimo passaggio:** conversazione 0.5.27, ordine del prompt e scansione MemoryVision riutilizzata.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.26 | `70c8b0ff77d77355b761da0ed3f9abce0041577a` |
+| `isola_conversazione.py` | 0.5.27 | `c377ae0cd5f7b52eebdb396d22104332454cf7df` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
 | `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
+
+## Passaggio 3 — ordine del prompt e scansione MemoryVision
+
+**Codice:** `isola_conversazione.py` v0.5.27  
+**Commit codice:** `b5446daa75dec2d5bd60172e2d82f94643e0a201`  
+**Blob:** `c377ae0cd5f7b52eebdb396d22104332454cf7df`
+
+Modifiche applicate:
+
+- Le regole autobiografiche stabili vengono aggiunte prima del blocco autobiografico variabile, così il prefisso stabile del system prompt resta uguale tra turni quando gli altri contesti non cambiano.
+- Nelle richieste mnemoniche, le istruzioni di recupero vengono inserite subito dopo il system principale e prima della cronologia, non in mezzo alla sequenza dopo i messaggi precedenti.
+- L'elenco dei file immagine MemoryVision viene letto una volta per turno e riutilizzato per il riconoscimento del nome citato, i follow-up e la validazione del target restituito dallo strumento.
+- Il conteggio dei nomi base usa `Counter`, eliminando la scansione annidata dell'elenco immagini.
+
+**Comportamento preservato:** corrispondenza univoca per nome completo o basename, estensioni supportate, follow-up sull'ultima immagine osservata, audit, esecuzione dello strumento e vincoli sulle fonti visive. Nessun byte immagine viene mantenuto in memoria oltre il normale ciclo del turno.
+
+**Controlli statici:** versione e blob, regole stabili prima dell'autobiografia variabile, istruzione mnemonica prima della cronologia e dei tool-call, snapshot MemoryVision condiviso da tutti i callsite e conteggio lineare degli stem.
+
+**Non ancora verificato:** compilazione Python, test automatici, confronto funzionale con cartelle MemoryVision reali, misurazione dei tempi e prova runtime con LM Studio. Il beneficio sulla cache KV dipende dal server/modello e non è misurato; il riordino conserva i contenuti ma cambia la posizione dei messaggi di sistema.
+
+---
 
 ## Passaggio 2 — budget complessivo del recupero memoria
 
