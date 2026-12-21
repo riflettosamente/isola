@@ -1,6 +1,40 @@
-# Aggiornamento — continuità autobiografica e memoria tra sessioni (21-12-2026)
+# VERIFICA — Stato aggiornato (21-12-2026)
 
-**Riferimento codice:** branch `main`, HEAD `6ee1c1bd9f5ee2acb062a849a1b7e7e4e52622e7`.
+**Branch:** `main`
+**HEAD codice:** `edf3423ea1ca598c408a05b5775fe39bde98dd3a`
+**Ultimo passaggio:** passaggio 3, propagazione del timeout del Pianificatore al worker LM Studio.
+
+| File | Versione | Blob SHA |
+|---|---:|---|
+| `isola_pianificatore.py` | 0.17.1 | `d6b18c2b668fee0df5167819ff9d901c24ce2625` |
+| `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
+
+## Passaggio 3 — timeout effettivo del Pianificatore
+
+**Problema verificato:** `_ask_json_unlocked()` calcolava `attempt_timeout` e lo passava a `_chat()`. Nel percorso normale, però, `_chat()` chiamava `gestore.pianificatore(payload)` senza inoltrare quel valore. Il worker applicava quindi il proprio timeout HTTP globale.
+
+**Correzione su main:**
+
+- `isola_pianificatore.py` v0.17.1 passa `read_timeout` a `gestore.pianificatore(payload, timeout=read_timeout)`.
+- `isola_llm.py` v0.1.7 aggiunge un timeout opzionale per singola richiesta; `Richiesta` lo conserva fino all'esecuzione.
+- `IsolaLLM.pianificatore()` inoltra il valore a `esegui()`.
+- `_post_json()` usa il timeout specifico come timeout di lettura HTTP; se non è fornito, continua a usare il timeout globale del worker.
+
+**Ambito e limiti preservati:**
+
+- La modifica si applica alle richieste non-streaming del Pianificatore.
+- Chat, pensiero, interprete e GET `/models` mantengono i timeout preesistenti.
+- Il connect timeout resta quello globale del worker (10 secondi nella configurazione predefinita).
+- L'attesa del chiamante nella coda conserva la politica preesistente; il timeout HTTP per tentativo non è un limite assoluto comprensivo del tempo trascorso in coda.
+- Priorità, cancellazione delle richieste cognitive, temperature, budget token, retry su `finish_reason="length"` e schemi JSON non sono stati modificati.
+
+**Verifica:** tracciamento statico del valore dal Pianificatore alla richiesta HTTP e controllo del branch `main`. Non sono stati eseguiti `py_compile`, test automatici o prove runtime con LM Studio. Da provare su Windows.
+
+---
+
+## Storico degli audit precedenti
+
+ferimento codice:** branch `main`, HEAD `6ee1c1bd9f5ee2acb062a849a1b7e7e4e52622e7`.
 **Metodo:** revisione statica dei sorgenti correnti su GitHub. Nessun file Python è stato modificato; non sono stati eseguiti compilazione, test automatici o prove runtime.
 **Scopo:** documentare perché Isola non recupera automaticamente gli eventi del giorno precedente e definire una soluzione che riutilizzi `isola.db`, senza creare un secondo archivio autobiografico.
 
