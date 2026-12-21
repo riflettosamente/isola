@@ -1157,5 +1157,5 @@ che aveva prodotto il traceback.
 
 Quando una richiesta mnemonica contiene una data impossibile, oltre a saltare la pre-ricerca e chiedere a Emi di correggere la data, il payload non espone più gli strumenti di lettura della memoria: `ricordi`, `ricordi_webui`, `find_memory_by_keyword`, `list_memories`, `read_log_file` e `check_visual_memories`. Gli eventuali strumenti non mnemonici restano disponibili; se non ne rimangono, la chiave `tools` viene rimossa dal payload.
 
-**Controlli statici GitHub:** da eseguire dopo l'aggiornamento documentale.  
+**Controlli statici GitHub:** 8/8 positivi (versione, ramo data non valida, elenco dei sei tool di recupero esclusi, filtro applicato al payload, rimozione di `tools` quando vuoto, conservazione degli eventuali tool non mnemonici, allineamento di `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt`).  
 **Non eseguiti:** `py_compile`, test automatici, test con LM Studio o prova runtime Windows.
