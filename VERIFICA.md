@@ -1,14 +1,15 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `70448b6685fc3b7e51997f6a448f3b7102eb139a`
-**Ultimo passaggio:** passaggio 5, eliminazione delle copie profonde nei recuperi JSONL in sola lettura.
+**HEAD codice:** `4c01e939f487f8ded4f87bbdee59428f5eaae6fc`
+**Ultimo passaggio:** finestra Qt 1.3.7, arresto con timeout finiti e gestione esplicita degli errori.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
-| `isola_cognitive_engine.py` | 0.7.8 | `27172e23f63c31a9692538c69fe1dba8b26c2551` |
+| `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
+| `isola_finestra_qt_modificato.py` | 1.3.7 | `e11e87e0e6788e27c6cffb0fbf2f358286ebf4ef` |
 
 ## Passaggio 5 — letture JSONL senza copie profonde inutili
 
@@ -912,3 +913,23 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - 16 controlli statici su 16 superati sul contenuto GitHub del branch `main`.
 - Non eseguiti `py_compile`, test automatici, test Qt o prove runtime su Windows.
 - La chiusura dei worker in `spegni_rieppilogo()` non è stata modificata: richiede un intervento separato per non chiudere risorse ancora usate da thread attivi.
+
+
+## Finestra Qt 1.3.7 — chiusura con timeout finiti e gestione errori (21-12-2026)
+
+**Commit codice:** `4c01e939f487f8ded4f87bbdee59428f5eaae6fc`  
+**Blob `isola_finestra_qt_modificato.py`:** `e11e87e0e6788e27c6cffb0fbf2f358286ebf4ef`
+
+### Modifiche
+
+- `spegni_rieppilogo()` usa un helper locale che attende i worker con una scadenza complessiva di 45 secondi per Ponte e Controllore; LLM ha una finestra di 30 secondi.
+- I ritorni `False` continuano a essere ritentati soltanto entro la scadenza. Le eccezioni vengono segnalate e interrompono immediatamente i tentativi sul servizio interessato.
+- Ponte e Controllore vengono entrambi fermati prima di procedere. Se uno dei due non conferma l'arresto, Conversazione, Memoria e LLM restano aperti per non interrompere worker che potrebbero ancora usarli.
+- `Conversazione.chiudi()` chiude già la stessa istanza di Memoria creata da `costruisci()`; la chiusura esplicita separata viene eseguita soltanto se il wiring fornisce un'istanza distinta.
+- Un errore nella chiusura di Conversazione o di un'eventuale Memoria distinta viene registrato come arresto incompleto; il tentativo di arresto LLM resta indipendente.
+
+### Verifiche e limiti
+
+- Controlli statici sul limite temporale, ordine di arresto, gestione di `False`/eccezioni, protezione delle risorse dipendenti e chiusura non duplicata della Memoria: da completare sul contenuto GitHub aggiornato.
+- Non eseguiti `py_compile`, test automatici, test Qt o prove runtime su Windows.
+- Il comportamento in caso di worker bloccati o eccezioni durante la chiusura richiede una prova runtime controllata; il codice evita di dichiarare arresto completo quando non può verificarlo.
