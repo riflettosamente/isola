@@ -1,6 +1,14 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.6
+version: 1.3.7
+
+1.3.7 — CHIUSURA CON TIMEOUT E GESTIONE ERRORI
+  L'arresto dei worker ha un limite complessivo per servizio; i False
+  continuano a essere ritentati entro la scadenza, mentre un'eccezione
+  interrompe i tentativi e segnala l'arresto incompleto.
+  Conversazione chiude la propria Memoria: la seconda chiusura viene
+  saltata quando si tratta della stessa istanza. Se Ponte o Controllore
+  non terminano, le risorse che potrebbero usare restano aperte.
 
 1.3.6 — OTTIMIZZAZIONE PANNELLI E SCRITTURA MATRICE
   Rimossi 178 righe di rendering azioni irraggiungibile; forza viene
@@ -2553,57 +2561,96 @@ class FinestraQt(QMainWindow):
 # AVVIO — stessa chiusura della shell CustomTkinter
 # =====================================================================
 def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
-    """Arresta i worker prima di chiudere le risorse che usano.
+    """Arresta i worker entro limiti finiti, poi chiude le risorse.
 
-    Attende Ponte e Controllore prima di chiudere Conversazione, Memoria
-    e LLM. I timeout vengono ritentati: il processo non esce lasciando
-    worker attivi e risorse ancora in uso.
+    Ponte e Controllore vengono fermati prima dei servizi che possono
+    usare. Un False indica un worker ancora vivo e viene ritentato entro
+    45 secondi; un'eccezione interrompe subito i tentativi. Se un worker
+    non termina, Conversazione, Memoria e LLM restano aperti.
     """
+    def attendi_worker(
+        nome: str,
+        oggetto: Any,
+        metodo: str,
+        timeout_totale: float = 45.0,
+    ) -> bool:
+        scadenza = time.monotonic() + timeout_totale
+        while True:
+            residuo = scadenza - time.monotonic()
+            if residuo <= 0:
+                print(
+                    f"ARRESTO INCOMPLETO: timeout di {nome}; "
+                    "uno o più worker potrebbero essere ancora attivi."
+                )
+                return False
+            try:
+                esito = getattr(oggetto, metodo)(
+                    timeout=min(15.0, residuo)
+                )
+            except Exception as errore:  # noqa: BLE001
+                print(
+                    f"ARRESTO INCOMPLETO: eccezione durante l'arresto "
+                    f"di {nome}: {errore}. Non riprovo."
+                )
+                return False
+            if esito is not False:
+                return True
+            print(
+                f"ATTENZIONE: {nome} ha ancora worker attivi; "
+                "attendo prima di chiudere le risorse."
+            )
+            time.sleep(min(1.0, max(0.0, scadenza - time.monotonic())))
+
+    arresto_worker_completo = True
     for nome, oggetto, metodo in (
         ("Ponte", pezzi.get("ciclo_ponte"), "chiudi"),
         ("Controllore", controllore, "chiudi"),
     ):
         if oggetto is None:
             continue
-        while True:
-            try:
-                esito = getattr(oggetto, metodo)()
-                if esito is not False:
-                    break
-                print(
-                    f"ATTENZIONE: {nome} e' ancora in arresto; "
-                    "attendo che i worker terminino prima di chiudere le risorse."
-                )
-                time.sleep(1.0)
-            except Exception as errore:  # noqa: BLE001
-                print(
-                    f"ATTENZIONE: errore durante l'arresto di {nome}: {errore}. "
-                    "Riprovo senza chiudere le risorse."
-                )
-                time.sleep(1.0)
+        if not attendi_worker(nome, oggetto, metodo):
+            arresto_worker_completo = False
+
+    if not arresto_worker_completo:
+        print(
+            "ARRESTO INCOMPLETO: Conversazione, Memoria e LLM restano "
+            "aperti per non interrompere worker ancora attivi."
+        )
+        return False
 
     chiusura_completa = True
-    for nome, oggetto, metodo in (
-        ("Conversazione", pezzi.get("conversazione"), "chiudi"),
-        ("Memoria", pezzi.get("memoria"), "chiudi"),
-        ("LLM", pezzi.get("llm"), "stop"),
-    ):
-        if oggetto is None:
-            continue
-        while True:
-            try:
-                esito = getattr(oggetto, metodo)()
-                if esito is not False:
-                    break
-                print(
-                    f"ATTENZIONE: {nome} e' ancora attivo; "
-                    "attendo prima di terminare l'applicazione."
-                )
-                time.sleep(1.0)
-            except Exception as errore:  # noqa: BLE001
-                print(f"ATTENZIONE: errore durante la chiusura di {nome}: {errore}")
+    conversazione = pezzi.get("conversazione")
+    if conversazione is not None:
+        try:
+            esito = conversazione.chiudi()
+            if esito is False:
                 chiusura_completa = False
-                break
+                print("ARRESTO INCOMPLETO: Conversazione non conferma la chiusura.")
+        except Exception as errore:  # noqa: BLE001
+            chiusura_completa = False
+            print(f"ARRESTO INCOMPLETO: errore chiudendo Conversazione: {errore}")
+
+    # Conversazione.chiudi() chiude gia' la Memoria che le e' stata
+    # passata da costruisci(). Chiudiamo a parte solo un'eventuale istanza
+    # distinta, per mantenere compatibilita' con wiring alternativi.
+    memoria = pezzi.get("memoria")
+    memoria_conversazione = getattr(conversazione, "memoria", None)
+    if memoria is not None and memoria is not memoria_conversazione:
+        try:
+            esito = memoria.chiudi()
+            if esito is False:
+                chiusura_completa = False
+                print("ARRESTO INCOMPLETO: Memoria non conferma la chiusura.")
+        except Exception as errore:  # noqa: BLE001
+            chiusura_completa = False
+            print(f"ARRESTO INCOMPLETO: errore chiudendo Memoria: {errore}")
+
+    llm = pezzi.get("llm")
+    if llm is not None and not attendi_worker(
+        "LLM", llm, "stop", timeout_totale=30.0
+    ):
+        chiusura_completa = False
+
     return chiusura_completa
 
 
