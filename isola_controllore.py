@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.0
+version: 1.4.1
+
+1.4.1 — CONTESTO ESPLICITO DEL RICONGIUNGIMENTO
+  La voce autonoma chiarisce che è Isola ad aver raggiunto Emi e
+  impedisce di descrivere Emi come appena rientrato nella stanza.
 
 1.4.0 — DIAGNOSTICA ATTESA E DURATA DEL PIANIFICATORE
   Registra separatamente attesa prenotazione, durata di plan_action e
@@ -2110,11 +2114,14 @@ class Controllore:
             return
         LOGGER.info("ricongiungimento: Isola in %s con Emi", esito.isola)
         self._voce_isola(
-            "Sei appena entrata nella stanza dove si trova Emi, dopo aver "
-            "seguito un rumore. E' un incontro spontaneo: non c'e' una "
-            "domanda da cui rispondere. Salutalo brevemente e con le tue "
-            "parole, una o due frasi. Non dire di aver compiuto altro e "
-            "non inventare dettagli."
+            "Sei appena entrata nella stanza in cui Emi si trova adesso: "
+            "sei stata tu a raggiungerlo dopo aver percepito un rumore. "
+            "Emi non è appena tornato e non è rientrato nella stanza: "
+            "non parlare di un suo ritorno e non riprendere la risposta "
+            "che gli avevi dato prima di muoverti. È un incontro spontaneo, "
+            "senza una domanda a cui rispondere. Se vuoi, salutalo "
+            "brevemente e con parole tue, in una o due frasi. Non dire di "
+            "aver compiuto altro e non inventare dettagli."
         )
 
     def tick(self) -> bool:
