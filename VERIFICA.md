@@ -997,3 +997,14 @@ Le osservazioni storiche sulla sanitizzazione dei chiarimenti progressivi non de
 - L'originale su disco non viene modificato. Controlli statici: 8/8 positivi. Non eseguiti `py_compile`, test con immagini campione, test automatici o runtime LM Studio.
 - Commit codice: `4eb7ce554d340adf3706bc5d6d17a59c341609b9`.
 - Blob `isola_strumento_memoria_visiva.py`: `02985e82f89969bfa36bbd0719a282cb334ecd7a`.
+
+
+## Limite delle nuove analisi della memoria visiva (21-12-2026)
+
+- `isola_strumento_memoria_visiva.py` aggiornato alla versione 0.6.4.
+- `check_visual_memories()` avvia al massimo tre nuove analisi multimodali per chiamata. Il contatore viene incrementato prima di ogni tentativo, così anche un errore non permette di superare il limite di richieste al modello.
+- Le note `.txt` già presenti continuano a essere consultate tutte. Le immagini senza nota oltre il limite non vengono modificate né analizzate; il risultato segnala quante analisi sono state rinviate.
+- Se non sono disponibili risultati ma restano immagini rinviate, la risposta non dichiara erroneamente che l'archivio è vuoto: comunica il rinvio.
+- Controlli statici GitHub: 10/10 positivi. Non eseguiti `py_compile`, test automatici o runtime LM Studio.
+- Commit codice: `90fa65874ecea429c9dc97de9ec5b3ef4efa22e3`.
+- Blob `isola_strumento_memoria_visiva.py`: `470f985b172367c5d89c2b03cfe292c9dbf740a5`.
