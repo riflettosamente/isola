@@ -1186,3 +1186,30 @@ Controlli statici GitHub: 12/12 positivi sul flusso di arresto.
 Non eseguiti py_compile, test automatici, test Qt o prove runtime su
 Windows. Restano da provare in runtime il caso di worker che supera
 il timeout e quello di eccezione durante l'arresto.
+
+
+AGGIORNAMENTO 2.41.0 — CONSOLIDAMENTO UI QT E RIMOZIONE DEI MODULI LEGACY
+
+Commit finale su main: 4ceb12cd418d41634ef3cbadb19c7895ae56b2c6
+
+isola_finestra_qt_modificato.py non importa più isola_ui: costanti e
+helper necessari sono stati trasferiti nel modulo Qt. Il parser Markdown
+mantiene la regex lazy usata dalla precedente UI; sintesi intuizioni,
+date leggibili, pausa di lettura e suddivisione in frasi mantengono le
+implementazioni precedenti. _prepara_blocchi usa direttamente
+spezza_in_blocchi da isola_cognitive_engine.
+
+isola_customtkinter.pyw importa TICK_MS insieme ad avvia_applicazione
+nel blocco di caricamento differito della finestra: PySide6 non viene
+importato durante la costruzione iniziale dei servizi.
+
+Eliminati isola_ui.py e isola_finestra_qt.py. Aggiornati i commenti
+descrittivi attivi in shell e Controllore. La finestra attiva è
+isola_finestra_qt_modificato.py.
+
+Verifica statica dell'intero insieme dei sorgenti Python: nessun import
+o riferimento operativo ai due moduli rimossi; riferimenti storici nei
+documenti e nella cronologia sono conservati. Costanti e helper trasferiti
+confrontati con le implementazioni precedenti.
+
+Non eseguiti py_compile, test automatici o avvio runtime Windows.
