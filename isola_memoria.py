@@ -73,9 +73,9 @@ PRINCIPI (decisioni architetturali v1.3.0 / v1.4.0 / v1.5.0)
      tronca, cancella o riduce MAI i dati presenti in SQLite.
 
 PERCORSI
-  uploads : F:\\OPEN WebUI\\data\\uploads
-  database: F:\\OPEN WebUI\\data\\uploads\\memoria\\isola.db
-  proiez.: F:\\OPEN WebUI\\data\\uploads\\isola_conversazione.txt
+  uploads : F:\\OPEN WebUI\data\\uploads
+  database: F:\\OPEN WebUI\data\\uploads\\memoria\\isola.db
+  proiez.: F:\\OPEN WebUI\data\\uploads\\isola_conversazione.txt
 
 FASE 2 del progetto Isola CustomTkinter.
 Vedere ANALISI_riutilizzo_cervello.txt v1.4.0, sez. 14 (fase 2).
@@ -214,10 +214,10 @@ def _giorno_iso(data: str) -> str:
     testo = str(data or "").strip()
     if not testo:
         return ""
-    m = re.match(r"^(\\d{4})-(\\d{2})-(\\d{2})$", testo)
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", testo)
     if m:
         return testo
-    m = re.match(r"^(\\d{1,2})-(\\d{1,2})-(\\d{4})$", testo)
+    m = re.match(r"^(\d{1,2})-(\d{1,2})-(\d{4})$", testo)
     if m:
         return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
     return ""
@@ -356,7 +356,7 @@ def ricordi_webui(
 
     if not uscite:
         return "Conversazioni trovate ma nessun testo leggibile."
-    return "\\n".join(uscite)[:_WEBUI_MAX_CARATTERI]
+    return "\n".join(uscite)[:_WEBUI_MAX_CARATTERI]
 
 
 def _ora() -> str:
