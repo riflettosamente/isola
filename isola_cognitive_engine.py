@@ -2740,6 +2740,8 @@ class IsolaCognitiveEngine:
 # ====================================================================
 
 
+LOGGER_COGNIZIONE = logging.getLogger("isola.cognizione")
+
 QUI = Path(__file__).resolve().parent
 # Dove vive il cervello ORA. Il file vecchio (isola_pensiero.pyw) non
 # viene piu' caricato: resta solo come riferimento per i test di parita'.
@@ -3112,6 +3114,8 @@ class Cognizione(IsolaCognitiveEngine):
     # ------------------------------------------------------------------
     def verifica_dna(self) -> dict:
         """Quanti .txt carica il DNA. NON ne mostra il contenuto."""
+        from isola_conversazione import carica_prompt_da
+
         esito = carica_prompt_da(self.prompts_dir)
         return {
             "cartella": str(self.prompts_dir),
