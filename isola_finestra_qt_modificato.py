@@ -1,6 +1,13 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.5
+version: 1.3.6
+
+1.3.6 — OTTIMIZZAZIONE PANNELLI E SCRITTURA MATRICE
+  Rimossi 178 righe di rendering azioni irraggiungibile; forza viene
+  propagato ai pannelli compatibili; assi aggiornati solo quando cambia
+  il pensiero visualizzato; matrice JSON scritta atomicamente.
+  Cache delle letture di presenza/interazione basata su mtime e size;
+  mapping stanze e regex markup preparati una sola volta.
 
 1.3.5 — PULIZIA ANTEPRIMA STREAM
   Se Gemma passa a una tool call, il fumetto provvisorio e la relativa
@@ -117,8 +124,11 @@ AVVIO
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -133,6 +143,13 @@ from PySide6.QtWidgets import (
 )
 
 import isola_ui as _ui
+from isola_posizioni import (
+    leggi_interazione_corporea,
+    leggi_presenza,
+    modifica_stato_corporeo,
+    registra_spostamento_emi,
+)
+
 from isola_cognitive_engine import (
     EMOTION_ICON,
     EMOTION_WEIGHT,
@@ -141,6 +158,13 @@ from isola_cognitive_engine import (
     INTUITION_COLOR,
     INTUITION_ICON,
 )
+
+HOUSE_ROOM_ID_BY_LABEL = {
+    str(label).strip().lower(): room_id
+    for room_id, label in HOUSE_ROOM_NAMES.items()
+}
+_PATTERN_SEGMENTI_LOCALE = re.compile(
+    r"(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\*[^*\n]+\*)", re.DOTALL)
 
 
 def _c(nome: str, predefinito: Any) -> Any:
@@ -258,8 +282,7 @@ def _segmenti_locali(testo) -> list:
     """
     import re as _re
 
-    pattern = _re.compile(
-        r"(\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\*[^*\n]+\*)", _re.DOTALL)
+    pattern = _PATTERN_SEGMENTI_LOCALE
     out: list[tuple[str, Optional[str]]] = []
     for pezzo in pattern.split(str(testo or "")):
         if not pezzo:
@@ -641,23 +664,18 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
 
 def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
     """Scrive il file di posizione e allinea la matrice. Ritorna il testo."""
-    import json
-    import re
-
     percorso = Path(uploads_dir) / "isola_stato_corporeo.txt"
     try:
-        letto = percorso.read_text(encoding="utf-8", errors="replace") if percorso.exists() else ""
-    except OSError:
-        letto = ""
-    try:
-        from isola_posizioni import modifica_stato_corporeo
         nuovo = modifica_stato_corporeo(
             uploads_dir, lambda corrente: componi_stato(corrente, chi, stanza_nuova)
         )
     except Exception:  # noqa: BLE001
         nuovo = None
     if not nuovo:
-        return letto
+        try:
+            return percorso.read_text(encoding="utf-8", errors="replace") if percorso.exists() else ""
+        except OSError:
+            return ""
 
     try:
         mp = Path(uploads_dir) / "isola_azione_stato.json"
@@ -681,8 +699,25 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
                 del dati[campo]            # posizione non verificata
                 cambiato = True
         if cambiato:
-            mp.write_text(json.dumps(dati, ensure_ascii=False),
-                          encoding="utf-8")
+            mp.parent.mkdir(parents=True, exist_ok=True)
+            temporaneo = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=mp.parent,
+                    prefix=f".{mp.name}.", suffix=".tmp", delete=False,
+                ) as handle:
+                    temporaneo = handle.name
+                    json.dump(dati, handle, ensure_ascii=False)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporaneo, mp)
+            except OSError:
+                if temporaneo:
+                    try:
+                        Path(temporaneo).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                raise
     except Exception:  # noqa: BLE001 — la matrice non blocca la UI
         pass
     return nuovo
@@ -719,6 +754,10 @@ class FinestraQt(QMainWindow):
         self._attesa_pensiero = False
         self._ultima_categoria = ""
         self._assini: dict[str, str] = {}
+        self._firma_assi = None
+        self._firma_casa = object()
+        self._firma_corporeo = object()
+        self._cache_corporeo = {"attiva": False}
         self._coda_chat: list[str] = []
         self._chat_animando = False
         self._indicatore: Optional[QLabel] = None
@@ -854,6 +893,15 @@ class FinestraQt(QMainWindow):
         emozione = (emozione or "").strip()
         categoria = (categoria or "").strip()
         colore = (colore or "").strip() or QT_TESTO
+        larghezze = tuple(
+            self._asse.get(k, {}).get("barra").width()
+            if self._asse.get(k, {}).get("barra") is not None else 0
+            for k in ("emozione", "categoria")
+        )
+        firma = (emozione, categoria, colore, larghezze)
+        if firma == self._firma_assi:
+            return
+        self._firma_assi = firma
         if not emozione and not categoria:
             # nessun record: le due barre si azzerano, il nome resta "—"
             for chiave in ("emozione", "categoria"):
@@ -1718,11 +1766,9 @@ class FinestraQt(QMainWindow):
             uploads = Path(self.ctrl.cognizione.uploads_dir)
             precedente_emi = ""
             if str(chi or "").strip().lower() == "emi":
-                from isola_posizioni import leggi_presenza
                 precedente_emi = leggi_presenza(uploads).emi or ""
             scrivi_posizione(uploads, chi, etichetta)
             if str(chi or "").strip().lower() == "emi":
-                from isola_posizioni import registra_spostamento_emi
                 registra_spostamento_emi(precedente_emi, etichetta)
         except Exception:  # noqa: BLE001
             return
@@ -1803,6 +1849,7 @@ class FinestraQt(QMainWindow):
             # Nessun pensiero presente: non mostrare i metadati
             # dell'ultimo record storico come se fossero ancora attivi.
             self._assini = {}
+            self._firma_assi = None
             self._ultima_categoria = ""
             self._provenienza_mostrata = None
             self._aggiorna_pannelli()      # azzera assi, modalita' e provenienza
@@ -1827,6 +1874,7 @@ class FinestraQt(QMainWindow):
             "categoria": categoria or "",
             "colore": colore or QT_TESTO,
         }
+        self._firma_assi = None
         try:
             # SEZ-03 senza cronologia: il pensiero precedente sparisce
             # e resta solo quello presente.
@@ -1926,13 +1974,19 @@ class FinestraQt(QMainWindow):
     # pannelli: stessi dati e stesse regole della versione CTk
     # ------------------------------------------------------------------
     def _aggiorna_pannelli(self, forza: bool = False) -> None:
-        for passo in (self._aggiorna_stato, self._aggiorna_assi,
-                      self._aggiorna_provenienza,
-                      self._aggiorna_azione, self._aggiorna_casa,
-                      self._aggiorna_intuizioni, self._aggiorna_desideri,
-                      self._aggiorna_memoria):
+        passaggi = (
+            (self._aggiorna_stato, {}),
+            (self._aggiorna_assi, {}),
+            (self._aggiorna_provenienza, {}),
+            (self._aggiorna_azione, {"forza": forza}),
+            (self._aggiorna_casa, {"forza": forza}),
+            (self._aggiorna_intuizioni, {"forza": forza}),
+            (self._aggiorna_desideri, {}),
+            (self._aggiorna_memoria, {}),
+        )
+        for passo, kwargs in passaggi:
             try:
-                passo()
+                passo(**kwargs)
             except Exception:  # noqa: BLE001 — un pannello non blocca gli altri
                 pass
 
@@ -2058,11 +2112,6 @@ class FinestraQt(QMainWindow):
 
         episodio = getattr(azioni, "episode", None)
         episodio = episodio if isinstance(episodio, dict) else {}
-        piano = list(episodio.get("plan") or [])
-        completati_progressivi = list(episodio.get("completed_steps") or [])
-        progressivo = bool(vista.get("staged") or episodio.get("staged"))
-        fase_numero = int(vista.get("phase_number") or episodio.get("phase_number") or 0)
-        obiettivo_fase = str(vista.get("phase_goal") or episodio.get("phase_goal") or "").strip()
         requester = str(episodio.get("requester") or "emi").strip().lower()
 
         # RIORGANIZZAZIONE AFK (0.9.0) — blocco compatto che SOSTITUISCE
@@ -2080,13 +2129,19 @@ class FinestraQt(QMainWindow):
             stato_afk = str(afk.get("stato") or stato_leggibile)
             self.etichetta_azione_stato.setText(stato_afk)
             self.etichetta_azione.setText(frase_afk or attivita_afk)
-            if lay is None:
-                return
+            uploads = getattr(getattr(self.ctrl, "cognizione", None),
+                              "uploads_dir", None)
+            percorso_corporeo = (Path(uploads) / "isola_stato_corporeo.txt"
+                                 if uploads else None)
             try:
-                from isola_posizioni import leggi_interazione_corporea
-                uploads = getattr(getattr(self.ctrl, "cognizione", None),
-                                  "uploads_dir", None)
-                corporeo = leggi_interazione_corporea(uploads)
+                stat = percorso_corporeo.stat() if percorso_corporeo else None
+                firma_corporeo = (stat.st_mtime_ns, stat.st_size) if stat else None
+                if (not forza and firma_corporeo == self._firma_corporeo):
+                    corporeo = self._cache_corporeo
+                else:
+                    corporeo = leggi_interazione_corporea(uploads)
+                    self._firma_corporeo = firma_corporeo
+                    self._cache_corporeo = corporeo
             except Exception:
                 corporeo = {"attiva": False}
             firma_afk = (
@@ -2168,195 +2223,21 @@ class FinestraQt(QMainWindow):
         self._abilita_selezione_tab_azioni()
         return
 
-        richiesta = str(episodio.get("richiesta") or "").strip()
-        obiettivo = str(vista.get("goal") or episodio.get("goal") or "").strip()
-        idx_corr = int(episodio.get("current_index") or 0)
-        step_started = bool(episodio.get("step_started"))
-
-        firma = (
-            stato, vista.get("episode_id"), obiettivo, display_raw,
-            corrente, totale, requester, richiesta, idx_corr, step_started,
-            progressivo, fase_numero,
-            tuple(str((p or {}).get("display") or (p or {}).get("testo") or "")
-                  for p in completati_progressivi + piano if isinstance(p, dict)),
-        )
-        if not forza and getattr(self, "_firma_azione", None) == firma:
-            return
-        self._firma_azione = firma
-        self._svuota(lay)
-
-        if stato == "IN_CORSO":
-            col_stato = QT_ACCENTO
-        elif stato in ("IN_ATTESA_DI_EMI", "IN_ATTESA_DI_DECISIONE"):
-            col_stato = QT_WARN
-        elif stato == "COMPLETATO":
-            col_stato = QT_VERDE
-        else:
-            col_stato = QT_OFF
-
-        lay.addWidget(self._titolo_gruppo(
-            f"ATTIVITÀ  ·  {stato.replace('_', ' ')}", col_stato))
-
-        if stato == "NESSUNA_AZIONE" and not piano and not obiettivo:
-            lay.addWidget(self._scheda(
-                "Nessuna azione fisica in corso.",
-                QT_OFF,
-                "in attesa di richieste di Emi o iniziative autonome di Isola",
-                spenta=True))
-            lay.addStretch()
-            return
-
-        autonoma = requester != "emi"
-        origine_titolo = ("Iniziativa autonoma di Isola"
-                          if autonoma else "Richiesta di Emi")
-        if richiesta and not autonoma:
-            desc_origine = f"{origine_titolo} — «{richiesta}»"
-        else:
-            desc_origine = origine_titolo
-        if progressivo:
-            completati_visibili = len(completati_progressivi) + idx_corr
-            valore_prog = (
-                f"{completati_visibili} passaggi completati"
-                + (f" · fase {fase_numero}" if fase_numero else " · in attesa della prima fase")
-            )
-        else:
-            valore_prog = f"{corrente}/{totale}" if totale else stato_leggibile
-        lay.addWidget(self._riga_memoria(
-            obiettivo or origine_titolo,
-            desc_origine,
-            valore_prog,
-            col_stato))
-
-        # Scheda dell'azione / passo attuale
-        lay.addWidget(self._scheda(
-            display,
-            col_stato,
-            f"stato: {stato_leggibile}"))
-
-        # In modalità progressiva mostriamo soltanto ciò che è stato
-        # completato e la fase appena decisa. Le fasi future non esistono
-        # ancora e quindi non vengono anticipate nell'interfaccia.
-        if progressivo:
-            if completati_progressivi or piano:
-                lay.addSpacing(6)
-                # 0.9.2 — niente intestazione tecnica "PASSAGGI
-                # REGISTRATI": i passaggi completati si presentano da soli
-                # con il loro testo e i loro dettagli.
-                for i, p in enumerate(completati_progressivi, start=1):
-                    if not isinstance(p, dict):
-                        continue
-                    testo_p = str(p.get("display") or p.get("testo") or "").strip()
-                    meta = p.get("meta")
-                    meta = meta if isinstance(meta, dict) else {}
-                    dettagli = [
-                        str(meta.get("intent") or "").strip(),
-                        (f"→ {meta.get('luogo')}" if meta.get("intent") == "muovi"
-                         and meta.get("luogo") else str(meta.get("luogo") or "").strip()),
-                        str(meta.get("oggetto") or "").strip(),
-                        "completato",
-                    ]
-                    dettagli = [x for x in dettagli if x]
-                    lay.addWidget(self._scheda(
-                        f"✓  {i}. {testo_p or f'Passo {i}'}",
-                        QT_VERDE, "  ·  ".join(dettagli)))
-            if piano:
-                lay.addSpacing(6)
-                titolo_fase = f"FASE {fase_numero}  ·  {len(piano)} passaggi decisi"
-                if obiettivo_fase:
-                    titolo_fase += f"  ·  {obiettivo_fase}"
-                lay.addWidget(self._titolo_gruppo(titolo_fase, QT_MUTED))
-                in_attesa_emi = stato == "IN_ATTESA_DI_EMI"
-                for i, p in enumerate(piano, start=1):
-                    if not isinstance(p, dict):
-                        continue
-                    testo_p = str(p.get("display") or p.get("testo") or "").strip()
-                    meta = p.get("meta")
-                    meta = meta if isinstance(meta, dict) else {}
-                    dettagli = [
-                        str(meta.get("intent") or "").strip(),
-                        (f"→ {meta.get('luogo')}" if meta.get("intent") == "muovi"
-                         and meta.get("luogo") else str(meta.get("luogo") or "").strip()),
-                        str(meta.get("oggetto") or "").strip(),
-                        "in attesa di Emi" if in_attesa_emi else (
-                            "completato" if i <= idx_corr else
-                            "in corso" if i == idx_corr + 1 else "in questa fase"),
-                    ]
-                    dettagli = [x for x in dettagli if x]
-                    completato = i <= idx_corr
-                    lay.addWidget(self._scheda(
-                        f"{'✓' if completato else '▶' if i == idx_corr + 1 else '·'}  "
-                        f"{testo_p or f'Passo {i}'}",
-                        QT_VERDE if completato else (
-                            QT_WARN if in_attesa_emi else
-                            QT_ACCENTO if i == idx_corr + 1 else QT_BORDO),
-                        "  ·  ".join(dettagli),
-                        spenta=not completato and i != idx_corr + 1))
-            elif stato == "IN_ATTESA_DI_DECISIONE":
-                lay.addWidget(self._scheda(
-                    "Fase conclusa. Isola deve decidere come proseguire.",
-                    QT_WARN,
-                    "Nessun passaggio futuro è stato ancora pianificato."))
-        elif piano:
-            lay.addSpacing(6)
-            lay.addWidget(self._titolo_gruppo(
-                f"PASSAGGI  ·  {corrente}/{len(piano)}", QT_MUTED))
-            in_attesa_emi = stato == "IN_ATTESA_DI_EMI"
-            concluso = stato == "COMPLETATO"
-            annullato = stato == "ANNULLATO"
-            for i, p in enumerate(piano, start=1):
-                if not isinstance(p, dict):
-                    continue
-                testo_p = str(p.get("display")
-                              or p.get("testo") or "").strip() or f"Passo {i}"
-                meta = p.get("meta")
-                meta = meta if isinstance(meta, dict) else {}
-                intent = str(meta.get("intent") or "").strip()
-                luogo = str(meta.get("luogo") or "").strip()
-                oggetto = str(meta.get("oggetto") or "").strip()
-
-                if concluso or i <= idx_corr:
-                    simbolo = "✓"
-                    et_passo = "completato"
-                    col_p = QT_VERDE
-                    spento = False
-                elif not annullato and i == idx_corr + 1:
-                    simbolo = "⏸" if in_attesa_emi else "▶"
-                    et_passo = ("in attesa di Emi"
-                                if in_attesa_emi else "in corso")
-                    col_p = QT_WARN if in_attesa_emi else QT_ACCENTO
-                    spento = False
-                else:
-                    simbolo = "·"
-                    et_passo = "annullato" if annullato else "in coda"
-                    col_p = QT_BORDO
-                    spento = True
-
-                dettagli = []
-                if intent:
-                    dettagli.append(intent)
-                if luogo:
-                    dettagli.append(f"→ {luogo}" if intent == "muovi" else luogo)
-                if oggetto:
-                    dettagli.append(oggetto)
-                dettagli.append(et_passo)
-                lay.addWidget(self._scheda(
-                    f"{simbolo}  {i}. {testo_p}",
-                    col_p,
-                    "  ·  ".join(dettagli),
-                    spenta=spento))
-
-        lay.addStretch()
-
-    def _aggiorna_casa(self) -> None:
+    def _aggiorna_casa(self, forza: bool = False) -> None:
+        uploads = self.ctrl.cognizione.uploads_dir
+        percorso = Path(uploads) / "isola_stato_corporeo.txt"
         try:
-            from isola_posizioni import leggi_presenza
-            p = leggi_presenza(self.ctrl.cognizione.uploads_dir)
+            stat = percorso.stat()
+            firma = (stat.st_mtime_ns, stat.st_size)
+            if not forza and firma == self._firma_casa:
+                return
+            p = leggi_presenza(uploads)
+            self._firma_casa = firma
         except Exception:  # noqa: BLE001
             return
         # nessuna posizione ignota evidenziata (regola FASE 7)
-        id_per_label = {str(v).lower(): k for k, v in HOUSE_ROOM_NAMES.items()}
         for chi, valore in (("isola", p.isola), ("emi", p.emi)):
-            id_stanza = id_per_label.get(str(valore or "").strip().lower())
+            id_stanza = HOUSE_ROOM_ID_BY_LABEL.get(str(valore or "").strip().lower())
             for room_id, pillola in self._pillole.get(chi, {}).items():
                 attivo = id_stanza is not None and room_id == id_stanza
                 pillola.imposta("casa" if attivo else "off")
