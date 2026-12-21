@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.28
+version: 0.5.29
+
+0.5.29 — INIZIALIZZAZIONE RICERCA MEMORIA
+  Inizializza parole_ricerca prima di verificare se serve list_memories,
+  evitando UnboundLocalError nelle richieste mnemoniche senza termini.
 
 0.5.28 — ERROR HANDLING E SEPARAZIONE DEL TURNO
   Il contenuto del file corporeo non viene più scritto nei log; la gestione
@@ -1333,6 +1337,10 @@ class Conversazione:
                 risultati_memoria.append((nome, risultato))
                 return risultato
 
+            # Inizializza prima di ogni utilizzo: anche una richiesta
+            # mnemonica generica può non produrre termini di ricerca.
+            parole_ricerca = termini
+
             # L'elenco dei diari è utile come orientamento soltanto quando
             # non esistono termini specifici da cercare. Evita una lettura
             # ampia e spesso ridondante nelle richieste tematiche.
@@ -1341,7 +1349,6 @@ class Conversazione:
 
             # Ogni parola viene cercata separatamente in entrambi gli archivi
             # correnti. Il limite mantiene contenuto il numero di chiamate.
-            parole_ricerca = termini
             if "ricordi" in self.strumenti:
                 if parole_ricerca:
                     for parola in parole_ricerca:
