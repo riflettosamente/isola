@@ -1,6 +1,6 @@
-version: 2.80.0
+version: 2.81.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.80.0 — 21-12-2026
+Versione: 2.81.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 4a9e22bc32e9d69d18c5245f896d8791ecc46bf2.
+- Snapshot del codice analizzato: ae64bc78750dba9f6d2527295ec956960721a0ae.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -36,10 +36,10 @@ isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
 isola_conversazione.py           0.5.36     Chat, prompt, strumenti
-isola_llm.py                     0.1.8      Worker unico verso LM Studio
+isola_llm.py                     0.1.9      Worker unico verso LM Studio
 isola_memoria.py                 0.2.8      SQLite, proiezione e lettore OWUI read-only
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.8.9      Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.9.1      Nucleo cognitivo, cache e letture mirate
 
 PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
 21-12-2026 · branch main · isola_conversazione.py 0.5.28
@@ -2027,3 +2027,20 @@ La funzione canonica gestisce input `None` o falsey come stringa vuota; per le n
 **Controlli statici:** da completare con refetch finale di sorgenti e documenti.
 
 **Non eseguiti:** `py_compile`, test unitari di parità o prova runtime.
+
+## Centralizzazione estrazione risposte multimodali
+
+**Commit codice finale:** `ae64bc78750dba9f6d2527295ec956960721a0ae`
+
+**File e blob aggiornati:**
+- `isola_llm.py` v0.1.9, blob `05fe4cd755b125bf987c3891298d586de8dc329e`
+- `isola_strumento_memoria_visiva.py` v0.6.6, blob `ce5210977c25ec5e1ce857abbe05319414d836f5`
+- `isola_strumento_visione_web.py` v0.3.5, blob `d1a0b24771679b5503b80681194354a16fbf5cb9`
+
+L'estrazione del testo dalle risposte del worker/endpoint OpenAI-compatible è ora implementata una sola volta in `isola_llm.estrai_contenuto_worker()`. La funzione gestisce il formato interno con `message` e quello OpenAI-compatible con `choices[0].message`, concatena esclusivamente i blocchi di testo, restituisce stringa vuota per risposte non interpretabili e solleva RuntimeError quando `finish_reason` è `length`.
+
+I due strumenti mantengono i rispettivi helper locali come wrapper di compatibilità. Restano invariati i callsite, i payload multimodali, i modelli, i limiti token e i timeout HTTP distinti (180 secondi MemoryVision, 90 secondi Visione Web). Non è stata centralizzata `_chiama_llm()` né la preparazione dei pixel.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test unitari, test con risposte campione o prova runtime LM Studio.
