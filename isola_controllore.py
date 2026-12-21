@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.6
+version: 1.4.7
+
+1.4.7 — AVVIO WORKER CENTRALIZZATO
+  Il Controllore usa avvia_worker_condiviso(), mantenendo lock,
+  registro e segnale di chiusura propri.
 
 1.4.6 — LETTORE JSONL CONDIVISO
   Riutilizza leggi_jsonl() da isola_memoria per gli archivi in sola lettura.
@@ -463,6 +467,40 @@ from isola_azioni import (
 
 LOGGER = logging.getLogger(__name__)
 
+
+def avvia_worker_condiviso(
+    lock: Any,
+    workers: set[threading.Thread],
+    chiuso: threading.Event,
+    target: Callable,
+    *,
+    args: tuple = (),
+    name: str,
+) -> Optional[threading.Thread]:
+    """Registra, avvia e rimuove un worker rispettando la chiusura.
+
+    Il lock, il registro e l'evento appartengono al servizio chiamante:
+    Controllore e CicloPonte condividono il meccanismo, non lo stato.
+    """
+    def esegui() -> None:
+        try:
+            target(*args)
+        finally:
+            with lock:
+                workers.discard(threading.current_thread())
+
+    worker = threading.Thread(target=esegui, daemon=False, name=name)
+    with lock:
+        if chiuso.is_set():
+            return None
+        workers.add(worker)
+        try:
+            worker.start()
+        except Exception:
+            workers.discard(worker)
+            raise
+    return worker
+
 # Origine dedicata alle decisioni autonome registrate durante H24.
 ORIGINE_AFK = "decisione_afk"
 
@@ -857,26 +895,11 @@ class Controllore:
     def _avvia_worker(
         self, target: Callable, *, args: tuple = (), name: str
     ) -> Optional[threading.Thread]:
-        """Registra e avvia un worker; dopo chiudi() non ne accetta altri."""
-        def esegui() -> None:
-            try:
-                target(*args)
-            finally:
-                corrente = threading.current_thread()
-                with self._mx_worker:
-                    self._workers.discard(corrente)
-
-        worker = threading.Thread(target=esegui, daemon=False, name=name)
-        with self._mx_worker:
-            if self._chiuso.is_set():
-                return None
-            self._workers.add(worker)
-            try:
-                worker.start()
-            except Exception:
-                self._workers.discard(worker)
-                raise
-        return worker
+        """Avvia un worker tramite il meccanismo condiviso."""
+        return avvia_worker_condiviso(
+            self._mx_worker, self._workers, self._chiuso,
+            target, args=args, name=name,
+        )
 
     # ------------------------------------------------------------------
     # Stato della chat — chat_attiva e' l'unica fonte di verita'
