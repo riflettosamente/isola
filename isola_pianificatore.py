@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.5
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.6
 # =====================================================================
+# 0.17.6 — PARSER JSON CONDIVISO
+#   L'estrazione bilanciata è delegata a isola_llm; la pulizia del
+#   testo specifica del Pianificatore resta locale.
 # 0.17.5 — VALIDAZIONE E SCHEMA COERENTI
 #   Enum derivati dalle costanti; validate_plan() verifica i tipi anche
 #   quando è chiamata direttamente. Prompt condiviso più compatto.
@@ -129,7 +132,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.5"
+PLANNER_VERSION = "v0.17.6"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -444,39 +447,10 @@ def clean_model_text(content: str) -> str:
 
 
 def extract_json_object(text: str) -> Optional[Dict[str, Any]]:
-    """Primo oggetto JSON bilanciato presente nel testo (None se manca)."""
-    text = clean_model_text(text)
-    start = text.find("{")
-    while start != -1:
-        depth = 0
-        in_string = False
-        escaped = False
-        for pos in range(start, len(text)):
-            ch = text[pos]
-            if in_string:
-                if escaped:
-                    escaped = False
-                elif ch == "\\":
-                    escaped = True
-                elif ch == '"':
-                    in_string = False
-                continue
-            if ch == '"':
-                in_string = True
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    try:
-                        data = json.loads(text[start: pos + 1])
-                        if isinstance(data, dict):
-                            return data
-                    except ValueError:
-                        pass
-                    break
-        start = text.find("{", start + 1)
-    return None
+    """Pulisce il testo del Planner e delega l'estrazione JSON comune."""
+    from isola_llm import estrai_oggetto_json
+
+    return estrai_oggetto_json(clean_model_text(text))
 
 
 # ---------------------------------------------------------------------
