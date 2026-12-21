@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.7.6
+version: 0.7.7
+
+0.7.7 — LETTURA MIRATA DEL CONTESTO H24
+  contesto_iniziativa_autonoma riusa la cache JSONL in sola lettura,
+  seleziona le ultime tre tracce aperte e gli ultimi tre temi senza
+  copiare gli archivi interi a ogni iniziativa; azioni e ricerche leggono
+  dalla cache senza copia difensiva perché il metodo non le modifica.
 
 0.7.6 — SCOMPOSIZIONE DEL CICLO DI PENSIERO
   generate_thought_via_lm_studio() delega preparazione del payload,
@@ -1185,7 +1191,9 @@ class IsolaCognitiveEngine:
             return ""
 
 
-    def _read_jsonl(self, path: Path, strict: bool = False):
+    def _read_jsonl(
+        self, path: Path, strict: bool = False, copy_records: bool = True
+    ):
         cache_key = str(path.resolve())
         try:
             stat = path.stat()
@@ -1201,7 +1209,7 @@ class IsolaCognitiveEngine:
         signature = (stat.st_mtime_ns, stat.st_size)
         cached = self._jsonl_cache.get(cache_key)
         if cached and cached[:2] == signature:
-            return copy.deepcopy(cached[2])
+            return copy.deepcopy(cached[2]) if copy_records else cached[2]
 
         records = []
         try:
@@ -1218,7 +1226,7 @@ class IsolaCognitiveEngine:
                             line_number,
                         )
             self._jsonl_cache[cache_key] = (*signature, records)
-            return copy.deepcopy(records)
+            return copy.deepcopy(records) if copy_records else records
         except OSError:
             LOGGER.exception("Impossibile leggere %s", path)
             if strict:
@@ -1953,12 +1961,22 @@ class IsolaCognitiveEngine:
             # Controllore.desideri()) E senza archived_at: un record con
             # il timestamp di archiviazione e' archiviato, anche se lo
             # status non lo dice.
-            aperte = [
-                r for r in self._read_jsonl(self.intuitions_file)
-                if str(r.get("status") or "").upper() != "ARCHIVED"
-                and not str(r.get("archived_at") or "").strip()
-            ]
-            for r in aperte[-3:]:
+            # La cache JSONL restituisce qui la lista condivisa in sola
+            # lettura: questo metodo non modifica mai i record. Si scorre
+            # dal più recente e ci si ferma appena trovate tre tracce aperte.
+            records = self._read_jsonl(
+                self.intuitions_file, copy_records=False
+            )
+            aperte_recenti = []
+            for record in reversed(records):
+                if (
+                    str(record.get("status") or "").upper() != "ARCHIVED"
+                    and not str(record.get("archived_at") or "").strip()
+                ):
+                    aperte_recenti.append(record)
+                    if len(aperte_recenti) == 3:
+                        break
+            for r in reversed(aperte_recenti):
                 categoria = str(r.get("category") or r.get("category_free") or "").strip()
                 etichetta = ("Desiderio aperto" if categoria.upper() == "DESIDERIO"
                              else "Intuizione aperta")
@@ -1997,9 +2015,18 @@ class IsolaCognitiveEngine:
 
         # --- TEMI ricorrenti (priorita' 1) — adattamento isolato
         try:
-            temi = [str(r.get("theme") or "").strip()
-                    for r in self._read_jsonl(self.thoughts_file)]
-            temi = [t for t in temi if t]
+            records = self._read_jsonl(
+                self.thoughts_file, copy_records=False
+            )
+            # Servono soltanto gli ultimi tre temi non vuoti.
+            temi_recenti = []
+            for record in reversed(records):
+                tema = str(record.get("theme") or "").strip()
+                if tema:
+                    temi_recenti.append(tema)
+                    if len(temi_recenti) == 3:
+                        break
+            temi = list(reversed(temi_recenti))
             if temi:
                 # "Tema: <nome>" e non il solo nome: un tema e' corto di
                 # per se e il filtro di lunghezza lo scarterebbe sempre.
@@ -2013,7 +2040,7 @@ class IsolaCognitiveEngine:
         # --- ATTIVITA' AUTONOME COMPLETATE gia' nella memoria (priorita' 0)
         # (coperta sopra da origine="azione"; qui le azioni archiviate del motore)
         try:
-            azioni = self._read_jsonl(self.actions_file)
+            azioni = self._read_jsonl(self.actions_file, copy_records=False)
             if azioni:
                 ultimo = azioni[-1]
                 aggiungi(0, "Ultima azione registrata",
@@ -2023,7 +2050,7 @@ class IsolaCognitiveEngine:
 
         # --- RICERCHE WEB recenti (priorita' 2) — adattamento isolato
         try:
-            ricerche = self._read_jsonl(self.web_searches_file)
+            ricerche = self._read_jsonl(self.web_searches_file, copy_records=False)
             if ricerche:
                 snippets = ricerche[-1].get("snippets") or []
                 aggiungi(2, "Qualcosa che avevo cercato",
