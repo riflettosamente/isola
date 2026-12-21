@@ -2329,32 +2329,40 @@ class IsolaCognitiveEngine:
             "provenance": provenance,
             "discussion": discussion,
             "vision": vision,
-            "intuition_type": intuition_type if "intuition_type" in locals() else "",
             "modalita": modalita,
             "max_pensiero": max_pensiero,
             "payload": payload,
         }
 
     def _request_thought_completion(
-        self, payload, modalita, max_pensiero, cancel_check=None
+        self, payload, modalita, max_pensiero, cancel_check=None,
+        diagnostics=None,
     ):
         """Esegue i tentativi LLM rispettando il budget della modalità."""
         choice = None
         finish_reason = None
         tentativo = 0
         fase = "richiesta"
+        if diagnostics is not None:
+            diagnostics["fase"] = fase
         budgets = self._budgeti_pensiero(
             modalita, max_pensiero, self.max_tokens, self.retry_max_tokens
         )
         for attempt, token_budget in enumerate(budgets, start=1):
             payload["max_tokens"] = token_budget
             tentativo = attempt
+            if diagnostics is not None:
+                diagnostics["tentativo"] = tentativo
             choice = self._stream_chat_completion(payload, cancel_check)
             if choice is None:
                 return None, finish_reason, tentativo, fase, None
             fase = "stream"
+            if diagnostics is not None:
+                diagnostics["fase"] = fase
             if isinstance(choice, dict):
                 finish_reason = choice.get("finish_reason")
+                if diagnostics is not None:
+                    diagnostics["finish_reason"] = finish_reason
             if choice.get("finish_reason") != "length":
                 break
             if attempt < len(budgets):
@@ -2465,14 +2473,17 @@ class IsolaCognitiveEngine:
         # punto siamo arrivati. Si registra SOLO tipo, messaggio, fase,
         # tentativo e finish_reason: MAI prompt, DNA, cronologia della
         # chat o altri contenuti personali.
-        fase = "preparazione"
-        tentativo: int = 0
-        finish_reason = None
+        diagnostics = {
+            "fase": "preparazione",
+            "tentativo": 0,
+            "finish_reason": None,
+        }
         choice = None
         try:
             choice, finish_reason, tentativo, fase, request_result = (
                 self._request_thought_completion(
-                    payload, modalita, max_pensiero, cancel_check
+                    payload, modalita, max_pensiero, cancel_check,
+                    diagnostics=diagnostics,
                 )
             )
             if choice is None:
@@ -2481,6 +2492,7 @@ class IsolaCognitiveEngine:
                 return request_result
 
             fase = "estrazione"
+            diagnostics["fase"] = fase
             message = choice.get("message") or {}
             thought_text = self._extract_final_content(message)
             thought_text = fix_mojibake(thought_text)
@@ -2530,6 +2542,7 @@ class IsolaCognitiveEngine:
             if top_intuition and intuition_id:
                 trace_context = {"id": intuition_id, "text": top_intuition}
             fase = "interpretazione"
+            diagnostics["fase"] = fase
             interpretation = self.interpret_thought_semantically(
                 thought_text, cancel_check, trace_context=trace_context
             )
@@ -2558,6 +2571,7 @@ class IsolaCognitiveEngine:
             has_internal_memory = bool(last_thought or top_intuition)
 
             fase = "salvataggio"
+            diagnostics["fase"] = fase
             self._save_thought(
                 thought_text,
                 emotion,
@@ -2622,15 +2636,15 @@ class IsolaCognitiveEngine:
                 LOGGER.exception(
                     "Pensiero non generato | fase=%s | tentativo=%d | "
                     "trigger=%s | finish=%s | %s: %s",
-                    fase, tentativo, trigger_source,
-                    finish_reason if finish_reason is not None else "-",
+                    diagnostics["fase"], diagnostics["tentativo"], trigger_source,
+                    diagnostics["finish_reason"] if diagnostics["finish_reason"] is not None else "-",
                     type(errore).__name__, errore,
                 )
             except Exception:  # noqa: BLE001 — la diagnostica non deve mai rompere
                 try:
                     LOGGER.error(
                         "Pensiero non generato: diagnostica non disponibile "
-                        "(fase=%s, tentativo=%d)", fase, tentativo,
+                        "(fase=%s, tentativo=%d)", diagnostics["fase"], diagnostics["tentativo"],
                     )
                 except Exception:  # noqa: BLE001 — nemmeno il log di riserva
                     pass
