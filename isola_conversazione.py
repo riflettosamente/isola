@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.32
+version: 0.5.33
 
 0.5.31 — BLOCCO TOOL MEMORIA CON DATA NON VALIDA
   Quando la data richiesta non esiste, rimuove dal payload tutti gli strumenti
@@ -1190,6 +1190,7 @@ class Conversazione:
         tentativi = 0
         errore_visivo = False
         strumento_visivo_richiesto = False
+        vincolo_visivo_inserito = False
         strumento_visivo_utile = False
         strumento_non_visivo_richiesto = False
         nomi_strumenti_visivi = {
@@ -1758,7 +1759,18 @@ class Conversazione:
                     "content": risultato,
                 })
 
-            if strumento_visivo_richiesto:
+            if errore_visivo and not strumento_visivo_utile and not strumento_non_visivo_richiesto:
+                contenuto = (
+                    "Non sono riuscita a osservare l'immagine: l'analisi visiva "
+                    "non è andata a buon fine. Non voglio inventare una descrizione."
+                )
+                break
+
+            # Inserisci il vincolo dopo il controllo di uscita: se l'analisi
+            # visiva è fallita e il turno termina qui, non serve aggiungere
+            # istruzioni che il modello non riceverà. Il flag evita duplicati
+            # nelle iterazioni successive del ciclo degli strumenti.
+            if strumento_visivo_richiesto and not vincolo_visivo_inserito:
                 messaggi.append({
                     "role": "system",
                     "content": (
@@ -1777,13 +1789,7 @@ class Conversazione:
                         "web o altri strumenti riusciti."
                     ),
                 })
-
-            if errore_visivo and not strumento_visivo_utile and not strumento_non_visivo_richiesto:
-                contenuto = (
-                    "Non sono riuscita a osservare l'immagine: l'analisi visiva "
-                    "non è andata a buon fine. Non voglio inventare una descrizione."
-                )
-                break
+                vincolo_visivo_inserito = True
 
             payload["messages"] = messaggi
 
