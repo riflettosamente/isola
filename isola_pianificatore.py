@@ -393,7 +393,8 @@ PLAN_RESPONSE_SCHEMA = {
             "testo": {"type": "string"}, "durata": {"type": "number"},
             "intent": {"type": "string", "enum": ["muovi", "prendi", "posa", "apri", "chiudi", "usa", "aspetta", "guarda", "cerca", "parla", "altro"]},
             "oggetto": {"type": "string"}, "luogo": {"type": "string"}
-        }}},
+        }, "required": ["testo"]}},
+
         "imprevisto": {"anyOf": [{"type": "null"}, {"type": "object", "properties": {
             "domanda": {"type": "string"}, "dopo_passo": {"type": "integer"},
             "probabilita": {"type": "number"}, "passi_dopo": {"type": "array", "items": {"type": "object"}}
@@ -403,7 +404,22 @@ PLAN_RESPONSE_SCHEMA = {
         "categoria": {"type": "string", "enum": ["AUTOLESIONE", "VIOLENZA", "PERICOLO", "PRINCIPIO", "IMPOSSIBILE", "INTIMITA"]},
         "rivalutabile": {"type": "boolean"}, "condizioni": {"type": "array", "items": {"type": "string"}}
     },
-    "required": ["azione"]
+    "required": ["azione"],
+    "anyOf": [
+        {
+            "properties": {"azione": {"enum": [false]}},
+            "required": ["azione"]
+        },
+        {
+            "properties": {
+                "azione": {"enum": [true]},
+                "obiettivo": {"type": "string"},
+                "condivisa": {"type": "boolean"},
+                "passi": {"type": "array", "minItems": 1}
+            },
+            "required": ["azione", "obiettivo", "condivisa", "passi"]
+        }
+    ]
 }
 
 AFK_RESPONSE_SCHEMA = {
