@@ -1076,15 +1076,15 @@ class Conversazione:
         richiesta_memoria = (
             not solo_isola
             and bool(re.search(
-                r"\\b(ti\\s+ricordi|ricordi|ricordo|memoria|memorie|"
-                r"diari|diario|conversazione\\s+passata|"
-                r"conversazioni\\s+passate|cosa\\s+abbiamo\\s+parlato|"
-                r"di\\s+cosa\\s+parlavamo|riprendiamo\\s+il\\s+discorso)\\b",
+                r"\b(ti\s+ricordi|ricordi|ricordo|memoria|memorie|"
+                r"diari|diario|conversazione\s+passata|"
+                r"conversazioni\s+passate|cosa\s+abbiamo\s+parlato|"
+                r"di\s+cosa\s+parlavamo|riprendiamo\s+il\s+discorso)\b",
                 testo, re.IGNORECASE,
             ))
         )
         if richiesta_memoria:
-            parole = re.findall(r"[\\wàèéìòù]+", testo.lower())
+            parole = re.findall(r"[\wàèéìòù]+", testo.lower())
             stopwords = {
                 "ti", "ricordi", "ricordo", "ricordare", "memoria", "memorie",
                 "nei", "nostri", "nostre", "diari", "diario", "una", "uno",
@@ -1158,7 +1158,7 @@ class Conversazione:
             for nome, risultato in risultati_memoria:
                 if nome == "find_memory_by_keyword":
                     nomi_diari.extend(re.findall(
-                        r"discussione_\\d{1,2}-\\d{1,2}-\\d{4}_\\d+\\.md",
+                        r"discussione_\d{1,2}-\d{1,2}-\d{4}_\d+\.md",
                         risultato,
                     ))
             for nome_file in dict.fromkeys(nomi_diari):
@@ -1174,8 +1174,8 @@ class Conversazione:
                 ))
 
             if (
-                re.search(r"prima\\s+della\\s+migrazione|open\\s*webui|"
-                          r"vecchie\\s+chat|chat\\s+precedenti",
+                re.search(r"prima\s+della\s+migrazione|open\s*webui|"
+                          r"vecchie\s+chat|chat\s+precedenti",
                           testo, re.IGNORECASE)
                 and "ricordi_webui" in self.strumenti
             ):
