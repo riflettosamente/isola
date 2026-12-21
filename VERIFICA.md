@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `eba56cdd5d785e77922bea0cd580972606734344`
+**HEAD codice:** `9572ed4957208cb556fa43b0cf8cc5c4190a5b28`
 **Ultimo passaggio:** conversazione 0.5.28, gestione errori e modularizzazione dei tool.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.28 | `6f8d6fd7b441a526e97890130cfc2115e0fd1a57` |
+| `isola_conversazione.py` | 0.5.28 | `766cb48fde8b3c462f7da30c7421f706f966b971` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
