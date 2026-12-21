@@ -1280,3 +1280,23 @@ la risposta comunica il rinvio invece di dichiarare l'archivio vuoto.
 
 Controlli statici GitHub: 10/10 positivi. Non eseguiti py_compile,
 test automatici o runtime con LM Studio.
+
+
+AGGIORNAMENTO 2.47.0 — BACKUP MEMORYVISION A CONSERVAZIONE LIMITATA
+
+Commit codice finale: 72aa3eb498541ed8bbec8173803354b07de9dcf5
+Blob isola_strumento_memoria_visiva.py: 33e31e535ba124c8d5a23363b0521a90dfd32bc9
+
+`save_visual_note()` crea il backup prima di sostituire la nota. Dopo il
+salvataggio atomico riuscito, `_limita_backup_precedenti()` conserva le
+tre copie numericamente più recenti per quella specifica nota. La ricerca
+dei backup usa un pattern ancorato al nome completo della nota e non
+interessa immagini, note correnti o backup di altre immagini.
+
+Se la sostituzione atomica fallisce, la potatura non parte. Errori nella
+rimozione dei backup meno recenti non invalidano il salvataggio già
+completato. Il nome progressivo considera gli indici esistenti, evitando
+collisioni anche dopo la rimozione delle copie più vecchie.
+
+Controlli statici GitHub: 11/11 positivi. Nessun py_compile, test
+automatico o prova runtime eseguiti.
