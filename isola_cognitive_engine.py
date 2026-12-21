@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.1
+version: 0.8.2
+
+0.8.2 — RIPRISTINO DEI METADATI CORPO NELL'INTERPRETE
+  interpret_thought_semantically() trasferisce nel risultato i campi
+  corpo e corpo_parola richiesti dal prompt, così il salvataggio dei
+  pensieri può valorizzare correttamente badge e parola corporea.
 
 0.8.1 — FUSIONE DEL MODULO COGNIZIONE
   La classe Cognizione e i relativi override, stato, caricamento DNA e
@@ -3057,6 +3062,8 @@ class Cognizione(IsolaCognitiveEngine):
             "emotion_free": tonalita_free,
             "category_free": spinta_free,
             "theme": tema,
+            "corpo": str(raw.get("corpo") or "").strip().lower(),
+            "corpo_parola": str(raw.get("corpo_parola") or "").strip()[:60],
         }
         if trace_context:
             esito_traccia = str(raw.get("traccia_esito") or "").strip().lower()
