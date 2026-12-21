@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.8.8
+version: 0.8.9
+
+0.8.9 — PARSER JSON CONDIVISO
+  _extract_json_object() conserva la pulizia cognitiva e delega
+  l'estrazione bilanciata a estrai_oggetto_json() in isola_llm.
 
 0.8.8 — LETTORE WEBUI ACCORPATO ALLA MEMORIA
   Il recupero storico usa ricordi_webui da isola_memoria tramite import
@@ -1878,45 +1882,18 @@ class IsolaCognitiveEngine:
     # -----------------------------------------------------------------
     @staticmethod
     def _extract_json_object(text: str):
-        """Primo oggetto JSON bilanciato in un testo (None se assente)."""
+        """Pulisce la risposta cognitiva e delega l'estrazione JSON comune."""
         if not text:
             return None
-        # Rimuove eventuale ragionamento mescolato e recinti markdown.
+        # Mantiene la pulizia storica del motore cognitivo: tag completi
+        # e recinti Markdown vengono rimossi senza il taglio del Planner.
         for tag in ("think", "thinking", "analysis"):
             text = re.sub(rf"<{tag}>.*?</{tag}>", "", text,
                           flags=re.IGNORECASE | re.DOTALL)
         text = re.sub(r"```(?:json)?", "", text, flags=re.IGNORECASE)
-        start = text.find("{")
-        while start != -1:
-            depth = 0
-            in_string = False
-            escaped = False
-            for pos in range(start, len(text)):
-                ch = text[pos]
-                if in_string:
-                    if escaped:
-                        escaped = False
-                    elif ch == "\\":
-                        escaped = True
-                    elif ch == '"':
-                        in_string = False
-                    continue
-                if ch == '"':
-                    in_string = True
-                elif ch == "{":
-                    depth += 1
-                elif ch == "}":
-                    depth -= 1
-                    if depth == 0:
-                        try:
-                            data = json.loads(text[start:pos + 1])
-                            if isinstance(data, dict):
-                                return data
-                        except ValueError:
-                            pass
-                        break
-            start = text.find("{", start + 1)
-        return None
+        from isola_llm import estrai_oggetto_json
+
+        return estrai_oggetto_json(text)
 
     def _nearest_known_emotion(self, name: str):
         """Mappa un nome di tonalità (anche nuovo) sul set canonico."""
