@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.35
+version: 0.5.36
+
+0.5.36 — TIMEOUT DEGLI STRUMENTI ASINCRONI
+  Gli awaitable vengono eseguiti in un thread dedicato con limite di 60
+  secondi, anche quando il chiamante non ha un event loop attivo. Un timeout
+  interrompe l'attesa e restituisce un errore al ciclo tool.
 
 0.5.35 — ROTAZIONE NON DISTRUTTIVA DELL'AUDIT TOOL
   Il file attivo isola_tool_audit.jsonl viene ruotato oltre 5 MiB in un
@@ -218,6 +223,7 @@ _AUDIT_SENSIBILI = ("key", "token", "password", "secret", "authorization",
                     "base64", "content", "prompt", "system")
 _AUDIT_FILE = "isola_tool_audit.jsonl"
 _AUDIT_MAX_BYTES = 5 * 1024 * 1024
+_TIMEOUT_STRUMENTO_ASYNC_S = 60
 _AUDIT_LOCK = threading.Lock()
 
 _STRUMENTI_VISIVI = frozenset({
@@ -802,15 +808,13 @@ class Conversazione:
 
     @staticmethod
     def _esegui_awaitable_sync(risultato: Any) -> Any:
-        """Esegue un awaitable anche se il chiamante si trova in un event loop.
+        """Esegue un awaitable su thread dedicato con timeout complessivo.
 
-        Il thread dedicato evita di invocare asyncio.run sul loop già attivo.
+        Il thread separato evita asyncio.run dentro un event loop attivo e
+        consente di limitare l'attesa anche quando il chiamante non ha un loop.
+        In caso di timeout il thread daemon non può essere terminato in modo
+        sicuro: l'operazione può quindi completarsi in background.
         """
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return asyncio.run(risultato)
-
         risultato_thread: dict[str, Any] = {}
 
         def esegui() -> None:
@@ -823,7 +827,13 @@ class Conversazione:
             target=esegui, name="isola-tool-async", daemon=True
         )
         thread.start()
-        thread.join()
+        thread.join(timeout=_TIMEOUT_STRUMENTO_ASYNC_S)
+        if thread.is_alive():
+            raise TimeoutError(
+                f"strumento asincrono oltre il limite di "
+                f"{_TIMEOUT_STRUMENTO_ASYNC_S} secondi; "
+                "l'operazione può ancora terminare in background"
+            )
         if "errore" in risultato_thread:
             raise risultato_thread["errore"]
         return risultato_thread.get("valore")
