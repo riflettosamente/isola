@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.3
+version: 1.3.4
+
+1.3.4 — RISPOSTA VISIBILE DURANTE LA GENERAZIONE
+  La chat mostra i token appena arrivano da LM Studio. Il fumetto
+  provvisorio viene completato con il testo finale e il markup; se
+  Gemma avvia uno strumento, l'anteprima viene azzerata.
 
 1.3.3 — CHAT RISERVATA A ISOLA DURANTE AFK
   Il pulsante Invia viene disabilitato durante AFK; il campo resta
@@ -692,6 +697,8 @@ class FinestraQt(QMainWindow):
 
     segnale_pensiero = Signal(str, str, str, str, object)  # emozione, colore, testo, categoria, provenienza
     segnale_chat = Signal(str)                             # battuta di Isola
+    segnale_token = Signal(str)                            # token progressivo
+    segnale_stream_reset = Signal()                        # reset anteprima
     segnale_stato = Signal(str)                            # riga di servizio
     segnale_tool = Signal(object)                           # evento tool minimale
 
@@ -713,6 +720,8 @@ class FinestraQt(QMainWindow):
         self._coda_chat: list[str] = []
         self._chat_animando = False
         self._indicatore: Optional[QLabel] = None
+        self._fumetto_stream: Optional[QLabel] = None
+        self._stream_testo = ""
         self._tool_widget_in_corso: dict[str, QLabel] = {}
 
         self.setWindowTitle("Isola // Motore Cognitivo (Qt)")
@@ -724,10 +733,14 @@ class FinestraQt(QMainWindow):
         # callback: dal thread del Controllore al thread GUI
         self.segnale_pensiero.connect(self._aggiungi_pensiero)
         self.segnale_chat.connect(self._su_chat)
+        self.segnale_token.connect(self._su_token)
+        self.segnale_stream_reset.connect(self._su_stream_reset)
         self.segnale_stato.connect(self._su_stato)
         self.segnale_tool.connect(self._su_tool_evento)
         controllore._mostra_pensiero = self._cb_pensiero
         controllore._mostra_risposta = self._cb_chat
+        controllore._mostra_token = self._cb_token
+        controllore._reset_stream = self._cb_stream_reset
         controllore._mostra_stato = self._cb_stato
         controllore._mostra_tool = self._cb_tool
 
@@ -786,6 +799,12 @@ class FinestraQt(QMainWindow):
 
     def _cb_chat(self, testo: str) -> None:
         self.segnale_chat.emit(str(testo or ""))
+
+    def _cb_token(self, testo: str) -> None:
+        self.segnale_token.emit(str(testo or ""))
+
+    def _cb_stream_reset(self) -> None:
+        self.segnale_stream_reset.emit()
 
     def _cb_stato(self, testo: str) -> None:
         self.segnale_stato.emit(str(testo or ""))
@@ -903,12 +922,85 @@ class FinestraQt(QMainWindow):
         self._aggiungi_pensiero(emozione, colore, testo, categoria,
                                 provenienza)
 
+    def _su_token(self, testo: str) -> None:
+        """Mostra subito il testo ricevuto dal worker LLM, nel thread Qt."""
+        if not testo or self._chiuso:
+            return
+        f = self._fumetto_stream
+        if f is None:
+            self._etichetta_vuota.hide()
+            f = QLabel()
+            f.setObjectName("fumetto_isola")
+            f.setWordWrap(True)
+            f.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
+            f.setTextFormat(Qt.TextFormat.PlainText)
+            f._testo_pieno = ""
+            f._testo_visibile = ""
+            f._usa_html = False
+            f._segmenti_visibili = []
+            riga = QHBoxLayout()
+            riga.setContentsMargins(0, 0, 0, 0)
+            riga.addWidget(f)
+            riga.addStretch()
+            coda = 2 if self._indicatore is not None else 1
+            pos_ins = max(0, self._lay_chat.count() - coda)
+            self._lay_chat.insertLayout(pos_ins, riga)
+            self._fumetti.append(f)
+            self._fumetto_stream = f
+        self._stream_testo += testo
+        f._testo_pieno = self._stream_testo
+        f._testo_visibile = self._stream_testo
+        f.setText(self._stream_testo)
+        self._dimensiona_fumetto(f)
+        self._chat_animando = True
+        self._scorri_in_fondo()
+
+    def _su_stream_reset(self) -> None:
+        """Rimuove un'anteprima se il modello passa a una tool call."""
+        f = self._fumetto_stream
+        if f is not None:
+            f.hide()
+            f.setText("")
+            if f in self._fumetti:
+                self._fumetti.remove(f)
+        self._fumetto_stream = None
+        self._stream_testo = ""
+        self._chat_animando = False
+
     def _su_chat(self, testo: str) -> None:
-        """Arrivo di una risposta di Isola: toglie l'indicatore e avvia
-        la scrittura progressiva del fumetto."""
+        """Finalizza il fumetto progressivo o usa il percorso ordinario."""
         self._togli_indicatore()
         if not (testo or "").strip():
+            self._su_stream_reset()
             return
+        f = self._fumetto_stream
+        if f is not None and self._stream_testo:
+            blocchi = _blocchi_markup(testo)
+            f._testo_pieno = "".join(
+                pezzo for blocco in blocchi for pezzo, _ in blocco
+            ) or testo
+            f._usa_html = any(
+                tag is not None for blocco in blocchi for _, tag in blocco
+            )
+            f._segmenti_visibili = [
+                (pezzo, tag) for blocco in blocchi for pezzo, tag in blocco
+            ]
+            f._testo_visibile = f._testo_pieno
+            f.setTextFormat(
+                Qt.TextFormat.RichText if f._usa_html
+                else Qt.TextFormat.PlainText)
+            if not f._segmenti_visibili:
+                f._segmenti_visibili = [(testo, None)]
+                f._testo_visibile = testo
+            self._aggiorna_testo_fumetto(f)
+            self._dimensiona_fumetto(f)
+            self._fumetto_stream = None
+            self._stream_testo = ""
+            self._chat_animando = False
+            return
+        if f is not None:
+            self._su_stream_reset()
         if ANIMA_RISPOSTE:
             self._coda_chat.append(testo)
             if not self._chat_animando:
