@@ -144,7 +144,9 @@ def _ultimi_caratteri(testo: str, limite: int) -> str:
         return testo
     coda = testo[-limite:]
     separatore = coda.find("\n")
-    if separatore >= 0:
+    # Se il carattere prima della coda è newline, il taglio coincide
+    # già con un confine: conserva la prima battuta completa.
+    if testo[-limite - 1] != "\\n" and separatore >= 0:
         coda = coda[separatore + 1:]
     return coda.strip()
 
@@ -261,7 +263,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
 
 
 RIPRESA_SYSTEM_PROMPT = """Isola stava svolgendo un'attività autonoma quando Emi è tornato a scrivere. L'attività è stata sospesa: da allora nessun passo è stato eseguito, e i passi già completati sono conservati.
-Ora Emi ha finito di scrivere e Isola deve decidere se riprendere l'attività da dove si era fermata.Rispondi SOLO con un JSON: {"esito": "riprendi" | "abbandona", "motivo": "..."}.
+Ora Emi ha finito di scrivere e Isola deve decidere se riprendere l'attività da dove si era fermata.\nRispondi SOLO con un JSON: {"esito": "riprendi" | "abbandona", "motivo": "..."}.
 - "riprendi" se l'attività ha ancora senso nella situazione attuale.
 - "abbandona" solo se non ha più senso, o se la situazione è cambiata a tal punto che portarla a termine sarebbe sbagliato o fuorviante.
 - Non stabilisci tu se l'attività è stata completata: lo sa il motore. Qui decidi SOLO se vale la pena riprenderla.
@@ -540,23 +542,21 @@ class IsolaPlanner:
             and origine == "Emi"
             and attivita_condivisa.strip()
         )
-        if valuta_conclusione_condivisa:
-            system += """
 
-VALUTAZIONE DELLA CONCLUSIONE DELL'ATTIVITÀ CONDIVISA:
-Ricevi un blocco separato che descrive un'attività condivisa ancora aperta.
-Valuta il messaggio corrente di Emi e restituisci SEMPRE il booleano JSON
-"attivita_condivisa_conclusa". Usa true soltanto se Emi dichiara chiaramente
-che quell'attività è terminata e non intende proseguirla. Usa false per
-qualsiasi cambio di argomento o di obiettivo, proposta di un'altra attività,
-pausa, prosecuzione, ripresa o messaggio ambiguo. Un'attività diversa non
-chiude quella precedente. Non interpretare una domanda, un'ipotesi o una
-frase incerta come conclusione. Questa decisione è indipendente da
-"azione", "condivisa" e "rifiuto": non modificare quei campi per farli
-coincidere. Il campo deve essere presente anche se "azione" è false o se
-restituisci un rifiuto.
-"""
         user = ""
+        if valuta_conclusione_condivisa:
+            user += (
+                "ISTRUZIONE CONDIZIONALE — CONCLUSIONE ATTIVITÀ CONDIVISA:\\n"
+                "Valuta il messaggio corrente rispetto all'attività condivisa "
+                "aperta e restituisci SEMPRE il booleano JSON "
+                "\\"attivita_condivisa_conclusa\\". True soltanto se Emi dichiara "
+                "chiaramente conclusa proprio quell'attività e non intende "
+                "proseguirla. False per cambio di argomento/obiettivo, nuova "
+                "attività, pausa, prosecuzione, ripresa o ambiguità. Un'attività "
+                "diversa non chiude la precedente. La decisione è indipendente "
+                "da azione, condivisa e rifiuto; il campo va incluso anche se "
+                "azione è false o il piano è un rifiuto.\\n\\n"
+            )
         if conversation.strip():
             user += (
                 "Contesto recente della conversazione "
