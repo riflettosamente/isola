@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `e0063d5bcf6b2d04ef2d5795fcf3c6cdb47e6536`
-**Ultimo passaggio:** conversazione 0.5.34, ottimizzazioni mirate del percorso memoria e degli strumenti visivi.
+**HEAD codice:** `74d9a12341a399b460169281ea120794585b481f`
+**Ultimo passaggio:** conversazione 0.5.35, rotazione non distruttiva dell'audit strumenti oltre 5 MiB.nversazione 0.5.34, ottimizzazioni mirate del percorso memoria e degli strumenti visivi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.34 | `7ddcc7664d74777cd6e47125943f104653ceb036` |
+| `isola_conversazione.py` | 0.5.35 | `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1203,3 +1203,17 @@ Gli import locali di `HOUSE_ROOM_NAMES` e `isola_posizioni` restano intenzionalm
 
 **Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
 **Non eseguiti:** `py_compile`, test automatici, test MemoryVision reali o prova runtime Windows/LM Studio.
+
+
+## Passaggio mirato 5 — rotazione non distruttiva audit strumenti
+
+**Codice:** `isola_conversazione.py` v0.5.35  
+**Commit codice:** `74d9a12341a399b460169281ea120794585b481f`  
+**Blob:** `b7020d4579d7dc3fdafbcf72c8e09f4de4eae007`
+
+`isola_tool_audit.jsonl` mantiene un file attivo con soglia di 5 MiB. Prima di aggiungere una riga che supererebbe la soglia, il file attivo viene rinominato in un archivio con data e ora (`isola_tool_audit_YYYYMMDD_HHMMSS.jsonl`). In caso di collisione viene aggiunto un progressivo. La scrittura successiva crea un nuovo file attivo. Un lock di processo protegge la sequenza controllo-dimensione, rotazione e append da scritture concorrenti nello stesso processo. Gli archivi non vengono cancellati né limitati nel numero.
+
+La soglia è verificata prima dell'append: il file attivo può superarla solo se una singola riga fosse più grande della soglia. La rotazione non copre coordinamento fra processi distinti che scrivano contemporaneamente nella stessa cartella.
+
+**Verifiche statiche GitHub:** 9/9 positive (versione, soglia 5 MiB, lock, controllo dimensione, archivio datato, collisioni, rename non distruttivo, append successivo, assenza di cancellazione archivi).  
+**Non eseguiti:** `py_compile`, test automatici, test con file oltre soglia o prova runtime Windows/LM Studio.
