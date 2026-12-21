@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** `1836dda4dca1e3905eb81419581eeb382790bf5f`
+**HEAD codice:** `3a351df2c005029c7c42d7e27b3fb3a9c8320495`
 **Ultimo passaggio:** conversazione 0.5.30, protezione delle date mnemoniche non valide; rimozione del file legacy `isola_pensiero.pyw`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.31 | `588774bfcb08e9f9cf0f3f29eb9bcdd9df8e4a0a` |
+| `isola_conversazione.py` | 0.5.32 | `0af83a665c0784976bc43f344dff7be1b8a47895` |
 | `isola_pianificatore.py` | 0.17.2 | `6b405d886cbd00e5f1002100b396eb71ce83ca23` |
 | `isola_llm.py` | 0.1.7 | `4902d1d1034b3bac55ec8a335e5ceab0970e1dca` |
 | `isola_cognitive_engine.py` | 0.8.0 | `4ec5682b215d89a43c99b9bf29e4d4ecb0a9b3e1` |
@@ -1159,3 +1159,15 @@ Quando una richiesta mnemonica contiene una data impossibile, oltre a saltare la
 
 **Controlli statici GitHub:** 8/8 positivi (versione, ramo data non valida, elenco dei sei tool di recupero esclusi, filtro applicato al payload, rimozione di `tools` quando vuoto, conservazione degli eventuali tool non mnemonici, allineamento di `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt`).  
 **Non eseguiti:** `py_compile`, test automatici, test con LM Studio o prova runtime Windows.
+
+
+## Passaggio mirato 2 — quota per singola ricerca mnemonica
+
+**Codice:** `isola_conversazione.py` v0.5.32  
+**Commit codice:** `3a351df2c005029c7c42d7e27b3fb3a9c8320495`  
+**Blob:** `0af83a665c0784976bc43f344dff7be1b8a47895`
+
+Il budget complessivo del recupero preliminare resta di 12.000 caratteri. È stato aggiunto `MAX_CARATTERI_PER_RICERCA_MEMORIA = 3000`: ogni singolo risultato viene limitato al minore tra il residuo globale e 3.000 caratteri. Il marker di troncamento distingue il raggiungimento del limite per singola ricerca dal limite complessivo. La regola vale per tutte le fonti che passano da `_aggiungi_ricerca`, incluse letture dei diari e fallback WebUI.
+
+**Verifiche statiche GitHub:** da eseguire dopo l'aggiornamento documentale.  
+**Non eseguiti:** `py_compile`, test automatici, misurazioni reali dei risultati e prova runtime Windows/LM Studio.
