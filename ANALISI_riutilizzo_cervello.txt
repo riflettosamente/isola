@@ -1,6 +1,6 @@
-version: 2.51.0
+version: 2.52.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.51.0 — 21-12-2026
+Versione: 2.52.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 9572ed4957208cb556fa43b0cf8cc5c4190a5b28.
+- Snapshot del codice analizzato: 685d52bd956637274da88f69fced72f6176f43ab.
 - VERIFICA.md aggiornato al passaggio 4 di isola_conversazione.py,
-  commit: 814729eae89cd8bbc02cb178132efc0c8953dabf.
+  commit: 55d32aa275ac76712f98c55105bcf89b335f36f0.
 - Questo snapshot include l'ottimizzazione del motore cognitivo fino a v0.8.0, la finestra Qt v1.3.8 con helper UI consolidati e la rimozione dei moduli legacy e dello script diagnostico ispeziona_webui.py.
 - L'ultimo intervento ha aggiornato isola_conversazione.py e i due documenti di verifica; nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
 
@@ -35,7 +35,7 @@ isola_controllore.py             1.4.1      Controllore, AFK, report,
 isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.2     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.1     Episodi operativi e passi
-isola_conversazione.py           0.5.28     Chat, prompt, strumenti
+isola_conversazione.py           0.5.29     Chat, prompt, strumenti
 isola_llm.py                     0.1.7      Worker unico verso LM Studio
 isola_memoria.py                 0.2.7      SQLite e proiezione
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
@@ -1421,3 +1421,27 @@ del modello.
 
 Controlli statici GitHub: 10/10 positivi. Non eseguiti py_compile,
 test automatici, test con database reali o prove runtime Windows/LM Studio.
+
+
+==============================================================
+AGGIORNAMENTO 2.52.0 — CONVERSAZIONE v0.5.29
+21-12-2026
+==============================================================
+
+Commit codice: 685d52bd956637274da88f69fced72f6176f43ab
+Blob isola_conversazione.py: 46d588d73c5a0141127012175bc29e877723a6cd
+Commit VERIFICA.md: 55d32aa275ac76712f98c55105bcf89b335f36f0
+
+Corretto un UnboundLocalError nel recupero mnemonico. Il controllo
+per decidere se consultare list_memories leggeva parole_ricerca
+prima della sua assegnazione. Ora parole_ricerca viene inizializzata
+da termini prima del primo utilizzo.
+
+Il comportamento delle ricerche resta invariato: quando non ci sono
+termini specifici, list_memories può essere consultato; quando ci sono
+termini, proseguono le ricerche separate già previste. Nessuna modifica
+a fonti, strumenti, argomenti, budget, database o prompt.
+
+Controlli statici: 4/4 positivi. Non eseguiti py_compile, test
+automatici o nuova prova runtime Windows. La conferma finale richiede
+ripetere il test mnemonico che aveva generato il traceback.
