@@ -1,6 +1,6 @@
-version: 2.75.0
+version: 2.76.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.75.0 — 21-12-2026
+Versione: 2.76.0 — 21-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 4a4061448a6251c68748694fbdf0437bcfec17db.
+- Snapshot del codice analizzato: 6d071348149b4c3a277affee391e90b21858528d.
 - VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
   commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
 - Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
@@ -1939,3 +1939,21 @@ Eliminato `impulsi_isola.py` (v0.3.0), utility standalone non importata dal runt
 La rimozione non modifica il riconoscimento cognitivo della categoria DESIDERIO, il pannello SEZ-11, le intuizioni, `isola_thoughts.jsonl` o gli archivi dei desideri già esistenti. Non viene introdotta alcuna pubblicazione automatica dei desideri in chat.
 
 Verifica statica dei riferimenti al modulo e della conservazione delle componenti desideri: eseguita. Non eseguiti `py_compile`, test automatici o prova runtime.
+
+
+## Estrazione del lettore JSONL condiviso
+
+**Commit codice finale:** `6d071348149b4c3a277affee391e90b21858528d`
+
+**File aggiornati:**
+- `isola_memoria.py` v0.2.9, blob `3137dc01236162d0e12cad6b6790fe5696aa840d`
+- `isola_controllore.py` v1.4.6, blob `c48a8245a12968b1260e10a802db138a38414bf8`
+- `isola_customtkinter.pyw` v1.8.8, blob `1e7c1a7ca3545a5f3cd553256dca5a2a660dd69b`
+
+Aggiunta in `isola_memoria.py` la funzione condivisa `leggi_jsonl(percorso)`. Il lettore opera in sola lettura, ignora righe vuote e record JSON malformati e restituisce una lista vuota per file assente o errore di I/O. I valori JSON validi vengono mantenuti senza filtri aggiuntivi.
+
+Il Controllore e la shell importano la funzione da `isola_memoria`; le due implementazioni locali sono state rimosse e tutti i rispettivi chiamanti aggiornati. Non sono stati modificati il lettore con cache e lock del motore cognitivo né quello specifico dello strumento memoria cognitiva: hanno responsabilità e contratti distinti.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test su JSONL reali o prova runtime Windows.
