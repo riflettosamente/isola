@@ -1,6 +1,6 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.0
+version: 0.6.1
 
 0.6.0 — AFFIDABILITÀ OSSERVAZIONI E NOTE
   Separa osservazioni appena analizzate, note storiche ed errori parziali.
@@ -61,11 +61,49 @@ requirements: pydantic, requests, pillow
 """
 
 import base64
+import os
 from pathlib import Path
 import re
 import shutil
+import tempfile
 import requests
 from pydantic import BaseModel, Field
+
+def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
+    """Accetta solo un nome semplice e risolve il percorso dentro cartella."""
+    nome = str(nome or "").strip()
+    if not nome or Path(nome).name != nome or "/" in nome or "\\" in nome:
+        raise ValueError("Indicare soltanto il nome del file, senza percorsi.")
+    percorso = (cartella / nome).resolve()
+    try:
+        percorso.relative_to(cartella.resolve())
+    except ValueError as exc:
+        raise ValueError("Percorso non consentito fuori da memoryvision.") from exc
+    return percorso
+
+
+def _scrivi_testo_atomico(percorso: Path, contenuto: str) -> None:
+    """Sostituisce un file solo dopo aver scritto e sincronizzato il temporaneo."""
+    temporaneo = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n",
+            dir=str(percorso.parent), prefix=f".{percorso.name}.",
+            suffix=".tmp", delete=False,
+        ) as file_tmp:
+            temporaneo = Path(file_tmp.name)
+            file_tmp.write(contenuto)
+            file_tmp.flush()
+            os.fsync(file_tmp.fileno())
+        os.replace(str(temporaneo), str(percorso))
+        temporaneo = None
+    finally:
+        if temporaneo is not None:
+            try:
+                temporaneo.unlink(missing_ok=True)
+            except OSError:
+                pass
+
 
 # ---------------------------------------------------------------------
 # FORMATO DELLA NOTA — marcatori stabili, letti anche da fuori
@@ -475,7 +513,7 @@ class Tools:
                     indice += 1
                 shutil.copy2(txt_path, backup)
 
-            txt_path.write_text(content, encoding="utf-8")
+            _scrivi_testo_atomico(txt_path, content)
             dettaglio_backup = (
                 f" Copia precedente: '{backup.name}'."
                 if backup is not None
@@ -497,36 +535,47 @@ class Tools:
         try:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
 
-            old_img_path = (folder_path / old_filename).resolve()
-            if (
-                not str(old_img_path).startswith(str(folder_path))
-                or not old_img_path.exists()
-            ):
+            old_img_path = _percorso_figlio_sicuro(folder_path, old_filename)
+            if old_img_path.suffix.lower() not in {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}:
+                return "Errore: il file indicato non ha un'estensione immagine supportata."
+            if not old_img_path.is_file():
                 return f"Errore: Il file immagine '{old_filename}' non è stato trovato o non è accessibile."
 
-            old_txt_path = old_img_path.with_suffix(".txt")
+            old_txt_path = _percorso_figlio_sicuro(folder_path, old_img_path.with_suffix(".txt").name)
+            if old_txt_path.exists() and not old_txt_path.is_file():
+                return "Errore: la nota associata non è un file regolare."
 
-            ext = old_img_path.suffix
-            if not Path(new_filename).suffix:
-                new_filename = f"{new_filename}{ext}"
+            nome_nuovo = str(new_filename or "").strip()
+            if not nome_nuovo or Path(nome_nuovo).name != nome_nuovo or "/" in nome_nuovo or "\\" in nome_nuovo:
+                return "Errore di sicurezza: indica solo il nuovo nome del file."
+            if not Path(nome_nuovo).suffix:
+                nome_nuovo = f"{nome_nuovo}{old_img_path.suffix}"
 
-            new_img_path = (folder_path / new_filename).resolve()
-            if not str(new_img_path).startswith(str(folder_path)):
-                return "Errore di sicurezza: percorso di destinazione non consentito."
+            new_img_path = _percorso_figlio_sicuro(folder_path, nome_nuovo)
+            if new_img_path.suffix.lower() not in {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"}:
+                return "Errore: il nuovo nome deve mantenere un'estensione immagine supportata."
+            new_txt_path = _percorso_figlio_sicuro(folder_path, new_img_path.with_suffix(".txt").name)
 
-            new_txt_path = new_img_path.with_suffix(".txt")
+            if new_img_path.exists() or new_txt_path.exists():
+                return f"Errore: esiste già un file di destinazione per '{nome_nuovo}'."
 
-            if new_img_path.exists():
-                return f"Errore: Esiste già un file con il nome '{new_filename}'."
-
+            ha_nota = old_txt_path.is_file()
             old_img_path.rename(new_img_path)
+            try:
+                if ha_nota:
+                    old_txt_path.rename(new_txt_path)
+            except Exception:
+                try:
+                    new_img_path.rename(old_img_path)
+                except OSError as rollback_error:
+                    raise RuntimeError(
+                        "Rinomina della nota fallita e rollback dell'immagine non riuscito: "
+                        f"{rollback_error}"
+                    )
+                raise
 
-            txt_status = "senza file txt associato"
-            if old_txt_path.exists():
-                old_txt_path.rename(new_txt_path)
-                txt_status = "e del relativo file .txt"
-
-            return f"Successo: Ricordo rinominato in '{new_filename}' ({txt_status})."
+            txt_status = "e del relativo file .txt" if ha_nota else "senza file txt associato"
+            return f"Successo: Ricordo rinominato in '{nome_nuovo}' ({txt_status})."
 
         except Exception as e:
             return f"Errore critico durante la rinomina: {str(e)}"
@@ -540,10 +589,13 @@ class Tools:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
             folder_path.mkdir(parents=True, exist_ok=True)
             valid_extensions = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".gif"}
-            all_images = [
-                f for f in folder_path.iterdir()
-                if f.is_file() and f.suffix.lower() in valid_extensions
-            ]
+            all_images = sorted(
+                (
+                    f for f in folder_path.iterdir()
+                    if f.is_file() and f.suffix.lower() in valid_extensions
+                ),
+                key=lambda p: p.name.casefold(),
+            )
 
             osservazioni = []
             note_storiche = []
@@ -559,7 +611,14 @@ class Tools:
                         errori.append(f"{img.name}: nota non leggibile ({type(exc).__name__}).")
                         continue
                     nota = leggi_nota(description)
-                    if query_lower and query_lower not in img.name.casefold() and query_lower not in description.casefold():
+                    campi_ricerca = (
+                        img.name, nota.get("titolo", ""),
+                        nota.get("osservazione", ""), nota.get("impressione", ""),
+                        nota.get("emozione", ""),
+                    )
+                    if query_lower and not any(
+                        query_lower in str(campo).casefold() for campo in campi_ricerca
+                    ):
                         continue
                     etichetta = (
                         "NOTA STORICA, NON VERIFICATA SUI PIXEL IN QUESTA CONSULTAZIONE"
@@ -576,11 +635,20 @@ class Tools:
                 # Gli errori restano separati e non diventano corrispondenze.
                 try:
                     description = self._analyze_image_in_background(img)
-                    nota = normalizza_analisi(description)
+                    # L'analizzatore restituisce già testo normalizzato e formattato.
+                    # Qui estraiamo i campi per applicare lo stesso filtro delle note esistenti.
+                    nota = leggi_nota(description)
                     if not nota["osservazione"].strip():
                         raise ValueError("osservazione vuota")
-                    txt_path.write_text(description, encoding="utf-8")
-                    if query_lower and query_lower not in img.name.casefold() and query_lower not in description.casefold():
+                    _scrivi_testo_atomico(txt_path, description)
+                    campi_ricerca = (
+                        img.name, nota.get("titolo", ""),
+                        nota.get("osservazione", ""), nota.get("impressione", ""),
+                        nota.get("emozione", ""),
+                    )
+                    if query_lower and not any(
+                        query_lower in str(campo).casefold() for campo in campi_ricerca
+                    ):
                         continue
                     osservazioni.append(
                         f"NUOVA OSSERVAZIONE DIRETTA DEI PIXEL: [{img.name}]\n{description}\n"
