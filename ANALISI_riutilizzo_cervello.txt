@@ -1264,3 +1264,19 @@ conversione RGB. L'originale su disco resta invariato.
 
 Controlli statici GitHub: 8/8 positivi. Non eseguiti py_compile, test con
 immagini campione o prove runtime con LM Studio.
+
+
+AGGIORNAMENTO 2.46.0 — MEMORIA VISIVA v0.6.4: LIMITE ANALISI
+
+Commit codice: 90fa65874ecea429c9dc97de9ec5b3ef4efa22e3
+Blob isola_strumento_memoria_visiva.py: 470f985b172367c5d89c2b03cfe292c9dbf740a5
+
+`check_visual_memories()` avvia al massimo tre nuove analisi multimodali
+per chiamata. Il contatore considera anche i tentativi falliti. Tutte le
+note già presenti continuano a essere lette; le immagini senza nota oltre
+il limite restano intatte e sono conteggiate nel messaggio di rinvio.
+Se non è stato trovato alcun risultato ma alcune immagini sono rinviate,
+la risposta comunica il rinvio invece di dichiarare l'archivio vuoto.
+
+Controlli statici GitHub: 10/10 positivi. Non eseguiti py_compile,
+test automatici o runtime con LM Studio.
