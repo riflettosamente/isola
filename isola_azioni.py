@@ -1,6 +1,10 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.1
-version: 0.12.1
+version: 0.12.2
+
+0.12.2 — SCRITTURA ATOMICA DELLA MATRICE
+  _aggiorna_matrice() riutilizza _scrivi_matrice(), evitando la scrittura
+  diretta del JSON con write_text().
 
 0.12.1 — PRESERVA LE INTERAZIONI CORPOREE
   Gli aggiornamenti della posizione passano dalla scrittura condivisa
@@ -679,11 +683,7 @@ class IsolaActionEngine:
         if str(dati.get("room") or "") == stanza:
             return                      # gia' coerente: nessuna scrittura
         dati["room"] = stanza
-        try:
-            percorso.write_text(json.dumps(dati, ensure_ascii=False),
-                                encoding="utf-8")
-        except OSError:
-            LOGGER.exception("Matrice azione non aggiornata: %s", percorso)
+        _scrivi_matrice(percorso, dati)
 
     def complete_current_step(self) -> ActionEvent:
         episode = self._episode
