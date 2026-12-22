@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** a10fb4b806be8ff84d61e74f60e01d0263d5c66e
-**Ultimo passaggio:** cache HTTP Visione Web e lettura presenza su variazione del file.
+**HEAD codice:** 33e1a87cf67f3a0088696bdec6d55343b172b50f
+**Ultimo passaggio:** lettura presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -14,9 +14,30 @@
 | `isola_controllore.py` | 1.4.8 | `dd1a421b016ec2e7e640a000810e74f03136a440` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.0 | `0f7c8774230dc576764dae20c13b310be1390cea` |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.4 | `9a300b2129a99c1ea59559b87db42bb9da6ccfe6` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.5 | `189fefa0b25f1748a151081698bc57931dcf6364` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 8 — lettura a ritroso della memoria cognitiva
+
+**Codice:** `isola_strumento_memoria_cognitiva.py` v0.3.5  
+**Commit codice finale:** `33e1a87cf67f3a0088696bdec6d55343b172b50f`  
+**Blob:** `189fefa0b25f1748a151081698bc57931dcf6364`
+
+Modifiche:
+- Nuovo iteratore `_iter_jsonl_da_fondo()`: legge a blocchi binari dalla fine, decodifica le righe e restituisce soltanto record JSON dict validi. Le righe vuote/malformate e i record non-dict sono ignorati.
+- `leggi_ultimi_pensieri()` interrompe la scansione dopo il numero richiesto, poi restituisce i record in ordine cronologico.
+- `leggi_ultime_intuizioni()` scansiona dal fondo fino a trovare il limite di record UNEXPLORED/RESTING, oppure gli ultimi record di tutti gli stati se richiesto.
+- `battito_finestra()` recupera soltanto l'ultimo record valido.
+- `_giorni_disponibili()` usa un set per il controllo dei duplicati, conservando l'ordine originale.
+
+`check_awakening()` mantiene il campionamento casuale sull'archivio completo: i file di pensieri e intuizioni sono già limitati dal motore, quindi non viene alterata la popolazione del campione.
+
+**Controlli statici:** lettura binaria a blocchi; split su newline; decodifica UTF-8 tollerante; filtro dict; arresto anticipato per pensieri e intuizioni; ordine cronologico; ultimo record per heartbeat; set per giorni; distinzione dei messaggi di archivio vuoto.
+
+**Non ancora verificato:** `py_compile`, test con JSONL campione/malformato, riga più lunga del blocco, confronto risultati con il lettore completo e runtime.
+
+---
 
 ## Passaggio 7 — lettura presenza solo quando cambia il file
 
