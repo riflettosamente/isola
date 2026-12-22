@@ -1870,6 +1870,7 @@ class FinestraQt(QMainWindow):
             lista.setCurrentRow(0)
         elif lista.currentItem() is None:
             self._mostra_racconto_giardino(None)
+        self._aggiorna_sensazioni_giardino()
 
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
