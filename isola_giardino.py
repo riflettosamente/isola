@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.25.0
+Introduce la certificazione finale del manoscritto e protegge COMPLETATO.
+
 Versione 1.24.0
 Registra la valutazione delle note di Emi e sincronizza il confronto sotto lock.
 
@@ -59,7 +62,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.24.0"
+VERSIONE = "1.25.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -965,6 +968,63 @@ class ArchivioGiardino:
                 "punto_ripresa": punto, "timestamp": timestamp, "fase": fase,
             }
 
+    def registra_validazione_finale_racconto(
+        self, contesto: dict[str, Any], valutazione: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Registra l'esito finale solo in VALIDAZIONE e sul testo corrente."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve un contesto del manoscritto in sola lettura.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        manoscritto = str(contesto.get("manoscritto") or "")
+        if not identificativo or not titolo or not manoscritto.strip():
+            raise ValueError("Contesto di validazione incompleto.")
+        if not isinstance(valutazione, dict):
+            raise ValueError("Esito della validazione non valido.")
+        decisione = str(valutazione.get("decisione") or "").strip().casefold()
+        motivazione = str(valutazione.get("motivazione") or "").strip()
+        controlli = valutazione.get("controlli")
+        if decisione not in {"valida", "richiede_revisione"} or not motivazione:
+            raise ValueError("La validazione deve contenere un esito e una motivazione.")
+        if not isinstance(controlli, list) or not controlli or any(
+            not str(voce).strip() for voce in controlli
+        ):
+            raise ValueError("La validazione finale deve riportare i controlli eseguiti.")
+        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            percorso_testo = cartella / "racconto.md"
+            corrente = percorso_testo.read_text(encoding="utf-8") if percorso_testo.is_file() else ""
+            if (
+                str(metadati.get("titolo") or "").strip() != titolo
+                or str(metadati.get("fase") or "").upper() != "VALIDAZIONE"
+                or hashlib.sha256(corrente.encode("utf-8")).hexdigest() != impronta
+            ):
+                raise ErroreGiardino(
+                    "Il racconto è cambiato o non è in VALIDAZIONE; esito non registrato."
+                )
+            timestamp = _ora_iso()
+            record = {
+                "decisione": decisione,
+                "motivazione": motivazione[:1600],
+                "controlli": [str(x).strip()[:300] for x in controlli[:12]],
+                "impronta_manoscritto": impronta,
+                "validata_il": timestamp,
+            }
+            metadati["validazione_finale"] = record
+            if decisione == "richiede_revisione":
+                metadati["fase"] = "REVISIONE"
+                metadati["stato"] = "REVISIONE"
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso_meta, metadati)
+            return {"id": identificativo, "decisione": decisione,
+                    "impronta_manoscritto": impronta, "timestamp": timestamp}
+
     def applica_valutazione_manoscritto(
         self, contesto: dict[str, Any], valutazione: dict[str, Any],
     ) -> dict[str, Any]:
@@ -1174,6 +1234,25 @@ class ArchivioGiardino:
         percorso_meta = cartella / "metadati.json"
         metadati = _leggi_json(percorso_meta)
         precedente = str(metadati.get("fase") or "IDEAZIONE").upper()
+        if nuova_fase == "COMPLETATO":
+            manoscritto_path = cartella / "racconto.md"
+            if not manoscritto_path.is_file():
+                raise ErroreGiardino("Impossibile completare: manoscritto assente.")
+            manoscritto_corrente = manoscritto_path.read_text(encoding="utf-8")
+            impronta_corrente = hashlib.sha256(manoscritto_corrente.encode("utf-8")).hexdigest()
+            certificazione = metadati.get("validazione_finale")
+            if (
+                precedente != "VALIDAZIONE"
+                or not isinstance(certificazione, dict)
+                or certificazione.get("decisione") != "valida"
+                or certificazione.get("impronta_manoscritto") != impronta_corrente
+                or not str(certificazione.get("motivazione") or "").strip()
+                or not str(certificazione.get("validata_il") or "").strip()
+            ):
+                raise ErroreGiardino(
+                    "Completamento negato: serve una validazione finale positiva "
+                    "riferita esattamente al manoscritto corrente."
+                )
         if precedente == "PAUSA":
             raise ErroreGiardino(
                 "Il racconto è in pausa: usa riprendi_racconto() prima di cambiare fase."
