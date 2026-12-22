@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.13 | `df757cf437c8044f756a8a17a0e3a6540934434c` |
-| `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7`
-| `isola_giardino.py` | 1.5.0 | `1bad5da829c6c4bedd7423abb25c9290c0381d33`
+| `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7`
+| `isola_giardino.py` | 1.5.0 | `1bad5da829c6c4bedd7423abb25c9290c0381d33` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
-| `isola_customtkinter.pyw` | 1.8.17 | `d8c5f6ce7deb725df76fef11217b12d9d60dbd05`
+| `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -2536,5 +2536,5 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - Nessuna chiamata di generazione dedicata, nessun nuovo motore, nessuna modifica a temperatura, token o altri parametri. La normale interpretazione semantica e la finalizzazione delle intuizioni restano invariate.
 - Limite noto: la coda è volatile e si perde alla chiusura dell'app; il documento originale rimane nel Giardino. La persistenza della coda e una decisione esplicita di conservazione/scarto sono ancora da implementare.
 
-**Controlli statici:** da completare con refetch finale.
+**Controlli statici:** 16/16 asserzioni mirate positive dopo refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test di concorrenza o prova runtime Windows/LM Studio.
