@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.1
+version: 1.4.2
+
+1.4.2 — PRIORITÀ ALL'ULTIMA DECISIONE AFK
+  Il blocco AFK resta visibile quando la decisione senza episodio operativo
+  si riferisce all'ultimo episodio terminale precedente, ma cede il posto
+  a un episodio successivo avviato da Emi.
 
 1.4.1 — STREAMING CHAT PIÙ STABILE
   I frammenti token vengono accorpati in brevi finestre GUI prima di
@@ -2267,7 +2272,18 @@ class FinestraQt(QMainWindow):
         # mantengono la vista attuale.
         afk = getattr(self.ctrl, "afk", None)
         episodio_afk = str(episodio.get("type") or "") == "AFK"
-        if isinstance(afk, dict) and (episodio_afk or not episodio):
+        decisione_afk_su_episodio_precedente = bool(
+            isinstance(afk, dict)
+            and afk.get("precedente_episode_id")
+            and str(afk.get("precedente_episode_id"))
+                == str(episodio.get("id") or "")
+            and str(episodio.get("status") or "")
+                in ("COMPLETATO", "ANNULLATO")
+        )
+        if isinstance(afk, dict) and (
+            episodio_afk or not episodio
+            or decisione_afk_su_episodio_precedente
+        ):
             decisione = ("attività condivisa"
                          if str(afk.get("decisione")) == "condivisa"
                          else "tempo libero")
