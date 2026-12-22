@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 81f7d0ef5913e10b25da5a66e518a0586cbdfdc4
-**Ultimo passaggio:** valutazione autonoma delle suggestioni nel ciclo AFK (Passaggio 66).
+**Snapshot codice verificato:** a8a5670773e46772545ae240979bd6827d66949b
+**Ultimo passaggio:** rielaborazione autoriale versionata delle suggestioni (Passaggio 67).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.18 | `7b9d03da639c93c8bc24b3234dc27ccdf02c5a2f` |
-| `isola_finestra_qt_modificato.py` | 1.8.6 | `c0177b1db4aedd33018232249f3f333d143b153f` |
-| `isola_giardino.py` | 1.9.1 | `3b9c81c86a3c05ff569036ccf4cfa60b2bf8f731` |
+| `isola_cognitive_engine.py` | 0.9.19 | `a0a1eb7c3094828f24fd47da3a23cddb804ea10d` |
+| `isola_finestra_qt_modificato.py` | 1.8.7 | `b6e165c13674e58a211c8fbe2c6dc3f1ce5dc14b` |
+| `isola_giardino.py` | 1.10.0 | `60870018907cb8d21c4f18934f3ddd66a7184c54` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.19 | `20b021e7761255c564998bf5645cf0e3f119c689` |
+| `isola_customtkinter.pyw` | 1.8.20 | `884d854fb852e555d7e8e4588104d064693342fc` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,27 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 67 — rielaborazione autoriale versionata delle suggestioni
+
+**Codice:**
+- \`isola_giardino.py\` 1.10.0, blob \`60870018907cb8d21c4f18934f3ddd66a7184c54\`.
+- \`isola_cognitive_engine.py\` 0.9.19, blob \`a0a1eb7c3094828f24fd47da3a23cddb804ea10d\`.
+- \`isola_customtkinter.pyw\` 1.8.20, blob \`884d854fb852e555d7e8e4588104d064693342fc\`.
+- \`isola_finestra_qt_modificato.py\` 1.8.7, blob \`b6e165c13674e58a211c8fbe2c6dc3f1ce5dc14b\`.
+- Commit codice conclusivo: \`a8a5670773e46772545ae240979bd6827d66949b\`.
+
+**Controlli statici:**
+- La nuova API crea uno snapshot Markdown della suggestione prima di sostituirne il contenuto.
+- Il salvataggio richiede una decisione \`rielabora\` già applicata, una proposta esplicita non salvata, ID e titolo corrispondenti.
+- Il contenuto corrente viene confrontato con quello letto dal dossier; una modifica concorrente rende obsoleta la proposta e la rifiuta.
+- La nuova versione deve essere diversa, sufficientemente completa e accompagnata da una motivazione e dall'aspetto ripensato.
+- Il nuovo contenuto viene salvato con stato \`RIELABORATA\`; il diario conserva motivazione e nucleo mantenuto.
+- Il ciclo AFK controlla nuovamente cancellazione, stato chat e episodio prima del salvataggio.
+- Il pannello mostra le fasi di rielaborazione e il numero della versione precedente conservata.
+- Il modello usa l'interprete già esistente; nessun worker o canale HTTP parallelo.
+
+**Limiti:** non eseguiti \`py_compile\`, test automatici, test filesystem, GUI o runtime Windows/LM Studio. Va verificata nell'ambiente locale la qualità della revisione generata e la creazione effettiva dei file di versione.
 
 ## Passaggio 66 — valutazione autonoma delle suggestioni nel ciclo AFK
 
