@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.9
+version: 1.5.0
+
+1.5.0 — RICERCA TEMATICA NEL REGISTRO DELLE SENSAZIONI
+  Ricerca lessicale locale e ordinamento per pertinenza; mostra soltanto
+  le voci corrispondenti senza modificare o creare materiali.
 
 1.4.9 — REGISTRO DELLE SENSAZIONI
   Aggiunta consultazione del Registro persistente, distinto da Diario,
@@ -1765,6 +1769,12 @@ class FinestraQt(QMainWindow):
         layout = QHBoxLayout(pagina)
         layout.setContentsMargins(6, 6, 6, 6)
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.ricerca_sensazioni_giardino = QLineEdit()
+        self.ricerca_sensazioni_giardino.setPlaceholderText(
+            "Cerca nel Registro per tema, parola o atmosfera…")
+        self.ricerca_sensazioni_giardino.textChanged.connect(
+            self._aggiorna_sensazioni_giardino)
+        layout.addWidget(self.ricerca_sensazioni_giardino)
         self.lista_sensazioni_giardino = QListWidget()
         self.lista_sensazioni_giardino.currentItemChanged.connect(
             self._seleziona_sensazione_giardino)
@@ -1788,7 +1798,11 @@ class FinestraQt(QMainWindow):
         lista.blockSignals(True)
         lista.clear()
         try:
-            record = self._archivio_giardino.elenca_sensazioni()
+            query = self.ricerca_sensazioni_giardino.text().strip()
+            record = (
+                self._archivio_giardino.cerca_sensazioni(query, limite=50)
+                if query else self._archivio_giardino.elenca_sensazioni()
+            )
         except (OSError, ValueError, TypeError) as errore:
             lista.blockSignals(False)
             QMessageBox.warning(self, "Registro delle Sensazioni",
@@ -1801,6 +1815,8 @@ class FinestraQt(QMainWindow):
             titolo = str(voce.get("titolo") or "Sensazione")
             categoria = str(voce.get("categoria") or "")
             etichetta = f"{titolo} · {categoria}" if categoria else titolo
+            if query:
+                etichetta += f"  [{voce.get('punteggio', 0)}]"
             item = QListWidgetItem(etichetta)
             item.setData(Qt.ItemDataRole.UserRole, sid)
             lista.addItem(item)
@@ -1812,7 +1828,8 @@ class FinestraQt(QMainWindow):
         elif lista.currentItem() is None:
             self.dettaglio_sensazione_giardino.clear()
             self.dettaglio_sensazione_giardino.setPlaceholderText(
-                "Il Registro è ancora vuoto. Isola potrà conservarvi materiali quando lo riterrà.")
+                ("Nessuna sensazione corrisponde alla ricerca." if self.ricerca_sensazioni_giardino.text().strip()
+                 else "Il Registro è ancora vuoto. Isola potrà conservarvi materiali quando lo riterrà."))
 
     def _seleziona_sensazione_giardino(self, corrente, precedente=None) -> None:
         if corrente is None:
