@@ -1,6 +1,6 @@
-version: 3.08.0
+version: 3.10.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.08.0 — 22-12-2026
+Versione: 3.10.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 4917c0724c7159a2adaa0aba4730fbf1ff890944.
+- Snapshot del codice analizzato: b300315d4b1fc8ebebdbef94d5db06db4fcb40fe.
 - L'ultimo passaggio riallinea la catena AFK: report isolati dalla cronologia, decisione distinta dall'esito simulato, stati del Tab Azioni sincronizzati e consegna deduplicata.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -2830,3 +2830,20 @@ AGGIORNAMENTO 3.09.0 — POTATURA RETROATTIVA ARCHIVIO PENSIERI
 - La migrazione è retroattiva per gli archivi preesistenti; il Tab Memoria continua a contare le righe reali e mostrerà il numero effettivo dopo l'avvio del motore. Nessun record recente viene selezionato tramite score.
 - Se la lettura o la scrittura fallisce, l'archivio non viene sostituito e l'errore viene registrato.
 - Snapshot codice: `d4c50ca3aadedd92189a3f333ce5f0d762332a1a`.
+
+
+## PASSAGGIO 26 — ISTRUZIONI STANDALONE DISTINTE PER ORIGINE
+
+22-12-2026 · branch main · `isola_conversazione.py` 0.5.39
+
+- Il blocco system `[Resoconto di un evento autonomo già concluso]` viene aggiunto soltanto quando `solo_isola=True` e `origine == "report_afk"`.
+- Anche il messaggio user che chiede di distinguere scelta iniziale ed esito registrato è riservato esclusivamente ai report AFK.
+- Gli altri turni standalone (`solo_isola=True` con origine diversa) mantengono il turno user dedicato e isolato dalla cronologia, ma ricevono un'istruzione neutra: risposta naturale e concisa basata sul contesto operativo, senza introdurre fatti.
+- Non cambiano cronologia, disattivazione degli strumenti, trasporto LLM o parametri di generazione.
+
+Commit codice: `b300315d4b1fc8ebebdbef94d5db06db4fcb40fe`
+Blob: `804bde8d6ed2a20056c62da1196cfffe428f2e26`
+
+Controllo statico: sostituzione del blocco verificata sul sorgente aggiornato; da completare con refetch finale di codice e documenti.
+
+Non eseguiti: `py_compile`, test automatici, test delle chiamate `_voce_isola()` o prova runtime Windows/LM Studio.
