@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 45654fd56eb48b327028cad27b483e80422c0e2b
-**Ultimo passaggio:** rimozione dei residui del focus finestra e delle costanti DNA inutilizzate.
+**HEAD codice:** cfbaedf31b490bc6ed82653fb2694284d5e22683
+**Ultimo passaggio:** letture SQLite/JSONL limitate nel Controllore e riuso dell'archivio intuizioni.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,9 +11,9 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.3 | `1d32505700055700d4505d1720e340dd96a1ef70` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
-| `isola_controllore.py` | 1.4.8 | `dd1a421b016ec2e7e640a000810e74f03136a440` |
+| `isola_controllore.py` | 1.4.9 | `0bd433fbe3e1408143c1cbcaf06ded67470e1217` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
-| `isola_memoria.py` | 0.3.0 | `0f7c8774230dc576764dae20c13b310be1390cea` |
+| `isola_memoria.py` | 0.3.1 | `7425d97cf2d180f2f9b1fd7bf42de1bc2ec1db0c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.5 | `189fefa0b25f1748a151081698bc57931dcf6364` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
@@ -1781,3 +1781,29 @@ Modifiche:
 **Controlli statici:** assenza dei simboli rimossi, fast path/fallback presente, nessun lettore JSONL locale, callsite condivisi con filtro dict.
 
 **Non eseguiti:** `py_compile`, test unitari o runtime.
+
+
+## Ottimizzazione letture SQLite e JSONL nel Controllore
+
+**Codice finale:** `isola_controllore.py` v1.4.9, commit
+`cfbaedf31b490bc6ed82653fb2694284d5e22683`, blob
+`0bd433fbe3e1408143c1cbcaf06ded67470e1217`.
+
+**Supporto:** `isola_memoria.py` v0.3.1, commit
+`03b8afd60196f372be9804e9388125417e16fba9`, blob
+`7425d97cf2d180f2f9b1fd7bf42de1bc2ec1db0c`.
+
+- `_salva_resoconto()` usa `ultimi_messaggi_chat(limite=100)` al posto
+  della lettura completa di `messaggi()`.
+- `pensieri()` usa `leggi_ultimi_jsonl()`, lettore a ritroso a blocchi.
+- `statistiche_memoria()` usa `conta_jsonl()` per contare i pensieri
+  senza materializzare l'archivio e passa la lista di intuizioni già
+  caricata a `desideri()`.
+- Le chiamate ordinarie a `desideri()` restano compatibili.
+
+**Controlli statici:** 10/10 positivi su versioni, query limitata,
+lettore a ritroso, conteggio streaming, riuso della lista e rimozione
+della scansione SQLite illimitata nel percorso interessato.
+
+**Non eseguiti:** `py_compile`, test automatici, test con fixture JSONL,
+test SQLite reale o prova runtime Windows.
