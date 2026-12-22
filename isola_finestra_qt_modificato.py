@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.0
+version: 1.4.1
+
+1.4.1 — STREAMING CHAT PIÙ STABILE
+  I frammenti token vengono accorpati in brevi finestre GUI prima di
+  aggiornare il QLabel e il layout. La finalizzazione attende un ciclo
+  Qt per ricalcolare altezza e scroll; il fumetto mantiene un margine
+  verticale aggiuntivo per evitare il taglio dell'ultima riga.
 
 1.4.0 — CACHE DESIDERI AGGIORNATA ALLA SORGENTE
   La UI valida sintesi ed esclusioni contro il testo corrente della traccia;
@@ -189,6 +195,7 @@ HOUSE_ROOM_ID_BY_LABEL = {
 TICK_MS = 500
 TICK_PANNELLI = 6
 ANIM_VEL_MS = 16
+STREAM_BATCH_MS = 24
 ANIM_PASSO = 4
 ANIM_PAUSA_MS = 320
 ATTESA_SCRITTURA_MS = 200
@@ -873,6 +880,8 @@ class FinestraQt(QMainWindow):
         self._indicatore: Optional[QLabel] = None
         self._fumetto_stream: Optional[QLabel] = None
         self._stream_testo = ""
+        self._token_buffer = ""
+        self._token_flush_pending = False
         self._tool_widget_in_corso: dict[str, QLabel] = {}
 
         self.setWindowTitle("Isola // Motore Cognitivo (Qt)")
@@ -1083,9 +1092,22 @@ class FinestraQt(QMainWindow):
                                 provenienza)
 
     def _su_token(self, testo: str) -> None:
-        """Mostra subito il testo ricevuto dal worker LLM, nel thread Qt."""
+        """Accoda i token e pianifica un aggiornamento GUI raggruppato."""
         if not testo or self._chiuso:
             return
+        self._token_buffer += testo
+        self._chat_animando = True
+        if not self._token_flush_pending:
+            self._token_flush_pending = True
+            self.after(STREAM_BATCH_MS, self._scarica_token_stream)
+
+    def _scarica_token_stream(self) -> None:
+        """Applica in un solo passaggio i token arrivati nella finestra."""
+        self._token_flush_pending = False
+        if self._chiuso or not self._token_buffer:
+            return
+        testo = self._token_buffer
+        self._token_buffer = ""
         f = self._fumetto_stream
         if f is None:
             self._etichetta_vuota.hide()
@@ -1113,11 +1135,13 @@ class FinestraQt(QMainWindow):
         f._testo_visibile = self._stream_testo
         f.setText(self._stream_testo)
         self._dimensiona_fumetto(f)
-        self._chat_animando = True
+        self._lay_chat.activate()
         self._scorri_in_fondo()
 
     def _su_stream_reset(self) -> None:
         """Rimuove un'anteprima se il modello passa a una tool call."""
+        self._token_buffer = ""
+        self._token_flush_pending = False
         f = self._fumetto_stream
         if f is not None:
             # Rimuove anche la riga di layout, così una tool call non
@@ -1141,6 +1165,9 @@ class FinestraQt(QMainWindow):
     def _su_chat(self, testo: str) -> None:
         """Finalizza il fumetto progressivo o usa il percorso ordinario."""
         self._togli_indicatore()
+        # Il testo finale deve includere anche l'ultimo batch non ancora
+        # scaricato dal timer di streaming.
+        self._scarica_token_stream()
         if not (testo or "").strip():
             self._su_stream_reset()
             return
@@ -1168,6 +1195,7 @@ class FinestraQt(QMainWindow):
             self._fumetto_stream = None
             self._stream_testo = ""
             self._chat_animando = False
+            self.after(0, lambda fumetto=f: self._stabilizza_fumetto(fumetto))
             return
         if f is not None:
             self._su_stream_reset()
@@ -1752,7 +1780,17 @@ class FinestraQt(QMainWindow):
         testo = metrica.boundingRect(
             QRect(0, 0, max(20, largo - 28 - 6), 100000),
             int(Qt.TextFlag.TextWordWrap), testo_alto or " ")
-        f.setFixedHeight(testo.height() + 20 + 4)   # padding 10+10
+        f.setFixedHeight(testo.height() + 20 + 10)  # padding + margine anti-clipping
+
+    def _stabilizza_fumetto(self, fumetto: QLabel) -> None:
+        """Ricalcola layout e scroll dopo che Qt ha assestato il contenuto."""
+        if self._chiuso or fumetto not in self._fumetti:
+            return
+        self._dimensiona_fumetto(fumetto)
+        self._lay_chat.activate()
+        fumetto.updateGeometry()
+        self.area_chat.widget().updateGeometry()
+        self._scorri_in_fondo()
 
     def _larghezza_fumetto(self) -> int:
         return max(120, int(self.area_chat.viewport().width()
