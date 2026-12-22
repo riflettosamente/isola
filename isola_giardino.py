@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.4.0
-Aggiunge la consultazione reale di un materiale testuale da parte delle iniziative AFK.
+Versione 1.5.0
+Espone gli stati di scelta e avvio della lettura durante la consultazione AFK.
 
 Versione 1.3.0
 Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
@@ -157,7 +157,7 @@ class ArchivioGiardino:
         return {"timestamp": record["timestamp"], "operazione": azione}
 
     def consulta_materiale_testuale(
-        self, *, episode_id: str = "", cancel_check=None
+        self, *, episode_id: str = "", cancel_check=None, stato_callback=None
     ) -> Optional[dict[str, Any]]:
         """Legge un materiale reale del Giardino e registra la consultazione.
 
@@ -186,6 +186,12 @@ class ArchivioGiardino:
         for tipo, scelta in candidati:
             identificativo = str(scelta.get("id") or "")
             titolo = str(scelta.get("titolo") or tipo.title())
+            if callable(stato_callback):
+                stato_callback("SCELTO", tipo, titolo)
+            if callable(cancel_check) and cancel_check():
+                return None
+            if callable(stato_callback):
+                stato_callback("IN_LETTURA", tipo, titolo)
             try:
                 if tipo == "SUGGESTIONE":
                     lettura = self.leggi_suggestione(identificativo)
