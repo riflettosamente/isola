@@ -1,6 +1,6 @@
-version: 3.61.0
+version: 3.62.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.61.0 — 22-12-2026
+Versione: 3.62.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,21 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 77, commit sorgenti `86965e536afe135abd0bd4acc47db599ec1fad25` su `main`.
+- Snapshot del codice analizzato: Passaggio 78, commit sorgenti `4444ec403df3d8b3d2438fad8af81c50fb2922ae` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 78 — REGISTRO E VALUTAZIONE AUTORIALE DELLE NOTE DI EMI
+
+- `isola_giardino.py` 1.20.0: ogni nota riceve un ID univoco, timestamp e impronta SHA-256; viene registrata nei metadati con stato DA_ESAMINARE. Il testo resta in appunti_Emi.md e non viene riscritto.
+- `aggiungi_nota_emi()` non trasforma più automaticamente `chiedi_contributo_emi` in `approfondisci`: la ricezione non equivale all'accoglimento.
+- `elenca_note_emi()` espone le note e filtra quelle ancora da esaminare.
+- `applica_valutazione_nota_emi()` conserva una sola decisione per nota: ACCOGLI, DISCUTI_CON_EMI o MANTIENI_IN_SOSPESO. Verifica ID, stato pendente e impronta del testo; registra motivazione e data nel registro e nel Diario. Non modifica il manoscritto.
+- `isola_cognitive_engine.py` 0.9.29: `valuta_nota_emi_racconto()` usa l'interprete già esistente, riceve una singola nota in sola lettura e restituisce una proposta non ancora salvata. La proposta richiede applicazione esplicita e non genera una nuova stesura.
+- La decisione ACCOGLI significa orientamento per il lavoro futuro, non modifica immediata del manoscritto. DISCUTI_CON_EMI e MANTIENI_IN_SOSPESO conservano rispettivamente il bisogno di confronto e la sospensione del contributo.
+- **Limite del passaggio:** il nuovo contratto di archivio e valutazione è predisposto, ma non è ancora collegato al ciclo AFK né mostrato nella UI Qt. L'integrazione operativa e la visualizzazione saranno il passaggio successivo. Le note preesistenti non vengono retroattivamente ricostruite nel registro.
 
 PASSAGGIO 77 — CONTROLLI QT DI PAUSA E RIPRESA DEL RACCONTO
 
