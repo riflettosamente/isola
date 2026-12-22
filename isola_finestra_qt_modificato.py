@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.3
+version: 1.4.4
+
+1.4.4 — PRIORITÀ ALLE TRACCE ATTIVE E CAMBIO TAB NON FORZATO
+  La deduplicazione delle intuizioni ordina prima gli stati attivi e in
+  riposo, poi le tracce esplorate/archiviate, sempre per timestamp recente.
+  Il cambio tab riallinea i pannelli senza forzare ricostruzioni già aggiornate.
 
 1.4.3 — PANNELLI INTUIZIONI/DESIDERI A FIRMA E AGGIORNAMENTO LAZY
   I tab leggono l'archivio solo quando il file cambia e ricostruiscono
@@ -2157,7 +2162,7 @@ class FinestraQt(QMainWindow):
         self.tab.setCurrentIndex(indice)
         # Il tab rimasto nascosto non ha consumato cicli di rendering:
         # al cambio viene riallineato subito alla sorgente corrente.
-        self._aggiorna_pannelli(forza=True)
+        self._aggiorna_pannelli(forza=False)
 
     def _aggiorna_pannelli(self, forza: bool = False) -> None:
         passaggi = (
@@ -2507,7 +2512,12 @@ class FinestraQt(QMainWindow):
         gruppi: dict[str, list] = {s: [] for s in STATI_INTUIZIONE}
         visti: set[str] = set()
         ordinati = sorted(
-            records, key=self._timestamp_record, reverse=True
+            records,
+            key=lambda item: (
+                str(item.get("status") or "AVAILABLE").strip().upper()
+                    in ("ARCHIVED", "EXPLORED"),
+                -self._timestamp_record(item),
+            ),
         )
         for r in ordinati:
             if self._e_desiderio(r):
