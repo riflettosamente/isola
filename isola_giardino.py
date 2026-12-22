@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.5.0
-Aggiunge annotazioni append-only al diario evolutivo delle suggestioni.
-Le annotazioni sono esplicite e non generano contenuti automaticamente.
+Versione 0.6.0
+Aggiunge rielaborazione esplicita di contenuto, stato e fonti con motivazione nel diario.
+Nessuna trasformazione viene avviata automaticamente.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.5.0"
+VERSIONE = "0.6.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -355,6 +355,39 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = timestamp
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(percorso)
+    def rielabora_suggestione(
+        self,
+        identificativo: str,
+        annotazione: str,
+        *,
+        contenuto: Optional[str] = None,
+        stato: Optional[str] = None,
+        fonti: Optional[Iterable[str]] = None,
+        categoria: str = "riflessione",
+    ) -> dict[str, str]:
+        """Registra una rielaborazione e, se richiesto, aggiorna idea e stato.
+
+        L'annotazione è obbligatoria: ogni modifica significativa lascia
+        una traccia leggibile nel diario evolutivo.
+        """
+        testo = str(annotazione or "").strip()
+        if not testo:
+            raise ValueError("La rielaborazione deve includere una motivazione.")
+        if contenuto is None and stato is None and fonti is None:
+            raise ValueError("Indicare almeno un contenuto, uno stato o una fonte da aggiornare.")
+        if stato is not None and str(stato).strip().upper() not in STATI_SUGGESTIONE:
+            raise ValueError(f"Stato suggestione non valido: {stato}")
+        tipo = str(categoria or "riflessione").strip().casefold()
+        if tipo not in {"riflessione", "associazione", "decisione", "osservazione"}:
+            raise ValueError(f"Categoria di evoluzione non valida: {categoria}")
+        cartella = self._cartella_suggestione(identificativo)
+        percorso = self.aggiorna_suggestione(
+            identificativo, contenuto=contenuto, stato=stato, fonti=fonti
+        )
+        diario = self.annota_evoluzione_suggestione(
+            identificativo, testo, categoria=tipo, fonti=fonti
+        )
+        return {"cartella": percorso, "diario": diario}
     def aggiorna_suggestione(
         self,
         identificativo: str,
