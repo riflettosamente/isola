@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.1.0
+Versione 1.2.0
 Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
 e ripresa dalla fase precedente. Nessuna generazione automatica o chiamata LLM.
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.1.0"
+VERSIONE = "1.2.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -768,6 +768,35 @@ class ArchivioGiardino:
         if not percorso.is_file():
             raise FileNotFoundError(f"File immagine mancante: {nome_file}")
         return {"metadati": meta, "percorso": str(percorso)}
+
+    def aggiorna_immagine(
+        self, identificativo: str, *, titolo: Optional[str] = None,
+        descrizione: Optional[str] = None,
+        fonti: Optional[Iterable[str]] = None,
+        collegamenti: Optional[Iterable[str]] = None,
+    ) -> dict[str, str]:
+        """Aggiorna descrizione e riferimenti senza toccare il file originale."""
+        cartella = self._cartella_immagine(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        meta = _leggi_json(percorso_meta)
+        if titolo is not None:
+            nome = str(titolo).strip()
+            if not nome:
+                raise ValueError("Il titolo dell'immagine non può essere vuoto.")
+            meta["titolo"] = nome
+        if descrizione is not None:
+            meta["descrizione"] = str(descrizione).strip()
+        if fonti is not None:
+            meta["fonti"] = list(dict.fromkeys(
+                str(x).strip() for x in fonti if str(x).strip()
+            ))
+        if collegamenti is not None:
+            meta["collegamenti"] = list(dict.fromkeys(
+                str(x).strip() for x in collegamenti if str(x).strip()
+            ))
+        meta["aggiornato_il"] = _ora_iso()
+        _scrivi_json(percorso_meta, meta)
+        return {"id": str(identificativo), "titolo": str(meta.get("titolo") or "")}
 
     def archivia_immagine(self, identificativo: str) -> str:
         """Sposta un'immagine nell'archivio senza modificarne l'originale."""
