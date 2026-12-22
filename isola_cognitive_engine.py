@@ -2207,7 +2207,7 @@ class IsolaCognitiveEngine:
         manoscritto = str(contesto.get("manoscritto") or "")
         valutazione = metadati.get("ultima_autovalutazione")
         if (
-            not identificativo or not titolo or not manoscritto.strip()
+            not identificativo or not titolo or not manoscritto.strip() or len(manoscritto) > 20000
             or str(metadati.get("fase") or "").upper() != "REVISIONE"
             or metadati.get("revisione_richiesta") is not True
             or not isinstance(valutazione, dict)
@@ -2230,10 +2230,10 @@ class IsolaCognitiveEngine:
             "Mantieni titolo, struttura e continuità narrativa, salvo che la "
             "critica richieda una correzione. Non cancellare parti valide per "
             "accorciare. Restituisci esclusivamente JSON con i campi "
-            "contenuto_revisionato, motivazione_revisionе e elementi_preservati. "
+            "contenuto_revisionato, motivazione_revisione e elementi_preservati. "
             "Il contenuto deve essere il manoscritto completo in Markdown, non "
             "un estratto. Non dichiarare che è stato salvato o validato."
-        ).replace("revisionе", "revisione")
+        )
         user_content = (
             f"ID: {identificativo}\nTitolo invariato: {titolo}\n\n"
             f"VALUTAZIONE CRITICA PENDENTE:\n"
