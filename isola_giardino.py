@@ -495,6 +495,9 @@ class ArchivioGiardino:
         blocco = f"## Nota di Emi · {timestamp}\n\n{nota}\n"
         _scrivi_atomico(percorso, precedente.rstrip() + "\n\n" + blocco)
         metadati = _leggi_json(cartella / "metadati.json")
+        if metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+            metadati["prossimo_intervento_autoriale"] = "approfondisci"
+            metadati["nota_emi_ricevuta_il"] = timestamp
         metadati["aggiornato_il"] = timestamp
         _scrivi_json(cartella / "metadati.json", metadati)
         return {"id": str(identificativo), "timestamp": timestamp}
