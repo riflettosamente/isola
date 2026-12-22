@@ -2822,3 +2822,11 @@ Blob: 7a7da2f0bcae07cdfa27abd78122def61e1dcf17
 
 Correzione sintattica verificata sul sorgente aggiornato. Non è stato
 eseguito py_compile né un avvio runtime su Windows.
+
+
+AGGIORNAMENTO 3.09.0 — POTATURA RETROATTIVA ARCHIVIO PENSIERI
+
+- `isola_cognitive_engine.py` 0.9.12 applica all'avvio la retention già fissata a 100 record: sotto `LOCK_THOUGHTS` legge l'archivio, ordina per timestamp e conserva atomicamente i 100 pensieri più recenti soltanto quando il file supera il limite.
+- La migrazione è retroattiva per gli archivi preesistenti; il Tab Memoria continua a contare le righe reali e mostrerà il numero effettivo dopo l'avvio del motore. Nessun record recente viene selezionato tramite score.
+- Se la lettura o la scrittura fallisce, l'archivio non viene sostituito e l'errore viene registrato.
+- Snapshot codice: `d4c50ca3aadedd92189a3f333ce5f0d762332a1a`.
