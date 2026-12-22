@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 80f271fcc7119e9fb77bae07dbe629b54cd24c11
-**Ultimo passaggio:** sintesi, deduplicazione e protezione delle intuizioni archiviate.
+**HEAD codice:** b194241bcebdda51803acacf2cab15c3f6927837
+**Ultimo passaggio:** correzione del separatore newline nel lettore JSONL a ritroso.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -13,7 +13,7 @@
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
 | `isola_controllore.py` | 1.6.0 | `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
-| `isola_memoria.py` | 0.3.2 | `eb6458115279619812eab64dadf5f1176c642949` |
+| `isola_memoria.py` | 0.3.3 | `eae274488b6f994ed9ab79e0cd4619bf6471d57d` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.6 | `b7bf522da865d3a2b43a05a4d2d425a9d084af1d` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
@@ -1875,3 +1875,18 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** 15/15 verifiche mirate positive su versione, prompt/parsing, propagazione della sintesi, fallback, campi conservati, esclusione degli archiviati, soglie e timestamp.
 
 **Non eseguiti:** `py_compile`, test automatici con fixture, test di regressione sugli archivi reali o prova runtime Windows/LM Studio.
+
+
+## Passaggio 12 — correzione del lettore JSONL a ritroso
+
+**Codice:** `isola_memoria.py` v0.3.3  
+**Commit codice:** `b194241bcebdda51803acacf2cab15c3f6927837`  
+**Blob:** `eae274488b6f994ed9ab79e0cd4619bf6471d57d`
+
+- Corretto `blocco.split(b"\\n")` in `blocco.split(b"\n")`: il lettore separa ora i record sul byte newline effettivo.
+- Il fix ripristina il presupposto di `leggi_ultimi_jsonl()` e `conta_jsonl()`, senza modificare l'algoritmo a blocchi o le API.
+- Nessun altro file Python è stato modificato in questo intervento.
+
+**Verifica eseguita:** refetch del sorgente e controllo statico della riga corretta.
+
+**Non eseguiti dopo il fix:** `py_compile`, test automatici JSONL, test su archivio reale o prova runtime Windows.
