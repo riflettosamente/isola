@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.12
+version: 1.8.13
+
+1.8.13 — AVVIO DEL PROGETTO NARRATIVO
+  Il pannello Attività mostra la scelta di sviluppare una suggestione,
+  la creazione del progetto e la sua permanenza nella fase INNESCO.
 
 1.8.12 — RILETTURA COMPARATIVA DELLA REVISIONE
   Il pannello Attività mostra confronto, decisione, miglioramenti e criticità residue.
@@ -2051,6 +2055,23 @@ class FinestraQt(QMainWindow):
                     f"\n\nDecisione applicata: {consultazione.get('decisione', '')}."
                     f"\nStato della suggestione: {consultazione.get('stato_finale', '')}."
                     f"\nIl testo originale è rimasto invariato."
+                )
+            elif stato_consultazione == "AVVIO_RACCONTO_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\n\nIsola ha scelto di sviluppare questa idea e sta creando "
+                    "un progetto narrativo nella fase INNESCO."
+                )
+            elif stato_consultazione == "RACCONTO_AVVIATO":
+                dettaglio_consultazione = (
+                    f"\n\nProgetto narrativo avviato: {consultazione.get('titolo', '')}."
+                    f"\nFase attuale: {consultazione.get('fase', 'INNESCO')}."
+                    "\nLa suggestione originale è conservata e collegata al progetto."
+                    "\nIl manoscritto è ancora vuoto: la scrittura non è iniziata."
+                )
+            elif stato_consultazione == "AVVIO_RACCONTO_NON_RIUSCITO":
+                dettaglio_consultazione = (
+                    "\n\nLa decisione di sviluppare è stata registrata, ma il progetto "
+                    f"non è stato creato: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "RIELABORAZIONE_IN_CORSO":
                 dettaglio_consultazione = (
