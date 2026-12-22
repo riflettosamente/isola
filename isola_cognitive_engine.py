@@ -1,10 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.33
+version: 0.9.34
 
-0.9.33 — DECISIONE AUTORIALE DI VALIDAZIONE
-  La riflessione successiva alla rilettura può proporre la verifica conclusiva.
+0.9.34 — IMPRONTE DELLE VALUTAZIONI E RIFLESSIONI
+  Ogni valutazione e riflessione restituisce l’impronta del testo letto; il riflettore rifiuta critiche obsolete.
 
 0.9.32 — VALIDAZIONE EDITORIALE FINALE
   Aggiunta valutazione conclusiva distinta dalla rilettura in corso:
@@ -2345,6 +2345,7 @@ class IsolaCognitiveEngine:
             "id": identificativo, "titolo": titolo, "decisione": decisione,
             "punti_riusciti": riusciti, "criticita": criticita,
             "motivazione": motivazione, "intervento_proposto": intervento,
+            "impronta_manoscritto": hashlib.sha256(str(contesto.get("manoscritto") or "").encode("utf-8")).hexdigest(),
             "stato": "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA",
             "richiede_applicazione_esplicita": True,
         }
@@ -2430,6 +2431,7 @@ class IsolaCognitiveEngine:
         return {
             "id": identificativo, "titolo": titolo, "decisione": decisione,
             "motivazione": motivazione, "controlli": controlli, "criticita": criticita,
+            "impronta_manoscritto": hashlib.sha256(manoscritto.encode("utf-8")).hexdigest(),
             "stato": "VALIDAZIONE_FINALE_NON_REGISTRATA",
             "richiede_registrazione_esplicita": True,
         }
@@ -2457,7 +2459,11 @@ class IsolaCognitiveEngine:
         if not isinstance(valutazione, dict):
             return None
         decisione_critica = str(valutazione.get("decisione") or "").strip().casefold()
-        if decisione_critica not in {"valida", "richiede_revisione"}:
+        impronta_manoscritto = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        if (
+            decisione_critica not in {"valida", "richiede_revisione"}
+            or str(valutazione.get("impronta_manoscritto") or "") != impronta_manoscritto
+        ):
             return None
         system_prompt = (
             "Sei Isola, autrice del racconto. Dopo aver scritto e riletto il manoscritto, "
