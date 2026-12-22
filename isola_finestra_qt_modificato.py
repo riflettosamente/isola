@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.16
+version: 1.8.17
+
+1.8.17 — CONTROLLI ESPLICITI DI PAUSA E RIPRESA DEI RACCONTI
+  Il TAB Giardino rende accessibili le API esistenti di pausa/ripresa e
+  mostra fase e punto di ripresa senza modificare il manoscritto.
 
 1.8.16 — CICLO AUTORIALE CONTINUATIVO
   Il pannello Attività mostra la riflessione successiva alla rilettura e il prossimo intervento scelto.
@@ -1840,6 +1844,21 @@ class FinestraQt(QMainWindow):
         comandi.addWidget(aggiorna)
         comandi.addStretch()
         root.addLayout(comandi)
+
+        gestione_lavoro = QHBoxLayout()
+        self.stato_controlli_racconto = QLabel(
+            "Seleziona un racconto per consultarne lo stato."
+        )
+        self.stato_controlli_racconto.setObjectName("nota_card")
+        self.pausa_racconto_btn = QPushButton("Metti in pausa")
+        self.pausa_racconto_btn.clicked.connect(self._metti_in_pausa_racconto_giardino)
+        self.riprendi_racconto_btn = QPushButton("Riprendi lavoro")
+        self.riprendi_racconto_btn.clicked.connect(self._riprendi_racconto_giardino)
+        gestione_lavoro.addWidget(self.stato_controlli_racconto, 1)
+        gestione_lavoro.addWidget(self.pausa_racconto_btn)
+        gestione_lavoro.addWidget(self.riprendi_racconto_btn)
+        root.addLayout(gestione_lavoro)
+
         colonne = QSplitter(Qt.Orientation.Horizontal)
         sinistra = QFrame()
         sinistra.setObjectName("card")
@@ -2778,6 +2797,32 @@ class FinestraQt(QMainWindow):
         except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Immagini", f"Importazione non riuscita: {errore}")
 
+    def _aggiorna_controlli_lavoro_racconto(self, meta: Optional[dict] = None) -> None:
+        """Allinea stato e pulsanti alle sole fasi persistite nell'archivio."""
+        if meta is None:
+            self.stato_controlli_racconto.setText(
+                "Seleziona un racconto per consultarne lo stato."
+            )
+            self.pausa_racconto_btn.setEnabled(False)
+            self.riprendi_racconto_btn.setEnabled(False)
+            return
+        fase = str(meta.get("fase") or meta.get("stato") or "").strip().upper()
+        if fase == "PAUSA":
+            precedente = str(meta.get("fase_precedente") or "IDEAZIONE").strip()
+            punto = str(meta.get("punto_ripresa") or "").strip()
+            stato = f"IN PAUSA · riprenderà da {precedente}"
+            if punto:
+                stato += f" · Punto: {punto}"
+            self.stato_controlli_racconto.setText(stato)
+        else:
+            self.stato_controlli_racconto.setText(
+                f"STATO DEL LAVORO · {fase or 'NON DEFINITO'}"
+            )
+        self.pausa_racconto_btn.setEnabled(
+            bool(fase) and fase not in {"PAUSA", "COMPLETATO"}
+        )
+        self.riprendi_racconto_btn.setEnabled(fase == "PAUSA")
+
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
             self.titolo_racconto_giardino.setText("TELA BIANCA")
@@ -2785,6 +2830,7 @@ class FinestraQt(QMainWindow):
             self.descrizione_racconto_giardino.clear()
             for w in (self.manoscritto_giardino, self.diario_giardino, self.note_giardino):
                 w.clear()
+            self._aggiorna_controlli_lavoro_racconto()
             return
         try:
             racconto = self._archivio_giardino.leggi_racconto(rid)
@@ -2798,8 +2844,65 @@ class FinestraQt(QMainWindow):
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
             self.diario_giardino.setPlainText(racconto["diario"])
             self.note_giardino.setPlainText(racconto["note_emi"])
+            self._aggiorna_controlli_lavoro_racconto(meta)
         except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Giardino", f"Lettura non riuscita: {errore}")
+
+    def _metti_in_pausa_racconto_giardino(self) -> None:
+        """Chiede il punto di ripresa e usa l'API persistente dell'archivio."""
+        rid = self._racconto_corrente
+        if not rid:
+            return
+        try:
+            racconto = self._archivio_giardino.leggi_racconto(rid)
+            meta = racconto["metadati"]
+            fase = str(meta.get("fase") or meta.get("stato") or "IDEAZIONE").upper()
+            suggerimento = str(
+                meta.get("prossimo_intervento_motivazione")
+                or meta.get("ultima_ripresa")
+                or f"Riprendere il lavoro nella fase {fase}, rileggendo il manoscritto e il Diario."
+            ).strip()
+            punto, ok = QInputDialog.getMultiLineText(
+                self, "Metti in pausa il racconto",
+                "Indica il punto preciso da cui Isola dovrà riprendere:",
+                suggerimento,
+            )
+            if not ok or not punto.strip():
+                return
+            risultato = self._archivio_giardino.metti_racconto_in_pausa(
+                rid, punto.strip(), motivo="Pausa richiesta da Emi dal TAB Giardino delle Possibilità."
+            )
+            self._mostra_racconto_giardino(rid)
+            self._aggiorna_giardino()
+            QMessageBox.information(
+                self, "Racconto in pausa",
+                "Il lavoro è stato sospeso. Il manoscritto è rimasto invariato.\n\n"
+                f"Punto di ripresa: {risultato.get('punto_ripresa', '')}",
+            )
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Giardino", f"Pausa non riuscita: {errore}")
+
+    def _riprendi_racconto_giardino(self) -> None:
+        """Ripristina la fase precedente senza avviare direttamente la scrittura."""
+        rid = self._racconto_corrente
+        if not rid:
+            return
+        try:
+            risultato = self._archivio_giardino.riprendi_racconto(
+                rid, nota="Ripresa richiesta da Emi dal TAB Giardino delle Possibilità."
+            )
+            self._mostra_racconto_giardino(rid)
+            self._aggiorna_giardino()
+            punto = str(risultato.get("punto_ripresa") or "").strip()
+            messaggio = (
+                f"Il racconto è tornato in fase {risultato.get('fase', '')}. "
+                "La ripresa non avvia da sola una nuova generazione."
+            )
+            if punto:
+                messaggio += f"\n\nPunto da cui ripartire: {punto}"
+            QMessageBox.information(self, "Lavoro ripreso", messaggio)
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Giardino", f"Ripresa non riuscita: {errore}")
 
     def _seleziona_racconto_giardino(self, corrente, precedente=None) -> None:
         if corrente is None:
