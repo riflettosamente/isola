@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** `fd9b0cfc7f5f10993b35af46aca2e6b85b314754` (correzioni post-Passaggio 90).
-**Ultimo aggiornamento:** correzioni post-Passaggio 90 su parametro di registro, newline e impronta autovalutazione.
+**Ultimo aggiornamento:** Passaggio 91, richiesta autoriale di validazione e registro Attività atomici.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,9 +11,9 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.33 | `a999e50d9e971024dd8e982ea7efc5c1e8c58e6d` |
 | `isola_finestra_qt_modificato.py` | 1.8.25 | `3e61dc15de3ae300ef449644ec201a846e024aef` |
-| `isola_giardino.py` | 1.29.0 | `fefd7ccf6976ed25c85ac83d283dcf34003ae2df` |
+| `isola_giardino.py` | 1.30.0 | `46bf964c77d8f839d872008a1fb14f243e2859d9` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
-| `isola_customtkinter.pyw` | 1.8.35 | `37b7667b909e8cfef5e391af2ef2f1058c2d3ce5` |
+| `isola_customtkinter.pyw` | 1.8.36 | `069acb856df3131321f7be024e54895bc24060c3` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -3142,3 +3142,15 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 - `isola_giardino.py` 1.29.0: transizione autoriale a VALIDAZIONE vincolata anche all'impronta SHA-256 dell'ultima autovalutazione positiva, che deve coincidere con il manoscritto corrente.
 - Controlli statici: 12/12 verifiche mirate dopo refetch dei tre sorgenti e controllo dei blob SHA; nessun errore di parametro o doppio escape nei punti modificati.
 - Non eseguiti: `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenza reale o runtime Windows.
+
+
+## Passaggio 91 — richiesta di validazione e registro atomici
+
+**Codice aggiornato:**
+- `isola_giardino.py` 1.30.0, blob `46bf964c77d8f839d872008a1fb14f243e2859d9`.
+- `isola_customtkinter.pyw` 1.8.36, blob `069acb856df3131321f7be024e54895bc24060c3`.
+
+La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `RICHIESTA_VALIDAZIONE_FINALE` sono state riunite nel metodo dell'Archivio. Se una delle scritture fallisce, diario e metadati vengono ripristinati; il worker non esegue più una seconda registrazione separata. Il controllo SHA-256 dell'autovalutazione e la certificazione finale non sono stati modificati.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test LM Studio, filesystem, GUI, concorrenza reale o runtime Windows.
