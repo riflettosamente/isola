@@ -1757,7 +1757,6 @@ class FinestraQt(QMainWindow):
         colonne.setStretchFactor(2, 2)
         root.addWidget(colonne, 1)
         self._aggiorna_giardino()
-        self._aggiorna_sensazioni_giardino()
         return pagina
 
     def _costruisci_tab_sensazioni_giardino(self) -> None:
