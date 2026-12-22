@@ -22,6 +22,18 @@
 
 
 
+## Passaggio 82 — arresto sicuro del contesto Giardino
+
+- `isola_controllore.py` 1.8.1 sincronizza `entra_giardino()` con il lock dell'attività: una nuova presenza non può essere aperta dopo l'inizio della chiusura.
+- `imposta_pensieri_abilitati(True)` non riabilita il flusso quando `_chiuso` è impostato; un secondo controllo copre la race tra verifica e riattivazione.
+- `chiudi()` conserva il contesto Giardino se uno o più worker risultano ancora vivi e restituisce False, mantenendo i Pensieri disabilitati. Solo dopo la conferma che tutti i worker registrati sono terminati azzera attività e presenza Giardino sotto lo stesso lock.
+- La pulizia è idempotente: chiamate successive a `chiudi()` trovano il contesto già rilasciato. Non modifica file narrativi, manoscritti o diario.
+- Il contratto resta valido per i worker futuri solo se questi vengono registrati nel Controllore tramite il sistema condiviso di avvio worker. Non è stato introdotto in questo passaggio un worker narrativo autonomo.
+
+**Controlli statici:** da completare dopo refetch finale di codice e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti, test filesystem, test GUI o runtime Windows/LM Studio.
+
 ## Passaggio 81 — allineamento versione e audit del ciclo Giardino
 
 **Codice aggiornato:**
