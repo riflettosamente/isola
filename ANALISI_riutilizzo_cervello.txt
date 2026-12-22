@@ -1,6 +1,6 @@
-version: 3.28.0
+version: 3.29.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.28.0 — 22-12-2026
+Versione: 3.29.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,24 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 44 9de5632b2de54ff5431ece2fedb169f487ab9abf.
+- Snapshot del codice analizzato: commit codice Passaggio 45 253d225e1febfae501c7d8388196e23f9162c571.
 - Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 45 — API PUBBLICHE PER I RACCONTI DEL GIARDINO
+
+- `isola_giardino.py` v1.0.0 espone `elenca_racconti()`, `leggi_racconto()` e `aggiungi_nota_emi()`: elenco ordinato per aggiornamento, lettura di metadati/manoscritto/diario/appunti e aggiunta atomica di note.
+- La UI Qt non scandisce più le cartelle dei racconti, non legge direttamente i relativi file e non richiama `_cartella_racconto()`. Tutte queste operazioni passano dall'archivio.
+- Le note di Emi restano separate dal manoscritto; l'API aggiorna anche `aggiornato_il` nei metadati.
+- Nessun worker, LLM, timer o generazione autonoma è stato collegato.
+
+**Codice:** `isola_giardino.py` 1.0.0, blob `5c20071566f54005859fe9a769fc1059564e86a3`.
+**UI:** `isola_finestra_qt_modificato.py` 1.5.5, blob `1c8afd7799ecd5107f3868889bc03a58e3ecc263`.
+**Commit UI:** `253d225e1febfae501c7d8388196e23f9162c571`.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
 
 PASSAGGIO 44 — IDENTITÀ GRAFICA DEL GIARDINO
