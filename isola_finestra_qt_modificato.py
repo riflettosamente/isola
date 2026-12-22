@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.5.1
+version: 1.5.2
+
+1.5.2 — FILTRO DELLE SUGGESTIONI PER STATO
+  La consultazione distingue idee in coltivazione, in disparte e concluse.
+  Il filtro è solo visivo e non modifica gli archivi.
 
 1.5.1 — CONSULTAZIONE COMPLETA DELLE SUGGESTIONI
   Il Giardino mostra elenco, contenuto, evoluzione, fonti e collegamenti
@@ -218,6 +222,7 @@ from PySide6.QtWidgets import (
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
+    QComboBox,
 )
 
 from isola_giardino import ArchivioGiardino, ErroreGiardino
@@ -1770,6 +1775,18 @@ class FinestraQt(QMainWindow):
         pagina = QWidget()
         layout = QVBoxLayout(pagina)
         layout.setContentsMargins(6, 6, 6, 6)
+        barra = QHBoxLayout()
+        barra.addWidget(QLabel("MOSTRA"))
+        self.filtro_suggestioni_giardino = QComboBox()
+        self.filtro_suggestioni_giardino.addItem("Tutte", "TUTTE")
+        self.filtro_suggestioni_giardino.addItem("In coltivazione", "ATTIVE")
+        self.filtro_suggestioni_giardino.addItem("In disparte", "IN_DISPARTE")
+        self.filtro_suggestioni_giardino.addItem("Concluse", "CONCLUSA")
+        self.filtro_suggestioni_giardino.currentIndexChanged.connect(
+            self._aggiorna_suggestioni_giardino)
+        barra.addWidget(self.filtro_suggestioni_giardino)
+        barra.addStretch()
+        layout.addLayout(barra)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.lista_suggestioni_giardino = QListWidget()
         self.lista_suggestioni_giardino.currentItemChanged.connect(
@@ -1795,6 +1812,17 @@ class FinestraQt(QMainWindow):
         )
         try:
             record = self._archivio_giardino.elenca_suggestioni(includi_archivio=True)
+            filtro = self.filtro_suggestioni_giardino.currentData()
+            if filtro == "IN_DISPARTE":
+                record = [voce for voce in record
+                          if str(voce.get("stato") or "").upper() == "IN_DISPARTE"]
+            elif filtro == "CONCLUSA":
+                record = [voce for voce in record
+                          if str(voce.get("stato") or "").upper() == "CONCLUSA"]
+            elif filtro == "ATTIVE":
+                record = [voce for voce in record
+                          if str(voce.get("stato") or "").upper()
+                          not in {"IN_DISPARTE", "CONCLUSA"}]
         except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Suggestioni", f"Lettura non riuscita: {errore}")
             return
