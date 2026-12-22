@@ -1,6 +1,6 @@
-version: 3.65.0
+version: 3.66.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.65.0 — 22-12-2026
+Versione: 3.66.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,34 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 81, commit sorgenti `469384f642a706b39c683d077187fd067bfd3931` su `main`.
+- Snapshot del codice analizzato: Passaggio 82, commit sorgenti `eef6cdcc81ae5df44a311dba7c78d4441e4dd8c9` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 82 — ARRESTO SICURO DEL CONTESTO GIARDINO
+
+- `isola_controllore.py` 1.8.1: `entra_giardino()` usa il lock condiviso
+  con lo stato dell'attività e verifica `_chiuso` all'interno della sezione
+  critica. Non può quindi aprire un nuovo contesto dopo l'avvio dell'arresto.
+- `imposta_pensieri_abilitati(True)` rifiuta la riattivazione quando il
+  Controllore è chiuso e ripete il controllo dopo il set dell'evento, per
+  coprire la race tra riattivazione e chiusura.
+- `chiudi()` disabilita subito AFK e Pensieri, attende i worker registrati
+  e mantiene il contesto Giardino se ne resta vivo almeno uno, restituendo
+  False. Dopo la terminazione di tutti i worker, azzera attività e presenza
+  sotto il lock condiviso. La pulizia può essere ripetuta senza effetti
+  collaterali e non modifica i documenti narrativi.
+- Il worker narrativo autonomo non è ancora implementato. Quando verrà
+  introdotto dovrà essere registrato nel sistema condiviso del Controllore:
+  soltanto così il timeout di chiusura potrà attenderlo prima di rilasciare
+  il contesto.
+
+Controlli statici: da completare dopo refetch finale di codice e documenti.
+
+Non eseguiti: `py_compile`, test automatici, test concorrenti, test
+filesystem, test GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 81 — ALLINEAMENTO VERSIONE E AUDIT DEL CICLO GIARDINO
 
