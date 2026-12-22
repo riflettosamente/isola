@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.15
+version: 1.8.16
 
 1.8.15 — CONSULTAZIONE REALE DEL GIARDINO DURANTE AFK
   Il Pianificatore classifica le esplorazioni e CicloPonte legge un
@@ -983,8 +983,29 @@ class CicloPonte:
                 and not stato_corporeo_corrente.get("attiva")
             )
 
-            # 1) PRIMA il motore: l'avvio vale SOLO se event.ok.
+            # 1) Rende visibile la decisione strutturata prima dell'avvio.
+            # Il pannello Qt legge questo stato condiviso dal motore; la
+            # frase narrativa non viene usata come prova di esecuzione.
             event = None
+            stato_pianificato = None
+            if vuole_avviare and attivita_tipo == "giardino":
+                stato_pianificato = {
+                    "stato": "IN_PROGRAMMA",
+                    "attivita": attivita,
+                    "descrizione": frase,
+                    "timestamp": datetime.now().astimezone().isoformat(),
+                    "scade_a": time.time() + 8.0,
+                }
+                self.azioni.attivita_giardino_pianificata = stato_pianificato
+                # Lascia un breve intervallo al timer GUI per mostrare
+                # «In programma» prima che il motore confermi l'avvio.
+                time.sleep(0.35)
+                if ctrl is None or not ctrl.afk_abilitato() or self._emi_attivo():
+                    self.azioni.attivita_giardino_pianificata = None
+                    LOGGER.info("AFK: avvio Giardino annullato prima dell'esecuzione")
+                    return
+
+            # 2) PRIMA il motore: l'avvio vale SOLO se event.ok.
             if vuole_avviare:
                 event = ctrl.avvia_afk_se_abilitato(
                     lambda: self.azioni.start_afk(
@@ -997,11 +1018,22 @@ class CicloPonte:
                     )
                 )
                 if event is None:
+                    if stato_pianificato is not None:
+                        self.azioni.attivita_giardino_pianificata = None
                     LOGGER.info("AFK: OFF ha preceduto l'avvio dell'attività")
                     return
                 if not event.ok:
+                    if stato_pianificato is not None:
+                        stato_pianificato["stato"] = "NON_AVVIATA"
+                        stato_pianificato["motivo"] = str(event.reason or event.display)
+                        stato_pianificato["scade_a"] = time.time() + 8.0
                     LOGGER.info("AFK non avviata (%s): %s",
                                 event.reason, event.display)
+                elif stato_pianificato is not None:
+                    stato_pianificato["stato"] = "IN_CORSO"
+                    stato_pianificato["episode_id"] = str(
+                        getattr(event, "episode_id", "") or ""
+                    )
 
             # 2) POI la memoria, con lo stato COERENTE con event.ok:
             #    mai registrare "avviata" prima della conferma del motore.
