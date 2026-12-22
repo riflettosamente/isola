@@ -1,6 +1,6 @@
-version: 3.45.0
+version: 3.46.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.45.0 — 22-12-2026
+Versione: 3.46.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,31 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 62 61b9b69fc91d7ef5d08bd741e8ee0826821ab23a.
+- Snapshot del codice analizzato: Passaggio 63, commit 5817037e82b086276c1f66946847630b58a1efdc.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 63 — PERSISTENZA DELLE PROPOSTE NARRATIVE
+
+- `isola_giardino.py` passa alla versione 1.8.0 e aggiunge
+  `ArchivioGiardino.salva_proposta_narrativa(proposta)`.
+- Accetta esclusivamente una proposta con stato `PROPOSTA_NON_SALVATA`
+  e con titolo, idea, motivazione e direzione presenti.
+- Conserva l'idea come contenuto di una suggestione autonoma, non come
+  manoscritto: non crea cartelle di racconto e non assegna una fase narrativa.
+- Registra nei metadati origine, tema di partenza, motivazione, direzione,
+  fonti disponibili e fonti utilizzate. Le fonti utilizzate sono filtrate
+  rispetto ai riferimenti effettivamente presenti nella proposta.
+- Aggiunge al diario evolutivo una prima riflessione che chiarisce la natura
+  provvisoria della proposta. La suggestione nasce nello stato `NUOVA`.
+- Il metodo è una primitiva di persistenza: non viene ancora collegato a
+  worker, pianificatore, attività AFK o UI e non genera proposte autonomamente.
+- Limite: creazione della suggestione, aggiornamento dei metadati e nota
+  evolutiva sono operazioni sequenziali su file distinti, non una transazione
+  atomica complessiva. In caso di errore durante la sequenza può restare una
+  suggestione parzialmente completata da verificare.
 
 PASSAGGIO 62 — ELABORAZIONE DI UNA PROPOSTA NARRATIVA
 
