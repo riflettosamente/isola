@@ -1711,8 +1711,7 @@ class IsolaCognitiveEngine:
             }
             blocco = (
                 f"[Pensiero {voce['id'] or 'senza id'} | {voce['timestamp']} | "
-                f"{voce['categoria']} | tema: {voce['tema']}]
-{voce['testo']}"
+                f"{voce['categoria']} | tema: {voce['tema']}]\n{voce['testo']}"
             )
             if len(blocco) > residuo:
                 continue
@@ -1753,8 +1752,7 @@ class IsolaCognitiveEngine:
             }
             blocco = (
                 f"[Intuizione {voce['id'] or 'senza id'} | {voce['timestamp']} | "
-                f"{voce['categoria']} | stato: {voce['stato']}]
-{voce['testo']}"
+                f"{voce['categoria']} | stato: {voce['stato']}]\n{voce['testo']}"
             )
             if len(blocco) > residuo:
                 continue
@@ -1783,8 +1781,7 @@ class IsolaCognitiveEngine:
         )
         for score, percorso, testo in candidati_documenti[:limite_documenti]:
             estratto = testo[:min(2200, residuo)]
-            blocco = f"[Documento Markdown: {percorso.name} | pertinenza: {score}]
-{estratto}"
+            blocco = f"[Documento Markdown: {percorso.name} | pertinenza: {score}]\n{estratto}"
             if len(blocco) > residuo:
                 continue
             documenti.append({
@@ -1798,9 +1795,7 @@ class IsolaCognitiveEngine:
 
         return {
             "tema": argomento,
-            "contesto": "
-
-".join(sezioni),
+            "contesto": "\n\n".join(sezioni),
             "pensieri": pensieri,
             "intuizioni": tracce,
             "documenti_markdown": documenti,
