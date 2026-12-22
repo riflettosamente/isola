@@ -1371,6 +1371,12 @@ class CicloPonte:
                             "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
                             dettaglio="L'ideazione non è stata completata; il progetto resta nella fase attuale e il manoscritto non è stato modificato.",
                         )
+                elif metadati_racconto.get("prossimo_intervento_autoriale") == "mantieni_in_pausa":
+                    pubblica(
+                        "PAUSA_AUTORIALE_ATTIVA", materiale, titolo,
+                        operazione="Isola mantiene il racconto in pausa per decisione autoriale; nessuna nuova scrittura viene avviata.",
+                        dettaglio="Il punto di ripresa è conservato. La ripresa esplicita riattiverà il progetto.",
+                    )
                 elif metadati_racconto.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
                     pubblica(
                         "ATTESA_CONTRIBUTO_EMI", materiale, titolo,
