@@ -1,7 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.5
+version: 1.4.6
 
+1.4.6 — NAVIGAZIONE COMPLETA DELLE QUATTRO PAGINE
+  Il pulsante Motore Cognitivo riporta alla Chat principale; Racconti,
+  Codice e Web aprono le rispettive pagine. La navigazione resta nell'header.
+ 
 1.4.5 — PAGINE AUTONOME RACCONTI, CODICE E WEB
   Aggiunta navigazione principale accanto a Motore Cognitivo e tre pagine
   dedicate, inizialmente contenitori grafici senza esecuzione di attività.
@@ -1369,13 +1373,18 @@ class FinestraQt(QMainWindow):
         lt.setSpacing(10)
         self.etichetta_titolo = QLabel("ISOLA")
         self.etichetta_titolo.setObjectName("titolo_app")
-        sotto = QLabel("Motore Cognitivo")
-        sotto.setObjectName("sottotitolo")
         lt.addWidget(self.etichetta_titolo)
-        lt.addWidget(sotto)
         self._gruppo_pagine = QButtonGroup(self)
         self._gruppo_pagine.setExclusive(True)
         self._pulsanti_pagine = {}
+        pulsante_motore = QPushButton("Motore Cognitivo")
+        pulsante_motore.setObjectName("nav_attivita")
+        pulsante_motore.setCheckable(True)
+        pulsante_motore.setChecked(True)
+        pulsante_motore.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._gruppo_pagine.addButton(pulsante_motore, 0)
+        self._pulsanti_pagine["motore"] = pulsante_motore
+        lt.addWidget(pulsante_motore)
         for indice, nome in enumerate(("Racconti", "Codice", "Web")):
             pulsante = QPushButton(nome)
             pulsante.setObjectName("nav_attivita")
