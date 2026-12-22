@@ -3257,9 +3257,9 @@ class Cognizione(IsolaCognitiveEngine):
                 "che merita di restare nella tua memoria interiore come "
                 "intuizione, oppure se è soltanto una reazione, un passaggio "
                 "momentaneo o un'idea che non vuoi conservare. Aggiungi al "
-                "JSON i campi:\\n"
-                ' "giardino_esito": "conserva" | "lascia_andare",\\n'
-                ' "giardino_motivo": "breve motivazione della tua scelta".\\n'
+                "JSON i campi:\n"
+                ' "giardino_esito": "conserva" | "lascia_andare",\n'
+                ' "giardino_motivo": "breve motivazione della tua scelta".\n'
                 "Scegli conserva soltanto se il pensiero ha un significato "
                 "personale o un collegamento che vale la pena ritrovare; "
                 "non conservare per il solo fatto che deriva da una lettura."
