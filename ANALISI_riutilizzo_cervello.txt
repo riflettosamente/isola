@@ -1,6 +1,6 @@
-version: 3.80.0
+version: 3.81.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.80.0 — 22-12-2026
+Versione: 3.81.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `c33a6fd3275486df543a1d0490bffe9e2626a36f` su `main`, snapshot del Passaggio 94.
+- Snapshot del codice analizzato: commit `9ffe6ae418fd636fb9b90d6997f801076f7210f6` su `main`, snapshot del Passaggio 94 e correzione integrità.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -3905,8 +3905,8 @@ Non eseguiti: `py_compile`, test automatici, test filesystem, test GUI o runtime
 
 ## PASSAGGIO 94 — IMPRONTA DEL TESTO LETTO NELLE RISPOSTE COGNITIVE
 
-- `isola_cognitive_engine.py` 0.9.34: la rilettura critica e la validazione finale restituiscono SHA-256 del manoscritto effettivamente inviato al modello. La riflessione autoriale verifica che l'autovalutazione persistita abbia la stessa impronta del testo corrente.
-- `isola_giardino.py` 1.33.0: l'Archivio rifiuta valutazioni critiche e validazioni finali prive di impronta corrispondente; revisione e riflessione verificano sia l'impronta della proposta sia quella della critica persistita. I controlli restano ripetuti sotto lock contro modifiche concorrenti.
+- `isola_cognitive_engine.py` 0.9.35: la rilettura critica e la validazione finale restituiscono SHA-256 del manoscritto effettivamente inviato al modello. La riflessione autoriale verifica che l'autovalutazione persistita abbia la stessa impronta del testo corrente.
+- `isola_giardino.py` 1.33.1: l'Archivio rifiuta valutazioni critiche e validazioni finali prive di impronta corrispondente; revisione e riflessione verificano sia l'impronta della proposta sia quella della critica persistita. I controlli restano ripetuti sotto lock contro modifiche concorrenti.
 - Il vincolo di certificazione finale per `COMPLETATO` resta invariato; la validazione positiva continua a essere registrabile solo sul testo corrente.
 - Il worker e la UI non cambiano: il contratto aggiunge un dato di integrità e rafforza i controlli lato Archivio.
 
