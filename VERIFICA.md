@@ -37,7 +37,7 @@
 - L'assenza di materiale leggibile e gli errori hanno stati UI distinti; il messaggio di errore conserva tipo e titolo reali del materiale.
 - Il controllo statico finale comprende versioni, presenza del metodo di annullamento, guardie ID/tipo/stato, uso del lock, reset dei latch, persistenza del resoconto, semantica AFK OFF, stato senza materiale, classificazione corretta degli errori, visualizzazione Qt e coerenza dei documenti.
 
-**Controlli statici:** da completare dopo refetch finale.
+**Controlli statici:** 16/16 asserzioni mirate positive dopo refetch finale dei tre sorgenti: versioni, guardie dell'episodio, lock, annullamento, reset della sospensione, persistenza del resoconto, semantica AFK OFF, stati consultazione e visualizzazione Qt. Refetch dei documenti e blob coerenti con lo snapshot codice.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti, test filesystem, test GUI o runtime Windows/LM Studio.
 
