@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.4.0
-Aggiunge la lettura completa delle suggestioni e dei relativi collegamenti.
-Il recupero è esplicito: nessun materiale viene generato o modificato automaticamente.
+Versione 0.5.0
+Aggiunge annotazioni append-only al diario evolutivo delle suggestioni.
+Le annotazioni sono esplicite e non generano contenuti automaticamente.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.4.0"
+VERSIONE = "0.5.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -325,6 +325,36 @@ class ArchivioGiardino:
             "cartella": str(cartella),
         }
 
+    def annota_evoluzione_suggestione(
+        self,
+        identificativo: str,
+        annotazione: str,
+        *,
+        categoria: str = "riflessione",
+        fonti: Optional[Iterable[str]] = None,
+    ) -> str:
+        """Aggiunge una tappa al diario della suggestione senza riscrivere le precedenti."""
+        testo = str(annotazione or "").strip()
+        if not testo:
+            raise ValueError("L'annotazione non può essere vuota.")
+        tipo = str(categoria or "riflessione").strip().casefold()
+        categorie = {"riflessione", "associazione", "decisione", "osservazione"}
+        if tipo not in categorie:
+            raise ValueError(f"Categoria di evoluzione non valida: {categoria}")
+        cartella = self._cartella_suggestione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        percorso = cartella / "evoluzione.md"
+        precedente = percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
+        timestamp = _ora_iso()
+        blocco = [f"## {timestamp} · {tipo.title()}", "", testo]
+        riferimenti = [str(x).strip() for x in (fonti or []) if str(x).strip()]
+        if riferimenti:
+            blocco.extend(["", "Fonti: " + "; ".join(riferimenti)])
+        nuovo_testo = precedente.rstrip() + "\n\n" + "\n".join(blocco) + "\n"
+        _scrivi_atomico(percorso, nuovo_testo)
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return str(percorso)
     def aggiorna_suggestione(
         self,
         identificativo: str,
