@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.2.0
-Aggiunge un Registro delle Sensazioni persistente, distinto da racconti,
-diari e suggestioni. Non avvia attività autonome e non chiama il modello.
+Versione 0.3.0
+Aggiunge ricerca tematica e preparazione del contesto creativo dal Registro.
+Il recupero è esplicito: nessuna sensazione viene registrata automaticamente.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.2.0"
+VERSIONE = "0.3.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -434,6 +434,112 @@ class ArchivioGiardino:
                     risultati.append(_leggi_json(file_meta))
         risultati.sort(key=lambda x: str(x.get("aggiornato_il", "")), reverse=True)
         return risultati
+
+    @staticmethod
+    def _termini_ricerca(testo: str) -> set[str]:
+        normalizzato = unicodedata.normalize("NFKD", str(testo or "").casefold())
+        normalizzato = "".join(c for c in normalizzato if not unicodedata.combining(c))
+        return {parola for parola in re.findall(r"[a-z0-9]{3,}", normalizzato)}
+
+    def cerca_sensazioni(
+        self, tema: str, *, limite: int = 8, includi_archivio: bool = False
+    ) -> list[dict[str, Any]]:
+        """Cerca materiali pertinenti senza modificarli né crearne di nuovi.
+
+        Il punteggio è lessicale e deterministico: non pretende di capire
+        sinonimi o significati impliciti. Il chiamante valuta la pertinenza.
+        """
+        termini = self._termini_ricerca(tema)
+        if not termini:
+            return []
+        limite = max(1, min(int(limite), 50))
+        risultati = []
+        for meta in self.elenca_sensazioni(includi_archivio=includi_archivio):
+            sid = str(meta.get("id") or "")
+            if not sid:
+                continue
+            try:
+                voce = self.leggi_sensazione(sid)
+            except (OSError, ValueError, ErroreGiardino, KeyError):
+                continue
+            testo = str(voce.get("contenuto") or "")
+            campi = {
+                "titolo": str(meta.get("titolo") or ""),
+                "categoria": str(meta.get("categoria") or ""),
+                "contenuto": testo,
+                "fonti": " ".join(str(x) for x in (meta.get("fonti") or [])),
+            }
+            token = {nome: self._termini_ricerca(valore) for nome, valore in campi.items()}
+            corrispondenze = termini.intersection(set().union(*token.values()))
+            if not corrispondenze:
+                continue
+            punteggio = (
+                4 * len(termini.intersection(token["titolo"]))
+                + 3 * len(termini.intersection(token["categoria"]))
+                + 2 * len(termini.intersection(token["contenuto"]))
+                + len(termini.intersection(token["fonti"]))
+            )
+            risultati.append({
+                "id": sid,
+                "titolo": str(meta.get("titolo") or "Sensazione"),
+                "categoria": str(meta.get("categoria") or ""),
+                "stato": str(meta.get("stato") or "DISPONIBILE"),
+                "punteggio": punteggio,
+                "corrispondenze": sorted(corrispondenze),
+                "contenuto": testo,
+                "fonti": list(meta.get("fonti") or []),
+                "collegamenti": list(meta.get("collegamenti") or []),
+                "creato_il": str(meta.get("creato_il") or ""),
+            })
+        risultati.sort(
+            key=lambda x: (int(x["punteggio"]), str(x["creato_il"])),
+            reverse=True,
+        )
+        return risultati[:limite]
+
+    def prepara_contesto_creativo(
+        self, tema: str, *, limite_voci: int = 6, limite_caratteri: int = 5000
+    ) -> dict[str, Any]:
+        """Prepara materiali richiamabili da un futuro lavoro creativo.
+
+        Restituisce testo e riferimenti alle voci originali. Non scrive
+        manoscritti, non salva nuove sensazioni e non chiama alcun modello.
+        """
+        limite_caratteri = max(500, min(int(limite_caratteri), 20000))
+        voci = self.cerca_sensazioni(tema, limite=limite_voci)
+        sezioni = []
+        riferimenti = []
+        usati = 0
+        for voce in voci:
+            fonte = ", ".join(voce["fonti"]) if voce["fonti"] else "non specificata"
+            intestazione = (
+                f"[Sensazione {voce['id']}] {voce['titolo']} "
+                f"({voce['categoria'] or 'senza categoria'}; fonte: {fonte})"
+            )
+            corpo = str(voce["contenuto"]).strip()
+            blocco = f"{intestazione}\n{corpo}"
+            residuo = limite_caratteri - usati
+            if residuo <= 0:
+                break
+            if len(blocco) > residuo:
+                if residuo > len(intestazione) + 32:
+                    blocco = blocco[:residuo - 1].rstrip() + "…"
+                else:
+                    break
+            sezioni.append(blocco)
+            usati += len(blocco) + 2
+            riferimenti.append({
+                "id": voce["id"], "titolo": voce["titolo"],
+                "punteggio": voce["punteggio"],
+                "corrispondenze": voce["corrispondenze"],
+                "fonti": voce["fonti"],
+            })
+        return {
+            "tema": str(tema or "").strip(),
+            "contesto": "\n\n".join(sezioni),
+            "riferimenti": riferimenti,
+            "numero_materiali": len(riferimenti),
+        }
 
     def leggi_sensazione(self, identificativo: str) -> dict[str, Any]:
         """Restituisce metadati e testo di una singola sensazione."""
