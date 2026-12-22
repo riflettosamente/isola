@@ -1,9 +1,9 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.19
+version: 0.9.20
 
-0.9.19 — RIELABORAZIONE AUTORIALE DELLE SUGGESTIONI
+0.9.20 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI DELLE SUGGESTIONI
   rielabora_suggestione_narrativa() prepara un nuovo testo limitato all'aspetto
   da ripensare, senza salvarlo; l'archivio conserva la versione precedente.
 
@@ -2029,6 +2029,91 @@ class IsolaCognitiveEngine:
             "nucleo_mantenuto": mantenuto,
             "stato": "PROPOSTA_RIELABORAZIONE_NON_SALVATA",
             "richiede_salvataggio_esplicito": True,
+        }
+
+    def valuta_rielaborazione_suggestione(
+        self,
+        contesto: dict[str, Any],
+        versione_precedente: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Confronta la revisione con la versione precedente e propone l'esito."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve la versione rielaborata in sola lettura.")
+        if not isinstance(versione_precedente, dict):
+            raise ValueError("La versione precedente non è disponibile.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("I metadati della suggestione non sono disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        corrente = str(contesto.get("contenuto") or "").strip()
+        precedente = str(versione_precedente.get("contenuto") or "").strip()
+        numero = str(versione_precedente.get("numero") or "").strip()
+        if not identificativo or not titolo or not corrente or not precedente or not numero:
+            return None
+        if str(versione_precedente.get("id") or "").strip() != identificativo:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+
+        system_prompt = (
+            "Sei Isola e stai facendo l'autovalutazione editoriale di una tua suggestione. "
+            "Confronta la versione precedente con quella appena rielaborata. Valuta se la nuova "
+            "stesura abbia davvero migliorato chiarezza, coerenza, precisione e fedeltà al nucleo "
+            "dell'idea. Non premiare automaticamente la novità e non preferire automaticamente "
+            "la versione più lunga. Se la nuova versione è migliore o almeno coerente e utilizzabile, "
+            "scegli valida. Se la revisione ha peggiorato l'idea o ha perso elementi essenziali, scegli "
+            "ripristina_precedente. Non generare una terza stesura e non modificare i testi. "
+            "Motiva la decisione con riferimenti concreti ai due testi. Rispondi solo JSON: "
+            '{"decisione":"valida" oppure "ripristina_precedente",'
+            '"motivazione":"confronto concreto",'
+            '"miglioramenti":"cosa è migliorato o perché no",'
+            '"criticita_residue":"eventuali limiti rimasti"}.'
+        )
+        user_content = (
+            f"Titolo: {titolo}\nID: {identificativo}\nVersione precedente: {numero}\n\n"
+            f"VERSIONE PRECEDENTE:\n{precedente[:5000]}\n\n"
+            f"VERSIONE RIELABORATA:\n{corrente[:5000]}\n\n"
+            f"DIARIO EVOLUTIVO:\n{str(contesto.get('evoluzione') or '')[-2500:]}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 600,
+            "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content(
+            (esito.get("message") or {}).get("content")
+        )
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Autovalutazione della rielaborazione priva di JSON valido")
+            return None
+        decisione = str(dati.get("decisione") or "").strip().casefold()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1400]
+        miglioramenti = str(dati.get("miglioramenti") or "").strip()[:1000]
+        criticita = str(dati.get("criticita_residue") or "").strip()[:1000]
+        if decisione not in {"valida", "ripristina_precedente"} or not motivazione:
+            LOGGER_COGNIZIONE.info("Autovalutazione della rielaborazione incompleta o non valida")
+            return None
+        return {
+            "id": identificativo,
+            "titolo": titolo,
+            "versione_precedente": numero,
+            "decisione": decisione,
+            "motivazione": motivazione,
+            "miglioramenti": miglioramenti,
+            "criticita_residue": criticita,
+            "stato": "AUTOVALUTAZIONE_NON_APPLICATA",
+            "richiede_applicazione_esplicita": True,
         }
 
     def valuta_suggestione_narrativa(
