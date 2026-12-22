@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.9
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.1
 # =====================================================================
 # 0.18.0 — TIPO STRUTTURATO PER L’ESPLORAZIONE DEL GIARDINO
 #   Distingue l’intenzione di esplorare il Giardino dalle altre attività AFK.
@@ -393,7 +393,7 @@ Valuta prima lo STATO CORPOREO VERIFICATO:
 MOVIMENTO E POSIZIONE
 Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, imposta "attivita_tipo": "giardino". Per ogni altra attività imposta "attivita_tipo": "generica". Non scegliere "giardino" solo perché nomini lo Studio o il tab: deve essere una vera attività di consultazione del materiale creativo.
 
-Se per svolgere l’attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d’inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
+Se per svolgere l'attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d’inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
 
 Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
