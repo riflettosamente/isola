@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.9
+version: 1.7.0
+
+1.7.0 — CONTESO OPERATIVO ESPLICITO DEL GIARDINO
+  Aggiunge entra_giardino()/esci_giardino() come contratto per il futuro
+  worker narrativo. Il contesto resta attivo anche durante una pausa e
+  si somma alla rilevazione degli episodi AFK Giardino già esistenti.
 
 1.6.9 — SOSPENSIONE DEI PENSIERI DURANTE IL GIARDINO
   Il ciclo autonomo dei Pensieri si ferma mentre un episodio AFK di Isola
@@ -873,6 +878,10 @@ class Controllore:
         # Non governa iniziative H24, azioni, chat o strumenti.
         self._pensieri_abilitati = threading.Event()
         self._pensieri_abilitati.set()
+        # Contesto logico esplicito per le future attività narrative del
+        # Giardino, indipendente dagli episodi AFK del motore delle azioni.
+        # Resta impostato anche quando il racconto viene messo in pausa.
+        self._contesto_giardino = threading.Event()
         self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
 
         # Stato chat e timestamp formano un'unica transizione: il tick non
@@ -2649,12 +2658,37 @@ class Controllore:
             LOGGER.debug("iniziativa autonoma non richiesta", exc_info=True)
             return False
 
-    def _nel_giardino_operativo(self) -> bool:
-        """True mentre Isola sta svolgendo un episodio operativo del Giardino.
+    def entra_giardino(self) -> bool:
+        """Dichiara Isola operativamente nel Giardino.
 
-        Un episodio sospeso o in attesa di Emi resta esclusivo: la pausa
-        del lavoro non riattiva il flusso ordinario dei Pensieri.
+        Il chiamante deve invocarlo quando inizia davvero un'attività del
+        Giardino e mantenerlo attivo durante eventuali pause del lavoro.
+        Non cambia la stanza fisica, non seleziona la pagina Qt e non avvia
+        worker o generazioni.
         """
+        if self._chiuso.is_set():
+            return False
+        self._contesto_giardino.set()
+        return True
+
+    def esci_giardino(self) -> None:
+        """Dichiara conclusa la presenza operativa nel Giardino."""
+        self._contesto_giardino.clear()
+
+    @property
+    def giardino_operativo(self) -> bool:
+        """Presenza logica nel Giardino o episodio AFK Giardino attivo."""
+        return self._nel_giardino_operativo()
+
+    def _nel_giardino_operativo(self) -> bool:
+        """True mentre Isola sta svolgendo un'attività del Giardino.
+
+        La presenza esplicita copre il futuro worker dei racconti e resta
+        attiva durante le pause. Gli episodi AFK già esistenti continuano
+        a essere riconosciuti dalla loro classificazione strutturata.
+        """
+        if self._contesto_giardino.is_set():
+            return True
         episodio = getattr(self.azioni, "episode", None)
         return (
             isinstance(episodio, dict)
