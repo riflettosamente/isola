@@ -1,6 +1,13 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.4
+version: 1.4.5
+
+1.4.5 — PAGINE AUTONOME RACCONTI, CODICE E WEB
+  Aggiunta navigazione principale accanto a Motore Cognitivo e tre pagine
+  dedicate, inizialmente contenitori grafici senza esecuzione di attività.
+  La Chat esistente viene mantenuta integra nella propria pagina; header e
+  navigazione restano visibili durante il cambio pagina.
+
 
 1.4.4 — PRIORITÀ ALLE TRACCE ATTIVE E CAMBIO TAB NON FORZATO
   La deduplicazione delle intuizioni ordina prima gli stati attivi e in
@@ -569,6 +576,13 @@ QLabel {{ background: transparent; }}
 QFrame#testa {{ background: {QT_BG}; border-bottom: 1px solid {QT_LINEA}; }}
 QLabel#titolo_app {{ font-size: 22px; font-weight: 700; letter-spacing: 1px; }}
 QLabel#sottotitolo {{ font-size: 17px; color: {QT_MUTED}; }}
+QPushButton#nav_attivita {{ background: transparent; border: 1px solid {QT_BORDO};
+                            border-radius: 8px; color: {QT_MUTED};
+                            padding: 7px 12px; font-size: 13px; }}
+QPushButton#nav_attivita:hover {{ color: {QT_TESTO}; border-color: {QT_ACCENTO}; }}
+QPushButton#nav_attivita:checked {{ background: {QT_TAB_SEL};
+                                    border-color: {QT_TAB_SEL};
+                                    color: {QT_TESTO}; font-weight: 700; }}
 QLabel#stato_testo {{ font-family: {_FAM_MONO}; font-size: 13px;
                      color: {QT_MUTED}; }}
 QFrame#barra {{ background: {QT_BG}; border-top: 1px solid {QT_LINEA}; }}
@@ -1359,6 +1373,19 @@ class FinestraQt(QMainWindow):
         sotto.setObjectName("sottotitolo")
         lt.addWidget(self.etichetta_titolo)
         lt.addWidget(sotto)
+        self._gruppo_pagine = QButtonGroup(self)
+        self._gruppo_pagine.setExclusive(True)
+        self._pulsanti_pagine = {}
+        for indice, nome in enumerate(("Racconti", "Codice", "Web")):
+            pulsante = QPushButton(nome)
+            pulsante.setObjectName("nav_attivita")
+            pulsante.setCheckable(True)
+            pulsante.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._gruppo_pagine.addButton(pulsante, indice + 1)
+            self._pulsanti_pagine[nome.lower()] = pulsante
+            lt.addWidget(pulsante)
+        self._gruppo_pagine.idClicked.connect(
+            self._cambia_pagina_principale)
         lt.addStretch()
         self.interruttore_afk = QPushButton("AFK OFF")
         self.interruttore_afk.setObjectName("interruttore_afk")
@@ -1384,11 +1411,28 @@ class FinestraQt(QMainWindow):
         lt.addWidget(self.etichetta_versione)
         root.addWidget(testa)
 
+        self.pagine_principali = QStackedWidget()
+        self.pagina_chat = QWidget()
+        self._layout_pagina_chat = QVBoxLayout(self.pagina_chat)
+        self._layout_pagina_chat.setContentsMargins(0, 0, 0, 0)
+        self._layout_pagina_chat.setSpacing(0)
+        self.pagine_principali.addWidget(self.pagina_chat)
+        self.pagine_principali.addWidget(self._pagina_attivita(
+            "Racconti", "Studio",
+            "Spazio dedicato alla scrittura autonoma di racconti brevi."))
+        self.pagine_principali.addWidget(self._pagina_attivita(
+            "Codice", "Studio",
+            "Spazio dedicato alla lettura e all'autoverifica dei file Python."))
+        self.pagine_principali.addWidget(self._pagina_attivita(
+            "Web", "Biblioteca",
+            "Spazio dedicato alle ricerche e agli approfondimenti autonomi."))
+        root.addWidget(self.pagine_principali, 1)
+
         corpo_w = QWidget()
         corpo = QHBoxLayout(corpo_w)
         corpo.setContentsMargins(16, 14, 16, 14)
         corpo.setSpacing(14)
-        root.addWidget(corpo_w, 1)
+        self._layout_pagina_chat.addWidget(corpo_w, 1)
 
         # --- colonna SINISTRA (larghezza fissa)
         sx_w = QWidget()
@@ -1605,10 +1649,58 @@ class FinestraQt(QMainWindow):
         self.barra = QLabel("pronto")
         self.barra.setObjectName("barra_testo")
         lb.addWidget(self.barra)
-        root.addWidget(barra_f)
+        self._layout_pagina_chat.addWidget(barra_f)
 
         self._costruisci_pillole()
         self._aggiorna_pannelli(forza=True)
+
+    def _pagina_attivita(self, titolo: str, stanza: str,
+                         descrizione: str) -> QWidget:
+        """Contenitore iniziale di un'attività autonoma, senza worker."""
+        pagina = QWidget()
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+
+        card = QFrame()
+        card.setObjectName("card")
+        contenuto = QVBoxLayout(card)
+        contenuto.setContentsMargins(24, 24, 24, 24)
+        contenuto.setSpacing(12)
+
+        intestazione = QLabel(titolo)
+        intestazione.setStyleSheet(
+            f"font-size: 24px; font-weight: 700; color: {QT_ACCENTO};")
+        luogo = QLabel(f"AMBIENTE: {stanza.upper()}")
+        luogo.setObjectName("titolo_card")
+        testo = QLabel(descrizione)
+        testo.setWordWrap(True)
+        testo.setObjectName("valore")
+        attesa = QLabel(
+            "Pagina pronta. Le funzionalità di questa attività "
+            "verranno sviluppate in una fase successiva.")
+        attesa.setWordWrap(True)
+        attesa.setObjectName("nota_card")
+
+        contenuto.addWidget(intestazione)
+        contenuto.addWidget(luogo)
+        contenuto.addWidget(testo)
+        contenuto.addSpacing(12)
+        contenuto.addWidget(attesa)
+        contenuto.addStretch()
+        layout.addWidget(card, 1)
+        return pagina
+
+    def _cambia_pagina_principale(self, indice: int) -> None:
+        """Mostra Chat o una delle tre pagine autonome."""
+        if not 0 <= int(indice) < self.pagine_principali.count():
+            return
+        self.pagine_principali.setCurrentIndex(int(indice))
+        self.setWindowTitle(
+            "Isola // " + ("Motore Cognitivo" if indice == 0 else
+                           ("Racconti", "Codice", "Web")[indice - 1])
+            + " (Qt)"
+        )
 
     def _sezione(self, titolo: str, contenuto: QWidget,
                  espandi: bool = False,
