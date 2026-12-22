@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** 0a371c35a85ad2be99f005926ae7600129c96ed1
-**Ultimo passaggio:** metadati e archiviazione delle immagini (Passaggio 47).
+**Ultimo passaggio:** registro delle attività effettive nel Giardino (Passaggio 48).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -21,6 +21,21 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 48 — registro delle attività effettive nel Giardino
+
+**Codice:**
+- `isola_giardino.py` 1.3.0.
+- `isola_finestra_qt_modificato.py` 1.8.0.
+
+- Aggiunto `Giardino/attivita_isola.jsonl`, registro persistente append-only.
+- `registra_attivita_isola()` accetta solo tipi di operazione e materiali ammessi; la semantica richiede chiamata dopo il completamento reale.
+- `elenca_attivita_isola()` restituisce le ultime voci in ordine cronologico inverso.
+- Nuovo tab «Attività di Isola» con dettaglio del materiale, timestamp, esito e dettagli.
+- Il registro non è ancora collegato al ciclo AFK: nessuna attività verrà mostrata finché il successivo servizio non eseguirà davvero le consultazioni e registrerà i risultati.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, prova runtime Windows o verifica di scrittura su archivio reale.
 
 ## Passaggio 47 — metadati e archiviazione delle immagini
 
