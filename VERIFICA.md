@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 7f782584bc19351a449b9e1271491355612baa06
-**Ultimo passaggio:** valutazione e conservazione delle riflessioni del Giardino (Passaggio 54).
+**Snapshot codice verificato:** 63e2ef56ed5dba46b56e2d42127ff8cf2d5dc7ad
+**Ultimo passaggio:** preparazione della ripresa dei racconti (Passaggio 55).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.14 | `a761dbc997942ac261e6e16c31453a6691513eee` |
 | `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7` |
-| `isola_giardino.py` | 1.5.0 | `1bad5da829c6c4bedd7423abb25c9290c0381d33` |
+| `isola_giardino.py` | 1.6.0 | `f3f94cd84a3628627720ca85e83a492d2ec75a97` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -2553,3 +2553,17 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale del sorgente e dei documenti.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
+
+## Passaggio 55 — preparazione della ripresa di un racconto
+
+**Codice:**
+- `isola_giardino.py` 1.6.0, blob `f3f94cd84a3628627720ca85e83a492d2ec75a97`.
+- Commit codice: `63e2ef56ed5dba46b56e2d42127ff8cf2d5dc7ad`.
+
+- Aggiunta `prepara_contesto_ripresa_racconto()`: accetta soltanto un racconto in pausa e restituisce manoscritto, diario, appunti di Emi, fase da ripristinare e punto di ripresa.
+- Il metodo non modifica alcun file né lo stato editoriale; la ripresa effettiva resta un'operazione distinta.
+- Il contenuto viene restituito separato per fonte e con l'ordine di rilettura dichiarato, così il futuro ciclo creativo potrà valutare l'intero percorso del racconto.
+- Non sono stati aggiunti worker, chiamate LLM, modifiche alla UI o collegamenti al Pianificatore.
+
+**Controlli statici:** 7/7 asserzioni mirate positive sul sorgente; documentazione e SHA aggiornati dopo refetch.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o prova runtime Windows/LM Studio.
