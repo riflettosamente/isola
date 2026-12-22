@@ -2799,5 +2799,5 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - UI 1.8.9: stati di scrittura, proposta, salvataggio, versione e punto di ripresa visibili nel pannello Attività di Isola.
 - Limite: non è ancora implementata l'autovalutazione del manoscritto dopo la scrittura, né la validazione finale del racconto.
 
-Controlli statici: da completare dopo refetch finale.
+Controlli statici: 19/19 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, snapshot, fase ammessa, registro attività, integrazione AFK, dossier, stati UI e documentazione.
 Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Windows/LM Studio.
