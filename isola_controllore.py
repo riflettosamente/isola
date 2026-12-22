@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.2
+version: 1.6.3
+
+1.6.3 — RIFIUTO SINTESI TRONCATE
+  Il worker scarta finish_reason=length, incrementa i tentativi e non
+  memorizza mai una risposta incompleta. Corretto il refuso nel prompt.
+
 
 1.6.2 — CACHE SINTESI LEGATA AL TESTO SORGENTE
   Ogni voce di cache conserva l'impronta SHA-256 del testo sintetizzato;
@@ -642,7 +647,7 @@ SINTESI_MAX_TOKEN = 80
 
 SINTESI_TENTATIVI = 3                          # max prove per traccia, a sessione
 
-SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima persona da Isola ed estrarre UNA SOLA frase che esprima cio' che Isola DESIDERA in quel momento.
+SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima persona da Isola ed estrai UNA SOLA frase che esprima cio' che Isola DESIDERA in quel momento.
 REGOLE
 - Prima persona, come Isola: "Vorrei...", "Voglio...", "Mi piacerebbe..."
 - Esprimi il DESIDERIO, non cio' che ha capito, non il progresso cognitivo, non una descrizione della scena.
@@ -1100,6 +1105,24 @@ class Controllore:
                 }
                 esito = self.cognizione.llm.esegui(
                     payload, PRIORITA_INTERPRETE, stream=False)
+                finish_reason = (
+                    esito.get("finish_reason")
+                    if isinstance(esito, dict) else None
+                )
+                if finish_reason == "length":
+                    # Non salvare mai una frase potenzialmente incompleta.
+                    # Il successivo aggiornamento UI potrà ritentare,
+                    # rispettando SINTESI_TENTATIVI.
+                    with self._mx_sintesi:
+                        self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                        tentativo = self._tentativi[tid]
+                    LOGGER.warning(
+                        "Sintesi desiderio %s troncata (finish_reason=length), "
+                        "tentativo %d/%d",
+                        tid[:12], tentativo, SINTESI_TENTATIVI,
+                    )
+                    continue
+
                 contenuto = str(
                     ((esito or {}).get("message") or {}).get("content") or ""
                 ).strip()
