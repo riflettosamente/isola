@@ -3494,5 +3494,5 @@ PASSAGGIO 69 — PRIMO PASSAGGIO DI SCRITTURA DEL RACCONTO
 - isola_finestra_qt_modificato.py 1.8.9: il pannello Attività di Isola mostra rilettura, proposta, salvataggio, versione precedente, motivazione e punto di ripresa.
 - Questo passaggio introduce la prima scrittura reale in un manoscritto esistente, non ancora l'intero ciclo editoriale. Non implementa ancora rilettura critica comparativa, validazione finale o riscrittura dopo la valutazione. Non crea automaticamente nuovi racconti e non avvia cicli illimitati.
 
-Controlli statici: 19/19 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, snapshot, fase ammessa, registro attività, integrazione AFK, dossier, stati UI e documentazione.
+Controlli statici: 20/20 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, snapshot, fase ammessa, registro attività, integrazione AFK, dossier, stati UI e documentazione.
 Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Windows/LM Studio.
