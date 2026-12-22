@@ -1,6 +1,10 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.6
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.7
 # =====================================================================
+# 0.17.7 — CHIUSURA RISPOSTA HTTP STANDALONE
+#   La richiesta HTTP fallback usa un context manager e chiude la risposta
+#   dopo aver letto il JSON; rimosso l'import json non utilizzato.
+#
 # 0.17.6 — PARSER JSON CONDIVISO
 #   L'estrazione bilanciata è delegata a isola_llm; la pulizia del
 #   testo specifica del Pianificatore resta locale.
