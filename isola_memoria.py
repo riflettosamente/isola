@@ -7,8 +7,6 @@ version: 0.3.2
   aggiornano isola_intuizioni.jsonl. Protegge il ciclo completo
   lettura-modifica-scrittura nello stesso processo.
 
-0.3.1
-
 0.3.1 — LETTURA JSONL A RITROSO
   Aggiunti leggi_ultimi_jsonl() e conta_jsonl(): recupero limitato dal
   fondo e conteggio streaming dei record dict, senza materializzare
