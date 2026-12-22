@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.26
+version: 1.8.27
+
+1.8.27 — IDEAZIONE DEL PROGETTO NARRATIVO
+  Il ciclo AFK sviluppa i progetti INNESCO/IDEAZIONE prima della scrittura.
 
 1.8.26 — DALLA SUGGESTIONE AL PROGETTO NARRATIVO
   Quando Isola sceglie «sviluppa», crea un nuovo progetto INNESCO collegato
@@ -1314,6 +1317,57 @@ class CicloPonte:
                                 "REVISIONE_MANOSCRITTO_NON_DISPONIBILE", materiale, titolo,
                                 dettaglio="La revisione non è stata applicata; il manoscritto e la valutazione restano conservati.",
                             )
+                elif fase_racconto in {"INNESCO", "IDEAZIONE"}:
+                    pubblica(
+                        "IDEAZIONE_RACCONTO_IN_CORSO", materiale, titolo,
+                        fase=fase_racconto,
+                        operazione="Isola sviluppa il dossier di innesco in un progetto strutturato, senza scrivere capitoli.",
+                    )
+                    dossier_ideazione = None
+                    prepara_materiali = getattr(self.cognizione, "prepara_materiali_narrativi", None)
+                    if callable(prepara_materiali) and not annullata():
+                        try:
+                            dossier_ideazione = prepara_materiali(titolo)
+                        except Exception:
+                            LOGGER.exception("Materiali interiori per l'ideazione non disponibili")
+                    ideatore = getattr(self.cognizione, "idea_progetto_racconto", None)
+                    proposta_ideazione = (
+                        ideatore(contesto_racconto, dossier_ideazione, cancel_check=annullata)
+                        if callable(ideatore) and not annullata() else None
+                    )
+                    if proposta_ideazione and not annullata():
+                        pubblica(
+                            "IDEAZIONE_RACCONTO_PROPOSTA", materiale, titolo,
+                            motivazione=proposta_ideazione.get("motivazione", ""),
+                            prossimo_passaggio=proposta_ideazione.get("prossimo_passaggio", ""),
+                            operazione="Dossier ideativo pronto; Isola verifica l'innesco prima di conservarlo.",
+                        )
+                        if not annullata():
+                            applicazione_ideazione = archivio.applica_ideazione_racconto(
+                                contesto_racconto, proposta_ideazione
+                            )
+                            archivio.registra_attivita_isola(
+                                operazione="IDEAZIONE_RACCONTO", materiale="RACCONTO",
+                                identificativo=identificativo, titolo=titolo,
+                                esito="Dossier ideativo salvato; fase BOZZETTO",
+                                dettagli=(
+                                    str(proposta_ideazione.get("motivazione") or "")
+                                    + "\\nProssimo passaggio: "
+                                    + str(proposta_ideazione.get("prossimo_passaggio") or "")
+                                ),
+                                episode_id=episode_id,
+                            )
+                            pubblica(
+                                "IDEAZIONE_RACCONTO_SALVATA", materiale, titolo,
+                                fase=applicazione_ideazione.get("fase", "BOZZETTO"),
+                                gia_applicata=bool(applicazione_ideazione.get("gia_applicata")),
+                                operazione="Dossier ideativo conservato in ideazione.md. Il manoscritto è intatto; il progetto è pronto per il BOZZETTO.",
+                            )
+                    elif not annullata():
+                        pubblica(
+                            "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
+                            dettaglio="L'ideazione non è stata completata; il progetto resta nella fase attuale e il manoscritto non è stato modificato.",
+                        )
                 elif fase_racconto not in {"BOZZETTO", "SCRITTURA"}:
                     pubblica(
                         "SCRITTURA_NON_PRONTA", materiale, titolo,
