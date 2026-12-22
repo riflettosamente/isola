@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.6
+version: 0.3.7
+
+0.3.7 — TIMESTAMP E PROIEZIONE ALL’ARCHIVIAZIONE
+  marca_intuizione_esplorata() aggiorna updated_at e archived_at quando
+  una traccia passa ad ARCHIVED e rigenera subito, in modo atomico, la
+  proiezione isola_stato_interiore.txt escludendo le tracce chiuse.
 
 0.3.6 — STATI INTUIZIONI E SCRITTURA SINCRONIZZATI
   AVAILABLE/RESTING sono gli stati aperti e ARCHIVED quello chiuso.
@@ -617,6 +622,64 @@ class Tools:
         except Exception as e:
             return f"Errore durante la lettura " f"delle intuizioni: {str(e)}"
 
+    def _rigenera_stato_interiore_da_intuizioni(self, righe) -> bool:
+        """Aggiorna la proiezione compatta dopo una transizione di stato."""
+        records = []
+        for line in righe:
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            if str(record.get("status") or "").upper() in ("ARCHIVED", "EXPLORED"):
+                continue
+            if str(record.get("intuition_desire") or "").strip():
+                records.append(record)
+
+        def score(record):
+            try:
+                return float(record.get("score") or 0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        records.sort(
+            key=lambda record: (score(record), str(record.get("timestamp") or "")),
+            reverse=True,
+        )
+        contenuto = "\n".join(
+            f"[{str(record.get('category') or 'SCONOSCIUTA')}] "
+            f"{' '.join(str(record.get('intuition_desire') or '').split())[:140]}"
+            for record in records[:3]
+        )
+        percorso = self.isola_dir / "isola_stato_interiore.txt"
+        temporaneo = None
+        try:
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=percorso.parent,
+                prefix=f".{percorso.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as handle:
+                temporaneo = handle.name
+                handle.write(contenuto)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporaneo, percorso)
+            return True
+        except OSError:
+            if temporaneo:
+                try:
+                    Path(temporaneo).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            return False
+
     async def marca_intuizione_esplorata(self, frammento_testo: str) -> str:
         """
         Archivia un'intuizione discussa.
@@ -649,7 +712,10 @@ class Tools:
                             and d.get("status", "AVAILABLE")
                             in ("AVAILABLE", "RESTING", "UNEXPLORED")
                         ):
+                            now_iso = datetime.now().isoformat()
                             d["status"] = "ARCHIVED"
+                            d["updated_at"] = now_iso
+                            d["archived_at"] = now_iso
                             aggiornato = True
                         nuove_linee.append(json.dumps(d, ensure_ascii=False))
                     except json.JSONDecodeError:
@@ -682,10 +748,20 @@ class Tools:
                         except OSError:
                             pass
                     raise
-                return (
+                proiezione_ok = self._rigenera_stato_interiore_da_intuizioni(
+                    nuove_linee
+                )
+                messaggio = (
                     f"Successo: L'intuizione contenente "
                     f"'{frammento_testo}' è stata archiviata."
                 )
+                if not proiezione_ok:
+                    messaggio += (
+                        " Avviso: la proiezione isola_stato_interiore.txt "
+                        "non è stata aggiornata; verrà riallineata al "
+                        "prossimo aggiornamento cognitivo."
+                    )
+                return messaggio
         except Exception as e:
             return f"Errore durante l'aggiornamento: {str(e)}"
 
