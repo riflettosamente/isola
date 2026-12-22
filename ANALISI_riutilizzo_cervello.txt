@@ -2388,7 +2388,7 @@ PASSAGGIO 11 — STATI E SCRITTURE SINCRONIZZATI IN isola_intuizioni.jsonl
 - `isola_memoria.py` v0.3.2 esporta `LOCK_INTUIZIONI`, un `threading.RLock` condiviso dai componenti che aggiornano l'archivio.
 - `isola_cognitive_engine.py` v0.9.4 protegge con il lock l'intera transazione di finalizzazione: lettura dei record, marcatura d'uso, avanzamento, consolidamento e scrittura atomica.
 - `isola_strumento_memoria_cognitiva.py` v0.3.6 usa lo stesso lock per l'intero ciclo lettura-modifica-scrittura. La funzione pubblica `marca_intuizione_esplorata()` resta disponibile per compatibilità, ma ora porta lo stato a `ARCHIVED`.
-- Stati canonici: `AVAILABLE` e `RESTING` sono aperti; `ARCHIVED` è chiuso. Il vecchio `UNEXPLORED` viene accettato come alias storico di `AVAILABLE`; il vecchio `EXPLORED` viene trattato dal motore come già archiviato, senza migrazione distruttiva.
+- Stati canonici: `AVAILABLE` e `RESTING` sono aperti; `ARCHIVED` è chiuso. Il vecchio `UNEXPLORED` viene accettato come alias storico di `AVAILABLE`; il vecchio `EXPLORED` viene escluso dai filtri di lettura/selezione del motore, senza migrazione distruttiva. La protezione dal suo eventuale ri-consolidamento è parte della fase successiva.
 - Le letture in cache del motore rilevano le sostituzioni esterne tramite la firma del file (`mtime_ns`, dimensione); il tool continua a pubblicare con file temporaneo, `fsync` e `os.replace`.
 - Il lock coordina i writer nello stesso processo Python; non è un lock inter-processo. Il runtime attuale condivide i moduli tra motore e tool.
 
