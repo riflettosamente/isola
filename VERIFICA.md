@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 44542c849614d4e4c2c5e6e50c84efb7cf8c84d3
+**HEAD codice:** 5c3d965578d1aff587738db9875a5688900233c0
 **Ultimo passaggio:** fallback semantici prudenti e letture JSONL uniformate alla cache condivisa.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.9 | `7990ec39041511d65095df7ea90d4ab02102ec24` |
+| `isola_cognitive_engine.py` | 0.9.9 | `59b423558f8bdc6a22c9eb6007292f5a46da55a2` |
 | `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
 | `isola_controllore.py` | 1.6.4 | `e899093f51c664d7e24a2fdd11b3ad56c02bd5e8` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
@@ -2002,7 +2002,7 @@ test SQLite reale o prova runtime Windows.
 **Blob:** `7990ec39041511d65095df7ea90d4ab02102ec24`
 
 - Il parsing accetta JSON formalmente valido anche quando alcuni campi descrittivi mancano.
-- Le etichette canoniche `emotion` e `category` restano quelle già determinate. Solo i campi liberi mancanti vengono riempiti con le rispettive etichette canoniche.
+- Le etichette canoniche `emotion` e `category` restano quelle già determinate. I campi liberi mancanti vengono riempiti con le etichette canoniche finali, incluse quelle del classificatore lessicale.
 - Il tema mancante viene ricavato prima dal focus effettivo, richiedendo almeno due parole significative condivise nella stessa riga; altrimenti usa parole significative già presenti nel pensiero.
 - L'iniziativa autonoma legge i pensieri tramite `_read_thoughts()`. `get_theme_context()`, iniziativa autonoma e anti-duplicato condividono così la cache JSONL (firma mtime_ns/dimensione) e il lock `LOCK_THOUGHTS`.
 - Nessun nuovo archivio o round-trip LLM; modello, prompt, budget e parametri invariati.
