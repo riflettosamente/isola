@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.23
+version: 1.8.24
+
+1.8.24 — RICHIESTA AUTORIALE DI VALIDAZIONE
+  Il pannello distingue la richiesta autoriale dalla certificazione conclusiva.
 
 1.8.23 — VALIDAZIONE FINALE DEI RACCONTI NEL PANNELLO ATTIVITÀ
   Mostra valutazione conclusiva in corso, completamento riuscito,
@@ -2118,6 +2121,12 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     "\n\nValutazione della nota di Emi non disponibile: "
                     + str(consultazione.get('dettaglio') or "la nota resta in attesa di valutazione.")
+                )
+            elif stato_consultazione == "RICHIESTA_VALIDAZIONE_FINALE_SALVATA":
+                dettaglio_consultazione = (
+                    "\\n\\nIsola ha deciso di sottoporre il racconto alla validazione editoriale finale."
+                    f"\\nMotivazione: {consultazione.get('motivazione', '')}"
+                    "\\nLa verifica deve ancora essere eseguita: il racconto non è COMPLETATO."
                 )
             elif stato_consultazione == "VALIDAZIONE_FINALE_RACCONTO_IN_CORSO":
                 dettaglio_consultazione = (
