@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.5.0
+version: 1.5.1
+
+1.5.1 — CONSULTAZIONE COMPLETA DELLE SUGGESTIONI
+  Il Giardino mostra elenco, contenuto, evoluzione, fonti e collegamenti
+  delle suggestioni, senza modificarle o generare nuove idee.
 
 1.5.0 — RICERCA TEMATICA NEL REGISTRO DELLE SENSAZIONI
   Ricerca lessicale locale e ordinamento per pertinenza; mostra soltanto
@@ -1739,11 +1743,9 @@ class FinestraQt(QMainWindow):
         self.diario_giardino.setReadOnly(True)
         self.note_giardino = QTextEdit()
         self.note_giardino.setReadOnly(True)
-        self.suggestioni_giardino = QTextEdit()
-        self.suggestioni_giardino.setReadOnly(True)
         self.tabs_giardino.addTab(self.diario_giardino, "Diario")
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
-        self.tabs_giardino.addTab(self.suggestioni_giardino, "Suggestioni")
+        self._costruisci_tab_suggestioni_giardino()
         self._costruisci_tab_sensazioni_giardino()
         dl.addWidget(self.tabs_giardino, 1)
         self.nuova_nota_giardino = QTextEdit()
@@ -1763,6 +1765,94 @@ class FinestraQt(QMainWindow):
         self._aggiorna_giardino()
         return pagina
 
+    def _costruisci_tab_suggestioni_giardino(self) -> None:
+        """Esplorazione in sola lettura delle idee custodite nel Giardino."""
+        pagina = QWidget()
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(6, 6, 6, 6)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.lista_suggestioni_giardino = QListWidget()
+        self.lista_suggestioni_giardino.currentItemChanged.connect(
+            self._seleziona_suggestione_giardino)
+        self.dettaglio_suggestione_giardino = QTextEdit()
+        self.dettaglio_suggestione_giardino.setReadOnly(True)
+        self.dettaglio_suggestione_giardino.setPlaceholderText(
+            "Le suggestioni conservate da Isola appariranno qui.")
+        splitter.addWidget(self.lista_suggestioni_giardino)
+        splitter.addWidget(self.dettaglio_suggestione_giardino)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 2)
+        layout.addWidget(splitter)
+        self.tabs_giardino.addTab(pagina, "Suggestioni")
+
+    def _aggiorna_suggestioni_giardino(self) -> None:
+        lista = getattr(self, "lista_suggestioni_giardino", None)
+        if lista is None:
+            return
+        selezionato = (
+            lista.currentItem().data(Qt.ItemDataRole.UserRole)
+            if lista.currentItem() else None
+        )
+        try:
+            record = self._archivio_giardino.elenca_suggestioni(includi_archivio=True)
+        except (OSError, ValueError, TypeError) as errore:
+            QMessageBox.warning(self, "Suggestioni", f"Lettura non riuscita: {errore}")
+            return
+        lista.blockSignals(True)
+        lista.clear()
+        for voce in record:
+            sid = str(voce.get("id") or "")
+            if not sid:
+                continue
+            titolo = str(voce.get("titolo") or "Suggestione")
+            stato = str(voce.get("stato") or "—")
+            item = QListWidgetItem(f"{titolo} · {stato}")
+            item.setData(Qt.ItemDataRole.UserRole, sid)
+            lista.addItem(item)
+            if sid == selezionato:
+                lista.setCurrentItem(item)
+        lista.blockSignals(False)
+        if lista.currentItem() is None and lista.count():
+            lista.setCurrentRow(0)
+        elif lista.currentItem() is None:
+            self.dettaglio_suggestione_giardino.clear()
+            self.dettaglio_suggestione_giardino.setPlaceholderText(
+                "Il Giardino è ancora vuoto. Le idee appariranno qui quando Isola sceglierà di conservarle.")
+
+    def _seleziona_suggestione_giardino(self, corrente, precedente=None) -> None:
+        if corrente is None:
+            return
+        sid = corrente.data(Qt.ItemDataRole.UserRole)
+        try:
+            voce = self._archivio_giardino.leggi_suggestione(sid)
+            meta = voce["metadati"]
+            dettagli = [
+                f"Stato: {meta.get('stato', '—')}",
+                f"Creata: {meta.get('creato_il', '—')}",
+                f"Aggiornata: {meta.get('aggiornato_il', '—')}",
+            ]
+            fonti = meta.get("fonti") or []
+            if fonti:
+                dettagli.append("Fonti: " + "; ".join(str(x) for x in fonti))
+            collegate = voce.get("suggestioni_collegate") or []
+            if collegate:
+                dettagli.append("Idee collegate:")
+                for altra in collegate:
+                    riga = f"  • {altra.get('titolo', 'Suggestione')} · {altra.get('stato', '—')}"
+                    nota = str(altra.get("nota_collegamento") or "").strip()
+                    if nota:
+                        riga += f" · {nota}"
+                    dettagli.append(riga)
+            elif voce.get("collegamenti"):
+                dettagli.append("Sono presenti collegamenti non risolvibili.")
+            contenuto = str(voce.get("contenuto") or "")
+            evoluzione = str(voce.get("evoluzione") or "").strip()
+            parti = ["\n".join(dettagli), contenuto]
+            if evoluzione:
+                parti.extend(["\nEVOLUZIONE\n", evoluzione])
+            self.dettaglio_suggestione_giardino.setPlainText("\n\n".join(parti))
+        except (OSError, ValueError, TypeError, KeyError) as errore:
+            QMessageBox.warning(self, "Suggestioni", f"Voce non leggibile: {errore}")
     def _costruisci_tab_sensazioni_giardino(self) -> None:
         """Registro consultabile, non editor: il materiale è custodito da Isola."""
         pagina = QWidget()
@@ -1887,6 +1977,7 @@ class FinestraQt(QMainWindow):
         elif lista.currentItem() is None:
             self._mostra_racconto_giardino(None)
         self._aggiorna_sensazioni_giardino()
+        self._aggiorna_suggestioni_giardino()
 
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
@@ -1907,10 +1998,6 @@ class FinestraQt(QMainWindow):
                 (cartella / "diario_lavoro.md").read_text(encoding="utf-8"))
             self.note_giardino.setPlainText(
                 (cartella / "appunti_Emi.md").read_text(encoding="utf-8"))
-            righe = []
-            for s in self._archivio_giardino.elenca_suggestioni():
-                righe.append(f"{s.get('titolo', 'Suggestione')} · {s.get('stato', '—')}")
-            self.suggestioni_giardino.setPlainText("\n".join(righe) or "Nessuna suggestione conservata.")
         except (OSError, ValueError, TypeError) as errore:
             QMessageBox.warning(self, "Giardino", f"Lettura non riuscita: {errore}")
 
