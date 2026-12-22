@@ -1,4 +1,4 @@
-version: 3.51.0
+version: 3.52.0
 ISOLA — ANALISI DEL PROGETTO
 Versione: 3.51.0 — 22-12-2026
 ==============================================================
@@ -3485,3 +3485,14 @@ PASSAGGIO 68 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI
 
 **Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale di tutti e sei i file: versioni, API, validazione, idempotenza, confronto, collegamento AFK, stati UI e documentazione.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
+
+PASSAGGIO 69 — PRIMO PASSAGGIO DI SCRITTURA DEL RACCONTO
+
+- isola_cognitive_engine.py 0.9.21: aggiunto scrivi_passaggio_racconto(). Riceve manoscritto, diario, appunti Emi e, se disponibili, materiali interiori/documenti preparati in sola lettura. Produce un singolo nuovo passaggio, motivazione e punto di ripresa. Non riscrive il manoscritto completo e non salva file. Usa l'interprete già esistente con i parametri del percorso editoriale già adottati (temperatura 0.2, 600 token).
+- isola_giardino.py 1.12.0: aggiunta applica_passaggio_racconto(). Accetta solo proposte non salvate per racconti in fase BOZZETTO/SCRITTURA; verifica ID, titolo, fase e identità esatta del manoscritto letto. Conserva uno snapshot prima di aggiungere il passaggio, aggiorna il diario, il punto di ripresa e la fase SCRITTURA. Il registro attività ammette l'operazione SCRITTURA_RACCONTO.
+- isola_customtkinter.pyw 1.8.22: la consultazione AFK di un racconto in BOZZETTO/SCRITTURA può eseguire un solo passaggio di scrittura, dopo aver riletto il manoscritto e preparato materiali pertinenti. La scrittura non parte da racconti in INNESCO/IDEAZIONE, PAUSA o COMPLETATO. Annullamento, proposta non valida o manoscritto cambiato impediscono il salvataggio.
+- isola_finestra_qt_modificato.py 1.8.9: il pannello Attività di Isola mostra rilettura, proposta, salvataggio, versione precedente, motivazione e punto di ripresa.
+- Questo passaggio introduce la prima scrittura reale in un manoscritto esistente, non ancora l'intero ciclo editoriale. Non implementa ancora rilettura critica comparativa, validazione finale o riscrittura dopo la valutazione. Non crea automaticamente nuovi racconti e non avvia cicli illimitati.
+
+Controlli statici: da completare dopo commit e refetch finale.
+Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Windows/LM Studio.
