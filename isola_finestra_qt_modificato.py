@@ -2,7 +2,7 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.8.7
 
-1.8.7 — RIELABORAZIONE DELLE SUGGESTIONI VISIBILE
+1.8.8 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Il pannello mostra la nuova stesura, l'aspetto ripensato, il nucleo
   mantenuto e il salvataggio con versione precedente conservata.
 
@@ -2065,6 +2065,26 @@ class FinestraQt(QMainWindow):
             elif stato_consultazione == "RIELABORAZIONE_NON_VALIDATA":
                 dettaglio_consultazione = (
                     f"\n\nRielaborazione non salvata: {consultazione.get('dettaglio', '')}"
+                )
+            elif stato_consultazione == "AUTOVALUTAZIONE_IN_CORSO":
+                testo_consultazione = "Isola sta confrontando la nuova stesura con la versione precedente."
+            elif stato_consultazione == "AUTOVALUTAZIONE_COMPLETATA":
+                decisione_auto = str(consultazione.get("decisione") or "")
+                testo_consultazione = (
+                    "Isola ha convalidato la rielaborazione."
+                    if decisione_auto == "valida"
+                    else "Isola ha ripristinato la versione precedente."
+                )
+                motivazione_auto = str(consultazione.get("motivazione") or "").strip()
+                if motivazione_auto:
+                    testo_consultazione += "\n" + motivazione_auto
+                criticita_auto = str(consultazione.get("criticita_residue") or "").strip()
+                if criticita_auto:
+                    testo_consultazione += "\nAspetti ancora aperti: " + criticita_auto
+            elif stato_consultazione == "AUTOVALUTAZIONE_NON_DISPONIBILE":
+                testo_consultazione = str(
+                    consultazione.get("dettaglio")
+                    or "Il confronto non è stato completato; le versioni restano conservate."
                 )
             elif stato_consultazione == "RIELABORAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
