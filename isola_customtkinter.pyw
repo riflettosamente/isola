@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.19
+version: 1.8.20
+
+1.8.20 — RIELABORAZIONE VERSIONATA DELLE SUGGESTIONI
+  Se Isola decide rielabora, prepara una nuova stesura, conserva la versione
+  precedente e salva solo dopo i controlli di coerenza e cancellazione.
 
 1.8.19 — VALUTAZIONE AUTONOMA DELLE SUGGESTIONI
   Dopo la lettura di una suggestione, Isola rilegge il dossier completo,
@@ -994,6 +998,61 @@ class CicloPonte:
                     operazione="Decisione registrata nel diario; il testo originale è rimasto invariato.",
                 )
                 LOGGER.info("Decisione %s applicata alla suggestione %s", decisione, titolo)
+                if decisione == "rielabora" and not annullata():
+                    rielaboratore = getattr(self.cognizione, "rielabora_suggestione_narrativa", None)
+                    if callable(rielaboratore):
+                        pubblica(
+                            "RIELABORAZIONE_IN_CORSO", materiale, titolo,
+                            decisione=decisione,
+                            operazione="Isola sta rielaborando soltanto l'aspetto individuato, preservando il nucleo dell'idea.",
+                        )
+                        proposta = rielaboratore(contesto, valutazione, cancel_check=annullata)
+                        if proposta and not annullata():
+                            pubblica(
+                                "RIELABORAZIONE_COMPLETATA", materiale, titolo,
+                                motivazione_rielaborazione=str(proposta.get("motivazione_rielaborazione") or ""),
+                                nucleo_mantenuto=str(proposta.get("nucleo_mantenuto") or ""),
+                                operazione="Nuova stesura pronta; Isola sta verificando la versione originale prima del salvataggio.",
+                            )
+                            if not annullata():
+                                pubblica(
+                                    "SALVATAGGIO_RIELABORAZIONE_IN_CORSO", materiale, titolo,
+                                    operazione="Creazione della copia precedente e salvataggio della nuova stesura.",
+                                )
+                                salvataggio = archivio.applica_rielaborazione_suggestione(
+                                    contesto, valutazione, proposta
+                                )
+                                if not salvataggio.get("gia_applicata"):
+                                    archivio.registra_attivita_isola(
+                                        operazione="RIELABORAZIONE_SUGGESTIONE",
+                                        materiale="SUGGESTIONE",
+                                        identificativo=identificativo, titolo=titolo,
+                                        esito=f"Versione {salvataggio.get('versione_precedente')} conservata; nuova stesura salvata",
+                                        dettagli=(
+                                            str(proposta.get("motivazione_rielaborazione") or "")
+                                            + "\nNucleo mantenuto: "
+                                            + str(proposta.get("nucleo_mantenuto") or "")
+                                        ),
+                                        episode_id=episode_id,
+                                    )
+                                pubblica(
+                                    "RIELABORAZIONE_SALVATA", materiale, titolo,
+                                    versione_precedente=str(salvataggio.get("versione_precedente") or ""),
+                                    stato_finale=str(salvataggio.get("stato") or ""),
+                                    motivazione_rielaborazione=str(proposta.get("motivazione_rielaborazione") or ""),
+                                    nucleo_mantenuto=str(proposta.get("nucleo_mantenuto") or ""),
+                                    operazione="Nuova stesura salvata; la versione precedente è conservata nell'archivio.",
+                                )
+                        elif not annullata():
+                            pubblica(
+                                "RIELABORAZIONE_NON_VALIDATA", materiale, titolo,
+                                dettaglio="La proposta non ha superato i controlli; il testo originale è rimasto invariato.",
+                            )
+                    else:
+                        pubblica(
+                            "RIELABORAZIONE_NON_DISPONIBILE", materiale, titolo,
+                            dettaglio="Il Motore Cognitivo non espone il servizio di rielaborazione.",
+                        )
 
             LOGGER.info("Giardino consultato realmente: %s (%s)", titolo, materiale)
         except Exception:  # noqa: BLE001 — non compromettere il ciclo AFK
