@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.24.0
+Registra la valutazione delle note di Emi e sincronizza il confronto sotto lock.
+
 Versione 1.23.0
 Coordina la registrazione della consultazione con il gate atomico delle scritture AFK.
 
@@ -56,7 +59,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.22.0"
+VERSIONE = "1.24.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -171,7 +174,7 @@ class ArchivioGiardino:
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
             "REVISIONE_RACCONTO", "AVVIO_RACCONTO", "IDEAZIONE_RACCONTO",
-            "RIFLESSIONE_RACCONTO",
+            "RIFLESSIONE_RACCONTO", "VALUTAZIONE_NOTA_EMI",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -597,42 +600,43 @@ class ArchivioGiardino:
 
     def concludi_confronto_note_emi(self, identificativo: str) -> dict[str, Any]:
         """Registra che Emi e Isola hanno affrontato le note in attesa di confronto."""
-        cartella = self._cartella_racconto(identificativo)
-        percorso = cartella / "metadati.json"
-        metadati = _leggi_json(percorso)
-        registro = metadati.get("note_emi")
-        if not isinstance(registro, list):
-            raise ErroreGiardino("Registro delle note di Emi non disponibile.")
-        pendenti = [
-            x for x in registro
-            if isinstance(x, dict) and x.get("decisione") == "discuti_con_emi"
-            and x.get("stato") == "DISCUTI_CON_EMI"
-        ]
-        if not pendenti:
-            raise ErroreGiardino("Non ci sono note in attesa di confronto.")
-        timestamp = _ora_iso()
-        for voce in pendenti:
-            voce["stato"] = "CONFRONTO_COMPLETATO"
-            voce["confronto_completato_il"] = timestamp
-        if metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
-            metadati["prossimo_intervento_autoriale"] = "approfondisci"
-        metadati["note_emi"] = registro
-        metadati["aggiornato_il"] = timestamp
-        diario = cartella / "diario_lavoro.md"
-        precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
-        ids = ", ".join(str(x.get("id")) for x in pendenti)
-        blocco = (
-            f"## {timestamp} · Confronto con Emi concluso\n\n"
-            f"Note affrontate: {ids}\n"
-            "Il confronto è stato dichiarato concluso da Emi; la decisione autoriale originale resta conservata.\n"
-        )
-        _scrivi_atomico(diario, precedente.rstrip() + "\n\n" + blocco)
-        try:
-            _scrivi_json(percorso, metadati)
-        except Exception:
-            _scrivi_atomico(diario, precedente)
-            raise
-        return {"id": identificativo, "note": len(pendenti), "timestamp": timestamp}
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso = cartella / "metadati.json"
+            metadati = _leggi_json(percorso)
+            registro = metadati.get("note_emi")
+            if not isinstance(registro, list):
+                raise ErroreGiardino("Registro delle note di Emi non disponibile.")
+            pendenti = [
+                x for x in registro
+                if isinstance(x, dict) and x.get("decisione") == "discuti_con_emi"
+                and x.get("stato") == "DISCUTI_CON_EMI"
+            ]
+            if not pendenti:
+                raise ErroreGiardino("Non ci sono note in attesa di confronto.")
+            timestamp = _ora_iso()
+            for voce in pendenti:
+                voce["stato"] = "CONFRONTO_COMPLETATO"
+                voce["confronto_completato_il"] = timestamp
+            if metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+                metadati["prossimo_intervento_autoriale"] = "approfondisci"
+            metadati["note_emi"] = registro
+            metadati["aggiornato_il"] = timestamp
+            diario = cartella / "diario_lavoro.md"
+            precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            ids = ", ".join(str(x.get("id")) for x in pendenti)
+            blocco = (
+                f"## {timestamp} · Confronto con Emi concluso\n\n"
+                f"Note affrontate: {ids}\n"
+                "Il confronto è stato dichiarato concluso da Emi; la decisione autoriale originale resta conservata.\n"
+            )
+            _scrivi_atomico(diario, precedente.rstrip() + "\n\n" + blocco)
+            try:
+                _scrivi_json(percorso, metadati)
+            except Exception:
+                _scrivi_atomico(diario, precedente)
+                raise
+            return {"id": identificativo, "note": len(pendenti), "timestamp": timestamp}
 
     def crea_racconto(self, titolo: str) -> dict[str, str]:
         """Crea un progetto narrativo vuoto, pronto per l'ideazione."""
