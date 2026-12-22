@@ -1,21 +1,22 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 97e84426f5306344d6b640b84e6157ae46ba35ce
-**Ultimo passaggio:** letture archivio difensive, lock uniformati e risposte HTTP chiuse esplicitamente.
+**HEAD codice:** bd06b3d1ce8679f2ec61848eab2b43b777b55476
+**Ultimo passaggio:** coerenza della catena AFK, report isolati, stati AZIONI sincronizzati e consegna deduplicata.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
+| `isola_conversazione.py` | 0.5.38 | `4cd1ddfd954ed5edbcc380fc9891ea477ee0fa50` |
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.10 | `3892a8ea4080d24a6ccb9d9851e5461b73ceafc3` |
-| `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
-| `isola_controllore.py` | 1.6.5 | `50c273ed636dde720c0683ce53e4c197a8b42d5c` |
-| `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
-| `isola_memoria.py` | 0.3.5 | `c95a1b3ce7b1b22a575354dc7dd8af0c29367a6d` |
+| `isola_finestra_qt_modificato.py` | 1.4.2 | `28d12958ac25ab916da42ae6fe30c723330c5745` |
+| `isola_controllore.py` | 1.6.6 | `c9edae55ab16b98720528d633f84c667b04c63c8` |
+| `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
+| `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
+| `isola_azioni.py` | 0.12.3 | `986cf2818f587de38dacde4322194d75f8365314` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
@@ -2028,3 +2029,20 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test con errore I/O simulato, test di concorrenza o prova runtime Windows/LM Studio.
+
+
+## Passaggio 23 — coerenza della catena AFK → Tab Azioni → report
+
+**Commit codice finale:** `bd06b3d1ce8679f2ec61848eab2b43b777b55476`
+
+- `solo_isola=True` invia un turno user finale dedicato, senza cronologia chat e senza tools.
+- I report standalone usano `origine="report_afk"`, esclusa dalla cronologia chat e dalla proiezione conversazionale.
+- Gli episodi AFK conservano decisione, frase e timestamp di fine separati. Il completamento non dichiara un ritorno fisico.
+- Il report distingue attività scelta, decisione condivisa/tempo libero, frase, orario, durata reale ed esito del motore. Specifica che si tratta di avanzamento narrativo simulato, non di movimento o contatto fisico verificato.
+- `ctrl.afk` segue l'episodio corretto: completata/interrotta, report in attesa, report consegnato. Le decisioni senza nuovo episodio si collegano all'eventuale episodio terminale precedente.
+- Il Tab AZIONI dà priorità alla decisione AFK più recente quando non c'è un nuovo episodio, ma torna a mostrare un successivo episodio Emi.
+- Quando un report pendente viene consumato nel turno di Emi, il relativo ID viene escluso sia dai resoconti azione sia dalle decisioni AFK nel contesto dell'assenza. I report di contatto condiviso continuano a usare la coda esistente, senza episodi fittizi.
+
+**Controlli statici:** 15/15 verifiche mirate positive sui sei moduli e sulla logica di deduplica.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime Windows/LM Studio.
