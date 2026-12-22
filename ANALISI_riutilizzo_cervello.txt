@@ -1,6 +1,6 @@
-version: 3.54.0
+version: 3.55.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.54.0 — 22-12-2026
+Versione: 3.55.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 70, codice aggiornato sul branch main fino al commit d58203607a82dfbecb730a2d81b8f2c70c24b1fe.
+- Snapshot del codice analizzato: Passaggio 72, commit `eb22a29a6f63fec49a5c64790cb2d5b5e991ba04` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -3497,6 +3497,37 @@ PASSAGGIO 69 — PRIMO PASSAGGIO DI SCRITTURA DEL RACCONTO
 Controlli statici: 20/20 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, snapshot, fase ammessa, registro attività, integrazione AFK, dossier, stati UI e documentazione.
 Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Windows/LM Studio.
 
+
+PASSAGGIO 72 — RILETTURA COMPARATIVA DELLA REVISIONE AUTORIALE
+
+- `isola_cognitive_engine.py` 0.9.24: `valuta_revisione_manoscritto()`
+  confronta integralmente la versione precedente, la nuova stesura e la
+  critica originaria. Restituisce `valida` oppure
+  `richiede_ulteriore_revisione`, con motivazione, miglioramenti e criticità
+  residue. Non riscrive il testo e non genera una terza stesura.
+- `isola_giardino.py` 1.15.0: `leggi_versione_racconto()` recupera lo
+  snapshot storico; `applica_valutazione_comparativa_manoscritto()`
+  ricontrolla identità, versione, testo corrente e critica tramite SHA-256,
+  poi registra l'esito nei metadati e nel diario. Il confronto viene
+  consumato una sola volta. La fase resta REVISIONE: la decisione positiva
+  non equivale alla validazione finale.
+- `isola_customtkinter.pyw` 1.8.25: il ciclo AFK riconosce
+  `revisione_da_valutare` prima del ramo di scrittura, legge la versione
+  precedente e applica il confronto. L'operazione viene registrata nel
+  registro persistente. Se restano criticità, il flag viene comunque
+  consumato e Isola non avvia una nuova riscrittura automatica.
+- `isola_finestra_qt_modificato.py` 1.8.12: il pannello Attività distingue
+  confronto in corso, confronto positivo, revisione non soddisfacente e
+  confronto non disponibile, mostrando motivazione, miglioramenti e
+  criticità residue.
+- `consulta_materiale_testuale()` dà priorità anche alle riletture
+  comparative pendenti rispetto alle consultazioni casuali del Giardino.
+
+Controlli statici: 15/15 verifiche mirate sul collegamento tra motore,
+archivio, AFK, registro e UI dopo refetch dei quattro sorgenti.
+Non eseguiti: `py_compile`, test automatici, filesystem, GUI o runtime
+Windows/LM Studio. Il comportamento reale del modello e la persistenza
+devono essere verificati nell'ambiente locale.
 
 PASSAGGIO 71 — REVISIONE AUTORIALE DEL MANOSCRITTO
 
