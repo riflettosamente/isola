@@ -1110,6 +1110,8 @@ class ArchivioGiardino:
         metadati["fase"] = fase
         metadati["stato"] = fase
         metadati["ultima_ripresa"] = punto
+        if metadati.get("prossimo_intervento_autoriale") == "mantieni_in_pausa":
+            metadati["prossimo_intervento_autoriale"] = "continua_scrittura"
         metadati.pop("fase_precedente", None)
         metadati.pop("punto_ripresa", None)
         metadati["aggiornato_il"] = timestamp
