@@ -1,6 +1,10 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.8
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.9
 # =====================================================================
+# 0.17.9 — VALIDAZIONE DELLE DESTINAZIONI AFK
+#   Una destinazione non appartenente alle otto stanze della casa rende
+#   inutilizzabile la decisione: niente avvio con movimento non eseguibile.
+#
 # 0.17.8 — DESTINAZIONE FISICA DELLE INIZIATIVE AFK
 #   La decisione AFK può dichiarare una destinazione strutturata; la
 #   posizione cambia solo se il motore riceve ed esegue quel movimento.
@@ -138,7 +142,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.8"
+PLANNER_VERSION = "v0.17.9"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -158,6 +162,10 @@ ALLOWED_INTENTS = (
 )
 MAX_STEP_CHARS = 280
 MAX_RESUME_STEPS = 6
+AFK_ALLOWED_ROOMS = frozenset({
+    "soggiorno", "cucina", "bagno", "camera da letto",
+    "studio", "biblioteca", "giardino d'inverno", "ingresso",
+})
 
 
 def _clip(value: Any, limit: int = MAX_STEP_CHARS) -> str:
@@ -422,7 +430,9 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         return None
     attivita = _clip(raw.get("attivita"), 160)
     frase = _clip(raw.get("frase"), 400) or attivita
-    luogo = _clip(raw.get("luogo"), 60)
+    luogo = _clip(raw.get("luogo"), 60).lower()
+    if luogo and luogo not in AFK_ALLOWED_ROOMS:
+        return None
     if not attivita:
         azione = False
     return {
