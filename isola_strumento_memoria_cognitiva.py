@@ -213,7 +213,7 @@ class Tools:
                     posizione -= quanti
                     handle.seek(posizione)
                     blocco = handle.read(quanti) + residuo
-                    righe = blocco.split(b"\\n")
+                    righe = blocco.split(b"\n")
                     if posizione > 0:
                         residuo = righe.pop(0)
                     else:
@@ -246,7 +246,7 @@ class Tools:
         visti = set()
         giorni = []
         for riga in lines:
-            m = re.match(r"^\\[(\\d{4}-\\d{2}-\\d{2})", riga.strip())
+            m = re.match(r"^\[(\d{4}-\d{2}-\d{2})", riga.strip())
             if m and m.group(1) not in visti:
                 giorno = m.group(1)
                 visti.add(giorno)
@@ -528,8 +528,11 @@ class Tools:
                 "non esiste ancora. NON inventare pensieri."
             )
         try:
-            ultimi = list(self._iter_jsonl_da_fondo(self.thoughts_file))
-            ultimi = ultimi[:limite_effettivo]
+            ultimi = []
+            for record in self._iter_jsonl_da_fondo(self.thoughts_file):
+                ultimi.append(record)
+                if len(ultimi) >= limite_effettivo:
+                    break
             ultimi.reverse()
             if not ultimi:
                 return (
@@ -865,8 +868,8 @@ class Tools:
             )
             if ultimo_record is None:
                 return (
-                    f"Stato Inbox: {stato_inbox}\\n"
-                    "Stato Finestra: INATTIVA (Diario vuoto).\\n"
+                    f"Stato Inbox: {stato_inbox}\n"
+                    "Stato Finestra: INATTIVA (Diario vuoto).\n"
                     "AVVISO: La finestra non ha ancora prodotto riflessioni."
                 )
             ts_str = ultimo_record.get("timestamp")
