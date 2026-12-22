@@ -2230,3 +2230,17 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** verificata la presenza delle nuove API, dei collegamenti alla UI, della lettura delle voci archiviate, del mantenimento della selezione e della sola lettura. Refetch finale dei quattro file e confronto delle versioni/blob.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 35 — diario evolutivo delle suggestioni
+
+**Codice:**
+- `isola_giardino.py` 0.5.0, blob `09b8ea289378db1865979eee624fc73cd305123d`.
+
+- `annota_evoluzione_suggestione()` aggiunge una voce a `evoluzione.md` senza riscrivere le annotazioni precedenti.
+- Ogni voce conserva timestamp, categoria, testo e fonti facoltative. Categorie ammesse: riflessione, associazione, decisione, osservazione.
+- La scrittura del diario è atomica e aggiorna `aggiornato_il` nei metadati. Testo vuoto e categorie non valide vengono rifiutati.
+- L'API è esplicita e non è ancora collegata ad attività autonome, LLM, chat o Pianificatore. La UI mostra il diario in sola lettura.
+
+**Controlli statici:** da completare con refetch finale del modulo e dei documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
