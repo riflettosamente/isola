@@ -1,6 +1,6 @@
-version: 3.30.0
+version: 3.31.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.30.0 — 22-12-2026
+Versione: 3.31.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -24,6 +24,20 @@ RIFERIMENTO
 - Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 47 — METADATI E ARCHIVIAZIONE DELLE IMMAGINI
+
+- `isola_giardino.py` v1.2.0 aggiunge `aggiorna_immagine()`: modifica titolo, descrizione, fonti e collegamenti nei metadati, senza toccare i byte dell'immagine originale.
+- `isola_finestra_qt_modificato.py` v1.7.0 rende modificabili i campi della scheda e aggiunge il salvataggio esplicito.
+- La UI consente di archiviare l'immagine selezionata; l'operazione sposta la cartella nell'archivio e conserva file e metadati.
+- Fonti e collegamenti sono campi testuali separati da punto e virgola. Non viene ancora verificata l'esistenza degli elementi collegati né creata una relazione strutturata.
+
+**Backend:** `isola_giardino.py` 1.2.0, blob `26fa3d2823249464cc9b92a0580ccce98b23e8cc`.
+**UI:** `isola_finestra_qt_modificato.py` 1.7.0, blob `1a568dd5f9a809188c2e8840d5ba8580c4228b6f`.
+**Commit UI:** `0a371c35a85ad2be99f005926ae7600129c96ed1`.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, prova di salvataggio/archiviazione o runtime Windows.
 
 PASSAGGIO 46 — RACCOLTA DI IMMAGINI ORIGINALI NEL GIARDINO
 
