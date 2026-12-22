@@ -765,6 +765,7 @@ class ArchivioGiardino:
             or str(meta_ctx.get("fase") or "").upper() != "REVISIONE"
             or not motivazione or not isinstance(preservati, list) or not preservati
             or nuovo == originale.strip() or len(nuovo) < 120 or len(nuovo) > 20000
+            or not nuovo.lstrip().startswith(f"# {titolo}")
         ):
             raise ValueError("La revisione non supera i controlli di completezza.")
         with self._lock_suggestioni:
