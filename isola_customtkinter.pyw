@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.22
+version: 1.8.23
 
 1.8.21 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Se Isola decide rielabora, prepara una nuova stesura, conserva la versione
