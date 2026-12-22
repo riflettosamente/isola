@@ -2512,7 +2512,7 @@ class IsolaCognitiveEngine:
             "id": identificativo, "titolo": titolo, "riflessione": riflessione,
             "motivazione": motivazione, "prossima_azione": prossima,
             "punto_ripresa": punto,
-            "impronta_manoscritto": hashlib.sha256(manoscritto.encode("utf-8")).hexdigest(),
+            "impronta_manoscritto": hashlib.sha256(str(contesto.get("manoscritto") or "").encode("utf-8")).hexdigest(),
             "stato": "RIFLESSIONE_AUTORIALE_NON_SALVATA",
             "richiede_salvataggio_esplicito": True,
         }
