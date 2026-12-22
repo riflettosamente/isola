@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.11.0
+Versione 1.13.0
 Conserva versioni precedenti e applica rielaborazioni validate delle suggestioni.
 
 Versione 1.9.1
@@ -702,17 +702,17 @@ class ArchivioGiardino:
             _scrivi_json(percorso_meta, metadati)
             diario = cartella / "diario_lavoro.md"
             precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
-            elenco_riusciti = "\\n".join(f"- {x}" for x in punti) or "- Nessun elemento specifico annotato."
-            elenco_criticita = "\\n".join(f"- {x}" for x in criticita) or "- Nessuna criticità sostanziale rilevata."
+            elenco_riusciti = "\n".join(f"- {x}" for x in punti) or "- Nessun elemento specifico annotato."
+            elenco_criticita = "\n".join(f"- {x}" for x in criticita) or "- Nessuna criticità sostanziale rilevata."
             annotazione = (
-                f"## {timestamp} · Rilettura critica\\n\\n"
-                f"Esito: {decisione}.\\n\\n"
-                f"Motivazione: {record['motivazione']}\\n\\n"
-                f"Punti riusciti:\\n{elenco_riusciti}\\n\\n"
-                f"Criticità:\\n{elenco_criticita}\\n\\n"
-                f"Intervento proposto: {intervento or 'Nessuno.'}\\n"
+                f"## {timestamp} · Rilettura critica\n\n"
+                f"Esito: {decisione}.\n\n"
+                f"Motivazione: {record['motivazione']}\n\n"
+                f"Punti riusciti:\n{elenco_riusciti}\n\n"
+                f"Criticità:\n{elenco_criticita}\n\n"
+                f"Intervento proposto: {intervento or 'Nessuno.'}\n"
             )
-            _scrivi_atomico(diario, precedente.rstrip() + "\\n\\n" + annotazione)
+            _scrivi_atomico(diario, precedente.rstrip() + "\n\n" + annotazione)
             return {
                 "id": identificativo, "titolo": titolo, "decisione": decisione,
                 "punti_riusciti": punti, "criticita": criticita,
