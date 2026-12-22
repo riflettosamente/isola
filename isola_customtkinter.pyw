@@ -1187,6 +1187,69 @@ class CicloPonte:
                                 punto_ripresa=proposta_scrittura.get("punto_ripresa", ""),
                                 operazione="Passaggio scritto e salvato nel manoscritto; versione precedente conservata.",
                             )
+
+                            # La rilettura avviene sul manoscritto appena salvato,
+                            # riletto dall'archivio e non sul testo della proposta.
+                            if not annullata():
+                                pubblica(
+                                    "RILETTURA_IN_CORSO", materiale, titolo,
+                                    operazione="Isola rilegge criticamente il manoscritto appena aggiornato.",
+                                )
+                                try:
+                                    contesto_rilettura = archivio.leggi_racconto(identificativo)
+                                    contesto_rilettura["sola_lettura"] = True
+                                    valutatore = getattr(
+                                        self.cognizione, "valuta_manoscritto_racconto", None
+                                    )
+                                    valutazione = (
+                                        valutatore(contesto_rilettura, cancel_check=annullata)
+                                        if callable(valutatore) and not annullata() else None
+                                    )
+                                    if valutazione and not annullata():
+                                        applicazione_rilettura = archivio.applica_valutazione_manoscritto(
+                                            contesto_rilettura, valutazione
+                                        )
+                                        archivio.registra_attivita_isola(
+                                            operazione="RILETTURA_RACCONTO",
+                                            materiale="RACCONTO",
+                                            identificativo=identificativo,
+                                            titolo=titolo,
+                                            esito=(
+                                                "Rilettura completata: "
+                                                + applicazione_rilettura["decisione"]
+                                            ),
+                                            dettagli=(
+                                                str(applicazione_rilettura.get("motivazione") or "")
+                                                + "\\nCriticità: "
+                                                + "; ".join(applicazione_rilettura.get("criticita") or [])
+                                                + "\\nIntervento: "
+                                                + str(applicazione_rilettura.get("intervento_proposto") or "")
+                                            ),
+                                            episode_id=episode_id,
+                                        )
+                                        pubblica(
+                                            "RILETTURA_COMPLETATA", materiale, titolo,
+                                            decisione=applicazione_rilettura.get("decisione", ""),
+                                            punti_riusciti=applicazione_rilettura.get("punti_riusciti", []),
+                                            criticita=applicazione_rilettura.get("criticita", []),
+                                            motivazione=valutazione.get("motivazione", ""),
+                                            intervento_proposto=applicazione_rilettura.get("intervento_proposto", ""),
+                                            operazione=(
+                                                "Rilettura completata; nessuna modifica automatica al testo."
+                                            ),
+                                        )
+                                    elif not annullata():
+                                        pubblica(
+                                            "RILETTURA_NON_DISPONIBILE", materiale, titolo,
+                                            dettaglio="La valutazione non è stata completata; il manoscritto salvato resta invariato.",
+                                        )
+                                except Exception:
+                                    LOGGER.exception("Rilettura critica del manoscritto non completata")
+                                    if not annullata():
+                                        pubblica(
+                                            "RILETTURA_NON_DISPONIBILE", materiale, titolo,
+                                            dettaglio="La rilettura non è stata applicata; il manoscritto salvato resta invariato.",
+                                        )
                     elif not annullata():
                         pubblica(
                             "SCRITTURA_NON_VALIDATA", materiale, titolo,
