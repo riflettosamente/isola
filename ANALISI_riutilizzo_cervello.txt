@@ -33,8 +33,8 @@ PASSAGGIO 36 — RIELABORAZIONE TRACCIATA DELLE SUGGESTIONI
 - L'operazione riutilizza le API esistenti di aggiornamento e annotazione; le singole scritture sono atomiche, ma l'insieme dei file non costituisce una transazione multi-file.
 - Non è collegata alla UI, al Motore Cognitivo, al Pianificatore o a un worker. È una capacità esplicita per il futuro processo creativo di Isola; non produce contenuti autonomamente.
 
-Commit modulo: 2be75cc10912dbe866e5db696c9d77ef4943d65e
-Blob modulo: 678e8550bfd9d8a7f56b5eb8811049e48e22c690
+Commit modulo finale: 8ad777e594de2621a28cb0637e63c0be667926fc
+Blob modulo finale: 9ccfc285cd2f5a4e77e24f5efe105b2d1dc6aed2
 
 Controlli statici: da completare con refetch finale di codice e documenti.
 Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
