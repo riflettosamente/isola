@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.2.0
+Versione 1.3.0
 Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
 e ripresa dalla fase precedente. Nessuna generazione automatica o chiamata LLM.
 """
@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import unicodedata
 import uuid
 from datetime import datetime, timezone
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.2.0"
+VERSIONE = "1.3.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -111,6 +112,66 @@ class ArchivioGiardino:
             if configurata
             else Path(__file__).resolve().parent / "Racconti"
         )
+        self._lock_attivita = threading.Lock()
+
+    @property
+    def registro_attivita_isola(self) -> Path:
+        """Registro append-only delle operazioni realmente concluse da Isola."""
+        return self.giardino / "attivita_isola.jsonl"
+
+    def registra_attivita_isola(
+        self, *, operazione: str, materiale: str, identificativo: str = "",
+        titolo: str = "", esito: str = "", dettagli: str = "",
+        episode_id: str = "",
+    ) -> dict[str, str]:
+        """Registra un'operazione solo dopo il suo effettivo completamento."""
+        azione = str(operazione or "").strip().upper()
+        ammessi = {
+            "LETTURA_RACCONTO", "LETTURA_SUGGESTIONE", "LETTURA_SENSAZIONE",
+            "CONSULTAZIONE_IMMAGINE", "OSSERVAZIONE_IMMAGINE",
+            "ANNOTAZIONE_IMMAGINE", "PAUSA", "RIPRESA",
+        }
+        if azione not in ammessi:
+            raise ValueError("Operazione del Giardino non riconosciuta.")
+        tipo = str(materiale or "").strip().upper()
+        if tipo not in {"RACCONTO", "SUGGESTIONE", "SENSAZIONE", "IMMAGINE", "ATTIVITA"}:
+            raise ValueError("Tipo di materiale non riconosciuto.")
+        record = {
+            "timestamp": _ora_iso(), "operazione": azione, "materiale": tipo,
+            "id_materiale": str(identificativo or "").strip()[:80],
+            "titolo": str(titolo or "").strip()[:240],
+            "esito": str(esito or "").strip()[:1200],
+            "dettagli": str(dettagli or "").strip()[:1600],
+            "episode_id": str(episode_id or "").strip()[:80],
+        }
+        linea = json.dumps(record, ensure_ascii=False, sort_keys=True)
+        with self._lock_attivita:
+            precedente = ""
+            if self.registro_attivita_isola.is_file():
+                precedente = self.registro_attivita_isola.read_text(encoding="utf-8")
+            _scrivi_atomico(self.registro_attivita_isola, precedente + linea + "\n")
+        return {"timestamp": record["timestamp"], "operazione": azione}
+
+    def elenca_attivita_isola(self, limite: int = 100) -> list[dict[str, Any]]:
+        """Legge le operazioni registrate, più recenti per prime."""
+        try:
+            massimo = max(1, min(int(limite), 500))
+        except (TypeError, ValueError):
+            massimo = 100
+        percorso = self.registro_attivita_isola
+        if not percorso.is_file():
+            return []
+        risultati = []
+        for linea in percorso.read_text(encoding="utf-8").splitlines():
+            if not linea.strip():
+                continue
+            try:
+                voce = json.loads(linea)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(voce, dict) and voce.get("timestamp") and voce.get("operazione"):
+                risultati.append(voce)
+        return risultati[-massimo:][::-1]
 
     @property
     def in_lavorazione(self) -> Path:
