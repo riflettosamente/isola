@@ -3201,3 +3201,9 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 
 **Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
+
+
+**Correzione di integrità Passaggio 94:**
+- isola_giardino.py 1.33.1: la riflessione verifica sotto lock che la valutazione critica persistita sia ancora quella presente nel contesto letto e che riporti l'impronta del manoscritto corrente.
+- isola_cognitive_engine.py 0.9.35: il controllo della riflessione calcola l'impronta sul testo originale non normalizzato, mantenendo gli eventuali newline finali; il testo può continuare a essere ripulito solo per il prompt.
+- Documentazione riallineata alla correzione. Nessun test runtime eseguito.
