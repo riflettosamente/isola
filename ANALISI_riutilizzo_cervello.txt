@@ -1,6 +1,6 @@
-version: 3.47.0
+version: 3.48.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.47.0 — 22-12-2026
+Versione: 3.48.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,38 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 64, commit adf4e21d4b972332af1ae8516a210d8f7f6f0036.
+- Snapshot del codice analizzato: Passaggio 65, applicazione delle valutazioni delle suggestioni.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 65 — APPLICAZIONE DELLE VALUTAZIONI DELLE SUGGESTIONI
+
+- `isola_giardino.py` passa alla versione 1.9.0 e aggiunge
+  `ArchivioGiardino.applica_valutazione_suggestione(contesto, valutazione)`.
+- L'applicazione richiede una valutazione con stato
+  `VALUTAZIONE_NON_APPLICATA`, autorizzazione esplicita, ID e titolo
+  corrispondenti. Rifiuta una valutazione se il contenuto originale è
+  cambiato dopo la lettura: in quel caso occorre rileggere e rivalutare.
+- `mantieni` registra nel diario la decisione, senza alterare idea o stato.
+  `rielabora` registra motivazione, aspetto da ripensare e prossimo passaggio,
+  ma lascia intatto il testo: la riscrittura resta un'attività futura distinta.
+  `metti_in_disparte` riutilizza l'API esistente, che conserva lo stato
+  precedente e imposta `IN_DISPARTE`.
+- Un'impronta SHA-256 della valutazione applicata viene conservata nei
+  metadati. La ripetizione della stessa applicazione restituisce
+  `gia_applicata=True` senza aggiungere una seconda nota. Le applicazioni
+  sono serializzate con un lock reentrante dell'archivio.
+- Il metodo non genera testo, non modifica il manoscritto, non crea racconti
+  e non avvia worker, Pianificatore o attività AFK. Non è ancora collegato
+  al ciclo operativo o alla UI.
+- Limite: diario e metadati sono file distinti, quindi l'operazione non è
+  una transazione multi-file; un arresto tra le due scritture richiede
+  verifica manuale del diario prima di ripetere l'applicazione.
+
+**Controlli statici:** 12/12 asserzioni mirate positive sul sorgente aggiornato; da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 64 — RILETTURA E VALUTAZIONE DELLE SUGGESTIONI
 
