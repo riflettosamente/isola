@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `362dd2f0cd030ecbb9fa7d93db91cb5d505db386` (sorgenti Passaggio 92).
-**Ultimo passaggio:** Passaggio 92, instradamento dell'esito negativo della validazione verso la revisione autoriale.
+**Snapshot codice verificato:** `ff0c4724f2185e0ba3b5dae4b0ab9774a3ea994d` (sorgenti Passaggio 93).
+**Ultimo passaggio:** Passaggio 93, ripresa del ciclo autoriale dopo il confronto positivo.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.33 | `a999e50d9e971024dd8e982ea7efc5c1e8c58e6d` |
 | `isola_finestra_qt_modificato.py` | 1.8.25 | `3e61dc15de3ae300ef449644ec201a846e024aef` |
-| `isola_giardino.py` | 1.31.0 | `b1b22d9df850965dfe8f821c7c78bc2c8849a0ce` |
+| `isola_giardino.py` | 1.32.0 | `19c1bdc5c8f07452cc96c43f74ba02fe343a8f33` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
 | `isola_customtkinter.pyw` | 1.8.36 | `069acb856df3131321f7be024e54895bc24060c3` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -3172,3 +3172,21 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenza reale o runtime Windows.
+
+
+## Passaggio 93 — ripresa del ciclo dopo il confronto positivo
+
+**Codice aggiornato:**
+- `isola_giardino.py` 1.32.0, blob `19c1bdc5c8f07452cc96c43f74ba02fe343a8f33`.
+- Commit codice: `ff0c4724f2185e0ba3b5dae4b0ab9774a3ea994d`.
+
+**Correzioni:**
+- Il confronto positivo della revisione riporta fase e stato a SCRITTURA, azzera la richiesta di revisione, elimina l'autovalutazione critica precedente e imposta il prossimo intervento a `continua_scrittura`.
+- Il worker AFK può quindi rientrare nel normale ramo SCRITTURA, eseguire un nuovo passaggio, una nuova autovalutazione e una nuova riflessione sul manoscritto aggiornato. Non riutilizza la valutazione negativa precedente.
+- La validazione finale negativa imposta `prossimo_intervento_autoriale="revisione"`, superando l'eventuale richiesta di validazione precedente.
+- La richiesta autoriale di validazione aggiorna ora sia `fase` sia `stato` a VALIDAZIONE.
+- Il confronto non soddisfacente resta senza riscrittura automatica. Il completamento continua a richiedere la certificazione positiva sull'hash corrente.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
