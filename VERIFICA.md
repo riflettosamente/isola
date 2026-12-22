@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `f58793efe76ec059a9518c0a9d4da80312a4f472` (sorgenti Passaggio 76).
-**Ultimo passaggio:** Passaggio 76 — normalizzazione apostrofo nelle destinazioni AFK.
+**Snapshot codice verificato:** `86965e536afe135abd0bd4acc47db599ec1fad25` (sorgenti Passaggio 77).
+**Ultimo passaggio:** Passaggio 77 — controlli Qt di pausa e ripresa del racconto.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.28 | `f8c801aec7a98efa288a87ef95814057e1d00c28` |
-| `isola_finestra_qt_modificato.py` | 1.8.16 | `dda22274183aafd5ab790d42c5ceed0ca372c0a9` |
+| `isola_finestra_qt_modificato.py` | 1.8.17 | `d189fba63099807d6ba8fc754c611ebcf25b16a4` |
 | `isola_giardino.py` | 1.19.0 | `4d602cc183420e1d69d2c7f1528723403ad650b6` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.28 | `880b7f8fce9bde9cbf2241704b0844d80179389b` |
@@ -21,6 +21,20 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 77 — controlli Qt di pausa e ripresa del racconto
+
+**Codice aggiornato su `main`:**
+- `isola_finestra_qt_modificato.py` 1.8.17, blob `d189fba63099807d6ba8fc754c611ebcf25b16a4`.
+- Snapshot sorgenti: `86965e536afe135abd0bd4acc47db599ec1fad25`.
+
+- Il TAB Giardino mostra lo stato persistito e i pulsanti per mettere in pausa o riprendere il racconto. Le abilitazioni rispettano le fasi: pausa esclusa per PAUSA e COMPLETATO; ripresa ammessa solo in PAUSA.
+- La pausa richiede un punto di ripresa e usa l'API dell'archivio. La ripresa ripristina la fase e comunica il punto salvato.
+- La ripresa non lancia direttamente scrittura, LLM o worker. Il manoscritto resta in sola lettura; note e diario continuano a essere gestiti dalle API esistenti.
+- La lettura del manoscritto e l'invio delle note di Emi erano già presenti e restano invariati.
+
+**Controlli statici:** da completare con refetch finale di sorgente e documenti.
+**Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
 
 ## Passaggio 76 — normalizzazione apostrofo nelle destinazioni AFK
 
