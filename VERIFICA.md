@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.29 | `298792a65a8525ac8a8e55602fdb20e7b568288c` |
+| `isola_cognitive_engine.py` | 0.9.29 | `e36619192799363ba20931bf098b8c930ff3f216` |
 | `isola_finestra_qt_modificato.py` | 1.8.17 | `d189fba63099807d6ba8fc754c611ebcf25b16a4` |
 | `isola_giardino.py` | 1.20.0 | `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
@@ -27,7 +27,7 @@
 **Codice:**
 - `isola_giardino.py` 1.20.0, blob `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649`.
 - `isola_cognitive_engine.py` 0.9.29, blob `298792a65a8525ac8a8e55602fdb20e7b568288c`.
-- Snapshot sorgenti: `4444ec403df3d8b3d2438fad8af81c50fb2922ae`.
+- Snapshot sorgenti: `98b128a511a9f5bf5c7af1a08006eeddae1e2a7a`.
 
 **Controlli statici:** 13/13 asserzioni mirate positive dopo refetch: versioni, ID nota, stato pendente, assenza di accoglimento automatico, filtro pendenti, decisioni ammesse, idempotenza, motivazione, impronta SHA-256 e proposta cognitiva non applicata.
 
