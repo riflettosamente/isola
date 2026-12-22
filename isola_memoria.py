@@ -1,6 +1,11 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.3
+version: 0.3.4
+
+0.3.4 — LOCK CONDIVISO PER I PENSIERI
+  Esporta LOCK_THOUGHTS, condiviso dal motore, Controllore e strumenti
+  di memoria per sincronizzare le letture con la pubblicazione di
+  isola_thoughts.jsonl nello stesso processo.
 
 0.3.2 — LOCK CONDIVISO PER LE INTUIZIONI
   Esporta LOCK_INTUIZIONI, un RLock condiviso dai componenti che
@@ -115,8 +120,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
-# Lock unico per il ciclo lettura-modifica-scrittura delle intuizioni.
+# Lock unici per i cicli di accesso agli archivi cognitivi nello stesso processo.
 LOCK_INTUIZIONI = threading.RLock()
+LOCK_THOUGHTS = threading.RLock()
 
 # ------------------------------------------------------------------
 # Percorsi e costanti
