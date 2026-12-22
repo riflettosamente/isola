@@ -2086,6 +2086,35 @@ class FinestraQt(QMainWindow):
                     consultazione.get("dettaglio")
                     or "Il confronto non è stato completato; le versioni restano conservate."
                 )
+            elif stato_consultazione == "RILETTURA_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\\n\\nIsola sta rileggendo criticamente il manoscritto appena salvato."
+                )
+            elif stato_consultazione == "RILETTURA_COMPLETATA":
+                decisione_rilettura = str(consultazione.get("decisione") or "")
+                dettaglio_consultazione = (
+                    "\\n\\nEsito della rilettura: "
+                    + ("passaggio convalidato, il racconto resta aperto."
+                       if decisione_rilettura == "valida"
+                       else "revisione richiesta, nessuna modifica automatica.")
+                )
+                riusciti = consultazione.get("punti_riusciti") or []
+                criticita = consultazione.get("criticita") or []
+                if riusciti:
+                    dettaglio_consultazione += "\\nPunti riusciti:\\n- " + "\\n- ".join(riusciti)
+                if criticita:
+                    dettaglio_consultazione += "\\nCriticità:\\n- " + "\\n- ".join(criticita)
+                motivazione_rilettura = str(consultazione.get("motivazione") or "").strip()
+                if motivazione_rilettura:
+                    dettaglio_consultazione += "\\nValutazione: " + motivazione_rilettura
+                intervento = str(consultazione.get("intervento_proposto") or "").strip()
+                if intervento:
+                    dettaglio_consultazione += "\\nProssimo intervento: " + intervento
+            elif stato_consultazione == "RILETTURA_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    "\\n\\nRilettura non completata: "
+                    + str(consultazione.get("dettaglio") or "il manoscritto salvato resta invariato.")
+                )
             elif stato_consultazione == "SCRITTURA_IN_CORSO":
                 dettaglio_consultazione = (
                     f"\n\nIsola sta rileggendo il manoscritto e preparando un nuovo passaggio. Fase: {consultazione.get('fase', '')}."
