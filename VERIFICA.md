@@ -2175,3 +2175,19 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** 12/12 asserzioni mirate positive sul sorgente; refetch finale di UI e documenti. Corretto l'import esplicito di `QListWidgetItem` prima della verifica finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+
+## Passaggio 32 — Registro delle Sensazioni
+
+**Codice:**
+- `isola_giardino.py` v0.2.0.
+- `isola_finestra_qt_modificato.py` v1.4.9.
+
+- Aggiunte le directory `Giardino/sensazioni` e `Giardino/sensazioni_archivio`, create soltanto da `inizializza()` o da un’azione esplicita di creazione.
+- Ogni voce conserva un documento Markdown e metadati JSON con categoria, fonti, collegamenti e timestamp. Sono disponibili creazione, lettura, aggiornamento, elenco e archiviazione.
+- La UI aggiunge la scheda Sensazioni con elenco e dettaglio in sola lettura. Non offre un editor a Emi e non genera materiali automaticamente.
+- Il Registro resta distinto da manoscritti, Diario di Bordo e suggestioni. Nessun collegamento a LLM, worker, MemoryVision, web o Pianificatore.
+
+**Controlli statici:** da eseguire sul sorgente aggiornato dopo il commit; verificare API, percorsi, atomicità, separazione UI e versioni.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
