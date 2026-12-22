@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.38
+version: 0.5.39
+
+0.5.39 — ISTRUZIONI STANDALONE DISTINTE PER ORIGINE
+  Il compito di resoconto e il relativo vincolo sugli eventi autonomi
+  vengono applicati soltanto a origine=report_afk. Gli altri turni
+  solo_isola=True ricevono un'istruzione neutra, adatta a ricongiungimenti
+  e passaggi di azioni richieste da Emi.
 
 0.5.38 — TURNI AUTONOMI ISOLATI DALLA CRONOLOGIA
   solo_isola=True usa un turno user finale dedicato, senza cronologia
@@ -1209,7 +1215,7 @@ class Conversazione:
                   "tua identità e la tua voce naturale. Non attribuirti azioni "
                   "non ancora compiute e non contraddire la decisione operativa."
             )
-        if solo_isola:
+        if solo_isola and origine == "report_afk":
             system += (
                 "\n\n[Resoconto di un evento autonomo già concluso]\n"
                 "Il contesto operativo descrive un'attività simulata dal motore, "
@@ -1223,14 +1229,23 @@ class Conversazione:
             )
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
-            messaggi.append({
-                "role": "user",
-                "content": (
+            if origine == "report_afk":
+                istruzione_standalone = (
                     "Scrivi ora il resoconto dell'evento descritto nel contesto "
                     "operativo. In prima persona, naturale e conciso. Distingui "
                     "la scelta iniziale dall'esito registrato. Non aggiungere "
                     "fatti e non riprendere argomenti di conversazioni precedenti."
-                ),
+                )
+            else:
+                istruzione_standalone = (
+                    "Formula una risposta naturale e concisa usando il contesto "
+                    "operativo fornito. Mantieni la voce di Isola, non aggiungere "
+                    "fatti non presenti nel contesto e non riprendere argomenti "
+                    "di conversazioni precedenti."
+                )
+            messaggi.append({
+                "role": "user",
+                "content": istruzione_standalone,
             })
         else:
             messaggi.extend(storia)
