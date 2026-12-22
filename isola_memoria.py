@@ -1,6 +1,11 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.0
+version: 0.3.1
+
+0.3.1 — LETTURA JSONL A RITROSO
+  Aggiunti leggi_ultimi_jsonl() e conta_jsonl(): recupero limitato dal
+  fondo e conteggio streaming dei record dict, senza materializzare
+  l'intero archivio in memoria.
 
 0.3.0 — PROIEZIONE SQLITE CON QUERY LIMITATA
   rigenera_proiezione() recupera direttamente da SQLite soltanto le
@@ -240,6 +245,65 @@ def leggi_jsonl(percorso: Path | str) -> list[dict]:
         return records
     except OSError:
         return []
+
+
+
+def _iter_jsonl_da_fondo(percorso: Path | str, dimensione_blocco: int = 65536):
+    """Itera i record JSONL dict validi dal piu' recente al piu' vecchio.
+
+    La lettura a blocchi binari evita di caricare l'intero archivio quando
+    servono soltanto gli ultimi record. Righe vuote/malformate e record
+    non-dict vengono ignorati.
+    """
+    try:
+        with Path(percorso).open("rb") as handle:
+            posizione = handle.seek(0, os.SEEK_END)
+            residuo = b""
+            while posizione > 0:
+                quanti = min(max(1024, int(dimensione_blocco)), posizione)
+                posizione -= quanti
+                handle.seek(posizione)
+                blocco = handle.read(quanti) + residuo
+                righe = blocco.split(b"\\n")
+                if posizione > 0:
+                    residuo = righe.pop(0)
+                else:
+                    residuo = b""
+                for raw in reversed(righe):
+                    riga = raw.strip()
+                    if not riga:
+                        continue
+                    try:
+                        record = json.loads(riga.decode("utf-8", errors="replace"))
+                    except (TypeError, ValueError, UnicodeError):
+                        continue
+                    if isinstance(record, dict):
+                        yield record
+            if residuo.strip():
+                try:
+                    record = json.loads(residuo.decode("utf-8", errors="replace"))
+                except (TypeError, ValueError, UnicodeError):
+                    record = None
+                if isinstance(record, dict):
+                    yield record
+    except OSError:
+        return
+
+
+def leggi_ultimi_jsonl(percorso: Path | str, limite: int = 40) -> list[dict]:
+    """Restituisce gli ultimi record dict in ordine dal piu' recente."""
+    records = []
+    massimo = int(limite or 0)
+    for record in _iter_jsonl_da_fondo(percorso):
+        records.append(record)
+        if massimo > 0 and len(records) >= massimo:
+            break
+    return records
+
+
+def conta_jsonl(percorso: Path | str) -> int:
+    """Conta i record dict validi senza conservarli in memoria."""
+    return sum(1 for _ in _iter_jsonl_da_fondo(percorso))
 
 
 def sha256_di(contenuto: bytes) -> str:
