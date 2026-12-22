@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 250d3b3da587cb022bd3b531326e9471f896a34b
+**HEAD codice:** 86522f6667f7c51d4915b71a55203f52d717ecab
 **Ultimo passaggio:** timestamp e rigenerazione immediata della proiezione all'archiviazione delle intuizioni.
 
 | File | Versione | Blob SHA |
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.5 | `e38872b2c05bab7bfd319323545c8d683a2f8529` |
-| `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
-| `isola_controllore.py` | 1.6.0 | `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb` |
+| `isola_finestra_qt_modificato.py` | 1.4.0 | `d0cf91408e78128d81ce6cdf087c6a1d380a3139` |
+| `isola_controllore.py` | 1.6.2 | `a176faa183ab5e96ea063de1c61300c536feff38` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.3 | `eae274488b6f994ed9ab79e0cd4619bf6471d57d` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.7 | `edf5388d41b7bfccecea68160bf7016b178a0f4a` |
