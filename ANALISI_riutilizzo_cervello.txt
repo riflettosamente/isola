@@ -3527,7 +3527,7 @@ PASSAGGIO 71 — REVISIONE AUTORIALE DEL MANOSCRITTO
   viene avviato alcun ciclo automatico di riscrittura o validazione.
 
 Snapshot del codice Passaggio 71: `c72db5c3eabe2a598f6debe70e5032f79cf802fc`.
-Controlli statici: 14/14 asserzioni di coerenza positive dopo refetch dei sei file.
+Controlli statici: 15/15 asserzioni di coerenza positive dopo refetch dei sei file.
 Non eseguiti: `py_compile`, test automatici, filesystem, GUI o runtime
 Windows/LM Studio. La qualità narrativa della revisione e il salvataggio
 reale devono essere provati nell'ambiente locale.
