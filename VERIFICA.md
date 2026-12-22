@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** 73847b16735fff807660260f885fcd1a326d2cd1
-**Ultimo passaggio:** validazione delle destinazioni AFK (Passaggio 42).
+**Ultimo passaggio:** ciclo di lavoro dei racconti nel Giardino (Passaggio 43).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
 | `isola_finestra_qt_modificato.py` | 1.5.1 | `08dfe154895c794e30bf85b0be2884788dba8660` |
-| `isola_giardino.py` | 0.4.0 | `9d8788a8d7a64d7984947fe24e5bc0ee15e49ed4` |
+| `isola_giardino.py` | 0.9.0 | `08fabb7869aafdf8b6731e126051e5f79034a543` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,25 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 43 — ciclo di lavoro dei racconti nel Giardino
+
+**Codice:** `isola_giardino.py` 0.9.0, blob
+`08fabb7869aafdf8b6731e126051e5f79034a543`.
+**Commit codice:** `6649d7d855bac03e56777a3f6988397a8224f26`.
+
+- Fasi disponibili: INNESCO, IDEAZIONE, BOZZETTO, SCRITTURA, REVISIONE, VALIDAZIONE e COMPLETATO. I nuovi racconti partono da INNESCO.
+- `aggiorna_fase_racconto()` registra fase e motivazione nel Diario di lavoro e aggiorna i metadati. Il percorso non è rigidamente lineare; la riapertura di COMPLETATO richiede una motivazione.
+- `metti_racconto_in_pausa()` conserva fase precedente e punto di ripresa obbligatorio. `riprendi_racconto()` ripristina la fase e restituisce il punto salvato.
+- Le API sono esplicite e non collegate a worker, LLM, timer o automazione. Nessuna scrittura di manoscritti viene avviata.
+- Diario e metadati sono scritti atomicamente singolarmente, non come transazione multi-file.
+- Il TAB Posizione legge il file corporeo. La posizione cambia al completamento del passo di movimento, non quando Isola sceglie o annuncia la destinazione: durante il movimento la stanza di partenza resta corretta.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
+
+---
 
 ## Passaggio 28 — priorità tracce attive e cambio tab non forzato
 
