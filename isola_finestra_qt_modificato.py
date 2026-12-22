@@ -1,8 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.13
+version: 1.8.14
 
-1.8.13 — AVVIO DEL PROGETTO NARRATIVO
+1.8.14 — PROVENIENZA E RILETTURA DEL DOSSIER DI INNESCO
+  La provenienza Giardino è ammessa nel pannello e il contesto narrativo
+  include il dossier di innesco nelle riletture del racconto.
   Il pannello Attività mostra la scelta di sviluppare una suggestione,
   la creazione del progetto e la sua permanenza nella fase INNESCO.
 
@@ -323,7 +325,7 @@ MOSTRA_TONALITA_PENSIERI = False
 MAX_SCHEDE_INTUIZIONI = 12
 CHIAVI_PROVENIENZA = (
     "dna", "chat", "visione", "web", "memoria",
-    "traccia", "azione", "tema", "corpo",
+    "traccia", "azione", "tema", "corpo", "giardino",
 )
 ICONA_NASCITA = "◈"
 ICONA_AGGIORNATA = "↻"
