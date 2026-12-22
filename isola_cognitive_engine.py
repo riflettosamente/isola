@@ -2158,7 +2158,10 @@ class IsolaCognitiveEngine:
         titolo = str(metadati.get("titolo") or "").strip()
         fase = str(metadati.get("fase") or "").strip().upper()
         manoscritto = str(contesto.get("manoscritto") or "").strip()
+        prossima_azione = str(metadati.get("prossimo_intervento_autoriale") or "continua_scrittura")
         if not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"} or not manoscritto:
+            return None
+        if prossima_azione not in {"continua_scrittura", "approfondisci"}:
             return None
         if (cancel_check and cancel_check()) or self.is_locked_by_webui():
             return None
@@ -2171,7 +2174,10 @@ class IsolaCognitiveEngine:
             "direzione narrativa e la responsabilità autoriale appartengono a Isola. "
             "Scrivi UN SOLO nuovo passaggio da aggiungere in coda al manoscritto, non "
             "riscrivere il testo già esistente e non restituire l'intero manoscritto. "
-            "Mantieni voce, tempo, punto di vista, personaggi e continuità già stabiliti. "
+            + ("La tua scelta precedente è APPROFONDISCI: sviluppa in modo concreto il nodo o la questione ancora aperta indicata dalla tua ultima riflessione, senza divagare. "
+               if prossima_azione == "approfondisci" else
+               "La tua scelta precedente è CONTINUA SCRITTURA: prosegui con coerenza dal punto di ripresa. ")
+            + "Mantieni voce, tempo, punto di vista, personaggi e continuità già stabiliti. " 
             "Non introdurre cambi di scena o nuovi personaggi senza necessità narrativa. "
             "I pensieri, le intuizioni e i documenti forniti sono spunti creativi, non "
             "fatti da copiare né informazioni da attribuire a Emi. Non inventare ricordi "
@@ -2185,7 +2191,10 @@ class IsolaCognitiveEngine:
         )
         user_content = (
             f"Titolo: {titolo}\nFase: {fase}\n\nMANOSCRITTO ATTUALE:\n"
-            f"{manoscritto[-6500:]}\n\nDIARIO DI LAVORO:\n"
+            f"{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
+            f"{str(metadati.get('ultima_riflessione_autoriale') or {}).get('riflessione') or 'Nessuna riflessione precedente.'}\n"
+            f"Punto di ripresa scelto: {str(metadati.get('punto_ripresa') or '')}\n"
+            f"Prossima azione: {prossima_azione}\n\nDIARIO DI LAVORO:\n"
             f"{str(contesto.get('diario') or '')[-1800:]}\n\n"
             f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}\n\n"
             f"MATERIALI INTERIORI E DOCUMENTI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente disponibile.'}"
