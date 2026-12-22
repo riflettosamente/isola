@@ -1,5 +1,5 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.1
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.4
 version: 0.12.4
 
 0.12.4 — MOVIMENTO STRUTTURATO NELLE INIZIATIVE AFK
