@@ -1,10 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.1.0
-Fondamenta documentali: racconti, versioni, suggestioni e collegamenti.
-Non avvia attività autonome, non chiama il modello e non modifica la memoria
-cognitiva o conversazionale.
+Versione 0.2.0
+Aggiunge un Registro delle Sensazioni persistente, distinto da racconti,
+diari e suggestioni. Non avvia attività autonome e non chiama il modello.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.1.0"
+VERSIONE = "0.2.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -125,6 +124,14 @@ class ArchivioGiardino:
         return self.giardino / "collegamenti"
 
     @property
+    def sensazioni(self) -> Path:
+        return self.giardino / "sensazioni"
+
+    @property
+    def archivio_sensazioni(self) -> Path:
+        return self.giardino / "sensazioni_archivio"
+
+    @property
     def archivio_suggestioni(self) -> Path:
         return self.giardino / "archivio"
 
@@ -136,6 +143,8 @@ class ArchivioGiardino:
             self.archivio_racconti,
             self.suggestioni,
             self.collegamenti,
+            self.sensazioni,
+            self.archivio_sensazioni,
             self.archivio_suggestioni,
         )
         for cartella in cartelle:
@@ -146,6 +155,8 @@ class ArchivioGiardino:
             ("archivio_racconti", self.archivio_racconti),
             ("suggestioni", self.suggestioni),
             ("collegamenti", self.collegamenti),
+            ("sensazioni", self.sensazioni),
+            ("archivio_sensazioni", self.archivio_sensazioni),
             ("archivio_suggestioni", self.archivio_suggestioni),
         )}
 
@@ -335,6 +346,102 @@ class ArchivioGiardino:
         )
         return risultati
 
+    def _cartella_sensazione(self, identificativo: str) -> Path:
+        chiave = str(identificativo or "").strip()
+        if not re.fullmatch(r"[a-f0-9]{12}", chiave):
+            raise ErroreGiardino("Identificativo sensazione non valido.")
+        for base in (self.sensazioni, self.archivio_sensazioni):
+            cartella = base / chiave
+            if cartella.is_dir():
+                return cartella
+        raise FileNotFoundError(f"Sensazione non trovata: {chiave}")
+
+    def crea_sensazione(
+        self, titolo: str, contenuto: str, *, categoria: str = "",
+        fonti: Optional[Iterable[str]] = None,
+        collegamenti: Optional[Iterable[str]] = None,
+    ) -> dict[str, str]:
+        """Conserva un materiale sensoriale/interiore scelto da Isola."""
+        self.inizializza()
+        nome = str(titolo or "").strip()
+        testo = str(contenuto or "").strip()
+        if not nome or not testo:
+            raise ValueError("Titolo e contenuto della sensazione sono obbligatori.")
+        identificativo = uuid.uuid4().hex[:12]
+        cartella = self.sensazioni / identificativo
+        cartella.mkdir(parents=False, exist_ok=False)
+        ora = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", {
+            "id": identificativo, "titolo": nome,
+            "categoria": str(categoria or "").strip(),
+            "stato": "DISPONIBILE", "creato_il": ora, "aggiornato_il": ora,
+            "fonti": [str(x).strip() for x in (fonti or []) if str(x).strip()],
+            "collegamenti": [str(x).strip() for x in (collegamenti or []) if str(x).strip()],
+        })
+        _scrivi_atomico(cartella / "sensazione.md", f"# {nome}\\n\\n{testo}\\n")
+        return {"id": identificativo, "titolo": nome, "cartella": str(cartella)}
+
+    def aggiorna_sensazione(
+        self, identificativo: str, *, contenuto: Optional[str] = None,
+        categoria: Optional[str] = None, fonti: Optional[Iterable[str]] = None,
+        collegamenti: Optional[Iterable[str]] = None,
+    ) -> str:
+        """Aggiorna il materiale senza cancellarne la provenienza."""
+        cartella = self._cartella_sensazione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        if categoria is not None:
+            metadati["categoria"] = str(categoria).strip()
+        if fonti is not None:
+            metadati["fonti"] = [str(x).strip() for x in fonti if str(x).strip()]
+        if collegamenti is not None:
+            metadati["collegamenti"] = [str(x).strip() for x in collegamenti if str(x).strip()]
+        if contenuto is not None:
+            testo = str(contenuto).strip()
+            if not testo:
+                raise ValueError("Il contenuto della sensazione non può essere vuoto.")
+            titolo = str(metadati.get("titolo") or "Sensazione")
+            _scrivi_atomico(cartella / "sensazione.md", f"# {titolo}\\n\\n{testo}\\n")
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return str(cartella)
+
+    def archivia_sensazione(self, identificativo: str) -> str:
+        """Sposta una sensazione in archivio, conservandone testo e metadati."""
+        sorgente = self._cartella_sensazione(identificativo)
+        if sorgente.parent == self.archivio_sensazioni:
+            return str(sorgente)
+        metadati = _leggi_json(sorgente / "metadati.json")
+        metadati["stato"] = "ARCHIVIATA"
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(sorgente / "metadati.json", metadati)
+        self.archivio_sensazioni.mkdir(parents=True, exist_ok=True)
+        destinazione = self.archivio_sensazioni / sorgente.name
+        shutil.move(str(sorgente), str(destinazione))
+        return str(destinazione)
+
+    def elenca_sensazioni(self, includi_archivio: bool = False) -> list[dict[str, Any]]:
+        """Restituisce i metadati delle sensazioni, dalla più recente."""
+        basi = [self.sensazioni]
+        if includi_archivio:
+            basi.append(self.archivio_sensazioni)
+        risultati = []
+        for base in basi:
+            if not base.exists():
+                continue
+            for cartella in base.iterdir():
+                file_meta = cartella / "metadati.json"
+                if cartella.is_dir() and file_meta.is_file():
+                    risultati.append(_leggi_json(file_meta))
+        risultati.sort(key=lambda x: str(x.get("aggiornato_il", "")), reverse=True)
+        return risultati
+
+    def leggi_sensazione(self, identificativo: str) -> dict[str, Any]:
+        """Restituisce metadati e testo di una singola sensazione."""
+        cartella = self._cartella_sensazione(identificativo)
+        return {
+            "metadati": _leggi_json(cartella / "metadati.json"),
+            "contenuto": (cartella / "sensazione.md").read_text(encoding="utf-8"),
+        }
     def collega_suggestioni(
         self, primo_id: str, secondo_id: str, nota: str = ""
     ) -> str:
