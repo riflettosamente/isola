@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `5471c8e4c5b974de375884c4a5efef3b2dbca41a` (sorgenti Passaggio 75).
+**Snapshot codice verificato:** `3d2651b6bc991e3d21dd9e327ee898c36e832105` (sorgenti Passaggio 75).
 **Ultimo passaggio:** Passaggio 75 — ciclo autoriale continuativo.
 
 | File | Versione | Blob SHA |
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.1 | `878254f9d37af981c5b4667f5e909535019bef93` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.28 | `f8c801aec7a98efa288a87ef95814057e1d00c28` |
-| `isola_finestra_qt_modificato.py` | 1.8.16 | `de52e9e79911f10ad109b767cd151b75456475f9` |
-| `isola_giardino.py` | 1.19.0 | `e5fcd35aa9b3c238293da4362db5d398517aea21` |
+| `isola_finestra_qt_modificato.py` | 1.8.16 | `dda22274183aafd5ab790d42c5ceed0ca372c0a9` |
+| `isola_giardino.py` | 1.19.0 | `4d602cc183420e1d69d2c7f1528723403ad650b6` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.28 | `a3475c163354217bdcc3e2496a5e9bfc38220e1a` |
+| `isola_customtkinter.pyw` | 1.8.28 | `880b7f8fce9bde9cbf2241704b0844d80179389b` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -26,9 +26,9 @@
 
 **Codice aggiornato su `main`:**
 - `isola_cognitive_engine.py` 0.9.28, blob `f8c801aec7a98efa288a87ef95814057e1d00c28`: riflessione autoriale dopo la rilettura e scelta vincolata del prossimo intervento.
-- `isola_giardino.py` 1.19.0, blob `e5fcd35aa9b3c238293da4362db5d398517aea21`: verifica SHA-256 e salvataggio della riflessione nel diario e nei metadati; una nota di Emi sblocca la scelta di approfondimento.
-- `isola_customtkinter.pyw` 1.8.28, blob `a3475c163354217bdcc3e2496a5e9bfc38220e1a`: collegamento al ciclo AFK dopo la rilettura critica; applica la pausa scelta e attende il contributo di Emi quando richiesto.
-- `isola_finestra_qt_modificato.py` 1.8.16, blob `de52e9e79911f10ad109b767cd151b75456475f9`: stati visibili della riflessione, attesa di Emi e prossimo intervento.
+- `isola_giardino.py` 1.19.0, blob `4d602cc183420e1d69d2c7f1528723403ad650b6`: verifica SHA-256 e salvataggio della riflessione nel diario e nei metadati; una nota di Emi sblocca la scelta di approfondimento e la ripresa azzera la pausa autoriale.
+- `isola_customtkinter.pyw` 1.8.28, blob `880b7f8fce9bde9cbf2241704b0844d80179389b`: collegamento al ciclo AFK dopo la rilettura critica; applica e rispetta la pausa scelta e attende il contributo di Emi quando richiesto.
+- `isola_finestra_qt_modificato.py` 1.8.16, blob `dda22274183aafd5ab790d42c5ceed0ca372c0a9`: stati visibili della riflessione, pausa autoriale, attesa di Emi e prossimo intervento.
 - Snapshot sorgenti: `5471c8e4c5b974de375884c4a5efef3b2dbca41a`.
 
 **Controlli statici:** 35/35 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, applicazione della pausa, attesa e sblocco dopo una nota di Emi, integrazione AFK e stati Qt.
