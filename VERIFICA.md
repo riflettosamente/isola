@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** d0fc87bb5d564117ab67f550bdee23ed07069083
-**Ultimo passaggio:** consegna dei materiali del Giardino al ciclo dei Pensieri (Passaggio 53).
+**Snapshot codice verificato:** 7f782584bc19351a449b9e1271491355612baa06
+**Ultimo passaggio:** valutazione e conservazione delle riflessioni del Giardino (Passaggio 54).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.13 | `df757cf437c8044f756a8a17a0e3a6540934434c` |
+| `isola_cognitive_engine.py` | 0.9.14 | `a761dbc997942ac261e6e16c31453a6691513eee` |
 | `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7` |
 | `isola_giardino.py` | 1.5.0 | `1bad5da829c6c4bedd7423abb25c9290c0381d33` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
@@ -2551,5 +2551,5 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - Le tracce già aperte continuano a essere aggiornate dal flusso esistente; i pensieri non provenienti dal Giardino mantengono il comportamento precedente.
 - Nessuna chiamata generativa aggiuntiva, nessun archivio nuovo, nessuna modifica ai parametri del modello.
 
-**Controlli statici:** da completare con refetch finale.
+**Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale del sorgente e dei documenti.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
