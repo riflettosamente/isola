@@ -36,7 +36,7 @@
 
 **Audit storico Passaggio 78:** verificato sul commit `98b128a511a9f5bf5c7af1a08006eeddae1e2a7a`. Blob corretto di `isola_cognitive_engine.py`: `e36619192799363ba20931bf098b8c930ff3f216`. Blob di `isola_giardino.py` confermato: `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649`.
 
-**Controlli statici:** da completare dopo refetch finale dei cinque file e verifica delle condizioni del passaggio.
+**Controlli statici:** 14/14 verifiche mirate positive dopo refetch finale: versioni e blob, guardia sul dizionario della riflessione, rimozione dell'accesso errato `.get()` su stringa, dossier di ideazione nel prompt, lock delle due API, creazione di `innesco.md`, chiave Qt coerente con i metadati, snapshot e audit storico del Passaggio 78.
 
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
