@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.8
+version: 1.6.9
+
+1.6.9 — SOSPENSIONE DEI PENSIERI DURANTE IL GIARDINO
+  Il ciclo autonomo dei Pensieri si ferma mentre un episodio AFK di Isola
+  classificato come Giardino è attivo, anche se sospeso o in attesa di Emi.
+  La coda già pronta resta conservata e non viene mostrata fino all'uscita.
 
 1.6.8 — RESOCONTO DEL MATERIALE CONSULTATO NEL GIARDINO
   Il report AFK riporta titolo, tipo e contenuto del materiale letto
@@ -2446,6 +2451,12 @@ class Controllore:
         # Non subordinare questa decisione a _in_corso o al focus finestra:
         # il worker LLM serializza comunque le richieste a Gemma.
         self._iniziativa_autonoma()
+        # Il Giardino è un contesto operativo esclusivo: finché l'episodio
+        # AFK di Isola resta attivo, il flusso ordinario dei Pensieri è
+        # sospeso. Il controllo usa lo stato reale del motore, non la pagina
+        # Qt selezionata né il solo stato del racconto.
+        if self._nel_giardino_operativo():
+            return False
         # --- PENSIERO AUTONOMO ---
         # Questi due gate riguardano SOLO la generazione dei Pensieri.
         if self._in_corso.is_set():
@@ -2638,6 +2649,21 @@ class Controllore:
             LOGGER.debug("iniziativa autonoma non richiesta", exc_info=True)
             return False
 
+    def _nel_giardino_operativo(self) -> bool:
+        """True mentre Isola sta svolgendo un episodio operativo del Giardino.
+
+        Un episodio sospeso o in attesa di Emi resta esclusivo: la pausa
+        del lavoro non riattiva il flusso ordinario dei Pensieri.
+        """
+        episodio = getattr(self.azioni, "episode", None)
+        return (
+            isinstance(episodio, dict)
+            and str(episodio.get("requester") or "").strip().lower() == "isola"
+            and str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino"
+            and str(episodio.get("status") or "").strip().upper()
+            not in {"COMPLETATO", "ANNULLATO"}
+        )
+
     def imposta_pensieri_abilitati(self, abilitati: bool) -> None:
         """Attiva o sospende solo la generazione dei pensieri autonomi."""
         if not abilitati:
@@ -2658,6 +2684,7 @@ class Controllore:
         return (
             not self._pensieri_abilitati.is_set()
             or self.cognizione.chat_attiva
+            or self._nel_giardino_operativo()
         )
 
     def _prossimo_trigger(self) -> tuple[str, Optional[int]]:
@@ -2690,7 +2717,8 @@ class Controllore:
                 trigger_source=trigger,
                 cancel_check=self._annulla,
             )
-            if esito and self._pensieri_abilitati.is_set():
+            if (esito and self._pensieri_abilitati.is_set()
+                    and not self._nel_giardino_operativo()):
                 self._coda_pensieri.put(esito)
                 self._conferma_trigger_ripresa(sequenza_ripresa)
         except Exception:  # noqa: BLE001
@@ -2702,6 +2730,10 @@ class Controllore:
 
     def svuota_pensieri(self, limite: int = 20) -> list[tuple]:
         presi: list[tuple] = []
+        # Durante il Giardino i pensieri già pronti restano in coda:
+        # non vengono mostrati né consumati, e tornano disponibili all'uscita.
+        if self._nel_giardino_operativo():
+            return presi
         if not self._pensieri_abilitati.is_set():
             while True:
                 try:
