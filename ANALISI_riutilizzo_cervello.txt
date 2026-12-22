@@ -1,6 +1,6 @@
-version: 3.76.0
+version: 3.77.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.76.0 — 22-12-2026
+Versione: 3.77.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -3879,3 +3879,15 @@ Non eseguiti: `py_compile`, test automatici, test filesystem, test GUI o runtime
 - La validazione finale indipendente e il vincolo SHA-256 per il completamento restano invariati.
 - Controlli statici: da completare con refetch finale.
 - Non eseguiti: `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenza reale o runtime Windows.
+
+
+## PASSAGGIO 92 — ESITO NEGATIVO DELLA VALIDAZIONE E AVVIO DELLA REVISIONE
+
+- `isola_giardino.py` 1.31.0: quando la validazione finale restituisce `richiede_revisione`, l'Archivio non si limita più a cambiare la fase. Crea una nuova `ultima_autovalutazione` riferita all'impronta SHA-256 del manoscritto validato, trasferisce motivazione e criticità nel formato già richiesto dal revisore, imposta `revisione_richiesta=True` e azzera `revisione_da_valutare`.
+- Il worker AFK può così entrare nel ramo esistente di revisione integrale senza riutilizzare una precedente autovalutazione positiva o una critica riferita a un testo diverso.
+- Un esito positivo azzera eventuali flag di revisione residui. La certificazione positiva e il controllo SHA-256 richiesti per `COMPLETATO` restano invariati.
+- Riallineata la costante `VERSIONE` del modulo a 1.31.0, già indicata nell'intestazione e in `VERIFICA.md`.
+
+**Controlli statici:** da completare con refetch finale del sorgente e dei documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test con LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
