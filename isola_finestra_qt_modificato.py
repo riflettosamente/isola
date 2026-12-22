@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.1
+version: 1.8.2
+
+1.8.2 — STATO «IN PROGRAMMA» DEL GIARDINO
+  Il pannello mostra la decisione strutturata prima di start_afk(),
+  poi passa allo stato effettivo dell'episodio o segnala l'avvio rifiutato.
 
 1.8.1 — PANNELLO OPERATIVO DEL GIARDINO
   Il pannello Attività di Isola mostra in evidenza l'attività AFK del Giardino
@@ -1063,7 +1067,7 @@ class FinestraQt(QMainWindow):
         self._timer.start()
 
         self._timer_attivita_giardino = QTimer(self)
-        self._timer_attivita_giardino.setInterval(1500)
+        self._timer_attivita_giardino.setInterval(150)
         self._timer_attivita_giardino.timeout.connect(
             self._aggiorna_attivita_isola_giardino
         )
@@ -1923,7 +1927,34 @@ class FinestraQt(QMainWindow):
             and episodio.get("attivita_tipo") == "giardino"
             and episodio.get("status") == "IN_CORSO"
         )
-        if attivo:
+        pianificata = getattr(
+            getattr(self.ctrl, "azioni", None),
+            "attivita_giardino_pianificata", None,
+        )
+        if (isinstance(pianificata, dict)
+                and float(pianificata.get("scade_a") or 0) < time.time()):
+            self.ctrl.azioni.attivita_giardino_pianificata = None
+            pianificata = None
+
+        if (isinstance(pianificata, dict)
+                and pianificata.get("stato") == "IN_PROGRAMMA"):
+            self.stato_attivita_isola_giardino.setText(
+                "ISOLA HA SCELTO LA PROSSIMA ATTIVITÀ"
+            )
+            self.dettaglio_stato_attivita_isola_giardino.setText(
+                f"In programma: {pianificata.get('attivita') or 'Attività del Giardino'}"
+                f"\n\n{pianificata.get('descrizione') or ''}"
+            )
+        elif (isinstance(pianificata, dict)
+              and pianificata.get("stato") == "NON_AVVIATA"):
+            self.stato_attivita_isola_giardino.setText(
+                "ATTIVITÀ PIANIFICATA, MA NON AVVIATA"
+            )
+            self.dettaglio_stato_attivita_isola_giardino.setText(
+                f"{pianificata.get('attivita') or 'Attività del Giardino'}"
+                f"\n\nMotivo: {pianificata.get('motivo') or 'Avvio non riuscito.'}"
+            )
+        elif attivo:
             vista = self.ctrl.azioni.current_view()
             obiettivo = str(episodio.get("goal") or "Attività del Giardino")
             operazione = str(vista.get("display") or obiettivo).strip()
