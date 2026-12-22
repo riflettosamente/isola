@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.13
+version: 1.8.14
+
+1.8.14 — POSIZIONE DELLE ATTIVITÀ AUTONOME AFK
+  Passa al motore la destinazione strutturata scelta da Isola; la
+  posizione viene aggiornata solo dal passo muovi effettivamente eseguito.
 
 1.8.13 — METADATI DELLA DECISIONE AFK
   Passa al motore il tipo di decisione e collega la decisione registrata
@@ -943,6 +947,7 @@ class CicloPonte:
                         descrizione=frase,
                         condivisa=(decisione == "condivisa"),
                         decisione=decisione,
+                        luogo=str(esito.get("luogo") or ""),
                     )
                 )
                 if event is None:
