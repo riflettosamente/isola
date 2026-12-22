@@ -2778,3 +2778,15 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
+
+
+## Passaggio 68 — autovalutazione comparativa delle rielaborazioni
+
+- `isola_giardino.py` 1.11.0: lettura versioni storiche; applicazione idempotente e protetta dell'esito; convalida senza riscrittura; ripristino con snapshot della versione sostituita e annotazione nel diario.
+- `isola_cognitive_engine.py` 0.9.20: confronto cognitivo tra versione precedente e nuova stesura; decisione validata `valida` / `ripristina_precedente`; motivazione, miglioramenti e criticità; nessuna scrittura diretta.
+- `isola_customtkinter.pyw` 1.8.21: collegamento del confronto al ciclo AFK dopo la rielaborazione; applicazione solo se episodio ancora attivo; errori e annullamenti non cancellano versioni.
+- `isola_finestra_qt_modificato.py` 1.8.8: stati visibili di autovalutazione, esito e motivazione.
+- Limite deliberato: non è previsto un secondo ciclo automatico di riscrittura. L'esito comparativo conclude il passaggio oppure ripristina la versione precedente, evitando loop di revisione.
+
+**Controlli statici:** da completare dopo refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
