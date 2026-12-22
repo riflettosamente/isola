@@ -1,6 +1,6 @@
-version: 3.06.0
+version: 3.07.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.06.0 — 22-12-2026
+Versione: 3.07.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 97e84426f5306344d6b640b84e6157ae46ba35ce.
-- Gli ultimi passaggi aggiornano il diario dei pensieri, proteggono la cache desideri dagli errori di lettura e uniformano i lock degli archivi cognitivi e la chiusura delle risposte HTTP.
+- Snapshot del codice analizzato: bd06b3d1ce8679f2ec61848eab2b43b777b55476.
+- L'ultimo passaggio riallinea la catena AFK: report isolati dalla cronologia, decisione distinta dall'esito simulato, stati del Tab Azioni sincronizzati e consegna deduplicata.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
  
@@ -36,18 +36,19 @@ PASSAGGIO 11 — TIMESTAMP E PROIEZIONE ALL’ARCHIVIAZIONE DELLE INTUIZIONI
 STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
-isola_customtkinter.pyw          1.8.12     Shell, costruzione e wiring
-isola_controllore.py             1.6.3      Controllore, AFK, report,
+isola_customtkinter.pyw          1.8.13     Shell, costruzione e wiring
+isola_controllore.py             1.6.6      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.4.0      UI PySide6, AFK e arresto servizi
-isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
-isola_azioni.py                  0.12.2     Episodi operativi e passi
-isola_conversazione.py           0.5.37     Chat, prompt, strumenti
+isola_finestra_qt_modificato.py  1.4.2      UI PySide6, AFK e stato AZIONI
+isola_pianificatore.py           0.17.7     Decisioni Gemma per azioni
+isola_azioni.py                  0.12.3     Episodi operativi e passi
+isola_conversazione.py           0.5.38     Chat, prompt, strumenti e report isolati
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
-isola_memoria.py                 0.3.4      SQLite, proiezione, lettura JSONL a ritroso e lock intuizioni
+isola_memoria.py                 0.3.6      SQLite, proiezione e archivi JSONL
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.8      Nucleo cognitivo, cache e letture mirate
-isola_strumento_memoria_cognitiva.py 0.3.7  Diari, intuizioni e memoria cognitiva
+isola_cognitive_engine.py        0.9.10     Nucleo cognitivo, cache e letture mirate
+isola_strumento_memoria_cognitiva.py 0.3.8  Diari, intuizioni e memoria cognitiva
+isola_strumento_memoria_visiva.py 0.6.7     Diario visivo e analisi immagini
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
 
 
@@ -2747,3 +2748,59 @@ Controlli statici: da completare con refetch finale di sorgenti e documenti.
 
 Non eseguiti: py_compile, test di errore I/O simulato, test concorrenza
 su Windows o prova runtime con LM Studio.
+
+
+PASSAGGIO 23 — COERENZA DELLA CATENA AFK → TAB AZIONI → REPORT
+
+22-12-2026 · branch main · correzione su sorgenti aggiornati rispetto
+all'audit iniziale del commit 944df16.
+
+- isola_conversazione.py 0.5.38:
+  solo_isola=True non recupera la cronologia ordinaria e non espone tools.
+  Il payload contiene un ultimo turno user dedicato al resoconto, così
+  Gemma riceve un compito esplicito e non si riaggancia a una vecchia
+  battuta assistant. Il contesto del report distingue attività narrativa
+  simulata da posizione fisica e stato corporeo verificati.
+- isola_memoria.py 0.3.6:
+  origine=report_afk resta archiviata ma viene esclusa da ultimi_messaggi_chat()
+  e messaggi_proiezione(); i report autonomi non inquinano la chat futura.
+- isola_azioni.py 0.12.3:
+  start_afk conserva decisione_afk e frase_afk come campi separati.
+  Gli episodi terminali registrano finished_at; il testo di completamento
+  non presume che Isola sia tornata da Emi. Il passo AFK resta narrativo
+  e non modifica la posizione né lo stato corporeo.
+- isola_customtkinter.pyw 1.8.13:
+  CicloPonte passa la decisione al motore e associa la decisione registrata
+  all'ID dell'episodio effettivamente avviato.
+- isola_controllore.py 1.6.6:
+  il report descrive attività scelta, tipo decisione, frase, orario,
+  durata reale ed esito del motore senza ripetere la stessa frase come
+  intenzione e fatto compiuto. La consegna standalone usa origine
+  report_afk. Gli stati AFK avanzano da attività completata/interrotta
+  a report in attesa e report consegnato, solo per l'ID corrispondente.
+  Le decisioni senza episodio conservano il riferimento all'eventuale
+  episodio terminale precedente per la priorità corretta nella UI.
+  I report già inseriti nel turno di chat vengono esclusi, tramite ID,
+  sia dai resoconti azione sia dalle decisioni AFK nel contesto assenza.
+  I report di contatto condiviso mantengono il flusso già esistente:
+  nessun episodio operativo fittizio, coda unica e deduplica.
+- isola_finestra_qt_modificato.py 1.4.2:
+  il Tab AZIONI mostra la decisione AFK più recente anche quando non
+  genera un episodio nuovo e non viene nascosta da un episodio Emi
+  terminale precedente; un successivo episodio Emi torna prioritario.
+
+Codice finale:
+- isola_conversazione.py 0.5.38, blob 4cd1ddfd954ed5edbcc380fc9891ea477ee0fa50.
+- isola_memoria.py 0.3.6, blob a8e3175a441cb9aad09665dc92caf5852201552c.
+- isola_azioni.py 0.12.3, blob 986cf2818f587de38dacde4322194d75f8365314.
+- isola_controllore.py 1.6.6, blob c9edae55ab16b98720528d633f84c667b04c63c8.
+- isola_customtkinter.pyw 1.8.13, blob aeb19cd774d53ed724ffec5007b3022f091c6554.
+- isola_finestra_qt_modificato.py 1.4.2, blob 28d12958ac25ab916da42ae6fe30c723330c5745.
+
+Controlli statici mirati: 15/15 positivi su report isolati, tools
+disattivati, timestamp, decisione/esito separati, stato AFK, priorità UI
+e deduplica dei record nel contesto di assenza.
+
+Non eseguiti: py_compile, test automatici, test di concorrenza o prova
+runtime Windows/LM Studio. Il comportamento va collaudato con AFK ON,
+attività individuale, decisione senza avvio e contatto corporeo condiviso.
