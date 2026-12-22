@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.15
+version: 0.9.16
+
+0.9.16 — DOSSIER AUTORIALE IN SOLA LETTURA
+  prepara_materiali_narrativi() raccoglie pensieri, intuizioni aperte e
+  documenti Markdown pertinenti al tema senza usare RNG, aggiornare focus,
+  consumare tracce o scrivere archivi.
 
 0.9.15 — VALUTAZIONE EDITORIALE DEI RACCONTI
   L'interprete semantico può valutare un racconto in pausa e restituire
@@ -1646,6 +1651,163 @@ class IsolaCognitiveEngine:
 
         category = chosen.get("category", "INTUIZIONE")
         return last_thought, f"[{category} SOSPESO]: {text}", chosen_id
+
+    def prepara_materiali_narrativi(
+        self, tema: str, *, limite_pensieri: int = 8,
+        limite_intuizioni: int = 6, limite_documenti: int = 4,
+        limite_caratteri: int = 9000,
+    ) -> dict[str, Any]:
+        """Prepara un dossier creativo dalle fonti interiori e dai .md.
+
+        È una lettura deterministica e senza effetti collaterali:
+        non chiama LM Studio, non modifica focus o RNG, non consuma
+        intuizioni e non scrive né modifica file.
+        """
+        argomento = str(tema or "").strip()
+        if not argomento:
+            raise ValueError("Per preparare i materiali narrativi serve un tema.")
+        parole = {
+            p.casefold() for p in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]{3,}", argomento)
+        }
+        limite_pensieri = max(0, min(int(limite_pensieri), 30))
+        limite_intuizioni = max(0, min(int(limite_intuizioni), 20))
+        limite_documenti = max(0, min(int(limite_documenti), 10))
+        residuo = max(1000, min(int(limite_caratteri), 20000))
+
+        def punteggio(testo: str) -> int:
+            parole_testo = {
+                p.casefold()
+                for p in re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9]{3,}", str(testo or ""))
+            }
+            return len(parole.intersection(parole_testo))
+
+        fonti = []
+        sezioni = []
+        pensieri = []
+        tracce = []
+        documenti = []
+
+        # Pensieri: lettura tramite il percorso sincronizzato già usato dal motore.
+        record_pensieri = self._read_thoughts(copy_records=False)
+        candidati_pensieri = []
+        for record in record_pensieri:
+            testo = str(record.get("thought") or "").strip()
+            score = punteggio(" ".join((
+                testo, str(record.get("theme") or ""),
+                str(record.get("category_free") or ""),
+                str(record.get("category") or ""),
+            )))
+            if testo and score:
+                candidati_pensieri.append((score, self._record_timestamp(record), record))
+        candidati_pensieri.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        for score, _ts, record in candidati_pensieri[:limite_pensieri]:
+            voce = {
+                "id": str(record.get("id") or ""),
+                "timestamp": str(record.get("timestamp") or ""),
+                "categoria": str(record.get("category_free") or record.get("category") or ""),
+                "tema": str(record.get("theme") or ""),
+                "testo": str(record.get("thought") or "").strip(),
+                "pertinenza": score,
+            }
+            blocco = (
+                f"[Pensiero {voce['id'] or 'senza id'} | {voce['timestamp']} | "
+                f"{voce['categoria']} | tema: {voce['tema']}]
+{voce['testo']}"
+            )
+            if len(blocco) > residuo:
+                continue
+            pensieri.append(voce)
+            sezioni.append(blocco)
+            residuo -= len(blocco) + 2
+            fonti.append({"tipo": "pensiero", "id": voce["id"]})
+
+        # Intuizioni e desideri: gli stati RESTING/AVAILABLE restano leggibili;
+        # solo ARCHIVED/EXPLORED o archived_at li escludono.
+        with LOCK_INTUIZIONI:
+            record_intuizioni = self._read_jsonl(
+                self.intuitions_file, copy_records=False
+            )
+            candidati_tracce = []
+            for record in record_intuizioni:
+                if (
+                    str(record.get("status") or "").upper() in {"ARCHIVED", "EXPLORED"}
+                    or str(record.get("archived_at") or "").strip()
+                ):
+                    continue
+                testo = str(record.get("intuition_desire") or "").strip()
+                score = punteggio(" ".join((
+                    testo, str(record.get("category") or ""),
+                    str(record.get("category_free") or ""),
+                )))
+                if testo and score:
+                    candidati_tracce.append((score, self._record_timestamp(record), record))
+        candidati_tracce.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        for score, _ts, record in candidati_tracce[:limite_intuizioni]:
+            voce = {
+                "id": str(self._intuition_id(record) or ""),
+                "timestamp": str(record.get("timestamp") or ""),
+                "categoria": str(record.get("category_free") or record.get("category") or ""),
+                "stato": str(record.get("status") or ""),
+                "testo": str(record.get("intuition_desire") or "").strip(),
+                "pertinenza": score,
+            }
+            blocco = (
+                f"[Intuizione {voce['id'] or 'senza id'} | {voce['timestamp']} | "
+                f"{voce['categoria']} | stato: {voce['stato']}]
+{voce['testo']}"
+            )
+            if len(blocco) > residuo:
+                continue
+            tracce.append(voce)
+            sezioni.append(blocco)
+            residuo -= len(blocco) + 2
+            fonti.append({"tipo": "intuizione", "id": voce["id"]})
+
+        # Documenti .md: si leggono solo file già presenti in discussione,
+        # selezionati per corrispondenza letterale con il tema.
+        candidati_documenti = []
+        for percorso in self._discussion_files():
+            if percorso.suffix.lower() != ".md":
+                continue
+            try:
+                testo = percorso.read_text(encoding="utf-8", errors="replace").strip()
+            except OSError:
+                LOGGER.info("Documento creativo non leggibile: %s", percorso.name)
+                continue
+            score = punteggio(testo)
+            if testo and score:
+                candidati_documenti.append((score, percorso, testo))
+        candidati_documenti.sort(
+            key=lambda x: (x[0], x[1].stat().st_mtime if x[1].exists() else 0),
+            reverse=True,
+        )
+        for score, percorso, testo in candidati_documenti[:limite_documenti]:
+            estratto = testo[:min(2200, residuo)]
+            blocco = f"[Documento Markdown: {percorso.name} | pertinenza: {score}]
+{estratto}"
+            if len(blocco) > residuo:
+                continue
+            documenti.append({
+                "nome": percorso.name,
+                "contenuto": estratto,
+                "pertinenza": score,
+            })
+            sezioni.append(blocco)
+            residuo -= len(blocco) + 2
+            fonti.append({"tipo": "markdown", "nome": percorso.name})
+
+        return {
+            "tema": argomento,
+            "contesto": "
+
+".join(sezioni),
+            "pensieri": pensieri,
+            "intuizioni": tracce,
+            "documenti_markdown": documenti,
+            "fonti": fonti,
+            "numero_materiali": len(fonti),
+            "sola_lettura": True,
+        }
 
     def _mark_intuition_used(
         self,
