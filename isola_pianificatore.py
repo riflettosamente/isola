@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.7
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.8
 # =====================================================================
+# 0.17.8 — DESTINAZIONE FISICA DELLE INIZIATIVE AFK
+#   La decisione AFK può dichiarare una destinazione strutturata; la
+#   posizione cambia solo se il motore riceve ed esegue quel movimento.
 # 0.17.7 — CHIUSURA RISPOSTA HTTP STANDALONE
 #   La richiesta HTTP fallback usa un context manager e chiude la risposta
 #   dopo aver letto il JSON; rimosso l'import json non utilizzato.
@@ -135,7 +138,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.7"
+PLANNER_VERSION = "v0.17.8"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -377,6 +380,9 @@ Valuta prima lo STATO CORPOREO VERIFICATO:
 - Se non c'è attività corporea attiva ma dalle battute risulta un'attività condivisa aperta, continua quella senza aprirne una estranea.
 - Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
 
+MOVIMENTO E POSIZIONE
+Se per svolgere l’attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d’inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
+
 Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
@@ -415,6 +421,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         return None
     attivita = _clip(raw.get("attivita"), 160)
     frase = _clip(raw.get("frase"), 400) or attivita
+    luogo = _clip(raw.get("luogo"), 60)
     if not attivita:
         azione = False
     return {
@@ -422,6 +429,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "decisione": decisione,
         "attivita": attivita,
         "frase": frase,
+        "luogo": luogo,
     }
 
 
