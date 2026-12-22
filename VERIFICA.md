@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 61b9b69fc91d7ef5d08bd741e8ee0826821ab23a
-**Ultimo passaggio:** elaborazione di una proposta narrativa (Passaggio 62).
+**Snapshot codice verificato:** 5817037e82b086276c1f66946847630b58a1efdc
+**Ultimo passaggio:** persistenza delle proposte narrative come suggestioni autonome (Passaggio 63).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.17 | `34cef5099c498d71d50e0929d45e1914a5b5a4a0` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
-| `isola_giardino.py` | 1.7.0 | `17d7ec3ed57e0145749bb61a7bd89a9fa2710841` |
+| `isola_giardino.py` | 1.8.0 | `51346dfbebd776c84ec02d6e2b5ca109eb2b8c98` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,21 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 63 — persistenza delle proposte narrative
+
+**Codice:**
+- `isola_giardino.py` 1.8.0, blob `51346dfbebd776c84ec02d6e2b5ca109eb2b8c98`.
+- Commit: `5817037e82b086276c1f66946847630b58a1efdc`.
+
+**Controlli statici:**
+- La nuova API accetta soltanto proposte non salvate e verifica i quattro campi narrativi obbligatori.
+- I riferimenti alle fonti utilizzate sono limitati alle fonti disponibili dichiarate nella proposta.
+- La persistenza usa la struttura già esistente delle suggestioni, senza creare un racconto.
+- La prima annotazione è aggiunta al diario evolutivo; stato iniziale `NUOVA`.
+- Nessun collegamento a worker, pianificatore, AFK o UI. Nessuna generazione autonoma.
+
+**Limiti:** le scritture su metadati e diario non costituiscono una transazione unica. Non sono stati eseguiti test runtime, `py_compile`, test automatici o verifiche GUI su Windows.
 
 ## Passaggio 59 — stato osservabile del lavoro narrativo nel Giardino
 
