@@ -2790,3 +2790,14 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale: versioni e metodi, validazione degli ID e delle versioni, confronto, collegamento AFK, applicazione idempotente, snapshot prima del ripristino, stati UI e documentazione allineata.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
+
+## Passaggio 69 — primo passaggio di scrittura del racconto
+
+- Archivio 1.12.0: applicazione di un singolo passaggio con confronto del manoscritto corrente, snapshot precedente, aggiornamento diario/fase/punto di ripresa e nuova operazione ammessa nel registro.
+- Motore Cognitivo 0.9.21: generazione di un passaggio narrativo separato, con motivazione e punto di ripresa; nessuna scrittura diretta del modello.
+- Shell 1.8.22: integrazione nel percorso AFK per racconti in BOZZETTO/SCRITTURA; fasi non scrivibili escluse; controlli di annullamento prima della proposta e del salvataggio.
+- UI 1.8.9: stati di scrittura, proposta, salvataggio, versione e punto di ripresa visibili nel pannello Attività di Isola.
+- Limite: non è ancora implementata l'autovalutazione del manoscritto dopo la scrittura, né la validazione finale del racconto.
+
+Controlli statici: da completare dopo refetch finale.
+Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Windows/LM Studio.
