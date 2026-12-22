@@ -1,6 +1,6 @@
-version: 3.15.0
+version: 3.16.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.15.0 — 22-12-2026
+Versione: 3.16.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -21,10 +21,18 @@ RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: 936e05573311cf6d1e52b97cca0aba7b5d874549.
-- L'ultimo passaggio realizza la prima interfaccia documentale del Giardino delle Possibilità; la Chat e le altre pagine principali restano separate.
+- L'ultimo passaggio aggiunge il Registro delle Sensazioni persistente e la sua consultazione read-only nel Giardino delle Possibilità; Chat e altre pagine restano separate.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
- 
+
+PASSAGGIO 32 — REGISTRO DELLE SENSAZIONI
+
+- isola_giardino.py passa a v0.2.0 e aggiunge un archivio persistente distinto: Giardino/sensazioni e Giardino/sensazioni_archivio.
+- Ogni voce ha una cartella identificata, metadati.json e sensazione.md. I metadati conservano categoria, fonti, collegamenti e timestamp; testo e metadati sono scritti atomicamente.
+- API: creazione, lettura, aggiornamento, elenco ordinato e archiviazione. L’archivio non viene popolato automaticamente; crea_sensazione() richiede titolo e contenuto espliciti.
+- isola_finestra_qt_modificato.py passa a v1.4.9 e aggiunge la scheda Sensazioni nel pannello laterale del Giardino. La vista è in sola lettura, mostra elenco, dettaglio, fonti e collegamenti. Non è un editor per Emi.
+- Registro delle Sensazioni, Diario di Bordo, suggestioni e manoscritti restano archivi distinti. Nessun LLM, worker, MemoryVision, ricerca web o Pianificatore è collegato.
+
 PASSAGGIO 11 — TIMESTAMP E PROIEZIONE ALL’ARCHIVIAZIONE DELLE INTUIZIONI
 
 - isola_strumento_memoria_cognitiva.py v0.3.7: marca_intuizione_esplorata() assegna updated_at e archived_at alla transizione verso ARCHIVED.
