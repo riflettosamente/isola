@@ -1,6 +1,11 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.1
-version: 0.12.3
+version: 0.12.4
+
+0.12.4 — MOVIMENTO STRUTTURATO NELLE INIZIATIVE AFK
+  start_afk accetta una destinazione esplicita e crea un passo muovi;
+  senza destinazione conserva il comportamento locale, senza dedurre
+  la posizione dal testo narrativo.
 
 0.12.3 — METADATI E TEMPI DEGLI EPISODI AFK
   start_afk conserva separatamente decisione e frase; completamento e
@@ -480,7 +485,8 @@ class IsolaActionEngine:
 
     def start_afk(self, goal: str, descrizione: str = "",
                   condivisa: bool = False,
-                  decisione: str = "tempo_libero") -> ActionEvent:
+                  decisione: str = "tempo_libero",
+                  luogo: str = "") -> ActionEvent:
         """Iniziativa AFK (0.11.0): UN obiettivo, UN solo passo corrente.
 
         SEPARATO da start_generated, che resta i percorsi
@@ -502,9 +508,11 @@ class IsolaActionEngine:
                 "Non ho un obiettivo da conservare.", reason="empty_goal",
             )
         testo = str(descrizione or "").strip() or obiettivo
+        destinazione = str(luogo or "").strip()
         step = self._step_from_plan({
-            "testo": testo, "durata": 3, "intent": "altro",
-            "oggetto": "", "luogo": "",
+            "testo": testo, "durata": 3,
+            "intent": "muovi" if destinazione else "altro",
+            "oggetto": "", "luogo": destinazione,
         })
         if not step:
             return self._event(
