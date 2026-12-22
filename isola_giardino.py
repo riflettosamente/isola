@@ -1212,7 +1212,7 @@ class ArchivioGiardino:
         motivazione = str(valutazione.get("motivazione") or "").strip()[:1400]
         aspetto = str(valutazione.get("aspetto_da_ripensare") or "").strip()[:800]
         prossimo = str(valutazione.get("prossimo_passaggio") or "").strip()[:800]
-        if decisione not in {"mantieni", "rielabora", "metti_in_disparte"}:
+        if decisione not in {"mantieni", "rielabora", "metti_in_disparte", "sviluppa"}:
             raise ValueError("Decisione sulla suggestione non riconosciuta.")
         if not motivazione or not prossimo:
             raise ValueError("La valutazione non contiene motivazione e prossimo passaggio.")
