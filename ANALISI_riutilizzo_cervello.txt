@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 44542c849614d4e4c2c5e6e50c84efb7cf8c84d3.
+- Snapshot del codice analizzato: 5c3d965578d1aff587738db9875a5688900233c0.
 - Gli ultimi passaggi aggiornano scoring, anti-duplicato, fallback semantici e letture sincronizzate di isola_thoughts.jsonl.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -2677,8 +2677,9 @@ PASSAGGIO 21 — FALLBACK SEMANTICI E LETTURE JSONL UNIFORMI
 - Se la risposta dell'interprete è JSON valido ma incompleto, il motore
   conserva le etichette canoniche già determinate e completa soltanto
   theme, emotion_free e category_free quando mancano.
-- emotion_free e category_free usano come fallback le rispettive etichette
-  canoniche, senza alterare emotion/category.
+- emotion_free e category_free usano come fallback le etichette
+  canoniche finali, incluse quelle ottenute dal classificatore lessicale,
+  senza alterare emotion/category.
 - Per theme, il focus effettivo ha precedenza: vengono estratte parole
   significative condivise con il pensiero soltanto se ce ne sono almeno
   due nella stessa riga. In assenza di un aggancio affidabile, il tema
@@ -2695,7 +2696,7 @@ PASSAGGIO 21 — FALLBACK SEMANTICI E LETTURE JSONL UNIFORMI
 Codice:
 - isola_cognitive_engine.py 0.9.9, commit finale
   44542c849614d4e4c2c5e6e50c84efb7cf8c84d3, blob
-  7990ec39041511d65095df7ea90d4ab02102ec24.
+  59b423558f8bdc6a22c9eb6007292f5a46da55a2.
 
 Controlli statici: da completare con refetch finale di sorgente e documenti.
 
