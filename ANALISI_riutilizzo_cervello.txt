@@ -1,6 +1,6 @@
-version: 3.62.0
+version: 3.63.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.62.0 — 22-12-2026
+Versione: 3.63.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,20 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 78, commit sorgenti `98b128a511a9f5bf5c7af1a08006eeddae1e2a7a` su `main`.
+- Snapshot del codice analizzato: Passaggio 79, commit sorgenti `e158c80f2cde3ac348bceeff27eb9105e87a1eb2` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 79 — INTEGRAZIONE AFK E QT DELLE NOTE DI EMI
+
+- `isola_giardino.py` 1.21.0: l'accoglimento di una nota sblocca `approfondisci` quando Isola aveva chiesto un contributo; `discuti_con_emi` mantiene il blocco in attesa di confronto; `mantieni_in_sospeso` conserva la nota senza inserirla nella scrittura e permette di proseguire il percorso precedente. `concludi_confronto_note_emi()` registra la conferma esplicita di Emi, mantiene la decisione originaria e sblocca il prossimo intervento.
+- `isola_cognitive_engine.py` 0.9.30: la scrittura riceve soltanto note con decisione ACCOGLI e stato ACCOGLI. Le note da esaminare, discusse o sospese non vengono passate come istruzioni narrative.
+- `isola_customtkinter.pyw` 1.8.29: prima di ideazione o scrittura, il ciclo AFK valuta una nota pendente per volta con il valutatore del Motore Cognitivo già esistente. Se la valutazione non è disponibile, la nota resta pendente e il ciclo non scrive. Se Isola chiede un confronto, il ciclo resta in attesa finché Emi non lo dichiara concluso dal TAB Racconti.
+- `isola_finestra_qt_modificato.py` 1.8.18: Note di Emi mostra stato, decisione, data e motivazione di Isola. Quando esiste un confronto aperto compare il comando esplicito per dichiararlo concluso; l'azione richiede conferma e viene registrata nel Diario.
+- Nessuna decisione sulle note riscrive direttamente il manoscritto. L'accoglimento rende il contributo disponibile ai successivi passaggi di scrittura; la nota originale resta immutata.
+- **Limite:** il ciclo AFK esamina una sola nota per episodio. Le note precedenti al registro strutturato del Passaggio 78 non vengono ricostruite retroattivamente.
 
 PASSAGGIO 78 — REGISTRO E VALUTAZIONE AUTORIALE DELLE NOTE DI EMI
 
