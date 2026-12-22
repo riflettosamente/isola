@@ -3422,17 +3422,6 @@ PASSAGGIO 52 — MATERIALE SCELTO E CONSULTAZIONE VISIBILE NEL GIARDINO
 **Controlli statici:** 17/17 asserzioni mirate positive dopo refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
-PASSAGGIO 68 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI
-
-- `isola_giardino.py` passa alla versione 1.11.0. Aggiunta la lettura in sola lettura di una versione storica e l'applicazione controllata dell'esito comparativo. Isola può convalidare la nuova stesura oppure ripristinare quella precedente. Prima del ripristino viene conservata anche la stesura sostituita come nuova versione; il diario registra motivazione e numeri delle versioni. ID, titolo, numero della versione precedente e contenuto corrente vengono verificati prima di ogni applicazione; l'impronta evita duplicazioni.
-- `isola_cognitive_engine.py` passa alla versione 0.9.20. Aggiunto `valuta_rielaborazione_suggestione()`, che confronta integralmente la versione precedente e quella rielaborata e restituisce una decisione strutturata: `valida` oppure `ripristina_precedente`, con motivazione, miglioramenti e criticità residue. La valutazione usa l'interprete già esistente e non modifica i documenti.
-- `isola_customtkinter.pyw` passa alla versione 1.8.21. Dopo il salvataggio della rielaborazione, il ciclo AFK rilegge entrambe le versioni, richiede l'autovalutazione e applica l'esito soltanto se il confronto è valido e l'episodio è ancora attivo. Un errore o un annullamento lascia entrambe le versioni conservate e non presume una convalida.
-- `isola_finestra_qt_modificato.py` passa alla versione 1.8.8. Il pannello Attività di Isola mostra il confronto in corso, l'esito, la motivazione e le criticità residue.
-- Il ciclo non avvia ulteriori riscritture automatiche: evita iterazioni senza limite. Se Isola non può concludere il confronto, il manoscritto corrente e la versione precedente restano disponibili nell'archivio.
-
-**Controlli statici:** da eseguire dopo il commit e il refetch finale.
-**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
-
 PASSAGGIO 53 — IL MATERIALE DEL GIARDINO ENTRA NEL CICLO DEI PENSIERI
 
 - `isola_cognitive_engine.py` passa alla versione 0.9.13. Il motore espone `imposta_contesto_giardino()` e mantiene una coda FIFO volatile, limitata a 10 materiali. Ogni voce contiene identificativo, tipo, titolo e fino a 3200 caratteri del contenuto realmente letto.
@@ -3485,3 +3474,14 @@ PASSAGGIO 56 — CONTRATTO DI VALUTAZIONE EDITORIALE PER I RACCONTI
 
 **Controlli statici:** 7/7 asserzioni mirate sul nuovo contratto e sulla validazione della decisione.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, runtime Windows/LM Studio o verifica delle risposte reali del modello.
+
+PASSAGGIO 68 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI
+
+- `isola_giardino.py` passa alla versione 1.11.0. Aggiunta la lettura in sola lettura di una versione storica e l'applicazione controllata dell'esito comparativo. Isola può convalidare la nuova stesura oppure ripristinare quella precedente. Prima del ripristino viene conservata anche la stesura sostituita come nuova versione; il diario registra motivazione e numeri delle versioni. ID, titolo, numero della versione precedente e contenuto corrente vengono verificati prima di ogni applicazione; l'impronta evita duplicazioni.
+- `isola_cognitive_engine.py` passa alla versione 0.9.20. Aggiunto `valuta_rielaborazione_suggestione()`, che confronta integralmente la versione precedente e quella rielaborata e restituisce una decisione strutturata: `valida` oppure `ripristina_precedente`, con motivazione, miglioramenti e criticità residue. La valutazione usa l'interprete già esistente e non modifica i documenti.
+- `isola_customtkinter.pyw` passa alla versione 1.8.21. Dopo il salvataggio della rielaborazione, il ciclo AFK rilegge entrambe le versioni, richiede l'autovalutazione e applica l'esito soltanto se il confronto è valido e l'episodio è ancora attivo. Un errore o un annullamento lascia entrambe le versioni conservate e non presume una convalida.
+- `isola_finestra_qt_modificato.py` passa alla versione 1.8.8. Il pannello Attività di Isola mostra il confronto in corso, l'esito, la motivazione e le criticità residue.
+- Il ciclo non avvia ulteriori riscritture automatiche: evita iterazioni senza limite. Se Isola non può concludere il confronto, il manoscritto corrente e la versione precedente restano disponibili nell'archivio.
+
+**Controlli statici:** da eseguire dopo il commit e il refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
