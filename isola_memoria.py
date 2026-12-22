@@ -1,6 +1,13 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.1
+version: 0.3.2
+
+0.3.2 — LOCK CONDIVISO PER LE INTUIZIONI
+  Esporta LOCK_INTUIZIONI, un RLock condiviso dai componenti che
+  aggiornano isola_intuizioni.jsonl. Protegge il ciclo completo
+  lettura-modifica-scrittura nello stesso processo.
+
+0.3.1
 
 0.3.1 — LETTURA JSONL A RITROSO
   Aggiunti leggi_ultimi_jsonl() e conta_jsonl(): recupero limitato dal
@@ -109,6 +116,9 @@ import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
+
+# Lock unico per il ciclo lettura-modifica-scrittura delle intuizioni.
+LOCK_INTUIZIONI = threading.RLock()
 
 # ------------------------------------------------------------------
 # Percorsi e costanti
