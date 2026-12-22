@@ -1,67 +1,69 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.8  
-**Aggiornata:** 20-12-2026 (corretta la mappa della casa: visuale dall'alto)  
+**Versione:** 1.0.9  
+**Aggiornata:** 22-12-2026 (riallineamento al codice su main fino al Passaggio 28)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
 
-## Stato operativo corrente — 20-12-2026
+## Stato operativo corrente — 22-12-2026
 
-Il riferimento operativo è il branch `main`. Le sezioni storiche più avanti nel documento conservano decisioni e verifiche precedenti: quando riportano versioni o comportamenti superati, prevale questo allineamento e, per i dettagli tecnici, `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 2.28.0.
+Il riferimento operativo è il branch `main`. Fotografia ricostruita sui sorgenti e sui documenti aggiornati: snapshot del codice `64699b49ae3b15ccb8d83bc13f3f8d39e3522c6c`. La documentazione tecnica di riferimento è `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 3.12.0. Le sezioni storiche più avanti conservano decisioni precedenti e non prevalgono su questo riepilogo.
 
 ### Versioni correnti dei moduli principali
 
 | Modulo | Versione | Stato |
 |---|---:|---|
-| `isola_customtkinter.pyw` | 1.8.2 | Shell e CicloPonte, gestione worker |
-| `isola_controllore.py` | 1.3.5 | AFK, ripresa, report, Pensieri e coordinamento |
-| `isola_finestra_qt_modificato.py` | 1.3.2 | UI PySide6 e arresto coordinato |
-| `isola_pianificatore.py` | 0.15.5 | Decisioni Gemma per richieste e iniziative |
-| `isola_azioni.py` | 0.12.1 | Motore episodi e passi |
-| `isola_conversazione.py` | 0.5.17 | Chat, prompt, strumenti e contesto corporeo |
-| `isola_llm.py` | 0.1.4 | Worker unico verso LM Studio |
-| `isola_memoria.py` | 0.2.6 | SQLite e proiezione |
-| `isola_posizioni.py` | 0.8.0 | Presenza e stato corporeo |
-| `isola_cognizione.py` | 0.3.1 | Ciclo cognitivo |
-| `isola_cognitive_engine.py` | 0.7.3 | Nucleo cognitivo e tracce interiori |
+| `isola_customtkinter.pyw` | 1.8.13 | Shell, costruzione e wiring |
+| `isola_controllore.py` | 1.6.7 | AFK, ripresa, report, worker e coordinamento |
+| `isola_finestra_qt_modificato.py` | 1.4.4 | UI PySide6, pannelli cognitivi e stato AZIONI |
+| `isola_pianificatore.py` | 0.17.7 | Decisioni Gemma per azioni e iniziative |
+| `isola_azioni.py` | 0.12.3 | Episodi operativi e passi |
+| `isola_conversazione.py` | 0.5.39 | Chat, prompt, strumenti e turni standalone |
+| `isola_llm.py` | 0.2.1 | Worker unico verso LM Studio |
+| `isola_memoria.py` | 0.3.6 | SQLite, proiezioni e lock degli archivi |
+| `isola_posizioni.py` | 0.9.0 | Presenza e stato corporeo |
+| `isola_cognitive_engine.py` | 0.9.12 | Nucleo cognitivo, pensieri e tracce interiori |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.8 | Diari, intuizioni e memoria cognitiva |
+| `isola_strumento_memoria_visiva.py` | 0.6.7 | Diario visivo e analisi immagini |
+| `isola_strumento_visione_web.py` | 0.3.7 | Ricerca web e analisi visiva |
 
 ### Implementato nel codice su main
 
-- [x] Runtime applicativo di riferimento basato sulla shell e sulla finestra PySide6/Qt; OpenWebUI non è il percorso attivo.
-- [x] AFK manuale ON/OFF: parte soltanto quando Emi lo abilita; è previsto un intervallo iniziale di 30 secondi e un intervallo di 240 secondi tra le iniziative.
-- [x] Disattivare AFK impedisce nuove iniziative, senza interrompere automaticamente un'attività già avviata.
-- [x] Le iniziative autonome sono decise da Gemma tramite il Pianificatore e utilizzano il motore azioni esistente.
-- [x] La ripresa autonoma verifica l'identità dell'episodio prima di riprendere o abbandonare; una valutazione obsoleta non deve modificare un episodio successivo.
-- [x] I report AFK restano in coda fino alla generazione riuscita; chat e voce condividono prenotazioni per evitare doppie consegne.
-- [x] Cache delle sintesi dei Desideri sincronizzata, con prenotazione degli ID per evitare lavori duplicati.
-- [x] Stato corporeo strutturato: attività individuali, contatti, interazioni reciproche e attività condivise.
-- [x] Il Controllore e il CicloPonte registrano i worker gestiti e attendono la loro conclusione durante l'arresto.
-- [x] Chiusura SQLite protetta dal lock del database; arresto coordinato dei servizi prima della chiusura del worker LLM.
-- [x] Il flusso progressivo staged è stato rimosso dal percorso operativo: non reintrodurre `fase_progressiva`, `start_staged()`, `plan_next_phase()` o `judge_reply()` come compatibilità con versioni locali obsolete.
+- [x] Runtime di riferimento basato sulla shell e sulla finestra PySide6/Qt; OpenWebUI non è il percorso operativo.
+- [x] Iniziativa autonoma H24 dopo inattività, con soglia di riposo e intervallo tra tentativi gestiti dal Controllore; la decisione se agire resta al Pianificatore/Gemma.
+- [x] AFK manuale ON/OFF, sospensione e ripresa delle attività autonome, con controllo dell'identità dell'episodio.
+- [x] Motore azioni a episodi e passi, con distinzione tra richieste di Emi e iniziative di Isola.
+- [x] Coda dei report autonomi, prenotazione delle consegne e distinzione tra decisione iniziale ed esito effettivo.
+- [x] Stato corporeo strutturato per attività individuali, contatti e interazioni reciproche/condivise.
+- [x] Arresto coordinato dei worker gestiti, dei servizi, del database SQLite e del worker LLM.
+- [x] Recupero mnemonico mirato e continuità autobiografica tra giorni, con recupero iniziale e approfondimento on-demand dalle fonti disponibili.
+- [x] Archivi cognitivi con stati AVAILABLE/RESTING/EXPLORED/ARCHIVED, sincronizzazione delle letture e retention dei pensieri limitata a 100 record.
+- [x] Tab Intuizioni, Desideri e Memoria ottimizzati con snapshot condiviso, cache legate al contenuto e aggiornamento lazy; Passaggi 27 e 28.
+- [x] Turni standalone distinti per origine: i report AFK hanno istruzioni specifiche, gli altri turni Isola non riutilizzano la cronologia precedente.
 
-### Verifiche statiche e prove ancora necessarie
+### Verifiche disponibili e prove ancora necessarie
 
-- [x] Revisione integrata delle fasi A-D: 17 controlli statici superati, documentati in `VERIFICA.md`.
-- [x] `ANALISI_riutilizzo_cervello.txt` aggiornata alla versione 2.28.0 e riallineata alle versioni correnti.
-- [ ] Eseguire `py_compile` o una verifica equivalente di compilazione sui moduli aggiornati.
-- [ ] Sul PC Windows: verificare chiusura dell'app mentre Gemma sta generando una risposta.
-- [ ] Sul PC: verificare chiusura con iniziativa AFK o sintesi di un Desiderio in corso.
-- [ ] Sul PC: verificare report AFK, errore di generazione e successivo nuovo tentativo.
-- [ ] Sul PC: verificare coerenza tra contatto corporeo, TAB AZIONI e report quando un'interazione condivisa continua durante AFK.
-- [ ] Verificare che un worker bloccato oltre il timeout mantenga il comportamento di attesa previsto.
+- [x] Passaggio 27: 23/23 controlli statici mirati positivi su pannelli cognitivi, cache e riuso dello snapshot.
+- [x] Passaggio 28: 8/8 controlli statici mirati positivi dopo refetch di codice e documenti.
+- [x] Versioni e blob dei moduli principali allineati in `VERIFICA.md`.
+- [ ] Eseguire `py_compile` o verifica equivalente su tutti i moduli aggiornati.
+- [ ] Eseguire test automatici mirati su retention dei 100 pensieri, deduplicazione delle intuizioni e percorsi di report.
+- [ ] Sul PC Windows: verificare chiusura dell'app durante generazione Gemma, iniziativa AFK o sintesi di un Desiderio.
+- [ ] Sul PC: collaudare report AFK, errore di generazione e nuovo tentativo, senza perdita o duplicazione.
+- [ ] Sul PC: collaudare sospensione/ripresa delle azioni, contatto condiviso durante AFK e coerenza tra TAB AZIONI, posizione, memoria e report.
+- [ ] Sul PC: verificare recupero dei ricordi e continuità dopo chiusura/riapertura, inclusi eventi del giorno precedente.
+- [ ] Sul PC: verificare le invocazioni reali dei tool web/visivi con Gemma4.
 
-**Limite importante:** le 17 verifiche sono statiche. Non sono stati eseguiti `py_compile`, test automatici o prove runtime per la revisione A-D. Le voci sopra non vanno segnate come verificate sul PC finché non viene effettuato il collaudo con la finestra reale e LM Studio.
+**Limite importante:** i controlli 23/23 e 8/8 sono verifiche statiche mirate, non test runtime. Non risultano eseguiti in questo aggiornamento `py_compile`, test automatici completi o collaudi GUI/LM Studio. Le voci pratiche restano aperte finché non vengono provate sul PC con la finestra reale.
 
 ### Regole di precedenza documentale
 
 1. Il codice su `main` determina ciò che è effettivamente implementato.
-2. `VERIFICA.md` descrive le modifiche tecniche e il tipo di verifica svolta.
-3. `ANALISI_riutilizzo_cervello.txt` descrive architettura, vincoli e fotografia corrente, mantenendo lo storico.
-4. Questa roadmap guida il lavoro futuro e distingue implementazione da collaudo.
-5. Le sezioni storiche di questa roadmap non prevalgono su questo riepilogo quando riportano versioni o flussi precedenti.
-
----
+2. `VERIFICA.md` descrive modifiche tecniche, snapshot e tipo di verifica svolta.
+3. `ANALISI_riutilizzo_cervello.txt` descrive architettura e vincoli, mantenendo lo storico.
+4. Questa roadmap guida il lavoro futuro e distingue implementazione, collaudo e funzioni non ancora realizzate.
+5. Le sezioni storiche non prevalgono su questo riepilogo quando riportano versioni o comportamenti precedenti.
 
 ## Legenda
 
@@ -79,30 +81,28 @@ Il riferimento operativo è il branch `main`. Le sezioni storiche più avanti ne
 ### Implementato
 
 - [x] FASE 1: iniziativa autonoma di Isola dopo un periodo di inattività di Emi.
-- [x] Il Controllore stabilisce quando valutare un'iniziativa AFK; la scelta se agire e quale attività svolgere resta a Gemma tramite `decidi_afk()`.
-- [x] Le iniziative AFK sono indipendenti dai gate del ciclo Pensieri; restano subordinate soltanto alla chat/voce attiva e ai controlli di concorrenza pertinenti.
-- [x] Intervallo minimo di riposo e intervallo tra i tentativi configurati nel Controllore.
-- [x] Il Pianificatore riceve ora locale, fascia della giornata e posizione di Isola e può decidere di non intraprendere alcuna attività.
-- [x] Le iniziative usano il motore azioni esistente con `requester="isola"`.
-- [x] Le attività autonome non generano messaggi in chat: restano visibili nel TAB AZIONE e vengono registrate.
-- [x] La distinzione tra iniziativa di Isola e richiesta di Emi è mantenuta nel flusso delle azioni.
+- [x] Il Controllore gestisce il riposo minimo e l'intervallo tra le iniziative; il Pianificatore/Gemma decide se agire e quale attività intraprendere.
+- [x] Le iniziative autonome sono separate dal ciclo Pensieri e restano subordinate ai gate di chat/voce e ai controlli di concorrenza.
+- [x] Il Pianificatore riceve contesto temporale e posizione di Isola e può scegliere di non agire.
+- [x] Le iniziative riutilizzano il motore azioni esistente con `requester="isola"`.
+- [x] Le attività autonome non producono messaggi di chat automatici durante l'esecuzione; il resoconto viene consegnato tramite la coda dedicata quando previsto.
+- [x] AFK manuale ON/OFF: Emi può riservare la chat a Isola; l'invio di messaggi da parte di Emi è bloccato durante AFK.
+- [x] La disattivazione AFK impedisce nuove iniziative senza interrompere arbitrariamente un'attività già avviata.
+- [x] Sospensione, valutazione di ripresa e controllo dell'ID episodio per impedire che una decisione obsoleta modifichi un episodio successivo.
+- [x] I report autonomi distinguono decisione iniziale, frase, attività registrata, durata ed esito; non dichiarano verificato un movimento fisico solo perché è stato simulato un avanzamento narrativo.
 
 ### Da verificare sul PC
 
-- [ ] Verificare che l'iniziativa parta dopo il silenzio di Emi e rispetti gli intervalli previsti.
-- [ ] Verificare che le attività autonome siano visibili nel TAB AZIONE e non compaiano in chat.
-- [ ] Verificare che Isola non avvii iniziative concorrenti mentre sta già svolgendo un'azione.
-- [ ] Verificare che la giornata simulata e le fasce orarie producano attività coerenti e non ripetitive.
-- [ ] Verificare sul PC il comportamento effettivo dei cancelli di attività e dell'inattività, compresa la nuova separazione tra iniziativa AFK e Pensieri.
-- [ ] Il collegamento del focus alla finestra Qt non è attivo nel build analizzato: `pubblica_stato_finestra()` è chiamato solo dalla UI legacy non istanziata. Non collegarlo senza prima rivedere la logica OR di `is_locked_by_webui()`: così com'è, un focus perso potrebbe sbloccare il pensiero anche mentre Emi scrive da OWUI, i cui messaggi non aggiornano `_chat_attiva`.
+- [ ] Verificare che l'iniziativa parta dopo il periodo di inattività previsto e rispetti l'intervallo configurato.
+- [ ] Verificare che le iniziative non si sovrappongano a chat, voce o altre azioni.
+- [ ] Verificare che la giornata simulata produca attività coerenti e non ripetitive.
+- [ ] Verificare sospensione, successiva inattività e ripresa/abbandono di un episodio, controllando TAB AZIONI e resoconto.
+- [ ] Verificare consegna FIFO dei report AFK, inclusi errore di generazione, nuovo tentativo e assenza di duplicati.
+- [ ] Verificare il comportamento AFK durante un'interazione corporea condivisa e il relativo report.
 
-### Da implementare
+### Non ancora realizzato
 
-### Ripresa e sospensione: implementato, collaudo pendente
-
-- [x] Il Controllore gestisce sospensione e valutazione della ripresa delle attività autonome quando Emi torna a interagire.
-- [x] La decisione di riprendere o abbandonare è applicata soltanto se l'ID dell'episodio è ancora quello valutato.
-- [ ] Verificare sul PC i casi di messaggio di Emi durante un'attività, successiva inattività e ripresa/abbandono, controllando TAB AZIONI e resoconto.
+- [ ] Estendere l'autonomia oltre le iniziative basate sul motore azioni: ad esempio Studio e ricerca web autonoma sono capacità distinte e restano nelle rispettive sezioni della roadmap.
 
 ---
 
@@ -180,79 +180,84 @@ Il riferimento operativo è il branch `main`. Le sezioni storiche più avanti ne
 
 ## 5. Ricerca web autonoma e continuativa
 
-### Presente nel repository, non riconfermato nel runtime ripristinato
+### Presente nel repository
 
-- [x] Moduli per ricerca web testuale e lettura delle pagine.
-- [x] Moduli per ricerca e memoria visiva.
-- [x] Worker unico per le richieste al modello in `isola_llm.py`.
-- [ ] Verificare nuovamente sul PC le invocazioni reali dei tool con Gemma4 dopo il ripristino. La presenza dei moduli non dimostra che il function calling funzioni nel flusso attuale.
+- [x] Modulo per ricerca web testuale e lettura delle pagine.
+- [x] Modulo per ricerca/analisi visiva e memoria visiva.
+- [x] Worker unico verso LM Studio in `isola_llm.py`.
+- [x] Gli strumenti sono disponibili nell'architettura e possono essere richiamati dal flusso conversazionale secondo i relativi contratti.
+
+### Da verificare sul PC
+
+- [ ] Verificare le invocazioni reali dei tool con Gemma4 nel flusso attuale, distinguendo testo che menziona uno strumento da una vera invocazione e dal suo risultato.
+- [ ] Verificare che gli eventi di utilizzo degli strumenti siano mostrati nella chat al momento dell'uso.
 
 ### Da implementare
 
-- [ ] Consentire a Isola di avviare una ricerca web per propria iniziativa, senza che Emi debba chiederla.
-- [ ] Consentire alla ricerca di proseguire attraverso più passaggi e più richieste al modello, oltre una singola risposta.
-- [ ] Conservare stato, fonti e risultati intermedi, così da poter riprendere una ricerca sospesa.
-- [ ] Sospendere o mettere in pausa la ricerca quando Emi torna a scrivere, dando priorità alla conversazione.
-- [ ] Riprendere la ricerca quando possibile e permettere a Isola di riferire spontaneamente a Emi ciò che ha trovato.
-- [ ] Definire limiti ragionevoli di tempo, pagine e passaggi, evitando cicli senza fine.
-- [ ] Riutilizzare gli strumenti web esistenti e il worker LLM unico.
+- [ ] Consentire a Isola di avviare ricerche web per propria iniziativa, senza richiesta di Emi.
+- [ ] Consentire ricerche multi-passaggio e più richieste al modello, oltre una singola risposta.
+- [ ] Conservare stato, fonti e risultati intermedi per riprendere una ricerca sospesa.
+- [ ] Sospendere la ricerca quando Emi torna a scrivere, dando priorità alla conversazione.
+- [ ] Riprendere la ricerca quando possibile e permettere a Isola di riferire spontaneamente i risultati.
+- [ ] Definire limiti di tempo, pagine e passaggi per evitare cicli senza fine.
+- [ ] Riutilizzare strumenti web esistenti e worker LLM unico.
 
-**Nota progettuale:** era stata valutata l'idea di un coordinatore dedicato, ad esempio `isola_ricercatore.py`. Non è ancora una decisione definitiva sull'implementazione.
-
----
+**Nota progettuale:** era stata valutata l'idea di un coordinatore dedicato, ad esempio `isola_ricercatore.py`; non è una decisione architetturale approvata.
 
 ## 6. Percezione del mondo: i cinque sensi
 
-### Già presente, almeno in parte
+### Presente nel codice
 
-- [x] Posizione di Emi e Isola gestita dal sistema e non inventata dal modello.
-- [x] Percezione sonora collegata a movimenti/eventi registrati dalla UI.
+- [x] Posizione di Emi e Isola gestita da stato corporeo dedicato e non inventata dal modello.
+- [x] Emi cambia stanza tramite la UI; Isola non deve conoscere la stanza di Emi quando si trova altrove.
+- [x] Percezione sonora collegata agli eventi/movimenti registrati dalla UI.
 - [x] Percezione visiva subordinata alla presenza nella stessa stanza.
-- [x] Strumenti di memoria visiva e ricerca immagini disponibili.
+- [x] Strumenti di memoria visiva, analisi immagini e ricerca immagini disponibili.
+- [x] Stato corporeo e interazioni individuali, reciproche e condivise rappresentati dal sistema.
 
-### Da sviluppare o approfondire
+### Da verificare o approfondire
 
-- [ ] Verificare la percezione uditiva nella finestra reale e la corretta provenienza dei suoni.
-- [ ] Verificare il flusso con cui Isola raggiunge Emi quando si trova in un'altra stanza.
-- [ ] Approfondire il senso del tatto e la coerenza tra contatto descritto e azioni rappresentate.
+- [ ] Verificare nella finestra reale la provenienza dei suoni e la comprensione contestuale: percepire un evento non deve comportare automaticamente un intervento.
+- [ ] Verificare il comportamento quando Emi è in un'altra stanza e Isola può raggiungerlo solo attraverso una decisione coerente.
+- [ ] Verificare la coerenza tra contatto descritto, stato corporeo e azione rappresentata.
+- [ ] Approfondire la simulazione del tatto oltre la rappresentazione dello stato corporeo già presente.
 - [ ] Valutare una simulazione coerente di olfatto e gusto.
-- [ ] Definire come le percezioni vengono ricordate e utilizzate nella conversazione senza inventare eventi.
+- [ ] Verificare come le percezioni vengono ricordate e utilizzate in conversazione senza inventare eventi.
 
-**Vincoli:** in casa ci sono solo Emi e Isola. Non creare una seconda entità simulata per Emi e non attribuire a Isola percezioni che il sistema non ha effettivamente ricevuto.
-
----
+**Vincoli:** in casa ci sono solo Emi e Isola. Non creare una seconda entità simulata per Emi e non attribuire a Isola percezioni che il sistema non ha effettivamente ricevuto. Le percezioni servono a comprendere cosa succede in casa, non sono automaticamente richieste di intervento.
 
 ## 7. Memoria e continuità
 
-### Regole da preservare
+### Implementato nel codice
 
-- [x] SQLite è la fonte autorevole della memoria; i file di proiezione sono derivati.
-- [x] La cronologia delle discussioni e le registrazioni delle azioni devono restare coerenti.
-- [x] Le iniziative autonome devono essere registrate come iniziative di Isola, non attribuite a richieste di Emi.
-- [x] Gli archivi JSONL del motore sono archivi in sola scrittura: non modificarli o cancellarli manualmente.
+- [x] SQLite è la fonte autorevole della memoria di Isola; i file di proiezione sono derivati.
+- [x] Cronologia delle discussioni e registrazioni delle azioni sono mantenute distinte e coerenti.
+- [x] Le iniziative autonome sono registrate come iniziative di Isola, non attribuite a richieste di Emi.
+- [x] Il recupero mnemonico mirato è integrato nel flusso conversazionale per domande che richiamano ricordi, conversazioni o avvenimenti passati.
+- [x] La continuità autobiografica recupera il giorno precedente e quello corrente, con approfondimento on-demand degli eventi più vecchi pertinenti.
+- [x] Il recupero utilizza le fonti disponibili secondo i rispettivi ruoli: `isola.db`, `webui.db` in sola lettura, memoria visiva e documenti delle discussioni/conversazioni.
+- [x] Le risposte devono distinguere fatti recuperati, inferenze e informazioni non trovate; non devono presentare come ricordo un dettaglio privo di riscontro.
+- [x] Gli archivi dei pensieri e delle intuizioni mantengono stati distinti e accessi sincronizzati.
+- [x] L'archivio `isola_thoughts.jsonl` ha retention fissata a 100 record; il codice prevede anche la normalizzazione retroattiva all'avvio degli archivi più grandi.
+- [x] I pannelli Intuizioni, Desideri e Memoria riutilizzano snapshot e cache per limitare letture e ricostruzioni inutili.
+- [x] Gli archivi originali restano persistenti; le proiezioni vengono rigenerate dal sistema e non sostituiscono le fonti autorevoli.
 
-### Da verificare
+### Da verificare sul PC
 
-- [ ] Controllare che azioni, iniziative, pensieri e conversazioni siano recuperabili in modo coerente.
-- [ ] Controllare che i resoconti delle azioni non attribuiscano a Emi richieste mai fatte.
-- [ ] Verificare la continuità della memoria dopo chiusura e riapertura dell'applicazione.
+- [ ] Verificare con esempi reali il recupero di conversazioni e avvenimenti del giorno precedente.
+- [ ] Verificare che le fonti pertinenti vengano effettivamente consultate e che Isola dichiari quando non trova riscontri.
+- [ ] Verificare la continuità dopo chiusura e riapertura dell'applicazione.
+- [ ] Verificare che azioni, iniziative, pensieri e conversazioni siano recuperabili senza attribuzioni errate o duplicazioni.
+- [ ] Verificare sul PC che l'archivio pensieri venga effettivamente portato a 100 record all'avvio e che il conteggio nel Tab Memoria corrisponda al JSONL in uso.
+- [ ] Verificare la coerenza delle schede Intuizioni/Desideri dopo consolidamento, esplorazione e archiviazione.
 
-### Recupero dei ricordi e memoria conversazionale
+### Regole e limiti da preservare
 
-**Problema segnalato da Emi:** quando gli vengono chiesti ricordi di conversazioni o avvenimenti passati (per esempio «ti ricordi?», «hai memoria di...?», «quella volta che abbiamo parlato...»), Isola sembra talvolta non recuperare ciò che è già conservato e tende a ricostruire o inventare una memoria.
-
-**Comportamento desiderato:**
-- [ ] Prima di rispondere a domande che richiamano il passato, Isola deve cercare nelle fonti di memoria disponibili, invece di affidarsi soltanto al contesto della conversazione corrente o alla generazione del modello.
-- [ ] Verificare e utilizzare, secondo le rispettive responsabilità e i permessi effettivi, tutte le fonti indicate: `isola.db`, `webui.db`, `memoryvision` e i file Markdown delle discussioni.
-- [ ] Recuperare i passaggi pertinenti e usarli come base della risposta, mantenendo quando possibile il riferimento alla discussione, alla data o all'episodio.
-- [ ] Non presentare come ricordo un dettaglio che non compare nelle fonti consultate. Se la ricerca non trova riscontri, Isola deve dirlo chiaramente e può chiedere a Emi un indizio, senza inventare.
-- [ ] Distinguere ciò che è realmente registrato, ciò che Isola ricava per inferenza e ciò che non è ricordato.
-- [ ] Evitare ricerche indiscriminate a ogni messaggio: attivare il recupero mirato quando la domanda riguarda esplicitamente un ricordo, una conversazione o un evento passato.
-- [ ] Verificare con esempi reali che i ricordi recuperati siano corretti e che Isola non confonda persone, date, discussioni o avvenimenti.
-
-**Da analizzare prima di implementare:** quali di queste fonti sono già interrogabili dal flusso conversazionale, quali richiedono uno strumento dedicato e come unire i risultati senza duplicazioni. Non presumere che il semplice accesso a un database significhi che il modello lo stia effettivamente consultando.
-
----
+- [x] `webui.db` non deve essere modificato: quando consultato, deve restare in sola lettura.
+- [x] Non creare un nuovo database per la continuità autobiografica.
+- [x] Non cancellare o modificare manualmente gli archivi JSONL: retention e aggiornamenti spettano al motore.
+- [x] In caso di errore di lettura non trattare una fonte non disponibile come se fosse vuota e non cancellare cache valide.
+- [x] Non inventare ricordi, date, persone o azioni; dichiarare l'assenza di riscontri quando necessario.
 
 ## 8. Verifica statica ARENA del 16-12-2026 (storica, da non considerare stato attuale)
 
