@@ -504,7 +504,16 @@ class ArchivioGiardino:
             nome = str(titolo or "").strip()
             if not nome:
                 raise ValueError("Il titolo del racconto non può essere vuoto.")
-            metadati["titolo"] = nome[:240]
+            nome = nome[:240]
+            titolo_precedente = str(metadati.get("titolo") or "").strip()
+            metadati["titolo"] = nome
+            manoscritto = cartella / "racconto.md"
+            if manoscritto.is_file():
+                testo = manoscritto.read_text(encoding="utf-8")
+                intestazione_precedente = f"# {titolo_precedente}"
+                if testo.startswith(intestazione_precedente + "\n"):
+                    testo = f"# {nome}" + testo[len(intestazione_precedente):]
+                    _scrivi_atomico(manoscritto, testo)
         if descrizione is not None:
             metadati["descrizione"] = str(descrizione or "").strip()[:2000]
         timestamp = _ora_iso()
