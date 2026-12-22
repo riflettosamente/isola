@@ -2,6 +2,9 @@
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.4
 version: 0.12.4
 
+0.12.5 — TIPO STRUTTURATO DELLE ATTIVITÀ AFK
+  Conserva nell’episodio il tipo di attività deciso dal Pianificatore.
+
 0.12.4 — MOVIMENTO STRUTTURATO NELLE INIZIATIVE AFK
   start_afk accetta una destinazione esplicita e crea un passo muovi;
   senza destinazione conserva il comportamento locale, senza dedurre
@@ -486,7 +489,8 @@ class IsolaActionEngine:
     def start_afk(self, goal: str, descrizione: str = "",
                   condivisa: bool = False,
                   decisione: str = "tempo_libero",
-                  luogo: str = "") -> ActionEvent:
+                  luogo: str = "",
+                  attivita_tipo: str = "generica") -> ActionEvent:
         """Iniziativa AFK (0.11.0): UN obiettivo, UN solo passo corrente.
 
         SEPARATO da start_generated, che resta i percorsi
@@ -532,6 +536,10 @@ class IsolaActionEngine:
                 else "tempo_libero"
             ),
             "frase_afk": testo,
+            "attivita_tipo": (
+                "giardino" if str(attivita_tipo).strip().lower() == "giardino"
+                else "generica"
+            ),
             "status": EpisodeStatus.IN_PROGRESS.value,
             "created_at": iniziato,
             "plan": [step],
