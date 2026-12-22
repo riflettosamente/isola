@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 6f9f0c89762a709650ecda2b5db2967fc60aad26
-**Ultimo passaggio:** pagine principali Racconti, Codice e Web (Passaggio 29).
+**HEAD codice e documentazione:** 580b59a506623d1d8e2b43374aeb772d4c809bb5
+**Ultimo passaggio:** prima interfaccia del Giardino delle Possibilità (Passaggio 31).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.4.6 | `d036eee1e45a8bf1597c32c78c8ae9ffc3d49c4f` |
+| `isola_finestra_qt_modificato.py` | 1.4.8 | `03c2becb2dfc0c8ce01e9a3f046a16e8719e45f9` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -2160,3 +2160,18 @@ PASSAGGIO 31 — PRIMA INTERFACCIA DEL GIARDINO DELLE POSSIBILITÀ
 Controlli statici: 12/12 asserzioni mirate positive su import, versione, sostituzione pagina, tre aree, sola lettura, elenco, creazione esplicita, salvataggio atomico e assenza di collegamenti autonomi.
 
 Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+
+## Passaggio 31 — prima interfaccia del Giardino delle Possibilità
+
+**UI:** `isola_finestra_qt_modificato.py` v1.4.8, blob `03c2becb2dfc0c8ce01e9a3f046a16e8719e45f9`.
+
+- Tre aree: elenco racconti, manoscritto in sola lettura, pannello laterale con Diario, Note di Emi e Suggestioni.
+- Creazione esplicita di un racconto tramite `ArchivioGiardino`; nessuna inizializzazione automatica delle cartelle all'avvio.
+- Le note vengono aggiunte ad `appunti_Emi.md` con scrittura atomica. Il manoscritto non è modificabile da Emi.
+- Le suggestioni sono consultate in sola lettura. Registro delle Sensazioni, stati delle note e associazione a selezioni testuali restano fuori da questa fase.
+- Nessun worker, LLM, ricerca web, MemoryVision o Pianificatore collegato.
+
+**Controlli statici:** 12/12 asserzioni mirate positive sul sorgente; refetch finale di UI e documenti. Corretto l'import esplicito di `QListWidgetItem` prima della verifica finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
