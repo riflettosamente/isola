@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** a8cc21a53dceef7b2f6590732e29acc1b7a8d351
+**Snapshot codice verificato:** 2a51147670346e2404d628756209ab5ddd66c28e
 **Ultimo passaggio:** pannello operativo del Giardino nel TAB Racconti (Passaggio 50).
 
 | File | Versione | Blob SHA |
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.8.1 | `a7ca38112891d312ab6e73cf3524613ecbfeef14` |
+| `isola_finestra_qt_modificato.py` | 1.8.1 | `9346b3d096e75cdfb869682fc323f15fd75b938a` |
 | `isola_giardino.py` | 1.4.0 | `8a33f71357d28fef1fd76edbeed3890760fa6f45` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
 | `isola_customtkinter.pyw` | 1.8.15 | `70bbdde58faa3f456d63493fe9456837f2576d8c` |
@@ -25,8 +25,8 @@
 ## Passaggio 50 — pannello operativo del Giardino nel TAB Racconti
 
 **Codice:**
-- `isola_finestra_qt_modificato.py` 1.8.1, blob `a7ca38112891d312ab6e73cf3524613ecbfeef14`.
-- Commit UI: `a8cc21a53dceef7b2f6590732e29acc1b7a8d351`.
+- `isola_finestra_qt_modificato.py` 1.8.1, blob `9346b3d096e75cdfb869682fc323f15fd75b938a`.
+- Commit UI: `2a51147670346e2404d628756209ab5ddd66c28e`.
 
 - Il pannello «Attività di Isola» aggiunge una scheda superiore nello stile grafico delle card del Motore Cognitivo.
 - La scheda mostra l'attività soltanto se `ctrl.azioni.episode` è un episodio AFK, di tipo Giardino e con stato `IN_CORSO`; mostra obiettivo e passo corrente da `current_view()`.
