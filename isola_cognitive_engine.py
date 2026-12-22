@@ -303,6 +303,7 @@ Contenuto (righe di provenienza da isola_pensiero.pyw):
 from __future__ import annotations
 
 import copy
+import hashlib
 import sys
 import threading
 import json
