@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.22
+version: 1.8.23
+
+1.8.23 — VALIDAZIONE FINALE DEI RACCONTI NEL PANNELLO ATTIVITÀ
+  Mostra valutazione conclusiva in corso, completamento riuscito,
+  richiesta di revisione e validazione non disponibile.
 
 1.8.22 — VALUTAZIONE DELLE NOTE DI EMI NEL PANNELLO ATTIVITÀ
   Mostra in modo distinto l'attesa del confronto, la valutazione in corso,
@@ -2114,6 +2118,27 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     "\n\nValutazione della nota di Emi non disponibile: "
                     + str(consultazione.get('dettaglio') or "la nota resta in attesa di valutazione.")
+                )
+            elif stato_consultazione == "VALIDAZIONE_FINALE_RACCONTO_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\\n\\nIsola sta verificando la versione completa di: {titolo_materiale}."
+                    "\\nControlla struttura, continuità, coerenza, personaggi, voce e conclusione."
+                )
+            elif stato_consultazione == "RACCONTO_COMPLETATO":
+                dettaglio_consultazione = (
+                    "\\n\\nValidazione finale superata: il racconto è stato completato."
+                    f"\\nMotivazione: {consultazione.get('motivazione', '')}"
+                )
+            elif stato_consultazione == "VALIDAZIONE_FINALE_RICHIEDE_REVISIONE":
+                dettaglio_consultazione = (
+                    "\\n\\nLa validazione finale richiede ulteriori interventi."
+                    f"\\nCriticità: {'; '.join(consultazione.get('criticita') or [])}"
+                    "\\nIl racconto è tornato in REVISIONE."
+                )
+            elif stato_consultazione == "VALIDAZIONE_FINALE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    "\\n\\nValidazione finale non disponibile: "
+                    + str(consultazione.get('dettaglio') or "il racconto resta in VALIDAZIONE.")
                 )
             elif stato_consultazione == "RILETTURA_IN_CORSO":
                 dettaglio_consultazione = (
