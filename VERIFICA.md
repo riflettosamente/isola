@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** Passaggio 65, aggiornamento in corso
+**Snapshot codice verificato:** a52c492c19c9ff66142691ce5edb97f70dd49373
 **Ultimo passaggio:** applicazione delle valutazioni delle suggestioni (Passaggio 65).
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.18 | `7b9d03da639c93c8bc24b3234dc27ccdf02c5a2f` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
-| `isola_giardino.py` | 1.9.0 | blob da aggiornare dopo commit |
+| `isola_giardino.py` | 1.9.0 | `7288c237a431ceb2186e1fb350d86044cef3b0c1` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
