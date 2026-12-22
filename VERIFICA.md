@@ -37,7 +37,7 @@
 - Desideri mostra le prime quattro voci con espansione completa; le fonti normalizzate duplicate non vengono accodate più volte al sintetizzatore.
 - Le schede Intuizioni e Desideri consentono la selezione e copia del testo.
 
-**Controlli statici:** da completare con refetch finale di codice e documenti.
+**Controlli statici:** 23/23 asserzioni mirate positive dopo refetch finale di codice e documenti. Verificati guardia su None, firme e aggiornamento lazy, snapshot condiviso, cache ID+hash, gruppi/stati, limiti, espansione, deduplica, ordinamento, selezionabilità e allineamento blob/versioni.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test con fixture JSONL/cache o prova runtime Windows/LM Studio.
 
