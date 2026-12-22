@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 2b5261b01945a8f1476d73bd987d4950eaf79d74
-**Ultimo passaggio:** raccolta di immagini originali nel Giardino (Passaggio 46).
+**Snapshot codice verificato:** 0a371c35a85ad2be99f005926ae7600129c96ed1
+**Ultimo passaggio:** metadati e archiviazione delle immagini (Passaggio 47).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.6.0 | `854004d2c2813089db53030a6d8f2967c163ddf0` |
-| `isola_giardino.py` | 1.1.0 | `caa925d64a4ae43e7c75864b7858aff0d85e6aa8` |
+| `isola_finestra_qt_modificato.py` | 1.7.0 | `1a568dd5f9a809188c2e8840d5ba8580c4228b6f` |
+| `isola_giardino.py` | 1.2.0 | `26fa3d2823249464cc9b92a0580ccce98b23e8cc` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,21 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 47 — metadati e archiviazione delle immagini
+
+**Codice:**
+- `isola_giardino.py` 1.2.0, blob `26fa3d2823249464cc9b92a0580ccce98b23e8cc`.
+- `isola_finestra_qt_modificato.py` 1.7.0, blob `1a568dd5f9a809188c2e8840d5ba8580c4228b6f`.
+- Commit UI: `0a371c35a85ad2be99f005926ae7600129c96ed1`.
+
+- Scheda immagine modificabile: titolo, descrizione, fonti e collegamenti testuali.
+- Salvataggio esplicito dei metadati, senza ricodifica o modifica del file originale.
+- Archiviazione dalla UI con conferma; cartella e originale vengono conservati sotto `immagini_archivio`.
+- I collegamenti sono annotazioni testuali, non relazioni verificate.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, prova di salvataggio/archiviazione o runtime Windows.
 
 ## Passaggio 46 — raccolta di immagini originali nel Giardino
 
