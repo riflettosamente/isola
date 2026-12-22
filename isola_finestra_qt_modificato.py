@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.18
+version: 1.8.19
+
+1.8.19 — SUGGERIMENTO DI PAUSA DALLA RIFLESSIONE AUTORIALE
+  Il punto di pausa usa la motivazione realmente salvata nella riflessione autoriale.
 
 1.8.18 — STATO E DECISIONI DELLE NOTE DI EMI
   La scheda Note mostra esito, motivazione e consente di chiudere un confronto.
@@ -2907,8 +2910,13 @@ class FinestraQt(QMainWindow):
             racconto = self._archivio_giardino.leggi_racconto(rid)
             meta = racconto["metadati"]
             fase = str(meta.get("fase") or meta.get("stato") or "IDEAZIONE").upper()
+            ultima_riflessione = meta.get("ultima_riflessione_autoriale")
+            if not isinstance(ultima_riflessione, dict):
+                ultima_riflessione = {}
             suggerimento = str(
-                meta.get("prossimo_intervento_motivazione")
+                ultima_riflessione.get("motivazione")
+                or ultima_riflessione.get("punto_ripresa")
+                or meta.get("punto_ripresa")
                 or meta.get("ultima_ripresa")
                 or f"Riprendere il lavoro nella fase {fase}, rileggendo il manoscritto e il Diario."
             ).strip()
