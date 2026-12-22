@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.9.1
+Rende esplicita la sola lettura dei contesti e registra valutazione/applicazione delle suggestioni.
+
 Versione 1.9.0
 Applica in modo tracciato e idempotente le valutazioni delle suggestioni.
 
@@ -35,7 +38,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.9.0"
+VERSIONE = "1.9.1"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -145,6 +148,7 @@ class ArchivioGiardino:
             "LETTURA_RACCONTO", "LETTURA_SUGGESTIONE", "LETTURA_SENSAZIONE",
             "CONSULTAZIONE_IMMAGINE", "OSSERVAZIONE_IMMAGINE",
             "ANNOTAZIONE_IMMAGINE", "PAUSA", "RIPRESA",
+            "VALUTAZIONE_SUGGESTIONE", "APPLICAZIONE_DECISIONE",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -739,6 +743,7 @@ class ArchivioGiardino:
             "evoluzione": evoluzione,
             "collegamenti": collegamenti,
             "suggestioni_collegate": collegate,
+            "sola_lettura": True,
         }
 
     def applica_valutazione_suggestione(
