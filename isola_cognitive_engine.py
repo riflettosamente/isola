@@ -2242,7 +2242,7 @@ class IsolaCognitiveEngine:
             "\nElementi riusciti:\n" +
             "\n".join(f"- {str(x)[:350]}" for x in (riusciti or [])[:5]) +
             f"\nIntervento proposto: {str(valutazione.get('intervento_proposto') or '')[:1200]}\n\n"
-            f"MANOSCRITTO COMPLETO DA REVISIONARE:\n{manoscritto[-16000:]}\n\n"
+            f"MANOSCRITTO COMPLETO DA REVISIONARE:\n{manoscritto}\n\n"
             f"DIARIO EVOLUTIVO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
             f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}"
         )
