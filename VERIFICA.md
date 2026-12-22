@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** c792a23571cecc1d7d60679d44aa0b1e537fc1be
+**HEAD codice:** 45654fd56eb48b327028cad27b483e80422c0e2b
 **Ultimo passaggio:** rimozione dei residui del focus finestra e delle costanti DNA inutilizzate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
+| `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.3 | `1d32505700055700d4505d1720e340dd96a1ef70` |
@@ -32,6 +32,8 @@ Modifiche:
 - Mantenuto `self.memoria`, usato da `contesto_iniziativa_autonoma()` per leggere attività e conversazioni. Mantenuti anche `requests` e la sottoclasse `Cognizione`.
 
 **Controlli statici:** scansione dei 14 sorgenti; assenza di riferimenti alla vecchia API focus; assenza delle costanti DNA; verifica dei callsite della memoria; confronto della condizione del gate.
+
+**Commento collegato:** `isola_conversazione.py` v0.5.37, commit `45654fd56eb48b327028cad27b483e80422c0e2b`, blob `15f2e20f2d65b5ca57f457afe8857ab08931a3a5`. Rimosso il riferimento documentale alla costante DNA eliminata.
 
 **Non ancora verificato:** `py_compile`, test automatici, test unitari del gate, confronto runtime o prova H24.
 
