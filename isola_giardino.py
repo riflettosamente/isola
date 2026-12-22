@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.8.0
-Aggiunge sospensione e ripresa delle suggestioni, conservando lo stato precedente e il diario.
-Le idee in pausa restano disponibili nell'archivio attivo.
+Versione 0.9.0
+Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
+e ripresa dalla fase precedente. Nessuna generazione automatica o chiamata LLM.
 """
 
 from __future__ import annotations
@@ -20,7 +20,16 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.8.0"
+VERSIONE = "0.9.0"
+FASI_RACCONTO = frozenset({
+    "INNESCO",
+    "IDEAZIONE",
+    "BOZZETTO",
+    "SCRITTURA",
+    "REVISIONE",
+    "VALIDAZIONE",
+    "COMPLETATO",
+})
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -220,6 +229,111 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = _ora_iso()
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella / "racconto.md")
+
+    def aggiorna_fase_racconto(
+        self, identificativo: str, fase: str, nota: str = ""
+    ) -> dict[str, str]:
+        """Aggiorna la fase editoriale senza imporre un avanzamento lineare.
+
+        La fase PAUSA è gestita da metti_racconto_in_pausa(), che richiede
+        anche un punto di ripresa. COMPLETATO è uno stato esplicito, non
+        viene dedotto dal contenuto o dal numero di revisioni.
+        """
+        nuova_fase = str(fase or "").strip().upper()
+        if nuova_fase not in FASI_RACCONTO:
+            raise ValueError(f"Fase del racconto non valida: {fase}")
+        motivazione = str(nota or "").strip()
+        cartella = self._cartella_racconto(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
+        precedente = str(metadati.get("fase") or "IDEAZIONE").upper()
+        if precedente == "PAUSA":
+            raise ErroreGiardino(
+                "Il racconto è in pausa: usa riprendi_racconto() prima di cambiare fase."
+            )
+        if precedente == "COMPLETATO" and nuova_fase != "COMPLETATO" and not motivazione:
+            raise ValueError("Per riaprire un racconto completato indica una motivazione.")
+        if precedente == nuova_fase and not motivazione:
+            return {"id": str(identificativo), "fase": nuova_fase, "invariata": "true"}
+
+        timestamp = _ora_iso()
+        diario = cartella / "diario_lavoro.md"
+        testo_diario = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+        riga = [f"## {timestamp} · Fase: {nuova_fase}", ""]
+        if precedente != nuova_fase:
+            riga.append(f"Fase precedente: {precedente}.")
+        if motivazione:
+            riga.extend(["", motivazione])
+        _scrivi_atomico(diario, testo_diario.rstrip() + "\\n\\n" + "\\n".join(riga) + "\\n")
+
+        metadati["fase"] = nuova_fase
+        metadati["stato"] = nuova_fase
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(percorso_meta, metadati)
+        return {"id": str(identificativo), "fase": nuova_fase, "precedente": precedente}
+
+    def metti_racconto_in_pausa(
+        self, identificativo: str, punto_ripresa: str, motivo: str = ""
+    ) -> dict[str, str]:
+        """Sospende il lavoro conservando fase e punto esatto da cui ripartire."""
+        punto = " ".join(str(punto_ripresa or "").split()).strip()
+        if not punto:
+            raise ValueError("Indica il punto da cui riprendere il lavoro.")
+        cartella = self._cartella_racconto(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
+        fase = str(metadati.get("fase") or "IDEAZIONE").upper()
+        if fase == "PAUSA":
+            raise ErroreGiardino("Il racconto è già in pausa.")
+        if fase == "COMPLETATO":
+            raise ErroreGiardino("Un racconto completato non può essere messo in pausa.")
+        timestamp = _ora_iso()
+        diario = cartella / "diario_lavoro.md"
+        testo_diario = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+        dettagli = [f"## {timestamp} · Lavoro in pausa", "", f"Fase sospesa: {fase}.",
+                    "", f"Punto di ripresa: {punto}"]
+        if str(motivo or "").strip():
+            dettagli.extend(["", str(motivo).strip()])
+        _scrivi_atomico(diario, testo_diario.rstrip() + "\\n\\n" + "\\n".join(dettagli) + "\\n")
+        metadati["fase_precedente"] = fase
+        metadati["punto_ripresa"] = punto
+        metadati["fase"] = "PAUSA"
+        metadati["stato"] = "PAUSA"
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(percorso_meta, metadati)
+        return {"id": str(identificativo), "fase": "PAUSA", "fase_precedente": fase,
+                "punto_ripresa": punto}
+
+    def riprendi_racconto(
+        self, identificativo: str, nota: str = ""
+    ) -> dict[str, str]:
+        """Riprende dalla fase sospesa e restituisce il punto di ripresa."""
+        cartella = self._cartella_racconto(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
+        if str(metadati.get("fase") or "").upper() != "PAUSA":
+            raise ErroreGiardino("Il racconto non è in pausa.")
+        fase = str(metadati.get("fase_precedente") or "IDEAZIONE").upper()
+        if fase not in FASI_RACCONTO or fase in {"PAUSA", "COMPLETATO"}:
+            fase = "IDEAZIONE"
+        punto = str(metadati.get("punto_ripresa") or "").strip()
+        timestamp = _ora_iso()
+        diario = cartella / "diario_lavoro.md"
+        testo_diario = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+        dettagli = [f"## {timestamp} · Lavoro ripreso", "", f"Fase ripristinata: {fase}."]
+        if punto:
+            dettagli.extend(["", f"Punto da cui riprendere: {punto}"])
+        if str(nota or "").strip():
+            dettagli.extend(["", str(nota).strip()])
+        _scrivi_atomico(diario, testo_diario.rstrip() + "\\n\\n" + "\\n".join(dettagli) + "\\n")
+        metadati["fase"] = fase
+        metadati["stato"] = fase
+        metadati["ultima_ripresa"] = punto
+        metadati.pop("fase_precedente", None)
+        metadati.pop("punto_ripresa", None)
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(percorso_meta, metadati)
+        return {"id": str(identificativo), "fase": fase, "punto_ripresa": punto}
 
     def crea_versione_racconto(
         self, identificativo: str, nota: str = ""
