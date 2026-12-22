@@ -29,9 +29,9 @@
 - `isola_giardino.py` 1.19.0, blob `4d602cc183420e1d69d2c7f1528723403ad650b6`: verifica SHA-256 e salvataggio della riflessione nel diario e nei metadati; una nota di Emi sblocca la scelta di approfondimento e la ripresa azzera la pausa autoriale.
 - `isola_customtkinter.pyw` 1.8.28, blob `880b7f8fce9bde9cbf2241704b0844d80179389b`: collegamento al ciclo AFK dopo la rilettura critica; applica e rispetta la pausa scelta e attende il contributo di Emi quando richiesto.
 - `isola_finestra_qt_modificato.py` 1.8.16, blob `dda22274183aafd5ab790d42c5ceed0ca372c0a9`: stati visibili della riflessione, pausa autoriale, attesa di Emi e prossimo intervento.
-- Snapshot sorgenti: `5471c8e4c5b974de375884c4a5efef3b2dbca41a`.
+- Snapshot sorgenti: `3d2651b6bc991e3d21dd9e327ee898c36e832105`.
 
-**Controlli statici:** 35/35 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, applicazione della pausa, attesa e sblocco dopo una nota di Emi, integrazione AFK e stati Qt.
+**Controlli statici:** 38/38 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, applicazione della pausa, attesa e sblocco dopo una nota di Emi, integrazione AFK e stati Qt.
 **Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
 
 ## Passaggio 74 — ideazione del progetto narrativo
