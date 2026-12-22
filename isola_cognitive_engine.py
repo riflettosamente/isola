@@ -2915,8 +2915,14 @@ class IsolaCognitiveEngine:
                 modalita=modalita,
                 provenance=provenance,
             )
-            if pensiero_salvato and giardino_context_id:
-                self._consuma_contesto_giardino(giardino_context_id)
+            if giardino_context_id:
+                if pensiero_salvato:
+                    self._consuma_contesto_giardino(giardino_context_id)
+                else:
+                    LOGGER.warning(
+                        "Riflessione sul materiale del Giardino non consumata: pensiero non salvato"
+                    )
+                    return None
             # DA QUI IN POI: tutto e' post-salvataggio. Qualsiasi errore
             # non deve MAI impedire il return: il pensiero e' gia' in
             # jsonl e deve arrivare in coda e nella finestra.
