@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.23
+version: 1.8.24
+
+1.8.24 — REVISIONE AUTORIALE DEL MANOSCRITTO
+  Una critica pendente in fase REVISIONE avvia una sola revisione integrale,
+  con verifica di annullamento prima del salvataggio e snapshot precedente.
 
 1.8.23 — RILETTURA CRITICA DOPO LA SCRITTURA
   Dopo aver salvato un passaggio, rilegge il manoscritto effettivo, registra
@@ -1126,7 +1130,78 @@ class CicloPonte:
                 contesto_racconto["sola_lettura"] = True
                 metadati_racconto = contesto_racconto.get("metadati") or {}
                 fase_racconto = str(metadati_racconto.get("fase") or "").upper()
-                if fase_racconto not in {"BOZZETTO", "SCRITTURA"}:
+                if fase_racconto == "REVISIONE" and metadati_racconto.get("revisione_richiesta") is True:
+                    pubblica(
+                        "REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
+                        operazione="Isola rilegge la propria valutazione critica e prepara una revisione integrale.",
+                    )
+                    salvataggio_revisione = None
+                    try:
+                        contesto_revisione = archivio.leggi_racconto(identificativo)
+                        contesto_revisione["sola_lettura"] = True
+                        revisore = getattr(self.cognizione, "revisiona_manoscritto_racconto", None)
+                        proposta_revisione = (
+                            revisore(contesto_revisione, cancel_check=annullata)
+                            if callable(revisore) and not annullata() else None
+                        )
+                        if proposta_revisione and not annullata():
+                            pubblica(
+                                "REVISIONE_MANOSCRITTO_PROPOSTA", materiale, titolo,
+                                motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
+                                elementi_preservati=proposta_revisione.get("elementi_preservati", []),
+                                operazione="Nuova stesura completa pronta; Isola verifica manoscritto e valutazione prima del salvataggio.",
+                            )
+                            if not annullata():
+                                pubblica(
+                                    "SALVATAGGIO_REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
+                                    operazione="Isola conserva la versione precedente e applica la revisione.",
+                                )
+                                salvataggio_revisione = archivio.applica_revisione_manoscritto(
+                                    contesto_revisione, proposta_revisione
+                                )
+                                archivio.registra_attivita_isola(
+                                    operazione="REVISIONE_RACCONTO", materiale="RACCONTO",
+                                    identificativo=identificativo, titolo=titolo,
+                                    esito=(
+                                        "Revisione salvata; versione precedente "
+                                        + str(salvataggio_revisione.get("versione_precedente") or "")
+                                        + " conservata; rilettura comparativa in attesa."
+                                    ),
+                                    dettagli=(
+                                        str(proposta_revisione.get("motivazione_revisione") or "")
+                                        + "\nElementi preservati: "
+                                        + "; ".join(proposta_revisione.get("elementi_preservati") or [])
+                                    ),
+                                    episode_id=episode_id,
+                                )
+                                pubblica(
+                                    "REVISIONE_MANOSCRITTO_SALVATA", materiale, titolo,
+                                    versione_precedente=salvataggio_revisione.get("versione_precedente", ""),
+                                    motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
+                                    elementi_preservati=proposta_revisione.get("elementi_preservati", []),
+                                    operazione="Revisione salvata. La versione precedente è conservata; il manoscritto attende la rilettura comparativa.",
+                                )
+                        elif not annullata():
+                            pubblica(
+                                "REVISIONE_MANOSCRITTO_NON_DISPONIBILE", materiale, titolo,
+                                dettaglio="La proposta di revisione non è stata completata; il manoscritto originale resta invariato.",
+                            )
+                    except Exception:
+                        LOGGER.exception("Revisione autoriale del manoscritto non completata")
+                        if not annullata() and salvataggio_revisione:
+                            pubblica(
+                                "REVISIONE_MANOSCRITTO_SALVATA", materiale, titolo,
+                                versione_precedente=salvataggio_revisione.get("versione_precedente", ""),
+                                motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
+                                elementi_preservati=proposta_revisione.get("elementi_preservati", []),
+                                operazione="Revisione salvata e versione precedente conservata; un aggiornamento secondario dell'attività non è riuscito.",
+                            )
+                        elif not annullata():
+                            pubblica(
+                                "REVISIONE_MANOSCRITTO_NON_DISPONIBILE", materiale, titolo,
+                                dettaglio="La revisione non è stata applicata; il manoscritto e la valutazione restano conservati.",
+                            )
+                elif fase_racconto not in {"BOZZETTO", "SCRITTURA"}:
                     pubblica(
                         "SCRITTURA_NON_PRONTA", materiale, titolo,
                         fase=fase_racconto,

@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.22
+version: 0.9.23
+
+0.9.23 — REVISIONE AUTORIALE DEI MANOSCRITTI
+  revisiona_manoscritto_racconto() prepara una nuova stesura integrale non salvata
+  a partire dalla critica pendente, preservando gli elementi riusciti.
 
 0.9.22 — RILETTURA CRITICA DEI MANOSCRITTI
   valuta_manoscritto_racconto() formula una valutazione editoriale strutturata
@@ -2185,6 +2189,107 @@ class IsolaCognitiveEngine:
             "motivazione": motivazione, "intervento_proposto": intervento,
             "stato": "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA",
             "richiede_applicazione_esplicita": True,
+        }
+
+
+    def revisiona_manoscritto_racconto(
+        self, contesto: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Prepara una revisione integrale non salvata di un manoscritto."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        manoscritto = str(contesto.get("manoscritto") or "")
+        valutazione = metadati.get("ultima_autovalutazione")
+        if (
+            not identificativo or not titolo or not manoscritto.strip() or len(manoscritto) > 20000
+            or str(metadati.get("fase") or "").upper() != "REVISIONE"
+            or metadati.get("revisione_richiesta") is not True
+            or not isinstance(valutazione, dict)
+            or valutazione.get("decisione") != "richiede_revisione"
+        ):
+            return None
+        criticita = valutazione.get("criticita")
+        riusciti = valutazione.get("punti_riusciti")
+        if not isinstance(criticita, list) or not criticita:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        system_prompt = (
+            "Sei Isola, autrice del manoscritto. Devi revisionare l'intero testo "
+            "alla luce della tua precedente rilettura critica. Non limitarti ad "
+            "aggiungere un paragrafo: restituisci il manoscritto completo, "
+            "riscritto dove necessario. Risolvi le criticità concrete, preserva "
+            "voce, scene, personaggi, immagini e passaggi già riusciti. Non "
+            "inventare fatti attribuiti a Emi, ricordi o dettagli estranei. "
+            "Mantieni titolo, struttura e continuità narrativa, salvo che la "
+            "critica richieda una correzione. Non cancellare parti valide per "
+            "accorciare. Restituisci esclusivamente JSON con i campi "
+            "contenuto_revisionato, motivazione_revisione e elementi_preservati. "
+            "Il contenuto deve essere il manoscritto completo in Markdown, non "
+            "un estratto. Non dichiarare che è stato salvato o validato."
+        )
+        user_content = (
+            f"ID: {identificativo}\nTitolo invariato: {titolo}\n\n"
+            f"VALUTAZIONE CRITICA PENDENTE:\n"
+            f"Motivazione: {str(valutazione.get('motivazione') or '')[:1400]}\n"
+            f"Criticità:\n" + "\n".join(f"- {str(x)[:350]}" for x in criticita[:5]) +
+            "\nElementi riusciti:\n" +
+            "\n".join(f"- {str(x)[:350]}" for x in (riusciti or [])[:5]) +
+            f"\nIntervento proposto: {str(valutazione.get('intervento_proposto') or '')[:1200]}\n\n"
+            f"MANOSCRITTO COMPLETO DA REVISIONARE:\n{manoscritto}\n\n"
+            f"DIARIO EVOLUTIVO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
+            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2, "max_tokens": 5000, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Revisione del manoscritto priva di JSON valido")
+            return None
+        nuovo = str(dati.get("contenuto_revisionato") or "").strip()
+        motivazione = str(dati.get("motivazione_revisione") or "").strip()[:1400]
+        preservati = dati.get("elementi_preservati")
+        if not isinstance(preservati, list):
+            return None
+        preservati = [str(x).strip()[:350] for x in preservati if str(x).strip()][:8]
+        if (
+            not nuovo or not motivazione or len(nuovo) > 20000
+            or nuovo == manoscritto.strip()
+            or len(nuovo) < min(500, int(len(manoscritto.strip()) * 0.55))
+            or len(nuovo) < 120
+            or not preservati
+            or (cancel_check and cancel_check())
+        ):
+            return None
+        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        impronta_valutazione = hashlib.sha256(json.dumps(
+            valutazione, ensure_ascii=False, sort_keys=True
+        ).encode("utf-8")).hexdigest()
+        return {
+            "id": identificativo, "titolo": titolo,
+            "contenuto_revisionato": nuovo,
+            "motivazione_revisione": motivazione,
+            "elementi_preservati": preservati,
+            "impronta_manoscritto": impronta,
+            "impronta_valutazione": impronta_valutazione,
+            "stato": "REVISIONE_MANOSCRITTO_NON_SALVATA",
+            "richiede_salvataggio_esplicito": True,
         }
 
     def valuta_rielaborazione_suggestione(
