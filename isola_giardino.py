@@ -917,17 +917,18 @@ class ArchivioGiardino:
                 or str(ultima_rielaborazione.get("versione_precedente") or "") != versione_precedente
             ):
                 raise ErroreGiardino("La versione precedente non corrisponde all'ultima rielaborazione.")
-            percorso_contenuto = cartella / "suggestione.md"
-            corrente = percorso_contenuto.read_text(encoding="utf-8")
-            if corrente != contenuto_letto:
-                raise ErroreGiardino("La suggestione è cambiata dopo la rilettura; autovalutazione non applicata.")
             ultima_applicazione = metadati.get("ultima_autovalutazione_rielaborazione")
             if isinstance(ultima_applicazione, dict) and ultima_applicazione.get("impronta") == impronta:
                 return {
                     "id": identificativo, "decisione": decisione,
                     "gia_applicata": True, "contenuto_modificato": decisione == "ripristina_precedente",
                     "versione_precedente": versione_precedente,
+                    "versione_sostituita": str(ultima_applicazione.get("versione_sostituita") or ""),
                 }
+            percorso_contenuto = cartella / "suggestione.md"
+            corrente = percorso_contenuto.read_text(encoding="utf-8")
+            if corrente != contenuto_letto:
+                raise ErroreGiardino("La suggestione è cambiata dopo la rilettura; autovalutazione non applicata.")
 
             versione_corrente = ""
             if decisione == "ripristina_precedente":
