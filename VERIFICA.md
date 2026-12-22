@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 6001d116af38bb88953081d8d68a6abb8d299f82
-**Ultimo passaggio:** limite di 100 pensieri e conservazione cronologica dei record più recenti.
+**HEAD codice:** 4a7881e17e5da417923e9c4e51751ec92dfbe214
+**Ultimo passaggio:** scoring ricalibrato e anti-duplicato esteso agli ultimi 20 pensieri.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.7 | `325a88562f07d44f1bae996b5166d665f8832e0f` |
+| `isola_cognitive_engine.py` | 0.9.8 | `268b2fed3ddd5fe33b0a02d0ab5b7852776e6b76` |
 | `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
 | `isola_controllore.py` | 1.6.4 | `e899093f51c664d7e24a2fdd11b3ad56c02bd5e8` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
@@ -1976,3 +1976,20 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con refetch finale di sorgente e documenti.
 
 **Non eseguiti:** `py_compile`, test con fixture oltre 100 record, test concorrenti o prova runtime Windows/LM Studio.
+
+
+## Passaggio 20 — scoring sobrio e anti-duplicato esteso
+
+**Codice:** `isola_cognitive_engine.py` v0.9.8  
+**Commit:** `4a7881e17e5da417923e9c4e51751ec92dfbe214`  
+**Blob:** `268b2fed3ddd5fe33b0a02d0ab5b7852776e6b76`
+
+- Rimosso il bonus per punteggiatura; lunghezza limitata a 5 punti, un punto ogni 80 caratteri.
+- Aggiunto un bonus di 8 punti per segnale corporeo esplicito.
+- Anti-duplicato: ultimi 20 record, SequenceMatcher >= 0.80 oppure Jaccard >= 0.72 su token significativi; Jaccard attivo solo con almeno quattro token per testo.
+- Nessuna chiamata LLM aggiuntiva; lettura passa dal helper sincronizzato.
+- Il limite di 100 pensieri resta invariato.
+
+**Controlli statici:** da completare con refetch finale di sorgente e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici su fixture di similarità, regressione scoring o runtime Windows/LM Studio.
