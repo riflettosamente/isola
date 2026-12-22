@@ -2067,13 +2067,13 @@ class FinestraQt(QMainWindow):
                     f"\n\nRielaborazione non salvata: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "AUTOVALUTAZIONE_IN_CORSO":
-                testo_consultazione = "Isola sta confrontando la nuova stesura con la versione precedente."
+                dettaglio_consultazione = "\n\nIsola sta confrontando la nuova stesura con la versione precedente."
             elif stato_consultazione == "AUTOVALUTAZIONE_COMPLETATA":
                 decisione_auto = str(consultazione.get("decisione") or "")
-                testo_consultazione = (
-                    "Isola ha convalidato la rielaborazione."
+                dettaglio_consultazione = (
+                    "\n\nIsola ha convalidato la rielaborazione."
                     if decisione_auto == "valida"
-                    else "Isola ha ripristinato la versione precedente."
+                    else "\n\nIsola ha ripristinato la versione precedente."
                 )
                 motivazione_auto = str(consultazione.get("motivazione") or "").strip()
                 if motivazione_auto:
@@ -2082,7 +2082,7 @@ class FinestraQt(QMainWindow):
                 if criticita_auto:
                     testo_consultazione += "\nAspetti ancora aperti: " + criticita_auto
             elif stato_consultazione == "AUTOVALUTAZIONE_NON_DISPONIBILE":
-                testo_consultazione = str(
+                dettaglio_consultazione = "\\n\\n" + str(
                     consultazione.get("dettaglio")
                     or "Il confronto non è stato completato; le versioni restano conservate."
                 )
