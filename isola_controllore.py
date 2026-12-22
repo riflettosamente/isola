@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.6
+version: 1.6.7
+
+1.6.7 — RIUSO DELLO SNAPSHOT INTUIZIONI NELLE STATISTICHE
+  statistiche_memoria(intuizioni=...) accetta lo snapshot già letto dalla UI;
+  evita una seconda lettura JSONL e riutilizza lo stesso elenco anche per
+  il conteggio dei desideri. La chiamata senza argomento resta compatibile.
 
 1.6.6 — REPORT AFK COERENTI E CONSEGNA DEDUPLICATA
   I report distinguono decisione, frase, durata ed esito del motore;
@@ -1375,8 +1380,10 @@ class Controllore:
                 self._salva_sintesi_locked()
         return fuori
 
-    def statistiche_memoria(self) -> dict:
-        """Conteggi per il pannello MEMORIA. Nessun contenuto."""
+    def statistiche_memoria(
+        self, intuizioni: Optional[list[dict]] = None
+    ) -> dict:
+        """Conteggi per MEMORIA; riusa lo snapshot quando fornito."""
         try:
             rapporto = self.memoria.rapporto()
             messaggi = rapporto.get("messaggi", {})
@@ -1384,17 +1391,18 @@ class Controllore:
             messaggi = {}
         with LOCK_THOUGHTS:
             pensieri = conta_jsonl(Path(self.cognizione.thoughts_file))
-        intuizioni = self.intuizioni() or []
+        archivio = self.intuizioni() if intuizioni is None else intuizioni
+        archivio = archivio or []
         per_stato = {s: 0 for s in STATI_INTUIZIONE}
-        for record in intuizioni:
+        for record in archivio:
             stato = str(record.get("status") or "AVAILABLE")
             per_stato[stato] = per_stato.get(stato, 0) + 1
         return {
             "messaggi": int(messaggi.get("totale", 0)),
             "pensieri": pensieri,
-            "intuizioni": len(intuizioni),
+            "intuizioni": len(archivio),
             "per_stato": per_stato,
-            "desideri": len(self.desideri(intuizioni)),
+            "desideri": len(self.desideri(archivio)),
             "tracce_aperte": len(self.stato_interiore()),
         }
 
