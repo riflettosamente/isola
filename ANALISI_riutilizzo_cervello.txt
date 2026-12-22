@@ -1,6 +1,6 @@
-version: 2.88.0
+version: 2.89.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.88.0 — 22-12-2026
+Versione: 2.89.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: a10fb4b806be8ff84d61e74f60e01d0263d5c66e.
-- Gli ultimi passaggi aggiornano la cache/sessione HTTP di Visione Web e impediscono al tick di rileggere il file corporeo quando la sua firma non cambia.
+- Snapshot del codice analizzato: 33e1a87cf67f3a0088696bdec6d55343b172b50f.
+- Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
@@ -38,7 +38,7 @@ isola_llm.py                     0.2.1      Worker unico verso LM Studio
 isola_memoria.py                 0.3.0      SQLite, proiezione e lettore OWUI read-only
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognitive_engine.py        0.9.2      Nucleo cognitivo, cache e letture mirate
-isola_strumento_memoria_cognitiva.py 0.3.4  Diari, intuizioni e memoria cognitiva
+isola_strumento_memoria_cognitiva.py 0.3.5  Diari, intuizioni e memoria cognitiva
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
 
 PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
@@ -2245,3 +2245,38 @@ illeggibile; aggiornamento documentazione al commit codice.
 
 Non eseguiti: py_compile, test su filesystem Windows, test runtime
 del movimento e del saluto di ricongiungimento.
+
+
+PASSAGGIO 8 — LETTURA A RITROSO DEGLI ARCHIVI COGNITIVI
+22-12-2026 · branch main · isola_strumento_memoria_cognitiva.py 0.3.5
+
+Aggiunto _iter_jsonl_da_fondo(), iteratore che legge il JSONL a blocchi
+binari partendo dalla fine. Restituisce i record dict validi dal piu'
+recente al piu' vecchio, ignorando righe vuote/malformate e record non
+dict come il lettore condiviso.
+
+- leggi_ultimi_pensieri() interrompe la lettura dopo il limite richiesto.
+- leggi_ultime_intuizioni() procede a ritroso fino a trovare il numero
+  richiesto di record UNEXPLORED/RESTING, oppure tutti gli stati se
+  richiesto; poi ripristina l'ordine cronologico.
+- battito_finestra() legge soltanto l'ultimo record valido.
+- _giorni_disponibili() usa un set per il controllo delle date duplicate,
+  mantenendo l'ordine di prima apparizione e lo stesso risultato finale.
+
+check_awakening() continua a usare il lettore condiviso completo per il
+campionamento casuale: gli archivi di pensieri e intuizioni hanno limiti
+massimi definiti dal motore, quindi non viene cambiata la popolazione
+da cui proviene il campione.
+
+Codice:
+- isola_strumento_memoria_cognitiva.py 0.3.5, commit
+  33e1a87cf67f3a0088696bdec6d55343b172b50f, blob
+  189fefa0b25f1748a151081698bc57931dcf6364.
+
+Controlli statici: iteratore a blocchi; parsing JSON e filtro dict;
+lettura limitata dei pensieri; filtro a ritroso delle intuizioni;
+heartbeat su un solo record; set per i giorni; messaggi di archivio
+vuoto e assenza di intuizioni mantenuti distinti.
+
+Non eseguiti: py_compile, test su JSONL campione con righe malformate,
+test su file con righe piu' grandi del blocco, test runtime.
