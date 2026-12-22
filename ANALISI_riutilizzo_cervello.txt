@@ -1,6 +1,6 @@
-version: 3.16.0
+version: 3.17.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.16.0 — 22-12-2026
+Versione: 3.17.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -24,6 +24,14 @@ RIFERIMENTO
 - L'ultimo passaggio aggiunge il Registro delle Sensazioni persistente e la sua consultazione read-only nel Giardino delle Possibilità; Chat e altre pagine restano separate.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 33 — RECUPERO TEMATICO DEL REGISTRO
+
+- isola_giardino.py v0.3.0 introduce cerca_sensazioni(): ricerca lessicale deterministica su titolo, categoria, contenuto e fonti; restituisce corrispondenze, punteggio e provenienza senza modificare l’archivio.
+- prepara_contesto_creativo() prepara un estratto limitato per tema, mantenendo gli ID e le fonti originali. È un servizio on-demand, non un prompt globale né una chiamata al modello.
+- La UI Qt v1.5.0 aggiunge un campo di ricerca nel Registro e ordina i risultati per pertinenza. Il dettaglio resta in sola lettura.
+- Il Motore Cognitivo generale non riceve automaticamente questi materiali. La registrazione di nuove sensazioni resta una scelta esplicita di Isola; nessuna estrazione automatica da pensieri o chat.
+- Limite noto: ricerca lessicale, non semantica; sinonimi e associazioni implicite non vengono dedotti. L’integrazione con un futuro ciclo creativo dedicato resta separata.
 
 PASSAGGIO 32 — REGISTRO DELLE SENSAZIONI
 
