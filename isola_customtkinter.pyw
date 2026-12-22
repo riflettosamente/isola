@@ -1174,7 +1174,7 @@ class CicloPonte:
                                 ),
                                 dettagli=(
                                     str(proposta_scrittura.get("motivazione") or "")
-                                    + "\\nPunto di ripresa: "
+                                    + "\nPunto di ripresa: "
                                     + str(proposta_scrittura.get("punto_ripresa") or "")
                                 ),
                                 episode_id=episode_id,
