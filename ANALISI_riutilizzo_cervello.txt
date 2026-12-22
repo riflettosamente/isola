@@ -3525,7 +3525,7 @@ PASSAGGIO 71 — REVISIONE AUTORIALE DEL MANOSCRITTO
   `revisione_da_valutare` segnala il lavoro al successivo passaggio; non
   viene avviato alcun ciclo automatico di riscrittura o validazione.
 
-Snapshot del codice Passaggio 71: `68c44c8a99e00339dcfd3f1da99b4ca07df78050`.
+Snapshot del codice Passaggio 71: `dda06a7dc2867bc5b6a93b80dfd3d3a83c5340d5`.
 Controlli statici: verificare presenza delle API, dei gate di fase, delle
 impronte, dello snapshot precedente e degli stati UI sul branch dedicato.
 Non eseguiti: `py_compile`, test automatici, filesystem, GUI o runtime
