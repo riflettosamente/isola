@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.0.0
+Versione 1.1.0
 Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
 e ripresa dalla fase precedente. Nessuna generazione automatica o chiamata LLM.
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.0.0"
+VERSIONE = "1.1.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -144,6 +144,14 @@ class ArchivioGiardino:
     def archivio_suggestioni(self) -> Path:
         return self.giardino / "archivio"
 
+    @property
+    def immagini(self) -> Path:
+        return self.giardino / "immagini"
+
+    @property
+    def archivio_immagini(self) -> Path:
+        return self.giardino / "immagini_archivio"
+
     def inizializza(self) -> dict[str, str]:
         """Crea soltanto la struttura di cartelle, senza sovrascrivere file."""
         cartelle = (
@@ -155,6 +163,8 @@ class ArchivioGiardino:
             self.sensazioni,
             self.archivio_sensazioni,
             self.archivio_suggestioni,
+            self.immagini,
+            self.archivio_immagini,
         )
         for cartella in cartelle:
             cartella.mkdir(parents=True, exist_ok=True)
@@ -167,6 +177,8 @@ class ArchivioGiardino:
             ("sensazioni", self.sensazioni),
             ("archivio_sensazioni", self.archivio_sensazioni),
             ("archivio_suggestioni", self.archivio_suggestioni),
+            ("immagini", self.immagini),
+            ("archivio_immagini", self.archivio_immagini),
         )}
 
     def _cartella_racconto(self, identificativo: str) -> Path:
@@ -665,6 +677,111 @@ class ArchivioGiardino:
             reverse=True,
         )
         return risultati
+
+    def _cartella_immagine(self, identificativo: str) -> Path:
+        chiave = str(identificativo or "").strip()
+        if not re.fullmatch(r"[a-f0-9]{12}", chiave):
+            raise ErroreGiardino("Identificativo immagine non valido.")
+        for base in (self.immagini, self.archivio_immagini):
+            cartella = base / chiave
+            if cartella.is_dir():
+                return cartella
+        raise FileNotFoundError(f"Immagine non trovata: {chiave}")
+
+    def importa_immagine(
+        self, percorso: str | Path, titolo: str = "", descrizione: str = "",
+        *, fonti: Optional[Iterable[str]] = None,
+        collegamenti: Optional[Iterable[str]] = None,
+    ) -> dict[str, str]:
+        """Copia nel Giardino un'immagine originale, senza modificarla."""
+        sorgente = Path(percorso).expanduser()
+        if not sorgente.is_file():
+            raise FileNotFoundError(f"File immagine non trovato: {sorgente}")
+        estensione = sorgente.suffix.lower()
+        if estensione not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}:
+            raise ValueError(f"Formato immagine non supportato: {estensione or 'senza estensione'}")
+        self.inizializza()
+        identificativo = uuid.uuid4().hex[:12]
+        cartella = self.immagini / identificativo
+        cartella.mkdir(parents=False, exist_ok=False)
+        destinazione = cartella / f"originale{estensione}"
+        try:
+            shutil.copy2(sorgente, destinazione)
+            ora = _ora_iso()
+            nome = str(titolo or "").strip() or sorgente.stem
+            _scrivi_json(cartella / "metadati.json", {
+                "id": identificativo,
+                "titolo": nome,
+                "descrizione": str(descrizione or "").strip(),
+                "file": destinazione.name,
+                "nome_originale": sorgente.name,
+                "stato": "DISPONIBILE",
+                "creato_il": ora,
+                "aggiornato_il": ora,
+                "fonti": [str(x).strip() for x in (fonti or []) if str(x).strip()],
+                "collegamenti": [str(x).strip() for x in (collegamenti or []) if str(x).strip()],
+            })
+        except Exception:
+            shutil.rmtree(cartella, ignore_errors=True)
+            raise
+        return {"id": identificativo, "titolo": nome, "percorso": str(destinazione)}
+
+    def elenca_immagini(self, includi_archivio: bool = False) -> list[dict[str, Any]]:
+        """Restituisce metadati delle immagini, senza caricarne i contenuti."""
+        basi = [(self.immagini, False)]
+        if includi_archivio:
+            basi.append((self.archivio_immagini, True))
+        risultati: list[dict[str, Any]] = []
+        for base, archiviata in basi:
+            if not base.is_dir():
+                continue
+            for cartella in base.iterdir():
+                file_meta = cartella / "metadati.json"
+                if not cartella.is_dir() or not file_meta.is_file():
+                    continue
+                try:
+                    meta = _leggi_json(file_meta)
+                except (OSError, ErroreGiardino):
+                    continue
+                identificativo = str(meta.get("id") or "")
+                nome_file = str(meta.get("file") or "")
+                if not re.fullmatch(r"[a-f0-9]{12}", identificativo):
+                    continue
+                if Path(nome_file).name != nome_file:
+                    continue
+                if not (cartella / nome_file).is_file():
+                    continue
+                record = dict(meta)
+                record["archiviata"] = archiviata
+                risultati.append(record)
+        risultati.sort(key=lambda x: str(x.get("aggiornato_il") or ""), reverse=True)
+        return risultati
+
+    def leggi_immagine(self, identificativo: str) -> dict[str, Any]:
+        """Restituisce metadati e percorso del file originale conservato."""
+        cartella = self._cartella_immagine(identificativo)
+        meta = _leggi_json(cartella / "metadati.json")
+        nome_file = str(meta.get("file") or "")
+        if Path(nome_file).name != nome_file:
+            raise ErroreGiardino("Nome del file immagine non valido.")
+        percorso = cartella / nome_file
+        if not percorso.is_file():
+            raise FileNotFoundError(f"File immagine mancante: {nome_file}")
+        return {"metadati": meta, "percorso": str(percorso)}
+
+    def archivia_immagine(self, identificativo: str) -> str:
+        """Sposta un'immagine nell'archivio senza modificarne l'originale."""
+        sorgente = self._cartella_immagine(identificativo)
+        if sorgente.parent == self.archivio_immagini:
+            return str(sorgente)
+        meta = _leggi_json(sorgente / "metadati.json")
+        meta["stato"] = "ARCHIVIATA"
+        meta["aggiornato_il"] = _ora_iso()
+        _scrivi_json(sorgente / "metadati.json", meta)
+        self.archivio_immagini.mkdir(parents=True, exist_ok=True)
+        destinazione = self.archivio_immagini / sorgente.name
+        shutil.move(str(sorgente), str(destinazione))
+        return str(destinazione)
 
     def _cartella_sensazione(self, identificativo: str) -> Path:
         chiave = str(identificativo or "").strip()
