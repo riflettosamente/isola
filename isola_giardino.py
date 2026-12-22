@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.4.0"
+VERSIONE = "1.5.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
