@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.4
+version: 1.6.5
+
+1.6.5 — LETTURE INTUIZIONI E POTATURA CACHE SICURE
+  intuizioni() usa LOCK_INTUIZIONI e modalità strict; un errore I/O
+  viene distinto da un archivio vuoto e non può svuotare la cache desideri.
+  Anche conta_jsonl() dei pensieri usa LOCK_THOUGHTS.
 
 1.6.4 — LETTURA PENSIERI SINCRONIZZATA
   pensieri() usa LOCK_THOUGHTS condiviso col motore per leggere
@@ -486,6 +491,7 @@ from isola_cognitive_engine import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import (
+    LOCK_INTUIZIONI,
     LOCK_THOUGHTS,
     Memoria,
     leggi_jsonl,
@@ -1295,12 +1301,16 @@ class Controllore:
         records = self.pensieri(limite=1)
         return str(records[0].get("modalita") or "") if records else ""
 
-    def intuizioni(self) -> list[dict]:
-        """Tutte le intuizioni con il loro STATO REALE."""
+    def intuizioni(self) -> Optional[list[dict]]:
+        """Tutte le intuizioni; None segnala un errore di lettura, [] archivio assente."""
         try:
-            return leggi_jsonl(Path(self.cognizione.intuitions_file))
-        except Exception:  # noqa: BLE001
-            return []
+            with LOCK_INTUIZIONI:
+                return leggi_jsonl(
+                    Path(self.cognizione.intuitions_file), strict=True
+                )
+        except OSError:
+            LOGGER.exception("Impossibile leggere l'archivio delle intuizioni")
+            return None
 
     def stato_interiore(self) -> list[str]:
         """Le tracce aperte che il motore scrive in isola_stato_interiore.txt.
@@ -1330,6 +1340,10 @@ class Controllore:
         """
         fuori = []
         archivio = self.intuizioni() if intuizioni is None else intuizioni
+        if archivio is None:
+            # Una lettura fallita non equivale a un archivio vuoto:
+            # soprattutto, non deve potare cache e tentativi dei desideri.
+            return []
         for record in archivio:
             stato = str(record.get("status") or "AVAILABLE").upper()
             if stato in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
@@ -1363,8 +1377,9 @@ class Controllore:
             messaggi = rapporto.get("messaggi", {})
         except Exception:  # noqa: BLE001
             messaggi = {}
-        pensieri = conta_jsonl(Path(self.cognizione.thoughts_file))
-        intuizioni = self.intuizioni()
+        with LOCK_THOUGHTS:
+            pensieri = conta_jsonl(Path(self.cognizione.thoughts_file))
+        intuizioni = self.intuizioni() or []
         per_stato = {s: 0 for s in STATI_INTUIZIONE}
         for record in intuizioni:
             stato = str(record.get("status") or "AVAILABLE")
