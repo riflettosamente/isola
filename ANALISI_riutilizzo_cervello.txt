@@ -50,7 +50,7 @@ PASSAGGIO 84 — SEPARAZIONE DELLA CONSULTAZIONE AFK DAL PASSO FISICO
 - Nessuna modifica al motore Azioni o alla durata fisica simulata. Il futuro
   worker narrativo autonomo resta distinto da questa consultazione AFK.
 
-**Controlli statici:** da completare dopo refetch finale.
+**Controlli statici:** 14/14 asserzioni mirate positive dopo refetch finale: versioni, ingresso/uscita dal contesto nel finally, semantica degli stati COMPLETATO/ANNULLATO, identità episodio, interruzione al ritorno di Emi, pubblicazione degli stati dopo il completamento fisico, gate Pensieri, visibilità UI e allineamento documentale.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti,
 test filesystem, test GUI o runtime Windows/LM Studio.
