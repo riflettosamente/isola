@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.20
+version: 1.8.21
 
-1.8.20 — RIELABORAZIONE VERSIONATA DELLE SUGGESTIONI
+1.8.21 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Se Isola decide rielabora, prepara una nuova stesura, conserva la versione
   precedente e salva solo dopo i controlli di coerenza e cancellazione.
 
@@ -1043,6 +1043,69 @@ class CicloPonte:
                                     nucleo_mantenuto=str(proposta.get("nucleo_mantenuto") or ""),
                                     operazione="Nuova stesura salvata; la versione precedente è conservata nell'archivio.",
                                 )
+                                if not annullata():
+                                    numero_precedente = str(salvataggio.get("versione_precedente") or "")
+                                    try:
+                                        precedente = archivio.leggi_versione_suggestione(
+                                            identificativo, numero_precedente
+                                        )
+                                        contesto_riletto = archivio.leggi_suggestione(identificativo)
+                                        contesto_riletto["sola_lettura"] = True
+                                        auto_valutatore = getattr(
+                                            self.cognizione, "valuta_rielaborazione_suggestione", None
+                                        )
+                                        if callable(auto_valutatore) and not annullata():
+                                            pubblica(
+                                                "AUTOVALUTAZIONE_IN_CORSO", materiale, titolo,
+                                                versione_precedente=numero_precedente,
+                                                operazione="Isola confronta la nuova stesura con la versione precedente.",
+                                            )
+                                            autovalutazione = auto_valutatore(
+                                                contesto_riletto, precedente, cancel_check=annullata
+                                            )
+                                            if autovalutazione and not annullata():
+                                                applicazione_auto = archivio.applica_autovalutazione_rielaborazione(
+                                                    contesto_riletto, autovalutazione
+                                                )
+                                                if not applicazione_auto.get("gia_applicata"):
+                                                    archivio.registra_attivita_isola(
+                                                        operazione="RIELABORAZIONE_SUGGESTIONE",
+                                                        materiale="SUGGESTIONE",
+                                                        identificativo=identificativo, titolo=titolo,
+                                                        esito=autovalutazione["decisione"],
+                                                        dettagli=str(autovalutazione.get("motivazione") or ""),
+                                                        episode_id=episode_id,
+                                                    )
+                                                pubblica(
+                                                    "AUTOVALUTAZIONE_COMPLETATA", materiale, titolo,
+                                                    decisione=autovalutazione["decisione"],
+                                                    motivazione=autovalutazione.get("motivazione", ""),
+                                                    miglioramenti=autovalutazione.get("miglioramenti", ""),
+                                                    criticita_residue=autovalutazione.get("criticita_residue", ""),
+                                                    versione_precedente=numero_precedente,
+                                                    versione_sostituita=applicazione_auto.get("versione_sostituita", ""),
+                                                    operazione=(
+                                                        "Rielaborazione convalidata."
+                                                        if autovalutazione["decisione"] == "valida"
+                                                        else "Versione precedente ripristinata; la stesura sostituita è conservata."
+                                                    ),
+                                                )
+                                            elif not annullata():
+                                                pubblica(
+                                                    "AUTOVALUTAZIONE_NON_DISPONIBILE", materiale, titolo,
+                                                    dettaglio="Il confronto non ha prodotto una decisione valida; entrambe le versioni restano conservate.",
+                                                )
+                                        elif not annullata():
+                                            pubblica(
+                                                "AUTOVALUTAZIONE_NON_DISPONIBILE", materiale, titolo,
+                                                dettaglio="Il Motore Cognitivo non espone l'autovalutazione comparativa.",
+                                            )
+                                    except Exception:
+                                        LOGGER.exception("Autovalutazione comparativa della suggestione fallita")
+                                        pubblica(
+                                            "AUTOVALUTAZIONE_NON_DISPONIBILE", materiale, titolo,
+                                            dettaglio="Confronto non completato; le due versioni restano conservate.",
+                                        )
                         elif not annullata():
                             pubblica(
                                 "RIELABORAZIONE_NON_VALIDATA", materiale, titolo,
