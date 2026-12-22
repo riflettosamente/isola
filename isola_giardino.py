@@ -378,7 +378,7 @@ class ArchivioGiardino:
             "fonti": [str(x).strip() for x in (fonti or []) if str(x).strip()],
             "collegamenti": [str(x).strip() for x in (collegamenti or []) if str(x).strip()],
         })
-        _scrivi_atomico(cartella / "sensazione.md", f"# {nome}\\n\\n{testo}\\n")
+        _scrivi_atomico(cartella / "sensazione.md", f"# {nome}\n\n{testo}\n")
         return {"id": identificativo, "titolo": nome, "cartella": str(cartella)}
 
     def aggiorna_sensazione(
@@ -400,7 +400,7 @@ class ArchivioGiardino:
             if not testo:
                 raise ValueError("Il contenuto della sensazione non può essere vuoto.")
             titolo = str(metadati.get("titolo") or "Sensazione")
-            _scrivi_atomico(cartella / "sensazione.md", f"# {titolo}\\n\\n{testo}\\n")
+            _scrivi_atomico(cartella / "sensazione.md", f"# {titolo}\n\n{testo}\n")
         metadati["aggiornato_il"] = _ora_iso()
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella)
@@ -442,6 +442,7 @@ class ArchivioGiardino:
             "metadati": _leggi_json(cartella / "metadati.json"),
             "contenuto": (cartella / "sensazione.md").read_text(encoding="utf-8"),
         }
+
     def collega_suggestioni(
         self, primo_id: str, secondo_id: str, nota: str = ""
     ) -> str:
