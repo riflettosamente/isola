@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `passaggio-71-revisione-manoscritto`
-**Snapshot codice verificato:** 68c44c8a99e00339dcfd3f1da99b4ca07df78050
+**Snapshot codice verificato:** dda06a7dc2867bc5b6a93b80dfd3d3a83c5340d5
 **Ultimo passaggio:** revisione autoriale del manoscritto dopo una critica pendente (Passaggio 71).
 
 | File | Versione | Blob SHA |
@@ -9,9 +9,9 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.23 | `0f189a2c3371cc0db5fbe3c9bc456b37d5f1ee0b` |
+| `isola_cognitive_engine.py` | 0.9.23 | `f5ee5fa53435a4ea9405c8f51ae26881b3e36356` |
 | `isola_finestra_qt_modificato.py` | 1.8.11 | `8860c515d5388f9aa070eb935020b8976ae4c38f` |
-| `isola_giardino.py` | 1.14.0 | `fbf4e458fd990cd97cbddedf06626ce595d9d70f` |
+| `isola_giardino.py` | 1.14.0 | `7031261c85464aaa1c52a9594663bc32d20016cd` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.24 | `5ff78b703515b02b324f5585aeb9703eae529443` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
