@@ -1,13 +1,13 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** bae92c1cc837ee35c8fe0ad62bef2279f5b5873f
-**Ultimo passaggio:** coerenza tra movimento AFK e posizione (Passaggio 41).
+**Snapshot codice verificato:** 73847b16735fff807660260f885fcd1a326d2cd1
+**Ultimo passaggio:** validazione delle destinazioni AFK (Passaggio 42).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.17.8 | `a9fe4981c385685bc0b20f815e2bd37677f111bb` |
+| `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
 | `isola_finestra_qt_modificato.py` | 1.5.1 | `08dfe154895c794e30bf85b0be2884788dba8660` |
@@ -2301,6 +2301,22 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 42 — validazione delle destinazioni AFK
+
+**Codice:**
+- `isola_pianificatore.py` 0.17.9, blob `19be1d8d66311e40ac88ee0181b24543cba63290`.
+
+- `sanitize_afk()` accetta solo destinazioni non vuote che corrispondono esattamente a una delle otto stanze canoniche; il confronto non distingue maiuscole/minuscole.
+- Una destinazione sconosciuta invalida l'intera decisione, evitando che la frase annunci uno spostamento non eseguibile.
+- Il campo vuoto resta valido per le attività locali.
+- Il motore aggiorna la posizione solo al completamento del passo con intent `muovi`, tramite `_aggiorna_stanza()`.
+- Corretto nella tabella iniziale il blob di `isola_azioni.py`, che era rimasto al valore precedente al Passaggio 41.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
+
 
 ## Passaggio 41 — coerenza tra movimento AFK e posizione
 
