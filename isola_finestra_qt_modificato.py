@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.3
+version: 1.8.4
+
+1.8.4 — OPERAZIONE NARRATIVA VISIBILE NEL PANNELLO
+  Il pannello Attività di Isola mostra lo stato pubblicato dal Controllore:
+  ideazione, scrittura, rilettura o revisione, con titolo e fase del racconto.
+  Una pausa resta visibile e mantiene Isola nel contesto operativo del Giardino.
 
 1.8.3 — MATERIALE CONSULTATO VISIBILE NEL PANNELLO
   Mostra il materiale selezionato, la lettura in corso e la consultazione
@@ -1958,6 +1963,23 @@ class FinestraQt(QMainWindow):
                 f"{pianificata.get('attivita') or 'Attività del Giardino'}"
                 f"\n\nMotivo: {pianificata.get('motivo') or 'Avvio non riuscito.'}"
             )
+        elif (
+            isinstance(getattr(self.ctrl, "attivita_giardino", None), dict)
+            and self.ctrl.attivita_giardino.get("stato") in {"IN_CORSO", "IN_PAUSA"}
+        ):
+            attivita = self.ctrl.attivita_giardino
+            in_pausa = attivita.get("stato") == "IN_PAUSA"
+            self.stato_attivita_isola_giardino.setText(
+                "ISOLA HA MESSO IN PAUSA IL LAVORO NARRATIVO"
+                if in_pausa else "ISOLA STA LAVORANDO A UN RACCONTO"
+            )
+            dettagli = [
+                f"Operazione: {attivita.get('operazione') or 'Lavoro narrativo'}",
+                f"Racconto: {attivita.get('titolo') or 'Nuovo racconto'}",
+                f"Fase: {attivita.get('fase') or 'non specificata'}",
+                str(attivita.get("descrizione") or "").strip(),
+            ]
+            self.dettaglio_stato_attivita_isola_giardino.setText("\n\n".join(x for x in dettagli if x))
         elif attivo:
             vista = self.ctrl.azioni.current_view()
             obiettivo = str(episodio.get("goal") or "Attività del Giardino")
