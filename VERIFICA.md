@@ -1906,3 +1906,13 @@ test SQLite reale o prova runtime Windows.
 - Lo stato viene normalizzato in maiuscolo; la selezione delle categorie DESIDERIO e l'ordine delle tracce aperte restano invariati.
 - `isola_desideri.jsonl` non viene coinvolto: la fonte attuale resta `isola_intuizioni.jsonl`.
 - Non eseguiti: `py_compile`, test automatici e prova runtime Windows/LM Studio.
+
+
+## Passaggio 15 — cache desideri vincolata alla sorgente
+
+- La cache salva la firma SHA-256 del testo sorgente normalizzato, anche per `NESSUN DESIDERIO`.
+- La UI valida sintesi ed esclusioni contro il testo corrente; cache senza firma o con firma diversa torna in attesa.
+- Il worker rigenera quando la sorgente cambia e salva la nuova firma insieme al risultato.
+- Gli ID non più presenti tra i desideri aperti vengono rimossi da cache, tentativi e coda.
+- Nessuna modifica all'archivio originale `isola_intuizioni.jsonl`.
+- Non eseguiti: `py_compile`, test automatici, concorrenza e runtime Windows/LM Studio.
