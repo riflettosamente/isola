@@ -1,6 +1,13 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.2
+version: 1.4.3
+
+1.4.3 — PANNELLI INTUIZIONI/DESIDERI A FIRMA E AGGIORNAMENTO LAZY
+  I tab leggono l'archivio solo quando il file cambia e ricostruiscono
+  le schede solo quando cambiano le sorgenti. Una sola lista di intuizioni
+  viene condivisa con il tab attivo e con le statistiche memoria.
+  Gestiti EXPLORED, cache sintesi legata al testo, gruppi limitati
+  singolarmente, desideri espandibili e selezione/copia del testo.
 
 1.4.2 — PRIORITÀ ALL'ULTIMA DECISIONE AFK
   Il blocco AFK resta visibile quando la decisione senza episodio operativo
@@ -156,6 +163,7 @@ AVVIO
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -216,7 +224,7 @@ CHIAVI_PROVENIENZA = (
 ICONA_NASCITA = "◈"
 ICONA_AGGIORNATA = "↻"
 ICONA_DETTA = "♪"
-STATI_INTUIZIONE = ("AVAILABLE", "RESTING", "ARCHIVED")
+STATI_INTUIZIONE = ("AVAILABLE", "RESTING", "EXPLORED", "ARCHIVED")
 GEOMETRIA = "1480x940"
 
 # --- sintesi delle intuizioni ---
@@ -241,9 +249,11 @@ def _frasi_complete(testo: str) -> list:
 def sintesi_intuizione(tid: str, testo: str) -> str:
     """Sintesi breve e fedele: calcolata UNA volta, poi in cache."""
     chiave = str(tid or "")
-    if chiave and chiave in _SINTESI_INTUIZIONI:
-        return _SINTESI_INTUIZIONI[chiave]
     originale = " ".join((testo or "").split())
+    firma = hashlib.sha256(originale.encode("utf-8")).hexdigest()
+    chiave_cache = (chiave, firma)
+    if chiave and chiave_cache in _SINTESI_INTUIZIONI:
+        return _SINTESI_INTUIZIONI[chiave_cache]
     if not originale:
         return ""
     if len(originale) <= SINTESI_INTUIZIONE_MAX:
@@ -257,7 +267,9 @@ def sintesi_intuizione(tid: str, testo: str) -> str:
             tot += len(battuta) + 1
         sintesi = " ".join(scelti) if scelti else originale
     if chiave:
-        _SINTESI_INTUIZIONI[chiave] = sintesi
+        _SINTESI_INTUIZIONI[chiave_cache] = sintesi
+        if len(_SINTESI_INTUIZIONI) > 512:
+            _SINTESI_INTUIZIONI.pop(next(iter(_SINTESI_INTUIZIONI)))
     return sintesi
 
 
@@ -424,6 +436,7 @@ GRUPPI_MEMORIA = (
 STATI_MEMORIA = (
     ("AVAILABLE", "DISPONIBILI", QT_VERDE),
     ("RESTING", "A RIPOSO (RESTING)", QT_ACCENTO),
+    ("EXPLORED", "ESPLORATE", QT_MUTED),
     ("ARCHIVED", "ARCHIVIATE", QT_OFF),
 )
 
@@ -431,6 +444,7 @@ STATI_MEMORIA = (
 STILE_STATO_QT = {
     "AVAILABLE": (QT_VERDE, "DISPONIBILI"),
     "RESTING": (QT_ACCENTO, "A RIPOSO"),
+    "EXPLORED": (QT_MUTED, "ESPLORATE"),
     "ARCHIVED": (QT_OFF, "ARCHIVIATE"),
 }
 
@@ -866,6 +880,12 @@ class FinestraQt(QMainWindow):
         self.ctrl = controllore
         self._provenienza_mostrata: Any = None
         self._mostra_archiviate = False           # come _mostra_chiuse
+        self._mostra_esplorate = False
+        self._mostra_tutti_desideri = False
+        self._records_intuizioni = None
+        self._firma_file_intuizioni = object()
+        self._firma_intuizioni = object()
+        self._firma_desideri = object()
         self._tick_n = 0
         self._chiuso = False
         self._fumetti: list = []
@@ -1567,7 +1587,7 @@ class FinestraQt(QMainWindow):
             ls.addWidget(b, 1)
             self.tab.addWidget(pagina)
         self._gruppo_tab.button(0).setChecked(True)
-        self._gruppo_tab.idClicked.connect(self.tab.setCurrentIndex)
+        self._gruppo_tab.idClicked.connect(self._cambia_tab)
         dx.addWidget(segmenti)
         dx.addWidget(self.tab, 1)
         corpo.addWidget(dx_card, 4)
@@ -2125,6 +2145,20 @@ class FinestraQt(QMainWindow):
     # ------------------------------------------------------------------
     # pannelli: stessi dati e stesse regole della versione CTk
     # ------------------------------------------------------------------
+    @staticmethod
+    def _firma_file(percorso: Any) -> Any:
+        try:
+            stat = Path(percorso).stat()
+            return (stat.st_mtime_ns, stat.st_size)
+        except (OSError, TypeError, ValueError):
+            return None
+
+    def _cambia_tab(self, indice: int) -> None:
+        self.tab.setCurrentIndex(indice)
+        # Il tab rimasto nascosto non ha consumato cicli di rendering:
+        # al cambio viene riallineato subito alla sorgente corrente.
+        self._aggiorna_pannelli(forza=True)
+
     def _aggiorna_pannelli(self, forza: bool = False) -> None:
         passaggi = (
             (self._aggiorna_stato, {}),
@@ -2132,15 +2166,40 @@ class FinestraQt(QMainWindow):
             (self._aggiorna_provenienza, {}),
             (self._aggiorna_azione, {"forza": forza}),
             (self._aggiorna_casa, {"forza": forza}),
-            (self._aggiorna_intuizioni, {"forza": forza}),
-            (self._aggiorna_desideri, {}),
-            (self._aggiorna_memoria, {}),
         )
         for passo, kwargs in passaggi:
             try:
                 passo(**kwargs)
             except Exception:  # noqa: BLE001 — un pannello non blocca gli altri
                 pass
+
+        # I tab cognitivi condividono una sola lettura per ciclo. Se il
+        # JSONL non cambia, si riusa la lista in memoria senza riaprire il
+        # file né acquisire nuovamente LOCK_INTUIZIONI.
+        indice = self.tab.currentIndex()
+        if indice not in (0, 1, 2):
+            return
+        try:
+            percorso = self.ctrl.cognizione.intuitions_file
+            firma_file = self._firma_file(percorso)
+            if forza or firma_file != self._firma_file_intuizioni:
+                records = self.ctrl.intuizioni()
+                if records is None:
+                    return  # errore I/O: conserva lista e vista precedenti
+                self._records_intuizioni = records
+                self._firma_file_intuizioni = firma_file
+            else:
+                records = self._records_intuizioni
+            if records is None:
+                return
+            if indice == 0:
+                self._aggiorna_intuizioni(records, forza=forza)
+            elif indice == 1:
+                self._aggiorna_desideri(records, forza=forza)
+            else:
+                    self._aggiorna_memoria(records, forza=forza)
+        except Exception:  # noqa: BLE001 — un pannello non blocca gli altri
+            return
 
     def _imposta_spia(self) -> None:
         """Pallino dell'header: pensando / in chat / in ascolto."""
@@ -2411,39 +2470,59 @@ class FinestraQt(QMainWindow):
     # ------------------------------------------------------------------
     # SEZ-08 INTUIZIONI — stesse regole della CTk
     # ------------------------------------------------------------------
-    def _aggiorna_intuizioni(self, forza: bool = False) -> None:
-        """Stati REALI AVAILABLE / RESTING / ARCHIVED, nessun invento.
-
-        Il testo mostrato e' la SINTESI in cache (FASE5): se manca si usa
-        l'originale COMPLETO, mai tagliato. Le archiviate restano chiuse
-        finche' non si clicca sul titolo.
-        """
+    @staticmethod
+    def _timestamp_record(record: dict) -> float:
+        valore = record.get("updated_at") or record.get("timestamp")
+        if isinstance(valore, (int, float)):
+            return float(valore)
         try:
-            records = self.ctrl.intuizioni()
-        except Exception:  # noqa: BLE001
+            return datetime.fromisoformat(
+                str(valore).replace("Z", "+00:00")
+            ).timestamp()
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    @staticmethod
+    def _e_desiderio(record: dict) -> bool:
+        categoria = str(record.get("category") or "").strip().upper()
+        libero = str(record.get("category_free") or "").strip().upper()
+        return categoria == "DESIDERIO" or libero == "DESIDERIO"
+
+    def _aggiorna_intuizioni(
+        self, records: Optional[list[dict]] = None, forza: bool = False
+    ) -> None:
+        """Mostra le tracce non-desiderio per stato, con limiti per gruppo."""
+        if records is None:
+            records = self._records_intuizioni
+        if records is None:
             return
+        self._records_intuizioni = records
+        firma = self._firma_file(self.ctrl.cognizione.intuitions_file)
+        if not forza and firma == self._firma_intuizioni:
+            return
+        self._firma_intuizioni = firma
+
         lay = self.lista_intuizioni.widget()._lay
         self._svuota(lay)
-
         gruppi: dict[str, list] = {s: [] for s in STATI_INTUIZIONE}
         visti: set[str] = set()
-        # Prima le tracce ancora attive, poi le archiviate; a parita' di
-        # stato resta davanti la piu' recente. Un duplicato archiviato non
-        # deve nascondere una traccia ancora disponibile o in riposo.
         ordinati = sorted(
-            reversed(records),
-            key=lambda item: str(item.get("status") or "AVAILABLE").upper()
-                              == "ARCHIVED",
+            records, key=self._timestamp_record, reverse=True
         )
         for r in ordinati:
-            stato = str(r.get("status") or "AVAILABLE")
+            if self._e_desiderio(r):
+                continue
+            stato = str(r.get("status") or "AVAILABLE").strip().upper()
+            if stato not in gruppi:
+                gruppi[stato] = []
             testo = " ".join(str(r.get("intuition_desire") or "").split())
             chiave = testo.casefold()
             if chiave and chiave in visti:
                 continue
             if chiave:
                 visti.add(chiave)
-            gruppi.setdefault(stato, []).append(r)
+            gruppi[stato].append(r)
+
         if not any(gruppi.values()):
             vuoto = QLabel("(nessuna intuizione)")
             vuoto.setObjectName("nota_lista")
@@ -2451,27 +2530,36 @@ class FinestraQt(QMainWindow):
             lay.addStretch()
             return
 
-        rimaste = MAX_SCHEDE_INTUIZIONI
         primo = True
         for stato, voci in gruppi.items():
             if not voci:
                 continue
             colore, titolo = STILE_STATO_QT.get(stato, (QT_MUTED, stato))
-            archiviate = stato == "ARCHIVED"
+            chiuso = stato in ("ARCHIVED", "EXPLORED")
+            espanso = (
+                self._mostra_archiviate if stato == "ARCHIVED"
+                else self._mostra_esplorate if stato == "EXPLORED"
+                else True
+            )
             testo_titolo = f"{titolo}  ·  {len(voci)}"
-            if archiviate:
-                testo_titolo += "   ▾" if self._mostra_archiviate else "   ▸"
+            if chiuso:
+                testo_titolo += "   ▾" if espanso else "   ▸"
             if not primo:
                 lay.addSpacing(8)
             primo = False
             et = self._titolo_gruppo(testo_titolo, colore)
-            if archiviate:
+            if chiuso:
                 et.setCursor(Qt.CursorShape.PointingHandCursor)
-                et.mousePressEvent = self._alterna_archiviate
+                et.mousePressEvent = (
+                    self._alterna_archiviate if stato == "ARCHIVED"
+                    else self._alterna_esplorate
+                )
             lay.addWidget(et)
-            if archiviate and not self._mostra_archiviate:
+            if chiuso and not espanso:
                 continue
-            for r in voci[:max(0, rimaste)]:
+
+            mostrate = voci[:MAX_SCHEDE_INTUIZIONI]
+            for r in mostrate:
                 tid = str(r.get("id") or "")
                 originale = " ".join(
                     str(r.get("intuition_desire") or "").split())
@@ -2492,39 +2580,69 @@ class FinestraQt(QMainWindow):
                     dettagli.append(f"{rinforzi} rinforzi")
                 lay.addWidget(self._scheda(
                     testo or "(senza testo)", colore,
-                    "  ·  ".join(dettagli), spenta=archiviate))
-                rimaste -= 1
+                    "  ·  ".join(dettagli), spenta=chiuso,
+                    selezionabile=True))
+            omesse = len(voci) - len(mostrate)
+            if omesse:
+                nota = QLabel(f"...e altre {omesse} non mostrate")
+                nota.setObjectName("nota_lista")
+                lay.addWidget(nota)
         lay.addStretch()
 
     def _alterna_archiviate(self, _event=None) -> None:
-        """Clic sul titolo ARCHIVIATE: apre/chiude il gruppo (come CTk)."""
         self._mostra_archiviate = not self._mostra_archiviate
-        self._aggiorna_intuizioni(forza=True)
+        self._aggiorna_intuizioni(self._records_intuizioni, forza=True)
+
+    def _alterna_esplorate(self, _event=None) -> None:
+        self._mostra_esplorate = not self._mostra_esplorate
+        self._aggiorna_intuizioni(self._records_intuizioni, forza=True)
 
     # ------------------------------------------------------------------
     # SEZ-09 DESIDERI — stesse regole della CTk
     # ------------------------------------------------------------------
-    def _aggiorna_desideri(self) -> None:
-        """Sintesi, esclusioni, dedup, date, contatori — come la CTk.
-
-        Finche' la sintesi non c'e' la riga e' in ATTESA (o esclusa): non
-        viene attribuito ad Isola un desiderio non verificato.
-        """
-        try:
-            records = self.ctrl.desideri()
-        except Exception:  # noqa: BLE001
+    def _aggiorna_desideri(
+        self, records: Optional[list[dict]] = None, forza: bool = False
+    ) -> None:
+        """Sintesi e dedup dei desideri; il rendering segue le firme file."""
+        if records is None:
+            records = self._records_intuizioni
+        if records is None:
             return
+        self._records_intuizioni = records
+        firma_sorgente = self._firma_file(self.ctrl.cognizione.intuitions_file)
+        try:
+            percorso_sintesi = self.ctrl._percorso_sintesi()
+        except Exception:  # noqa: BLE001
+            percorso_sintesi = Path(self.ctrl.memoria.uploads) / "isola_desideri_sintesi.json"
+        firma = (firma_sorgente, self._firma_file(percorso_sintesi))
+        if not forza and firma == self._firma_desideri:
+            return
+        self._firma_desideri = firma
+
         lay = self.lista_desideri.widget()._lay
         self._svuota(lay)
-
         in_attesa = 0
         esclusi = 0
         accodati: list = []
+        fonti_viste = set()
         visti: set = set()
         voci: list = []
-        for r in reversed(records):
+        desideri = [
+            r for r in records
+            if self._e_desiderio(r)
+            and str(r.get("status") or "AVAILABLE").strip().upper()
+                not in ("ARCHIVED", "EXPLORED")
+            and not r.get("archived_at")
+        ]
+        desideri.sort(key=self._timestamp_record, reverse=True)
+        for r in desideri:
             tid = str(r.get("id") or "")
             fonte = " ".join(str(r.get("intuition_desire") or "").split())
+            chiave_fonte = fonte.casefold()
+            if chiave_fonte and chiave_fonte in fonti_viste:
+                continue
+            if chiave_fonte:
+                fonti_viste.add(chiave_fonte)
             try:
                 sintesi = self.ctrl.sintesi_di(tid, fonte) if tid else ""
             except Exception:  # noqa: BLE001
@@ -2544,7 +2662,7 @@ class FinestraQt(QMainWindow):
                 in_attesa += 1
                 continue
             chiave = sintesi.casefold()
-            if chiave in visti:                # dedup, come la CTk
+            if chiave in visti:
                 continue
             visti.add(chiave)
             date = [
@@ -2559,7 +2677,7 @@ class FinestraQt(QMainWindow):
             voci.append((sintesi, date))
         if accodati:
             try:
-                self.ctrl.chiedi_sintesi(accodati)   # in background, non blocca
+                self.ctrl.chiedi_sintesi(accodati)
             except Exception:  # noqa: BLE001
                 pass
 
@@ -2573,9 +2691,21 @@ class FinestraQt(QMainWindow):
         if voci:
             lay.addWidget(self._titolo_gruppo(
                 f"APERTI  ·  {len(voci)}", QT_ACCENTO))
-        for testo, date in voci[:SINTESI_RIGHE]:
+        limite = len(voci) if self._mostra_tutti_desideri else SINTESI_RIGHE
+        for testo, date in voci[:limite]:
             riga_date = "   ".join(f"{ic} {txt}" for ic, txt in date)
-            lay.addWidget(self._scheda(testo, QT_ACCENTO, riga_date))
+            lay.addWidget(self._scheda(
+                testo, QT_ACCENTO, riga_date, selezionabile=True))
+        omessi = len(voci) - min(len(voci), limite)
+        if omessi:
+            nota = QLabel(
+                f"Mostra altri {omessi} ▸" if not self._mostra_tutti_desideri
+                else "Mostra meno ▾"
+            )
+            nota.setObjectName("nota_lista")
+            nota.setCursor(Qt.CursorShape.PointingHandCursor)
+            nota.mousePressEvent = self._alterna_desideri
+            lay.addWidget(nota)
         if in_attesa or esclusi:
             parti = []
             if in_attesa:
@@ -2587,6 +2717,10 @@ class FinestraQt(QMainWindow):
             nota.setWordWrap(True)
             lay.addWidget(nota)
         lay.addStretch()
+
+    def _alterna_desideri(self, _event=None) -> None:
+        self._mostra_tutti_desideri = not self._mostra_tutti_desideri
+        self._aggiorna_desideri(self._records_intuizioni, forza=True)
 
     # ------------------------------------------------------------------
     # SEZ-10 MEMORIA
@@ -2642,7 +2776,9 @@ class FinestraQt(QMainWindow):
         h.addWidget(num)
         return f
 
-    def _aggiorna_memoria(self) -> None:
+    def _aggiorna_memoria(
+        self, intuizioni: Optional[list[dict]] = None, forza: bool = False
+    ) -> None:
         """MEMORIA in gruppi leggibili: nessuna chiave tecnica, nessun
         dizionario a schermo, e gli stati a zero restano visibili.
 
@@ -2652,7 +2788,7 @@ class FinestraQt(QMainWindow):
         nome tecnico — mai nascosta.
         """
         try:
-            stats = self.ctrl.statistiche_memoria()
+            stats = self.ctrl.statistiche_memoria(intuizioni=intuizioni)
         except Exception:  # noqa: BLE001
             return
         lay = self.lista_memoria.widget()._lay
