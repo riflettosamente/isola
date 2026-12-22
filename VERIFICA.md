@@ -1,13 +1,13 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `3d2651b6bc991e3d21dd9e327ee898c36e832105` (sorgenti Passaggio 75).
-**Ultimo passaggio:** Passaggio 75 — ciclo autoriale continuativo.
+**Snapshot codice verificato:** `f58793efe76ec059a9518c0a9d4da80312a4f472` (sorgenti Passaggio 76).
+**Ultimo passaggio:** Passaggio 76 — normalizzazione apostrofo nelle destinazioni AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.18.1 | `878254f9d37af981c5b4667f5e909535019bef93` |
+| `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.28 | `f8c801aec7a98efa288a87ef95814057e1d00c28` |
 | `isola_finestra_qt_modificato.py` | 1.8.16 | `dda22274183aafd5ab790d42c5ceed0ca372c0a9` |
@@ -21,6 +21,19 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 76 — normalizzazione apostrofo nelle destinazioni AFK
+
+**Codice aggiornato su `main`:**
+- `isola_pianificatore.py` 0.18.2, blob `c44bbe7ddeb581b49b55d0649f5085b21aecf73f`.
+- Snapshot sorgenti: `f58793efe76ec059a9518c0a9d4da80312a4f472`.
+
+- Corretto il nome stanza nel prompt AFK: `giardino d'inverno`, con apostrofo ASCII canonico.
+- `sanitize_afk()` normalizza `’` e `‘` in `'` prima del confronto con `AFK_ALLOWED_ROOMS`. La whitelist resta invariata.
+- La correzione interessa il solo campo strutturato `luogo`; non altera la frase o gli altri campi della decisione.
+
+**Controlli statici:** verificati versione e costante `PLANNER_VERSION`, grafia canonica del prompt, ordine della normalizzazione prima della whitelist e assenza della variante tipografica nella destinazione del prompt.
+**Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio. Non è stato eseguito un test runtime con una risposta AFK reale.
 
 ## Passaggio 75 — ciclo autoriale continuativo
 
