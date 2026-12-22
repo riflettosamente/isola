@@ -2397,7 +2397,7 @@ In `isola_azioni.py`, `Azioni._aggiorna_matrice()` delega ora a `_scrivi_matrice
 
 ## Allineamento versione analisi
 
-**Versione corrente:** 2.82.0 — 21-12-2026
+**Versione corrente:** 2.83.0 — 21-12-2026
 
 Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono state verificate nuovamente sul branch `main`. Il fix del callback corporeo è consolidato nel commit finale `785744e902613a2232ceec6a1fbd957bf1cf0e02` e nella shell `isola_customtkinter.pyw` v1.8.11. Le versioni delle singole sezioni sono state ricondotte alla versione effettiva del documento.
 
@@ -3156,3 +3156,17 @@ PASSAGGIO 31 — PRIMA INTERFACCIA DEL GIARDINO DELLE POSSIBILITÀ
 Controlli statici: 12/12 asserzioni mirate positive su import, versione, sostituzione pagina, tre aree, sola lettura, elenco, creazione esplicita, salvataggio atomico e assenza di collegamenti autonomi.
 
 Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+
+## Passaggio 48 — registro delle attività effettive nel Giardino
+
+**Codice:**
+- `isola_giardino.py` 1.3.0: registro persistente JSONL e API per registrare/leggere operazioni concluse.
+- `isola_finestra_qt_modificato.py` 1.8.0: tab interno «Attività di Isola», con elenco e dettaglio delle operazioni registrate.
+
+Il registro ammette lettura di racconti, suggestioni e sensazioni, consultazione e osservazione di immagini, annotazione, pausa e ripresa. Ogni voce contiene timestamp, tipo di materiale, identificativo, titolo, esito, dettagli ed eventuale ID episodio. Le API non generano eventi di avvio o intenzione: il chiamante deve registrare la voce solo dopo l'operazione reale. La UI legge il registro, non inventa stati di attività.
+
+**Limite di questa fase:** il registro e la sua visualizzazione sono predisposti, ma non sono ancora collegati al flusso AFK né alle chiamate di lettura/visione. Il tab resterà vuoto finché non verrà realizzato il servizio operativo che consulta davvero il Giardino. Nessuna osservazione visiva viene simulata.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, prova runtime Windows o verifica di scrittura su archivio reale.
