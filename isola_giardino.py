@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.9.0
+Applica in modo tracciato e idempotente le valutazioni delle suggestioni.
+
 Versione 1.8.0
 Conserva proposte narrative come suggestioni autonome, con provenienza e diario.
 
@@ -17,6 +20,7 @@ e ripresa dalla fase precedente. Nessuna generazione automatica o chiamata LLM.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
@@ -31,7 +35,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.8.0"
+VERSIONE = "1.9.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -123,6 +127,7 @@ class ArchivioGiardino:
             else Path(__file__).resolve().parent / "Racconti"
         )
         self._lock_attivita = threading.Lock()
+        self._lock_suggestioni = threading.RLock()
 
     @property
     def registro_attivita_isola(self) -> Path:
@@ -736,6 +741,108 @@ class ArchivioGiardino:
             "suggestioni_collegate": collegate,
         }
 
+    def applica_valutazione_suggestione(
+        self,
+        contesto: dict[str, Any],
+        valutazione: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Applica una decisione cognitiva senza riscrivere l'idea originale.
+
+        Il contesto deve provenire dalla lettura in sola lettura della stessa
+        suggestione. Il confronto del contenuto evita valutazioni obsolete;
+        un'impronta persistente impedisce di annotare due volte la stessa scelta.
+        """
+        if not isinstance(contesto, dict) or not contesto.get("sola_lettura"):
+            raise ValueError("Serve il contesto in sola lettura della suggestione.")
+        if not isinstance(valutazione, dict):
+            raise ValueError("La valutazione deve essere strutturata.")
+        if (
+            valutazione.get("stato") != "VALUTAZIONE_NON_APPLICATA"
+            or valutazione.get("richiede_applicazione_esplicita") is not True
+        ):
+            raise ValueError("La valutazione non è valida o risulta già applicata.")
+
+        metadati_contesto = contesto.get("metadati")
+        if not isinstance(metadati_contesto, dict):
+            raise ValueError("I metadati originali non sono disponibili.")
+        identificativo = str(metadati_contesto.get("id") or "").strip()
+        titolo = str(metadati_contesto.get("titolo") or "").strip()
+        if (
+            not identificativo
+            or str(valutazione.get("id") or "").strip() != identificativo
+            or str(valutazione.get("titolo") or "").strip() != titolo
+        ):
+            raise ValueError("La valutazione non corrisponde alla suggestione letta.")
+
+        decisione = str(valutazione.get("decisione") or "").strip().casefold()
+        motivazione = str(valutazione.get("motivazione") or "").strip()[:1400]
+        aspetto = str(valutazione.get("aspetto_da_ripensare") or "").strip()[:800]
+        prossimo = str(valutazione.get("prossimo_passaggio") or "").strip()[:800]
+        if decisione not in {"mantieni", "rielabora", "metti_in_disparte"}:
+            raise ValueError("Decisione sulla suggestione non riconosciuta.")
+        if not motivazione or not prossimo:
+            raise ValueError("La valutazione non contiene motivazione e prossimo passaggio.")
+        if decisione == "rielabora" and not aspetto:
+            raise ValueError("La rielaborazione richiede un aspetto da ripensare.")
+        if decisione != "rielabora":
+            aspetto = ""
+
+        contenuto_atteso = str(contesto.get("contenuto") or "")
+        if not contenuto_atteso.strip():
+            raise ValueError("Il contesto non contiene l'idea originale.")
+        payload_impronta = json.dumps(
+            {
+                "id": identificativo, "titolo": titolo,
+                "contenuto": contenuto_atteso, "decisione": decisione,
+                "motivazione": motivazione, "aspetto": aspetto,
+                "prossimo": prossimo,
+            },
+            ensure_ascii=False, sort_keys=True,
+        )
+        impronta = hashlib.sha256(payload_impronta.encode("utf-8")).hexdigest()
+
+        with self._lock_suggestioni:
+            cartella = self._cartella_suggestione(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            if str(metadati.get("titolo") or "").strip() != titolo:
+                raise ErroreGiardino("Il titolo della suggestione è cambiato dopo la valutazione.")
+            percorso_contenuto = cartella / "suggestione.md"
+            contenuto_corrente = percorso_contenuto.read_text(encoding="utf-8")
+            if contenuto_corrente != contenuto_atteso:
+                raise ErroreGiardino("La suggestione è cambiata dopo la valutazione: occorre rileggerla.")
+            applicata = metadati.get("ultima_valutazione_applicata")
+            if isinstance(applicata, dict) and applicata.get("impronta") == impronta:
+                return {
+                    "id": identificativo, "decisione": decisione,
+                    "stato": str(metadati.get("stato") or "NUOVA"),
+                    "applicata": True, "gia_applicata": True,
+                    "contenuto_modificato": False,
+                }
+
+            nota = [f"Decisione di Isola: {decisione}.", f"Motivazione: {motivazione}"]
+            if aspetto:
+                nota.append(f"Aspetto da ripensare: {aspetto}")
+            nota.append(f"Prossimo passaggio: {prossimo}")
+            annotazione = "\n\n".join(nota)
+            if decisione == "metti_in_disparte":
+                risultato = self.metti_suggestione_in_disparte(identificativo, motivo=annotazione)
+                stato_finale = risultato["stato"]
+            else:
+                self.annota_evoluzione_suggestione(identificativo, annotazione, categoria="decisione")
+                stato_finale = str(metadati.get("stato") or "NUOVA")
+
+            metadati_finali = _leggi_json(percorso_meta)
+            metadati_finali["ultima_valutazione_applicata"] = {
+                "impronta": impronta, "decisione": decisione,
+                "applicata_il": _ora_iso(),
+            }
+            _scrivi_json(percorso_meta, metadati_finali)
+            return {
+                "id": identificativo, "decisione": decisione, "stato": stato_finale,
+                "applicata": True, "gia_applicata": False,
+                "contenuto_modificato": False, "aspetto_da_ripensare": aspetto,
+            }
     def crea_suggestione(
         self,
         titolo: str,
