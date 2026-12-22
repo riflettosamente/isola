@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.26.0
+Registra nel diario la validazione finale e il completamento autorizzato.
+
 Versione 1.25.0
 Introduce la certificazione finale del manoscritto e protegge COMPLETATO.
 
@@ -62,7 +65,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.25.0"
+VERSIONE = "1.26.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -178,6 +181,7 @@ class ArchivioGiardino:
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
             "REVISIONE_RACCONTO", "AVVIO_RACCONTO", "IDEAZIONE_RACCONTO",
             "RIFLESSIONE_RACCONTO", "VALUTAZIONE_NOTA_EMI",
+            "VALIDAZIONE_FINALE", "COMPLETAMENTO_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
