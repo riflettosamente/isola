@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.26
+version: 0.9.27
+
+0.9.27 — IDEAZIONE DEL PROGETTO NARRATIVO
+  Isola sviluppa il dossier di innesco senza scrivere capitoli.
 
 0.9.26 — CONTESTO NARRATIVO E DOSSIER DI INNESCO
   Le riletture di un racconto in pausa ricevono anche il dossier innesco;
@@ -2049,6 +2052,93 @@ class IsolaCognitiveEngine:
             "stato": "PROPOSTA_RIELABORAZIONE_NON_SALVATA",
             "richiede_salvataggio_esplicito": True,
         }
+
+    def idea_progetto_racconto(
+        self, contesto: dict[str, Any],
+        dossier: Optional[dict[str, Any]] = None,
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Formula il dossier di ideazione senza scrivere il manoscritto."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il progetto letto in sola lettura.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del progetto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        fase = str(metadati.get("fase") or "").strip().upper()
+        innesco = str(contesto.get("innesco") or "").strip()
+        if not identificativo or not titolo or fase not in {"INNESCO", "IDEAZIONE"} or not innesco:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        materiali = ""
+        if isinstance(dossier, dict) and dossier.get("sola_lettura") is True:
+            materiali = str(dossier.get("contesto") or "").strip()[:3500]
+        system_prompt = (
+            "Sei Isola e stai ideando un tuo progetto narrativo nel Giardino delle Possibilità. "
+            "Il servizio linguistico aiuta a formulare e ordinare le idee, ma la scelta creativa "
+            "e la responsabilità autoriale appartengono a Isola. Sviluppa il dossier di innesco "
+            "senza tradirne il nucleo. Progetta logline, tema e domanda narrativa, trama, "
+            "personaggi con desideri e conflitti, ambientazione, punto di vista, voce, tono, "
+            "stile e struttura in parti o capitoli. Indica anche le questioni ancora aperte: "
+            "non fingere che ogni scelta sia definitiva. Non scrivere scene, dialoghi o capitoli, "
+            "non modificare il manoscritto e non attribuire a Emi ricordi non espressi. "
+            "Restituisci solo JSON con logline, tema, trama, personaggi (array di oggetti con "
+            "nome, ruolo, desiderio, conflitto), ambientazione, punto_di_vista, voce_stile, "
+            "struttura, questioni_aperte (array), motivazione e prossimo_passaggio."
+        )
+        user_content = (
+            f"Titolo provvisorio: {titolo}\nFase: {fase}\n\nDOSSIER DI INNESCO:\n{innesco[:5000]}"
+            f"\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-1800:]}"
+            f"\n\nNOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1600:]}"
+            f"\n\nMATERIALI INTERIORI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente.'}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [{"role": "system", "content": system_prompt},
+                         {"role": "user", "content": user_content}],
+            "temperature": 0.35, "max_tokens": 1500, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Ideazione del racconto priva di JSON valido")
+            return None
+        campi = {k: str(dati.get(k) or "").strip() for k in (
+            "logline", "tema", "trama", "ambientazione", "punto_di_vista",
+            "voce_stile", "struttura", "motivazione", "prossimo_passaggio"
+        )}
+        personaggi = dati.get("personaggi")
+        questioni = dati.get("questioni_aperte")
+        if (not all(campi.values()) or not isinstance(personaggi, list) or not personaggi
+                or not isinstance(questioni, list)):
+            return None
+        blocchi = [f"# Ideazione: {titolo}", "## Logline", campi["logline"],
+                   "## Tema e domanda narrativa", campi["tema"], "## Trama",
+                   campi["trama"], "## Personaggi"]
+        for p in personaggi[:12]:
+            if isinstance(p, dict) and str(p.get("nome") or "").strip():
+                blocchi.extend([
+                    f"### {str(p.get('nome')).strip()}",
+                    f"Ruolo: {str(p.get('ruolo') or '').strip()}",
+                    f"Desiderio: {str(p.get('desiderio') or '').strip()}",
+                    f"Conflitto: {str(p.get('conflitto') or '').strip()}",
+                ])
+        blocchi.extend(["## Ambientazione", campi["ambientazione"],
+                        "## Punto di vista", campi["punto_di_vista"],
+                        "## Voce e stile", campi["voce_stile"],
+                        "## Struttura", campi["struttura"], "## Questioni ancora aperte"])
+        blocchi.extend(f"- {str(x).strip()}" for x in questioni[:12] if str(x).strip())
+        contenuto = "\n\n".join(x for x in blocchi if x).strip()
+        if len(contenuto) < 250 or len(contenuto) > 14000:
+            return None
+        return {"id": identificativo, "titolo": titolo, "contenuto": contenuto,
+                "motivazione": campi["motivazione"], "prossimo_passaggio": campi["prossimo_passaggio"],
+                "stato": "IDEAZIONE_NON_SALVATA", "richiede_salvataggio_esplicito": True}
 
     def scrivi_passaggio_racconto(
         self, contesto: dict[str, Any],
