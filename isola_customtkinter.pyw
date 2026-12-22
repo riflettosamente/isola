@@ -1352,7 +1352,7 @@ class CicloPonte:
                                 esito="Dossier ideativo salvato; fase BOZZETTO",
                                 dettagli=(
                                     str(proposta_ideazione.get("motivazione") or "")
-                                    + "\\nProssimo passaggio: "
+                                    + "\nProssimo passaggio: "
                                     + str(proposta_ideazione.get("prossimo_passaggio") or "")
                                 ),
                                 episode_id=episode_id,
