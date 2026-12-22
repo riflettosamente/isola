@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.5.0
-Espone gli stati di scelta e avvio della lettura durante la consultazione AFK.
+Versione 1.6.0
+Prepara il contesto completo per rileggere un racconto in pausa, senza modificarlo.
 
 Versione 1.3.0
 Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.5.0"
+VERSIONE = "1.6.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -389,6 +389,46 @@ class ArchivioGiardino:
             "manoscritto": leggi_opzionale("racconto.md"),
             "diario": leggi_opzionale("diario_lavoro.md"),
             "note_emi": leggi_opzionale("appunti_Emi.md"),
+        }
+
+    def prepara_contesto_ripresa_racconto(
+        self, identificativo: str
+    ) -> dict[str, Any]:
+        """Prepara la rilettura completa di un racconto in pausa, senza mutarlo.
+
+        Restituisce manoscritto, diario, appunti di Emi, fase sospesa e punto
+        di ripresa. Non cambia la fase, non scrive nel diario e non avvia
+        alcuna generazione: il chiamante decide quando effettuare la ripresa.
+        """
+        dati = self.leggi_racconto(identificativo)
+        metadati = dati["metadati"]
+        fase_corrente = str(metadati.get("fase") or "").strip().upper()
+        if fase_corrente != "PAUSA":
+            raise ErroreGiardino(
+                "La preparazione della ripresa richiede un racconto in pausa."
+            )
+
+        fase_precedente = str(
+            metadati.get("fase_precedente") or "IDEAZIONE"
+        ).strip().upper()
+        if fase_precedente not in FASI_RACCONTO or fase_precedente in {
+            "PAUSA", "COMPLETATO"
+        }:
+            fase_precedente = "IDEAZIONE"
+
+        return {
+            "id": str(metadati.get("id") or identificativo),
+            "titolo": str(metadati.get("titolo") or "Senza titolo"),
+            "stato": "PAUSA",
+            "fase_da_riprendere": fase_precedente,
+            "punto_ripresa": str(metadati.get("punto_ripresa") or "").strip(),
+            "manoscritto": dati["manoscritto"],
+            "diario": dati["diario"],
+            "note_emi": dati["note_emi"],
+            "ordine_rilettura": (
+                "manoscritto", "diario", "note_emi"
+            ),
+            "sola_lettura": True,
         }
 
     def aggiungi_nota_emi(self, identificativo: str, testo: str) -> dict[str, str]:
