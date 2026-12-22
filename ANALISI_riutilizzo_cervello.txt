@@ -1,6 +1,6 @@
-version: 3.43.0
+version: 3.44.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.43.0 — 22-12-2026
+Versione: 3.44.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 60 c72cdb12ae825a888ae5a6821d93635dffd8a6ad.
+- Snapshot del codice analizzato: commit Passaggio 61 0d5930fe183e5dd09a51d1e138939af78eacf66f.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 61 — DOSSIER AUTORIALE DALLE FONTI INTERIORI
+
+- `isola_cognitive_engine.py` passa alla versione 0.9.16 con `prepara_materiali_narrativi(tema, ...)`.
+- Il metodo raccoglie in sola lettura i pensieri pertinenti da `isola_thoughts.jsonl`, le intuizioni/desideri ancora aperti da `isola_intuizioni.jsonl` (inclusi gli stati RESTING/AVAILABLE) e i documenti `.md` pertinenti presenti in `discussione`.
+- La selezione è deterministica e lessicale, ordinata per pertinenza e data. Il risultato conserva identificativi, categorie, date, nomi dei documenti e riferimenti di provenienza; ha un budget massimo di caratteri.
+- Il metodo non usa `get_internal_memory_context()`, non cambia focus o RNG, non consuma intuizioni, non scrive file e non chiama LM Studio. `sola_lettura=True` rende esplicito il contratto.
+- Limite: non scrive ancora una suggestione o un manoscritto e non avvia il ciclo narrativo. Le corrispondenze sono letterali, non semantiche; la scelta creativa resta da progettare.
 
 PASSAGGIO 60 — API AUTORIALI E DESCRIZIONE DEL RACCONTO
 
