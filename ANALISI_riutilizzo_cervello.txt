@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: da aggiornare dopo il commit documentale.
+- Snapshot del codice analizzato: commit modulo Passaggio 35 7249c8ec87c4f36febff775c56096a3a0b4cf0c7.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
