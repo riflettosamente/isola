@@ -910,7 +910,7 @@ class CicloPonte:
                     )
                 else:
                     LOGGER.warning(
-                        "Materiale letto ma non accodato: il Motore Cognitivo ha gia' un materiale pendente"
+                        "Materiale letto ma non accodato: la coda dei materiali del Motore Cognitivo e' piena"
                     )
             else:
                 LOGGER.warning("Motore Cognitivo privo dell'API per il contesto del Giardino")
