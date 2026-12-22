@@ -1,6 +1,6 @@
-version: 3.40.0
+version: 3.41.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.40.0 — 22-12-2026
+Versione: 3.41.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,23 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 57 007aae2ec7a0dd07a13e9e0ccf7dace7d1d15acf.
-- Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. La sospensione resta attiva anche se l'episodio è in pausa o in attesa di Emi; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita dal Giardino.
+- Snapshot del codice analizzato: commit Passaggio 58 ef8322e4c41d72d00346b6ef181b56fb8c0a00da.
+- Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 58 — CONTRATTO DI PRESENZA OPERATIVA PER IL LAVORO NARRATIVO
+
+- `isola_controllore.py` passa alla versione 1.7.0.
+- Il Controllore espone `entra_giardino()` ed `esci_giardino()`: il futuro worker dei racconti dovrà dichiarare l'ingresso quando inizia un'attività reale del Giardino e mantenere il contesto attivo durante le pause del racconto.
+- La proprietà `giardino_operativo` rende leggibile lo stato unificato: presenza logica esplicita oppure episodio AFK Giardino già esistente.
+- Il gate dei Pensieri già introdotto al Passaggio 57 usa lo stato unificato senza ulteriori modifiche: worker in corso, accodamento tardivo e visualizzazione della coda rispettano anche la presenza esplicita.
+- Le API non avviano worker, non generano testo e non modificano file del racconto. Non sono ancora invocate da un ciclo narrativo, che resta da progettare e implementare.
+- Nessuna dipendenza dal tab Qt selezionato o dalla posizione fisica. Chat e servizi di memoria restano disponibili.
+
+Controlli statici: da completare con refetch finale.
+Non eseguiti: `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
 
 PASSAGGIO 57 — ESCLUSIVITÀ OPERATIVA DEL GIARDINO
