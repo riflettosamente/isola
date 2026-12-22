@@ -2197,7 +2197,7 @@ class FinestraQt(QMainWindow):
             elif indice == 1:
                 self._aggiorna_desideri(records, forza=forza)
             else:
-                    self._aggiorna_memoria(records, forza=forza)
+                self._aggiorna_memoria(records, forza=forza)
         except Exception:  # noqa: BLE001 — un pannello non blocca gli altri
             return
 
@@ -2697,11 +2697,12 @@ class FinestraQt(QMainWindow):
             lay.addWidget(self._scheda(
                 testo, QT_ACCENTO, riga_date, selezionabile=True))
         omessi = len(voci) - min(len(voci), limite)
-        if omessi:
-            nota = QLabel(
-                f"Mostra altri {omessi} ▸" if not self._mostra_tutti_desideri
-                else "Mostra meno ▾"
+        if len(voci) > SINTESI_RIGHE:
+            testo_toggle = (
+                f"Mostra altri {omessi} ▸"
+                if not self._mostra_tutti_desideri else "Mostra meno ▾"
             )
+            nota = QLabel(testo_toggle)
             nota.setObjectName("nota_lista")
             nota.setCursor(Qt.CursorShape.PointingHandCursor)
             nota.mousePressEvent = self._alterna_desideri
