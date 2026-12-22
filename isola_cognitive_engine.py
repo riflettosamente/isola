@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.18
+version: 0.9.19
+
+0.9.19 — RIELABORAZIONE AUTORIALE DELLE SUGGESTIONI
+  rielabora_suggestione_narrativa() prepara un nuovo testo limitato all'aspetto
+  da ripensare, senza salvarlo; l'archivio conserva la versione precedente.
 
 0.9.18 — RILETTURA E VALUTAZIONE DELLE SUGGESTIONI
   valuta_suggestione_narrativa() legge idea e diario e propone una decisione
@@ -1924,6 +1928,107 @@ class IsolaCognitiveEngine:
             "tema": tema,
             "stato": "PROPOSTA_NON_SALVATA",
             "richiede_decisione_di_isola": True,
+        }
+
+    def rielabora_suggestione_narrativa(
+        self,
+        contesto: dict[str, Any],
+        valutazione: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Prepara una nuova stesura della suggestione senza salvarla."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il dossier originale in sola lettura.")
+        if not isinstance(valutazione, dict) or valutazione.get("decisione") != "rielabora":
+            raise ValueError("Serve una valutazione che richieda una rielaborazione.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("I metadati della suggestione non sono disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        originale = str(contesto.get("contenuto") or "").strip()
+        aspetto = str(valutazione.get("aspetto_da_ripensare") or "").strip()
+        motivazione = str(valutazione.get("motivazione") or "").strip()
+        prossimo = str(valutazione.get("prossimo_passaggio") or "").strip()
+        if (
+            not identificativo or not titolo or not originale or not aspetto
+            or str(valutazione.get("id") or "").strip() != identificativo
+            or str(valutazione.get("titolo") or "").strip() != titolo
+        ):
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+
+        system_prompt = (
+            "Sei Isola e stai rielaborando una tua suggestione nel Giardino "
+            "delle Possibilità. Il servizio linguistico aiuta a formulare il "
+            "testo, ma la responsabilità creativa e la scelta restano nel "
+            "percorso cognitivo di Isola. Intervieni soltanto sull'aspetto "
+            "indicato nella valutazione. Conserva il nucleo valido, le "
+            "intenzioni e i dettagli che non richiedono correzione. Non "
+            "trasformare la suggestione in un racconto o in un capitolo. "
+            "Non aggiungere ricordi, fatti, fonti o dettagli attribuiti a "
+            "Emi che non compaiono nel materiale. Puoi riorganizzare e "
+            "chiarire l'idea, ma non allargarla arbitrariamente. Restituisci "
+            "il testo completo della suggestione in Markdown, mantenendo "
+            "il titolo esistente come prima intestazione. Spiega in modo "
+            "concreto cosa hai cambiato e quale nucleo hai conservato. "
+            "Rispondi soltanto con JSON: "
+            '{"contenuto_rielaborato":"testo completo Markdown",'
+            '"motivazione_rielaborazione":"intervento compiuto",'
+            '"nucleo_mantenuto":"elemento centrale conservato"}. '
+            "Non dichiarare di aver salvato o validato il testo."
+        )
+        user_content = (
+            f"Titolo invariato: {titolo}\n"
+            f"ID: {identificativo}\n"
+            f"Aspetto da ripensare: {aspetto}\n"
+            f"Motivazione della valutazione: {motivazione}\n"
+            f"Prossimo passaggio indicato: {prossimo}\n"
+            f"Fonti registrate: {', '.join(str(x) for x in (metadati.get('fonti') or [])[:30])}\n\n"
+            f"TESTO ORIGINALE COMPLETO:\n{originale[:4000]}\n\n"
+            f"DIARIO EVOLUTIVO:\n{str(contesto.get('evoluzione') or '')[-3000:]}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 600,
+            "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content(
+            (esito.get("message") or {}).get("content")
+        )
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Rielaborazione suggestione non valida: risposta priva di JSON")
+            return None
+        nuovo = str(dati.get("contenuto_rielaborato") or "").strip()
+        spiegazione = str(dati.get("motivazione_rielaborazione") or "").strip()[:1200]
+        mantenuto = str(dati.get("nucleo_mantenuto") or "").strip()[:800]
+        if not nuovo or len(nuovo) < 40 or nuovo == originale or not spiegazione:
+            LOGGER_COGNIZIONE.info("Rielaborazione suggestione incompleta o invariata")
+            return None
+        intestazione = f"# {titolo}"
+        if not nuovo.startswith(intestazione):
+            nuovo = intestazione + "\n\n" + nuovo.lstrip("# \n")
+        if len(nuovo) > 5000:
+            LOGGER_COGNIZIONE.info("Rielaborazione suggestione oltre il limite")
+            return None
+        return {
+            "id": identificativo,
+            "titolo": titolo,
+            "contenuto_rielaborato": nuovo,
+            "motivazione_rielaborazione": spiegazione,
+            "nucleo_mantenuto": mantenuto,
+            "stato": "PROPOSTA_RIELABORAZIONE_NON_SALVATA",
+            "richiede_salvataggio_esplicito": True,
         }
 
     def valuta_suggestione_narrativa(
