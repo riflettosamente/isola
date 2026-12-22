@@ -1,6 +1,6 @@
-version: 3.48.0
+version: 3.49.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.48.0 — 22-12-2026
+Versione: 3.49.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,45 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 65, commit a52c492c19c9ff66142691ce5edb97f70dd49373.
+- Snapshot del codice analizzato: Passaggio 66, commit 81f7d0ef5913e10b25da5a66e518a0586cbdfdc4.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 66 — VALUTAZIONE AUTONOMA DELLE SUGGESTIONI NEL CICLO AFK
+
+- `isola_giardino.py` passa alla versione 1.9.1. `leggi_suggestione()`
+  marca esplicitamente il dossier come `sola_lettura=True`, requisito
+  condiviso dai metodi cognitivi e dall'applicazione della decisione.
+  Il registro ammette inoltre gli eventi di valutazione e applicazione.
+- `isola_customtkinter.pyw` passa alla versione 1.8.19. Nel worker già
+  esistente del CicloPonte, dopo una consultazione AFK che seleziona una
+  suggestione, Isola rilegge dossier, testo, fonti e diario evolutivo,
+  invoca `valuta_suggestione_narrativa()` del Motore Cognitivo e passa
+  l'esito a `applica_valutazione_suggestione()` dell'archivio.
+- Le decisioni vengono applicate secondo il contratto del Passaggio 65:
+  mantenere e rielaborare aggiungono una nota al diario; mettere in disparte
+  usa lo stato `IN_DISPARTE`. La rielaborazione non riscrive il testo.
+- Ogni fase è pubblicata nell'episodio AFK: rilettura, valutazione in corso,
+  valutazione completata con motivazione e prossimo passaggio, applicazione
+  in corso e decisione applicata. Se Emi torna, AFK viene disattivato o
+  l'episodio termina, le fasi successive vengono interrotte.
+- `isola_finestra_qt_modificato.py` passa alla versione 1.8.6 e mostra
+  queste fasi nel pannello Attività di Isola. Valutazione e applicazione
+  concluse vengono anche conservate nel registro persistente del Giardino.
+- La consultazione casuale già esistente non viene trasformata in una
+  valutazione obbligatoria: il ciclo valuta una suggestione soltanto quando
+  è quella effettivamente selezionata. Racconti e sensazioni mantengono il
+  loro percorso precedente.
+- Il materiale letto continua a essere consegnato alla coda cognitiva già
+  esistente per una riflessione successiva; il gate del Controllore mantiene
+  sospesi i Pensieri autonomi finché Isola resta nel Giardino.
+- Nessun nuovo motore, worker dedicato o parametro LLM. Non viene scritto
+  alcun racconto e non viene riscritta la suggestione durante la valutazione.
+
+**Controlli statici:** 14/14 asserzioni mirate positive sul sorgente aggiornato; refetch finale di codice e documentazione da completare.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 65 — APPLICAZIONE DELLE VALUTAZIONI DELLE SUGGESTIONI
 
