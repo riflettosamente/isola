@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** 73847b16735fff807660260f885fcd1a326d2cd1
-**Ultimo passaggio:** ciclo di lavoro dei racconti nel Giardino (Passaggio 43).
+**Ultimo passaggio:** identità grafica del Giardino (Passaggio 44).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.5.1 | `08dfe154895c794e30bf85b0be2884788dba8660` |
+| `isola_finestra_qt_modificato.py` | 1.5.4 | `5aad6a6b5ebb236239c8399de97427a8ec6cb853` |
 | `isola_giardino.py` | 0.9.0 | `08fabb7869aafdf8b6731e126051e5f79034a543` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
@@ -21,6 +21,24 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 44 — identità grafica del Giardino
+
+**Codice:** `isola_finestra_qt_modificato.py` 1.5.4, blob
+`5aad6a6b5ebb236239c8399de97427a8ec6cb853`.
+**Commit codice:** `9de5632b2de54ff5431ece2fedb169f487ab9abf`.
+
+- La pagina principale del Giardino usa il fondo ardesia `QT_BG`; le pagine interne Suggestioni e Registro delle Sensazioni usano la superficie `QT_PANEL`.
+- I tre contenitori hanno objectName dedicati e regole QSS esplicite: non dipendono più dal colore di default dei widget Qt.
+- L'intestazione RACCONTI adotta il titolo ambra `titolo_card`, come le intestazioni del Motore Cognitivo.
+- I controlli standard continuano a usare il QSS condiviso: editor, liste, filtri, pulsanti, schede, selezioni e scrollbar mantengono palette e stati coerenti.
+- Nessuna modifica a layout, azioni, dati o comportamento funzionale del Giardino.
+
+**Controlli statici:** 8/8 asserzioni mirate positive dopo refetch.
+
+**Non eseguiti:** `py_compile`, test GUI, prova visiva su Windows o test runtime.
+
+---
 
 ## Passaggio 43 — ciclo di lavoro dei racconti nel Giardino
 
