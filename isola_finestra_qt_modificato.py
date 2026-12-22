@@ -2175,6 +2175,11 @@ class FinestraQt(QMainWindow):
                     "\n\nRilettura non completata: "
                     + str(consultazione.get("dettaglio") or "il manoscritto salvato resta invariato.")
                 )
+            elif stato_consultazione == "ATTESA_CONTRIBUTO_EMI":
+                dettaglio_consultazione = (
+                    "\n\nIsola ha chiesto un contributo a Emi e attende una sua nota prima di riprendere."
+                    "\nIl manoscritto resta invariato."
+                )
             elif stato_consultazione == "RIFLESSIONE_AUTORIALE_IN_CORSO":
                 dettaglio_consultazione = (
                     "\n\nIsola sta riflettendo sul lavoro appena scritto e sta scegliendo come proseguire."
