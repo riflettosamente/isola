@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** fb8d5b472807ad7d91ba293c42df1afcb2c63d75
-**Ultimo passaggio:** cache LRU/TTL e sessione HTTP persistente per Visione Web.
+**HEAD codice:** a10fb4b806be8ff84d61e74f60e01d0263d5c66e
+**Ultimo passaggio:** cache HTTP Visione Web e lettura presenza su variazione del file.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,12 +11,32 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.2 | `6b2dab48672bd51e21b168072bb260ef3f0c5dbc` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
-| `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
+| `isola_controllore.py` | 1.4.8 | `dd1a421b016ec2e7e640a000810e74f03136a440` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.0 | `0f7c8774230dc576764dae20c13b310be1390cea` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.4 | `9a300b2129a99c1ea59559b87db42bb9da6ccfe6` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 7 — lettura presenza solo quando cambia il file
+
+**Codice:** `isola_controllore.py` v1.4.8  
+**Commit codice:** `a10fb4b806be8ff84d61e74f60e01d0263d5c66e`  
+**Blob:** `dd1a421b016ec2e7e640a000810e74f03136a440`
+
+Modifiche:
+- `_saluta_ricongiungimento()` controlla la firma del file `isola_stato_corporeo.txt` con `stat()`.
+- La lettura e il parsing tramite `leggi_presenza()` avvengono solo se cambiano `mtime_ns` o dimensione.
+- File assente/illeggibile: una firma sentinella evita di ripetere la lettura ad ogni tick; la comparsa o modifica successiva del file riattiva il controllo.
+- La logica del fronte di ricongiungimento e i gate chat/voce restano invariati.
+
+Il dispatcher report AFK non è stato modificato: la callback avvia un nuovo worker dopo aver liberato quello precedente, quindi non c'è ricorsione sincrona sullo stesso stack.
+
+**Controlli statici:** import della costante `FILE_STATO`; firma `(mtime_ns, size)`; skip su firma invariata; sentinella per file assente/illeggibile; documentazione allineata al commit.
+
+**Non ancora verificato:** `py_compile`, test su filesystem Windows, test runtime del movimento e del saluto.
+
+---
 
 ## Passaggio 6 — cache e sessione HTTP della Visione Web
 
