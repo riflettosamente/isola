@@ -2276,7 +2276,7 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 ## Passaggio 38 — pausa e ripresa delle suggestioni
 
 **Codice:**
-- `isola_giardino.py` 0.8.0, blob `631d83aa9cde2cbc86fc9727e32bd4e35141b788`.
+- `isola_giardino.py` 0.8.0, blob `1cb420841ecc2e604ba766adb03b03c0c4473a58`.
 
 - `metti_suggestione_in_disparte()` salva lo stato precedente, imposta `IN_DISPARTE` e annota la motivazione.
 - `riprendi_suggestione()` ripristina lo stato precedente; se mancante/non valido usa `IN_MATURAZIONE`.
