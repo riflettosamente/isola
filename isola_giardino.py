@@ -566,6 +566,8 @@ class ArchivioGiardino:
             metadati["prossimo_intervento_autoriale"] = "approfondisci"
         elif decisione == "discuti_con_emi":
             metadati["prossimo_intervento_autoriale"] = "chiedi_contributo_emi"
+        elif decisione == "mantieni_in_sospeso" and metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+            metadati["prossimo_intervento_autoriale"] = "continua_scrittura"
         diario = cartella / "diario_lavoro.md"
         diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
         blocco = (
@@ -606,7 +608,6 @@ class ArchivioGiardino:
             metadati["prossimo_intervento_autoriale"] = "approfondisci"
         metadati["note_emi"] = registro
         metadati["aggiornato_il"] = timestamp
-        _scrivi_json(percorso, metadati)
         diario = cartella / "diario_lavoro.md"
         precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
         ids = ", ".join(str(x.get("id")) for x in pendenti)
@@ -616,6 +617,11 @@ class ArchivioGiardino:
             "Il confronto è stato dichiarato concluso da Emi; la decisione autoriale originale resta conservata.\n"
         )
         _scrivi_atomico(diario, precedente.rstrip() + "\n\n" + blocco)
+        try:
+            _scrivi_json(percorso, metadati)
+        except Exception:
+            _scrivi_atomico(diario, precedente)
+            raise
         return {"id": identificativo, "note": len(pendenti), "timestamp": timestamp}
 
     def crea_racconto(self, titolo: str) -> dict[str, str]:
