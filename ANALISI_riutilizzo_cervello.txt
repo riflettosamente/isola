@@ -1,6 +1,6 @@
-version: 3.44.0
+version: 3.45.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.44.0 — 22-12-2026
+Versione: 3.45.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,20 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 61 8f314a58f8e045174bb93f5c6f43036992709131.
+- Snapshot del codice analizzato: commit Passaggio 62 61b9b69fc91d7ef5d08bd741e8ee0826821ab23a.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 62 — ELABORAZIONE DI UNA PROPOSTA NARRATIVA
+
+- `isola_cognitive_engine.py` passa alla versione 0.9.17 con `elabora_suggestione_narrativa(dossier, cancel_check=None)`.
+- Il metodo accetta esclusivamente un dossier marcato `sola_lettura` e con tema, contenuto e fonti effettivamente presenti.
+- Usa `self.llm.interprete()` e quindi il worker unico e la priorità già assegnata all'interprete. Non apre connessioni, worker o richieste parallele e non modifica i parametri esistenti di chat/pensiero.
+- Il prompt tratta il modello come servizio linguistico del processo creativo di Isola: richiede titolo provvisorio, idea centrale, motivazione, direzione possibile e riferimenti esatti alle fonti. Non chiede di scrivere il racconto.
+- Il risultato viene validato e restituito come `PROPOSTA_NON_SALVATA`; le fonti dichiarate sono filtrate contro quelle realmente presenti nel dossier. Non crea file, non modifica suggestioni o manoscritti e non avvia attività AFK.
+- Limite: il metodo non è ancora collegato a un worker o alla UI del Giardino; nessuna proposta viene generata autonomamente finché il ciclo narrativo non sarà orchestrato e autorizzato.
 
 PASSAGGIO 61 — DOSSIER AUTORIALE DALLE FONTI INTERIORI
 
