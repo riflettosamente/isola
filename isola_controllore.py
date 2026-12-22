@@ -2,7 +2,7 @@
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
 version: 1.7.0
 
-1.7.0 — CONTESO OPERATIVO ESPLICITO DEL GIARDINO
+1.7.0 — CONTESTO OPERATIVO ESPLICITO DEL GIARDINO
   Aggiunge entra_giardino()/esci_giardino() come contratto per il futuro
   worker narrativo. Il contesto resta attivo anche durante una pausa e
   si somma alla rilevazione degli episodi AFK Giardino già esistenti.
