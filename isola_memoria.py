@@ -1,6 +1,10 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.5
+version: 0.3.6
+
+0.3.6 — ESCLUSIONE REPORT AUTONOMI DALLA CRONOLOGIA
+  origine=report_afk resta nell'archivio, ma non entra nella storia chat
+  né nella proiezione conversazionale.
 
 0.3.5 — LETTURA JSONL RIGOROSA OPZIONALE
   leggi_jsonl(strict=True) distingue file assente (lista vuota) da errore
@@ -727,7 +731,7 @@ class Memoria:
             "SELECT origine, riga, ts, label, ruolo, testo "
             "FROM messaggi "
             "WHERE ruolo IN ('emi', 'isola') "
-            "AND origine NOT IN ('azione', 'decisione_afk') "
+            "AND origine NOT IN ('azione', 'decisione_afk', 'report_afk') "
             "ORDER BY ts DESC, id DESC"
         )
         param: list[Any] = []
@@ -754,7 +758,7 @@ class Memoria:
         )
         sql = (
             "SELECT origine, riga, ts, label, ruolo, testo FROM messaggi "
-            "WHERE origine NOT IN ('azione', 'decisione_afk') "
+            "WHERE origine NOT IN ('azione', 'decisione_afk', 'report_afk') "
             "ORDER BY id DESC"
         )
         param: list[Any] = []
