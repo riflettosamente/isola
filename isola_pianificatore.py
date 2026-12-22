@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.1
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.2
 # =====================================================================
+# 0.18.2 — NORMALIZZAZIONE APOSTROFO NELLE DESTINAZIONI AFK
+#   Uniforma l'apostrofo tipografico prima della whitelist delle stanze;
+#   il prompt usa la grafia canonica "giardino d'inverno".
 # 0.18.0 — TIPO STRUTTURATO PER L’ESPLORAZIONE DEL GIARDINO
 #   Distingue l’intenzione di esplorare il Giardino dalle altre attività AFK.
 # 0.17.9 — VALIDAZIONE DELLE DESTINAZIONI AFK
@@ -144,7 +147,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.9"
+PLANNER_VERSION = "v0.18.2"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -393,7 +396,7 @@ Valuta prima lo STATO CORPOREO VERIFICATO:
 MOVIMENTO E POSIZIONE
 Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, imposta "attivita_tipo": "giardino". Per ogni altra attività imposta "attivita_tipo": "generica". Non scegliere "giardino" solo perché nomini lo Studio o il tab: deve essere una vera attività di consultazione del materiale creativo.
 
-Se per svolgere l'attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d’inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
+Se per svolgere l'attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
 
 Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
@@ -435,7 +438,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         return None
     attivita = _clip(raw.get("attivita"), 160)
     frase = _clip(raw.get("frase"), 400) or attivita
-    luogo = _clip(raw.get("luogo"), 60).lower()
+    luogo = _clip(raw.get("luogo"), 60).replace("’", "'").replace("‘", "'").lower()
     if luogo and luogo not in AFK_ALLOWED_ROOMS:
         return None
     if not attivita:
