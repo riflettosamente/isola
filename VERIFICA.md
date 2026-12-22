@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** cf49d1d3fe3637310da59993c355f2dd00aa6835
-**Ultimo passaggio:** stato «In programma» nel pannello operativo del Giardino (Passaggio 51).
+**Snapshot codice verificato:** 5077adae5b31950cc9fdfab5b8a04fe14ef29758
+**Ultimo passaggio:** stato della scelta e consultazione del materiale nel pannello del Giardino (Passaggio 52).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.8.2 | `9d78144d63c124e300fc300c05ba7b237bceae3f` |
-| `isola_giardino.py` | 1.4.0 | `8a33f71357d28fef1fd76edbeed3890760fa6f45` |
+| `isola_finestra_qt_modificato.py` 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7`
+| `isola_giardino.py` 1.5.0 | `fbcde3b72df954e3e567432c4e810ccfabbf962f`
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
-| `isola_customtkinter.pyw` | 1.8.15 | `70bbdde58faa3f456d63493fe9456837f2576d8c` |
+| `isola_customtkinter.pyw` 1.8.17 | `d8c5f6ce7deb725df76fef11217b12d9d60dbd05`
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -2502,3 +2502,21 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI o verifica visiva su Windows.
+
+
+## Passaggio 52 — materiale scelto e consultazione visibile nel Giardino
+
+**Codice:**
+- `isola_giardino.py` 1.5.0, blob `fbcde3b72df954e3e567432c4e810ccfabbf962f`.
+- `isola_customtkinter.pyw` 1.8.17, blob `d8c5f6ce7deb725df76fef11217b12d9d60dbd05`.
+- `isola_finestra_qt_modificato.py` 1.8.3, blob `387bd4b693c017d18d8b7c3ea34bd65a99d488b7`.
+- Commit UI: `c77a87753193abec813bbf5e3cd786c07c2dd48b`.
+- Commit shell finale: `5077adae5b31950cc9fdfab5b8a04fe14ef29758`.
+
+- Il servizio comunica alla UI la scelta del materiale e l'avvio effettivo della lettura tramite callback. Il registro JSONL viene aggiornato soltanto dopo lettura valida e completata.
+- Il worker collega gli stati all'episodio AFK corrispondente; la UI mostra titolo e tipo con tre diciture distinte: scelta, consultazione in corso, completamento.
+- Una breve attesa di 250 ms dopo la selezione consente al timer grafico di rendere visibile lo stato «SCELTO» prima dell'avvio della lettura. L'attesa avviene nel worker, non nel thread GUI.
+- Nessuna affermazione di riflessione cognitiva, apertura di tab o interazione grafica: viene mostrato solo ciò che il servizio documentale esegue e registra.
+
+**Controlli statici:** da completare con refetch finale e verifica delle corrispondenze tra versioni, callback, stati e UI.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
