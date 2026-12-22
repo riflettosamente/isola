@@ -1693,7 +1693,7 @@ class IsolaCognitiveEngine:
     @staticmethod
     def _thought_token_similarity(first: str, second: str) -> float:
         def tokens(value: str) -> set[str]:
-            parole = re.findall(r"\\w+", str(value or "").casefold())
+            parole = re.findall(r"\w+", str(value or "").casefold())
             return {
                 parola for parola in parole
                 if len(parola) > 2 and parola not in STOPWORDS
