@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.1
+version: 1.8.2
+
+1.8.2 — CHIUSURA DEGLI EPISODI AFK DEL GIARDINO
+  Quando Emi torna durante una consultazione, il Controllore annulla
+  atomicamente l'episodio AFK Giardino e salva il resoconto terminale.
 
 1.8.1 — ARRESTO SICURO DEL CONTESTO GIARDINO
   L'ingresso nel contesto è sincronizzato con la chiusura. Dopo l'arresto
@@ -1279,6 +1283,54 @@ class Controllore:
             self._sospeso_da = time.monotonic()
         LOGGER.info("attivita' autonoma sospesa (%s)",
                     str(episodio.get("id") or "?")[:12])
+
+    def annulla_episodio_giardino_afk(
+        self, episode_id: str, reason: str = "Consultazione interrotta perché Emi è tornata."
+    ) -> bool:
+        """Annulla in modo atomico il solo episodio AFK del Giardino indicato.
+
+        La consultazione è eseguita da un worker distinto dall'avanzamento
+        Qt. Se Emi torna, il worker termina e non può riprendere in seguito:
+        lasciare sospeso il solo passo fisico produrrebbe un episodio senza
+        più la consultazione che ne costituiva lo scopo.
+        """
+        identificativo = str(episode_id or "").strip()
+        if not identificativo or getattr(self, "azioni", None) is None:
+            return False
+        episodio_finale = None
+        with self._mx_avanzamento:
+            corrente = getattr(self.azioni, "episode", None)
+            if (
+                not isinstance(corrente, dict)
+                or str(corrente.get("id") or "") != identificativo
+                or str(corrente.get("requester") or "").strip().lower() != "isola"
+                or str(corrente.get("attivita_tipo") or "").strip().lower() != "giardino"
+                or str(corrente.get("status") or "").upper() in {"COMPLETATO", "ANNULLATO"}
+            ):
+                return False
+            try:
+                evento = self.azioni.cancel(str(reason or "")[:200])
+            except Exception:  # noqa: BLE001 — il worker non deve mascherare il guasto
+                LOGGER.exception("Annullamento episodio AFK Giardino fallito")
+                return False
+            dopo = getattr(self.azioni, "episode", None)
+            if (
+                evento is None or not evento.ok
+                or not isinstance(dopo, dict)
+                or str(dopo.get("id") or "") != identificativo
+                or str(dopo.get("status") or "").upper() != "ANNULLATO"
+            ):
+                return False
+            episodio_finale = dopo
+            self._sospeso = False
+            self._sospeso_da = 0.0
+            self._messaggio_arrivato = 0.0
+            self._azione_scadenza = 0.0
+
+        self._salva_resoconto(episodio_finale)
+        LOGGER.info("episodio AFK Giardino %s annullato: %s",
+                    identificativo[:12], str(reason or "")[:120])
+        return True
 
     def emi_attivo(self) -> bool:
         """True se Emi è (ancora) in conversazione — PUNTO UNICO.
