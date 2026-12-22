@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.4
+version: 0.9.5
+
+0.9.5 — SINTESI E CONSOLIDAMENTO SICURO DELLE INTUIZIONI
+  Le intuizioni archiviate (ARCHIVED/EXPLORED o con archived_at) non
+  vengono mai riaperte né usate per deduplicare. Le nuove tracce salvano
+  una sintesi breve prodotta dall'interprete esistente, conservano tema e
+  categoria libera, e consolidano i record aperti con confronto più
+  selettivo e aggiornamento di updated_at.
 
 0.9.4 — TRANSAZIONE INTUIZIONI CON LOCK CONDIVISO
   _finalize_thought_traces() serializza lettura, uso, avanzamento,
@@ -1674,6 +1681,8 @@ class IsolaCognitiveEngine:
         category_free: str = "",
         records: Optional[list] = None,
         persist: bool = True,
+        summary: str = "",
+        theme: str = "",
     ) -> bool:
         try:
             owns_records = records is None
@@ -1681,16 +1690,43 @@ class IsolaCognitiveEngine:
                 records = self._read_jsonl(self.intuitions_file, strict=True)
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
+            testo_traccia = str(summary or "").strip()[:360]
+            if not testo_traccia:
+                testo_traccia = str(thought or "").strip()[:600]
+            tema_traccia = str(theme or "").strip()[:80]
 
             for record in records:
-                old_text = str(record.get("intuition_desire", ""))
-                if self._normalized_similarity(thought, old_text) < 0.78:
+                stato = str(record.get("status") or "AVAILABLE").upper()
+                if stato in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
                     continue
+
+                old_text = str(record.get("intuition_desire") or "")
+                similarita = max(
+                    self._normalized_similarity(testo_traccia, old_text),
+                    self._normalized_similarity(thought, old_text),
+                )
+                old_theme = str(record.get("theme") or "").strip()
+                old_category = str(record.get("category") or "").strip()
+                stesso_tema_categoria = bool(
+                    tema_traccia
+                    and old_theme
+                    and tema_traccia.casefold() == old_theme.casefold()
+                    and category
+                    and old_category == category
+                    and similarita >= 0.45
+                )
+                if similarita < 0.84 and not stesso_tema_categoria:
+                    continue
+
                 record.setdefault("id", uuid.uuid4().hex)
                 record["reinforcement_count"] = int(
                     record.get("reinforcement_count", 0)
                 ) + 1
                 record["last_reinforced_at"] = now_iso
+                record["updated_at"] = now_iso
+                record["intuition_desire"] = testo_traccia
+                if tema_traccia:
+                    record["theme"] = tema_traccia
                 record["emotion"] = emotion
                 if category and (
                     not record.get("category") or record.get("category") == "SCONOSCIUTA"
@@ -1719,10 +1755,12 @@ class IsolaCognitiveEngine:
             record = {
                 "id": uuid.uuid4().hex,
                 "timestamp": now_iso,
+                "updated_at": now_iso,
                 "source": source,
-                "category": category,
+                "category": category or "SCONOSCIUTA",
                 "category_free": (category_free or "").strip(),
-                "intuition_desire": thought,
+                "theme": tema_traccia,
+                "intuition_desire": testo_traccia,
                 "emotion": emotion,
                 "status": "AVAILABLE",
                 "use_count": 0,
@@ -1735,7 +1773,8 @@ class IsolaCognitiveEngine:
             if len(records) > max_records:
                 records.sort(
                     key=lambda item: (
-                        str(item.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED"),
+                        str(item.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
+                        and not item.get("archived_at"),
                         item.get("score", 0),
                         self._record_timestamp(item),
                     ),
@@ -2562,6 +2601,8 @@ class IsolaCognitiveEngine:
                     category_free=spinta_libera,
                     records=intuition_records,
                     persist=False,
+                    summary=(interpretation or {}).get("summary", ""),
+                    theme=(interpretation or {}).get("theme", ""),
                 )
             elif spinta_canonica or spinta_libera:
                 LOGGER.info(
@@ -2968,6 +3009,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta": "la spinta che lo ha generato, anche nuova",\n'
             ' "spinta_vicina": "la piu vicina tra le note",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
+            ' "sintesi": "riassunto fedele in una o due frasi, senza aggiungere dettagli",\n'
             ' "corpo": "si" | "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -3035,6 +3077,7 @@ class Cognizione(IsolaCognitiveEngine):
         tonalita_free = str(raw.get("tonalita") or "").strip()[:40]
         spinta_free = str(raw.get("spinta") or "").strip()[:40]
         tema = str(raw.get("tema") or "").strip()[:80]
+        sintesi = str(raw.get("sintesi") or "").strip()[:360]
         canon_emotion = (
             self._nearest_known_emotion(str(raw.get("tonalita_vicina") or ""))
             or self._nearest_known_emotion(tonalita_free)
@@ -3049,6 +3092,7 @@ class Cognizione(IsolaCognitiveEngine):
             "emotion_free": tonalita_free,
             "category_free": spinta_free,
             "theme": tema,
+            "summary": sintesi,
             "corpo": str(raw.get("corpo") or "").strip().lower(),
             "corpo_parola": str(raw.get("corpo_parola") or "").strip()[:60],
         }
