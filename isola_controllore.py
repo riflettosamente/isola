@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.0
+version: 1.8.1
+
+1.8.1 — ARRESTO SICURO DEL CONTESTO GIARDINO
+  L'ingresso nel contesto è sincronizzato con la chiusura. Dopo l'arresto
+  completo dei worker il Controllore rilascia attività e presenza Giardino;
+  i Pensieri non possono essere riabilitati mentre è in chiusura.
 
 1.8.0 — STATO OSSERVABILE DEL LAVORO NARRATIVO
   Il Controllore pubblica operazione, racconto, fase e stato (in corso/in pausa)
@@ -2671,10 +2676,11 @@ class Controllore:
         Non cambia la stanza fisica, non seleziona la pagina Qt e non avvia
         worker o generazioni.
         """
-        if self._chiuso.is_set():
-            return False
-        self._contesto_giardino.set()
-        return True
+        with self._mx_attivita_giardino:
+            if self._chiuso.is_set():
+                return False
+            self._contesto_giardino.set()
+            return True
 
     def aggiorna_attivita_giardino(
         self, *, operazione: str, descrizione: str = "",
@@ -2757,6 +2763,9 @@ class Controllore:
 
     def imposta_pensieri_abilitati(self, abilitati: bool) -> None:
         """Attiva o sospende solo la generazione dei pensieri autonomi."""
+        if self._chiuso.is_set():
+            self._pensieri_abilitati.clear()
+            return
         if not abilitati:
             self._pensieri_abilitati.clear()
             # Scarta eventuali pensieri pronti ma non ancora mostrati.
@@ -2768,6 +2777,11 @@ class Controllore:
             return
         if not self._pensieri_abilitati.is_set():
             self._pensieri_abilitati.set()
+            # La chiusura può iniziare tra il primo controllo e il set.
+            # Il secondo controllo impedisce una riattivazione tardiva.
+            if self._chiuso.is_set():
+                self._pensieri_abilitati.clear()
+                return
             pausa = self._rand.randint(self._pausa[0], self._pausa[1])
             self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
 
@@ -3827,7 +3841,16 @@ class Controllore:
                 "Chiusura Controllore incompleta: worker ancora attivi: %s",
                 ", ".join(sorted(vivi)),
             )
+            # Non rilasciare il Giardino: un worker potrebbe essere ancora
+            # nel mezzo di un'operazione. I Pensieri restano disabilitati.
             return False
+
+        # Rilascia il contesto soltanto dopo la terminazione di tutti i
+        # worker registrati. Il lock serializza la pulizia con l'ingresso
+        # e la pubblicazione di una nuova attività nel Giardino.
+        with self._mx_attivita_giardino:
+            self._attivita_giardino = None
+            self._contesto_giardino.clear()
         return True
 
     def stato(self) -> dict[str, Any]:
