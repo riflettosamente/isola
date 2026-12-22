@@ -1,7 +1,16 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.2
+version: 0.9.3
+
+0.9.3 — RIMOZIONE RESIDUI DEL FOCUS E COSTANTI DNA INUTILIZZATE
+  Rimossi i campi e il metodo di pubblicazione del focus finestra:
+  la UI Qt corrente non li usa e nessun modulo del progetto li richiama.
+  Il gate dei pensieri resta basato sull'attività della chat e sulla
+  soglia temporale. Eliminate le costanti DNA_PROMPT_* non consultate.
+  La dipendenza memoria resta perché alimenta il contesto autobiografico
+  delle iniziative autonome.
+
 
 0.9.1 — STRIP_ACCENTS CENTRALIZZATA
   La funzione pubblica strip_accents resta disponibile come wrapper
@@ -819,14 +828,6 @@ class IsolaCognitiveEngine:
             LOGGER.exception("Impossibile leggere il timestamp della discussione")
             return time.time()
 
-
-    # Prompt che entrano nel PENSIERO AUTONOMO, letti dalla cartella
-    # uploads/systemprompt/ (gli stessi file della chat: una sola copia).
-    # 03 strumenti e 04 statuto restano fuori: nel pensiero non esistono
-    # tool, e lo statuto viene gia' consegnato al pianificatore come
-    # charter. 06 e' solo per l'umano.
-    DNA_PROMPT_FOLDER = "systemprompt"
-    DNA_PROMPT_PREFIXES = ("01_", "02_", "05_")
 
 
     @staticmethod
@@ -2804,11 +2805,6 @@ SOGLIA_PENSIERO_S = 90.0
 class Cognizione(IsolaCognitiveEngine):
     """Sottoclasse del Motore Cognitivo: stesso codice, nuovi canali."""
 
-    # O1: la cartella e' prompts/, ma il FILTRO per prefisso viene
-    # abbandonato dentro load_dna() (override C2).
-    DNA_PROMPT_FOLDER = "prompts"
-    DNA_PROMPT_PREFIXES: tuple = ()   # nessuna esclusione
-
     def __init__(
         self,
         base_dir: Optional[str] = None,
@@ -2851,11 +2847,6 @@ class Cognizione(IsolaCognitiveEngine):
         # all'avvio la chat "e' appena finita": i pensieri aspettano la
         # soglia, come da regola (dopo 90 secondi).
         self._ultimo_attivita = time.monotonic()
-        # None = nessuna finestra ha mai pubblicato (motore headless,
-        # test): in quel caso la condizione 2 e' IGNORATA, non blocca.
-        self._finestra_in_primo_piano: Optional[bool] = None
-        self._focus_perso_da: Optional[float] = None
-
     # ------------------------------------------------------------------
     # API per la UI (fase 5): qui si imposta lo stato, non OWUI
     # ------------------------------------------------------------------
@@ -2877,62 +2868,20 @@ class Cognizione(IsolaCognitiveEngine):
 
     # ------------------------------------------------------------------
     # PENSIERO AUTONOMO — quando Isola puo' pensare da sola
-    #
-    # OWUI non c'e' piu': il vecchio lock veniva dal browser. Ora Emi
-    # non e' attivo se    #   1) la chat e' ferma da SOGLIA_PENSIERO_S secondi, OPPURE
-    #   2) la finestra non e' in primo piano per altrettanto.
-    # Le due condizioni sono OR: basta che una valga. La soglia si
-    # applica a ENTRAMBE: un attimo di sfarfallio non fa partire i
-    # pensieri.
     # ------------------------------------------------------------------
-    def pubblica_stato_finestra(self, in_primo_piano: bool) -> None:
-        """Chiama la FINESTRA, non il motore: di Tkinter si intende lei.
-
-        Il motore non importa tkinter (opzione B). Finche' nessuno
-        pubblica, la condizione 2 resta ignota e non blocca nulla.
-        """
-        ora = time.monotonic()
-        if in_primo_piano:
-            self._finestra_in_primo_piano = True
-            self._focus_perso_da = None
-            return
-        if self._finestra_in_primo_piano is not False:
-            self._focus_perso_da = ora      # primo istante SENZA focus
-        self._finestra_in_primo_piano = False
-
     def _ferma_da(self) -> float:
         """Secondi dall'ultimo messaggio (o dall'avvio)."""
         return time.monotonic() - self._ultimo_attivita
 
-    def _senza_focus_da(self) -> Optional[float]:
-        """Secondi da quando la finestra ha perso il primo piano.
-
-        None = non lo sappiamo (nessuna finestra, o e' in primo piano).
-        """
-        if self._finestra_in_primo_piano is not False:
-            return None
-        if self._focus_perso_da is None:
-            return None
-        return time.monotonic() - self._focus_perso_da
-
     def is_locked_by_webui(self) -> bool:
         """Sostituisce la lettura di isola_attiva.lock (scritto da OWUI).
 
-        Copre TUTTI i 19 call site del motore con una sola riga,
-        incluso il gate di generazione del pensiero.
-
-        True = i pensieri DEVONO tacere. Diventa False (Isola puo'
-        pensare) quando Emi non e' attivo: chat ferma oltre la soglia
-        OPPURE finestra fuori dal primo piano per altrettanto.
+        Copre i call site del motore. I pensieri tacciono durante la chat
+        e riprendono quando Emi e' inattivo oltre la soglia prevista.
         """
         if self._chat_attiva:
             return True
-        if self._ferma_da() >= SOGLIA_PENSIERO_S:
-            return False
-        senza_focus = self._senza_focus_da()
-        if senza_focus is not None and senza_focus >= SOGLIA_PENSIERO_S:
-            return False
-        return True
+        return self._ferma_da() < SOGLIA_PENSIERO_S
 
     def motivo_blocco(self) -> str:
         """Per la status label: perche' i pensieri tacciono ("" = liberi)."""
