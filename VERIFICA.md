@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 64699b49ae3b15ccb8d83bc13f3f8d39e3522c6c
-**Ultimo passaggio:** priorità alle tracce attive e cambio tab non forzato (Passaggio 28).
+**HEAD codice:** 6f9f0c89762a709650ecda2b5db2967fc60aad26
+**Ultimo passaggio:** pagine principali Racconti, Codice e Web (Passaggio 29).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.4.4 | `95743f658b1dc47b0ff5e02bacbea8363f3f717d` |
+| `isola_finestra_qt_modificato.py` | 1.4.6 | `d036eee1e45a8bf1597c32c78c8ae9ffc3d49c4f` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -2115,3 +2115,20 @@ test SQLite reale o prova runtime Windows.
 - Verificata staticamente la presenza delle due condizioni e dei due testi distinti; nessun'altra parte del payload è stata intenzionalmente modificata.
 
 **Non eseguiti:** `py_compile`, test automatici, test delle chiamate standalone o prova runtime Windows/LM Studio.
+
+
+## Passaggio 29 — pagine principali Racconti, Codice e Web
+
+**Codice:** `isola_finestra_qt_modificato.py` 1.4.6, blob
+`d036eee1e45a8bf1597c32c78c8ae9ffc3d49c4f`.
+**Commit codice:** `6f9f0c89762a709650ecda2b5db2967fc60aad26`.
+
+- Quattro pulsanti nell'header: Motore Cognitivo, Racconti, Codice e Web. Il primo riporta alla Chat.
+- La pagina Chat mantiene i widget e i servizi già esistenti; le altre tre pagine sono contenitori iniziali autonomi.
+- Racconti e Codice indicano lo Studio; Web indica la Biblioteca.
+- Nessuna attività viene ancora eseguita: niente worker, scrittura, ricerca web o analisi/modifica dei file.
+- Il Controllore, il Pianificatore e il motore cognitivo non sono stati modificati.
+
+**Controlli statici:** 7/7 asserzioni positive dopo refetch del sorgente.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
