@@ -2018,7 +2018,7 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     f"\n\nConsultazione completata: {titolo_materiale} ({materiale})."
                 )
-            elif stato_consultazione == "AUTORILETTURA_RACCONTO_IN_CORSO":
+            elif stato_consultazione == "RILETTURA_IN_CORSO":
                 dettaglio_consultazione = (
                     f"\n\nSta rileggendo integralmente la suggestione: {titolo_materiale}."
                 )
