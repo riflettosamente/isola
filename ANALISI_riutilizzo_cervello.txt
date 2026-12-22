@@ -1,4 +1,4 @@
-version: 3.58.0
+version: 3.59.0
 ISOLA — ANALISI DEL PROGETTO
 Versione: 3.59.0 — 22-12-2026
 ==============================================================
@@ -25,6 +25,14 @@ RIFERIMENTO
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 75 — CICLO AUTORIALE CONTINUATIVO
+
+- `isola_cognitive_engine.py` 0.9.28: `rifletti_sul_lavoro_racconto()` usa il manoscritto effettivamente salvato, l'ultima autovalutazione, il dossier ideativo, il diario e le note di Emi. Produce una riflessione autoriale e sceglie una prossima azione fra continuare, approfondire, mantenere in pausa, chiedere un contributo a Emi o revisionare. Se la rilettura ha chiesto revisione, l'azione è vincolata a `revisione`; se è positiva, la revisione non può essere scelta. Nessuna modifica al manoscritto.
+- `isola_giardino.py` 1.19.0: `applica_riflessione_autoriale_racconto()` verifica identità, fase e impronta SHA-256 del manoscritto prima di aggiungere la riflessione a `diario_lavoro.md` e conservare nei metadati prossima azione, motivazione e punto di ripresa.
+- `isola_customtkinter.pyw` 1.8.28: dopo la rilettura critica del passaggio salvato, il ciclo AFK rilegge lo stato persistito, formula la riflessione con il Motore Cognitivo esistente e la salva tramite l'archivio. Un errore nella riflessione non annulla scrittura o valutazione già completate.
+- `isola_finestra_qt_modificato.py` 1.8.16: il pannello Attività distingue riflessione in corso, riflessione salvata e indisponibilità; mostra prossima azione, punto di ripresa e motivazione.
+- La prossima azione è una decisione autoriale persistente, non un comando fisico o un cambio automatico di fase. La pausa effettiva, il coinvolgimento di Emi e l'avvio di un nuovo passaggio restano operazioni distinte.
 
 PASSAGGIO 74 — IDEAZIONE DEL PROGETTO NARRATIVO
 
