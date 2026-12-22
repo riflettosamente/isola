@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 4911eeaa1a89ca89b14473289e2a8fb5e0e3d6c9
-**Ultimo passaggio:** retention protetta e lock condiviso per lettura/scrittura di isola_thoughts.jsonl.
+**HEAD codice:** 6001d116af38bb88953081d8d68a6abb8d299f82
+**Ultimo passaggio:** limite di 100 pensieri e conservazione cronologica dei record più recenti.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.6 | `a81b03260dc517c39e031a262350083617d38c3c` |
+| `isola_cognitive_engine.py` | 0.9.7 | `325a88562f07d44f1bae996b5166d665f8832e0f` |
 | `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
 | `isola_controllore.py` | 1.6.4 | `e899093f51c664d7e24a2fdd11b3ad56c02bd5e8` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
@@ -1959,3 +1959,20 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** 10/10 positivi su versioni, lock condiviso, letture protette, transazione di salvataggio, finestra cronologica e potatura.
 
 **Non eseguiti:** `py_compile`, test retention con fixture oltre 500 record, test concorrenti o prova runtime Windows/LM Studio.
+
+
+## Passaggio 19 — archivio pensieri limitato a 100 record
+
+**Codice:** `isola_cognitive_engine.py` v0.9.7  
+**Commit:** `6001d116af38bb88953081d8d68a6abb8d299f82`  
+**Blob:** `325a88562f07d44f1bae996b5166d665f8832e0f`
+
+- Il limite predefinito di `_save_thought()` è 100.
+- Superato il limite, vengono conservati i 100 record con timestamp più recente, poi riscritti in ordine cronologico.
+- La retention non usa più lo score per scegliere i record da mantenere; il calcolo e i campi score restano disponibili per gli altri usi.
+- La potatura avviene al successivo salvataggio, non durante questa modifica.
+- Lock condiviso e scrittura atomica invariati.
+
+**Controlli statici:** da completare con refetch finale di sorgente e documenti.
+
+**Non eseguiti:** `py_compile`, test con fixture oltre 100 record, test concorrenti o prova runtime Windows/LM Studio.
