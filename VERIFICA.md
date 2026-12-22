@@ -2,16 +2,16 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** `86965e536afe135abd0bd4acc47db599ec1fad25` (sorgenti Passaggio 77).
-**Ultimo passaggio:** Passaggio 77 — controlli Qt di pausa e ripresa del racconto.
+**Ultimo passaggio:** Passaggio 78 — registro e valutazione autoriale delle note di Emi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.28 | `f8c801aec7a98efa288a87ef95814057e1d00c28` |
+| `isola_cognitive_engine.py` | 0.9.29 | `298792a65a8525ac8a8e55602fdb20e7b568288c` |
 | `isola_finestra_qt_modificato.py` | 1.8.17 | `d189fba63099807d6ba8fc754c611ebcf25b16a4` |
-| `isola_giardino.py` | 1.19.0 | `4d602cc183420e1d69d2c7f1528723403ad650b6` |
+| `isola_giardino.py` | 1.20.0 | `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.28 | `880b7f8fce9bde9cbf2241704b0844d80179389b` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,17 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 78 — registro e valutazione autoriale delle note di Emi
+
+**Codice:**
+- `isola_giardino.py` 1.20.0, blob `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649`.
+- `isola_cognitive_engine.py` 0.9.29, blob `298792a65a8525ac8a8e55602fdb20e7b568288c`.
+- Snapshot sorgenti: `4444ec403df3d8b3d2438fad8af81c50fb2922ae`.
+
+**Controlli statici:** 13/13 asserzioni mirate positive dopo refetch: versioni, ID nota, stato pendente, assenza di accoglimento automatico, filtro pendenti, decisioni ammesse, idempotenza, motivazione, impronta SHA-256 e proposta cognitiva non applicata.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio. Il collegamento al ciclo AFK e la visualizzazione Qt non fanno ancora parte di questo passaggio.
 
 ## Passaggio 77 — controlli Qt di pausa e ripresa del racconto
 
