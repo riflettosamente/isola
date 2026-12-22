@@ -31,7 +31,7 @@
 - `isola_finestra_qt_modificato.py` 1.8.11, blob `8860c515d5388f9aa070eb935020b8976ae4c38f`.
 - Snapshot del codice: `c72db5c3eabe2a598f6debe70e5032f79cf802fc`.
 
-**Controlli statici sul branch:** 14/14 asserzioni di coerenza positive dopo refetch dei sei file.\n\n**Verifiche da completare nell'ambiente locale:**
+**Controlli statici sul branch:** 15/15 asserzioni di coerenza positive dopo refetch dei sei file.\n\n**Verifiche da completare nell'ambiente locale:**
 - Verificare che il motore produca una proposta integrale non salvata solo per una critica `richiede_revisione`.
 - Verificare che l'archivio rifiuti proposte con ID, titolo, testo o valutazione cambiati.
 - Verificare che la versione precedente venga conservata prima della sostituzione e che la fase resti `REVISIONE`.
