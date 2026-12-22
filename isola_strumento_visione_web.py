@@ -1,7 +1,12 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.6
+version: 0.3.7
 
+0.3.7 — CACHE E SESSIONE HTTP
+  La cache web è limitata (LRU + TTL) e distingue la profondità dei risultati.
+  Le richieste HTTP riutilizzano una Session e chiudono ogni risposta; la
+  sessione viene chiusa dal coordinatore durante lo spegnimento.
+  
 0.3.6 — FIX ERRORI RICERCA IMMAGINI
   Importa json per serializzare gli esiti di errore di search_and_save_image.
 
@@ -60,8 +65,12 @@ requirements: requests, beautifulsoup4, pydantic, duckduckgo_search, pillow
 """
 
 from pydantic import BaseModel, Field
+from collections import OrderedDict
+from contextlib import contextmanager
 import requests
 import json
+import threading
+import time
 from pathlib import Path
 from urllib.parse import urlparse, urljoin, unquote, quote_plus
 import ipaddress
@@ -114,10 +123,65 @@ class Tools:
             description="Opzionale: API key di SerpApi per usare Google Lens in identify_reverse_image",
         )
 
+    _QUERY_CACHE_MAX = 128
+    _QUERY_CACHE_TTL_S = 120.0
+
     def __init__(self):
         self.valves = self.Valves()
-        self._query_cache = {}
+        self._query_cache = OrderedDict()
+        self._query_cache_lock = threading.RLock()
+        self._http_lock = threading.RLock()
+        self._http_session = requests.Session()
+        self._http_chiuso = False
         self.llm = None
+
+    @contextmanager
+    def _risposta_http(self, metodo: str, url: str, **kwargs):
+        """Esegue una richiesta sulla sessione condivisa e chiude sempre la risposta."""
+        with self._http_lock:
+            if self._http_chiuso:
+                raise RuntimeError("La sessione HTTP della Visione Web è chiusa.")
+            risposta = self._http_session.request(metodo, url, **kwargs)
+            try:
+                yield risposta
+            finally:
+                risposta.close()
+
+    def chiudi(self) -> None:
+        """Chiude la sessione HTTP dopo l'arresto dei worker che usano lo strumento."""
+        with self._http_lock:
+            if not self._http_chiuso:
+                self._http_session.close()
+                self._http_chiuso = True
+
+    def _query_cache_get(self, chiave):
+        adesso = time.monotonic()
+        with self._query_cache_lock:
+            voce = self._query_cache.get(chiave)
+            if voce is None:
+                return None
+            scadenza, risultato = voce
+            if scadenza <= adesso:
+                self._query_cache.pop(chiave, None)
+                return None
+            self._query_cache.move_to_end(chiave)
+            return risultato
+
+    def _query_cache_set(self, chiave, risultato: str) -> None:
+        adesso = time.monotonic()
+        with self._query_cache_lock:
+            scadute = [
+                key for key, (scadenza, _valore) in self._query_cache.items()
+                if scadenza <= adesso
+            ]
+            for key in scadute:
+                self._query_cache.pop(key, None)
+            self._query_cache[chiave] = (
+                adesso + self._QUERY_CACHE_TTL_S, risultato
+            )
+            self._query_cache.move_to_end(chiave)
+            while len(self._query_cache) > self._QUERY_CACHE_MAX:
+                self._query_cache.popitem(last=False)
 
     @staticmethod
     def _contenuto_da_worker(esito) -> str:
@@ -132,17 +196,17 @@ class Tools:
             if contenuto:
                 return contenuto
             raise RuntimeError("Il worker LM Studio non ha restituito contenuto visivo.")
-        response = requests.post(
-            self.valves.LMSTUDIO_API_URL, json=payload, timeout=90
-        )
-        if response.status_code != 200:
-            raise RuntimeError(
-                f"Errore API LM Studio ({response.status_code}): {response.text}"
-            )
-        contenuto = self._contenuto_da_worker(response.json())
-        if not contenuto:
-            raise RuntimeError("LM Studio ha restituito una risposta multimodale vuota.")
-        return contenuto
+        with self._risposta_http(
+            "POST", self.valves.LMSTUDIO_API_URL, json=payload, timeout=90
+        ) as response:
+            if response.status_code != 200:
+                raise RuntimeError(
+                    f"Errore API LM Studio ({response.status_code}): {response.text}"
+                )
+            contenuto = self._contenuto_da_worker(response.json())
+            if not contenuto:
+                raise RuntimeError("LM Studio ha restituito una risposta multimodale vuota.")
+            return contenuto
     # ------------------------------------------------------------------
     # MOTORE DI RICERCA
     # ------------------------------------------------------------------
@@ -276,10 +340,13 @@ class Tools:
             final_query = (
                 f"site:{site_domain} {cleaned_query}" if site_domain else cleaned_query
             )
-            cache_key = final_query.lower()
-
-            if cache_key in self._query_cache:
-                return self._query_cache[cache_key]
+            depth_effettiva = max(1, int(depth))
+            cache_key = (
+                final_query.casefold(), depth_effettiva, self.valves.MAX_RESULTS
+            )
+            risultato_cache = self._query_cache_get(cache_key)
+            if risultato_cache is not None:
+                return risultato_cache
 
             formatted_results = []
             DDGS_Class = self._get_ddgs_engine()
@@ -309,7 +376,7 @@ class Tools:
                         f"Snippet: {result.get('body')}\n"
                     )
                     accepted += 1
-                    if accepted >= max(1, depth):
+                    if accepted >= depth_effettiva:
                         break
 
             output_text = (
@@ -322,7 +389,7 @@ class Tools:
                 )
             )
 
-            self._query_cache[cache_key] = output_text
+            self._query_cache_set(cache_key, output_text)
             return output_text
 
         except Exception as e:
@@ -732,30 +799,30 @@ class Tools:
         content_type = f"image/{mime}"
 
         try:
-            resp = requests.post(
-                "https://tmpfiles.org/api/v1/upload",
+            with self._risposta_http(
+                "POST", "https://tmpfiles.org/api/v1/upload",
                 files={"file": (filename, img_bytes, content_type)},
                 timeout=25,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                raw_url = data.get("data", {}).get("url", "")
-                if raw_url:
-                    return raw_url.replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
+            ) as resp:
+                if resp.status_code == 200:
+                    data = resp.json()
+                    raw_url = data.get("data", {}).get("url", "")
+                    if raw_url:
+                        return raw_url.replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
         except Exception:
             pass
 
         try:
-            resp = requests.post(
-                "https://0x0.st",
+            with self._risposta_http(
+                "POST", "https://0x0.st",
                 files={"file": (filename, img_bytes, content_type)},
                 headers={"User-Agent": "IsolaVisionTool/1.0"},
                 timeout=25,
-            )
-            if resp.status_code == 200:
-                link = resp.text.strip()
-                if link.startswith(("http://", "https://")):
-                    return link
+            ) as resp:
+                if resp.status_code == 200:
+                    link = resp.text.strip()
+                    if link.startswith(("http://", "https://")):
+                        return link
         except Exception:
             pass
 
@@ -773,24 +840,24 @@ class Tools:
 
         if provider == "serpapi" and self.valves.SERPAPI_KEY.strip():
             try:
-                resp = requests.get(
-                    "https://serpapi.com/search.json",
+                with self._risposta_http(
+                    "GET", "https://serpapi.com/search.json",
                     params={
                         "engine": "google_lens",
                         "url": public_image_url,
                         "api_key": self.valves.SERPAPI_KEY.strip(),
                     },
                     timeout=30,
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
-                    for item in data.get("visual_matches", [])[:6]:
-                        title = (item.get("title") or "").strip()
-                        link = (item.get("link") or "").strip()
-                        source = (item.get("source") or "").strip()
-                        if title or link:
-                            matches.append(f"Titolo: {title} ({source})\nLink: {link}")
-                    return matches
+                ) as resp:
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        for item in data.get("visual_matches", [])[:6]:
+                            title = (item.get("title") or "").strip()
+                            link = (item.get("link") or "").strip()
+                            source = (item.get("source") or "").strip()
+                            if title or link:
+                                matches.append(f"Titolo: {title} ({source})\nLink: {link}")
+                        return matches
             except Exception:
                 pass
 
@@ -804,25 +871,27 @@ class Tools:
                 ),
                 "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
             }
-            resp = requests.get(search_url, headers=headers, timeout=25)
-            if resp.status_code == 200:
-                soup = BeautifulSoup(resp.text, "html.parser")
+            with self._risposta_http(
+                "GET", search_url, headers=headers, timeout=25
+            ) as resp:
+                if resp.status_code == 200:
+                    soup = BeautifulSoup(resp.text, "html.parser")
 
-                for tag in soup.select(".CbirTags-Item, .Tags-Item")[:6]:
-                    txt = tag.get_text(" ", strip=True)
-                    if txt:
-                        matches.append(f"Entità / Tag visivo rilevato: {txt}")
+                    for tag in soup.select(".CbirTags-Item, .Tags-Item")[:6]:
+                        txt = tag.get_text(" ", strip=True)
+                        if txt:
+                            matches.append(f"Entità / Tag visivo rilevato: {txt}")
 
-                for card in soup.select(".CbirSites-Item")[:5]:
-                    title_el = card.select_one(".CbirSites-ItemTitle a, a")
-                    desc_el = card.select_one(".CbirSites-ItemDescription")
-                    title = title_el.get_text(" ", strip=True) if title_el else ""
-                    href = title_el.get("href", "") if title_el else ""
-                    desc = desc_el.get_text(" ", strip=True) if desc_el else ""
-                    if title or href:
-                        matches.append(
-                            f"Pagina corrispondente: {title}\nLink: {href}\nDettaglio: {desc[:180]}"
-                        )
+                    for card in soup.select(".CbirSites-Item")[:5]:
+                        title_el = card.select_one(".CbirSites-ItemTitle a, a")
+                        desc_el = card.select_one(".CbirSites-ItemDescription")
+                        title = title_el.get_text(" ", strip=True) if title_el else ""
+                        href = title_el.get("href", "") if title_el else ""
+                        desc = desc_el.get_text(" ", strip=True) if desc_el else ""
+                        if title or href:
+                            matches.append(
+                                f"Pagina corrispondente: {title}\nLink: {href}\nDettaglio: {desc[:180]}"
+                            )
         except Exception:
             pass
 
@@ -976,45 +1045,49 @@ class Tools:
         max_chars = max(500, min(max_chars, 20000))
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
         destinazione = raw
+        pezzi, tot = [], 0
         try:
             for _ in range(5):
-                risposta = requests.get(
-                    destinazione, headers=headers,
+                with self._risposta_http(
+                    "GET", destinazione, headers=headers,
                     timeout=(10, 25), stream=True, allow_redirects=False,
-                )
-                if risposta.status_code not in (301, 302, 303, 307, 308):
-                    break
-                loc = risposta.headers.get("Location")
-                risposta.close()
-                if not loc:
-                    return "Redirect senza destinazione."
-                destinazione = urljoin(destinazione, loc)
-                if not self._is_public_http_url(destinazione):
+                ) as risposta:
+                    if risposta.status_code in (301, 302, 303, 307, 308):
+                        loc = risposta.headers.get("Location")
+                        if not loc:
+                            return "Redirect senza destinazione."
+                        prossima = urljoin(destinazione, loc)
+                    else:
+                        if risposta.status_code != 200:
+                            return f"La pagina ha risposto HTTP {risposta.status_code}."
+                        ctype = (
+                            risposta.headers.get("Content-Type") or ""
+                        ).split(";")[0].strip().lower()
+                        if ctype not in (
+                            "text/html", "text/plain", "application/xhtml+xml"
+                        ):
+                            return (
+                                "Formato non leggibile come testo: "
+                                f"{ctype or 'sconosciuto'}."
+                            )
+                        try:
+                            for pezzo in risposta.iter_content(chunk_size=65536):
+                                if not pezzo:
+                                    continue
+                                tot += len(pezzo)
+                                if tot > 2_000_000:
+                                    break
+                                pezzi.append(pezzo)
+                        except requests.RequestException:
+                            pass
+                        break
+                if not self._is_public_http_url(prossima):
                     return "Redirect verso un indirizzo non consentito."
+                destinazione = prossima
             else:
                 return "Troppi redirect."
         except requests.RequestException as e:
             return f"Download non riuscito: {e}"
-        if risposta.status_code != 200:
-            risposta.close()
-            return f"La pagina ha risposto HTTP {risposta.status_code}."
-        ctype = (risposta.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        if ctype not in ("text/html", "text/plain", "application/xhtml+xml"):
-            risposta.close()
-            return f"Formato non leggibile come testo: {ctype or 'sconosciuto'}."
-        pezzi, tot = [], 0
-        try:
-            for pezzo in risposta.iter_content(chunk_size=65536):
-                if not pezzo:
-                    continue
-                tot += len(pezzo)
-                if tot > 2_000_000:
-                    break
-                pezzi.append(pezzo)
-        except requests.RequestException:
-            pass
-        finally:
-            risposta.close()
         if not pezzi:
             return "Pagina vuota."
         corpo = b"".join(pezzi).decode("utf-8", errors="replace")
@@ -1082,71 +1155,63 @@ class Tools:
             if not self._is_public_http_url(current_url):
                 return None
             try:
-                response = requests.get(
-                    current_url,
+                with self._risposta_http(
+                    "GET", current_url,
                     headers=headers,
                     timeout=(5, 15),
                     stream=True,
                     allow_redirects=False,
-                )
-            except requests.RequestException:
-                return None
+                ) as response:
+                    if response.status_code in (301, 302, 303, 307, 308):
+                        location = response.headers.get("Location")
+                        if not location:
+                            return None
+                        prossima = urljoin(current_url, location)
+                    else:
+                        if response.status_code != 200:
+                            return None
 
-            if response.status_code in (301, 302, 303, 307, 308):
-                location = response.headers.get("Location")
-                response.close()
-                if not location:
-                    return None
-                current_url = urljoin(current_url, location)
-                continue
+                        content_type = (
+                            response.headers.get("Content-Type", "").split(";")[0].strip().lower()
+                        )
+                        content_length = response.headers.get("Content-Length")
+                        if not (
+                            content_type.startswith("image/")
+                            or content_type == "application/octet-stream"
+                        ):
+                            return None
+                        if content_length:
+                            try:
+                                if int(content_length) > max_bytes:
+                                    return None
+                            except ValueError:
+                                pass
 
-            if response.status_code != 200:
-                response.close()
-                return None
-
-            content_type = (
-                response.headers.get("Content-Type", "").split(";")[0].strip().lower()
-            )
-            content_length = response.headers.get("Content-Length")
-
-            if not (
-                content_type.startswith("image/")
-                or content_type == "application/octet-stream"
-            ):
-                response.close()
-                return None
-
-            if content_length:
-                try:
-                    if int(content_length) > max_bytes:
-                        response.close()
-                        return None
-                except ValueError:
-                    pass
-
-            chunks = []
-            total_size = 0
-            try:
-                for chunk in response.iter_content(chunk_size=65536):
-                    if not chunk:
-                        continue
-                    total_size += len(chunk)
-                    if total_size > max_bytes:
                         chunks = []
-                        break
-                    chunks.append(chunk)
+                        total_size = 0
+                        try:
+                            for chunk in response.iter_content(chunk_size=65536):
+                                if not chunk:
+                                    continue
+                                total_size += len(chunk)
+                                if total_size > max_bytes:
+                                    chunks = []
+                                    break
+                                chunks.append(chunk)
+                        except requests.RequestException:
+                            chunks = []
+
+                        if not chunks:
+                            return None
+                        mime, extension = known_types.get(
+                            content_type, ("unknown", ".img")
+                        )
+                        return b"".join(chunks), mime, extension
             except requests.RequestException:
-                chunks = []
-            finally:
-                response.close()
-
-            if not chunks:
                 return None
-
-            mime, extension = known_types.get(
-                content_type, ("unknown", ".img")
-            )
-            return b"".join(chunks), mime, extension
+            if not self._is_public_http_url(prossima):
+                return None
+            current_url = prossima
 
         return None
 
