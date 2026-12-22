@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e960c434221da62b6f138d8c51be49fc7ab6b046` (sorgenti Passaggio 89).
+**Snapshot codice verificato:** `0d959bf39edff0e2d9f2e19c6b130c1ae90c2207` (sorgenti Passaggio 89).
 **Ultimo passaggio:** Passaggio 89 — validazione editoriale finale dei racconti.
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.32 | `4db681b17603de8e5673bd81bcc4208d17fdc7a6` |
 | `isola_finestra_qt_modificato.py` | 1.8.23 | `cb2dacbf07052527c65ee0244198f97b427d2422` |
-| `isola_giardino.py` | 1.26.0 | `7baa2e51794ecb0dcd08ac5998c9cf475281965a` |
+| `isola_giardino.py` | 1.27.0 | `6752a3b2942ea3416f26c22ff96cab67d7db5d39` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
 | `isola_customtkinter.pyw` | 1.8.33 | `20ac37c540c2a9862cb044b7c633477c0473a428` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -3099,7 +3099,7 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 
 **Codice aggiornato:**
 - `isola_cognitive_engine.py` 0.9.32, blob `4db681b17603de8e5673bd81bcc4208d17fdc7a6`.
-- `isola_giardino.py` 1.26.0, blob `7baa2e51794ecb0dcd08ac5998c9cf475281965a`.
+- `isola_giardino.py` 1.27.0, blob `6752a3b2942ea3416f26c22ff96cab67d7db5d39`.
 - `isola_customtkinter.pyw` 1.8.33, blob `20ac37c540c2a9862cb044b7c633477c0473a428`.
 - `isola_finestra_qt_modificato.py` 1.8.23, blob `cb2dacbf07052527c65ee0244198f97b427d2422`.
 - `ANALISI_riutilizzo_cervello.txt` 3.72.0.
