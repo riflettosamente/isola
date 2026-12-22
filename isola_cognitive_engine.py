@@ -955,7 +955,7 @@ class IsolaCognitiveEngine:
             records = self._read_jsonl(self.intuitions_file, copy_records=False)
             open_traces = [
                 r for r in records
-                if r.get("status") != "ARCHIVED"
+                if str(r.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
                 and str(r.get("intuition_desire") or "").strip()
             ]
             if not open_traces:
@@ -1463,7 +1463,7 @@ class IsolaCognitiveEngine:
         last_used_timestamp = -1.0
 
         for record in records:
-            if record.get("status") == "ARCHIVED":
+            if str(record.get("status") or "").upper() in ("ARCHIVED", "EXPLORED"):
                 continue
 
             record_id = self._intuition_id(record)
@@ -1737,7 +1737,7 @@ class IsolaCognitiveEngine:
             if len(records) > max_records:
                 records.sort(
                     key=lambda item: (
-                        item.get("status") != "ARCHIVED",
+                        str(item.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED"),
                         item.get("score", 0),
                         self._record_timestamp(item),
                     ),
@@ -2076,7 +2076,7 @@ class IsolaCognitiveEngine:
             aperte_recenti = []
             for record in reversed(records):
                 if (
-                    str(record.get("status") or "").upper() != "ARCHIVED"
+                    str(record.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
                     and not str(record.get("archived_at") or "").strip()
                 ):
                     aperte_recenti.append(record)
