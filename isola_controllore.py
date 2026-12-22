@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.2
+version: 1.8.3
+
+1.8.3 — SERIALIZZAZIONE DELLE SCRITTURE DEL GIARDINO CON LA CHAT
+  Il ritorno di Emi e le singole operazioni documentali AFK condividono
+  un gate breve. Una scrittura già autorizzata termina prima che il
+  messaggio venga acquisito; le successive vengono rifiutate.
 
 1.8.2 — CHIUSURA DEGLI EPISODI AFK DEL GIARDINO
   Quando Emi torna durante una consultazione, il Controllore annulla
@@ -895,6 +900,9 @@ class Controllore:
         # Resta impostato anche quando il racconto viene messo in pausa.
         self._contesto_giardino = threading.Event()
         self._mx_attivita_giardino = threading.Lock()
+        # Serializza l'autorizzazione delle scritture del Giardino con
+        # la pubblicazione dell'arrivo di un messaggio di Emi.
+        self._mx_commit_giardino = threading.Lock()
         self._attivita_giardino: Optional[dict[str, str]] = None
         self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
 
@@ -1226,12 +1234,16 @@ class Controllore:
         # il tick non può osservare una combinazione intermedia.
         monotonic = time.monotonic()
         orologio = time.strftime("%Y-%m-%d %H:%M:%S")
-        with self._mx_stato_chat:
-            self.cognizione.segnala_attivita(motivo)
-            self._ultimo_messaggio = monotonic
-            # H24 Fase 2, passo 5: l'orologio di parete viene aggiornato
-            # insieme al monotonic; _inoltra cattura prima la finestra.
-            self._ultimo_messaggio_orologio = orologio
+        # Lo stesso gate protegge le scritture documentali del Giardino.
+        # Una scrittura già autorizzata termina prima che il messaggio
+        # venga acquisito; nessuna scrittura successiva può superare il gate.
+        with self._mx_commit_giardino:
+            with self._mx_stato_chat:
+                self.cognizione.segnala_attivita(motivo)
+                self._ultimo_messaggio = monotonic
+                # H24 Fase 2, passo 5: l'orologio di parete viene aggiornato
+                # insieme al monotonic; _inoltra cattura prima la finestra.
+                self._ultimo_messaggio_orologio = orologio
         self._mostra_stato(f"Chat attiva — {motivo}")
         # H24 Fase 2, passo 2: il SOSPENSIONE avviene QUI, al messaggio,
         # non al riposo. Ogni messaggio successivo rinfresca solo
@@ -2719,6 +2731,34 @@ class Controllore:
         except Exception:  # noqa: BLE001 — mai fermare il ciclo dei pensieri
             LOGGER.debug("iniziativa autonoma non richiesta", exc_info=True)
             return False
+
+    def esegui_operazione_giardino_afk(
+        self, episode_id: str, operazione: Callable[[], Any]
+    ) -> tuple[bool, Any]:
+        """Esegue una scrittura AFK solo se Emi non è tornata.
+
+        Il lock è condiviso con segnala_attivita_chat(): l'ordine è netto.
+        Se la scrittura acquisisce il gate per prima, termina prima che il
+        messaggio venga acquisito; se il messaggio passa per primo, la
+        scrittura viene rifiutata. Il lock non copre letture o generazioni.
+        """
+        identificativo = str(episode_id or "").strip()
+        if not identificativo or not callable(operazione):
+            return False, None
+        with self._mx_commit_giardino:
+            if self._chiuso.is_set() or not self._contesto_giardino.is_set():
+                return False, None
+            episodio = getattr(getattr(self, "azioni", None), "episode", None)
+            if (
+                not isinstance(episodio, dict)
+                or str(episodio.get("id") or "") != identificativo
+                or str(episodio.get("requester") or "").strip().lower() != "isola"
+                or str(episodio.get("attivita_tipo") or "").strip().lower() != "giardino"
+                or str(episodio.get("status") or "").strip().upper() == "ANNULLATO"
+                or self.emi_attivo()
+            ):
+                return False, None
+            return True, operazione()
 
     def entra_giardino(self) -> bool:
         """Dichiara Isola operativamente nel Giardino.
