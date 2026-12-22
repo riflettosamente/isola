@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.1
+version: 0.9.2
 
 0.9.1 — STRIP_ACCENTS CENTRALIZZATA
   La funzione pubblica strip_accents resta disponibile come wrapper
