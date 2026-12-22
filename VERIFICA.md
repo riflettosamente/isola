@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** da aggiornare al commit del Passaggio 74.
+**Snapshot codice verificato:** `6d90875545910a7dee5043358754d247e0650b6b` (codice Passaggio 74).
 **Ultimo passaggio:** Passaggio 74 — ideazione del progetto narrativo.
 
 | File | Versione | Blob SHA |
@@ -9,11 +9,11 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.1 | `878254f9d37af981c5b4667f5e909535019bef93` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.27 | blob da aggiornare |
-| `isola_finestra_qt_modificato.py` | 1.8.15 | blob da aggiornare |
-| `isola_giardino.py` | 1.18.0 | blob da aggiornare |
+| `isola_cognitive_engine.py` | 0.9.27 | `0f73eec6317c7dd82bd781f91be839c9c6e4a60a` |
+| `isola_finestra_qt_modificato.py` | 1.8.15 | `08711d9a766959d9c2d289450a7658529386cb9b` |
+| `isola_giardino.py` | 1.18.0 | `7ea70b05affa3051616292c81b6eb83ea059d6ba` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.27 | blob da aggiornare |
+| `isola_customtkinter.pyw` | 1.8.27 | `b9e8a4c4b3b432507d51607f64bb57b5b04e5dc1` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -29,10 +29,10 @@
 - `isola_giardino.py` 1.18.0: validazione di fase e impronta dell'innesco, salvataggio del dossier e transizione a BOZZETTO.
 - `isola_customtkinter.pyw` 1.8.27: integrazione nel ciclo AFK per progetti INNESCO/IDEAZIONE.
 - `isola_finestra_qt_modificato.py` 1.8.15: stati visibili di ideazione.
-- Snapshot e blob SHA: da aggiornare dopo i commit sequenziali.
+- Snapshot del codice: `6d90875545910a7dee5043358754d247e0650b6b`. Blob SHA riportati nella tabella iniziale.
 
-**Controlli statici:** da completare con refetch finale e verifiche mirate.
-**Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
+**Controlli statici:** 24/24 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, fasi ammesse, dossier, impronte, idempotenza, rollback, ciclo AFK, registro e stati Qt.
+**Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio. Il comportamento effettivo del modello e il salvataggio su disco vanno provati sul PC.
 
 ## Correzioni di audit del Passaggio 73 — dossier e registro
 
