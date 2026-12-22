@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `536e39c49ff95ad091d3e943f921018f66ff35bc` (sorgenti Passaggio 86).
-**Ultimo passaggio:** Passaggio 86 — gate atomico tra chat e operazioni del Giardino.
+**Snapshot codice verificato:** `221b370619f07a53311e66c034e401a6e0a367b9` (sorgenti Passaggio 87).
+**Ultimo passaggio:** Passaggio 87 — note di Emi, lock del confronto e stati UI.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
-| `isola_finestra_qt_modificato.py` | 1.8.21 | `b3335a4790fabbf9e98013d593822d921611a4b9` |
-| `isola_giardino.py` | 1.23.0 | `79ebd1127a524263e736169bcd208167a0fd7771` |
+| `isola_finestra_qt_modificato.py` | 1.8.22 | `19ea643a8473ae26a190259d40dd61182994a098` |
+| `isola_giardino.py` | 1.24.0 | `c589cad25043bace464a63696dde9e60cd6f27dc` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
 | `isola_customtkinter.pyw` | 1.8.32 | `01f75ba2c68d54d2ced7a58b0616e64283366db8` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,23 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 87 — note di Emi, lock del confronto e stati UI
+
+**Codice aggiornato:**
+- `isola_giardino.py` 1.24.0, blob `c589cad25043bace464a63696dde9e60cd6f27dc`.
+- `isola_finestra_qt_modificato.py` 1.8.22, blob `19ea643a8473ae26a190259d40dd61182994a098`.
+- Snapshot sorgenti codice: `221b370619f07a53311e66c034e401a6e0a367b9`.
+
+**Correzioni e controlli statici:**
+- `VALUTAZIONE_NOTA_EMI` è ammessa dal registro delle attività. Il percorso AFK può quindi registrare l'esito della valutazione dopo il salvataggio dei metadati senza sollevare il precedente `ValueError`.
+- `concludi_confronto_note_emi()` protegge con `_lock_suggestioni` l'intera sequenza di lettura, aggiornamento delle note, diario, metadati e rollback in caso di errore.
+- La UI Qt distingue attesa del confronto, valutazione in corso, valutazione salvata e valutazione non disponibile. Espone decisione e motivazione quando presenti.
+- Riallineata anche la costante `VERSIONE` di `isola_giardino.py` alla versione documentata.
+
+**Controlli statici:** 14/14 asserzioni mirate positive dopo refetch finale: versioni e blob, ammissione dell'operazione, lock esteso all'intero metodo, rollback incluso nella sezione critica, quattro stati UI e allineamento documentale.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti reali, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 86 — gate atomico tra il ritorno di Emi e le operazioni del Giardino
 
