@@ -1,6 +1,6 @@
-version: 2.97.0
+version: 2.98.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.97.0 — 22-12-2026
+Versione: 2.98.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -2477,3 +2477,23 @@ che il separatore contiene un solo escape newline Python.
 
 Non eseguiti dopo la correzione: py_compile, test automatici con file
 JSONL di fixture, test su archivi reali o prova runtime Windows.
+
+
+PASSAGGIO 14 — FILTRO COMPLETO DEI DESIDERI CHIUSI
+
+22-12-2026 · branch main · isola_controllore.py 1.6.1
+
+Controllore.desideri() ora normalizza lo stato in maiuscolo ed esclude
+le tracce con status ARCHIVED o EXPLORED, oltre a ogni record con
+archived_at valorizzato. Il filtro si applica prima del controllo della
+categoria DESIDERIO, così i record storici chiusi non raggiungono la
+sintesi né la UI come desideri aperti.
+
+Non cambia la selezione delle categorie, la struttura della cache o
+l'ordine dei desideri attivi. isola_desideri.jsonl resta fuori dal flusso:
+il percorso attuale continua a usare isola_intuizioni.jsonl.
+
+Codice:
+- isola_controllore.py 1.6.1, commit 250d3b3da587cb022bd3b531326e9471f896a34b, blob 2d5f84bc5b2ccc4a2b9c284dca1af3de94470980.
+
+Non eseguiti: py_compile, test automatici e prova runtime Windows/LM Studio.
