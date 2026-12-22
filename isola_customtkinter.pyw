@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.32
+version: 1.8.33
+
+1.8.33 — VALIDAZIONE FINALE DEI RACCONTI
+  In fase VALIDAZIONE il ciclo AFK esegue il controllo editoriale completo,
+  registra l'esito nell'Archivio e completa il racconto solo se positivo.
 
 1.8.32 — AUTORIZZAZIONE ATOMICA DELLE SCRITTURE DEL GIARDINO
   Ogni modifica documentale, registrazione e consegna cognitiva passa
@@ -1496,6 +1500,83 @@ class CicloPonte:
                             "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
                             dettaglio="L'ideazione non è stata completata; il progetto resta nella fase attuale e il manoscritto non è stato modificato.",
                         )
+                elif fase_racconto == "VALIDAZIONE":
+                    pubblica(
+                        "VALIDAZIONE_FINALE_RACCONTO_IN_CORSO", materiale, titolo,
+                        fase=fase_racconto,
+                        operazione="Isola esamina integralmente il manoscritto prima di decidere se concluderlo.",
+                    )
+                    valutatore_finale = getattr(
+                        self.cognizione, "valuta_validazione_finale_racconto", None
+                    )
+                    try:
+                        valutazione_finale = (
+                            valutatore_finale(contesto_racconto, cancel_check=annullata)
+                            if callable(valutatore_finale) and not annullata() else None
+                        )
+                        if valutazione_finale and not annullata():
+                            registrazione = esegui_operazione_giardino(
+                                archivio.registra_validazione_finale_racconto,
+                                contesto_racconto, valutazione_finale,
+                            )
+                            esegui_operazione_giardino(
+                                archivio.registra_attivita_isola,
+                                operazione="VALIDAZIONE_FINALE", materiale="RACCONTO",
+                                identificativo=identificativo, titolo=titolo,
+                                esito=registrazione.get("decisione", ""),
+                                dettagli=(
+                                    str(valutazione_finale.get("motivazione") or "")
+                                    + "\\nControlli: "
+                                    + "; ".join(valutazione_finale.get("controlli") or [])
+                                    + "\\nCriticità: "
+                                    + "; ".join(valutazione_finale.get("criticita") or [])
+                                ),
+                                episode_id=episode_id,
+                            )
+                            if registrazione.get("decisione") == "valida" and not annullata():
+                                completamento = esegui_operazione_giardino(
+                                    archivio.aggiorna_fase_racconto,
+                                    identificativo, "COMPLETATO",
+                                    nota="Validazione editoriale finale positiva sul manoscritto corrente.",
+                                )
+                                esegui_operazione_giardino(
+                                    archivio.registra_attivita_isola,
+                                    operazione="COMPLETAMENTO_RACCONTO", material="RACCONTO",
+                                    identificativo=identificativo, titolo=titolo,
+                                    esito="COMPLETATO",
+                                    dettagli="Il manoscritto ha superato la validazione finale.",
+                                    episode_id=episode_id,
+                                )
+                                pubblica(
+                                    "RACCONTO_COMPLETATO", materiale, titolo,
+                                    fase=completamento.get("fase", "COMPLETATO"),
+                                    decisione="valida",
+                                    motivazione=valutazione_finale.get("motivazione", ""),
+                                    controlli=valutazione_finale.get("controlli", []),
+                                    operazione="Validazione finale superata. Racconto completato e registrato nell'Archivio.",
+                                )
+                            elif registrazione.get("decisione") == "richiede_revisione":
+                                pubblica(
+                                    "VALIDAZIONE_FINALE_RICHIEDE_REVISIONE", materiale, titolo,
+                                    fase="REVISIONE", decisione="richiede_revisione",
+                                    motivazione=valutazione_finale.get("motivazione", ""),
+                                    criticita=valutazione_finale.get("criticita", []),
+                                    operazione="La validazione ha rilevato interventi necessari. Il racconto torna in REVISIONE.",
+                                )
+                        elif not annullata():
+                            pubblica(
+                                "VALIDAZIONE_FINALE_NON_DISPONIBILE", materiale, titolo,
+                                fase="VALIDAZIONE",
+                                dettaglio="Valutazione finale incompleta o non disponibile. Il racconto resta in VALIDAZIONE.",
+                            )
+                    except Exception:
+                        LOGGER.exception("Validazione finale del racconto non completata")
+                        if not annullata():
+                            pubblica(
+                                "VALIDAZIONE_FINALE_NON_DISPONIBILE", materiale, titolo,
+                                fase="VALIDAZIONE",
+                                dettaglio="La validazione finale non è stata registrata; il racconto resta in VALIDAZIONE.",
+                            )
                 elif metadati_racconto.get("prossimo_intervento_autoriale") == "mantieni_in_pausa":
                     pubblica(
                         "PAUSA_AUTORIALE_ATTIVA", materiale, titolo,
