@@ -1,6 +1,6 @@
-version: 3.38.0
+version: 3.39.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.38.0 — 22-12-2026
+Versione: 3.39.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -3268,3 +3268,19 @@ PASSAGGIO 55 — PREPARAZIONE DELLA RIPRESA DI UN RACCONTO
 
 **Controlli statici:** 7/7 asserzioni mirate positive sul sorgente aggiornato e refetchato.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
+
+PASSAGGIO 56 — CONTRATTO DI VALUTAZIONE EDITORIALE PER I RACCONTI
+
+- `isola_cognitive_engine.py` passa alla versione 0.9.15, blob `9e44f507fddb9cce212fa90915891588af45a282`.
+- `interpret_thought_semantically()` accetta il contesto opzionale `story_context`. Quando presente, l'interprete deve restituire una decisione strutturata:
+  - `continua`: proseguire dalla fase sospesa;
+  - `revisiona`: intervenire sul testo esistente;
+  - `mantieni_in_pausa`: non riprendere ora;
+  - `abbandona`: non proseguire il racconto.
+- La decisione è validata contro i quattro valori ammessi. Un valore assente o non valido diventa `non_valutato`; motivo e prossimo intervento sono limitati in lunghezza.
+- Il contesto fornito può comprendere titolo, fase, punto di ripresa, manoscritto, diario e note di Emi. La valutazione non autorizza né esegue modifiche al manoscritto.
+- **Limite deliberato:** il nuovo parametro è un'interfaccia disponibile, ma non è ancora collegato al ciclo di generazione dei Pensieri, a un worker del Giardino o alla UI. Nessuna ripresa autonoma è quindi attiva in questo passaggio.
+- Non è stata aggiunta una chiamata LLM: la capacità utilizza l'interprete semantico esistente quando il chiamante gli fornisce il contesto. Il budget dell'interprete è elevato a 600 token soltanto quando è presente un contesto editoriale o una traccia aperta; i parametri del normale pensiero restano invariati.
+
+**Controlli statici:** 7/7 asserzioni mirate sul nuovo contratto e sulla validazione della decisione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, runtime Windows/LM Studio o verifica delle risposte reali del modello.
