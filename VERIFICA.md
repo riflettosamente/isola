@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 73847b16735fff807660260f885fcd1a326d2cd1
-**Ultimo passaggio:** identità grafica del Giardino (Passaggio 44).
+**Snapshot codice verificato:** 253d225e1febfae501c7d8388196e23f9162c571
+**Ultimo passaggio:** API pubbliche per i racconti del Giardino (Passaggio 45).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.5.4 | `5aad6a6b5ebb236239c8399de97427a8ec6cb853` |
-| `isola_giardino.py` | 0.9.0 | `08fabb7869aafdf8b6731e126051e5f79034a543` |
+| `isola_finestra_qt_modificato.py` | 1.5.5 | `1c8afd7799ecd5107f3868889bc03a58e3ecc263` |
+| `isola_giardino.py` | 1.0.0 | `5c20071566f54005859fe9a769fc1059564e86a3` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -20,6 +20,22 @@
 | `isola_azioni.py` | 0.12.4 | `7d83ccd619182f51dfac506dd47bcc0546bd5679` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
+
+
+## Passaggio 45 — API pubbliche per i racconti del Giardino
+
+**Codice:**
+- `isola_giardino.py` 1.0.0, blob `5c20071566f54005859fe9a769fc1059564e86a3`.
+- `isola_finestra_qt_modificato.py` 1.5.5, blob `1c8afd7799ecd5107f3868889bc03a58e3ecc263`.
+- Commit UI: `253d225e1febfae501c7d8388196e23f9162c571`.
+
+- La UI usa `elenca_racconti()` per popolare la lista e `leggi_racconto()` per visualizzare i quattro documenti.
+- `aggiungi_nota_emi()` centralizza l'append atomico delle note e aggiorna il timestamp del racconto.
+- Rimossi dalla UI l'accesso diretto ai file del racconto e l'uso del metodo privato `_cartella_racconto()`.
+- La selezione del racconto e la distinzione tra manoscritto, diario e note restano invariate.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime.
 
 
 ## Passaggio 44 — identità grafica del Giardino
