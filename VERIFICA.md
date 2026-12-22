@@ -1,17 +1,17 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** bfe283da7b0cdaa89b2f07ca63018f62da04c091
-**Ultimo passaggio:** dalla suggestione al progetto narrativo (Passaggio 73).
+**Snapshot codice verificato:** 39908cefd3c5ae421540ff227bd15d52769a64b8
+**Ultimo passaggio:** correzioni di audit del Passaggio 73.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
+| `isola_pianificatore.py` | 0.18.1 | `878254f9d37af981c5b4667f5e909535019bef93` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.25 | `5768c757961f8e8537517442e0a216de9430fb23` |
-| `isola_finestra_qt_modificato.py` | 1.8.13 | `80b84eb720fb4c12cd9806d66fbb27b3fa7a8a1b` |
-| `isola_giardino.py` | 1.16.0 | `7e8d9a62965c67ee8c0dea32cf5cacded30ffca2` |
+| `isola_cognitive_engine.py` | 0.9.26 | `f0a691df68fb366993bfa4ca3c75e5ead70202c3` |
+| `isola_finestra_qt_modificato.py` | 1.8.14 | `7b62c5b250f17369337d493e7a526d7656eb6628` |
+| `isola_giardino.py` | 1.17.0 | `42b2cd67028c63742a1bb9d1960f5f4d0fbdcba4` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.26 | `5501061f714ab6c83f93e2a7ffe1ce2cdd87fc22` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,21 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Correzioni di audit del Passaggio 73 — dossier e registro
+
+**Codice aggiornato su `main`:**
+- `isola_giardino.py` 1.17.0, blob `42b2cd67028c63742a1bb9d1960f5f4d0fbdcba4`.
+- `isola_cognitive_engine.py` 0.9.26, blob `f0a691df68fb366993bfa4ca3c75e5ead70202c3`.
+- `isola_finestra_qt_modificato.py` 1.8.14, blob `7b62c5b250f17369337d493e7a526d7656eb6628`.
+- `isola_pianificatore.py` 0.18.1, blob `878254f9d37af981c5b4667f5e909535019bef93`.
+- Snapshot del codice: `39908cefd3c5ae421540ff227bd15d52769a64b8`.
+
+**Correzioni applicate:** whitelist `REVISIONE_RACCONTO`; lettura e propagazione del dossier `innesco.md`; newline effettivi nel prompt `story_context`; intestazione della revisione verificata per uguaglianza esatta; provenienza `giardino` ammessa in Qt; apostrofo normalizzato nel prompt del pianificatore.
+
+**Timer:** il polling Qt resta a 150 ms in assenza di un valore alternativo esplicitamente definito. Il ritardo di 350 ms del worker è separato e invariato.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 73 — dalla suggestione al progetto narrativo
 
