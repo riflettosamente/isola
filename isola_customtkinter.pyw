@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.33
+version: 1.8.34
+
+1.8.34 — DECISIONE AUTORIALE DI VALIDAZIONE
+  La riflessione di Isola può chiedere all'Archivio l'ingresso in VALIDAZIONE.
 
 1.8.33 — VALIDAZIONE FINALE DEI RACCONTI
   In fase VALIDAZIONE il ciclo AFK esegue il controllo editoriale completo,
@@ -1726,7 +1729,15 @@ class CicloPonte:
                                                     applicazione_riflessione = esegui_operazione_giardino(archivio.applica_riflessione_autoriale_racconto, 
                                                         contesto_riflessione, proposta_riflessione
                                                     )
-                                                    if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
+                                                    if applicazione_riflessione.get("prossima_azione") == "richiedi_validazione_finale":
+                                                        esegui_operazione_giardino(archivio.registra_attivita_isola,
+                                                            operazione="RICHIESTA_VALIDAZIONE_FINALE", materiale="RACCONTO",
+                                                            identificativo=identificativo, titolo=titolo,
+                                                            esito="Isola ha richiesto la validazione finale; fase aggiornata a VALIDAZIONE.",
+                                                            dettagli=str(proposta_riflessione.get("motivazione") or "") + "\\n" + str(proposta_riflessione.get("riflessione") or ""),
+                                                            episode_id=episode_id,
+                                                        )
+                                                    elif applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
                                                         pausa = esegui_operazione_giardino(archivio.metti_racconto_in_pausa, 
                                                             identificativo,
                                                             applicazione_riflessione.get("punto_ripresa", ""),
@@ -1755,14 +1766,16 @@ class CicloPonte:
                                                         episode_id=episode_id,
                                                     )
                                                     pubblica(
-                                                        "RIFLESSIONE_AUTORIALE_SALVATA", materiale, titolo,
+                                                        "RICHIESTA_VALIDAZIONE_FINALE_SALVATA" if applicazione_riflessione.get("prossima_azione") == "richiedi_validazione_finale" else "RIFLESSIONE_AUTORIALE_SALVATA", materiale, titolo,
                                                         prossima_azione=applicazione_riflessione.get("prossima_azione", ""),
                                                         punto_ripresa=applicazione_riflessione.get("punto_ripresa", ""),
                                                         riflessione=proposta_riflessione.get("riflessione", ""),
                                                         motivazione=proposta_riflessione.get("motivazione", ""),
                                                         fase=("PAUSA" if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa" else applicazione_riflessione.get("fase", "")),
                                                         operazione=(
-                                                            "Riflessione conservata e racconto messo in pausa."
+                                                            "Isola ha richiesto la validazione finale; il racconto non è ancora completato."
+                                                            if applicazione_riflessione.get("prossima_azione") == "richiedi_validazione_finale"
+                                                            else "Riflessione conservata e racconto messo in pausa."
                                                             if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa"
                                                             else "Riflessione aggiunta al diario e prossimo intervento conservato nei metadati. Nessuna modifica al manoscritto."
                                                         ),
