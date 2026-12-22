@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.21
+version: 0.9.22
 
 0.9.20 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI DELLE SUGGESTIONI
   rielabora_suggestione_narrativa() prepara un nuovo testo limitato all'aspetto
