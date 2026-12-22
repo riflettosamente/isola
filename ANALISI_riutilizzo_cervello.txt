@@ -1,6 +1,6 @@
-version: 3.04.0
+version: 3.05.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.04.0 — 22-12-2026
+Versione: 3.05.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 4a7881e17e5da417923e9c4e51751ec92dfbe214.
-- Gli ultimi passaggi aggiornano lo streaming Qt e proteggono la retention e l'accesso concorrente a isola_thoughts.jsonl.
+- Snapshot del codice analizzato: 44542c849614d4e4c2c5e6e50c84efb7cf8c84d3.
+- Gli ultimi passaggi aggiornano scoring, anti-duplicato, fallback semantici e letture sincronizzate di isola_thoughts.jsonl.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
  
@@ -2668,3 +2668,36 @@ Codice:
 
 Non eseguiti: py_compile, test automatici su fixture di similarità,
 test di regressione dello score o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 21 — FALLBACK SEMANTICI E LETTURE JSONL UNIFORMI
+
+22-12-2026 · branch main · isola_cognitive_engine.py 0.9.9
+
+- Se la risposta dell'interprete è JSON valido ma incompleto, il motore
+  conserva le etichette canoniche già determinate e completa soltanto
+  theme, emotion_free e category_free quando mancano.
+- emotion_free e category_free usano come fallback le rispettive etichette
+  canoniche, senza alterare emotion/category.
+- Per theme, il focus effettivo ha precedenza: vengono estratte parole
+  significative condivise con il pensiero soltanto se ce ne sono almeno
+  due nella stessa riga. In assenza di un aggancio affidabile, il tema
+  viene composto da parole significative già presenti nel pensiero.
+  Nessun dettaglio viene inventato e la sintesi non viene ricostruita.
+- contesto_iniziativa_autonoma() usa ora _read_thoughts() per l'archivio
+  dei pensieri, come get_theme_context() e il filtro anti-duplicato.
+  Tutti e tre riutilizzano la cache JSONL basata su percorso, mtime_ns e
+  dimensione, sotto LOCK_THOUGHTS; le intuizioni continuano a usare il
+  proprio percorso/cache e lock dedicato.
+- Nessun nuovo archivio, coda separata, round-trip LLM o modifica a
+  modello, prompt, budget token e parametri di generazione.
+
+Codice:
+- isola_cognitive_engine.py 0.9.9, commit finale
+  44542c849614d4e4c2c5e6e50c84efb7cf8c84d3, blob
+  7990ec39041511d65095df7ea90d4ab02102ec24.
+
+Controlli statici: da completare con refetch finale di sorgente e documenti.
+
+Non eseguiti: py_compile, test unitari del fallback su JSON incompleti,
+test con fixture JSONL/cache, test concorrenti o prova runtime Windows/LM Studio.
