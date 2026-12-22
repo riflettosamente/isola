@@ -1,9 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.14
+version: 0.9.15
 
-0.9.14 — VALUTAZIONE DELLE RIFLESSIONI DEL GIARDINO
+0.9.15 — VALUTAZIONE EDITORIALE DEI RACCONTI
+  L'interprete semantico può valutare un racconto in pausa e restituire
+  una decisione strutturata, senza applicarla al manoscritto.
+
+0.9.15 — VALUTAZIONE DELLE RIFLESSIONI DEL GIARDINO
   L'interprete semantico già previsto dal ciclo rilegge i pensieri nati
   dal Giardino e decide esplicitamente se conservarli come intuizioni.
   In assenza di una decisione valida, il pensiero resta nello storico ma
@@ -3219,6 +3223,7 @@ class Cognizione(IsolaCognitiveEngine):
         cancel_check: Optional[Callable[[], bool]] = None,
         trace_context: Optional[dict] = None,
         garden_reflection: bool = False,
+        story_context: Optional[dict] = None,
     ) -> Optional[dict]:
         if not text.strip():
             return None
@@ -3264,6 +3269,19 @@ class Cognizione(IsolaCognitiveEngine):
                 "personale o un collegamento che vale la pena ritrovare; "
                 "non conservare per il solo fatto che deriva da una lettura."
             )
+        if story_context:
+            system_prompt += (
+                "Stai rileggendo un tuo racconto lasciato in pausa. Valuta "
+                "il manoscritto e il percorso di lavoro e aggiungi al JSON:\\n"
+                ' "racconto_esito": "continua" | "revisiona" | "mantieni_in_pausa" | "abbandona",\\n'
+                ' "racconto_motivo": "motivazione concreta e breve",\\n'
+                ' "racconto_punto_lavoro": "prossimo intervento specifico o stringa vuota".\\n'
+                "Valuta soltanto: non modificare il testo e non dichiarare "
+                "operazioni già eseguite. continua = proseguire dalla fase "
+                "sospesa; revisiona = intervenire sul testo esistente; "
+                "mantieni_in_pausa = non riprendere ora; abbandona = non "
+                "ritieni utile proseguire."
+            )
         if trace_context:
             system_prompt += (
                 "\nInoltre ti mostro una traccia aperta di Isola su cui questo "
@@ -3279,6 +3297,16 @@ class Cognizione(IsolaCognitiveEngine):
             )
         system_prompt += "\nSolo JSON, senza spiegazioni, senza markdown."
         user_content = f"Pensiero di Isola:\n{text[:800]}"
+        if story_context:
+            user_content += (
+                "\\n\\nContesto del racconto in pausa:\\n"
+                f"Titolo: {str(story_context.get('titolo') or '')[:240]}\\n"
+                f"Fase: {str(story_context.get('fase_da_riprendere') or '')[:40]}\\n"
+                f"Punto di ripresa: {str(story_context.get('punto_ripresa') or '')[:1200]}\\n"
+                "Manoscritto:\\n" + str(story_context.get("manoscritto") or "")[:10000] +
+                "\\n\\nDiario:\\n" + str(story_context.get("diario") or "")[-5000:] +
+                "\\n\\nNote di Emi:\\n" + str(story_context.get("note_emi") or "")[-4000:]
+            )
         if trace_context:
             user_content += (
                 "\n\nTraccia aperta su cui stai lavorando:\n"
@@ -3292,7 +3320,7 @@ class Cognizione(IsolaCognitiveEngine):
                 {"role": "user", "content": user_content},
             ],
             "temperature": 0.2,
-            "max_tokens": 500 if trace_context else 400,
+            "max_tokens": 600 if (trace_context or story_context) else 400,
             "stream": False,
         }
 
@@ -3366,6 +3394,15 @@ class Cognizione(IsolaCognitiveEngine):
             result["giardino_motivo"] = str(
                 raw.get("giardino_motivo") or ""
             ).strip()[:160]
+        if story_context:
+            esito_racconto = str(raw.get("racconto_esito") or "").strip().lower()
+            result["racconto_esito"] = (
+                esito_racconto if esito_racconto in (
+                    "continua", "revisiona", "mantieni_in_pausa", "abbandona"
+                ) else "non_valutato"
+            )
+            result["racconto_motivo"] = str(raw.get("racconto_motivo") or "").strip()[:240]
+            result["racconto_punto_lavoro"] = str(raw.get("racconto_punto_lavoro") or "").strip()[:400]
         if trace_context:
             esito_traccia = str(raw.get("traccia_esito") or "").strip().lower()
             result["traccia_esito"] = (
