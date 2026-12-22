@@ -1,23 +1,41 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** b55f61086b21a9fdeb48142c81183812ee1af21c
-**Ultimo passaggio:** decomposizione mirata di `_inoltra()` in metodi dedicati per annullamento ed esito del Pianificatore.
+**HEAD codice:** cdda6709d3b3412fa5a86c1853987723d6565bd8
+**Ultimo passaggio:** sincronizzazione degli stati e delle scritture di `isola_intuizioni.jsonl`.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.3 | `1d32505700055700d4505d1720e340dd96a1ef70` |
+| `isola_cognitive_engine.py` | 0.9.4 | `d96a6de3076f8a012eb6f8ee06dfeff4ec6bc1b2` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
 | `isola_controllore.py` | 1.6.0 | `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
-| `isola_memoria.py` | 0.3.1 | `7425d97cf2d180f2f9b1fd7bf42de1bc2ec1db0c` |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.5 | `189fefa0b25f1748a151081698bc57931dcf6364` |
+| `isola_memoria.py` | 0.3.2 | `eb6458115279619812eab64dadf5f1176c642949` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.6 | `b7bf522da865d3a2b43a05a4d2d425a9d084af1d` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
+
+
+## Passaggio 10 — stati e scritture sincronizzati nell'archivio intuizioni
+
+**Codice:** commit finale `cdda6709d3b3412fa5a86c1853987723d6565bd8`
+
+- `isola_memoria.py` v0.3.2: introdotto `LOCK_INTUIZIONI`, RLock condiviso nello stesso processo.
+- `isola_cognitive_engine.py` v0.9.4: `_finalize_thought_traces()` protegge l'intera transazione di aggiornamento dell'archivio.
+- `isola_strumento_memoria_cognitiva.py` v0.3.6: lettura, modifica e sostituzione atomica sono protette dallo stesso lock.
+- Il tool usa `AVAILABLE`/`RESTING` come stati aperti e `ARCHIVED` come stato chiuso. `UNEXPLORED` resta accettato come alias storico; `EXPLORED` è considerato chiuso dai filtri del motore.
+- Nessuna migrazione o cancellazione dei record esistenti. La cache del motore rileva le sostituzioni esterne tramite `mtime_ns` e dimensione del file.
+- Il lock è valido tra thread dello stesso processo, non tra processi Python distinti.
+
+**Controlli statici:** import e lock condiviso, delimitazione delle sezioni critiche, transizione ad ARCHIVED, alias legacy, filtri di selezione e riferimenti di versione/blob: tutti verificati sul contenuto GitHub.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti, test di integrazione o prova runtime Windows/LM Studio.
+
+---
 
 ## Passaggio 9 — pulizia residui del motore cognitivo
 
