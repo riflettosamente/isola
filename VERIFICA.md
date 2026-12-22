@@ -2258,3 +2258,17 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale del modulo e dei documenti.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 37 — fusione tracciata di due suggestioni
+
+**Codice:**
+- `isola_giardino.py` 0.7.0, blob `df370588c4e27dbe01bba34eab0369358ab79fce`.
+
+- `unisci_suggestioni()` crea una nuova suggestione a partire da due ID, titolo, contenuto e interpretazione obbligatori.
+- Le origini restano intatte; la nuova voce conserva gli ID, eredita le fonti, registra due collegamenti e annota la motivazione nel proprio diario.
+- Non vi è generazione autonoma né collegamento a UI, Motore Cognitivo o Pianificatore.
+- Le scritture multiple non sono una transazione unica: un errore intermedio può lasciare la nuova voce parzialmente collegata.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
