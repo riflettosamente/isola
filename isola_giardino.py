@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.23.0
+Coordina la registrazione della consultazione con il gate atomico delle scritture AFK.
+
 Versione 1.22.0
 Sincronizza le note di Emi, crea il dossier di innesco e protegge le transizioni autoriali.
 
@@ -192,7 +195,8 @@ class ArchivioGiardino:
         return {"timestamp": record["timestamp"], "operazione": azione}
 
     def consulta_materiale_testuale(
-        self, *, episode_id: str = "", cancel_check=None, stato_callback=None
+        self, *, episode_id: str = "", cancel_check=None, stato_callback=None,
+        write_guard=None,
     ) -> Optional[dict[str, Any]]:
         """Legge un materiale reale del Giardino e registra la consultazione.
 
@@ -276,7 +280,7 @@ class ArchivioGiardino:
                 return None
 
             dettagli = contenuto[:1600]
-            self.registra_attivita_isola(
+            registra_lettura = lambda: self.registra_attivita_isola(
                 operazione=operazione,
                 materiale=tipo,
                 identificativo=identificativo,
@@ -285,6 +289,10 @@ class ArchivioGiardino:
                 dettagli=dettagli,
                 episode_id=episode_id,
             )
+            if callable(write_guard):
+                write_guard(registra_lettura)
+            else:
+                registra_lettura()
             return {
                 "completata": True,
                 "materiale": tipo,
