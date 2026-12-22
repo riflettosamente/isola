@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.31.0
+Un esito finale negativo prepara in Archivio i dati necessari alla revisione autoriale.
+
 Versione 1.30.0
 La richiesta di validazione e la relativa attività vengono persistite insieme, con rollback in caso di errore.
 Registra la decisione autoriale e porta il manoscritto in VALIDAZIONE su richiesta esplicita di Isola.
@@ -72,7 +75,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.28.0"
+VERSIONE = "1.31.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -1071,8 +1074,29 @@ class ArchivioGiardino:
             }
             metadati["validazione_finale"] = record
             if decisione == "richiede_revisione":
+                # La validazione finale negativa diventa una richiesta di
+                # revisione consumabile dal worker e dal revisore già esistenti.
+                # La critica ordinaria precedente non viene riutilizzata:
+                # viene sostituita con un record riferito all'hash corrente.
+                metadati["ultima_autovalutazione"] = {
+                    "decisione": "richiede_revisione",
+                    "motivazione": motivazione[:1400],
+                    "punti_riusciti": [],
+                    "criticita": [str(x).strip()[:350] for x in criticita[:5]],
+                    "intervento_proposto": "; ".join(
+                        str(x).strip() for x in criticita[:5]
+                    )[:1200],
+                    "impronta_manoscritto": impronta,
+                    "valutato_il": timestamp,
+                    "origine": "VALIDAZIONE_FINALE",
+                }
+                metadati["revisione_richiesta"] = True
+                metadati["revisione_da_valutare"] = False
                 metadati["fase"] = "REVISIONE"
                 metadati["stato"] = "REVISIONE"
+            else:
+                metadati["revisione_richiesta"] = False
+                metadati["revisione_da_valutare"] = False
             metadati["aggiornato_il"] = timestamp
             _scrivi_json(percorso_meta, metadati)
             return {"id": identificativo, "decisione": decisione,
