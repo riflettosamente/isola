@@ -55,7 +55,7 @@ PASSAGGIO 86 — GATE ATOMICO TRA IL RITORNO DI EMI E LE OPERAZIONI DEL GIARDINO
   L'episodio fisico già COMPLETATO non viene mutato retroattivamente e il
   gate dei Pensieri resta chiuso fino alla conclusione effettiva del worker.
 
-**Controlli statici:** 24/24 asserzioni mirate positive dopo refetch finale:
+**Controlli statici:** 25/25 asserzioni mirate positive dopo refetch finale:
 versioni, lock condiviso e ordine di acquisizione, verifica episodio/contesto,
 accettazione di COMPLETATO, rifiuto di ANNULLATO, copertura delle 25
 mutazioni, registro della consultazione, consegna cognitiva protetta,
