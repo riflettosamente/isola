@@ -31,7 +31,7 @@
 - `isola_finestra_qt_modificato.py` 1.8.16, blob `38c414b683dfb74176bd65a2d3778bc63ef2b3a0`: stati visibili della riflessione e prossimo intervento.
 - Snapshot sorgenti: `b95e38e24ce207ee5a2b9403bc05cdd111ebc7bd`.
 
-**Controlli statici:** da completare con refetch finale dei quattro sorgenti e dei documenti.
+**Controlli statici:** 28/28 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, integrazione AFK e stati Qt.
 **Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
 
 ## Passaggio 74 — ideazione del progetto narrativo
