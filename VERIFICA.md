@@ -3207,3 +3207,6 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - isola_giardino.py 1.33.1: la riflessione verifica sotto lock che la valutazione critica persistita sia ancora quella presente nel contesto letto e che riporti l'impronta del manoscritto corrente.
 - isola_cognitive_engine.py 0.9.35: il controllo della riflessione calcola l'impronta sul testo originale non normalizzato, mantenendo gli eventuali newline finali; il testo può continuare a essere ripulito solo per il prompt.
 - Documentazione riallineata alla correzione. Nessun test runtime eseguito.
+
+
+**Snapshot codice Passaggio 94:** commit `9ffe6ae418fd636fb9b90d6997f801076f7210f6` su `main`. Versioni verificate: `isola_giardino.py` 1.33.1; `isola_cognitive_engine.py` 0.9.35. Controlli statici mirati: 15/15. Non eseguiti test runtime.
