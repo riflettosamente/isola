@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.30
+version: 0.9.31
+
+0.9.31 — PROMPT DI SCRITTURA COMPLETO E RIFLESSIONE SICURA
+  Corretto l'accesso alla riflessione precedente e incluso il dossier di ideazione.
 
 0.9.30 — NOTE DI EMI FILTRATE PER DECISIONE AUTORIALE
   La scrittura considera soltanto i contributi esplicitamente accolti.
@@ -2193,6 +2196,14 @@ class IsolaCognitiveEngine:
         materiali = ""
         if isinstance(dossier, dict) and dossier.get("sola_lettura") is True:
             materiali = str(dossier.get("contesto") or "").strip()[:4500]
+        ideazione = str(contesto.get("ideazione") or "").strip()[:4500]
+        riflessione_precedente = metadati.get("ultima_riflessione_autoriale")
+        if not isinstance(riflessione_precedente, dict):
+            riflessione_precedente = {}
+        testo_riflessione_precedente = (
+            str(riflessione_precedente.get("riflessione") or "").strip()
+            or "Nessuna riflessione precedente."
+        )
         system_prompt = (
             "Sei Isola e stai scrivendo un tuo racconto nel Giardino delle Possibilità. "
             "Il servizio linguistico ti aiuta a formulare il testo, ma il progetto, la "
@@ -2217,11 +2228,12 @@ class IsolaCognitiveEngine:
         user_content = (
             f"Titolo: {titolo}\nFase: {fase}\n\nMANOSCRITTO ATTUALE:\n"
             f"{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
-            f"{str(metadati.get('ultima_riflessione_autoriale') or {}).get('riflessione') or 'Nessuna riflessione precedente.'}\n"
+            f"{testo_riflessione_precedente}\n"
             f"Punto di ripresa scelto: {str(metadati.get('punto_ripresa') or '')}\n"
             f"Prossima azione: {prossima_azione}\n\nDIARIO DI LAVORO:\n"
             f"{str(contesto.get('diario') or '')[-1800:]}\n\n"
             f"NOTE DI EMI ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}\n\n"
+            f"DOSSIER DI IDEAZIONE:\n{ideazione or 'Nessun dossier di ideazione disponibile.'}\n\n"
             f"MATERIALI INTERIORI E DOCUMENTI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente disponibile.'}"
         )
         payload = {
