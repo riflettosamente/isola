@@ -1,6 +1,6 @@
-version: 2.98.0
+version: 2.99.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.98.0 — 22-12-2026
+Versione: 2.99.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -2497,3 +2497,31 @@ Codice:
 - isola_controllore.py 1.6.1, commit 250d3b3da587cb022bd3b531326e9471f896a34b, blob 2d5f84bc5b2ccc4a2b9c284dca1af3de94470980.
 
 Non eseguiti: py_compile, test automatici e prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 15 — CACHE DESIDERI VINCOLATA ALLA SORGENTE
+
+22-12-2026 · branch main · Controllore 1.6.2 · UI Qt 1.4.0
+
+La cache delle sintesi memorizza la firma SHA-256 del testo sorgente
+normalizzato, sia per le sintesi sia per l'esito NESSUN DESIDERIO.
+La UI passa il testo corrente a sintesi_di() e desiderio_escluso():
+una cache priva di firma o con firma diversa non viene mostrata come
+valida e la traccia torna in ATTESA per una nuova elaborazione.
+
+chiedi_sintesi() confronta la firma prima di saltare una voce già
+presente. Se il testo cambia, invalida la vecchia voce, azzera i
+tentativi precedenti e accoda la nuova sorgente. Il worker salva la
+firma insieme al risultato.
+
+desideri() pota dalla cache e dai tentativi gli ID che non sono più
+desideri aperti, rimuovendo anche le relative richieste ancora in
+coda. Non modifica l'archivio JSONL delle intuizioni. Le richieste
+già in elaborazione terminano normalmente; un successivo aggiornamento
+UI rileverà l'eventuale sorgente più recente.
+
+Codice:
+- isola_controllore.py 1.6.2, commit 86522f6667f7c51d4915b71a55203f52d717ecab, blob a176faa183ab5e96ea063de1c61300c536feff38.
+- isola_finestra_qt_modificato.py 1.4.0, commit 0342bae1e72cfe8935b4bae44f74122eacdb08ae, blob d0cf91408e78128d81ce6cdf087c6a1d380a3139.
+
+Non eseguiti: py_compile, test automatici, concorrenza o prova runtime Windows/LM Studio.
