@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.3
+version: 0.3.4
+
+0.3.4 — LETTORE JSONL CONDIVISO
+  I JSONL di pensieri e intuizioni usano leggi_jsonl() di isola_memoria,
+  mantenendo il filtro dei record dict e rimuovendo il lettore duplicato.
 
 0.3.3 — ORDINAMENTO E LIMITI RICERCA DIARI
   list_memories() e find_memory_by_keyword() ordinano i diari per data
@@ -604,7 +608,7 @@ class Tools:
                     handle.write("\n".join(nuove_linee) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
-                os.replace(temporary_name, self.intuitions_file) if isinstance(r, dict)]
+                os.replace(temporary_name, self.intuitions_file)
             except OSError:
                 if temporary_name:
                     try:
