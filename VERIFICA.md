@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** a52c492c19c9ff66142691ce5edb97f70dd49373
-**Ultimo passaggio:** applicazione delle valutazioni delle suggestioni (Passaggio 65).
+**Snapshot codice verificato:** 81f7d0ef5913e10b25da5a66e518a0586cbdfdc4
+**Ultimo passaggio:** valutazione autonoma delle suggestioni nel ciclo AFK (Passaggio 66).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.18 | `7b9d03da639c93c8bc24b3234dc27ccdf02c5a2f` |
-| `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
-| `isola_giardino.py` | 1.9.0 | `7288c237a431ceb2186e1fb350d86044cef3b0c1` |
+| `isola_finestra_qt_modificato.py` | 1.8.6 | `c0177b1db4aedd33018232249f3f333d143b153f` |
+| `isola_giardino.py` | 1.9.1 | `3b9c81c86a3c05ff569036ccf4cfa60b2bf8f731` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
+| `isola_customtkinter.pyw` | 1.8.19 | `20b021e7761255c564998bf5645cf0e3f119c689` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,25 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 66 — valutazione autonoma delle suggestioni nel ciclo AFK
+
+**Codice:**
+- `isola_giardino.py` 1.9.1, blob `3b9c81c86a3c05ff569036ccf4cfa60b2bf8f731`.
+- `isola_customtkinter.pyw` 1.8.19, blob `20b021e7761255c564998bf5645cf0e3f119c689`.
+- `isola_finestra_qt_modificato.py` 1.8.6, blob `c0177b1db4aedd33018232249f3f333d143b153f`.
+- Commit codice: `81f7d0ef5913e10b25da5a66e518a0586cbdfdc4`.
+
+**Controlli statici:**
+- Il dossier letto da `leggi_suggestione()` dichiara `sola_lettura=True`.
+- Il CicloPonte rilegge la suggestione completa e usa il valutatore già presente nel Motore Cognitivo.
+- L'esito viene applicato attraverso l'API del Passaggio 65; il testo originale non viene riscritto.
+- La valutazione e l'applicazione vengono registrate nel registro persistente.
+- Il pannello mostra rilettura, valutazione, motivazione, decisione e applicazione.
+- Chat attiva, AFK disattivato o episodio terminato impediscono di proseguire con le fasi successive.
+- La valutazione riguarda solo una suggestione effettivamente selezionata; racconti e sensazioni conservano il percorso precedente.
+
+**Limiti:** non sono stati eseguiti test runtime, `py_compile`, test automatici, test filesystem o verifiche GUI su Windows. L'effettiva chiamata al modello e il comportamento durante AFK richiedono una prova nell'ambiente locale.
 
 ## Passaggio 65 — applicazione delle valutazioni delle suggestioni
 
