@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 39908cefd3c5ae421540ff227bd15d52769a64b8
-**Ultimo passaggio:** correzioni di audit del Passaggio 73.
+**Snapshot codice verificato:** da aggiornare al commit del Passaggio 74.
+**Ultimo passaggio:** Passaggio 74 — ideazione del progetto narrativo.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.1 | `878254f9d37af981c5b4667f5e909535019bef93` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.26 | `f0a691df68fb366993bfa4ca3c75e5ead70202c3` |
-| `isola_finestra_qt_modificato.py` | 1.8.14 | `7b62c5b250f17369337d493e7a526d7656eb6628` |
-| `isola_giardino.py` | 1.17.0 | `42b2cd67028c63742a1bb9d1960f5f4d0fbdcba4` |
+| `isola_cognitive_engine.py` | 0.9.27 | blob da aggiornare |
+| `isola_finestra_qt_modificato.py` | 1.8.15 | blob da aggiornare |
+| `isola_giardino.py` | 1.18.0 | blob da aggiornare |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.26 | `5501061f714ab6c83f93e2a7ffe1ce2cdd87fc22` |
+| `isola_customtkinter.pyw` | 1.8.27 | blob da aggiornare |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,18 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 74 — ideazione del progetto narrativo
+
+**Codice aggiornato su `main`:**
+- `isola_cognitive_engine.py` 0.9.27: proposta strutturata di ideazione, non salvata dal motore.
+- `isola_giardino.py` 1.18.0: validazione di fase e impronta dell'innesco, salvataggio del dossier e transizione a BOZZETTO.
+- `isola_customtkinter.pyw` 1.8.27: integrazione nel ciclo AFK per progetti INNESCO/IDEAZIONE.
+- `isola_finestra_qt_modificato.py` 1.8.15: stati visibili di ideazione.
+- Snapshot e blob SHA: da aggiornare dopo i commit sequenziali.
+
+**Controlli statici:** da completare con refetch finale e verifiche mirate.
+**Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
 
 ## Correzioni di audit del Passaggio 73 — dossier e registro
 
