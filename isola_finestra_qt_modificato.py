@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.17
+version: 1.8.18
+
+1.8.18 — STATO E DECISIONI DELLE NOTE DI EMI
+  La scheda Note mostra esito, motivazione e consente di chiudere un confronto.
 
 1.8.17 — CONTROLLI ESPLICITI DI PAUSA E RIPRESA DEI RACCONTI
   Il TAB Giardino rende accessibili le API esistenti di pausa/ripresa e
@@ -1898,6 +1901,10 @@ class FinestraQt(QMainWindow):
         self.note_giardino.setReadOnly(True)
         self.tabs_giardino.addTab(self.diario_giardino, "Diario")
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
+        self.concludi_confronto_note_btn = QPushButton("Confronto con Emi concluso")
+        self.concludi_confronto_note_btn.clicked.connect(self._concludi_confronto_note_giardino)
+        self.concludi_confronto_note_btn.setVisible(False)
+        dl.addWidget(self.concludi_confronto_note_btn)
         self._costruisci_tab_attivita_isola_giardino()
         self._costruisci_tab_suggestioni_giardino()
         self._costruisci_tab_sensazioni_giardino()
@@ -2843,10 +2850,52 @@ class FinestraQt(QMainWindow):
             )
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
             self.diario_giardino.setPlainText(racconto["diario"])
-            self.note_giardino.setPlainText(racconto["note_emi"])
+            registro_note = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
+            sezioni_note = [str(racconto.get("note_emi") or "").strip()]
+            for nota in registro_note:
+                if not isinstance(nota, dict):
+                    continue
+                decisione = str(nota.get("decisione") or "da esaminare").replace("_", " ").upper()
+                motivazione = str(nota.get("motivazione") or "").strip()
+                stato = str(nota.get("stato") or "DA_ESAMINARE")
+                sezioni_note.append(
+                    f"\n\n---\nSTATO DELLA NOTA: {decisione} ({stato})\n"
+                    f"Data: {nota.get('timestamp', '—')}\n"
+                    + (f"Motivazione di Isola: {motivazione}" if motivazione else "Isola non l'ha ancora valutata.")
+                )
+            self.note_giardino.setPlainText("\n".join(x for x in sezioni_note if x))
+            confronto_aperto = any(
+                isinstance(x, dict) and x.get("stato") == "DISCUTI_CON_EMI"
+                for x in registro_note
+            )
+            self.concludi_confronto_note_btn.setVisible(confronto_aperto)
             self._aggiorna_controlli_lavoro_racconto(meta)
         except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Giardino", f"Lettura non riuscita: {errore}")
+
+    def _concludi_confronto_note_giardino(self) -> None:
+        rid = self._racconto_corrente
+        if not rid:
+            return
+        risposta = QMessageBox.question(
+            self, "Confronto concluso",
+            "Confermi che hai affrontato con Isola il confronto richiesto sulle note? "
+            "La decisione autoriale originale resterà nel Diario.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if risposta != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self._archivio_giardino.concludi_confronto_note_emi(rid)
+            self._mostra_racconto_giardino(rid)
+            self._aggiorna_giardino()
+            QMessageBox.information(
+                self, "Confronto registrato",
+                "Il confronto è stato segnato come concluso. Isola potrà riprendere il lavoro nel prossimo ciclo AFK.",
+            )
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Confronto con Emi", f"Operazione non riuscita: {errore}")
 
     def _metti_in_pausa_racconto_giardino(self) -> None:
         """Chiede il punto di ripresa e usa l'API persistente dell'archivio."""
