@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.7.0
+version: 1.8.0
+
+1.8.0 — REGISTRO DELLE ATTIVITÀ DI ISOLA NEL GIARDINO
+  La UI mostra le consultazioni concluse registrate dal backend.
 
 1.7.0 — METADATI E ARCHIVIAZIONE DELLE IMMAGINI
   Titolo, descrizione, fonti e collegamenti diventano modificabili dalla UI.
@@ -1815,6 +1818,7 @@ class FinestraQt(QMainWindow):
         self.note_giardino.setReadOnly(True)
         self.tabs_giardino.addTab(self.diario_giardino, "Diario")
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
+        self._costruisci_tab_attivita_isola_giardino()
         self._costruisci_tab_suggestioni_giardino()
         self._costruisci_tab_sensazioni_giardino()
         self._costruisci_tab_immagini_giardino()
@@ -1835,6 +1839,79 @@ class FinestraQt(QMainWindow):
         root.addWidget(colonne, 1)
         self._aggiorna_giardino()
         return pagina
+
+    def _costruisci_tab_attivita_isola_giardino(self) -> None:
+        """Mostra soltanto operazioni concluse e registrate dal backend."""
+        pagina = QWidget()
+        pagina.setObjectName("pagina_giardino_interno")
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(6, 6, 6, 6)
+        nota = QLabel(
+            "Registro delle consultazioni e delle operazioni realmente "
+            "completate da Isola. Le intenzioni non vengono mostrate come "
+            "lavori già eseguiti."
+        )
+        nota.setWordWrap(True)
+        nota.setObjectName("nota_card")
+        layout.addWidget(nota)
+        self.lista_attivita_isola_giardino = QListWidget()
+        self.dettaglio_attivita_isola_giardino = QTextEdit()
+        self.dettaglio_attivita_isola_giardino.setReadOnly(True)
+        self.dettaglio_attivita_isola_giardino.setPlaceholderText(
+            "Quando Isola completerà una consultazione, qui comparirà "
+            "il materiale effettivamente letto o osservato."
+        )
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.addWidget(self.lista_attivita_isola_giardino)
+        splitter.addWidget(self.dettaglio_attivita_isola_giardino)
+        splitter.setStretchFactor(0, 2)
+        splitter.setStretchFactor(1, 1)
+        layout.addWidget(splitter, 1)
+        self.lista_attivita_isola_giardino.currentItemChanged.connect(
+            self._seleziona_attivita_isola_giardino
+        )
+        self.tabs_giardino.addTab(pagina, "Attività di Isola")
+
+    def _aggiorna_attivita_isola_giardino(self) -> None:
+        lista = getattr(self, "lista_attivita_isola_giardino", None)
+        if lista is None:
+            return
+        try:
+            record = self._archivio_giardino.elenca_attivita_isola(100)
+        except (OSError, ValueError, TypeError, ErroreGiardino):
+            LOGGER.exception("Registro attività del Giardino non leggibile")
+            return
+        lista.blockSignals(True)
+        lista.clear()
+        for voce in record:
+            timestamp = str(voce.get("timestamp") or "")
+            operazione = str(voce.get("operazione") or "").replace("_", " ")
+            titolo = str(voce.get("titolo") or voce.get("id_materiale") or "Materiale")
+            item = QListWidgetItem(f"{timestamp} · {operazione} · {titolo}")
+            item.setData(Qt.ItemDataRole.UserRole, voce)
+            lista.addItem(item)
+        lista.blockSignals(False)
+        if lista.count():
+            lista.setCurrentRow(0)
+        else:
+            self.dettaglio_attivita_isola_giardino.clear()
+
+    def _seleziona_attivita_isola_giardino(self, corrente, precedente=None) -> None:
+        if corrente is None:
+            self.dettaglio_attivita_isola_giardino.clear()
+            return
+        voce = corrente.data(Qt.ItemDataRole.UserRole) or {}
+        parti = [
+            f"Operazione: {voce.get('operazione', '')}",
+            f"Materiale: {voce.get('materiale', '')}",
+            f"Titolo: {voce.get('titolo', '')}",
+            f"Quando: {voce.get('timestamp', '')}",
+            f"Esito: {voce.get('esito', '')}",
+            f"Dettagli: {voce.get('dettagli', '')}",
+        ]
+        self.dettaglio_attivita_isola_giardino.setPlainText(
+            "\n\n".join(x for x in parti if x.split(": ", 1)[-1].strip())
+        )
 
     def _costruisci_tab_suggestioni_giardino(self) -> None:
         """Esplorazione in sola lettura delle idee custodite nel Giardino."""
@@ -2072,6 +2149,7 @@ class FinestraQt(QMainWindow):
         self._aggiorna_sensazioni_giardino()
         self._aggiorna_suggestioni_giardino()
         self._aggiorna_immagini_giardino()
+        self._aggiorna_attivita_isola_giardino()
 
     def _costruisci_tab_immagini_giardino(self) -> None:
         """Raccolta e consultazione delle immagini conservate nel Giardino."""
