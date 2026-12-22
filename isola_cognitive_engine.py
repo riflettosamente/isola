@@ -2107,6 +2107,82 @@ class IsolaCognitiveEngine:
             "richiede_salvataggio_esplicito": True,
         }
 
+
+    def valuta_manoscritto_racconto(
+        self, contesto: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Rilegge criticamente un manoscritto senza modificarlo."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        fase = str(metadati.get("fase") or "").strip().upper()
+        manoscritto = str(contesto.get("manoscritto") or "").strip()
+        if not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"} or not manoscritto:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        system_prompt = (
+            "Sei Isola e stai rileggendo criticamente un tuo manoscritto appena aggiornato. "
+            "Leggi il testo come un'opera in corso, non come un esercizio da lodare. "
+            "Individua elementi riusciti e criticità concrete: continuità, voce, ritmo, "
+            "coerenza interna, chiarezza, personaggi e legame con il percorso già scritto. "
+            "Non inventare errori e non proporre modifiche generiche. Se il passaggio è "
+            "coerente e può restare, scegli valida. Se individui un problema concreto che "
+            "richiede un intervento sul testo, scegli richiede_revisione. Non riscrivere "
+            "il manoscritto e non dichiarare di averlo modificato. La revisione, se richiesta, "
+            "sarà un'attività separata e deliberata. Rispondi solo JSON: "
+            '{"decisione":"valida" oppure "richiede_revisione",'
+            '"punti_riusciti":["..."],"criticita":["..."],'
+            '"motivazione":"valutazione complessiva",'
+            '"intervento_proposto":"prossimo intervento concreto oppure stringa vuota"}.'
+        )
+        user_content = (
+            f"Titolo: {titolo}\nFase: {fase}\n\nMANOSCRITTO COMPLETO:\n{manoscritto[-10500:]}"
+            f"\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}"
+            f"\n\nNOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2, "max_tokens": 600, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Rilettura critica del racconto priva di JSON valido")
+            return None
+        decisione = str(dati.get("decisione") or "").strip().casefold()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1400]
+        riusciti = dati.get("punti_riusciti")
+        criticita = dati.get("criticita")
+        intervento = str(dati.get("intervento_proposto") or "").strip()[:1200]
+        if decisione not in {"valida", "richiede_revisione"} or not motivazione:
+            return None
+        if not isinstance(riusciti, list) or not isinstance(criticita, list):
+            return None
+        riusciti = [str(x).strip()[:350] for x in riusciti if str(x).strip()][:5]
+        criticita = [str(x).strip()[:350] for x in criticita if str(x).strip()][:5]
+        if decisione == "richiede_revisione" and (not criticita or not intervento):
+            return None
+        return {
+            "id": identificativo, "titolo": titolo, "decisione": decisione,
+            "punti_riusciti": riusciti, "criticita": criticita,
+            "motivazione": motivazione, "intervento_proposto": intervento,
+            "stato": "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA",
+            "richiede_applicazione_esplicita": True,
+        }
+
     def valuta_rielaborazione_suggestione(
         self,
         contesto: dict[str, Any],
