@@ -874,6 +874,10 @@ class CicloPonte:
             episodio["consultazione_giardino"] = {
                 "stato": stato, "materiale": materiale, "titolo": titolo,
             }
+            if stato == "SCELTO":
+                # Lascia al timer Qt almeno un ciclo per rendere visibile
+                # la scelta prima di dichiarare iniziata la lettura.
+                time.sleep(0.25)
 
         try:
             risultato = archivio.consulta_materiale_testuale(
