@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 580b59a506623d1d8e2b43374aeb772d4c809bb5.
+- Snapshot del codice analizzato: 936e05573311cf6d1e52b97cca0aba7b5d874549.
 - L'ultimo passaggio realizza la prima interfaccia documentale del Giardino delle Possibilità; la Chat e le altre pagine principali restano separate.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
