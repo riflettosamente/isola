@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.30
+version: 1.8.31
+
+1.8.31 — SEPARAZIONE DEL CICLO CONSULTAZIONE/EPISODIO FISICO
+  La consultazione mantiene il contesto operativo del Giardino anche se
+  il passo fisico Qt termina prima. Il worker prosegue finché l'episodio
+  non viene sostituito o annullato; il contesto viene rilasciato nel finally.
 
 1.8.30 — INTERRUZIONE COERENTE DELLE CONSULTAZIONI AFK
   Il ritorno di Emi annulla l'episodio AFK Giardino sotto il lock del
@@ -901,14 +906,25 @@ class CicloPonte:
             LOGGER.warning("Esplorazione Giardino non eseguita: archivio assente")
             return
         ctrl = getattr(self, "_controllore", None)
+        if ctrl is None:
+            LOGGER.warning("Consultazione Giardino non avviata: Controllore assente")
+            return
+        try:
+            if not ctrl.entra_giardino():
+                LOGGER.warning("Consultazione Giardino non avviata: ingresso rifiutato")
+                return
+        except Exception:  # noqa: BLE001 — non iniziare senza presenza coordinata
+            LOGGER.exception("Ingresso nel contesto operativo del Giardino fallito")
+            return
 
         def episodio_corrente() -> bool:
             episodio = getattr(self.azioni, "episode", None)
             return (
                 isinstance(episodio, dict)
                 and str(episodio.get("id") or "") == str(episode_id)
-                and str(episodio.get("status") or "").upper()
-                not in {"COMPLETATO", "ANNULLATO"}
+                # COMPLETATO chiude il passo fisico, non la consultazione:
+                # il worker può ancora stare valutando/applicando il materiale.
+                and str(episodio.get("status") or "").upper() != "ANNULLATO"
             )
 
         def annullata() -> bool:
@@ -1689,6 +1705,13 @@ class CicloPonte:
                 dettaglio="Operazione non completata; consultare il log tecnico.",
             )
             LOGGER.exception("Consultazione/valutazione autonoma del Giardino fallita")
+        finally:
+            # La presenza nel Giardino copre anche il lavoro cognitivo che
+            # può proseguire dopo il completamento del passo fisico Qt.
+            try:
+                ctrl.esci_giardino()
+            except Exception:  # noqa: BLE001 — non lasciare errori nel worker
+                LOGGER.exception("Uscita dal contesto operativo del Giardino fallita")
 
     def _iniziativa(self) -> None:
         """Thread: UNA decisione AFK di Gemma, poi avvio oppure riposo.
