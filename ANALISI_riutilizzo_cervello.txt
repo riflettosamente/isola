@@ -1,6 +1,6 @@
-version: 3.41.0
+version: 3.42.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.41.0 — 22-12-2026
+Versione: 3.42.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,18 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 58 71b68b256ff799e5e3ce0f6c499ccd90c428c012.
+- Snapshot del codice analizzato: commit Passaggio 59 97aaeade36e52d42e12b3baf056dc22a828f93b4.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 59 — STATO OSSERVABILE DEL LAVORO NARRATIVO
+
+- `isola_controllore.py` passa alla versione 1.8.0. Aggiunge `aggiorna_attivita_giardino()` per pubblicare operazione, descrizione, ID/titolo del racconto, fase e stato `IN_CORSO`/`IN_PAUSA`; la chiamata dichiara la presenza operativa nel Giardino.
+- `attivita_giardino` restituisce uno snapshot indipendente, protetto da lock. `concludi_attivita_giardino()` marca l'attività come completata e rilascia il contesto; `esci_giardino()` rimuove anche lo stato pubblicato.
+- `isola_finestra_qt_modificato.py` passa alla versione 1.8.4. Il pannello Attività di Isola mostra lo stato narrativo attivo o in pausa, distinto dalle iniziative AFK già esistenti e dalla cronologia delle consultazioni concluse.
+- Il contratto non avvia worker, non genera testo e non modifica i documenti. Nessun racconto viene ancora scritto autonomamente; il futuro ciclo narrativo dovrà chiamare queste API durante le operazioni effettive.
 
 PASSAGGIO 58 — CONTRATTO DI PRESENZA OPERATIVA PER IL LAVORO NARRATIVO
 
