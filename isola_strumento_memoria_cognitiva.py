@@ -7,8 +7,6 @@ version: 0.3.6
   UNEXPLORED resta accettato come alias storico di AVAILABLE.
   marca_intuizione_esplorata() condivide LOCK_INTUIZIONI col motore.
 
-0.3.5
-
 0.3.5 — LETTURA JSONL A RITROSO
   Pensieri, intuizioni e stato finestra recuperano i record dal fondo
   senza caricare l'intero archivio. L'elenco dei giorni usa un set
