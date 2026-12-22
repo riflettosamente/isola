@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.10.0
+Versione 1.11.0
 Conserva versioni precedenti e applica rielaborazioni validate delle suggestioni.
 
 Versione 1.9.1
@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.10.0"
+VERSIONE = "1.11.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -874,6 +874,117 @@ class ArchivioGiardino:
                 str(nota).strip() + "\n",
             )
         return {"numero": f"{numero:03d}", "percorso": str(destinazione)}
+
+    def applica_autovalutazione_rielaborazione(
+        self, contesto: dict[str, Any], valutazione: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Convalida la revisione o ripristina la versione precedente, senza ambiguità."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il dossier della versione riletta in sola lettura.")
+        if not isinstance(valutazione, dict) or valutazione.get("stato") != "AUTOVALUTAZIONE_NON_APPLICATA":
+            raise ValueError("L'autovalutazione non è valida o risulta già applicata.")
+        metadati_contesto = contesto.get("metadati")
+        if not isinstance(metadati_contesto, dict):
+            raise ValueError("I metadati della suggestione non sono disponibili.")
+        identificativo = str(metadati_contesto.get("id") or "").strip()
+        titolo = str(metadati_contesto.get("titolo") or "").strip()
+        decisione = str(valutazione.get("decisione") or "").strip()
+        motivazione = str(valutazione.get("motivazione") or "").strip()[:1400]
+        versione_precedente = str(valutazione.get("versione_precedente") or "").strip()
+        if (
+            not identificativo or not titolo
+            or str(valutazione.get("id") or "").strip() != identificativo
+            or str(valutazione.get("titolo") or "").strip() != titolo
+            or decisione not in {"valida", "ripristina_precedente"}
+            or not motivazione
+            or not re.fullmatch(r"\d{3,}", versione_precedente)
+        ):
+            raise ValueError("Decisione editoriale incompleta o riferita a un'altra suggestione.")
+
+        contenuto_letto = str(contesto.get("contenuto") or "")
+        if not contenuto_letto.strip():
+            raise ValueError("La versione riletta è vuota.")
+        impronta = hashlib.sha256(
+            (identificativo + "\0" + decisione + "\0" + versione_precedente + "\0" + contenuto_letto).encode("utf-8")
+        ).hexdigest()
+        with self._lock_suggestioni:
+            cartella = self._cartella_suggestione(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            ultima_rielaborazione = metadati.get("ultima_rielaborazione")
+            if (
+                not isinstance(ultima_rielaborazione, dict)
+                or str(ultima_rielaborazione.get("versione_precedente") or "") != versione_precedente
+            ):
+                raise ErroreGiardino("La versione precedente non corrisponde all'ultima rielaborazione.")
+            percorso_contenuto = cartella / "suggestione.md"
+            corrente = percorso_contenuto.read_text(encoding="utf-8")
+            if corrente != contenuto_letto:
+                raise ErroreGiardino("La suggestione è cambiata dopo la rilettura; autovalutazione non applicata.")
+            ultima_applicazione = metadati.get("ultima_autovalutazione_rielaborazione")
+            if isinstance(ultima_applicazione, dict) and ultima_applicazione.get("impronta") == impronta:
+                return {
+                    "id": identificativo, "decisione": decisione,
+                    "gia_applicata": True, "contenuto_modificato": decisione == "ripristina_precedente",
+                    "versione_precedente": versione_precedente,
+                }
+
+            versione_corrente = ""
+            if decisione == "ripristina_precedente":
+                precedente = self.leggi_versione_suggestione(identificativo, versione_precedente)
+                snapshot = self.crea_versione_suggestione(
+                    identificativo,
+                    nota="Versione sostituita durante il ripristino deciso da Isola. " + motivazione,
+                )
+                versione_corrente = snapshot["numero"]
+                _scrivi_atomico(percorso_contenuto, precedente["contenuto"])
+                self.annota_evoluzione_suggestione(
+                    identificativo,
+                    "Isola ha ripristinato la versione precedente dopo rilettura comparativa.\n\n"
+                    f"Motivazione: {motivazione}\nVersione ripristinata: {versione_precedente}\n"
+                    f"Versione sostituita conservata: {versione_corrente}",
+                    categoria="decisione",
+                )
+            else:
+                self.annota_evoluzione_suggestione(
+                    identificativo,
+                    "Isola ha convalidato la rielaborazione dopo il confronto con la versione precedente.\n\n"
+                    f"Motivazione: {motivazione}\nVersione confrontata: {versione_precedente}",
+                    categoria="decisione",
+                )
+
+            metadati_finali = _leggi_json(percorso_meta)
+            metadati_finali["ultima_autovalutazione_rielaborazione"] = {
+                "impronta": impronta,
+                "decisione": decisione,
+                "motivazione": motivazione,
+                "versione_precedente": versione_precedente,
+                "versione_sostituita": versione_corrente,
+                "applicata_il": _ora_iso(),
+            }
+            metadati_finali["aggiornato_il"] = _ora_iso()
+            _scrivi_json(percorso_meta, metadati_finali)
+            return {
+                "id": identificativo, "decisione": decisione,
+                "gia_applicata": False,
+                "contenuto_modificato": decisione == "ripristina_precedente",
+                "versione_precedente": versione_precedente,
+                "versione_sostituita": versione_corrente,
+            }
+
+    def leggi_versione_suggestione(
+        self, identificativo: str, numero: str
+    ) -> dict[str, str]:
+        """Legge una versione storica della suggestione senza modificarla."""
+        chiave = str(numero or "").strip()
+        if not re.fullmatch(r"\d{3,}", chiave):
+            raise ValueError("Numero di versione non valido.")
+        cartella = self._cartella_suggestione(identificativo)
+        percorso = cartella / "versioni" / f"versione_{chiave}.md"
+        contenuto = percorso.read_text(encoding="utf-8")
+        if not contenuto.strip():
+            raise ErroreGiardino("La versione storica è vuota.")
+        return {"id": str(identificativo), "numero": chiave, "contenuto": contenuto}
 
     def applica_rielaborazione_suggestione(
         self,
