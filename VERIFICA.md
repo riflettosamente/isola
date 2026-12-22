@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.13 | `df757cf437c8044f756a8a17a0e3a6540934434c` |
-| `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7` |
+| `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7` |
 | `isola_giardino.py` | 1.5.0 | `1bad5da829c6c4bedd7423abb25c9290c0381d33` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
