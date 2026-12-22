@@ -2731,22 +2731,6 @@ class IsolaCognitiveEngine:
                     "Finalizzazione pensiero fallita (il pensiero e' gia' salvato)"
                 )
             return emotion, color, thought_text, intuition_type, provenance
-        except requests.Timeout:
-            return (
-                "Timeout",
-                "#ff4a4a",
-                "La generazione ha superato il tempo limite su LM Studio.",
-                None,
-                None,
-            )
-        except requests.RequestException as error:
-            return (
-                "Offline",
-                "#ff4a4a",
-                f"Impossibile raggiungere LM Studio: {error}",
-                None,
-                None,
-            )
         except (ValueError, KeyError, TypeError) as errore:
             # DIAGNOSTICA (Isola Pensiero, 16-12-2026): prima questa
             # eccezione veniva SCARTATA in silenzio e il pannello diceva
@@ -2795,7 +2779,6 @@ QUI = Path(__file__).resolve().parent
 NOME_MOTORE = "isola_cognitive_engine.py"
 
 # Fase di fallback di load_dna(), identica al motore originale.
-DNA_FILE_SINGOLO = "systemprompt_Isola.txt"
 DNA_FRASE_DEFAULT = "Sei Isola, un'entita di pensiero autonoma e profonda."
 
 # --- PENSIERO AUTONOMO (dopo la fine di OWUI) ---
