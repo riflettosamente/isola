@@ -1,26 +1,48 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 24550e7505940bea0125b94ba6d4c08be0dad7c9
-**Ultimo passaggio:** registro delle attività effettive nel Giardino (Passaggio 48).
+**Snapshot codice verificato:** 8918a84eb72aa10e879d1f4040a6b6dabd756e43
+**Ultimo passaggio:** consultazione reale di materiali testuali del Giardino durante AFK (Passaggio 49).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
+| `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
 | `isola_finestra_qt_modificato.py` | 1.8.0 | `9b7599e594dc496b1be3af698cb3399ef4755a62` |
-| `isola_giardino.py` | 1.3.0 | `01426a463646e041998d1aec4bb6546d5b548a0a` |
-| `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
-| `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
+| `isola_giardino.py` | 1.4.0 | `8a33f71357d28fef1fd76edbeed3890760fa6f45` |
+| `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
+| `isola_customtkinter.pyw` | 1.8.15 | `70bbdde58faa3f456d63493fe9456837f2576d8c` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
-| `isola_azioni.py` | 0.12.4 | `7d83ccd619182f51dfac506dd47bcc0546bd5679` |
+| `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 49 — consultazione reale del Giardino durante AFK
+
+Codice:
+- isola_pianificatore.py 0.18.0, blob 36e868005c1247e55675558d39bc5f193fe6cedb.
+- isola_azioni.py 0.12.5, blob 97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac.
+- isola_giardino.py 1.4.0, blob 8a33f71357d28fef1fd76edbeed3890760fa6f45.
+- isola_customtkinter.pyw 1.8.15, blob 70bbdde58faa3f456d63493fe9456837f2576d8c.
+- isola_controllore.py 1.6.8, blob 06e30584d51d38b02f584d01a14f61453be0e9e8.
+- Commit codice più recente: 8918a84eb72aa10e879d1f4040a6b6dabd756e43.
+
+- Il Pianificatore distingue in modo strutturato l'esplorazione del Giardino dalle altre attività AFK.
+- Dopo l'avvio confermato dell'episodio, CicloPonte consulta un elemento testuale reale fra racconti, suggestioni e sensazioni. La lettura usa le API dell'ArchivioGiardino e salta i documenti vuoti o non leggibili.
+- Il registro Giardino/attivita_isola.jsonl viene aggiornato soltanto dopo una lettura completata e non annullata. Il record è associato all'ID dell'episodio.
+- Se Emi torna a scrivere o AFK viene disattivato prima della registrazione, la consultazione viene annullata.
+- Il resoconto AFK contiene tipo, titolo ed estratto effettivamente letto; il tab «Attività di Isola» mostra la registrazione persistente.
+- La selezione del singolo elemento è casuale in questa prima fase. Non è ancora una scelta semantica autonoma del documento.
+- Non sono ancora implementate l'osservazione delle immagini, la riflessione cognitiva dedicata sul materiale o la produzione/revisione dei racconti.
+
+Controlli statici: 19/19 verifiche mirate positive su sei moduli dopo refetch finale.
+
+Non eseguiti: py_compile, test automatici, test su archivio reale, test GUI o prova runtime Windows/LM Studio.
 
 ## Passaggio 48 — registro delle attività effettive nel Giardino
 
