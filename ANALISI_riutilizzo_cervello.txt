@@ -1,6 +1,6 @@
-version: 3.23.0
+version: 3.24.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.23.0 — 22-12-2026
+Versione: 3.24.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -23,6 +23,21 @@ RIFERIMENTO
 - Snapshot del codice analizzato: commit modulo Passaggio 35 7249c8ec87c4f36febff775c56096a3a0b4cf0c7.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 40 — UNIFORMITÀ DEL TEMA GRAFICO QT
+
+- isola_finestra_qt_modificato.py v1.5.3 estende il tema scuro della Chat ai controlli Qt standard usati nelle pagine del Giardino e negli altri pannelli: editor, liste, campi, menu a discesa, schede, pulsanti, splitter, scrollbar e finestre di dialogo.
+- I controlli ricevono colori di sfondo, testo, selezione, bordi e stati coerenti con le costanti QT_BG, QT_PANEL, QT_AREA, QT_TESTO, QT_BORDO e QT_TAB_SEL già usate dalla Chat.
+- L'applicazione seleziona lo stile Fusion per evitare differenze dei controlli nativi tra piattaforme e rendere applicabile il foglio di stile.
+- Il dialogo di creazione racconto è ora un QInputDialog configurato esplicitamente con il tema dell'applicazione, invece della chiamata statica.
+- Non sono stati modificati layout, logica del Giardino, contenuti o comportamento del Motore Cognitivo.
+
+Commit UI: ea44e229f3cf3d589a34012f857e38df1061114e
+Blob UI: 0018fa7153abd9ad5aaeaba2d5ed3766ff9b9ae0
+
+Controlli statici: da completare con refetch finale.
+Non eseguiti: py_compile, test automatici, test GUI o verifica visiva su Windows.
 
 
 PASSAGGIO 39 — CONSULTAZIONE DELLE SUGGESTIONI PER STATO
