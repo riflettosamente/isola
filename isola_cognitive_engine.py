@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.17
+version: 0.9.18
+
+0.9.18 — RILETTURA E VALUTAZIONE DELLE SUGGESTIONI
+  valuta_suggestione_narrativa() legge idea e diario e propone una decisione
+  senza applicarla o modificare l'archivio.
 
 0.9.17 — ELABORAZIONE DI UNA PROPOSTA NARRATIVA
   elabora_suggestione_narrativa() affida all'interprete esistente la
@@ -1920,6 +1924,113 @@ class IsolaCognitiveEngine:
             "tema": tema,
             "stato": "PROPOSTA_NON_SALVATA",
             "richiede_decisione_di_isola": True,
+        }
+
+    def valuta_suggestione_narrativa(
+        self,
+        contesto: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Rilegge e valuta una suggestione senza modificarne l'archivio.
+
+        La valutazione è una decisione proposta dal processo cognitivo di
+        Isola. L'applicazione della decisione resta un'operazione separata.
+        """
+        if not isinstance(contesto, dict) or not contesto.get("sola_lettura"):
+            raise ValueError("Serve il contesto in sola lettura di una suggestione.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("I metadati della suggestione non sono disponibili.")
+        identificativo = str(metadati.get("id") or contesto.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        contenuto = str(contesto.get("contenuto") or "").strip()
+        evoluzione = str(contesto.get("evoluzione") or "").strip()
+        if not identificativo or not titolo or not contenuto:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+
+        fonti = metadati.get("fonti")
+        fonti = [str(x).strip() for x in fonti if str(x).strip()] if isinstance(fonti, list) else []
+        system_prompt = (
+            "Sei Isola e stai rileggendo una tua suggestione nel Giardino "
+            "delle Possibilità. Valutala alla luce dell'idea originale, della "
+            "motivazione, della direzione possibile, delle fonti e delle "
+            "riflessioni annotate nel tempo. Il servizio linguistico formula "
+            "la valutazione, ma la scelta appartiene al percorso cognitivo di "
+            "Isola. Non attribuire a Emi pensieri che non ha espresso e non "
+            "inventare ricordi o fonti. Scegli una sola decisione: mantieni = "
+            "l'idea conserva valore e può restare com'è per ora; rielabora = "
+            "c'è un nucleo valido ma occorre ripensare un aspetto preciso; "
+            "metti_in_disparte = non è il momento di lavorarci o non emerge "
+            "ora una direzione utile. Non confondere mettere in disparte con "
+            "cancellare o concludere. Non modificare il testo, non scrivere "
+            "un racconto e non dichiarare di aver applicato la decisione. "
+            "Se scegli rielabora, indica quale aspetto andrebbe ripensato, "
+            "senza riscrivere l'intera suggestione. Rispondi esclusivamente "
+            "con JSON: "
+            '{"decisione":"mantieni" | "rielabora" | "metti_in_disparte",'
+            '"motivazione":"ragionamento concreto e fedele ai materiali",'
+            '"aspetto_da_ripensare":"aspetto specifico oppure stringa vuota",'
+            '"prossimo_passaggio":"azione futura suggerita, senza dichiararla eseguita"}. '
+            "Solo JSON, senza markdown."
+        )
+        user_content = (
+            f"Suggestione: {titolo[:240]}\n"
+            f"Identificativo: {identificativo[:80]}\n"
+            f"Stato attuale: {str(metadati.get('stato') or 'NUOVA')[:40]}\n"
+            f"Tema di partenza: {str(metadati.get('tema_di_partenza') or '')[:240]}\n"
+            f"Motivazione originaria: {str(metadati.get('motivazione') or '')[:1200]}\n"
+            f"Direzione possibile: {str(metadati.get('direzione_possibile') or '')[:1200]}\n"
+            f"Fonti registrate: {', '.join(fonti[:30]) or 'nessuna'}\n\n"
+            f"IDEA DA RILEGGERE:\n{contenuto[:7000]}\n\n"
+            f"DIARIO EVOLUTIVO:\n{evoluzione[-5000:] or 'Nessuna annotazione precedente.'}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 600,
+            "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content(
+            (esito.get("message") or {}).get("content")
+        )
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info(
+                "Valutazione suggestione non valida: risposta priva di JSON strutturato"
+            )
+            return None
+
+        decisione = str(dati.get("decisione") or "").strip().casefold()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1400]
+        aspetto = str(dati.get("aspetto_da_ripensare") or "").strip()[:800]
+        prossimo = str(dati.get("prossimo_passaggio") or "").strip()[:800]
+        if decisione not in {"mantieni", "rielabora", "metti_in_disparte"} or not motivazione or not prossimo:
+            LOGGER_COGNIZIONE.info(
+                "Valutazione suggestione incompleta o con decisione non riconosciuta"
+            )
+            return None
+        if decisione == "rielabora" and not aspetto:
+            return None
+        if decisione != "rielabora":
+            aspetto = ""
+        return {
+            "id": identificativo,
+            "titolo": titolo,
+            "decisione": decisione,
+            "motivazione": motivazione,
+            "aspetto_da_ripensare": aspetto,
+            "prossimo_passaggio": prossimo,
+            "stato": "VALUTAZIONE_NON_APPLICATA",
+            "richiede_applicazione_esplicita": True,
         }
 
     def _mark_intuition_used(
