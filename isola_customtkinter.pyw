@@ -1135,6 +1135,7 @@ class CicloPonte:
                         "REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
                         operazione="Isola rilegge la propria valutazione critica e prepara una revisione integrale.",
                     )
+                    salvataggio_revisione = None
                     try:
                         contesto_revisione = archivio.leggi_racconto(identificativo)
                         contesto_revisione["sola_lettura"] = True
@@ -1187,7 +1188,15 @@ class CicloPonte:
                             )
                     except Exception:
                         LOGGER.exception("Revisione autoriale del manoscritto non completata")
-                        if not annullata():
+                        if not annullata() and salvataggio_revisione:
+                            pubblica(
+                                "REVISIONE_MANOSCRITTO_SALVATA", materiale, titolo,
+                                versione_precedente=salvataggio_revisione.get("versione_precedente", ""),
+                                motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
+                                elementi_preservati=proposta_revisione.get("elementi_preservati", []),
+                                operazione="Revisione salvata e versione precedente conservata; un aggiornamento secondario dell'attività non è riuscito.",
+                            )
+                        elif not annullata():
                             pubblica(
                                 "REVISIONE_MANOSCRITTO_NON_DISPONIBILE", materiale, titolo,
                                 dettaglio="La revisione non è stata applicata; il manoscritto e la valutazione restano conservati.",
