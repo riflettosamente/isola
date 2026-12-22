@@ -1,6 +1,6 @@
-version: 3.34.0
+version: 3.35.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.34.0 — 22-12-2026
+Versione: 3.35.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit UI Passaggio 51 cf49d1d3fe3637310da59993c355f2dd00aa6835.
+- Snapshot del codice analizzato: commit Passaggio 52 5077adae5b31950cc9fdfab5b8a04fe14ef29758.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -3219,3 +3219,14 @@ Il registro ammette lettura di racconti, suggestioni e sensazioni, consultazione
 
 **Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, prova runtime Windows o verifica di scrittura su archivio reale.
+
+
+PASSAGGIO 52 — MATERIALE SCELTO E CONSULTAZIONE VISIBILE NEL GIARDINO
+
+- `isola_giardino.py` passa alla versione 1.5.0. `consulta_materiale_testuale()` accetta una callback di stato e comunica il materiale selezionato (`SCELTO`) prima di avviare la lettura, poi `IN_LETTURA` prima della chiamata di lettura. Il registro persistente continua a essere scritto soltanto dopo una lettura riuscita.
+- `isola_customtkinter.pyw` passa alla versione 1.8.17. La callback aggiorna lo stato dell'episodio AFK effettivo, non una frase narrativa. Una breve attesa nel worker consente al timer Qt di mostrare la scelta prima del passaggio alla lettura. Al ritorno riuscito viene pubblicato `COMPLETATA` insieme al risultato registrato.
+- `isola_finestra_qt_modificato.py` passa alla versione 1.8.3. Il pannello Attività di Isola mostra distintamente «Ha scelto di consultare», «Sta consultando» e «Consultazione completata», con titolo e tipo del materiale.
+- Il pannello non dichiara che Isola abbia riflettuto sul materiale o aperto/cliccato una pagina: mostra soltanto selezione, lettura avviata e risultato completato dal servizio documentale.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
