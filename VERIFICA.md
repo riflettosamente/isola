@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 8afe1545c902ddde691fd28e33fa58f9346d9964
+**HEAD codice:** 250d3b3da587cb022bd3b531326e9471f896a34b
 **Ultimo passaggio:** timestamp e rigenerazione immediata della proiezione all'archiviazione delle intuizioni.
 
 | File | Versione | Blob SHA |
@@ -1898,3 +1898,11 @@ test SQLite reale o prova runtime Windows.
 - Dopo il salvataggio atomico di isola_intuizioni.jsonl, rigenera isola_stato_interiore.txt immediatamente sotto LOCK_INTUIZIONI, con il criterio di selezione del motore e scrittura atomica.
 - Se la seconda scrittura fallisce, l'archiviazione resta completata e il tool segnala che la proiezione verrà riallineata al successivo aggiornamento cognitivo.
 - Non eseguiti: py_compile, test automatici e prova runtime Windows/LM Studio.
+
+
+## Passaggio 14 — filtro completo dei desideri chiusi
+
+- `Controllore.desideri()` esclude ora `ARCHIVED`, `EXPLORED` e ogni record con `archived_at` valorizzato.
+- Lo stato viene normalizzato in maiuscolo; la selezione delle categorie DESIDERIO e l'ordine delle tracce aperte restano invariati.
+- `isola_desideri.jsonl` non viene coinvolto: la fonte attuale resta `isola_intuizioni.jsonl`.
+- Non eseguiti: `py_compile`, test automatici e prova runtime Windows/LM Studio.
