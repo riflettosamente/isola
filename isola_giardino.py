@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.11.0"
+VERSIONE = "1.12.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -153,6 +153,7 @@ class ArchivioGiardino:
             "ANNOTAZIONE_IMMAGINE", "PAUSA", "RIPRESA",
             "VALUTAZIONE_SUGGESTIONE", "APPLICAZIONE_DECISIONE",
             "RIELABORAZIONE_SUGGESTIONE",
+            "SCRITTURA_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -572,6 +573,73 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = _ora_iso()
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella / "racconto.md")
+
+    def applica_passaggio_racconto(
+        self, contesto: dict[str, Any], proposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Aggiunge un passaggio narrativo solo se il manoscritto non è cambiato."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        if not isinstance(proposta, dict) or proposta.get("stato") != "PASSAGGIO_NON_SALVATO":
+            raise ValueError("La proposta narrativa non è valida o è già stata applicata.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        fase = str(meta_ctx.get("fase") or "").strip().upper()
+        originale = str(contesto.get("manoscritto") or "")
+        passaggio = str(proposta.get("testo") or "").strip()
+        motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
+        punto = str(proposta.get("punto_ripresa") or "").strip()[:500]
+        if (
+            not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
+            or str(proposta.get("id") or "").strip() != identificativo
+            or str(proposta.get("titolo") or "").strip() != titolo
+            or not originale.strip() or not passaggio or len(passaggio) > 6000
+            or not motivazione or not punto
+        ):
+            raise ValueError("Passaggio incompleto o racconto non in una fase di scrittura.")
+        if passaggio in originale:
+            raise ErroreGiardino("Il passaggio proposto è già presente nel manoscritto.")
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            corrente = (cartella / "racconto.md").read_text(encoding="utf-8")
+            fase_corrente = str(metadati.get("fase") or "").upper()
+            if (
+                str(metadati.get("titolo") or "").strip() != titolo
+                or fase_corrente not in {"BOZZETTO", "SCRITTURA"}
+                or corrente != originale
+            ):
+                raise ErroreGiardino("Il racconto è cambiato dopo la lettura; il passaggio non è stato applicato.")
+            versione = self.crea_versione_racconto(
+                identificativo, nota="Manoscritto precedente alla nuova stesura di Isola."
+            )
+            nuovo = corrente.rstrip() + "\n\n" + passaggio + "\n"
+            _scrivi_atomico(cartella / "racconto.md", nuovo)
+            timestamp = _ora_iso()
+            diario = cartella / "diario_lavoro.md"
+            diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            annotazione = (
+                f"## {timestamp} · Scrittura\n\n"
+                f"Isola ha aggiunto un nuovo passaggio al manoscritto. Versione precedente conservata: {versione['numero']}.\n\n"
+                f"Motivazione autoriale: {motivazione}\n\nPunto di ripresa: {punto}\n"
+            )
+            _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
+            metadati["fase"] = "SCRITTURA"
+            metadati["stato"] = "SCRITTURA"
+            metadati["punto_ripresa"] = punto
+            metadati["ultima_versione"] = versione["numero"]
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso_meta, metadati)
+            return {
+                "id": identificativo, "titolo": titolo,
+                "versione_precedente": versione["numero"],
+                "fase": "SCRITTURA", "punto_ripresa": punto,
+                "caratteri_aggiunti": str(len(passaggio)),
+            }
 
     def aggiorna_fase_racconto(
         self, identificativo: str, fase: str, nota: str = ""
