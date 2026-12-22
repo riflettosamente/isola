@@ -1,7 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.28.0
+Versione 1.29.0
+Verifica che l'autovalutazione positiva sia riferita all'impronta esatta del manoscritto corrente.
 Registra la decisione autoriale e porta il manoscritto in VALIDAZIONE su richiesta esplicita di Isola.
 
 Versione 1.27.0
@@ -939,6 +940,7 @@ class ArchivioGiardino:
             or (decisione == "richiedi_validazione_finale" and (
                 str(proposta.get("impronta_manoscritto") or "") != hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
                 or str((meta_ctx.get("ultima_autovalutazione") or {}).get("decisione") or "") != "valida"
+                or str((meta_ctx.get("ultima_autovalutazione") or {}).get("impronta_manoscritto") or "") != hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
             ))
         ):
             raise ValueError("Riflessione incompleta o riferita a un altro racconto.")
