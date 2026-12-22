@@ -2,6 +2,9 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.8.10
 
+1.8.10 — ESITO DELLA RILETTURA DEL MANOSCRITTO
+  Il pannello mostra punti riusciti, criticità, motivazione e revisione richiesta.
+
 1.8.8 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Il pannello mostra la nuova stesura, l'aspetto ripensato, il nucleo
   mantenuto e il salvataggio con versione precedente conservata.
