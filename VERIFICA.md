@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 913229e96895b6b069d44329a0a7f67a23680bd4
-**Ultimo passaggio:** pannello operativo del Giardino nel TAB Racconti (Passaggio 50).
+**Snapshot codice verificato:** cf49d1d3fe3637310da59993c355f2dd00aa6835
+**Ultimo passaggio:** stato «In programma» nel pannello operativo del Giardino (Passaggio 51).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.8.1 | `4f140ab26dc66584784926f6c48473f5452d34ee` |
+| `isola_finestra_qt_modificato.py` | 1.8.2 | `9d78144d63c124e300fc300c05ba7b237bceae3f` |
 | `isola_giardino.py` | 1.4.0 | `8a33f71357d28fef1fd76edbeed3890760fa6f45` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
 | `isola_customtkinter.pyw` | 1.8.15 | `70bbdde58faa3f456d63493fe9456837f2576d8c` |
@@ -21,6 +21,23 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 51 — stato «In programma» nel pannello operativo del Giardino
+
+**Codice:**
+- `isola_customtkinter.pyw` 1.8.16, blob `4fe27ad60738c59cb357498151b6fc473bfb40c3`.
+- `isola_finestra_qt_modificato.py` 1.8.2, blob `9d78144d63c124e300fc300c05ba7b237bceae3f`.
+- Commit shell: `614207287356527911ac2dcdbc4f4a50523d1701`.
+- Commit UI: `cf49d1d3fe3637310da59993c355f2dd00aa6835`.
+
+- Il worker pubblica lo stato condiviso `IN_PROGRAMMA` soltanto dopo una decisione AFK strutturata valida che richiede l'avvio di un'attività Giardino.
+- La UI Qt controlla ogni 150 ms e mostra attività e descrizione. Il worker attende 350 ms prima di `start_afk()` per rendere osservabile la fase pianificata senza bloccare la GUI.
+- Dopo l'avvio confermato, il pannello usa l'episodio effettivo; in caso di rifiuto mostra il motivo. AFK OFF o ritorno di Emi durante l'attesa annullano lo stato e impediscono l'avvio.
+- Nessun collegamento ai Desideri e nessuna inferenza dal solo testo narrativo.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
 ## Passaggio 50 — pannello operativo del Giardino nel TAB Racconti
 
