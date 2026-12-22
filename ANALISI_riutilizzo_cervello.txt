@@ -1,6 +1,6 @@
-version: 3.68.0
+version: 3.69.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.68.0 — 22-12-2026
+Versione: 3.69.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,50 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 84, commit `956fb8065a1582951b10a4e345ea04823e6af7c6` su `main`.
+- Snapshot del codice analizzato: Passaggio 86, commit `536e39c49ff95ad091d3e943f921018f66ff35bc` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 86 — GATE ATOMICO TRA IL RITORNO DI EMI E LE OPERAZIONI DEL GIARDINO
+
+- `isola_controllore.py` 1.8.3: introduce `_mx_commit_giardino`, condiviso
+  tra `segnala_attivita_chat()` e `esegui_operazione_giardino_afk()`. Il
+  messaggio di Emi e l'inizio di una scrittura hanno così un ordine
+  deterministico: se la scrittura acquisisce il gate per prima, termina
+  prima che il messaggio venga acquisito; se passa prima il messaggio,
+  l'operazione viene rifiutata.
+- Il gate verifica il contesto Giardino ancora attivo, l'ID dell'episodio,
+  requester Isola, tipo Giardino e assenza di chat attiva. Accetta
+  intenzionalmente lo stato fisico COMPLETATO, perché il worker può essere
+  ancora presente nel Giardino; rifiuta ANNULLATO o un episodio sostituito.
+- `isola_customtkinter.pyw` 1.8.32: tutte le 25 invocazioni di mutazione
+  dell'archivio e del registro attività nel ciclo AFK passano dal gate.
+  Anche il registro della lettura iniziale e la consegna del materiale al
+  Motore Cognitivo sono coordinati con la stessa autorizzazione.
+- `isola_giardino.py` 1.23.0: `consulta_materiale_testuale()` accetta
+  `write_guard`, usato esclusivamente per proteggere la registrazione
+  della lettura riuscita. La scansione, le letture e le generazioni non
+  mantengono il lock.
+- La sezione critica comprende la singola funzione di persistenza, anche
+  quando questa aggiorna più file. Non comprende chiamate LLM o letture
+  estese. Il percorso di chat attende al massimo la conclusione della
+  scrittura già autorizzata; il worker AFK non può iniziarne un'altra dopo
+  che il messaggio è stato acquisito.
+- Il worker conserva il rilascio di `esci_giardino()` nel `finally`.
+  L'episodio fisico già COMPLETATO non viene mutato retroattivamente e il
+  gate dei Pensieri resta chiuso fino alla conclusione effettiva del worker.
+
+**Controlli statici:** 24/24 asserzioni mirate positive dopo refetch finale:
+versioni, lock condiviso e ordine di acquisizione, verifica episodio/contesto,
+accettazione di COMPLETATO, rifiuto di ANNULLATO, copertura delle 25
+mutazioni, registro della consultazione, consegna cognitiva protetta,
+assenza di lock sulle generazioni, rilascio nel finally e allineamento
+documentale.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti reali,
+test filesystem, test GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 84 — SEPARAZIONE DELLA CONSULTAZIONE AFK DAL PASSO FISICO
 
