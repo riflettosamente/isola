@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `b95e38e24ce207ee5a2b9403bc05cdd111ebc7bd` (sorgenti Passaggio 75).
+**Snapshot codice verificato:** `5471c8e4c5b974de375884c4a5efef3b2dbca41a` (sorgenti Passaggio 75).
 **Ultimo passaggio:** Passaggio 75 — ciclo autoriale continuativo.
 
 | File | Versione | Blob SHA |
@@ -9,11 +9,11 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.1 | `878254f9d37af981c5b4667f5e909535019bef93` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.28 | `50629a46334a36da2bfbf86c2a77f9012a1c683c` |
-| `isola_finestra_qt_modificato.py` | 1.8.16 | `38c414b683dfb74176bd65a2d3778bc63ef2b3a0` |
-| `isola_giardino.py` | 1.19.0 | `9c21f422e72d5c3a3c4b77b82e619824d1956adb` |
+| `isola_cognitive_engine.py` | 0.9.28 | `f8c801aec7a98efa288a87ef95814057e1d00c28` |
+| `isola_finestra_qt_modificato.py` | 1.8.16 | `de52e9e79911f10ad109b767cd151b75456475f9` |
+| `isola_giardino.py` | 1.19.0 | `e5fcd35aa9b3c238293da4362db5d398517aea21` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.28 | `d198b212c4135df7425d62caf71abffd85867dd1` |
+| `isola_customtkinter.pyw` | 1.8.28 | `a3475c163354217bdcc3e2496a5e9bfc38220e1a` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -29,7 +29,7 @@
 - `isola_giardino.py` 1.19.0, blob `9c21f422e72d5c3a3c4b77b82e619824d1956adb`: verifica SHA-256 e salvataggio della riflessione nel diario e nei metadati.
 - `isola_customtkinter.pyw` 1.8.28, blob `d198b212c4135df7425d62caf71abffd85867dd1`: collegamento al ciclo AFK dopo la rilettura critica.
 - `isola_finestra_qt_modificato.py` 1.8.16, blob `38c414b683dfb74176bd65a2d3778bc63ef2b3a0`: stati visibili della riflessione e prossimo intervento.
-- Snapshot sorgenti: `b95e38e24ce207ee5a2b9403bc05cdd111ebc7bd`.
+- Snapshot sorgenti: `5471c8e4c5b974de375884c4a5efef3b2dbca41a`.
 
 **Controlli statici:** 28/28 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, integrazione AFK e stati Qt.
 **Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
