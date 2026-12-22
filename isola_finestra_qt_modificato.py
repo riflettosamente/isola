@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.2
+version: 1.8.3
+
+1.8.3 — MATERIALE CONSULTATO VISIBILE NEL PANNELLO
+  Mostra il materiale selezionato, la lettura in corso e la consultazione
+  completata, usando gli stati comunicati dal servizio del Giardino.
 
 1.8.2 — STATO «IN PROGRAMMA» DEL GIARDINO
   Il pannello mostra la decisione strutturata prima di start_afk(),
@@ -1959,8 +1963,26 @@ class FinestraQt(QMainWindow):
             obiettivo = str(episodio.get("goal") or "Attività del Giardino")
             operazione = str(vista.get("display") or obiettivo).strip()
             self.stato_attivita_isola_giardino.setText("ISOLA STA LAVORANDO NEL GIARDINO")
+            consultazione = episodio.get("consultazione_giardino") or {}
+            stato_consultazione = str(consultazione.get("stato") or "")
+            materiale = str(consultazione.get("materiale") or "").replace("_", " ").title()
+            titolo_materiale = str(consultazione.get("titolo") or "")
+            dettaglio_consultazione = ""
+            if stato_consultazione == "SCELTO":
+                dettaglio_consultazione = (
+                    f"\n\nHa scelto di consultare: {titolo_materiale} ({materiale})."
+                )
+            elif stato_consultazione == "IN_LETTURA":
+                dettaglio_consultazione = (
+                    f"\n\nSta consultando: {titolo_materiale} ({materiale})."
+                )
+            elif stato_consultazione == "COMPLETATA":
+                dettaglio_consultazione = (
+                    f"\n\nConsultazione completata: {titolo_materiale} ({materiale})."
+                )
             self.dettaglio_stato_attivita_isola_giardino.setText(
                 f"{obiettivo}\n\nOperazione corrente: {operazione}"
+                f"{dettaglio_consultazione}"
             )
         else:
             self.stato_attivita_isola_giardino.setText(
