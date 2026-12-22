@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.18.0
+Aggiunge il salvataggio verificato del dossier di ideazione prima della fase BOZZETTO.
+
 Versione 1.17.0
 Corregge il registro delle revisioni e rende disponibile il dossier di innesco in ogni lettura del racconto.
 
@@ -41,7 +44,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.17.0"
+VERSIONE = "1.18.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -155,7 +158,7 @@ class ArchivioGiardino:
             "RIELABORAZIONE_SUGGESTIONE",
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
-            "REVISIONE_RACCONTO", "AVVIO_RACCONTO",
+            "REVISIONE_RACCONTO", "AVVIO_RACCONTO", "IDEAZIONE_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -246,6 +249,8 @@ class ArchivioGiardino:
                 else:
                     lettura = self.leggi_racconto(identificativo)
                     sezioni = [
+                        "DOSSIER DI INNESCO:\n" + str(lettura.get("innesco") or "").strip(),
+                        "DOSSIER DI IDEAZIONE:\n" + str(lettura.get("ideazione") or "").strip(),
                         "MANOSCRITTO:\n" + str(lettura.get("manoscritto") or "").strip(),
                         "DIARIO DI LAVORO:\n" + str(lettura.get("diario") or "").strip(),
                         "NOTE DI EMI:\n" + str(lettura.get("note_emi") or "").strip(),
@@ -426,6 +431,7 @@ class ArchivioGiardino:
         return {
             "metadati": _leggi_json(cartella / "metadati.json"),
             "innesco": leggi_opzionale("innesco.md"),
+            "ideazione": leggi_opzionale("ideazione.md"),
             "manoscritto": leggi_opzionale("racconto.md"),
             "diario": leggi_opzionale("diario_lavoro.md"),
             "note_emi": leggi_opzionale("appunti_Emi.md"),
@@ -463,6 +469,7 @@ class ArchivioGiardino:
             "fase_da_riprendere": fase_precedente,
             "punto_ripresa": str(metadati.get("punto_ripresa") or "").strip(),
             "innesco": dati["innesco"],
+            "ideazione": dati["ideazione"],
             "manoscritto": dati["manoscritto"],
             "diario": dati["diario"],
             "note_emi": dati["note_emi"],
@@ -594,6 +601,71 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = _ora_iso()
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella / "racconto.md")
+
+    def applica_ideazione_racconto(
+        self, contesto: dict[str, Any], proposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Conserva il dossier ideativo e porta il progetto a BOZZETTO."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il progetto letto in sola lettura.")
+        if not isinstance(proposta, dict) or proposta.get("stato") != "IDEAZIONE_NON_SALVATA":
+            raise ValueError("La proposta di ideazione non è valida o è già stata applicata.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del progetto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        innesco = str(contesto.get("innesco") or "")
+        contenuto = str(proposta.get("contenuto") or "").strip()
+        motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
+        if (
+            not identificativo or not titolo or not innesco.strip()
+            or str(proposta.get("id") or "").strip() != identificativo
+            or str(proposta.get("titolo") or "").strip() != titolo
+            or not contenuto or len(contenuto) > 14000 or not motivazione
+        ):
+            raise ValueError("Dossier incompleto o riferito a un altro progetto.")
+        impronta_innesco = hashlib.sha256(innesco.encode("utf-8")).hexdigest()
+        impronta = hashlib.sha256(contenuto.encode("utf-8")).hexdigest()
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            fase = str(metadati.get("fase") or "").upper()
+            corrente = (cartella / "innesco.md").read_text(encoding="utf-8")
+            applicata = metadati.get("ideazione_applicata")
+            if (
+                str(metadati.get("titolo") or "").strip() != titolo
+                or fase not in {"INNESCO", "IDEAZIONE"}
+                or hashlib.sha256(corrente.encode("utf-8")).hexdigest() != impronta_innesco
+            ):
+                raise ErroreGiardino("Il progetto o il dossier di innesco è cambiato dopo la lettura.")
+            if isinstance(applicata, dict) and applicata.get("impronta") == impronta:
+                return {"id": identificativo, "titolo": titolo, "fase": fase, "gia_applicata": True}
+            percorso = cartella / "ideazione.md"
+            if percorso.exists():
+                raise ErroreGiardino("Esiste già un dossier di ideazione: non verrà sovrascritto.")
+            timestamp = _ora_iso()
+            _scrivi_atomico(percorso, contenuto.rstrip() + "\n")
+            diario = cartella / "diario_lavoro.md"
+            diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            annotazione = (
+                f"## {timestamp} · Ideazione narrativa completata\n\n"
+                f"{motivazione}\n\n"
+                "Il dossier è conservato in ideazione.md. Il manoscritto non è stato modificato; "
+                "il progetto passa a BOZZETTO.\n"
+            )
+            _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
+            metadati["fase"] = "BOZZETTO"
+            metadati["stato"] = "BOZZETTO"
+            metadati["ideazione_applicata"] = {
+                "impronta": impronta, "impronta_innesco": impronta_innesco,
+                "applicata_il": timestamp,
+            }
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso_meta, metadati)
+            return {"id": identificativo, "titolo": titolo, "fase": "BOZZETTO",
+                    "gia_applicata": False, "impronta": impronta, "caratteri": len(contenuto)}
 
     def applica_passaggio_racconto(
         self, contesto: dict[str, Any], proposta: dict[str, Any],
