@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.28
+version: 1.8.29
+
+1.8.29 — VALUTAZIONE AFK DELLE NOTE DI EMI
+  Il ciclo AFK valuta i contributi pendenti prima di ideazione o scrittura.
 
 1.8.28 — CICLO AUTORIALE CONTINUATIVO
   Dopo la rilettura critica integra una riflessione persistente e il prossimo intervento.
@@ -1172,6 +1175,65 @@ class CicloPonte:
                         )
 
             elif materiale == "RACCONTO" and identificativo and not annullata():
+                contesto_racconto = archivio.leggi_racconto(identificativo)
+                contesto_racconto["sola_lettura"] = True
+                metadati_racconto = contesto_racconto.get("metadati") or {}
+                fase_racconto = str(metadati_racconto.get("fase") or "").upper()
+
+                # Prima di ogni ideazione o scrittura, Isola esamina al massimo
+                # una nuova nota. La ricezione non equivale all'accoglimento.
+                note_registrate = archivio.elenca_note_emi(identificativo)
+                confronto_aperto = [x for x in note_registrate if x.get("stato") == "DISCUTI_CON_EMI"]
+                if confronto_aperto:
+                    pubblica(
+                        "ATTESA_CONFRONTO_EMI", materiale, titolo,
+                        note_in_attesa=len(confronto_aperto),
+                        operazione="Isola attende che Emi affronti il confronto richiesto prima di proseguire il racconto.",
+                    )
+                    return
+                note_pendenti = archivio.elenca_note_emi(identificativo, solo_pendenti=True)
+                if note_pendenti and not annullata():
+                    nota = note_pendenti[0]
+                    pubblica(
+                        "VALUTAZIONE_NOTA_EMI_IN_CORSO", materiale, titolo,
+                        nota_id=nota.get("id"),
+                        operazione="Isola legge il contributo di Emi e lo confronta con la direzione del racconto.",
+                    )
+                    valutatore_nota = getattr(self.cognizione, "valuta_nota_emi_racconto", None)
+                    proposta_nota = (
+                        valutatore_nota(contesto_racconto, nota, cancel_check=annullata)
+                        if callable(valutatore_nota) and not annullata() else None
+                    )
+                    if not proposta_nota or annullata():
+                        if not annullata():
+                            pubblica(
+                                "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE", materiale, titolo,
+                                nota_id=nota.get("id"),
+                                dettaglio="La nota resta DA_ESAMINARE; Isola non avvia scrittura o ideazione.",
+                            )
+                        return
+                    esito_nota = archivio.applica_valutazione_nota_emi(identificativo, proposta_nota)
+                    archivio.registra_attivita_isola(
+                        operazione="VALUTAZIONE_NOTA_EMI", materiale="RACCONTO",
+                        identificativo=identificativo, titolo=titolo,
+                        esito=esito_nota.get("decisione", ""),
+                        dettagli=str(proposta_nota.get("motivazione") or ""),
+                        episode_id=episode_id,
+                    )
+                    pubblica(
+                        "VALUTAZIONE_NOTA_EMI_SALVATA", materiale, titolo,
+                        nota_id=esito_nota.get("nota_id"),
+                        decisione=esito_nota.get("decisione"),
+                        motivazione=proposta_nota.get("motivazione", ""),
+                        operazione=(
+                            "Valutazione conservata. Il manoscritto non è stato modificato."
+                            if esito_nota.get("decisione") != "discuti_con_emi"
+                            else "Isola chiede un confronto con Emi prima di riprendere il lavoro."
+                        ),
+                    )
+                    return
+                # Ricarica i metadati: l'accoglimento può aver sbloccato
+                # il prossimo intervento autoriale dopo la richiesta di Emi.
                 contesto_racconto = archivio.leggi_racconto(identificativo)
                 contesto_racconto["sola_lettura"] = True
                 metadati_racconto = contesto_racconto.get("metadati") or {}
