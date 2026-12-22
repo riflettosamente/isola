@@ -1,6 +1,6 @@
-version: 3.69.0
+version: 3.70.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.69.0 — 22-12-2026
+Versione: 3.70.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,27 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 86, commit `536e39c49ff95ad091d3e943f921018f66ff35bc` su `main`.
+- Snapshot del codice analizzato: Passaggio 87, commit `221b370619f07a53311e66c034e401a6e0a367b9` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 87 — NOTE DI EMI, LOCK DEL CONFRONTO E STATI UI
+
+- `isola_giardino.py` 1.24.0: aggiunge `VALUTAZIONE_NOTA_EMI` alle
+  operazioni ammesse dal registro. `concludi_confronto_note_emi()` esegue
+  lettura, selezione delle note pendenti, aggiornamento di metadati e diario,
+  scrittura e rollback sotto `_lock_suggestioni`, evitando corse con le
+  altre operazioni sulle suggestioni e sui contributi di Emi.
+- `isola_finestra_qt_modificato.py` 1.8.22: rende espliciti gli stati
+  `ATTESA_CONFRONTO_EMI`, `VALUTAZIONE_NOTA_EMI_IN_CORSO`,
+  `VALUTAZIONE_NOTA_EMI_SALVATA` e
+  `VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE`. Il pannello mostra decisione,
+  motivazione e numero di note in attesa, quando disponibili.
+- La modifica non introduce worker narrativo, non cambia il flusso di
+  validazione editoriale e non trasforma l'attesa di Emi in completamento
+  del racconto.
 
 PASSAGGIO 86 — GATE ATOMICO TRA IL RITORNO DI EMI E LE OPERAZIONI DEL GIARDINO
 
