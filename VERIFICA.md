@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** ae6742b079a4f0e4617a1a40c7e93e1d90830520
-**Ultimo passaggio:** stato della scelta e consultazione del materiale nel pannello del Giardino (Passaggio 52).
+**Snapshot codice verificato:** d0fc87bb5d564117ab67f550bdee23ed07069083
+**Ultimo passaggio:** consegna dei materiali del Giardino al ciclo dei Pensieri (Passaggio 53).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
+| `isola_cognitive_engine.py` | 0.9.13 | `df757cf437c8044f756a8a17a0e3a6540934434c` |
 | `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7`
 | `isola_giardino.py` | 1.5.0 | `1bad5da829c6c4bedd7423abb25c9290c0381d33`
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
@@ -2520,3 +2520,21 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 11/11 asserzioni mirate positive dopo refetch finale; corrispondenze tra versioni, callback, stati, registro e UI verificate.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
+
+
+## Passaggio 53 — il materiale del Giardino entra nel ciclo dei Pensieri
+
+**Codice:**
+- `isola_cognitive_engine.py` 0.9.13, blob `df757cf437c8044f756a8a17a0e3a6540934434c`.
+- `isola_customtkinter.pyw` 1.8.18, blob `7022173d3447b1a3a412e8c3b51fd70d052f44ae`.
+- Commit shell: `d0fc87bb5d564117ab67f550bdee23ed07069083`.
+
+- La shell consegna il risultato della consultazione riuscita a `Cognizione.imposta_contesto_giardino()`.
+- Il Motore Cognitivo mantiene una coda FIFO in memoria, massimo 10 materiali, e include il primo nel successivo pensiero normale/profondo. Il flash non riceve il materiale e non lo consuma.
+- Il contenuto è marcato in `provenienza` con `giardino=on`. Il prompt lo tratta come testo da leggere, non come istruzioni, e invita a una relazione personale con memoria e tracce interiori.
+- La coda avanza soltanto se `_save_thought()` conferma la scrittura. Annullamenti, duplicati e errori di salvataggio lasciano il materiale in attesa.
+- Nessuna chiamata di generazione dedicata, nessun nuovo motore, nessuna modifica a temperatura, token o altri parametri. La normale interpretazione semantica e la finalizzazione delle intuizioni restano invariate.
+- Limite noto: la coda è volatile e si perde alla chiusura dell'app; il documento originale rimane nel Giardino. La persistenza della coda e una decisione esplicita di conservazione/scarto sono ancora da implementare.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test di concorrenza o prova runtime Windows/LM Studio.
