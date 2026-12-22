@@ -2157,7 +2157,7 @@ PASSAGGIO 31 — PRIMA INTERFACCIA DEL GIARDINO DELLE POSSIBILITÀ
 - Le suggestioni sono consultabili in sola lettura. Non sono ancora implementati Registro delle Sensazioni, selezione di passaggi, stati delle note, editor per Isola o gestione versioni dalla UI.
 - Nessun worker, LLM, ricerca web, MemoryVision o Pianificatore collegato. Il cambio pagina non modifica la posizione fisica di Isola.
 
-Controlli statici: 12/12 asserzioni mirate positive su import, versione, sostituzione pagina, tre aree, sola lettura, elenco, creazione esplicita, salvataggio atomico e assenza di collegamenti autonomi.
+Controlli statici: 13/13 asserzioni mirate positive su import, versione, sostituzione pagina, tre aree, sola lettura, elenco, creazione esplicita, salvataggio atomico e assenza di collegamenti autonomi.
 
 Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
