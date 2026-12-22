@@ -564,7 +564,7 @@ def _blocchi_markup(testo) -> list:
     (re.split su blank line + .strip()) e, nelle frasi piu' lunghe dei
     300 caratteri, rifonde i pezzi con uno SPAZIO — quindi i ritorni a
     capo di Gemma sparivano e la scrittura del fumetto compensava
-    inserendo \\n\\n ARTIFICIALI fra blocchi consecutivi (spazi vuoti
+    inserendo \n\n ARTIFICIALI fra blocchi consecutivi (spazi vuoti
     che nel testo originale non c'erano).
 
     Ora il testo viene spezzato solo dove e' spezzato davvero:
@@ -2075,24 +2075,24 @@ class FinestraQt(QMainWindow):
                 )
             elif stato_consultazione == "IDEAZIONE_RACCONTO_IN_CORSO":
                 dettaglio_consultazione = (
-                    f"\\n\\nSta sviluppando il progetto: {titolo_materiale}. "
+                    f"\n\nSta sviluppando il progetto: {titolo_materiale}. "
                     "Lavora su trama, personaggi, ambientazione e struttura, senza scrivere capitoli."
                 )
             elif stato_consultazione == "IDEAZIONE_RACCONTO_PROPOSTA":
                 dettaglio_consultazione = (
-                    f"\\n\\nDossier di ideazione pronto per {titolo_materiale}."
-                    f"\\nMotivazione: {consultazione.get('motivazione', '')}"
-                    f"\\nProssimo passaggio: {consultazione.get('prossimo_passaggio', '')}"
+                    f"\n\nDossier di ideazione pronto per {titolo_materiale}."
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\nProssimo passaggio: {consultazione.get('prossimo_passaggio', '')}"
                 )
             elif stato_consultazione == "IDEAZIONE_RACCONTO_SALVATA":
                 dettaglio_consultazione = (
-                    f"\\n\\nDossier di ideazione conservato per {titolo_materiale}."
-                    f"\\nFase attuale: {consultazione.get('fase', 'BOZZETTO')}."
-                    "\\nIl manoscritto non è stato modificato."
+                    f"\n\nDossier di ideazione conservato per {titolo_materiale}."
+                    f"\nFase attuale: {consultazione.get('fase', 'BOZZETTO')}."
+                    "\nIl manoscritto non è stato modificato."
                 )
             elif stato_consultazione == "IDEAZIONE_RACCONTO_NON_DISPONIBILE":
                 dettaglio_consultazione = (
-                    f"\\n\\nIdeazione non completata: {consultazione.get('dettaglio', '')}"
+                    f"\n\nIdeazione non completata: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "AVVIO_RACCONTO_NON_RIUSCITO":
                 dettaglio_consultazione = (
