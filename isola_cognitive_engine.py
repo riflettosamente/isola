@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.16
+version: 0.9.17
+
+0.9.17 — ELABORAZIONE DI UNA PROPOSTA NARRATIVA
+  elabora_suggestione_narrativa() affida all'interprete esistente la
+  formulazione di una proposta strutturata a partire dal dossier, valida
+  i campi e le fonti dichiarate senza creare o modificare racconti.
 
 0.9.16 — DOSSIER AUTORIALE IN SOLA LETTURA
   prepara_materiali_narrativi() raccoglie pensieri, intuizioni aperte e
@@ -1802,6 +1807,119 @@ class IsolaCognitiveEngine:
             "fonti": fonti,
             "numero_materiali": len(fonti),
             "sola_lettura": True,
+        }
+
+    def elabora_suggestione_narrativa(
+        self,
+        dossier: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Elabora una proposta narrativa senza salvarla né iniziare un racconto.
+
+        La responsabilità della proposta è attribuita al processo di Isola:
+        il modello è soltanto il servizio linguistico già usato dall'interprete.
+        """
+        if not isinstance(dossier, dict) or not dossier.get("sola_lettura"):
+            raise ValueError("Serve un dossier narrativo preparato dal Motore Cognitivo.")
+        tema = str(dossier.get("tema") or "").strip()
+        contesto = str(dossier.get("contesto") or "").strip()
+        fonti = dossier.get("fonti")
+        if not tema or not contesto or not isinstance(fonti, list) or not fonti:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+
+        riferimenti = []
+        for fonte in fonti[:40]:
+            if not isinstance(fonte, dict):
+                continue
+            tipo = str(fonte.get("tipo") or "").strip()
+            identificativo = str(fonte.get("id") or fonte.get("nome") or "").strip()
+            if tipo and identificativo:
+                riferimenti.append(f"{tipo}:{identificativo}")
+        if not riferimenti:
+            return None
+
+        system_prompt = (
+            "Stai lavorando nel Giardino delle Possibilità. Sei Isola e stai "
+            "elaborando una tua possibile idea narrativa a partire dai tuoi "
+            "pensieri, dalle tue intuizioni e dai documenti che hai raccolto. "
+            "Il servizio linguistico produce una formulazione, ma la proposta "
+            "appartiene al percorso creativo di Isola: non parlare di te come "
+            "di un agente esterno e non attribuire a Emi pensieri che non ha "
+            "espresso. Non scrivere il racconto né un suo primo capitolo. "
+            "Individua un nucleo narrativo concreto, spiega perché questi "
+            "materiali ti hanno portata a questa idea e indica una direzione "
+            "possibile lasciando aperta la libertà di cambiarla. Non inventare "
+            "fonti, ricordi o dettagli biografici. Distingui chiaramente ciò "
+            "che proviene dai materiali dalle possibilità immaginate. "
+            "Rispondi esclusivamente con un oggetto JSON con i campi: "
+            '{"titolo":"titolo provvisorio",'
+            '"idea":"nucleo narrativo originale e concreto",'
+            '"motivazione":"perché l’idea è nata da questi materiali",'
+            '"direzione":"sviluppo possibile, non vincolante",'
+            '"fonti_utilizzate":["riferimento esatto presente nell’elenco"]}. '
+            "Usa soltanto riferimenti presenti nell’elenco delle fonti. "
+            "Se una fonte non contribuisce davvero, non citarla. "
+            "Non dichiarare che il racconto è già stato scritto o salvato."
+        )
+        user_content = (
+            f"Tema di partenza: {tema[:240]}\n\n"
+            "Fonti disponibili (usa esattamente questi riferimenti):\n"
+            + "\n".join(f"- {voce}" for voce in riferimenti)
+            + "\n\nDossier raccolto da Isola:\n"
+            + contesto[:9000]
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 600,
+            "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        contenuto = self._coerce_message_content(
+            (esito.get("message") or {}).get("content")
+        )
+        dati = self._extract_json_object(fix_mojibake(contenuto))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info(
+                "Proposta narrativa non valida: risposta priva di JSON strutturato"
+            )
+            return None
+
+        titolo = str(dati.get("titolo") or "").strip()[:120]
+        idea = str(dati.get("idea") or "").strip()[:1800]
+        motivazione = str(dati.get("motivazione") or "").strip()[:1200]
+        direzione = str(dati.get("direzione") or "").strip()[:1200]
+        if not all((titolo, idea, motivazione, direzione)):
+            LOGGER_COGNIZIONE.info(
+                "Proposta narrativa incompleta: mancano titolo, idea, motivazione o direzione"
+            )
+            return None
+
+        dichiarate = dati.get("fonti_utilizzate")
+        fonti_utilizzate = []
+        if isinstance(dichiarate, list):
+            fonti_utilizzate = [
+                str(voce).strip() for voce in dichiarate
+                if str(voce).strip() in riferimenti
+            ][:20]
+        return {
+            "titolo": titolo,
+            "idea": idea,
+            "motivazione": motivazione,
+            "direzione": direzione,
+            "fonti_utilizzate": fonti_utilizzate,
+            "fonti_disponibili": [dict(x) for x in fonti if isinstance(x, dict)],
+            "tema": tema,
+            "stato": "PROPOSTA_NON_SALVATA",
+            "richiede_decisione_di_isola": True,
         }
 
     def _mark_intuition_used(
