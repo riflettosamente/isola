@@ -1,6 +1,6 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.2
+version: 0.3.3
 
 0.3.2 — LOCK CONDIVISO PER LE INTUIZIONI
   Esporta LOCK_INTUIZIONI, un RLock condiviso dai componenti che
@@ -272,7 +272,7 @@ def _iter_jsonl_da_fondo(percorso: Path | str, dimensione_blocco: int = 65536):
                 posizione -= quanti
                 handle.seek(posizione)
                 blocco = handle.read(quanti) + residuo
-                righe = blocco.split(b"\\n")
+                righe = blocco.split(b"\n")
                 if posizione > 0:
                     residuo = righe.pop(0)
                 else:
