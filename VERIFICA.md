@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** a72f725bc1d9385e7ca0e2d893e1692a910728ab
-**Ultimo passaggio:** persistenza durevole della cache sintesi e deduplica indicizzata del contesto AFK.
+**HEAD codice:** b55f61086b21a9fdeb48142c81183812ee1af21c
+**Ultimo passaggio:** decomposizione mirata di `_inoltra()` in metodi dedicati per annullamento ed esito del Pianificatore.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.3 | `1d32505700055700d4505d1720e340dd96a1ef70` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
-| `isola_controllore.py` | 1.5.0 | `be22283c78466228b663ca799305349bb6674921` |
+| `isola_controllore.py` | 1.6.0 | `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.1 | `7425d97cf2d180f2f9b1fd7bf42de1bc2ec1db0c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.5 | `189fefa0b25f1748a151081698bc57931dcf6364` |
@@ -1822,3 +1822,20 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con il refetch finale di codice e documenti.
 
 **Non eseguiti:** `py_compile`, test automatici, test di persistenza/crash o prova runtime Windows/LM Studio.
+
+
+## Decomposizione mirata di `_inoltra()`
+
+**Codice:** `isola_controllore.py` v1.6.0  
+**Commit codice finale:** `b55f61086b21a9fdeb48142c81183812ee1af21c`  
+**Blob:** `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb`
+
+- `_gestisci_annullamento_chat()` contiene il ramo deterministico di annullamento.
+- `_applica_esito_pianificatore()` gestisce l'esito già ottenuto, inclusi avvio/sostituzione dell'episodio, rifiuto e risposta.
+- `_inoltra()` conserva l'orchestrazione e passa esplicitamente il callback di rilascio della prenotazione.
+- Dimensione: `_inoltra()` da 360 a 169 righe.
+- Coda report autonomi, gate AFK, lock e ordine delle operazioni non modificati intenzionalmente.
+
+**Controlli statici:** 9 controlli mirati positivi su struttura, deleghe e rami principali.
+
+**Non eseguiti:** `py_compile`, test automatici, test di integrazione o prova runtime Windows/LM Studio.
