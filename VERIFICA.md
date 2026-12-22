@@ -2132,3 +2132,18 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** 7/7 asserzioni positive dopo refetch del sorgente.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
+
+
+## Passaggio 30 — fondamenta del Giardino delle Possibilità
+
+- Aggiunto `isola_giardino.py` v0.1.0 per la persistenza documentale di racconti, versioni esplicite, suggestioni e collegamenti.
+- La struttura viene creata soltanto chiamando `inizializza()`; il percorso predefinito è `Racconti` accanto ai moduli, personalizzabile con `ISOLA_RACCONTI_DIR`.
+- Manoscritti e suggestioni sono Markdown; i metadati e i collegamenti sono JSON. Le scritture dei file sono atomiche. Nessuna versione del manoscritto viene generata automaticamente.
+- La UI Qt passa a v1.4.7 e rinomina il TAB Racconti in Giardino delle Possibilità, senza aggiungere una quinta pagina e senza modificare la Chat.
+- Controlli statici: 10/10 asserzioni mirate positive sul sorgente recuperato da main.
+- Non eseguiti: py_compile, test automatici, test filesystem Windows, test GUI o prova runtime Windows/LM Studio.
+
+Commit modulo: `9113c59dbaa7077be5d2467b98b46f44b014416e`
+Blob modulo: `fa4839eaf0e14812d44f473fbf2980f08138c7d4`
+Commit UI: `a85da228791297fe63baf3f0112c0b42f25a2217`
+Blob UI: `c14e0f9ddd6588d73f083784b1715221db2ea1a5`
