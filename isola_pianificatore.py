@@ -1,6 +1,8 @@
 # =====================================================================
 # ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.17.9
 # =====================================================================
+# 0.18.0 — TIPO STRUTTURATO PER L’ESPLORAZIONE DEL GIARDINO
+#   Distingue l’intenzione di esplorare il Giardino dalle altre attività AFK.
 # 0.17.9 — VALIDAZIONE DELLE DESTINAZIONI AFK
 #   Una destinazione non appartenente alle otto stanze della casa rende
 #   inutilizzabile la decisione: niente avvio con movimento non eseguibile.
@@ -389,11 +391,14 @@ Valuta prima lo STATO CORPOREO VERIFICATO:
 - Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
 
 MOVIMENTO E POSIZIONE
+Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, imposta "attivita_tipo": "giardino". Per ogni altra attività imposta "attivita_tipo": "generica". Non scegliere "giardino" solo perché nomini lo Studio o il tab: deve essere una vera attività di consultazione del materiale creativo.
+
 Se per svolgere l’attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d’inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
 
 Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
+ "attivita_tipo": "giardino" | "generica",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
  "azione": true | false}
@@ -435,10 +440,14 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         return None
     if not attivita:
         azione = False
+    attivita_tipo = _clip(raw.get("attivita_tipo"), 24).lower()
+    if attivita_tipo not in ("giardino", "generica"):
+        attivita_tipo = "generica"
     return {
         "azione": azione,
         "decisione": decisione,
         "attivita": attivita,
+        "attivita_tipo": attivita_tipo,
         "frase": frase,
         "luogo": luogo,
     }
@@ -575,9 +584,10 @@ AFK_RESPONSE_SCHEMA = {
         "azione": {"type": "boolean"},
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
+        "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
         "luogo": {"type": "string"}
     },
-    "required": ["azione", "decisione", "luogo"]
+    "required": ["azione", "decisione", "luogo", "attivita_tipo"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
