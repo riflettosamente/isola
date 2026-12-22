@@ -2,22 +2,22 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** 1ad220feef00046a6037709011050da9dbe5ec3b
-**Ultimo passaggio:** consultazione completa delle suggestioni (Passaggio 34).
+**Ultimo passaggio:** coerenza tra movimento AFK e posizione (Passaggio 41).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
+| `isola_pianificatore.py` | 0.17.8 | `a9fe4981c385685bc0b20f815e2bd37677f111bb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
 | `isola_finestra_qt_modificato.py` | 1.5.1 | `08dfe154895c794e30bf85b0be2884788dba8660` |
 | `isola_giardino.py` | 0.4.0 | `9d8788a8d7a64d7984947fe24e5bc0ee15e49ed4` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
-| `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
+| `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
-| `isola_azioni.py` | 0.12.3 | `986cf2818f587de38dacde4322194d75f8365314` |
+| `isola_azioni.py` | 0.12.4 | `5c18fa429d002a0f95dad72a4e13f8d2b002fb6a` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
@@ -2301,6 +2301,23 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 41 — coerenza tra movimento AFK e posizione
+
+**Codice:**
+- `isola_pianificatore.py` 0.17.8, blob `a9fe4981c385685bc0b20f815e2bd37677f111bb`.
+- `isola_azioni.py` 0.12.4, blob `5c18fa429d002a0f95dad72a4e13f8d2b002fb6a`.
+- `isola_customtkinter.pyw` 1.8.14, blob `2b33deceb0dd9e583e7bd2ac97faed820f47933e`.
+
+- La risposta AFK include il campo strutturato `luogo`, richiesto anche dallo schema JSON. Il validatore lo normalizza senza dedurlo dalla frase.
+- La shell passa `luogo` a `start_afk()`. Il motore crea un passo `muovi` solo se la destinazione è presente; senza destinazione crea un passo locale.
+- La posizione resta governata dal percorso esistente: `complete_current_step()` chiama `_aggiorna_stanza()`, che accetta soltanto intent `muovi` e una destinazione riconosciuta. La scrittura aggiorna lo stato corporeo e la matrice già esistenti.
+- La frase non può dichiarare uno spostamento se il campo `luogo` è vuoto. La decisione di andare in una stanza non viene confusa con l'arrivo.
+- Nessuna modifica alla UI o alle attività non-AFK; nessun nuovo archivio o motore.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
 ## Passaggio 40 — uniformità del tema grafico Qt
 
