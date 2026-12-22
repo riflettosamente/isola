@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `956fb8065a1582951b10a4e345ea04823e6af7c6` (sorgenti Passaggio 84).
-**Ultimo passaggio:** Passaggio 84 — separazione della consultazione AFK dal passo fisico.
+**Snapshot codice verificato:** `536e39c49ff95ad091d3e943f921018f66ff35bc` (sorgenti Passaggio 86).
+**Ultimo passaggio:** Passaggio 86 — gate atomico tra chat e operazioni del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,9 +11,9 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
 | `isola_finestra_qt_modificato.py` | 1.8.21 | `b3335a4790fabbf9e98013d593822d921611a4b9` |
-| `isola_giardino.py` | 1.22.0 | `69d9357fe335db8e121cfb1798675677484b3f02` |
-| `isola_controllore.py` | 1.8.2 | `4f04d1e1464bc60c58e52b6cd8135c3f4103ddff` |
-| `isola_customtkinter.pyw` | 1.8.31 | `e538a8a444683eb09845986a63bd168d27b4d930` |
+| `isola_giardino.py` | 1.23.0 | `79ebd1127a524263e736169bcd208167a0fd7771` |
+| `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
+| `isola_customtkinter.pyw` | 1.8.32 | `01f75ba2c68d54d2ced7a58b0616e64283366db8` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,25 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 86 — gate atomico tra il ritorno di Emi e le operazioni del Giardino
+
+**Codice aggiornato:**
+- `isola_controllore.py` 1.8.3, blob `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f`.
+- `isola_giardino.py` 1.23.0, blob `79ebd1127a524263e736169bcd208167a0fd7771`.
+- `isola_customtkinter.pyw` 1.8.32, blob `01f75ba2c68d54d2ced7a58b0616e64283366db8`.
+- Snapshot sorgenti: `536e39c49ff95ad091d3e943f921018f66ff35bc`.
+
+**Correzioni e controlli statici:**
+- `segnala_attivita_chat()` e le scritture AFK condividono `_mx_commit_giardino`. L'ordine di acquisizione è deterministico e il lock copre soltanto la singola funzione di persistenza, non letture o generazioni.
+- Il gate verifica ID, requester, tipo attività, presenza nel Giardino e stato chat. COMPLETATO resta ammesso per l'episodio fisico; ANNULLATO e ID sostituiti vengono rifiutati.
+- Le 25 invocazioni di mutazione/registro nel worker AFK sono passate attraverso l'API del Controllore. La registrazione della lettura in `consulta_materiale_testuale()` usa `write_guard`.
+- La pubblicazione del risultato e la consegna al Motore Cognitivo sono protette dallo stesso gate: non vengono accodate dopo l'acquisizione del messaggio di Emi.
+- La scrittura già autorizzata termina prima che il messaggio venga acquisito; le successive non iniziano. Il worker rilascia comunque il contesto nel `finally`, così i Pensieri riprendono soltanto dopo l'uscita effettiva.
+
+**Controlli statici:** 24/24 asserzioni mirate positive dopo refetch finale: versioni e blob, lock condiviso, ordine di acquisizione, validazione episodio, trattamento di COMPLETATO/ANNULLATO, copertura delle mutazioni, registro lettura, consegna cognitiva, lock assente durante generazione e rilascio nel finally.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti reali, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 84 — separazione della consultazione AFK dal passo fisico
 
