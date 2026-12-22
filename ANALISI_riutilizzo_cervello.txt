@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 8afe1545c902ddde691fd28e33fa58f9346d9964.
+- Snapshot del codice analizzato: cdf812081a4f7ce290ccc6e623e9c5d42f300d18.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -37,17 +37,17 @@ STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.12     Shell, costruzione e wiring
-isola_controllore.py             1.6.0      Controllore, AFK, report,
+isola_controllore.py             1.6.3      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.3.9      UI PySide6, AFK e arresto servizi
+isola_finestra_qt_modificato.py  1.4.0      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.2     Episodi operativi e passi
 isola_conversazione.py           0.5.37     Chat, prompt, strumenti
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
 isola_memoria.py                 0.3.3      SQLite, proiezione, lettura JSONL a ritroso e lock intuizioni
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.3      Nucleo cognitivo, cache e letture mirate
-isola_strumento_memoria_cognitiva.py 0.3.5  Diari, intuizioni e memoria cognitiva
+isola_cognitive_engine.py        0.9.5      Nucleo cognitivo, cache e letture mirate
+isola_strumento_memoria_cognitiva.py 0.3.7  Diari, intuizioni e memoria cognitiva
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
 
 
