@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** adf4e21d4b972332af1ae8516a210d8f7f6f0036
-**Ultimo passaggio:** rilettura e valutazione delle suggestioni (Passaggio 64).
+**Snapshot codice verificato:** Passaggio 65, aggiornamento in corso
+**Ultimo passaggio:** applicazione delle valutazioni delle suggestioni (Passaggio 65).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.18 | `7b9d03da639c93c8bc24b3234dc27ccdf02c5a2f` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
-| `isola_giardino.py` | 1.8.0 | `51346dfbebd776c84ec02d6e2b5ca109eb2b8c98` |
+| `isola_giardino.py` | 1.9.0 | blob da aggiornare dopo commit |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,34 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 65 — applicazione delle valutazioni delle suggestioni
+
+**Codice:**
+- `isola_giardino.py` 1.9.0.
+
+**Controlli statici:**
+- OK versione 1.9.0.
+- OK hash SHA-256.
+- OK lock reentrante.
+- OK stato valutazione validato.
+- OK ID e titolo confrontati.
+- OK contenuto obsoleto rifiutato.
+- OK decisioni validate.
+- OK API pausa riutilizzata.
+- OK diario decisionale.
+- OK idempotenza.
+- OK manoscritto non riscritto.
+- OK prossimo passaggio nel diario.
+- `mantieni` aggiunge una nota di diario e conserva lo stato.
+- `rielabora` registra il lavoro futuro senza riscrivere il contenuto.
+- `metti_in_disparte` riutilizza l'API esistente e conserva lo stato precedente.
+- ID, titolo e contenuto vengono confrontati con il contesto letto; una valutazione obsoleta viene rifiutata.
+- La stessa valutazione non viene annotata due volte quando l'impronta risulta già applicata.
+
+**Limiti:** l'aggiornamento del diario e dei metadati avviene su file distinti, non in una transazione multi-file. Il metodo non è ancora collegato a worker, Pianificatore, AFK o UI.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 64 — rilettura e valutazione delle suggestioni
 
