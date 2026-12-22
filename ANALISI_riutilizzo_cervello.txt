@@ -1,6 +1,6 @@
-version: 3.32.0
+version: 3.33.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.32.0 — 22-12-2026
+Versione: 3.33.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,26 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 49 8918a84eb72aa10e879d1f4040a6b6dabd756e43.
+- Snapshot del codice analizzato: commit UI Passaggio 50 a8cc21a53dceef7b2f6590732e29acc1b7a8d351.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 50 — PANNELLO OPERATIVO DEL GIARDINO
+
+- `isola_finestra_qt_modificato.py` passa alla versione 1.8.1.
+- Nel pannello «Attività di Isola» del TAB Racconti/Giardino è stata aggiunta una scheda in evidenza che mostra l'attività AFK del Giardino soltanto quando il motore delle azioni contiene un episodio di tipo AFK, con `attivita_tipo=giardino` e stato `IN_CORSO`.
+- La scheda mostra l'obiettivo dell'episodio e la descrizione del passo corrente restituita da `current_view()`. Non deduce l'avvio da una frase del Pianificatore.
+- Un timer Qt aggiorna il pannello ogni 1,5 secondi sul thread GUI. La cronologia sottostante continua a leggere il registro persistente delle consultazioni concluse.
+- Non sono stati aggiunti motori, archivi o collegamenti ai Desideri. Il pannello non dichiara come completata un'operazione non presente nel registro.
+- Limite della fase: la UI mostra l'attività soltanto dopo l'avvio confermato dell'episodio AFK; non visualizza ancora una fase «in programma» prima di `start_afk()`. L'attuale consultazione testuale resta sincrona nel worker del CicloPonte. Non è stata implementata una riflessione creativa o scrittura autonoma.
+
+Commit UI: `a8cc21a53dceef7b2f6590732e29acc1b7a8d351`
+Blob UI: `a7ca38112891d312ab6e73cf3524613ecbfeef14`
+
+Verifiche statiche: da completare con refetch finale.
+
+Non eseguiti: `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
 PASSAGGIO 49 — CONSULTAZIONE REALE DEL GIARDINO DURANTE AFK
 
