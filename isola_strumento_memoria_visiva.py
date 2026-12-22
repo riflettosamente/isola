@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.6
+version: 0.6.7
+
+0.6.7 — CHIUSURA RISPOSTA HTTP VISIONE
+  La richiesta HTTP standalone usa un context manager; il corpo JSON viene
+  letto prima della chiusura e poi passato all'estrattore condiviso.
 
 0.6.6 — ESTRAZIONE RISPOSTE WORKER CENTRALIZZATA
   Delega a isola_llm l'estrazione del contenuto multimodale, mantenendo
