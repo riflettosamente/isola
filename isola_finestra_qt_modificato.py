@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.6.0
+version: 1.7.0
+
+1.7.0 — METADATI E ARCHIVIAZIONE DELLE IMMAGINI
+  Titolo, descrizione, fonti e collegamenti diventano modificabili dalla UI.
+  Aggiunta azione di archiviazione senza eliminare il file originale.
 
 1.6.0 — SEZIONE IMMAGINI DEL GIARDINO
   Importazione di file originali, elenco persistente e anteprima nel tab Immagini.
@@ -2097,11 +2101,31 @@ class FinestraQt(QMainWindow):
         self.anteprima_immagine_giardino.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.anteprima_immagine_giardino.setMinimumSize(240, 220)
         self.anteprima_immagine_giardino.setObjectName("area_immagine_giardino")
+        self.titolo_immagine_giardino = QLineEdit()
+        self.titolo_immagine_giardino.setPlaceholderText("Titolo dell'immagine")
         self.descrizione_immagine_giardino = QTextEdit()
-        self.descrizione_immagine_giardino.setReadOnly(True)
-        self.descrizione_immagine_giardino.setMaximumHeight(120)
+        self.descrizione_immagine_giardino.setPlaceholderText("Descrizione e impressioni")
+        self.descrizione_immagine_giardino.setMaximumHeight(100)
+        self.fonti_immagine_giardino = QLineEdit()
+        self.fonti_immagine_giardino.setPlaceholderText("Fonti, separate da punto e virgola")
+        self.collegamenti_immagine_giardino = QLineEdit()
+        self.collegamenti_immagine_giardino.setPlaceholderText(
+            "Collegamenti a racconti, suggestioni o sensazioni, separati da punto e virgola"
+        )
+        azioni = QHBoxLayout()
+        salva = QPushButton("Salva scheda")
+        salva.clicked.connect(self._salva_metadati_immagine_giardino)
+        archivia = QPushButton("Archivia")
+        archivia.clicked.connect(self._archivia_immagine_giardino)
+        azioni.addWidget(salva)
+        azioni.addWidget(archivia)
+        azioni.addStretch()
         dettaglio_layout.addWidget(self.anteprima_immagine_giardino, 1)
+        dettaglio_layout.addWidget(self.titolo_immagine_giardino)
         dettaglio_layout.addWidget(self.descrizione_immagine_giardino)
+        dettaglio_layout.addWidget(self.fonti_immagine_giardino)
+        dettaglio_layout.addWidget(self.collegamenti_immagine_giardino)
+        dettaglio_layout.addLayout(azioni)
         splitter.addWidget(self.lista_immagini_giardino)
         splitter.addWidget(dettaglio)
         splitter.setStretchFactor(0, 1)
@@ -2172,12 +2196,55 @@ class FinestraQt(QMainWindow):
                 )
             descrizione = str(meta.get("descrizione") or "").strip()
             originale = str(meta.get("nome_originale") or "")
-            self.descrizione_immagine_giardino.setPlainText(
-                f"{meta.get('titolo', 'Immagine')}\n"
-                f"{descrizione}\n\nFile originale: {originale}"
+            self.titolo_immagine_giardino.setText(str(meta.get("titolo") or ""))
+            self.descrizione_immagine_giardino.setPlainText(descrizione)
+            self.fonti_immagine_giardino.setText(
+                "; ".join(str(x) for x in meta.get("fonti", []) if str(x).strip())
             )
+            self.collegamenti_immagine_giardino.setText(
+                "; ".join(str(x) for x in meta.get("collegamenti", []) if str(x).strip())
+            )
+            self._immagine_giardino_archiviata = bool(meta.get("stato") == "ARCHIVIATA")
+            self._immagine_giardino_id = str(identificativo)
         except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Immagini", f"Lettura non riuscita: {errore}")
+
+    def _salva_metadati_immagine_giardino(self) -> None:
+        identificativo = getattr(self, "_immagine_giardino_id", "")
+        if not identificativo:
+            return
+        try:
+            separa = lambda testo: [
+                parte.strip() for parte in str(testo or "").split(";") if parte.strip()
+            ]
+            self._archivio_giardino.aggiorna_immagine(
+                identificativo,
+                titolo=self.titolo_immagine_giardino.text(),
+                descrizione=self.descrizione_immagine_giardino.toPlainText(),
+                fonti=separa(self.fonti_immagine_giardino.text()),
+                collegamenti=separa(self.collegamenti_immagine_giardino.text()),
+            )
+            self._aggiorna_immagini_giardino()
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Immagini", f"Salvataggio non riuscito: {errore}")
+
+    def _archivia_immagine_giardino(self) -> None:
+        identificativo = getattr(self, "_immagine_giardino_id", "")
+        if not identificativo or getattr(self, "_immagine_giardino_archiviata", False):
+            return
+        risposta = QMessageBox.question(
+            self, "Archivia immagine",
+            "Spostare questa immagine nell'archivio del Giardino? Il file originale sarà conservato.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if risposta != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self._archivio_giardino.archivia_immagine(identificativo)
+            self._aggiorna_immagini_giardino()
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Immagini", f"Archiviazione non riuscita: {errore}")
 
     def _importa_immagine_giardino(self) -> None:
         percorso, _ = QFileDialog.getOpenFileName(
