@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.25
+version: 0.9.26
+
+0.9.26 — CONTESTO NARRATIVO E DOSSIER DI INNESCO
+  Le riletture di un racconto in pausa ricevono anche il dossier innesco;
+  i separatori testuali sono newline effettivi, non sequenze letterali \\n.
 
 0.9.25 — SCELTA AUTORIALE DI SVILUPPARE UNA SUGGESTIONE
   La valutazione può scegliere di avviare un progetto narrativo in fase INNESCO.
@@ -4237,10 +4241,10 @@ class Cognizione(IsolaCognitiveEngine):
         if story_context:
             system_prompt += (
                 "Stai rileggendo un tuo racconto lasciato in pausa. Valuta "
-                "il manoscritto e il percorso di lavoro e aggiungi al JSON:\\n"
-                ' "racconto_esito": "continua" | "revisiona" | "mantieni_in_pausa" | "abbandona",\\n'
-                ' "racconto_motivo": "motivazione concreta e breve",\\n'
-                ' "racconto_punto_lavoro": "prossimo intervento specifico o stringa vuota".\\n'
+                "il manoscritto e il percorso di lavoro e aggiungi al JSON:\n"
+                ' "racconto_esito": "continua" | "revisiona" | "mantieni_in_pausa" | "abbandona",\n'
+                ' "racconto_motivo": "motivazione concreta e breve",\n'
+                ' "racconto_punto_lavoro": "prossimo intervento specifico o stringa vuota".\n'
                 "Valuta soltanto: non modificare il testo e non dichiarare "
                 "operazioni già eseguite. continua = proseguire dalla fase "
                 "sospesa; revisiona = intervenire sul testo esistente; "
@@ -4264,13 +4268,14 @@ class Cognizione(IsolaCognitiveEngine):
         user_content = f"Pensiero di Isola:\n{text[:800]}"
         if story_context:
             user_content += (
-                "\\n\\nContesto del racconto in pausa:\\n"
-                f"Titolo: {str(story_context.get('titolo') or '')[:240]}\\n"
-                f"Fase: {str(story_context.get('fase_da_riprendere') or '')[:40]}\\n"
-                f"Punto di ripresa: {str(story_context.get('punto_ripresa') or '')[:1200]}\\n"
-                "Manoscritto:\\n" + str(story_context.get("manoscritto") or "")[:10000] +
-                "\\n\\nDiario:\\n" + str(story_context.get("diario") or "")[-5000:] +
-                "\\n\\nNote di Emi:\\n" + str(story_context.get("note_emi") or "")[-4000:]
+                "\n\nContesto del racconto in pausa:\n"
+                f"Titolo: {str(story_context.get('titolo') or '')[:240]}\n"
+                f"Fase: {str(story_context.get('fase_da_riprendere') or '')[:40]}\n"
+                f"Punto di ripresa: {str(story_context.get('punto_ripresa') or '')[:1200]}\n"
+                "Dossier di innesco:\n" + str(story_context.get("innesco") or "")[:5000] +
+                "\n\nManoscritto:\n" + str(story_context.get("manoscritto") or "")[:10000] +
+                "\n\nDiario:\n" + str(story_context.get("diario") or "")[-5000:] +
+                "\n\nNote di Emi:\n" + str(story_context.get("note_emi") or "")[-4000:]
             )
         if trace_context:
             user_content += (
