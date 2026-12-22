@@ -791,7 +791,9 @@ class ArchivioGiardino:
             versione = self.crea_versione_racconto(
                 identificativo, nota="Versione precedente alla revisione autoriale del Passaggio 71."
             )
-            _scrivi_atomico(percorso_testo, nuovo.rstrip() + "\n")
+            percorso_snapshot = Path(versione["percorso"])
+            if not percorso_snapshot.is_file() or percorso_snapshot.read_text(encoding="utf-8") != corrente:
+                raise ErroreGiardino("Lo snapshot non coincide con il manoscritto verificato; revisione annullata.")
             timestamp = _ora_iso()
             diario = cartella / "diario_lavoro.md"
             diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
@@ -802,7 +804,6 @@ class ArchivioGiardino:
                 f"Motivazione: {motivazione}\n\nElementi preservati:\n{elenco}\n\n"
                 "La revisione è in attesa di rilettura comparativa e non costituisce validazione.\n"
             )
-            _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
             metadati["revisione_richiesta"] = False
             metadati["revisione_da_valutare"] = True
             metadati["ultima_revisione"] = {
@@ -817,7 +818,14 @@ class ArchivioGiardino:
             }
             metadati["ultima_versione"] = versione["numero"]
             metadati["aggiornato_il"] = timestamp
-            _scrivi_json(percorso_meta, metadati)
+            try:
+                _scrivi_atomico(percorso_testo, nuovo.rstrip() + "\n")
+                _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                _scrivi_atomico(percorso_testo, corrente)
+                _scrivi_atomico(diario, diario_corrente)
+                raise
             return {
                 "id": identificativo, "titolo": titolo,
                 "versione_precedente": versione["numero"],
