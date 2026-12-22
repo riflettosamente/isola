@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.31.0
-Un esito finale negativo prepara in Archivio i dati necessari alla revisione autoriale.
+Versione 1.32.0
+Il confronto positivo riporta il racconto nel ciclo SCRITTURA; fase e stato della validazione restano allineati.
 
 Versione 1.30.0
 La richiesta di validazione e la relativa attività vengono persistite insieme, con rollback in caso di errore.
@@ -75,7 +75,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.31.0"
+VERSIONE = "1.32.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -979,6 +979,7 @@ class ArchivioGiardino:
             metadati["punto_ripresa"] = punto
             if decisione == "richiedi_validazione_finale":
                 metadati["fase"] = "VALIDAZIONE"
+                metadati["stato"] = "VALIDAZIONE"
                 metadati["richiesta_validazione_finale"] = {
                     "timestamp": timestamp, "impronta_manoscritto": impronta,
                     "motivazione": motivazione, "riflessione": riflessione,
@@ -1092,6 +1093,7 @@ class ArchivioGiardino:
                 }
                 metadati["revisione_richiesta"] = True
                 metadati["revisione_da_valutare"] = False
+                metadati["prossimo_intervento_autoriale"] = "revisione"
                 metadati["fase"] = "REVISIONE"
                 metadati["stato"] = "REVISIONE"
             else:
@@ -1540,6 +1542,15 @@ class ArchivioGiardino:
             metadati["ultima_revisione"] = revisione_corrente
             metadati["revisione_da_valutare"] = False
             metadati["ultima_valutazione_comparativa"] = record
+            if decisione == "valida":
+                # La revisione è riuscita: riapre il normale ciclo autoriale.
+                # La prossima iniziativa potrà scrivere e poi produrre una
+                # nuova autovalutazione sul manoscritto aggiornato.
+                metadati["fase"] = "SCRITTURA"
+                metadati["stato"] = "SCRITTURA"
+                metadati["revisione_richiesta"] = False
+                metadati["prossimo_intervento_autoriale"] = "continua_scrittura"
+                metadati.pop("ultima_autovalutazione", None)
             metadati["aggiornato_il"] = timestamp
             annotazione = (
                 f"## {timestamp} · Rilettura comparativa della revisione\n\n"
