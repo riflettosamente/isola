@@ -2788,5 +2788,5 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - `isola_finestra_qt_modificato.py` 1.8.8: stati visibili di autovalutazione, esito e motivazione.
 - Limite deliberato: non è previsto un secondo ciclo automatico di riscrittura. L'esito comparativo conclude il passaggio oppure ripristina la versione precedente, evitando loop di revisione.
 
-**Controlli statici:** da completare dopo refetch finale.
+**Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale: versioni e metodi, validazione degli ID e delle versioni, confronto, collegamento AFK, applicazione idempotente, snapshot prima del ripristino, stati UI e documentazione allineata.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
