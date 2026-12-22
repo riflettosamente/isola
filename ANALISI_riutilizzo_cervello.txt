@@ -1,6 +1,6 @@
-version: 3.14.0
+version: 3.15.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.14.0 — 22-12-2026
+Versione: 3.15.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: a85da228791297fe63baf3f0112c0b42f25a2217.
-- L'ultimo passaggio aggiunge la navigazione principale verso Chat, Racconti, Codice e Web, mantenendo la Chat esistente e predisponendo tre pagine autonome.
+- Snapshot del codice analizzato: 580b59a506623d1d8e2b43374aeb772d4c809bb5.
+- L'ultimo passaggio realizza la prima interfaccia documentale del Giardino delle Possibilità; la Chat e le altre pagine principali restano separate.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
  
