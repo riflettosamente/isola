@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 5817037e82b086276c1f66946847630b58a1efdc
-**Ultimo passaggio:** persistenza delle proposte narrative come suggestioni autonome (Passaggio 63).
+**Snapshot codice verificato:** adf4e21d4b972332af1ae8516a210d8f7f6f0036
+**Ultimo passaggio:** rilettura e valutazione delle suggestioni (Passaggio 64).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -21,6 +21,21 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 64 — rilettura e valutazione delle suggestioni
+
+**Codice:**
+- `isola_cognitive_engine.py` 0.9.18, blob `7b9d03da639c93c8bc24b3234dc27ccdf02c5a2f`.
+- Commit: `adf4e21d4b972332af1ae8516a210d8f7f6f0036`.
+
+**Controlli statici:**
+- Il metodo richiede un contesto completo e marcato in sola lettura.
+- La valutazione usa l'interprete già esistente e i materiali della suggestione, compreso il diario.
+- Sono ammesse soltanto le decisioni `mantieni`, `rielabora`, `metti_in_disparte`; la rielaborazione richiede un aspetto specifico.
+- Il risultato è esplicitamente non applicato: nessuna scrittura o modifica dell'archivio.
+- Nessun collegamento a worker, pianificatore, AFK o UI.
+
+**Limiti:** non sono stati eseguiti test runtime, `py_compile`, test automatici o verifiche GUI su Windows.
 
 ## Passaggio 63 — persistenza delle proposte narrative
 
