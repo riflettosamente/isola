@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.33.0
-Le valutazioni e le riflessioni sono vincolate all'impronta SHA-256 del manoscritto letto.
+Versione 1.33.1
+La riflessione ricontrolla sotto lock la critica corrente e conserva il confronto sull'hash integrale.
 
 Versione 1.30.0
 La richiesta di validazione e la relativa attività vengono persistite insieme, con rollback in caso di errore.
@@ -75,7 +75,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.33.0"
+VERSIONE = "1.33.1"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -958,10 +958,20 @@ class ArchivioGiardino:
             metadati = _leggi_json(percorso_meta)
             corrente = (cartella / "racconto.md").read_text(encoding="utf-8")
             fase = str(metadati.get("fase") or "").upper()
+            valutazione_corrente = metadati.get("ultima_autovalutazione")
+            valutazione_contesto = meta_ctx.get("ultima_autovalutazione")
             if (
                 str(metadati.get("titolo") or "").strip() != titolo
                 or fase not in {"SCRITTURA", "REVISIONE"}
                 or hashlib.sha256(corrente.encode("utf-8")).hexdigest() != impronta
+                or not isinstance(valutazione_corrente, dict)
+                or not isinstance(valutazione_contesto, dict)
+                or str(valutazione_corrente.get("impronta_manoscritto") or "") != impronta
+                or hashlib.sha256(json.dumps(
+                    valutazione_corrente, ensure_ascii=False, sort_keys=True
+                ).encode("utf-8")).hexdigest() != hashlib.sha256(json.dumps(
+                    valutazione_contesto, ensure_ascii=False, sort_keys=True
+                ).encode("utf-8")).hexdigest()
             ):
                 raise ErroreGiardino("Il manoscritto è cambiato dopo la riflessione; annotazione non applicata.")
             timestamp = _ora_iso()
