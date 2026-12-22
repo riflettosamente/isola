@@ -1,6 +1,6 @@
-version: 3.03.0
+version: 3.04.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.03.0 — 22-12-2026
+Versione: 3.04.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 6001d116af38bb88953081d8d68a6abb8d299f82.
+- Snapshot del codice analizzato: 4a7881e17e5da417923e9c4e51751ec92dfbe214.
 - Gli ultimi passaggi aggiornano lo streaming Qt e proteggono la retention e l'accesso concorrente a isola_thoughts.jsonl.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -46,7 +46,7 @@ isola_conversazione.py           0.5.37     Chat, prompt, strumenti
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
 isola_memoria.py                 0.3.4      SQLite, proiezione, lettura JSONL a ritroso e lock intuizioni
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.7      Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.9.8      Nucleo cognitivo, cache e letture mirate
 isola_strumento_memoria_cognitiva.py 0.3.7  Diari, intuizioni e memoria cognitiva
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
 
@@ -2639,3 +2639,32 @@ Codice:
 
 Non eseguiti: py_compile, test automatici con archivio oltre 100 record,
 test concorrenti o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 20 — SCORING SOBRIO E ANTI-DUPLICATO ESTESO
+
+22-12-2026 · branch main · isola_cognitive_engine.py 0.9.8
+
+- Lo score dei pensieri non assegna più punti alla punteggiatura.
+- Il contributo della lunghezza è ridotto e si satura a 5 punti
+  (un punto ogni 80 caratteri).
+- I segnali emotivi e di provenienza già esistenti restano valorizzati;
+  un segnale corporeo esplicito (sources.corpo o corpo_parola) aggiunge
+  8 punti. Nessun campo storico viene riscritto da questa modifica.
+- Il filtro anti-duplicato esamina gli ultimi 20 pensieri invece di 8.
+- Il confronto mantiene SequenceMatcher a soglia 0.80 e aggiunge Jaccard
+  a soglia 0.72 sulle parole significative, rimuovendo stopword e token
+  troppo brevi. Il confronto Jaccard richiede almeno quattro token
+  significativi per ciascun testo, per evitare falsi positivi su frasi
+  molto corte.
+- Il confronto avviene prima dell'interprete semantico, senza chiamate
+  LLM aggiuntive. Lettura sincronizzata tramite _read_thoughts().
+- Il limite archivio di 100 record resta invariato.
+
+Codice:
+- isola_cognitive_engine.py 0.9.8, commit finale
+  4a7881e17e5da417923e9c4e51751ec92dfbe214, blob
+  268b2fed3ddd5fe33b0a02d0ab5b7852776e6b76.
+
+Non eseguiti: py_compile, test automatici su fixture di similarità,
+test di regressione dello score o prova runtime Windows/LM Studio.
