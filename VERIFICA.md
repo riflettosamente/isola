@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** `9496d278ebd679038d1222d7678424be11aafdae` (sorgenti Passaggio 90).
-**Ultimo passaggio:** Passaggio 90 — decisione autoriale di validazione finale.
+**Ultimo aggiornamento:** correzioni post-Passaggio 90 su parametro di registro, newline e impronta autovalutazione.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.33 | `a999e50d9e971024dd8e982ea7efc5c1e8c58e6d` |
-| `isola_finestra_qt_modificato.py` | 1.8.24 | `0f3c2a46fcb3eabf3a08bda3ee58676c705469c3` |
-| `isola_giardino.py` | 1.28.0 | `439d24360ab854391efad30426b7da1ff55aac55` |
+| `isola_finestra_qt_modificato.py` | 1.8.25 | da aggiornare dopo commit |
+| `isola_giardino.py` | 1.29.0 | da aggiornare dopo commit |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
-| `isola_customtkinter.pyw` | 1.8.34 | `b93e8daec5d3d9061cb13393a118a8a3378ef710` |
+| `isola_customtkinter.pyw` | 1.8.35 | da aggiornare dopo commit |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -3133,3 +3133,12 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 **Controlli statici:** 19/19 asserzioni positive dopo refetch finale dei sei file, confronto di versioni/blob e verifica della corrispondenza dell'impronta SHA-256 sul testo integrale.
 
 **Non eseguiti:** `py_compile`, test automatici, test LM Studio, filesystem, GUI, concorrenza reale o runtime Windows.
+
+
+## Aggiornamento post-Passaggio 90
+
+- `isola_customtkinter.pyw` 1.8.35: parametro `materiale` corretto nella registrazione del completamento; newline effettivi nei dettagli della validazione.
+- `isola_finestra_qt_modificato.py` 1.8.25: rimossi i doppi escape nei messaggi del pannello Attività.
+- `isola_giardino.py` 1.29.0: transizione autoriale a VALIDAZIONE vincolata anche all'impronta SHA-256 dell'ultima autovalutazione positiva, che deve coincidere con il manoscritto corrente.
+- Controlli statici: da completare con refetch finale.
+- Non eseguiti: `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenza reale o runtime Windows.
