@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.5.2
+version: 1.5.3
+
+1.5.3 — COERENZA TEMA SCURO IN TUTTI I PANNELLI
+  Liste, editor, filtri, schede e finestre di dialogo usano la palette
+  della Chat del Motore Cognitivo, evitando controlli Qt bianchi.
 
 1.5.2 — FILTRO DELLE SUGGESTIONI PER STATO
   La consultazione distingue idee in coltivazione, in disparte e concluse.
@@ -634,6 +638,51 @@ QTextEdit#area {{ background: {QT_AREA}; border: none; border-radius: 8px;
                   padding: 10px; color: {QT_TESTO};
                   selection-background-color: {QT_TAB_SEL}; }}
 QScrollArea {{ background: transparent; border: none; }}
+
+/* controlli standard: stesso tema scuro della Chat */
+QTextEdit, QPlainTextEdit, QListWidget, QTreeWidget, QTableWidget,
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTimeEdit,
+QDateTimeEdit {{
+    background: {QT_AREA}; color: {QT_TESTO};
+    border: 1px solid {QT_BORDO}; border-radius: 7px;
+    padding: 6px; selection-background-color: {QT_TAB_SEL};
+    selection-color: {QT_TESTO};
+}}
+QTextEdit:focus, QPlainTextEdit:focus, QListWidget:focus,
+QLineEdit:focus, QComboBox:focus {{ border-color: {QT_ACCENTO}; }}
+QListWidget::item {{ padding: 6px 8px; border-radius: 5px; }}
+QListWidget::item:selected {{ background: {QT_TAB_SEL}; color: {QT_TESTO}; }}
+QListWidget::item:hover:!selected {{ background: {QT_PANEL}; }}
+QComboBox {{ min-height: 24px; padding-right: 24px; }}
+QComboBox::drop-down {{ background: {QT_PANEL}; border: none;
+                         border-left: 1px solid {QT_BORDO};
+                         border-top-right-radius: 7px;
+                         border-bottom-right-radius: 7px; width: 22px; }}
+QComboBox QAbstractItemView {{ background: {QT_PANEL}; color: {QT_TESTO};
+    border: 1px solid {QT_BORDO}; selection-background-color: {QT_TAB_SEL};
+    selection-color: {QT_TESTO}; outline: 0; }}
+QTabWidget::pane {{ background: {QT_PANEL}; border: 1px solid {QT_BORDO};
+                    border-radius: 7px; top: -1px; }}
+QTabBar::tab {{ background: {QT_BG}; color: {QT_MUTED};
+    border: 1px solid {QT_BORDO}; padding: 7px 12px;
+    border-top-left-radius: 6px; border-top-right-radius: 6px; }}
+QTabBar::tab:selected {{ background: {QT_PANEL}; color: {QT_TESTO};
+                         border-bottom-color: {QT_PANEL}; }}
+QTabBar::tab:hover:!selected {{ color: {QT_TESTO}; }}
+QPushButton {{ background: {QT_PANEL}; color: {QT_TESTO};
+    border: 1px solid {QT_BORDO}; border-radius: 7px; padding: 7px 12px; }}
+QPushButton:hover {{ border-color: {QT_ACCENTO}; background: {QT_AREA}; }}
+QPushButton:pressed {{ background: {QT_TAB_SEL}; }}
+QPushButton:disabled {{ color: {QT_OFF}; background: {QT_BG}; }}
+QDialog, QMessageBox, QInputDialog {{ background: {QT_BG}; color: {QT_TESTO}; }}
+QLabel {{ color: {QT_TESTO}; }}
+QSplitter::handle {{ background: {QT_BG}; }}
+QScrollBar:horizontal {{ background: transparent; height: 8px; margin: 2px; }}
+QScrollBar::handle:horizontal {{ background: {QT_BORDO}; border-radius: 3px;
+                                  min-width: 30px; }}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal
+    {{ width: 0; background: none; }}
 QWidget#fondo_chat {{ background: {QT_AREA}; border-radius: 8px; }}
 QWidget#fondo_lista {{ background: transparent; }}
 
@@ -2039,8 +2088,14 @@ class FinestraQt(QMainWindow):
         self._mostra_racconto_giardino(self._racconto_corrente)
 
     def _crea_racconto_giardino(self) -> None:
-        titolo, ok = QInputDialog.getText(self, "Nuovo racconto", "Titolo provvisorio:")
-        if not ok or not titolo.strip():
+        dialogo = QInputDialog(self)
+        dialogo.setWindowTitle("Nuovo racconto")
+        dialogo.setLabelText("Titolo provvisorio:")
+        dialogo.setStyleSheet(QSS)
+        if dialogo.exec() != QInputDialog.DialogCode.Accepted:
+            return
+        titolo = dialogo.textValue()
+        if not titolo.strip():
             return
         try:
             creato = self._archivio_giardino.crea_racconto(titolo.strip())
@@ -3497,6 +3552,8 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
     """
     argv = list(argv if argv is not None else [sys.argv[0]])
     app = QApplication.instance() or QApplication(argv)
+    # Fusion rende coerenti palette e controlli standard anche su Windows.
+    app.setStyle("Fusion")
     app.setApplicationName("Isola")
     controllore = pezzi["controllore"]
     finestra = FinestraQt(controllore)      # installa i callback _mostra_*
