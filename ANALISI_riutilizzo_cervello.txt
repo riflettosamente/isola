@@ -1,6 +1,6 @@
-version: 3.25.0
+version: 3.26.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.25.0 — 22-12-2026
+Versione: 3.26.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,22 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit finale del codice Passaggio 41 bae92c1cc837ee35c8fe0ad62bef2279f5b5873f.
+- Snapshot del codice analizzato: commit codice Passaggio 42 73847b16735fff807660260f885fcd1a326d2cd1.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 42 — VALIDAZIONE DELLE DESTINAZIONI AFK
+
+- `isola_pianificatore.py` v0.17.9 accetta nel campo AFK `luogo` soltanto i nomi canonici delle otto stanze della casa.
+- Una destinazione non vuota ma non riconosciuta rende inutilizzabile l'intera decisione AFK: non viene avviata un'attività che annuncia un movimento non eseguibile.
+- La destinazione vuota resta valida per le attività che non richiedono uno spostamento.
+- La validazione è locale, deterministica e non effettua chiamate LLM o modifiche allo stato fisico.
+- Corretto il riferimento storico allo snapshot Passaggio 41; resta da completare il test runtime del movimento AFK.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
 
 PASSAGGIO 41 — COERENZA TRA MOVIMENTO AFK E POSIZIONE
