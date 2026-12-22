@@ -2538,3 +2538,18 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 17/17 asserzioni mirate positive dopo refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test di concorrenza o prova runtime Windows/LM Studio.
+
+
+## Passaggio 54 — Isola valuta le proprie riflessioni del Giardino
+
+**Codice:**
+- `isola_cognitive_engine.py` 0.9.14.
+
+- Per i pensieri con provenienza Giardino, l'interprete semantico esistente riceve un'istruzione aggiuntiva per scegliere tra `conserva` e `lascia_andare`, motivando brevemente la decisione.
+- L'esito viene validato in modo restrittivo. Un campo assente o non valido equivale a `non_valutato` e impedisce la creazione/consolidamento di una nuova intuizione.
+- Se Isola sceglie `conserva`, il pensiero attraversa i controlli già presenti e usa il normale archivio delle intuizioni. Se sceglie `lascia_andare`, il pensiero rimane nello storico dei pensieri ma non diventa intuizione.
+- Le tracce già aperte continuano a essere aggiornate dal flusso esistente; i pensieri non provenienti dal Giardino mantengono il comportamento precedente.
+- Nessuna chiamata generativa aggiuntiva, nessun archivio nuovo, nessuna modifica ai parametri del modello.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
