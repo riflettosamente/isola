@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.11
+version: 0.9.12
+
+0.9.12 — POTATURA RETROATTIVA ARCHIVIO PENSIERI
+  All'avvio il motore verifica isola_thoughts.jsonl sotto LOCK_THOUGHTS e,
+  se supera 100 record, conserva atomicamente i 100 più recenti in ordine
+  cronologico. Il conteggio nel Tab Memoria riflette così l'archivio reale.
 
 0.9.10 — LETTURA INTUIZIONI SINCRONIZZATA
   get_internal_memory_context() acquisisce LOCK_INTUIZIONI durante la
@@ -830,6 +835,9 @@ class IsolaCognitiveEngine:
         self.memoryvision_dir.mkdir(parents=True, exist_ok=True)
         self._configure_logging()
         self.last_checked_mtime = self._get_latest_discussion_mtime()
+        # Migrazione retroattiva della retention: il limite di 100 record
+        # vale anche per gli archivi creati prima della versione 0.9.7.
+        self._enforce_thought_retention()
         # Stato interiore all'avvio (se ci sono tracce gia' aperte).
         self.write_interior_state()
 
@@ -1352,6 +1360,26 @@ class IsolaCognitiveEngine:
             LOGGER.info("Ricerca web non disponibile", exc_info=True)
             return ""
 
+
+    def _enforce_thought_retention(self, max_records: int = 100) -> None:
+        """All'avvio riduce l'archivio storico ai pensieri più recenti."""
+        try:
+            with LOCK_THOUGHTS:
+                records = self._read_jsonl(
+                    self.thoughts_file, strict=True, copy_records=True
+                )
+                if len(records) <= max_records:
+                    return
+                records.sort(key=self._record_timestamp)
+                self._atomic_write_jsonl(
+                    self.thoughts_file, records[-max_records:]
+                )
+                LOGGER.info(
+                    "Archivio pensieri potato all'avvio: %d -> %d record",
+                    len(records), max_records,
+                )
+        except Exception:  # noqa: BLE001 — un archivio non leggibile non va sovrascritto
+            LOGGER.exception("Impossibile applicare la retention iniziale dei pensieri")
 
     def _read_thoughts(self, strict: bool = False, copy_records: bool = True):
         """Legge i pensieri sotto il lock condiviso dell'archivio."""
