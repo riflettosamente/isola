@@ -2077,12 +2077,12 @@ class FinestraQt(QMainWindow):
                 )
                 motivazione_auto = str(consultazione.get("motivazione") or "").strip()
                 if motivazione_auto:
-                    testo_consultazione += "\n" + motivazione_auto
+                    dettaglio_consultazione += "\n" + motivazione_auto
                 criticita_auto = str(consultazione.get("criticita_residue") or "").strip()
                 if criticita_auto:
-                    testo_consultazione += "\nAspetti ancora aperti: " + criticita_auto
+                    dettaglio_consultazione += "\nAspetti ancora aperti: " + criticita_auto
             elif stato_consultazione == "AUTOVALUTAZIONE_NON_DISPONIBILE":
-                dettaglio_consultazione = "\\n\\n" + str(
+                dettaglio_consultazione = "\n\n" + str(
                     consultazione.get("dettaglio")
                     or "Il confronto non è stato completato; le versioni restano conservate."
                 )
