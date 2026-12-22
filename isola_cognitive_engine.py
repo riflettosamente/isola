@@ -1,10 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.34
+version: 0.9.35
 
-0.9.34 — IMPRONTE DELLE VALUTAZIONI E RIFLESSIONI
-  Ogni valutazione e riflessione restituisce l’impronta del testo letto; il riflettore rifiuta critiche obsolete.
+0.9.35 — HASH INTEGRALE DELLA RIFLESSIONE
+  La riflessione confronta la critica con l'hash del manoscritto originale, inclusi i newline finali.
 
 0.9.32 — VALIDAZIONE EDITORIALE FINALE
   Aggiunta valutazione conclusiva distinta dalla rilettura in corso:
@@ -2450,7 +2450,8 @@ class IsolaCognitiveEngine:
         identificativo = str(metadati.get("id") or "").strip()
         titolo = str(metadati.get("titolo") or "").strip()
         fase = str(metadati.get("fase") or "").strip().upper()
-        manoscritto = str(contesto.get("manoscritto") or "").strip()
+        manoscritto_originale = str(contesto.get("manoscritto") or "")
+        manoscritto = manoscritto_originale.strip()
         if not identificativo or not titolo or fase not in {"SCRITTURA", "REVISIONE"} or not manoscritto:
             return None
         if (cancel_check and cancel_check()) or self.is_locked_by_webui():
@@ -2459,7 +2460,7 @@ class IsolaCognitiveEngine:
         if not isinstance(valutazione, dict):
             return None
         decisione_critica = str(valutazione.get("decisione") or "").strip().casefold()
-        impronta_manoscritto = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        impronta_manoscritto = hashlib.sha256(manoscritto_originale.encode("utf-8")).hexdigest()
         if (
             decisione_critica not in {"valida", "richiede_revisione"}
             or str(valutazione.get("impronta_manoscritto") or "") != impronta_manoscritto
