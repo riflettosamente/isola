@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.15.0
-Confronta le revisioni con la versione precedente e registra l'esito senza avviare altre riscritture.
+Versione 1.16.0
+Trasforma una suggestione scelta da Isola in un progetto narrativo tracciato, in fase INNESCO.
 
 Versione 1.9.1
 Rende esplicita la sola lettura dei contesti e registra valutazione/applicazione delle suggestioni.
@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.15.0"
+VERSIONE = "1.16.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -155,6 +155,7 @@ class ArchivioGiardino:
             "RIELABORAZIONE_SUGGESTIONE",
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
+            "AVVIO_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -1276,6 +1277,122 @@ class ArchivioGiardino:
                 "applicata": True, "gia_applicata": False,
                 "contenuto_modificato": False, "aspetto_da_ripensare": aspetto,
             }
+    def crea_racconto_da_suggestione(
+        self, contesto: dict[str, Any], valutazione: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Avvia un progetto INNESCO da una suggestione scelta da Isola.
+
+        Richiede una valutazione già applicata con decisione 'sviluppa'.
+        Conserva la suggestione originale, crea un progetto distinto e collega
+        i due archivi in modo idempotente. Non scrive il racconto.
+        """
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve la suggestione letta in sola lettura.")
+        if not isinstance(valutazione, dict):
+            raise ValueError("Serve la decisione strutturata di Isola.")
+        metadati_contesto = contesto.get("metadati")
+        if not isinstance(metadati_contesto, dict):
+            raise ValueError("Metadati della suggestione non disponibili.")
+        identificativo = str(metadati_contesto.get("id") or "").strip()
+        titolo = str(metadati_contesto.get("titolo") or "").strip()
+        contenuto_atteso = str(contesto.get("contenuto") or "")
+        if (
+            not identificativo or not titolo or not contenuto_atteso.strip()
+            or str(valutazione.get("id") or "").strip() != identificativo
+            or str(valutazione.get("titolo") or "").strip() != titolo
+            or str(valutazione.get("decisione") or "").strip().casefold() != "sviluppa"
+        ):
+            raise ValueError("La decisione di sviluppo non corrisponde alla suggestione letta.")
+
+        with self._lock_suggestioni:
+            cartella_suggestione = self._cartella_suggestione(identificativo)
+            percorso_meta_suggestione = cartella_suggestione / "metadati.json"
+            meta_suggestione = _leggi_json(percorso_meta_suggestione)
+            contenuto_corrente = (cartella_suggestione / "suggestione.md").read_text(encoding="utf-8")
+            applicata = meta_suggestione.get("ultima_valutazione_applicata")
+            if (
+                str(meta_suggestione.get("titolo") or "").strip() != titolo
+                or contenuto_corrente != contenuto_atteso
+                or not isinstance(applicata, dict)
+                or str(applicata.get("decisione") or "").casefold() != "sviluppa"
+            ):
+                raise ErroreGiardino(
+                    "La suggestione non conserva più la versione e la decisione approvate da Isola."
+                )
+
+            collegato = str(meta_suggestione.get("racconto_collegato") or "").strip()
+            if collegato:
+                dati_racconto = self.leggi_racconto(collegato)
+                return {
+                    "id": collegato,
+                    "titolo": str(dati_racconto["metadati"].get("titolo") or titolo),
+                    "fase": str(dati_racconto["metadati"].get("fase") or "INNESCO"),
+                    "suggestione_id": identificativo,
+                    "gia_creato": True,
+                }
+            if str(meta_suggestione.get("stato") or "").upper() in {"IN_DISPARTE", "CONCLUSA", "SVILUPPATA"}:
+                raise ErroreGiardino("La suggestione non è disponibile per un nuovo avvio narrativo.")
+
+            creato = self.crea_racconto(titolo)
+            cartella_racconto = Path(creato["cartella"])
+            try:
+                percorso_meta_racconto = cartella_racconto / "metadati.json"
+                meta_racconto = _leggi_json(percorso_meta_racconto)
+                motivazione = str(valutazione.get("motivazione") or "").strip()[:1400]
+                direzione = str(meta_suggestione.get("direzione_possibile") or "").strip()[:1200]
+                prossimo = str(valutazione.get("prossimo_passaggio") or "").strip()[:800]
+                descrizione = "\n\n".join(x for x in (motivazione, direzione, prossimo) if x)
+                meta_racconto.update({
+                    "fase": "INNESCO",
+                    "stato": "INNESCO",
+                    "descrizione": descrizione[:2000],
+                    "origine": "suggestione_giardino",
+                    "suggestione_origine_id": identificativo,
+                    "suggestione_origine_titolo": titolo,
+                })
+                _scrivi_json(percorso_meta_racconto, meta_racconto)
+
+                innesco = (
+                    f"# Innesco narrativo: {titolo}\n\n"
+                    f"Suggestione di origine: {identificativo}\n\n"
+                    "## Idea originale di Isola\n\n"
+                    f"{contenuto_atteso.strip()}\n\n"
+                    "## Motivazione della scelta\n\n"
+                    f"{motivazione or 'Non specificata.'}\n\n"
+                    "## Direzione possibile\n\n"
+                    f"{direzione or 'Ancora da esplorare.'}\n\n"
+                    "## Prossimo passaggio immaginato\n\n"
+                    f"{prossimo or 'Da decidere durante l’ideazione.'}\n"
+                )
+                _scrivi_atomico(cartella_racconto / "innesco.md", innesco)
+                diario = cartella_racconto / "diario_lavoro.md"
+                diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+                nota = (
+                    f"## {_ora_iso()} · Avvio del progetto narrativo\n\n"
+                    f"Isola ha scelto di sviluppare la suggestione «{titolo}» "
+                    f"(origine {identificativo}). Il progetto è stato creato "
+                    "nella fase INNESCO. Il manoscritto è ancora vuoto: "
+                    "la prossima attività sarà l'ideazione.\n"
+                )
+                _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + nota)
+
+                meta_suggestione["stato"] = "SVILUPPATA"
+                meta_suggestione["racconto_collegato"] = creato["id"]
+                meta_suggestione["sviluppata_il"] = _ora_iso()
+                meta_suggestione["aggiornato_il"] = meta_suggestione["sviluppata_il"]
+                _scrivi_json(percorso_meta_suggestione, meta_suggestione)
+            except Exception:
+                shutil.rmtree(cartella_racconto, ignore_errors=True)
+                raise
+
+            return {
+                "id": creato["id"],
+                "titolo": titolo,
+                "fase": "INNESCO",
+                "suggestione_id": identificativo,
+                "gia_creato": False,
+            }
+
     def crea_versione_suggestione(
         self, identificativo: str, nota: str = ""
     ) -> dict[str, str]:
