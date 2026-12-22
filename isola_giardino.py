@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.27.0
+Verifica nell'Archivio le sei categorie editoriali e le criticità della validazione finale.
+
 Versione 1.26.0
 Registra nel diario la validazione finale e il completamento autorizzato.
 
@@ -65,7 +68,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.26.0"
+VERSIONE = "1.27.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -991,12 +994,29 @@ class ArchivioGiardino:
         decisione = str(valutazione.get("decisione") or "").strip().casefold()
         motivazione = str(valutazione.get("motivazione") or "").strip()
         controlli = valutazione.get("controlli")
+        criticita = valutazione.get("criticita")
         if decisione not in {"valida", "richiede_revisione"} or not motivazione:
             raise ValueError("La validazione deve contenere un esito e una motivazione.")
-        if not isinstance(controlli, list) or not controlli or any(
+        if not isinstance(controlli, list) or any(
             not str(voce).strip() for voce in controlli
         ):
             raise ValueError("La validazione finale deve riportare i controlli eseguiti.")
+        controlli_testo = " ".join(str(voce) for voce in controlli).casefold()
+        categorie_obbligatorie = (
+            "struttura", "continuità", "coerenza", "personaggi", "voce", "conclusione"
+        )
+        if len(controlli) < 6 or any(
+            categoria not in controlli_testo for categoria in categorie_obbligatorie
+        ):
+            raise ValueError("La validazione finale non copre tutti i controlli editoriali obbligatori.")
+        if not isinstance(criticita, list) or any(
+            not str(voce).strip() for voce in criticita
+        ):
+            raise ValueError("L'elenco delle criticità non è valido.")
+        if decisione == "richiede_revisione" and not criticita:
+            raise ValueError("Una validazione negativa deve indicare le criticità.")
+        if decisione == "valida" and criticita:
+            raise ValueError("Una validazione positiva non può conservare criticità aperte.")
         impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
         with self._lock_suggestioni:
             cartella = self._cartella_racconto(identificativo)
@@ -1017,6 +1037,7 @@ class ArchivioGiardino:
                 "decisione": decisione,
                 "motivazione": motivazione[:1600],
                 "controlli": [str(x).strip()[:300] for x in controlli[:12]],
+                "criticita": [str(x).strip()[:350] for x in criticita[:8]],
                 "impronta_manoscritto": impronta,
                 "validata_il": timestamp,
             }
