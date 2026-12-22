@@ -1,6 +1,10 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.4
+version: 0.3.5
+
+0.3.5 — LETTURA JSONL RIGOROSA OPZIONALE
+  leggi_jsonl(strict=True) distingue file assente (lista vuota) da errore
+  I/O (eccezione), mantenendo invariato il comportamento predefinito.
 
 0.3.4 — LOCK CONDIVISO PER I PENSIERI
   Esporta LOCK_THOUGHTS, condiviso dal motore, Controllore e strumenti
@@ -234,30 +238,34 @@ def parse_riga(riga: str) -> Optional[dict]:
     return {"ts": ts, "label": label, "ruolo": ruolo, "testo": testo}
 
 
-def leggi_jsonl(percorso: Path | str) -> list[dict]:
+def leggi_jsonl(percorso: Path | str, *, strict: bool = False) -> list[dict]:
     """Legge un JSONL in sola lettura, ignorando righe vuote e malformate.
 
-    File assente, non leggibile o record non valido non interrompono
-    il chiamante: in questi casi viene restituita la parte leggibile.
+    In modalità predefinita mantiene la compatibilità: file assente o
+    errore I/O restituiscono la parte leggibile (o []). Con strict=True,
+    il file assente resta un archivio vuoto, mentre gli altri errori I/O
+    vengono propagati per consentire al chiamante di evitare potature
+    basate su una lettura fallita.
     """
     path = Path(percorso)
+    records: list[dict] = []
     try:
-        if not path.exists():
-            return []
-        records: list[dict] = []
-        for riga in path.read_text(
-            encoding="utf-8", errors="replace"
-        ).splitlines():
-            riga = riga.strip()
-            if not riga:
-                continue
-            try:
-                record = json.loads(riga)
-            except Exception:  # noqa: BLE001 — riga JSONL malformata
-                continue
-            records.append(record)
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            for riga in handle:
+                riga = riga.strip()
+                if not riga:
+                    continue
+                try:
+                    record = json.loads(riga)
+                except Exception:  # noqa: BLE001 — riga JSONL malformata
+                    continue
+                records.append(record)
         return records
+    except FileNotFoundError:
+        return []
     except OSError:
+        if strict:
+            raise
         return []
 
 
