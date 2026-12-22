@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.5.5
+version: 1.6.0
+
+1.6.0 — SEZIONE IMMAGINI DEL GIARDINO
+  Importazione di file originali, elenco persistente e anteprima nel tab Immagini.
 
 1.5.5 — ACCESSO AI RACCONTI TRAMITE API PUBBLICHE
   La UI delega all'archivio elenco, lettura e note di Emi, senza accesso diretto
@@ -224,13 +227,13 @@ from pathlib import Path
 from typing import Any, Optional
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFont, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
-    QComboBox,
+    QComboBox, QFileDialog,
 )
 
 from isola_giardino import ArchivioGiardino, ErroreGiardino
@@ -1810,6 +1813,7 @@ class FinestraQt(QMainWindow):
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
         self._costruisci_tab_suggestioni_giardino()
         self._costruisci_tab_sensazioni_giardino()
+        self._costruisci_tab_immagini_giardino()
         dl.addWidget(self.tabs_giardino, 1)
         self.nuova_nota_giardino = QTextEdit()
         self.nuova_nota_giardino.setMaximumHeight(100)
@@ -2063,6 +2067,132 @@ class FinestraQt(QMainWindow):
             self._mostra_racconto_giardino(None)
         self._aggiorna_sensazioni_giardino()
         self._aggiorna_suggestioni_giardino()
+        self._aggiorna_immagini_giardino()
+
+    def _costruisci_tab_immagini_giardino(self) -> None:
+        """Raccolta e consultazione delle immagini conservate nel Giardino."""
+        pagina = QWidget()
+        pagina.setObjectName("pagina_giardino_interno")
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(6, 6, 6, 6)
+        barra = QHBoxLayout()
+        importa = QPushButton("Importa immagine")
+        importa.clicked.connect(self._importa_immagine_giardino)
+        aggiorna = QPushButton("Aggiorna")
+        aggiorna.clicked.connect(self._aggiorna_immagini_giardino)
+        barra.addWidget(importa)
+        barra.addWidget(aggiorna)
+        barra.addStretch()
+        layout.addLayout(barra)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.lista_immagini_giardino = QListWidget()
+        self.lista_immagini_giardino.currentItemChanged.connect(
+            self._seleziona_immagine_giardino
+        )
+        dettaglio = QWidget()
+        dettaglio_layout = QVBoxLayout(dettaglio)
+        self.anteprima_immagine_giardino = QLabel(
+            "Seleziona un'immagine conservata nel Giardino."
+        )
+        self.anteprima_immagine_giardino.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.anteprima_immagine_giardino.setMinimumSize(240, 220)
+        self.anteprima_immagine_giardino.setObjectName("area_immagine_giardino")
+        self.descrizione_immagine_giardino = QTextEdit()
+        self.descrizione_immagine_giardino.setReadOnly(True)
+        self.descrizione_immagine_giardino.setMaximumHeight(120)
+        dettaglio_layout.addWidget(self.anteprima_immagine_giardino, 1)
+        dettaglio_layout.addWidget(self.descrizione_immagine_giardino)
+        splitter.addWidget(self.lista_immagini_giardino)
+        splitter.addWidget(dettaglio)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 3)
+        layout.addWidget(splitter, 1)
+        self.tabs_giardino.addTab(pagina, "Immagini")
+
+    def _aggiorna_immagini_giardino(self) -> None:
+        lista = getattr(self, "lista_immagini_giardino", None)
+        if lista is None:
+            return
+        selezionato = (
+            lista.currentItem().data(Qt.ItemDataRole.UserRole)
+            if lista.currentItem() else None
+        )
+        try:
+            record = self._archivio_giardino.elenca_immagini(includi_archivio=True)
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Immagini", f"Lettura non riuscita: {errore}")
+            return
+        lista.blockSignals(True)
+        lista.clear()
+        for voce in record:
+            iid = str(voce.get("id") or "")
+            if not iid:
+                continue
+            titolo = str(voce.get("titolo") or "Immagine")
+            stato = " · ARCHIVIO" if voce.get("archiviata") else ""
+            item = QListWidgetItem(titolo + stato)
+            item.setData(Qt.ItemDataRole.UserRole, iid)
+            lista.addItem(item)
+            if iid == selezionato:
+                lista.setCurrentItem(item)
+        lista.blockSignals(False)
+        if lista.currentItem() is None and lista.count():
+            lista.setCurrentRow(0)
+        elif lista.currentItem() is None:
+            self.anteprima_immagine_giardino.setPixmap(QPixmap())
+            self.anteprima_immagine_giardino.setText(
+                "Il Giardino non contiene ancora immagini."
+            )
+            self.descrizione_immagine_giardino.clear()
+        else:
+            self._seleziona_immagine_giardino(lista.currentItem())
+
+    def _seleziona_immagine_giardino(self, corrente, precedente=None) -> None:
+        if corrente is None:
+            return
+        identificativo = corrente.data(Qt.ItemDataRole.UserRole)
+        try:
+            record = self._archivio_giardino.leggi_immagine(identificativo)
+            meta = record["metadati"]
+            pixmap = QPixmap(record["percorso"])
+            if pixmap.isNull():
+                self.anteprima_immagine_giardino.setPixmap(QPixmap())
+                self.anteprima_immagine_giardino.setText(
+                    "Anteprima non disponibile per questo formato o file."
+                )
+            else:
+                dimensione = self.anteprima_immagine_giardino.size()
+                self.anteprima_immagine_giardino.setText("")
+                self.anteprima_immagine_giardino.setPixmap(
+                    pixmap.scaled(
+                        dimensione,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+            descrizione = str(meta.get("descrizione") or "").strip()
+            originale = str(meta.get("nome_originale") or "")
+            self.descrizione_immagine_giardino.setPlainText(
+                f"{meta.get('titolo', 'Immagine')}\n"
+                f"{descrizione}\n\nFile originale: {originale}"
+            )
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Immagini", f"Lettura non riuscita: {errore}")
+
+    def _importa_immagine_giardino(self) -> None:
+        percorso, _ = QFileDialog.getOpenFileName(
+            self,
+            "Aggiungi un'immagine al Giardino",
+            "",
+            "Immagini (*.jpg *.jpeg *.png *.webp *.gif *.bmp *.tif *.tiff)",
+        )
+        if not percorso:
+            return
+        try:
+            self._archivio_giardino.importa_immagine(percorso)
+            self._aggiorna_immagini_giardino()
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Immagini", f"Importazione non riuscita: {errore}")
 
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
