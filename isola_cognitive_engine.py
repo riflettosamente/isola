@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.3
+version: 0.9.4
+
+0.9.4 — TRANSAZIONE INTUIZIONI CON LOCK CONDIVISO
+  _finalize_thought_traces() serializza lettura, uso, avanzamento,
+  consolidamento e pubblicazione di isola_intuizioni.jsonl con lo
+  stesso RLock usato dallo strumento memoria cognitiva.
+
+0.9.3
 
 0.9.3 — RIMOZIONE RESIDUI DEL FOCUS E COSTANTI DNA INUTILIZZATE
   Rimossi i campi e il metodo di pubblicazione del focus finestra:
@@ -216,6 +223,8 @@ from difflib import SequenceMatcher
 import requests
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
+
+from isola_memoria import LOCK_INTUIZIONI
 
 
 _DISCUSSION_TIMESTAMP_ONLY_RE = re.compile(
@@ -2512,66 +2521,67 @@ class IsolaCognitiveEngine:
         intuition_id,
     ) -> None:
         """Aggiorna le tracce correlate e pubblica lo stato interiore."""
-        # Tutti gli aggiornamenti della traccia lavorano sulla stessa
-        # lista: il JSONL viene pubblicato una sola volta a fine ciclo.
-        spinta_canonica = intuition_type or ""
-        spinta_libera = (interpretation or {}).get("category_free", "") or ""
-        salva_traccia = bool(
-            (spinta_canonica or spinta_libera)
-            and self._is_meaningful_intuition(thought_text)
-        )
-        intuition_records = None
-        intuition_changed = False
-        if intuition_id or salva_traccia:
-            intuition_records = self._read_jsonl(
-                self.intuitions_file, strict=True
+        with LOCK_INTUIZIONI:
+            # Tutti gli aggiornamenti della traccia lavorano sulla stessa
+            # lista: il JSONL viene pubblicato una sola volta a fine ciclo.
+            spinta_canonica = intuition_type or ""
+            spinta_libera = (interpretation or {}).get("category_free", "") or ""
+            salva_traccia = bool(
+                (spinta_canonica or spinta_libera)
+                and self._is_meaningful_intuition(thought_text)
             )
+            intuition_records = None
+            intuition_changed = False
+            if intuition_id or salva_traccia:
+                intuition_records = self._read_jsonl(
+                    self.intuitions_file, strict=True
+                )
 
-        if intuition_id:
-            intuition_changed |= self._mark_intuition_used(
-                intuition_id, records=intuition_records, persist=False
-            )
+            if intuition_id:
+                intuition_changed |= self._mark_intuition_used(
+                    intuition_id, records=intuition_records, persist=False
+                )
 
-        # Il giudizio sulla traccia viene applicato dopo il suo uso,
-        # mantenendo l'ordine del flusso precedente.
-        if interpretation and intuition_id:
-            esito = interpretation.get("traccia_esito")
-            if esito in ("avvicinato", "chiuso"):
-                intuition_changed |= self._mark_trace_progress(
-                    intuition_id,
-                    esito,
-                    interpretation.get("traccia_nota", ""),
+            # Il giudizio sulla traccia viene applicato dopo il suo uso,
+            # mantenendo l'ordine del flusso precedente.
+            if interpretation and intuition_id:
+                esito = interpretation.get("traccia_esito")
+                if esito in ("avvicinato", "chiuso"):
+                    intuition_changed |= self._mark_trace_progress(
+                        intuition_id,
+                        esito,
+                        interpretation.get("traccia_nota", ""),
+                        records=intuition_records,
+                        persist=False,
+                    )
+
+            if salva_traccia:
+                intuition_changed |= self._save_or_consolidate_intuition(
+                    thought_text,
+                    emotion,
+                    trigger_source,
+                    spinta_canonica or "SCONOSCIUTA",
+                    category_free=spinta_libera,
                     records=intuition_records,
                     persist=False,
                 )
+            elif spinta_canonica or spinta_libera:
+                LOGGER.info(
+                    "Traccia interiore non archiviata: pensiero troppo breve "
+                    "o incompleto (%s)",
+                    thought_text[:80],
+                )
 
-        if salva_traccia:
-            intuition_changed |= self._save_or_consolidate_intuition(
-                thought_text,
-                emotion,
-                trigger_source,
-                spinta_canonica or "SCONOSCIUTA",
-                category_free=spinta_libera,
-                records=intuition_records,
-                persist=False,
-            )
-        elif spinta_canonica or spinta_libera:
-            LOGGER.info(
-                "Traccia interiore non archiviata: pensiero troppo breve "
-                "o incompleto (%s)",
-                thought_text[:80],
-            )
+            if intuition_changed and intuition_records is not None:
+                self._atomic_write_jsonl(
+                    self.intuitions_file, intuition_records
+                )
 
-        if intuition_changed and intuition_records is not None:
-            self._atomic_write_jsonl(
-                self.intuitions_file, intuition_records
-            )
-
-        # Lo stato destinato alla chat cambia soltanto se è cambiata
-        # almeno una traccia. write_interior_state() applica anche un
-        # confronto del contenuto per evitare sostituzioni identiche.
-        if intuition_changed:
-            self.write_interior_state()
+            # Lo stato destinato alla chat cambia soltanto se è cambiata
+            # almeno una traccia. write_interior_state() applica anche un
+            # confronto del contenuto per evitare sostituzioni identiche.
+            if intuition_changed:
+                self.write_interior_state()
 
     def generate_thought_via_lm_studio(
         self,
