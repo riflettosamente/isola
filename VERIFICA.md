@@ -3079,3 +3079,17 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 **Controlli statici:** 20/20 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, controllo SHA-256, fase REVISIONE, collegamento AFK, separazione degli stati UI, documentazione e blob SHA.
 
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
+
+
+## Passaggio 88 — protezione archivistica del completamento
+
+**Codice:** `isola_giardino.py` 1.25.0, blob `51aa4421305637f2a7efffb7c6d1e9966111769e`.
+
+- La registrazione della validazione finale richiede contesto in sola lettura, decisione, motivazione e controlli espliciti.
+- L'Archivio confronta fase, titolo e SHA-256 del manoscritto al momento della registrazione.
+- La transizione a COMPLETATO è negata senza certificazione positiva e impronta coincidente.
+- Esito negativo: ritorno a REVISIONE.
+- Integrazione con Motore Cognitivo e worker AFK non ancora realizzata; fino ad allora il blocco è intenzionale.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI, test concorrenti o runtime Windows/LM Studio.
