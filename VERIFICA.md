@@ -31,7 +31,7 @@
 - `isola_finestra_qt_modificato.py` 1.8.15: stati visibili di ideazione.
 - Snapshot del codice: `6d90875545910a7dee5043358754d247e0650b6b`. Blob SHA riportati nella tabella iniziale.
 
-**Controlli statici:** 24/24 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, fasi ammesse, dossier, impronte, idempotenza, rollback, ciclo AFK, registro e stati Qt.
+**Controlli statici:** 30/30 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, fasi ammesse, dossier, impronte, idempotenza, rollback, ciclo AFK, registro e stati Qt.
 **Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio. Il comportamento effettivo del modello e il salvataggio su disco vanno provati sul PC.
 
 ## Correzioni di audit del Passaggio 73 — dossier e registro
