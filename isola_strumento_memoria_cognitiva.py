@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.7
+version: 0.3.8
+
+0.3.8 — LETTURE DEI PENSIERI SINCRONIZZATE
+  leggi_ultimi_pensieri(), il contesto d'ispirazione e lo stato finestra
+  acquisiscono LOCK_THOUGHTS durante la lettura di isola_thoughts.jsonl.
 
 0.3.7 — TIMESTAMP E PROIEZIONE ALL’ARCHIVIAZIONE
   marca_intuizione_esplorata() aggiorna updated_at e archived_at quando
