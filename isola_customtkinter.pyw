@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.21
+version: 1.8.22
 
 1.8.21 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Se Isola decide rielabora, prepara una nuova stesura, conserva la versione
@@ -1115,6 +1115,82 @@ class CicloPonte:
                         pubblica(
                             "RIELABORAZIONE_NON_DISPONIBILE", materiale, titolo,
                             dettaglio="Il Motore Cognitivo non espone il servizio di rielaborazione.",
+                        )
+
+            elif materiale == "RACCONTO" and identificativo and not annullata():
+                contesto_racconto = archivio.leggi_racconto(identificativo)
+                contesto_racconto["sola_lettura"] = True
+                metadati_racconto = contesto_racconto.get("metadati") or {}
+                fase_racconto = str(metadati_racconto.get("fase") or "").upper()
+                if fase_racconto not in {"BOZZETTO", "SCRITTURA"}:
+                    pubblica(
+                        "SCRITTURA_NON_PRONTA", materiale, titolo,
+                        fase=fase_racconto,
+                        dettaglio=(
+                            "La scrittura richiede la fase BOZZETTO o SCRITTURA. Fase attuale: "
+                            + (fase_racconto or "non definita") + "."
+                        ),
+                    )
+                else:
+                    pubblica(
+                        "SCRITTURA_IN_CORSO", materiale, titolo,
+                        fase=fase_racconto,
+                        operazione="Isola rilegge il manoscritto e prepara un nuovo passaggio narrativo.",
+                    )
+                    dossier = None
+                    prepara_materiali = getattr(self.cognizione, "prepara_materiali_narrativi", None)
+                    if callable(prepara_materiali) and not annullata():
+                        try:
+                            dossier = prepara_materiali(titolo)
+                        except Exception:
+                            LOGGER.exception("Materiali interiori per il racconto non disponibili")
+                    scrittore = getattr(self.cognizione, "scrivi_passaggio_racconto", None)
+                    proposta_scrittura = (
+                        scrittore(contesto_racconto, dossier, cancel_check=annullata)
+                        if callable(scrittore) and not annullata() else None
+                    )
+                    if proposta_scrittura and not annullata():
+                        pubblica(
+                            "SCRITTURA_PROPOSTA", materiale, titolo,
+                            motivazione=proposta_scrittura.get("motivazione", ""),
+                            punto_ripresa=proposta_scrittura.get("punto_ripresa", ""),
+                            operazione="Nuovo passaggio pronto; Isola verifica che il manoscritto sia ancora quello letto.",
+                        )
+                        if not annullata():
+                            pubblica(
+                                "SALVATAGGIO_SCRITTURA_IN_CORSO", materiale, titolo,
+                                operazione="Isola conserva la versione precedente e aggiunge il nuovo passaggio.",
+                            )
+                            salvataggio_scrittura = archivio.applica_passaggio_racconto(
+                                contesto_racconto, proposta_scrittura
+                            )
+                            archivio.registra_attivita_isola(
+                                operazione="SCRITTURA_RACCONTO", materiale="RACCONTO",
+                                identificativo=identificativo, titolo=titolo,
+                                esito=(
+                                    "Nuovo passaggio aggiunto; versione precedente "
+                                    + str(salvataggio_scrittura.get("versione_precedente") or "")
+                                    + " conservata."
+                                ),
+                                dettagli=(
+                                    str(proposta_scrittura.get("motivazione") or "")
+                                    + "\\nPunto di ripresa: "
+                                    + str(proposta_scrittura.get("punto_ripresa") or "")
+                                ),
+                                episode_id=episode_id,
+                            )
+                            pubblica(
+                                "SCRITTURA_SALVATA", materiale, titolo,
+                                versione_precedente=salvataggio_scrittura.get("versione_precedente", ""),
+                                fase=salvataggio_scrittura.get("fase", ""),
+                                motivazione=proposta_scrittura.get("motivazione", ""),
+                                punto_ripresa=proposta_scrittura.get("punto_ripresa", ""),
+                                operazione="Passaggio scritto e salvato nel manoscritto; versione precedente conservata.",
+                            )
+                    elif not annullata():
+                        pubblica(
+                            "SCRITTURA_NON_VALIDATA", materiale, titolo,
+                            dettaglio="Il passaggio non ha superato i controlli; il manoscritto è rimasto invariato.",
                         )
 
             LOGGER.info("Giardino consultato realmente: %s (%s)", titolo, materiale)
