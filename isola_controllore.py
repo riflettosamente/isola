@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.7
+version: 1.6.8
+
+1.6.8 — RESOCONTO DEL MATERIALE CONSULTATO NEL GIARDINO
+  Il report AFK riporta titolo, tipo e contenuto del materiale letto
+  quando la consultazione reale è stata completata.
 
 1.6.7 — RIUSO DELLO SNAPSHOT INTUIZIONI NELLE STATISTICHE
   statistiche_memoria(intuizioni=...) accetta lo snapshot già letto dalla UI;
@@ -1988,6 +1992,17 @@ class Controllore:
             "naturale e conciso, distinguendo la scelta dall'esito. Non "
             "inventare luoghi, gesti, sensazioni o motivazioni."
         )
+        consultazione = episodio.get("risultato_giardino")
+        if isinstance(consultazione, dict) and consultazione.get("completata"):
+            titolo_materiale = _clip_testo(consultazione.get("titolo"), 180)
+            tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
+            testo_letto = _clip_testo(consultazione.get("dettagli"), 1200)
+            parti.append(
+                f"Consultazione effettiva del Giardino: {tipo_materiale}, '{titolo_materiale}'. "
+                "Il materiale è stato letto dall’archivio locale e registrato nel tab Attività di Isola."
+            )
+            if testo_letto:
+                parti.append("Estratto effettivamente consultato:\n" + testo_letto)
         contesto = "\n".join(parti)
         with self._mx_report:
             if (episode_id in self._report_tempo_libero_pendenti
