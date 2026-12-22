@@ -2057,3 +2057,12 @@ test SQLite reale o prova runtime Windows.
 - Il blocco sintattico è stato ricontrollato sul sorgente aggiornato.
 
 **Non eseguiti:** `py_compile` e avvio runtime Windows/LM Studio.
+
+
+## Passaggio 25 — potatura retroattiva archivio pensieri
+
+- `isola_cognitive_engine.py` 0.9.12 esegue all'avvio una verifica sotto `LOCK_THOUGHTS`; se `isola_thoughts.jsonl` supera 100 record, ordina per timestamp e conserva atomicamente i 100 più recenti.
+- La statistica del Tab Memoria non viene mascherata: conta il contenuto effettivo del JSONL, che viene normalizzato all'avvio. Gli archivi già esistenti vengono quindi portati al limite senza attendere un nuovo pensiero.
+- In caso di errore di lettura/scrittura il file non viene sovrascritto; l'errore è registrato.
+- Commit codice: `d4c50ca3aadedd92189a3f333ce5f0d762332a1a`.
+- **Non eseguiti:** py_compile, test automatici, prova runtime su Windows/LM Studio. La verifica effettuata è statica sul percorso di inizializzazione, lock, ordinamento e scrittura atomica.
