@@ -264,7 +264,7 @@ class ArchivioGiardino:
             riga.append(f"Fase precedente: {precedente}.")
         if motivazione:
             riga.extend(["", motivazione])
-        _scrivi_atomico(diario, testo_diario.rstrip() + "\\n\\n" + "\\n".join(riga) + "\\n")
+        _scrivi_atomico(diario, testo_diario.rstrip() + "\n\n" + "\n".join(riga) + "\n")
 
         metadati["fase"] = nuova_fase
         metadati["stato"] = nuova_fase
@@ -294,7 +294,7 @@ class ArchivioGiardino:
                     "", f"Punto di ripresa: {punto}"]
         if str(motivo or "").strip():
             dettagli.extend(["", str(motivo).strip()])
-        _scrivi_atomico(diario, testo_diario.rstrip() + "\\n\\n" + "\\n".join(dettagli) + "\\n")
+        _scrivi_atomico(diario, testo_diario.rstrip() + "\n\n" + "\n".join(dettagli) + "\n")
         metadati["fase_precedente"] = fase
         metadati["punto_ripresa"] = punto
         metadati["fase"] = "PAUSA"
@@ -325,7 +325,7 @@ class ArchivioGiardino:
             dettagli.extend(["", f"Punto da cui riprendere: {punto}"])
         if str(nota or "").strip():
             dettagli.extend(["", str(nota).strip()])
-        _scrivi_atomico(diario, testo_diario.rstrip() + "\\n\\n" + "\\n".join(dettagli) + "\\n")
+        _scrivi_atomico(diario, testo_diario.rstrip() + "\n\n" + "\n".join(dettagli) + "\n")
         metadati["fase"] = fase
         metadati["stato"] = fase
         metadati["ultima_ripresa"] = punto
