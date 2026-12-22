@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 33e1a87cf67f3a0088696bdec6d55343b172b50f
-**Ultimo passaggio:** lettura presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
+**HEAD codice:** c792a23571cecc1d7d60679d44aa0b1e537fc1be
+**Ultimo passaggio:** rimozione dei residui del focus finestra e delle costanti DNA inutilizzate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.2 | `6b2dab48672bd51e21b168072bb260ef3f0c5dbc` |
+| `isola_cognitive_engine.py` | 0.9.3 | `1d32505700055700d4505d1720e340dd96a1ef70` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
 | `isola_controllore.py` | 1.4.8 | `dd1a421b016ec2e7e640a000810e74f03136a440` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
@@ -17,6 +17,25 @@
 | `isola_strumento_memoria_cognitiva.py` | 0.3.5 | `189fefa0b25f1748a151081698bc57931dcf6364` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+
+## Passaggio 9 — pulizia residui del motore cognitivo
+
+**Codice:** `isola_cognitive_engine.py` v0.9.3  
+**Commit codice:** `c792a23571cecc1d7d60679d44aa0b1e537fc1be`  
+**Blob:** `1d32505700055700d4505d1720e340dd96a1ef70`
+
+Modifiche:
+- Rimosse le costanti `DNA_PROMPT_FOLDER` e `DNA_PROMPT_PREFIXES`, dichiarate ma mai consultate.
+- Rimossi `pubblica_stato_finestra()`, `_senza_focus_da()` e i campi focus. La UI Qt attuale non pubblica il focus e nessuno dei 14 sorgenti li richiamava.
+- Semplificato `is_locked_by_webui()`: il gate effettivo resta chat attiva oppure inattività inferiore a `SOGLIA_PENSIERO_S`.
+- Mantenuto `self.memoria`, usato da `contesto_iniziativa_autonoma()` per leggere attività e conversazioni. Mantenuti anche `requests` e la sottoclasse `Cognizione`.
+
+**Controlli statici:** scansione dei 14 sorgenti; assenza di riferimenti alla vecchia API focus; assenza delle costanti DNA; verifica dei callsite della memoria; confronto della condizione del gate.
+
+**Non ancora verificato:** `py_compile`, test automatici, test unitari del gate, confronto runtime o prova H24.
+
+---
 
 ## Passaggio 8 — lettura a ritroso della memoria cognitiva
 
