@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.9.0
+Versione 1.0.0
 Aggiunge il ciclo di lavoro dei racconti: fasi esplicite, pausa con punto di ripresa
 e ripresa dalla fase precedente. Nessuna generazione automatica o chiamata LLM.
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.9.0"
+VERSIONE = "1.0.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -183,6 +183,66 @@ class ArchivioGiardino:
                 if metadati.exists() and _leggi_json(metadati).get("id") == chiave:
                     return cartella
         raise FileNotFoundError(f"Racconto non trovato: {chiave}")
+
+    def elenca_racconti(self, includi_archivio: bool = True) -> list[dict[str, Any]]:
+        """Restituisce i metadati dei racconti, dal più aggiornato."""
+        basi = [(self.in_lavorazione, False)]
+        if includi_archivio:
+            basi.append((self.archivio_racconti, True))
+        risultati: list[dict[str, Any]] = []
+        for base, archiviato in basi:
+            if not base.is_dir():
+                continue
+            for cartella in sorted(base.iterdir(), key=lambda p: p.name.lower()):
+                file_meta = cartella / "metadati.json"
+                if not cartella.is_dir() or not file_meta.is_file():
+                    continue
+                try:
+                    metadati = _leggi_json(file_meta)
+                except (OSError, ErroreGiardino):
+                    continue
+                identificativo = str(metadati.get("id") or "")
+                if not re.fullmatch(r"[a-f0-9]{12}", identificativo):
+                    continue
+                record = dict(metadati)
+                record["archiviato"] = archiviato
+                risultati.append(record)
+        risultati.sort(
+            key=lambda x: str(x.get("aggiornato_il") or x.get("creato_il") or ""),
+            reverse=True,
+        )
+        return risultati
+
+    def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
+        """Legge metadati, manoscritto, diario e appunti di Emi."""
+        cartella = self._cartella_racconto(identificativo)
+
+        def leggi_opzionale(nome: str) -> str:
+            percorso = cartella / nome
+            return percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
+
+        return {
+            "metadati": _leggi_json(cartella / "metadati.json"),
+            "manoscritto": leggi_opzionale("racconto.md"),
+            "diario": leggi_opzionale("diario_lavoro.md"),
+            "note_emi": leggi_opzionale("appunti_Emi.md"),
+        }
+
+    def aggiungi_nota_emi(self, identificativo: str, testo: str) -> dict[str, str]:
+        """Aggiunge una nota di Emi senza modificare il manoscritto."""
+        nota = str(testo or "").strip()
+        if not nota:
+            raise ValueError("La nota non può essere vuota.")
+        cartella = self._cartella_racconto(identificativo)
+        percorso = cartella / "appunti_Emi.md"
+        precedente = percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
+        timestamp = _ora_iso()
+        blocco = f"## Nota di Emi · {timestamp}\n\n{nota}\n"
+        _scrivi_atomico(percorso, precedente.rstrip() + "\n\n" + blocco)
+        metadati = _leggi_json(cartella / "metadati.json")
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return {"id": str(identificativo), "timestamp": timestamp}
 
     def crea_racconto(self, titolo: str) -> dict[str, str]:
         """Crea un progetto narrativo vuoto, pronto per l'ideazione."""
