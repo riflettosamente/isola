@@ -630,63 +630,64 @@ class Tools:
         if not frammento_testo or not frammento_testo.strip():
             return "Errore: specificare un frammento di testo valido."
         try:
-            lines = self.intuitions_file.read_text(encoding="utf-8").splitlines()
-            aggiornato = False
-            nuove_linee = []
-            frammento_lower = frammento_testo.lower().strip()
-            for line in lines:
-                if not line.strip():
-                    nuove_linee.append(line)
-                    continue
-                try:
-                    d = json.loads(line)
-                    if not isinstance(d, dict):
+            with LOCK_INTUIZIONI:
+                lines = self.intuitions_file.read_text(encoding="utf-8").splitlines()
+                aggiornato = False
+                nuove_linee = []
+                frammento_lower = frammento_testo.lower().strip()
+                for line in lines:
+                    if not line.strip():
                         nuove_linee.append(line)
                         continue
-                    intuition = d.get("intuition_desire", "")
-                    if (
-                        isinstance(intuition, str)
-                        and frammento_lower in intuition.lower()
-                        and d.get("status", "AVAILABLE")
-                        in ("AVAILABLE", "RESTING", "UNEXPLORED")
-                    ):
-                        d["status"] = "ARCHIVED"
-                        aggiornato = True
-                    nuove_linee.append(json.dumps(d, ensure_ascii=False))
-                except json.JSONDecodeError:
-                    nuove_linee.append(line)
-            if not aggiornato:
-                return (
-                    f"Nessuna intuizione UNEXPLORED o RESTING "
-                    f"corrispondente a '{frammento_testo}'."
-                )
-            temporary_name = None
-            try:
-                self.intuitions_file.parent.mkdir(parents=True, exist_ok=True)
-                with tempfile.NamedTemporaryFile(
-                    mode="w",
-                    encoding="utf-8",
-                    dir=self.intuitions_file.parent,
-                    prefix=f".{self.intuitions_file.name}.",
-                    suffix=".tmp",
-                    delete=False,
-                ) as handle:
-                    temporary_name = handle.name
-                    handle.write("\n".join(nuove_linee) + "\n")
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                os.replace(temporary_name, self.intuitions_file)
-            except OSError:
-                if temporary_name:
                     try:
-                        Path(temporary_name).unlink(missing_ok=True)
-                    except OSError:
-                        pass
-                raise
-            return (
-                f"Successo: L'intuizione contenente "
-                f"'{frammento_testo}' è stata marchiata come EXPLORED."
-            )
+                        d = json.loads(line)
+                        if not isinstance(d, dict):
+                            nuove_linee.append(line)
+                            continue
+                        intuition = d.get("intuition_desire", "")
+                        if (
+                            isinstance(intuition, str)
+                            and frammento_lower in intuition.lower()
+                            and d.get("status", "AVAILABLE")
+                            in ("AVAILABLE", "RESTING", "UNEXPLORED")
+                        ):
+                            d["status"] = "ARCHIVED"
+                            aggiornato = True
+                        nuove_linee.append(json.dumps(d, ensure_ascii=False))
+                    except json.JSONDecodeError:
+                        nuove_linee.append(line)
+                if not aggiornato:
+                    return (
+                        f"Nessuna intuizione AVAILABLE o RESTING "
+                        f"corrispondente a '{frammento_testo}'."
+                    )
+                temporary_name = None
+                try:
+                    self.intuitions_file.parent.mkdir(parents=True, exist_ok=True)
+                    with tempfile.NamedTemporaryFile(
+                        mode="w",
+                        encoding="utf-8",
+                        dir=self.intuitions_file.parent,
+                        prefix=f".{self.intuitions_file.name}.",
+                        suffix=".tmp",
+                        delete=False,
+                    ) as handle:
+                        temporary_name = handle.name
+                        handle.write("\n".join(nuove_linee) + "\n")
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                    os.replace(temporary_name, self.intuitions_file)
+                except OSError:
+                    if temporary_name:
+                        try:
+                            Path(temporary_name).unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                    raise
+                return (
+                    f"Successo: L'intuizione contenente "
+                    f"'{frammento_testo}' è stata archiviata."
+                )
         except Exception as e:
             return f"Errore durante l'aggiornamento: {str(e)}"
 
