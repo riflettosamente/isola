@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.12
+version: 1.8.13
+
+1.8.13 — METADATI DELLA DECISIONE AFK
+  Passa al motore il tipo di decisione e collega la decisione registrata
+  all'ID episodio effettivamente avviato.
 
 1.8.12 — SESSIONE HTTP VISIONE WEB
   Espone l'istanza Visione Web nel dizionario dei servizi, così il
@@ -938,6 +942,7 @@ class CicloPonte:
                         attivita,
                         descrizione=frase,
                         condivisa=(decisione == "condivisa"),
+                        decisione=decisione,
                     )
                 )
                 if event is None:
@@ -960,7 +965,11 @@ class CicloPonte:
                         decisione, attivita, frase,
                         avviata=avviata, motivo=motivo,
                         mantenuta=bool(stato_corporeo_corrente.get("attiva")
-                                       and decisione == "condivisa"))
+                                       and decisione == "condivisa"),
+                        episode_id=(
+                            str(getattr(event, "episode_id", "") or "")
+                            if avviata else ""
+                        ))
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
