@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.21
+version: 1.8.22
+
+1.8.22 — VALUTAZIONE DELLE NOTE DI EMI NEL PANNELLO ATTIVITÀ
+  Mostra in modo distinto l'attesa del confronto, la valutazione in corso,
+  la valutazione salvata e l'indisponibilità della valutazione.
 
 1.8.21 — CONSULTAZIONE VISIBILE DOPO IL PASSO FISICO
   Se il passo AFK termina mentre il worker continua la consultazione, la
@@ -2087,6 +2091,29 @@ class FinestraQt(QMainWindow):
             elif stato_consultazione == "COMPLETATA":
                 dettaglio_consultazione = (
                     f"\n\nConsultazione completata: {titolo_materiale} ({materiale})."
+                )
+            elif stato_consultazione == "ATTESA_CONFRONTO_EMI":
+                dettaglio_consultazione = (
+                    "\n\nIsola attende che Emi affronti il confronto richiesto."
+                    f"\nNote in attesa: {consultazione.get('note_in_attesa', 0)}."
+                    "\nIl racconto resta in attesa e non viene modificato."
+                )
+            elif stato_consultazione == "VALUTAZIONE_NOTA_EMI_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\n\nIsola sta leggendo il contributo di Emi e lo confronta con la direzione del racconto."
+                    f"\nNota: {consultazione.get('nota_id', '')}"
+                )
+            elif stato_consultazione == "VALUTAZIONE_NOTA_EMI_SALVATA":
+                dettaglio_consultazione = (
+                    "\n\nValutazione della nota di Emi salvata."
+                    f"\nDecisione: {consultazione.get('decisione', '')}."
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
+                    "\nIl manoscritto non è stato modificato."
+                )
+            elif stato_consultazione == "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    "\n\nValutazione della nota di Emi non disponibile: "
+                    + str(consultazione.get('dettaglio') or "la nota resta in attesa di valutazione.")
                 )
             elif stato_consultazione == "RILETTURA_IN_CORSO":
                 dettaglio_consultazione = (
