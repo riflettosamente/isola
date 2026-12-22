@@ -1084,7 +1084,8 @@ class FinestraQt(QMainWindow):
             return
         self._chiuso = True
         for t in (getattr(self, "_timer", None),
-                  getattr(self, "_anim_timer", None)):
+                  getattr(self, "_anim_timer", None),
+                  getattr(self, "_timer_attivita_giardino", None)):
             try:
                 if t is not None:
                     t.stop()
