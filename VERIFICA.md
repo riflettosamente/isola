@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `d5d7d8800ce80275980f43d737746802c692c5fc` (sorgenti Passaggio 80).
+**Snapshot codice verificato:** `469384f642a706b39c683d077187fd067bfd3931` (sorgenti Passaggio 81).
 **Ultimo passaggio:** Passaggio 80 — correzioni bloccanti e coerenza del ciclo autoriale.
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
 | `isola_finestra_qt_modificato.py` | 1.8.19 | `401b45726fa6a5bb0c1db8a71205f94e698d63e6` |
-| `isola_giardino.py` | 1.22.0 | `eedb9b11f7dbf297216c99d0b344a5783064e3a8` |
+| `isola_giardino.py` | 1.22.0 | `69d9357fe335db8e121cfb1798675677484b3f02` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.29 | `b2b742605045f8947426b348950b63d969eeba49` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,24 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 81 — allineamento versione e audit del ciclo Giardino
+
+**Codice aggiornato:**
+- `isola_giardino.py` 1.22.0: la costante pubblica `VERSIONE` è ora allineata all'intestazione del modulo. Nessuna modifica alla logica dell'archivio.
+- Snapshot sorgenti: `469384f642a706b39c683d077187fd067bfd3931`.
+
+**Audit statico del ciclo autoriale e della presenza nel Giardino:**
+- `aggiorna_fase_racconto()` accetta soltanto le fasi dichiarate; impedisce transizioni dirette mentre il racconto è in PAUSA e richiede una motivazione per riaprire un racconto COMPLETATO.
+- `metti_racconto_in_pausa()` rifiuta racconti già in pausa o completati e conserva fase precedente e punto di ripresa. `riprendi_racconto()` opera solo da PAUSA, ripristina una fase valida e registra la ripresa nel diario.
+- Le API di applicazione di ideazione, passaggi, riflessioni, valutazioni e revisioni verificano contesto in sola lettura, identità del racconto e contenuto atteso; le operazioni di modifica controllate usano il lock dell'archivio e, dove previsto, impronte SHA-256 e snapshot.
+- Il Controllore mantiene la presenza logica nel Giardino durante IN_CORSO e IN_PAUSA. `concludi_attivita_giardino()` marca l'attività come COMPLETATA e rilascia il contesto; `esci_giardino()` rilascia anche lo stato osservabile.
+- Il ciclo Pensieri consulta il gate `_nel_giardino_operativo()`: durante il Giardino interrompe la generazione e `svuota_pensieri()` non consuma la coda già pronta. All'uscita i pensieri accodati tornano disponibili.
+- Il contratto del Controllore per un worker narrativo autonomo è presente; il worker narrativo autonomo separato non è ancora implementato. Non va confuso con il ciclo AFK di consultazione già esistente.
+
+**Controlli statici:** verificati dopo refetch dei sorgenti e dei documenti: versione dichiarata/costante, guardie di fase, persistenza della pausa/ripresa, controlli di identità e impronte, lock, rilascio del contesto, gate dei Pensieri e riferimenti documentali.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio. La qualità delle generazioni e la corretta esperienza visiva restano da collaudare sul PC.
 
 ## Passaggio 80 — correzioni bloccanti e coerenza del ciclo autoriale
 
