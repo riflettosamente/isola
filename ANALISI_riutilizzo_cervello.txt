@@ -3513,7 +3513,8 @@ PASSAGGIO 71 — REVISIONE AUTORIALE DEL MANOSCRITTO
   impronta del testo e impronta della valutazione. Conserva prima uno
   snapshot immutabile, poi sostituisce il manoscritto, annota motivazione
   ed elementi preservati e marca la revisione come in attesa di rilettura
-  comparativa. La fase resta REVISIONE: non è una validazione.
+  comparativa. La fase resta REVISIONE: non è una validazione. Le revisioni
+  critiche pendenti hanno priorità sulle consultazioni casuali del Giardino.
 - `isola_customtkinter.pyw` 1.8.24: il ciclo AFK riconosce una critica
   pendente e avvia una sola revisione. Ricontrolla annullamento/ritorno di
   Emi prima del salvataggio; una proposta assente o interrotta non modifica
@@ -3525,7 +3526,7 @@ PASSAGGIO 71 — REVISIONE AUTORIALE DEL MANOSCRITTO
   `revisione_da_valutare` segnala il lavoro al successivo passaggio; non
   viene avviato alcun ciclo automatico di riscrittura o validazione.
 
-Snapshot del codice Passaggio 71: `8fc6b3f8c5c32fb486e2afbd507e07ae33e42f33`.
+Snapshot del codice Passaggio 71: `c72db5c3eabe2a598f6debe70e5032f79cf802fc`.
 Controlli statici: 14/14 asserzioni di coerenza positive dopo refetch dei sei file.
 Non eseguiti: `py_compile`, test automatici, filesystem, GUI o runtime
 Windows/LM Studio. La qualità narrativa della revisione e il salvataggio
