@@ -1,6 +1,6 @@
-version: 3.42.0
+version: 3.43.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.42.0 — 22-12-2026
+Versione: 3.43.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,18 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 59 97aaeade36e52d42e12b3baf056dc22a828f93b4.
+- Snapshot del codice analizzato: commit Passaggio 60 35be241adc2b7360cc6ce88e9540f974d771e675.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 60 — API AUTORIALI E DESCRIZIONE DEL RACCONTO
+
+- `isola_giardino.py` passa alla versione 1.7.0. `aggiorna_metadati_racconto()` consente di modificare titolo e descrizione senza cambiare l'ID stabile né spostare la cartella del manoscritto.
+- `annota_diario_racconto()` aggiunge al diario una nota datata e categorizzata (ideazione, decisione, scrittura, rilettura, revisione, validazione o riflessione), senza alterare il testo del racconto.
+- `isola_finestra_qt_modificato.py` passa alla versione 1.8.5 e mostra la descrizione autoriale accanto al titolo e alla fase del manoscritto.
+- Queste API sono primitive persistenti per il futuro ciclo narrativo. Non generano testo e non avviano worker; nessuna attività autonoma di scrittura è ancora attiva.
 
 PASSAGGIO 59 — STATO OSSERVABILE DEL LAVORO NARRATIVO
 
