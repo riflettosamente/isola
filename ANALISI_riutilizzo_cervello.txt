@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 45 253d225e1febfae501c7d8388196e23f9162c571.
+- Snapshot del codice analizzato: commit codice Passaggio 46 2b5261b01945a8f1476d73bd987d4950eaf79d74.
 - Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
