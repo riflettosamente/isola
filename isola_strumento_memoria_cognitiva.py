@@ -60,7 +60,7 @@ e della comunicazione bidirezionale con Isola.
 from pathlib import Path
 from datetime import datetime
 import json
-from isola_memoria import LOCK_INTUIZIONI, leggi_jsonl
+from isola_memoria import LOCK_INTUIZIONI, LOCK_THOUGHTS, leggi_jsonl
 import os
 import tempfile
 import random
@@ -539,10 +539,11 @@ class Tools:
             )
         try:
             ultimi = []
-            for record in self._iter_jsonl_da_fondo(self.thoughts_file):
-                ultimi.append(record)
-                if len(ultimi) >= limite_effettivo:
-                    break
+            with LOCK_THOUGHTS:
+                for record in self._iter_jsonl_da_fondo(self.thoughts_file):
+                    ultimi.append(record)
+                    if len(ultimi) >= limite_effettivo:
+                        break
             ultimi.reverse()
             if not ultimi:
                 return (
@@ -821,8 +822,10 @@ class Tools:
                 return valid
 
             try:
+                with LOCK_THOUGHTS:
+                    archivio_pensieri = leggi_jsonl(self.thoughts_file)
                 thoughts = select_fragments(
-                    [r for r in leggi_jsonl(self.thoughts_file) if isinstance(r, dict)], "thought", 3
+                    [r for r in archivio_pensieri if isinstance(r, dict)], "thought", 3
                 )
             except Exception:
                 thoughts = []
@@ -947,9 +950,10 @@ class Tools:
                 "AVVISO: NON inventare dati se la finestra non risponde."
             )
         try:
-            ultimo_record = next(
-                self._iter_jsonl_da_fondo(self.thoughts_file), None
-            )
+            with LOCK_THOUGHTS:
+                ultimo_record = next(
+                    self._iter_jsonl_da_fondo(self.thoughts_file), None
+                )
             if ultimo_record is None:
                 return (
                     f"Stato Inbox: {stato_inbox}\n"
