@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** cfbaedf31b490bc6ed82653fb2694284d5e22683
-**Ultimo passaggio:** letture SQLite/JSONL limitate nel Controllore e riuso dell'archivio intuizioni.
+**HEAD codice:** a72f725bc1d9385e7ca0e2d893e1692a910728ab
+**Ultimo passaggio:** persistenza durevole della cache sintesi e deduplica indicizzata del contesto AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.3 | `1d32505700055700d4505d1720e340dd96a1ef70` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
-| `isola_controllore.py` | 1.4.9 | `0bd433fbe3e1408143c1cbcaf06ded67470e1217` |
+| `isola_controllore.py` | 1.5.0 | `be22283c78466228b663ca799305349bb6674921` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.1 | `7425d97cf2d180f2f9b1fd7bf42de1bc2ec1db0c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.5 | `189fefa0b25f1748a151081698bc57931dcf6364` |
@@ -1807,3 +1807,18 @@ della scansione SQLite illimitata nel percorso interessato.
 
 **Non eseguiti:** `py_compile`, test automatici, test con fixture JSONL,
 test SQLite reale o prova runtime Windows.
+
+
+## Persistenza cache sintesi e deduplica contesto AFK
+
+**Codice:** `isola_controllore.py` v1.5.0  
+**Commit codice finale:** `a72f725bc1d9385e7ca0e2d893e1692a910728ab`  
+**Blob:** `be22283c78466228b663ca799305349bb6674921`
+
+- `_salva_sintesi_locked()`: scrittura del temporaneo con `flush()`, `os.fsync()` e `os.replace()`; pulizia del temporaneo in caso di errore.
+- `contesto_assenza()`: set di supporto per entrambe le deduplicazioni, senza cambiare l'ordine delle voci.
+- Nessuna modifica alla coda dei report autonomi.
+
+**Controlli statici:** da completare con il refetch finale di codice e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test di persistenza/crash o prova runtime Windows/LM Studio.
