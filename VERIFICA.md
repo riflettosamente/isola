@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `afcb05402cceb16c8f4729e7d2e43dfd0f16441a` (sorgenti Passaggio 83).
-**Ultimo passaggio:** Passaggio 83 — interruzione coerente delle consultazioni AFK del Giardino.
+**Snapshot codice verificato:** `956fb8065a1582951b10a4e345ea04823e6af7c6` (sorgenti Passaggio 84).
+**Ultimo passaggio:** Passaggio 84 — separazione della consultazione AFK dal passo fisico.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
-| `isola_finestra_qt_modificato.py` | 1.8.20 | `cf0816f33ed9a71477dad400b54113c38a28bafd` |
+| `isola_finestra_qt_modificato.py` | 1.8.21 | `b3335a4790fabbf9e98013d593822d921611a4b9` |
 | `isola_giardino.py` | 1.22.0 | `69d9357fe335db8e121cfb1798675677484b3f02` |
 | `isola_controllore.py` | 1.8.2 | `4f04d1e1464bc60c58e52b6cd8135c3f4103ddff` |
-| `isola_customtkinter.pyw` | 1.8.30 | `63fc2ce11ae5d4683292c135f7bf66fc42193ba7` |
+| `isola_customtkinter.pyw` | 1.8.31 | `e538a8a444683eb09845986a63bd168d27b4d930` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,26 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 84 — separazione della consultazione AFK dal passo fisico
+
+**Codice aggiornato:**
+- `isola_customtkinter.pyw` 1.8.31, blob `e538a8a444683eb09845986a63bd168d27b4d930`.
+- `isola_finestra_qt_modificato.py` 1.8.21, blob `b3335a4790fabbf9e98013d593822d921611a4b9`.
+- `isola_controllore.py` resta 1.8.2: riuso delle API `entra_giardino()`, `esci_giardino()` e del gate `giardino_operativo`.
+- Snapshot sorgenti: `956fb8065a1582951b10a4e345ea04823e6af7c6`.
+
+**Correzioni e controlli statici:**
+- La consultazione AFK dichiara la presenza operativa nel Giardino all'avvio e la rilascia nel `finally`, anche su ritorno anticipato o eccezione.
+- Lo stato COMPLETATO dell'episodio fisico non viene più scambiato per annullamento del worker documentale. ID diverso o stato ANNULLATO interrompono ancora il worker.
+- Pubblicazione degli stati consentita sullo stesso episodio anche dopo il completamento fisico, senza scrivere su un episodio sostituito.
+- Il gate dei Pensieri resta attivo attraverso la presenza esplicita quando il timer Qt termina prima del worker; se il worker termina prima, resta attivo l'episodio AFK non terminale.
+- La UI mantiene la scheda della consultazione visibile dopo il completamento fisico e la rimuove quando termina anche il contesto operativo.
+- Nessuna modifica a durata, piano o logica del motore Azioni.
+
+**Controlli statici:** da completare dopo refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 83 — interruzione coerente delle consultazioni AFK del Giardino
 
