@@ -3064,7 +3064,7 @@ class Controllore:
             # di aver iniziato. La decisione del pianificatore, da sola,
             # non prova che l'azione sia partita.
             if self.azioni is None:
-                _rilascia_planner()
+                rilascia_planner()
                 self._salva_azione_non_avviata(testo, "motore azioni assente")
                 return self._chat(
                     testo,
@@ -3127,7 +3127,7 @@ class Controllore:
                 if episodio_sostituito and episodio_precedente:
                     self._salva_resoconto(episodio_precedente)
             finally:
-                _rilascia_planner()
+                rilascia_planner()
             if not event.ok and episodio_in_pausa:
                 self._libera_sospensione()
             if event.ok:
@@ -3192,7 +3192,7 @@ class Controllore:
             })
             return esito_chat
 
-        _rilascia_planner()
+        rilascia_planner()
         if episodio_in_pausa:
             self._libera_sospensione()
         if rifiuto:
