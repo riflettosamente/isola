@@ -2301,3 +2301,17 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 40 — uniformità del tema grafico Qt
+
+**Codice:**
+- `isola_finestra_qt_modificato.py` 1.5.3, blob `0018fa7153abd9ad5aaeaba2d5ed3766ff9b9ae0`.
+
+- Il QSS applica la palette scura della Chat anche a editor, liste, campi, combo box e menu popup, tab, pulsanti, splitter, scrollbar e dialoghi.
+- L'app seleziona Fusion per uniformare il rendering dei controlli standard.
+- Il dialogo Nuovo racconto è istanziato e tematizzato esplicitamente.
+- Nessuna modifica alla logica o al layout delle attività.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o verifica visiva su Windows.
