@@ -2147,3 +2147,16 @@ Commit modulo: `9113c59dbaa7077be5d2467b98b46f44b014416e`
 Blob modulo: `fa4839eaf0e14812d44f473fbf2980f08138c7d4`
 Commit UI: `a85da228791297fe63baf3f0112c0b42f25a2217`
 Blob UI: `c14e0f9ddd6588d73f083784b1715221db2ea1a5`
+
+
+PASSAGGIO 31 — PRIMA INTERFACCIA DEL GIARDINO DELLE POSSIBILITÀ
+
+- `isola_finestra_qt_modificato.py` v1.4.8 sostituisce la pagina segnaposto con una UI a tre colonne: elenco racconti, manoscritto centrale in sola lettura e pannello laterale con Diario, Note di Emi e Suggestioni.
+- La pagina legge i progetti da `In lavorazione` e `Archivio`. Non crea cartelle all'avvio: `Nuovo racconto` inizializza la struttura tramite `ArchivioGiardino.crea_racconto()` solo dopo l'azione esplicita.
+- Emi può aggiungere note persistenti a `appunti_Emi.md`; l'append usa temporaneo, flush, fsync e os.replace. Le note non attivano risposte o attività. Il manoscritto non è modificabile da Emi.
+- Le suggestioni sono consultabili in sola lettura. Non sono ancora implementati Registro delle Sensazioni, selezione di passaggi, stati delle note, editor per Isola o gestione versioni dalla UI.
+- Nessun worker, LLM, ricerca web, MemoryVision o Pianificatore collegato. Il cambio pagina non modifica la posizione fisica di Isola.
+
+Controlli statici: 12/12 asserzioni mirate positive su import, versione, sostituzione pagina, tre aree, sola lettura, elenco, creazione esplicita, salvataggio atomico e assenza di collegamenti autonomi.
+
+Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
