@@ -2322,7 +2322,7 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Codice:**
 - `isola_pianificatore.py` 0.17.8, blob `a9fe4981c385685bc0b20f815e2bd37677f111bb`.
-- `isola_azioni.py` 0.12.4, blob `5c18fa429d002a0f95dad72a4e13f8d2b002fb6a`.
+- `isola_azioni.py` 0.12.4, blob `7d83ccd619182f51dfac506dd47bcc0546bd5679`.
 - `isola_customtkinter.pyw` 1.8.14, blob `2b33deceb0dd9e583e7bd2ac97faed820f47933e`.
 
 - La risposta AFK include il campo strutturato `luogo`, richiesto anche dallo schema JSON. Il validatore lo normalizza senza dedurlo dalla frase.
