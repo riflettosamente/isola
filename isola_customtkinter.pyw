@@ -928,7 +928,7 @@ class CicloPonte:
 
             if materiale == "SUGGESTIONE" and identificativo and not annullata():
                 pubblica(
-                    "RILETTURA_IN_CORSO", materiale, titolo,
+                    "AUTORILETTURA_RACCONTO_IN_CORSO", materiale, titolo,
                     operazione="Rilettura completa della suggestione e del suo diario evolutivo.",
                 )
                 contesto = archivio.leggi_suggestione(identificativo)
@@ -1192,7 +1192,7 @@ class CicloPonte:
                             # riletto dall'archivio e non sul testo della proposta.
                             if not annullata():
                                 pubblica(
-                                    "RILETTURA_IN_CORSO", materiale, titolo,
+                                    "AUTORILETTURA_RACCONTO_IN_CORSO", materiale, titolo,
                                     operazione="Isola rilegge criticamente il manoscritto appena aggiornato.",
                                 )
                                 try:
@@ -1220,15 +1220,15 @@ class CicloPonte:
                                             ),
                                             dettagli=(
                                                 str(applicazione_rilettura.get("motivazione") or "")
-                                                + "\\nCriticità: "
+                                                + "\nCriticità: "
                                                 + "; ".join(applicazione_rilettura.get("criticita") or [])
-                                                + "\\nIntervento: "
+                                                + "\nIntervento: "
                                                 + str(applicazione_rilettura.get("intervento_proposto") or "")
                                             ),
                                             episode_id=episode_id,
                                         )
                                         pubblica(
-                                            "RILETTURA_COMPLETATA", materiale, titolo,
+                                            "AUTORILETTURA_RACCONTO_COMPLETATA", materiale, titolo,
                                             decisione=applicazione_rilettura.get("decisione", ""),
                                             punti_riusciti=applicazione_rilettura.get("punti_riusciti", []),
                                             criticita=applicazione_rilettura.get("criticita", []),
@@ -1240,14 +1240,14 @@ class CicloPonte:
                                         )
                                     elif not annullata():
                                         pubblica(
-                                            "RILETTURA_NON_DISPONIBILE", materiale, titolo,
+                                            "AUTORILETTURA_RACCONTO_NON_DISPONIBILE", materiale, titolo,
                                             dettaglio="La valutazione non è stata completata; il manoscritto salvato resta invariato.",
                                         )
                                 except Exception:
                                     LOGGER.exception("Rilettura critica del manoscritto non completata")
                                     if not annullata():
                                         pubblica(
-                                            "RILETTURA_NON_DISPONIBILE", materiale, titolo,
+                                            "AUTORILETTURA_RACCONTO_NON_DISPONIBILE", materiale, titolo,
                                             dettaglio="La rilettura non è stata applicata; il manoscritto salvato resta invariato.",
                                         )
                     elif not annullata():
