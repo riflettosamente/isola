@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** eb22a29a6f63fec49a5c64790cb2d5b5e991ba04
-**Ultimo passaggio:** rilettura comparativa della revisione autoriale (Passaggio 72).
+**Snapshot codice verificato:** bfe283da7b0cdaa89b2f07ca63018f62da04c091
+**Ultimo passaggio:** dalla suggestione al progetto narrativo (Passaggio 73).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.24 | `0d4111f633d3bac16e1d9cf7cc2cb20a1a198b13` |
-| `isola_finestra_qt_modificato.py` | 1.8.12 | `87dfa60a9f970acf2329b9b493900066e9b775a8` |
-| `isola_giardino.py` | 1.15.0 | `7737330b3921e276f8053f11f19a3f670c188c93` |
+| `isola_cognitive_engine.py` | 0.9.25 | `5768c757961f8e8537517442e0a216de9430fb23` |
+| `isola_finestra_qt_modificato.py` | 1.8.13 | `80b84eb720fb4c12cd9806d66fbb27b3fa7a8a1b` |
+| `isola_giardino.py` | 1.16.0 | `7e8d9a62965c67ee8c0dea32cf5cacded30ffca2` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.25 | `8a399a4ba4f9df97ad41b68d50e9039c4f976c87` |
+| `isola_customtkinter.pyw` | 1.8.26 | `5501061f714ab6c83f93e2a7ffe1ce2cdd87fc22` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,21 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 73 — dalla suggestione al progetto narrativo
+
+**Codice su `main`:**
+- `isola_cognitive_engine.py` 0.9.25, blob `5768c757961f8e8537517442e0a216de9430fb23`.
+- `isola_giardino.py` 1.16.0, blob `7e8d9a62965c67ee8c0dea32cf5cacded30ffca2`.
+- `isola_customtkinter.pyw` 1.8.26, blob `5501061f714ab6c83f93e2a7ffe1ce2cdd87fc22`.
+- `isola_finestra_qt_modificato.py` 1.8.13, blob `80b84eb720fb4c12cd9806d66fbb27b3fa7a8a1b`.
+- Snapshot del codice: `bfe283da7b0cdaa89b2f07ca63018f62da04c091`.
+
+**Controlli statici:** 17/17 asserzioni mirate positive dopo refetch: contratto cognitivo della decisione `sviluppa`, validazione nell'archivio, verifica della suggestione non modificata, idempotenza del collegamento, creazione del progetto `INNESCO`, file `innesco.md`, collegamento tra identificativi, registro dell'operazione, ciclo AFK e stati Qt.
+
+**Comportamento:** la decisione `sviluppa` è distinta da `mantieni`, `rielabora` e `metti_in_disparte`. Quando Isola la sceglie, viene creato un progetto separato, ancora privo di capitoli. La suggestione di origine resta conservata e passa allo stato `SVILUPPATA`. Nessun nuovo motore, worker o canale LLM.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 72 — rilettura comparativa della revisione autoriale
 
