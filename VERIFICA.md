@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 8f314a58f8e045174bb93f5c6f43036992709131
-**Ultimo passaggio:** dossier autoriale dalle fonti interiori (Passaggio 61).
+**Snapshot codice verificato:** 61b9b69fc91d7ef5d08bd741e8ee0826821ab23a
+**Ultimo passaggio:** elaborazione di una proposta narrativa (Passaggio 62).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.16 | `b6f942090584261a19a3cf91cb77def559659087` |
+| `isola_cognitive_engine.py` | 0.9.17 | `34cef5099c498d71d50e0929d45e1914a5b5a4a0` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
 | `isola_giardino.py` | 1.7.0 | `17d7ec3ed57e0145749bb61a7bd89a9fa2710841` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
@@ -68,6 +68,22 @@
 - Limite: il dossier non è ancora collegato a un ciclo di ideazione/scrittura. La ricerca nei testi è lessicale e può non trovare sinonimi o temi impliciti.
 
 **Controlli statici:** da completare con refetch finale di sorgente e documentazione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
+
+
+## Passaggio 62 — elaborazione di una proposta narrativa
+
+**Codice:**
+- `isola_cognitive_engine.py` 0.9.17, blob `34cef5099c498d71d50e0929d45e1914a5b5a4a0`.
+- Commit: `61b9b69fc91d7ef5d08bd741e8ee0826821ab23a`.
+
+- `elabora_suggestione_narrativa(dossier, cancel_check=None)` riceve il dossier in sola lettura e chiede all'interprete esistente di formulare titolo, idea, motivazione e direzione possibile.
+- La richiesta passa da `self.llm.interprete()`, quindi dal worker unico e dalla priorità esistente. Nessun worker o canale HTTP parallelo.
+- Il prompt attribuisce la proposta al percorso creativo di Isola e tratta il modello come servizio linguistico. Non chiede di redigere il racconto.
+- Il risultato richiede i quattro campi, filtra le fonti dichiarate rispetto all'elenco disponibile e restituisce lo stato `PROPOSTA_NON_SALVATA`.
+- Non crea file e non modifica suggestioni o manoscritti. Non è collegato a worker/UI e non genera attività autonome.
+
+**Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
 
 
