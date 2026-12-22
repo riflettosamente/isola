@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.24
+version: 0.9.25
+
+0.9.25 — SCELTA AUTORIALE DI SVILUPPARE UNA SUGGESTIONE
+  La valutazione può scegliere di avviare un progetto narrativo in fase INNESCO.
 
 0.9.24 — RILETTURA COMPARATIVA DELLE REVISIONI
   valuta_revisione_manoscritto() confronta versione precedente, nuova stesura
@@ -2535,9 +2538,13 @@ class IsolaCognitiveEngine:
             "l'idea conserva valore e può restare com'è per ora; rielabora = "
             "c'è un nucleo valido ma occorre ripensare un aspetto preciso; "
             "metti_in_disparte = non è il momento di lavorarci o non emerge "
-            "ora una direzione utile. Non confondere mettere in disparte con "
-            "cancellare o concludere. Non modificare il testo, non scrivere "
-            "un racconto e non dichiarare di aver applicato la decisione. "
+            "ora una direzione utile; sviluppa = l'idea è sufficientemente "
+            "matura e tu, Isola, scegli consapevolmente di avviare un progetto "
+            "narrativo distinto, ancora nella sola fase INNESCO. Scegli sviluppa "
+            "solo quando emerge una reale volontà di lavorarci, non per il solo "
+            "fatto che l'idea sia interessante. Non confondere mettere in "
+            "disparte con cancellare o concludere. Non scrivere il racconto "
+            "né il primo capitolo e non dichiarare di aver applicato la decisione. "
             "Se scegli rielabora, indica quale aspetto andrebbe ripensato, "
             "senza riscrivere l'intera suggestione. Rispondi esclusivamente "
             "con JSON: "
@@ -2585,7 +2592,7 @@ class IsolaCognitiveEngine:
         motivazione = str(dati.get("motivazione") or "").strip()[:1400]
         aspetto = str(dati.get("aspetto_da_ripensare") or "").strip()[:800]
         prossimo = str(dati.get("prossimo_passaggio") or "").strip()[:800]
-        if decisione not in {"mantieni", "rielabora", "metti_in_disparte"} or not motivazione or not prossimo:
+        if decisione not in {"mantieni", "rielabora", "metti_in_disparte", "sviluppa"} or not motivazione or not prossimo:
             LOGGER_COGNIZIONE.info(
                 "Valutazione suggestione incompleta o con decisione non riconosciuta"
             )
