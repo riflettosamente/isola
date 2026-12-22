@@ -1,6 +1,6 @@
-version: 3.18.0
+version: 3.19.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.18.0 — 22-12-2026
+Versione: 3.19.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,24 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 1ad220feef00046a6037709011050da9dbe5ec3b.
+- Snapshot del codice analizzato: da aggiornare dopo il commit documentale.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 35 — DIARIO EVOLUTIVO DELLE SUGGESTIONI
+
+- isola_giardino.py v0.5.0 introduce annota_evoluzione_suggestione(): aggiunge una nuova tappa a evoluzione.md senza sovrascrivere il contenuto precedente.
+- Ogni tappa registra timestamp locale ISO, categoria, testo e fonti facoltative. Categorie ammesse: riflessione, associazione, decisione, osservazione.
+- Le annotazioni vuote e le categorie non riconosciute vengono rifiutate. La scrittura del diario è atomica; il timestamp aggiornato viene riportato anche nei metadati della suggestione.
+- La funzione è un'API esplicita, pronta per essere invocata dal futuro processo creativo di Isola. Non viene collegata alla chat, al Motore Cognitivo, al Pianificatore o a un worker; nessuna annotazione viene prodotta automaticamente.
+- La UI continua a mostrare l'intero diario in sola lettura, senza offrire a Emi un editor per scrivere al posto di Isola.
+
+Commit modulo: 7249c8ec87c4f36febff775c56096a3a0b4cf0c7
+Blob modulo: 09b8ea289378db1865979eee624fc73cd305123d
+
+Controlli statici: da completare con refetch finale di codice e documenti.
+Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
 
 PASSAGGIO 34 — CONSULTAZIONE COMPLETA DELLE SUGGESTIONI
