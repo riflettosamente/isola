@@ -1,8 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.35
+version: 1.8.36
 
-1.8.35 — CORREZIONI VALIDAZIONE E REGISTRO
+1.8.36 — RICHIESTA DI VALIDAZIONE ATOMICA
+  La riflessione, il cambio fase e il registro Attività vengono salvati come un'unica operazione compensabile.
   Corregge il parametro materiale nel completamento e i separatori testuali.
   La riflessione di Isola può chiedere all'Archivio l'ingresso in VALIDAZIONE.
 
@@ -1727,18 +1728,11 @@ class CicloPonte:
                                                     if callable(riflettore) and not annullata() else None
                                                 )
                                                 if proposta_riflessione and not annullata():
-                                                    applicazione_riflessione = esegui_operazione_giardino(archivio.applica_riflessione_autoriale_racconto, 
-                                                        contesto_riflessione, proposta_riflessione
+                                                    applicazione_riflessione = esegui_operazione_giardino(archivio.applica_riflessione_autoriale_racconto,
+                                                        contesto_riflessione, proposta_riflessione,
+                                                        episode_id=episode_id
                                                     )
-                                                    if applicazione_riflessione.get("prossima_azione") == "richiedi_validazione_finale":
-                                                        esegui_operazione_giardino(archivio.registra_attivita_isola,
-                                                            operazione="RICHIESTA_VALIDAZIONE_FINALE", materiale="RACCONTO",
-                                                            identificativo=identificativo, titolo=titolo,
-                                                            esito="Isola ha richiesto la validazione finale; fase aggiornata a VALIDAZIONE.",
-                                                            dettagli=str(proposta_riflessione.get("motivazione") or "") + "\n" + str(proposta_riflessione.get("riflessione") or ""),
-                                                            episode_id=episode_id,
-                                                        )
-                                                    elif applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
+                                                    if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
                                                         pausa = esegui_operazione_giardino(archivio.metti_racconto_in_pausa, 
                                                             identificativo,
                                                             applicazione_riflessione.get("punto_ripresa", ""),
