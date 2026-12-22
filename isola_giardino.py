@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.32.0
-Il confronto positivo riporta il racconto nel ciclo SCRITTURA; fase e stato della validazione restano allineati.
+Versione 1.33.0
+Le valutazioni e le riflessioni sono vincolate all'impronta SHA-256 del manoscritto letto.
 
 Versione 1.30.0
 La richiesta di validazione e la relativa attività vengono persistite insieme, con rollback in caso di errore.
@@ -75,7 +75,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.32.0"
+VERSIONE = "1.33.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -941,6 +941,9 @@ class ArchivioGiardino:
             or str(proposta.get("titolo") or "").strip() != titolo
             or not riflessione or len(riflessione) > 1800 or not motivazione
             or not punto or decisione not in ammesse
+            or str(proposta.get("impronta_manoscritto") or "") != hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+            or not isinstance(meta_ctx.get("ultima_autovalutazione"), dict)
+            or str(meta_ctx.get("ultima_autovalutazione", {}).get("impronta_manoscritto") or "") != hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
             or (decisione == "richiedi_validazione_finale" and (
                 str(proposta.get("impronta_manoscritto") or "") != hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
                 or str((meta_ctx.get("ultima_autovalutazione") or {}).get("decisione") or "") != "valida"
@@ -1029,6 +1032,9 @@ class ArchivioGiardino:
         criticita = valutazione.get("criticita")
         if decisione not in {"valida", "richiede_revisione"} or not motivazione:
             raise ValueError("La validazione deve contenere un esito e una motivazione.")
+        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        if str(valutazione.get("impronta_manoscritto") or "") != impronta:
+            raise ValueError("La validazione non è riferita al manoscritto effettivamente letto.")
         if not isinstance(controlli, list) or any(
             not str(voce).strip() for voce in controlli
         ):
@@ -1049,7 +1055,6 @@ class ArchivioGiardino:
             raise ValueError("Una validazione negativa deve indicare le criticità.")
         if decisione == "valida" and criticita:
             raise ValueError("Una validazione positiva non può conservare criticità aperte.")
-        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
         with self._lock_suggestioni:
             cartella = self._cartella_racconto(identificativo)
             percorso_meta = cartella / "metadati.json"
@@ -1131,6 +1136,8 @@ class ArchivioGiardino:
         ):
             raise ValueError("Valutazione incompleta o riferita a un altro racconto.")
         impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        if str(valutazione.get("impronta_manoscritto") or "") != impronta:
+            raise ValueError("La valutazione non è riferita al manoscritto effettivamente letto.")
         with self._lock_suggestioni:
             cartella = self._cartella_racconto(identificativo)
             percorso_meta = cartella / "metadati.json"
@@ -1210,6 +1217,8 @@ class ArchivioGiardino:
         if not isinstance(valutazione, dict):
             raise ValueError("Non esiste una valutazione critica da affrontare.")
         impronta = hashlib.sha256(originale.encode("utf-8")).hexdigest()
+        if str(valutazione.get("impronta_manoscritto") or "") != impronta:
+            raise ValueError("La critica non è riferita al manoscritto da revisionare.")
         impronta_valutazione = hashlib.sha256(json.dumps(
             valutazione, ensure_ascii=False, sort_keys=True
         ).encode("utf-8")).hexdigest()
@@ -1248,6 +1257,7 @@ class ArchivioGiardino:
                 or impronta_valutazione_corrente != impronta_valutazione
                 or not isinstance(valutazione_corrente, dict)
                 or valutazione_corrente.get("decisione") != "richiede_revisione"
+                or str(valutazione_corrente.get("impronta_manoscritto") or "") != impronta
             ):
                 raise ErroreGiardino("Manoscritto o valutazione cambiati; revisione non applicata.")
             versione = self.crea_versione_racconto(
