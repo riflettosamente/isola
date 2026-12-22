@@ -1,6 +1,6 @@
-version: 2.92.0
+version: 2.93.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.92.0 — 22-12-2026
+Versione: 2.93.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: a72f725bc1d9385e7ca0e2d893e1692a910728ab.
+- Snapshot del codice analizzato: b55f61086b21a9fdeb48142c81183812ee1af21c.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -28,7 +28,7 @@ STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.12     Shell, costruzione e wiring
-isola_controllore.py             1.5.0      Controllore, AFK, report,
+isola_controllore.py             1.6.0      Controllore, AFK, report,
                                              worker e coordinamento
 isola_finestra_qt_modificato.py  1.3.9      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
@@ -2361,3 +2361,21 @@ funzionale con SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con il refetch del codice e dei documenti aggiornati.
 
 **Non eseguiti:** `py_compile`, test automatici, test di crash/persistenza o prova runtime Windows/LM Studio.
+
+
+## Decomposizione mirata di `_inoltra()`
+
+**Codice:** `isola_controllore.py` v1.6.0  
+**Commit codice finale:** `b55f61086b21a9fdeb48142c81183812ee1af21c`  
+**Blob:** `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb`
+
+La funzione `_inoltra()` passa da 360 a 169 righe e delega due responsabilità a metodi dedicati:
+
+- `_gestisci_annullamento_chat()`: riconoscimento del comando esplicito, annullamento, resoconto e risposta. Restituisce `None` quando il messaggio non è un annullamento.
+- `_applica_esito_pianificatore()`: applicazione dell'esito già prodotto dal Pianificatore, avvio/sostituzione dell'episodio, gestione dei rifiuti e risposta conversazionale. Il rilascio della prenotazione è passato come callback esplicita.
+
+Sono rimasti nel metodo orchestratore il gate AFK, la finestra di assenza, la marcatura Ponte, il recupero del contesto, la prenotazione, la pausa temporanea e la chiamata al Pianificatore. L'ordine operativo non è stato riordinato. Il callback di rilascio è esplicito nel metodo estratto.
+
+**Controlli statici:** 9 controlli mirati su deleghe, callback, ramo annullamento, avvio azione, rifiuto e gestione errore del Pianificatore; tutti positivi.
+
+**Non eseguiti:** `py_compile`, test automatici, test di integrazione o prova runtime Windows/LM Studio.
