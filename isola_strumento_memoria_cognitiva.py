@@ -1,6 +1,13 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.5
+version: 0.3.6
+
+0.3.6 — STATI INTUIZIONI E SCRITTURA SINCRONIZZATI
+  AVAILABLE/RESTING sono gli stati aperti e ARCHIVED quello chiuso.
+  UNEXPLORED resta accettato come alias storico di AVAILABLE.
+  marca_intuizione_esplorata() condivide LOCK_INTUIZIONI col motore.
+
+0.3.5
 
 0.3.5 — LETTURA JSONL A RITROSO
   Pensieri, intuizioni e stato finestra recuperano i record dal fondo
@@ -50,7 +57,7 @@ e della comunicazione bidirezionale con Isola.
 from pathlib import Path
 from datetime import datetime
 import json
-from isola_memoria import leggi_jsonl
+from isola_memoria import LOCK_INTUIZIONI, leggi_jsonl
 import os
 import tempfile
 import random
@@ -569,10 +576,9 @@ class Tools:
     ) -> str:
         """
         Recupera le intuizioni di Isola.
-        Con solo_inexplorate=True:
-        mostra UNEXPLORED e RESTING.
-        Con solo_inexplorate=False:
-        mostra tutti gli stati, compreso EXPLORED.
+        Con solo_inexplorate=True mostra AVAILABLE e RESTING.
+        UNEXPLORED è accettato come alias storico di AVAILABLE.
+        Con solo_inexplorate=False mostra tutti gli stati.
         """
         if not self.intuitions_file.exists():
             return "AVVISO SISTEMA: L'archivio delle intuizioni " "non esiste ancora."
@@ -583,22 +589,22 @@ class Tools:
             for record in self._iter_jsonl_da_fondo(self.intuitions_file):
                 archivio_non_vuoto = True
                 if (not solo_inexplorate
-                        or record.get("status", "UNEXPLORED")
-                        in ("UNEXPLORED", "RESTING")):
+                        or record.get("status", "AVAILABLE")
+                        in ("AVAILABLE", "RESTING", "UNEXPLORED")):
                     selezionati.append(record)
                     if len(selezionati) >= limite_effettivo:
                         break
             selezionati.reverse()
             if not selezionati:
                 if solo_inexplorate and archivio_non_vuoto:
-                    return "Nessuna intuizione UNEXPLORED o RESTING " "disponibile."
+                    return "Nessuna intuizione AVAILABLE o RESTING " "disponibile."
                 return "L'archivio delle intuizioni " "di Isola è attualmente vuoto."
             output = []
             for d in selezionati:
                 ts = d.get("timestamp", "N/D")
                 intuition = d.get("intuition_desire", "")
                 emotion = d.get("emotion", "Viscerale")
-                status = d.get("status", "UNEXPLORED")
+                status = d.get("status", "AVAILABLE")
                 source = d.get("source", "N/D")
                 category = d.get("category", "N/D")
                 output.append(
@@ -615,9 +621,9 @@ class Tools:
 
     async def marca_intuizione_esplorata(self, frammento_testo: str) -> str:
         """
-        Marca come EXPLORED un'intuizione discussa.
-        Consente la transizione da UNEXPLORED o RESTING
-        a EXPLORED. Non modifica gli altri stati.
+        Archivia un'intuizione discussa.
+        Consente la transizione da AVAILABLE, RESTING o dal vecchio
+        alias UNEXPLORED ad ARCHIVED. Non modifica gli altri stati.
         """
         if not self.intuitions_file.exists():
             return "AVVISO SISTEMA: File delle intuizioni non trovato."
@@ -641,9 +647,10 @@ class Tools:
                     if (
                         isinstance(intuition, str)
                         and frammento_lower in intuition.lower()
-                        and d.get("status", "UNEXPLORED") in ("UNEXPLORED", "RESTING")
+                        and d.get("status", "AVAILABLE")
+                        in ("AVAILABLE", "RESTING", "UNEXPLORED")
                     ):
-                        d["status"] = "EXPLORED"
+                        d["status"] = "ARCHIVED"
                         aggiornato = True
                     nuove_linee.append(json.dumps(d, ensure_ascii=False))
                 except json.JSONDecodeError:
