@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.25
+version: 1.8.26
+
+1.8.26 — DALLA SUGGESTIONE AL PROGETTO NARRATIVO
+  Quando Isola sceglie «sviluppa», crea un nuovo progetto INNESCO collegato
+  alla suggestione originale, senza iniziare la stesura del racconto.
 
 1.8.25 — RILETTURA COMPARATIVA DELLA REVISIONE
   Dopo il salvataggio, confronta nuova stesura, versione precedente e critica;
@@ -1010,6 +1014,38 @@ class CicloPonte:
                     operazione="Decisione registrata nel diario; il testo originale è rimasto invariato.",
                 )
                 LOGGER.info("Decisione %s applicata alla suggestione %s", decisione, titolo)
+                if decisione == "sviluppa":
+                    pubblica(
+                        "AVVIO_RACCONTO_IN_CORSO", materiale, titolo,
+                        decisione=decisione,
+                        operazione="Isola sta trasformando la suggestione in un progetto narrativo nella fase INNESCO.",
+                    )
+                    try:
+                        avvio = archivio.crea_racconto_da_suggestione(contesto, valutazione)
+                        archivio.registra_attivita_isola(
+                            operazione="AVVIO_RACCONTO", materiale="RACCONTO",
+                            identificativo=str(avvio.get("id") or ""),
+                            titolo=str(avvio.get("titolo") or titolo),
+                            esito="Progetto narrativo creato nella fase INNESCO",
+                            dettagli=f"Suggestione di origine: {identificativo}. Il manoscritto non è ancora stato scritto.",
+                            episode_id=episode_id,
+                        )
+                        pubblica(
+                            "RACCONTO_AVVIATO", "RACCONTO", str(avvio.get("titolo") or titolo),
+                            racconto_id=str(avvio.get("id") or ""),
+                            fase=str(avvio.get("fase") or "INNESCO"),
+                            suggestione_id=identificativo,
+                            gia_creato=bool(avvio.get("gia_creato")),
+                            operazione="Progetto narrativo creato e collegato alla suggestione. La scrittura non è ancora iniziata.",
+                        )
+                    except Exception as exc:
+                        LOGGER.exception("Avvio del racconto dalla suggestione non riuscito")
+                        pubblica(
+                            "AVVIO_RACCONTO_NON_RIUSCITO", materiale, titolo,
+                            dettaglio=str(exc)[:800],
+                            operazione="La decisione è stata registrata, ma il progetto narrativo non è stato creato.",
+                        )
+                    return
                 if decisione == "rielabora" and not annullata():
                     rielaboratore = getattr(self.cognizione, "rielabora_suggestione_narrativa", None)
                     if callable(rielaboratore):
