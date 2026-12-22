@@ -1,6 +1,6 @@
-version: 3.49.0
+version: 3.50.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.49.0 — 22-12-2026
+Versione: 3.50.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,46 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 66, commit 81f7d0ef5913e10b25da5a66e518a0586cbdfdc4.
+- Snapshot del codice analizzato: Passaggio 67, commit a8a5670773e46772545ae240979bd6827d66949b.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 67 — RIELABORAZIONE AUTORIALE VERSIONATA DELLE SUGGESTIONI
+
+- \`isola_giardino.py\` passa alla versione 1.10.0. Aggiunge la copia
+  immutabile delle suggestioni in \`versioni/versione_NNN.md\` e
+  \`applica_rielaborazione_suggestione()\`: accetta soltanto una proposta
+  non salvata, riferita alla stessa suggestione e alla decisione
+  \`rielabora\` già applicata. Verifica che il contenuto originale non sia
+  cambiato, crea prima la copia precedente, poi salva il nuovo testo,
+  aggiorna lo stato a \`RIELABORATA\` e annota il diario evolutivo.
+  L'impronta persistente rende idempotente il salvataggio.
+- \`isola_cognitive_engine.py\` passa alla versione 0.9.19. Il nuovo metodo
+  \`rielabora_suggestione_narrativa()\` prepara una proposta completa,
+  limitando l'intervento all'aspetto individuato e preservando il nucleo
+  valido. Usa l'interprete già esistente, non scrive file e restituisce
+  \`PROPOSTA_RIELABORAZIONE_NON_SALVATA\`.
+- \`isola_customtkinter.pyw\` passa alla versione 1.8.20. Nel ciclo AFK,
+  dopo la decisione \`rielabora\`, Isola genera la nuova stesura e la salva
+  soltanto se la proposta è valida e l'episodio AFK è ancora attivo.
+  Prima del salvataggio ricontrolla la cancellazione; l'archivio verifica
+  nuovamente identità e contenuto originale.
+- \`isola_finestra_qt_modificato.py\` passa alla versione 1.8.7. Il pannello
+  Attività mostra rielaborazione in corso, nuova stesura pronta,
+  salvataggio, versione precedente conservata ed eventuale mancata
+  validazione.
+- Le decisioni \`mantieni\` e \`metti_in_disparte\` conservano il percorso
+  del Passaggio 66. Soltanto la decisione \`rielabora\` avvia la nuova
+  stesura. Il titolo e l'identificativo restano invariati.
+- Nessun racconto viene creato e nessun testo viene sovrascritto senza
+  aver prima salvato la versione precedente. Se la proposta è incompleta,
+  identica all'originale, obsoleta o l'attività viene annullata prima del
+  salvataggio, il manoscritto corrente resta invariato.
+
+**Controlli statici:** 15/15 asserzioni mirate positive sul sorgente preparato e commit effettuati; refetch finale da completare.
+**Non eseguiti:** \`py_compile\`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio. La generazione effettiva e la conservazione dei file richiedono prova nell'ambiente locale.
 
 PASSAGGIO 66 — VALUTAZIONE AUTONOMA DELLE SUGGESTIONI NEL CICLO AFK
 
