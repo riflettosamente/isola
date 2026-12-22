@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.7
+version: 1.4.8
 
 1.4.7 — IL TAB RACCONTI DIVENTA IL GIARDINO DELLE POSSIBILITÀ
   La voce di navigazione e il titolo della pagina identificano l'intero
@@ -200,7 +200,10 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
+    QInputDialog, QListWidget, QMessageBox, QSplitter, QTabWidget,
 )
+
+from isola_giardino import ArchivioGiardino
 
 from isola_posizioni import (
     leggi_interazione_corporea,
@@ -905,6 +908,8 @@ class FinestraQt(QMainWindow):
     def __init__(self, controllore: Any) -> None:
         super().__init__()
         self.ctrl = controllore
+        self._archivio_giardino = ArchivioGiardino()
+        self._racconto_corrente = None
         self._provenienza_mostrata: Any = None
         self._mostra_archiviate = False           # come _mostra_chiuse
         self._mostra_esplorate = False
@@ -1430,9 +1435,8 @@ class FinestraQt(QMainWindow):
         self._layout_pagina_chat.setContentsMargins(0, 0, 0, 0)
         self._layout_pagina_chat.setSpacing(0)
         self.pagine_principali.addWidget(self.pagina_chat)
-        self.pagine_principali.addWidget(self._pagina_attivita(
-            "Giardino delle Possibilità", "Studio",
-            "Spazio creativo per esplorare suggestioni, coltivare idee e sviluppare racconti."))
+        self.pagina_giardino = self._pagina_giardino()
+        self.pagine_principali.addWidget(self.pagina_giardino)
         self.pagine_principali.addWidget(self._pagina_attivita(
             "Codice", "Studio",
             "Spazio dedicato alla lettura e all'autoverifica dei file Python."))
@@ -1666,6 +1670,189 @@ class FinestraQt(QMainWindow):
 
         self._costruisci_pillole()
         self._aggiorna_pannelli(forza=True)
+
+    def _pagina_giardino(self) -> QWidget:
+        """Pagina documentale del Giardino, senza attività autonome."""
+        pagina = QWidget()
+        root = QVBoxLayout(pagina)
+        root.setContentsMargins(18, 18, 18, 18)
+        root.setSpacing(12)
+        top = QHBoxLayout()
+        titolo = QLabel("GIARDINO DELLE POSSIBILITÀ")
+        titolo.setObjectName("titolo_card")
+        luogo = QLabel("STUDIO · ambiente creativo")
+        luogo.setObjectName("nota_card")
+        top.addWidget(titolo)
+        top.addStretch()
+        top.addWidget(luogo)
+        root.addLayout(top)
+        comandi = QHBoxLayout()
+        nuovo = QPushButton("Nuovo racconto")
+        nuovo.clicked.connect(self._crea_racconto_giardino)
+        aggiorna = QPushButton("Aggiorna")
+        aggiorna.clicked.connect(self._aggiorna_giardino)
+        comandi.addWidget(nuovo)
+        comandi.addWidget(aggiorna)
+        comandi.addStretch()
+        root.addLayout(comandi)
+        colonne = QSplitter(Qt.Orientation.Horizontal)
+        sinistra = QFrame()
+        sinistra.setObjectName("card")
+        sl = QVBoxLayout(sinistra)
+        sl.addWidget(QLabel("RACCONTI"))
+        self.lista_racconti_giardino = QListWidget()
+        self.lista_racconti_giardino.currentItemChanged.connect(
+            self._seleziona_racconto_giardino)
+        sl.addWidget(self.lista_racconti_giardino, 1)
+        centro = QFrame()
+        centro.setObjectName("card")
+        cl = QVBoxLayout(centro)
+        self.titolo_racconto_giardino = QLabel("TELA BIANCA")
+        self.titolo_racconto_giardino.setObjectName("titolo_card")
+        self.fase_racconto_giardino = QLabel("Nessun manoscritto selezionato")
+        self.fase_racconto_giardino.setObjectName("nota_card")
+        self.manoscritto_giardino = QTextEdit()
+        self.manoscritto_giardino.setReadOnly(True)
+        self.manoscritto_giardino.setPlaceholderText(
+            "Qui apparirà il manoscritto scritto da Isola.")
+        cl.addWidget(self.titolo_racconto_giardino)
+        cl.addWidget(self.fase_racconto_giardino)
+        cl.addWidget(self.manoscritto_giardino, 1)
+        destra = QFrame()
+        destra.setObjectName("card")
+        dl = QVBoxLayout(destra)
+        self.tabs_giardino = QTabWidget()
+        self.diario_giardino = QTextEdit()
+        self.diario_giardino.setReadOnly(True)
+        self.note_giardino = QTextEdit()
+        self.note_giardino.setReadOnly(True)
+        self.suggestioni_giardino = QTextEdit()
+        self.suggestioni_giardino.setReadOnly(True)
+        self.tabs_giardino.addTab(self.diario_giardino, "Diario")
+        self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
+        self.tabs_giardino.addTab(self.suggestioni_giardino, "Suggestioni")
+        dl.addWidget(self.tabs_giardino, 1)
+        self.nuova_nota_giardino = QTextEdit()
+        self.nuova_nota_giardino.setMaximumHeight(100)
+        self.nuova_nota_giardino.setPlaceholderText(
+            "Lascia una nota per Isola. La leggerà quando riprenderà il lavoro.")
+        dl.addWidget(self.nuova_nota_giardino)
+        salva = QPushButton("Lascia nota")
+        salva.clicked.connect(self._salva_nota_giardino)
+        dl.addWidget(salva)
+        for w in (sinistra, centro, destra):
+            colonne.addWidget(w)
+        colonne.setStretchFactor(0, 1)
+        colonne.setStretchFactor(1, 4)
+        colonne.setStretchFactor(2, 2)
+        root.addWidget(colonne, 1)
+        self._aggiorna_giardino()
+        return pagina
+
+    def _aggiorna_giardino(self) -> None:
+        lista = getattr(self, "lista_racconti_giardino", None)
+        if lista is None:
+            return
+        selezionato = self._racconto_corrente
+        lista.blockSignals(True)
+        lista.clear()
+        for base in (self._archivio_giardino.in_lavorazione,
+                     self._archivio_giardino.archivio_racconti):
+            if not base.is_dir():
+                continue
+            for cartella in sorted(base.iterdir(), key=lambda p: p.name.lower()):
+                meta = cartella / "metadati.json"
+                if not cartella.is_dir() or not meta.is_file():
+                    continue
+                try:
+                    dati = json.loads(meta.read_text(encoding="utf-8"))
+                    rid = str(dati.get("id") or "")
+                    if not rid:
+                        continue
+                    item = QListWidgetItem(str(dati.get("titolo") or cartella.name))
+                    item.setData(Qt.ItemDataRole.UserRole, rid)
+                    lista.addItem(item)
+                    if rid == selezionato:
+                        lista.setCurrentItem(item)
+                except (OSError, ValueError, TypeError):
+                    continue
+        lista.blockSignals(False)
+        if lista.currentItem() is None and lista.count():
+            lista.setCurrentRow(0)
+        elif lista.currentItem() is None:
+            self._mostra_racconto_giardino(None)
+
+    def _mostra_racconto_giardino(self, rid) -> None:
+        if not rid:
+            self.titolo_racconto_giardino.setText("TELA BIANCA")
+            self.fase_racconto_giardino.setText("Nessun manoscritto selezionato")
+            for w in (self.manoscritto_giardino, self.diario_giardino, self.note_giardino):
+                w.clear()
+            return
+        try:
+            cartella = self._archivio_giardino._cartella_racconto(rid)
+            meta = json.loads((cartella / "metadati.json").read_text(encoding="utf-8"))
+            self.titolo_racconto_giardino.setText(str(meta.get("titolo", "Senza titolo")))
+            self.fase_racconto_giardino.setText(
+                f"{meta.get('fase', meta.get('stato', ''))} · {meta.get('aggiornato_il', '—')}")
+            self.manoscritto_giardino.setPlainText(
+                (cartella / "racconto.md").read_text(encoding="utf-8"))
+            self.diario_giardino.setPlainText(
+                (cartella / "diario_lavoro.md").read_text(encoding="utf-8"))
+            self.note_giardino.setPlainText(
+                (cartella / "appunti_Emi.md").read_text(encoding="utf-8"))
+            righe = []
+            for s in self._archivio_giardino.elenca_suggestioni():
+                righe.append(f"{s.get('titolo', 'Suggestione')} · {s.get('stato', '—')}")
+            self.suggestioni_giardino.setPlainText("\n".join(righe) or "Nessuna suggestione conservata.")
+        except (OSError, ValueError, TypeError) as errore:
+            QMessageBox.warning(self, "Giardino", f"Lettura non riuscita: {errore}")
+
+    def _seleziona_racconto_giardino(self, corrente, precedente=None) -> None:
+        if corrente is None:
+            return
+        self._racconto_corrente = corrente.data(Qt.ItemDataRole.UserRole)
+        self._mostra_racconto_giardino(self._racconto_corrente)
+
+    def _crea_racconto_giardino(self) -> None:
+        titolo, ok = QInputDialog.getText(self, "Nuovo racconto", "Titolo provvisorio:")
+        if not ok or not titolo.strip():
+            return
+        try:
+            creato = self._archivio_giardino.crea_racconto(titolo.strip())
+            self._racconto_corrente = creato["id"]
+            self._aggiorna_giardino()
+            self._mostra_racconto_giardino(creato["id"])
+        except Exception as errore:
+            QMessageBox.warning(self, "Giardino", f"Creazione non riuscita: {errore}")
+
+    def _salva_nota_giardino(self) -> None:
+        testo = self.nuova_nota_giardino.toPlainText().strip()
+        if not testo or not self._racconto_corrente:
+            QMessageBox.information(self, "Nota per Isola",
+                                    "Seleziona un racconto e scrivi una nota.")
+            return
+        try:
+            cartella = self._archivio_giardino._cartella_racconto(self._racconto_corrente)
+            percorso = cartella / "appunti_Emi.md"
+            precedente = percorso.read_text(encoding="utf-8") if percorso.exists() else ""
+            data = datetime.now().astimezone().isoformat(timespec="minutes")
+            contenuto = precedente.rstrip() + f"\n\n## Nota di Emi · {data}\n\n{testo}\n"
+            temporaneo = percorso.with_name(percorso.name + ".tmp")
+            try:
+                with temporaneo.open("w", encoding="utf-8", newline="\n") as file:
+                    file.write(contenuto)
+                    file.flush()
+                    os.fsync(file.fileno())
+                os.replace(temporaneo, percorso)
+            finally:
+                if temporaneo.exists():
+                    temporaneo.unlink()
+            self.nuova_nota_giardino.clear()
+            self._mostra_racconto_giardino(self._racconto_corrente)
+            self.tabs_giardino.setCurrentWidget(self.note_giardino)
+        except OSError as errore:
+            QMessageBox.warning(self, "Nota per Isola", f"Salvataggio non riuscito: {errore}")
 
     def _pagina_attivita(self, titolo: str, stanza: str,
                          descrizione: str) -> QWidget:
