@@ -1,6 +1,6 @@
-version: 3.21.0
+version: 3.22.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.21.0 — 22-12-2026
+Versione: 3.22.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -23,6 +23,23 @@ RIFERIMENTO
 - Snapshot del codice analizzato: commit modulo Passaggio 35 7249c8ec87c4f36febff775c56096a3a0b4cf0c7.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 38 — PAUSA E RIPRESA DELLE SUGGESTIONI
+
+- isola_giardino.py v0.8.0 aggiunge metti_suggestione_in_disparte() e riprendi_suggestione().
+- La pausa conserva lo stato precedente in metadati (stato_precedente_in_disparte), porta la suggestione a IN_DISPARTE e registra nel diario la motivazione.
+- La ripresa ripristina lo stato precedente e rimuove il metadato temporaneo; se il dato precedente manca o non è più valido, usa IN_MATURAZIONE.
+- Entrambe le operazioni richiedono una motivazione non vuota e registrano la decisione nel diario evolutivo. Non spostano la cartella né eliminano contenuti o collegamenti.
+- Non è consentito mettere in pausa una suggestione già sospesa o conclusa; la ripresa è ammessa solo da IN_DISPARTE.
+- La funzione è disponibile come API, ma non è ancora collegata alla UI o all'autonomia.
+- Diario e metadati sono scritti con operazioni atomiche distinte, non con una transazione multi-file.
+
+Commit modulo: 59ff9cda105f6a341701fa301b74e5302694ef7d
+Blob modulo: 631d83aa9cde2cbc86fc9727e32bd4e35141b788
+
+Controlli statici: da completare con refetch finale di codice e documenti.
+Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
 
 PASSAGGIO 37 — FUSIONE TRACCIATA DI DUE SUGGESTIONI
