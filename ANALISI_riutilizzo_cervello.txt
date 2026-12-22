@@ -1,6 +1,6 @@
-version: 3.37.0
+version: 3.38.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.37.0 — 22-12-2026
+Versione: 3.38.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 53 d0fc87bb5d564117ab67f550bdee23ed07069083.
+- Snapshot del codice analizzato: commit codice Passaggio 55 63e2ef56ed5dba46b56e2d42127ff8cf2d5dc7ad.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -3257,3 +3257,14 @@ PASSAGGIO 54 — VALUTAZIONE E CONSERVAZIONE DELLE RIFLESSIONI DEL GIARDINO
 
 **Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale del sorgente e dei documenti.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test runtime Windows/LM Studio o verifica di una decisione reale del modello.
+
+PASSAGGIO 55 — PREPARAZIONE DELLA RIPRESA DI UN RACCONTO
+
+- `isola_giardino.py` passa alla versione 1.6.0, blob `f3f94cd84a3628627720ca85e83a492d2ec75a97`.
+- `prepara_contesto_ripresa_racconto()` accetta soltanto racconti nello stato `PAUSA`; prepara un pacchetto con manoscritto, diario di lavoro, appunti di Emi, fase precedente e punto di ripresa.
+- La preparazione è in sola lettura: non cambia la fase, non aggiunge voci al diario, non salva il manoscritto e non avvia generazioni.
+- La fase precedente viene validata contro le fasi editoriali esistenti; valori mancanti o non validi ricadono su `IDEAZIONE`, in coerenza con `riprendi_racconto()`.
+- Il metodo costituisce un'interfaccia dati per il futuro ciclo creativo. Non è ancora collegato a un worker autonomo, al Motore Cognitivo o alla UI; non afferma quindi che Isola abbia già ripreso o rielaborato un racconto.
+
+**Controlli statici:** 7/7 asserzioni mirate positive sul sorgente aggiornato e refetchato.
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
