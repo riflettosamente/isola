@@ -1,6 +1,6 @@
-version: 3.07.0
+version: 3.08.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.07.0 — 22-12-2026
+Versione: 3.08.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: bd06b3d1ce8679f2ec61848eab2b43b777b55476.
+- Snapshot del codice analizzato: 4917c0724c7159a2adaa0aba4730fbf1ff890944.
 - L'ultimo passaggio riallinea la catena AFK: report isolati dalla cronologia, decisione distinta dall'esito simulato, stati del Tab Azioni sincronizzati e consegna deduplicata.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -46,7 +46,7 @@ isola_conversazione.py           0.5.38     Chat, prompt, strumenti e report iso
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
 isola_memoria.py                 0.3.6      SQLite, proiezione e archivi JSONL
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.10     Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.9.11     Nucleo cognitivo, cache e letture mirate
 isola_strumento_memoria_cognitiva.py 0.3.8  Diari, intuizioni e memoria cognitiva
 isola_strumento_memoria_visiva.py 0.6.7     Diario visivo e analisi immagini
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
@@ -2804,3 +2804,21 @@ e deduplica dei record nel contesto di assenza.
 Non eseguiti: py_compile, test automatici, test di concorrenza o prova
 runtime Windows/LM Studio. Il comportamento va collaudato con AFK ON,
 attività individuale, decisione senza avvio e contatto corporeo condiviso.
+
+
+PASSAGGIO 24 — FIX AVVIO: INDENTAZIONE STATO INTERIORE
+
+22-12-2026 · branch main · isola_cognitive_engine.py 0.9.11
+
+Corretto il blocco `with LOCK_INTUIZIONI` in
+`write_interior_state()`: la lettura dei record era rimasta allo stesso
+livello di indentazione del `with`, causando IndentationError all'import
+del modulo. La lettura usa ora `copy_records=True`, così la funzione
+lavora su una copia e non espone la cache JSONL condivisa a modifiche
+concorrenti durante la costruzione dello stato interiore.
+
+Commit codice: 4917c0724c7159a2adaa0aba4730fbf1ff890944
+Blob: 7a7da2f0bcae07cdfa27abd78122def61e1dcf17
+
+Correzione sintattica verificata sul sorgente aggiornato. Non è stato
+eseguito py_compile né un avvio runtime su Windows.
