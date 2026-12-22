@@ -2188,6 +2188,10 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - La UI aggiunge la scheda Sensazioni con elenco e dettaglio in sola lettura. Non offre un editor a Emi e non genera materiali automaticamente.
 - Il Registro resta distinto da manoscritti, Diario di Bordo e suggestioni. Nessun collegamento a LLM, worker, MemoryVision, web o Pianificatore.
 
-**Controlli statici:** da eseguire sul sorgente aggiornato dopo il commit; verificare API, percorsi, atomicità, separazione UI e versioni.
+**Controlli statici:** 10/10 asserzioni mirate positive dopo refetch finale: versioni, directory, inizializzazione esplicita, API CRUD/archiviazione, scrittura atomica, newline Markdown, UI read-only, elenco/dettaglio e refresh.
+
+**Commit codice:**
+- Modulo Giardino: `ff179093a64cdce9045a80954ed187bbc4c320b6` (blob `365909d8933a1654db82c0127a6bc5a99ccc405a`).
+- UI Qt: `d6c2e1d1ad805dd314ae02d2bfe8d53e5c88c0a2` (blob `0625c048f7c851da79c2489f400b2ae154247829`).
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
