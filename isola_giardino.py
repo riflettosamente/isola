@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.8.0
+Conserva proposte narrative come suggestioni autonome, con provenienza e diario.
+
 Versione 1.7.0
 Aggiunge API autoriali per aggiornare titolo/descrizione e annotare il diario di lavoro.
 
@@ -28,7 +31,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.7.0"
+VERSIONE = "1.8.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -763,6 +766,80 @@ class ArchivioGiardino:
         return {
             "id": identificativo,
             "titolo": nome,
+            "cartella": str(cartella),
+        }
+
+    def salva_proposta_narrativa(
+        self, proposta: dict[str, Any]
+    ) -> dict[str, str]:
+        """Conserva una proposta del Motore Cognitivo come suggestione autonoma.
+
+        Non crea un racconto e non avvia attività. Idea, motivazione,
+        direzione e fonti restano consultabili; il diario registra l'origine
+        della proposta e il suo carattere ancora provvisorio.
+        """
+        if not isinstance(proposta, dict):
+            raise ValueError("La proposta narrativa deve essere strutturata.")
+        if proposta.get("stato") != "PROPOSTA_NON_SALVATA":
+            raise ValueError("È possibile salvare soltanto una proposta non salvata.")
+        titolo = str(proposta.get("titolo") or "").strip()[:240]
+        idea = str(proposta.get("idea") or "").strip()[:1800]
+        motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
+        direzione = str(proposta.get("direzione") or "").strip()[:1200]
+        tema = str(proposta.get("tema") or "").strip()[:240]
+        if not all((titolo, idea, motivazione, direzione)):
+            raise ValueError("La proposta è incompleta: servono titolo, idea, motivazione e direzione.")
+
+        disponibili = proposta.get("fonti_disponibili")
+        disponibili = disponibili if isinstance(disponibili, list) else []
+        riferimenti_validi = set()
+        for fonte in disponibili:
+            if not isinstance(fonte, dict):
+                continue
+            tipo = str(fonte.get("tipo") or "").strip()
+            identificativo = str(fonte.get("id") or fonte.get("nome") or "").strip()
+            if tipo and identificativo:
+                riferimenti_validi.add(f"{tipo}:{identificativo}")
+        dichiarate = proposta.get("fonti_utilizzate")
+        fonti = list(dict.fromkeys(
+            str(voce).strip() for voce in (dichiarate or [])
+            if str(voce).strip() and str(voce).strip() in riferimenti_validi
+        )) if isinstance(dichiarate, list) else []
+
+        creata = self.crea_suggestione(
+            titolo,
+            idea,
+            fonti=fonti,
+        )
+        identificativo = creata["id"]
+        cartella = self._cartella_suggestione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        metadati.update({
+            "origine": "proposta_narrativa_motore_cognitivo",
+            "tema_di_partenza": tema,
+            "motivazione": motivazione,
+            "direzione_possibile": direzione,
+            "fonti_disponibili": sorted(riferimenti_validi),
+            "fonti_utilizzate": fonti,
+        })
+        _scrivi_json(cartella / "metadati.json", metadati)
+        nota = (
+            "Proposta narrativa iniziale elaborata da Isola a partire dai "
+            "materiali del dossier. È una suggestione provvisoria, non un "
+            "racconto già iniziato.\n\n"
+            f"Motivazione: {motivazione}\n\n"
+            f"Direzione possibile: {direzione}"
+        )
+        self.annota_evoluzione_suggestione(
+            identificativo,
+            nota,
+            categoria="riflessione",
+            fonti=fonti,
+        )
+        return {
+            "id": identificativo,
+            "titolo": titolo,
+            "stato": "NUOVA",
             "cartella": str(cartella),
         }
 
