@@ -1,12 +1,12 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 4917c0724c7159a2adaa0aba4730fbf1ff890944
-**Ultimo passaggio:** fix IndentationError in write_interior_state; resta documentato il Passaggio 23 AFK.
+**HEAD codice:** b300315d4b1fc8ebebdbef94d5db06db4fcb40fe
+**Ultimo passaggio:** istruzioni standalone specifiche per origine report_afk (Passaggio 26).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.38 | `4cd1ddfd954ed5edbcc380fc9891ea477ee0fa50` |
+| `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
@@ -2066,3 +2066,16 @@ test SQLite reale o prova runtime Windows.
 - In caso di errore di lettura/scrittura il file non viene sovrascritto; l'errore è registrato.
 - Commit codice: `d4c50ca3aadedd92189a3f333ce5f0d762332a1a`.
 - **Non eseguiti:** py_compile, test automatici, prova runtime su Windows/LM Studio. La verifica effettuata è statica sul percorso di inizializzazione, lock, ordinamento e scrittura atomica.
+
+
+## Passaggio 26 — istruzioni standalone distinte per origine
+
+**Codice:** `isola_conversazione.py` 0.5.39  
+**Commit codice:** `b300315d4b1fc8ebebdbef94d5db06db4fcb40fe`  
+**Blob:** `804bde8d6ed2a20056c62da1196cfffe428f2e26`
+
+- Il blocco system e il compito user specifici del resoconto concluso sono ora condizionati da `solo_isola=True` e `origine == "report_afk"`.
+- Gli altri turni standalone conservano il turno user dedicato, senza cronologia né strumenti, ma ricevono un'istruzione neutra.
+- Verificata staticamente la presenza delle due condizioni e dei due testi distinti; nessun'altra parte del payload è stata intenzionalmente modificata.
+
+**Non eseguiti:** `py_compile`, test automatici, test delle chiamate standalone o prova runtime Windows/LM Studio.
