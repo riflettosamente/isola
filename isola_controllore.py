@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.3
+version: 1.6.4
+
+1.6.4 — LETTURA PENSIERI SINCRONIZZATA
+  pensieri() usa LOCK_THOUGHTS condiviso col motore per leggere
+  la coda JSONL senza sovrapporsi alla transazione di salvataggio.
 
 1.6.3 — RIFIUTO SINTESI TRONCATE
   Il worker scarta finish_reason=length, incrementa i tentativi e non
@@ -481,7 +485,13 @@ from typing import Any, Callable, Optional
 from isola_cognitive_engine import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
-from isola_memoria import Memoria, leggi_jsonl, leggi_ultimi_jsonl, conta_jsonl
+from isola_memoria import (
+    LOCK_THOUGHTS,
+    Memoria,
+    leggi_jsonl,
+    leggi_ultimi_jsonl,
+    conta_jsonl,
+)
 from isola_posizioni import (
     CONSENTITA,
     FILE_STATO,
@@ -1269,9 +1279,10 @@ class Controllore:
     def pensieri(self, limite: int = 40) -> list[dict]:
         """Ultimi pensieri da isola_thoughts.jsonl, dal piu' recente."""
         try:
-            return leggi_ultimi_jsonl(
-                Path(self.cognizione.thoughts_file), limite=limite
-            )
+            with LOCK_THOUGHTS:
+                return leggi_ultimi_jsonl(
+                    Path(self.cognizione.thoughts_file), limite=limite
+                )
         except Exception:  # noqa: BLE001
             return []
 
