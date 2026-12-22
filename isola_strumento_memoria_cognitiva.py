@@ -579,7 +579,9 @@ class Tools:
         try:
             limite_effettivo = max(1, min(10, limite))
             selezionati = []
+            archivio_non_vuoto = False
             for record in self._iter_jsonl_da_fondo(self.intuitions_file):
+                archivio_non_vuoto = True
                 if (not solo_inexplorate
                         or record.get("status", "UNEXPLORED")
                         in ("UNEXPLORED", "RESTING")):
@@ -588,7 +590,7 @@ class Tools:
                         break
             selezionati.reverse()
             if not selezionati:
-                if solo_inexplorate:
+                if solo_inexplorate and archivio_non_vuoto:
                     return "Nessuna intuizione UNEXPLORED o RESTING " "disponibile."
                 return "L'archivio delle intuizioni " "di Isola è attualmente vuoto."
             output = []
