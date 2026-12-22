@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
-**Branch:** `passaggio-71-revisione-manoscritto`
-**Snapshot codice verificato:** c72db5c3eabe2a598f6debe70e5032f79cf802fc
-**Ultimo passaggio:** revisione autoriale del manoscritto dopo una critica pendente (Passaggio 71).
+**Branch:** `main`
+**Snapshot codice verificato:** eb22a29a6f63fec49a5c64790cb2d5b5e991ba04
+**Ultimo passaggio:** rilettura comparativa della revisione autoriale (Passaggio 72).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.23 | `9a8ff27db194ec402c635ee27326d300e9ab28c2` |
-| `isola_finestra_qt_modificato.py` | 1.8.11 | `8860c515d5388f9aa070eb935020b8976ae4c38f` |
-| `isola_giardino.py` | 1.14.0 | `f7dc303ca77521401b113e211d4be84fd0dc3a53` |
+| `isola_cognitive_engine.py` | 0.9.24 | `0d4111f633d3bac16e1d9cf7cc2cb20a1a198b13` |
+| `isola_finestra_qt_modificato.py` | 1.8.12 | `87dfa60a9f970acf2329b9b493900066e9b775a8` |
+| `isola_giardino.py` | 1.15.0 | `7737330b3921e276f8053f11f19a3f670c188c93` | |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.24 | `55ae6c0161c0bb9b5874653a3da91f394771d535` |
+| `isola_customtkinter.pyw` | 1.8.25 | `8a399a4ba4f9df97ad41b68d50e9039c4f976c87` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -22,9 +22,24 @@
 
 
 
+## Passaggio 72 — rilettura comparativa della revisione autoriale
+
+**Codice su `main`:**
+- `isola_cognitive_engine.py` 0.9.24, blob `0d4111f633d3bac16e1d9cf7cc2cb20a1a198b13`.
+- `isola_giardino.py` 1.15.0, blob `7737330b3921e276f8053f11f19a3f670c188c93`.
+- `isola_customtkinter.pyw` 1.8.25, blob `8a399a4ba4f9df97ad41b68d50e9039c4f976c87`.
+- `isola_finestra_qt_modificato.py` 1.8.12, blob `87dfa60a9f970acf2329b9b493900066e9b775a8`.
+- Commit codice: `eb22a29a6f63fec49a5c64790cb2d5b5e991ba04`.
+
+**Controlli statici:** 15/15 verifiche mirate positive dopo refetch: metodo cognitivo, schema decisionale, lettura snapshot, controlli SHA-256 su testo/versione/critica, persistenza idempotente dell'esito, consumo del flag pendente, priorità nel Giardino, integrazione AFK, registrazione attività, stati Qt e versioni.
+
+**Comportamento:** l'esito `valida` conferma che la revisione ha affrontato le criticità, ma non chiude il racconto. L'esito `richiede_ulteriore_revisione` registra i problemi rimasti e consuma il flag automatico: nessuna nuova riscrittura parte da sola. Entrambi restano in fase REVISIONE in attesa del distinto passaggio di validazione o di una decisione successiva.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
+
 ## Passaggio 71 — revisione autoriale del manoscritto
 
-**Codice sul branch `passaggio-71-revisione-manoscritto`:**
+**Codice integrato su `main` tramite PR #12:**
 - `isola_cognitive_engine.py` 0.9.23, blob `9a8ff27db194ec402c635ee27326d300e9ab28c2`.
 - `isola_giardino.py` 1.14.0, blob `f7dc303ca77521401b113e211d4be84fd0dc3a53`.
 - `isola_customtkinter.pyw` 1.8.24, blob `55ae6c0161c0bb9b5874653a3da91f394771d535`.
