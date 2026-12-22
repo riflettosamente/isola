@@ -21,7 +21,7 @@ RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: commit codice Passaggio 42 73847b16735fff807660260f885fcd1a326d2cd1.
-- L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
+- Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
 
