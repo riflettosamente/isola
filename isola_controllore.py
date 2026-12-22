@@ -1613,10 +1613,15 @@ class Controllore:
                                  f"non partita ({str(motivo)[:60]})")
         else:
             stato, riga_avvio = "nessuna attività", "nessuna attivita"
-        testo = (f"Decisione AFK: {etichetta}\n"
-                 f"Attivita': {str(attivita or 'nessuna').strip()}\n"
-                 f"Isola: {str(frase or '').strip()}\n"
-                 f"Avvio: {riga_avvio}")
+        righe_decisione = [
+            f"Decisione AFK: {etichetta}",
+            f"Attivita': {str(attivita or 'nessuna').strip()}",
+            f"Isola: {str(frase or '').strip()}",
+            f"Avvio: {riga_avvio}",
+        ]
+        if episode_id:
+            righe_decisione.insert(0, f"ID episodio: {episode_id}")
+        testo = "\n".join(righe_decisione)
         try:
             self.memoria.aggiungi(ts=ts, label="Isola", testo=testo,
                                   origine=ORIGINE_AFK, riga=None)
@@ -2842,8 +2847,19 @@ class Controllore:
         # diventare un rapporto con identificativi.
         etichette = ("Decisione AFK:", "Attivita':", "Isola:", "Avvio:")
         for record in (decisioni or []):
+            testo_decisione = str(record.get("testo") or "")
+            id_decisione = next(
+                (riga.split(":", 1)[1].strip()
+                 for riga in testo_decisione.splitlines()
+                 if riga.strip().startswith("ID episodio:")),
+                "",
+            )
+            if id_decisione and id_decisione in {
+                str(x) for x in (escludi_episode_ids or set())
+            }:
+                continue
             righe_dec = [riga.strip()
-                         for riga in str(record.get("testo") or "").split("\n")
+                         for riga in testo_decisione.split("\n")
                          if riga.strip().startswith(etichette)]
             if not righe_dec:
                 continue
