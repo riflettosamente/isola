@@ -421,7 +421,7 @@ class ArchivioGiardino:
         return risultati
 
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
-        """Legge metadati, dossier di innesco, manoscritto, diario e appunti di Emi."""
+        """Legge metadati, dossier di innesco e ideazione, manoscritto, diario e appunti di Emi."""
         cartella = self._cartella_racconto(identificativo)
 
         def leggi_opzionale(nome: str) -> str:
@@ -474,7 +474,7 @@ class ArchivioGiardino:
             "diario": dati["diario"],
             "note_emi": dati["note_emi"],
             "ordine_rilettura": (
-                "innesco", "manoscritto", "diario", "note_emi"
+                "innesco", "ideazione", "manoscritto", "diario", "note_emi"
             ),
             "sola_lettura": True,
         }
@@ -636,17 +636,18 @@ class ArchivioGiardino:
             applicata = metadati.get("ideazione_applicata")
             if (
                 str(metadati.get("titolo") or "").strip() != titolo
-                or fase not in {"INNESCO", "IDEAZIONE"}
                 or hashlib.sha256(corrente.encode("utf-8")).hexdigest() != impronta_innesco
             ):
                 raise ErroreGiardino("Il progetto o il dossier di innesco è cambiato dopo la lettura.")
             if isinstance(applicata, dict) and applicata.get("impronta") == impronta:
-                return {"id": identificativo, "titolo": titolo, "fase": fase, "gia_applicata": True}
+                return {"id": identificativo, "titolo": titolo,
+                        "fase": str(metadati.get("fase") or fase), "gia_applicata": True}
+            if fase not in {"INNESCO", "IDEAZIONE"}:
+                raise ErroreGiardino("Il progetto non è più nella fase di ideazione.")
             percorso = cartella / "ideazione.md"
             if percorso.exists():
                 raise ErroreGiardino("Esiste già un dossier di ideazione: non verrà sovrascritto.")
             timestamp = _ora_iso()
-            _scrivi_atomico(percorso, contenuto.rstrip() + "\n")
             diario = cartella / "diario_lavoro.md"
             diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
             annotazione = (
@@ -655,7 +656,6 @@ class ArchivioGiardino:
                 "Il dossier è conservato in ideazione.md. Il manoscritto non è stato modificato; "
                 "il progetto passa a BOZZETTO.\n"
             )
-            _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
             metadati["fase"] = "BOZZETTO"
             metadati["stato"] = "BOZZETTO"
             metadati["ideazione_applicata"] = {
@@ -663,7 +663,17 @@ class ArchivioGiardino:
                 "applicata_il": timestamp,
             }
             metadati["aggiornato_il"] = timestamp
-            _scrivi_json(percorso_meta, metadati)
+            try:
+                _scrivi_atomico(percorso, contenuto.rstrip() + "\n")
+                _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                _scrivi_atomico(diario, diario_corrente)
+                try:
+                    percorso.unlink()
+                except OSError:
+                    pass
+                raise
             return {"id": identificativo, "titolo": titolo, "fase": "BOZZETTO",
                     "gia_applicata": False, "impronta": impronta, "caratteri": len(contenuto)}
 
