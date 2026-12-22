@@ -2536,5 +2536,5 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - Nessuna chiamata di generazione dedicata, nessun nuovo motore, nessuna modifica a temperatura, token o altri parametri. La normale interpretazione semantica e la finalizzazione delle intuizioni restano invariate.
 - Limite noto: la coda è volatile e si perde alla chiusura dell'app; il documento originale rimane nel Giardino. La persistenza della coda e una decisione esplicita di conservazione/scarto sono ancora da implementare.
 
-**Controlli statici:** 16/16 asserzioni mirate positive dopo refetch finale.
+**Controlli statici:** 17/17 asserzioni mirate positive dopo refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test di concorrenza o prova runtime Windows/LM Studio.
