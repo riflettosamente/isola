@@ -1,6 +1,6 @@
-version: 2.87.0
+version: 2.88.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.87.0 — 22-12-2026
+Versione: 2.88.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,15 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: fb8d5b472807ad7d91ba293c42df1afcb2c63d75.
-- L'ultimo passaggio aggiorna la cache e il trasporto HTTP di Visione Web; la sessione persistente viene chiusa dal coordinatore Qt dopo l'arresto dei worker conversazionali.
+- Snapshot del codice analizzato: a10fb4b806be8ff84d61e74f60e01d0263d5c66e.
+- Gli ultimi passaggi aggiornano la cache/sessione HTTP di Visione Web e impediscono al tick di rileggere il file corporeo quando la sua firma non cambia.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.12     Shell, costruzione e wiring
-isola_controllore.py             1.4.7      Controllore, AFK, report,
+isola_controllore.py             1.4.8      Controllore, AFK, report,
                                              worker e coordinamento
 isola_finestra_qt_modificato.py  1.3.9      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
@@ -2213,3 +2213,35 @@ worker conversazionali.
 
 Non eseguiti: py_compile, test HTTP con mock, test concorrenti, test
 redirect/streaming, misurazioni del riuso TCP o prova runtime Windows.
+
+
+PASSAGGIO 7 — LETTURA PRESENZA SOLO QUANDO CAMBIA IL FILE
+22-12-2026 · branch main · isola_controllore.py 1.4.8
+
+Il tick continua a controllare la firma del file autorevole
+isola_stato_corporeo.txt tramite stat(), ma non legge e non riparsa
+il contenuto a ogni iterazione. La presenza viene ricaricata soltanto
+quando cambiano mtime_ns e dimensione; la transizione file assente/
+illeggibile viene memorizzata con una firma sentinella, evitando
+tentativi ripetuti fino a quando il file ricompare o cambia.
+
+La logica del fronte di ricongiungimento resta invariata: prima lettura
+inizializza, passaggio a CONSENTITA con stanza di Isola cambiata può
+generare il saluto, Emi che entra nella stanza di Isola non lo genera,
+e i fronti bloccati da chat/voce restano riprovabili.
+
+Il dispatcher dei report AFK non è stato modificato: la callback
+concluso() avvia un nuovo worker dopo aver liberato quello precedente.
+Non è ricorsione sincrona sullo stesso stack; un refactoring iterativo
+non è giustificato da questo codice.
+
+Codice:
+- isola_controllore.py 1.4.8, commit a10fb4b806be8ff84d61e74f60e01d0263d5c66e,
+  blob dd1a421b016ec2e7e640a000810e74f03136a440.
+
+Controlli statici: import FILE_STATO; firma (mtime_ns, size); ritorno
+anticipato se la firma è invariata; sentinella per file assente/
+illeggibile; aggiornamento documentazione al commit codice.
+
+Non eseguiti: py_compile, test su filesystem Windows, test runtime
+del movimento e del saluto di ricongiungimento.
