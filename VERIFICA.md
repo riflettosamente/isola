@@ -25,13 +25,13 @@
 ## Passaggio 71 — revisione autoriale del manoscritto
 
 **Codice sul branch `passaggio-71-revisione-manoscritto`:**
-- `isola_cognitive_engine.py` 0.9.23, blob `0f189a2c3371cc0db5fbe3c9bc456b37d5f1ee0b`.
+- `isola_cognitive_engine.py` 0.9.23, blob `9a8ff27db194ec402c635ee27326d300e9ab28c2`.
 - `isola_giardino.py` 1.14.0, blob `055d0aecb77b08b04467b2bf4ddfccb47a8f164f`.
 - `isola_customtkinter.pyw` 1.8.24, blob `55ae6c0161c0bb9b5874653a3da91f394771d535`.
 - `isola_finestra_qt_modificato.py` 1.8.11, blob `8860c515d5388f9aa070eb935020b8976ae4c38f`.
 - Snapshot del codice: `8fc6b3f8c5c32fb486e2afbd507e07ae33e42f33`.
 
-**Controlli da completare nell'ambiente locale:**
+**Controlli statici sul branch:** 14/14 asserzioni di coerenza positive dopo refetch dei sei file.\n\n**Verifiche da completare nell'ambiente locale:**
 - Verificare che il motore produca una proposta integrale non salvata solo per una critica `richiede_revisione`.
 - Verificare che l'archivio rifiuti proposte con ID, titolo, testo o valutazione cambiati.
 - Verificare che la versione precedente venga conservata prima della sostituzione e che la fase resti `REVISIONE`.
