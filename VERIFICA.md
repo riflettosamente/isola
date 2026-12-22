@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 1ad220feef00046a6037709011050da9dbe5ec3b
+**Snapshot codice verificato:** bae92c1cc837ee35c8fe0ad62bef2279f5b5873f
 **Ultimo passaggio:** coerenza tra movimento AFK e posizione (Passaggio 41).
 
 | File | Versione | Blob SHA |
@@ -17,7 +17,7 @@
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
-| `isola_azioni.py` | 0.12.4 | `5c18fa429d002a0f95dad72a4e13f8d2b002fb6a` |
+| `isola_azioni.py` | 0.12.4 | `7d83ccd619182f51dfac506dd47bcc0546bd5679` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
