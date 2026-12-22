@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.7.0
+Aggiunge API autoriali per aggiornare titolo/descrizione e annotare il diario di lavoro.
+
 Versione 1.6.0
 Prepara il contesto completo per rileggere un racconto in pausa, senza modificarlo.
 
@@ -25,7 +28,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.6.0"
+VERSIONE = "1.7.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -483,6 +486,58 @@ class ArchivioGiardino:
             "titolo": nome,
             "cartella": str(cartella),
         }
+
+    def aggiorna_metadati_racconto(
+        self, identificativo: str, *, titolo: Optional[str] = None,
+        descrizione: Optional[str] = None,
+    ) -> dict[str, str]:
+        """Aggiorna titolo e descrizione scelti da Isola senza spostare i file.
+
+        L'ID del racconto resta stabile anche quando cambia il titolo: la
+        cartella fisica non viene rinominata e i riferimenti già salvati
+        continuano a funzionare.
+        """
+        cartella = self._cartella_racconto(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
+        if titolo is not None:
+            nome = str(titolo or "").strip()
+            if not nome:
+                raise ValueError("Il titolo del racconto non può essere vuoto.")
+            metadati["titolo"] = nome[:240]
+        if descrizione is not None:
+            metadati["descrizione"] = str(descrizione or "").strip()[:2000]
+        timestamp = _ora_iso()
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(percorso_meta, metadati)
+        return {
+            "id": str(identificativo),
+            "titolo": str(metadati.get("titolo") or ""),
+            "descrizione": str(metadati.get("descrizione") or ""),
+            "aggiornato_il": timestamp,
+        }
+
+    def annota_diario_racconto(
+        self, identificativo: str, testo: str, *, categoria: str = "riflessione",
+    ) -> dict[str, str]:
+        """Aggiunge una nota autoriale al diario senza alterare il manoscritto."""
+        nota = str(testo or "").strip()
+        if not nota:
+            raise ValueError("L'annotazione del diario non può essere vuota.")
+        tipo = str(categoria or "riflessione").strip().casefold()
+        ammessi = {"ideazione", "decisione", "scrittura", "rilettura", "revisione", "validazione", "riflessione"}
+        if tipo not in ammessi:
+            raise ValueError(f"Categoria del diario non valida: {categoria}")
+        cartella = self._cartella_racconto(identificativo)
+        percorso = cartella / "diario_lavoro.md"
+        precedente = percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
+        timestamp = _ora_iso()
+        blocco = f"## {timestamp} · {tipo.title()}\n\n{nota}\n"
+        _scrivi_atomico(percorso, precedente.rstrip() + "\n\n" + blocco)
+        metadati = _leggi_json(cartella / "metadati.json")
+        metadati["aggiornato_il"] = timestamp
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return {"id": str(identificativo), "categoria": tipo, "timestamp": timestamp}
 
     def salva_racconto(self, identificativo: str, contenuto: str) -> str:
         """Salva il manoscritto corrente senza creare versioni automatiche."""
