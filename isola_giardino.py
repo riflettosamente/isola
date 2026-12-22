@@ -198,8 +198,8 @@ class ArchivioGiardino:
         _scrivi_json(cartella / "metadati.json", {
             "id": identificativo,
             "titolo": nome,
-            "stato": "IDEAZIONE",
-            "fase": "IDEAZIONE",
+            "stato": "INNESCO",
+            "fase": "INNESCO",
             "creato_il": ora,
             "aggiornato_il": ora,
         })
