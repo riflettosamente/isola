@@ -1,20 +1,20 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 9084d11a2e2af65a9da9f6813c4a1bd839be7956
-**Ultimo passaggio:** la chat Qt accorpa gli aggiornamenti token e assesta altezza e scroll del fumetto al termine dello streaming.
+**HEAD codice:** 4911eeaa1a89ca89b14473289e2a8fb5e0e3d6c9
+**Ultimo passaggio:** retention protetta e lock condiviso per lettura/scrittura di isola_thoughts.jsonl.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.5 | `e38872b2c05bab7bfd319323545c8d683a2f8529` |
+| `isola_cognitive_engine.py` | 0.9.6 | `a81b03260dc517c39e031a262350083617d38c3c` |
 | `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
-| `isola_controllore.py` | 1.6.3 | `b7d46a43aae795a641059a41eab34f1a58b57a4e` |
+| `isola_controllore.py` | 1.6.4 | `e899093f51c664d7e24a2fdd11b3ad56c02bd5e8` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
-| `isola_memoria.py` | 0.3.3 | `eae274488b6f994ed9ab79e0cd4619bf6471d57d` |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.7 | `edf5388d41b7bfccecea68160bf7016b178a0f4a` |
+| `isola_memoria.py` | 0.3.4 | `2dd2b4ea61889c86fe2b4bc2779ea1063f18e866` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
@@ -1944,3 +1944,18 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con refetch finale di sorgente e documenti.
 
 **Non eseguiti:** `py_compile`, test GUI automatizzati o prova runtime Windows/LM Studio.
+
+
+## Passaggio 18 — retention protetta e lock condiviso dei pensieri
+
+**Snapshot codice:** `4911eeaa1a89ca89b14473289e2a8fb5e0e3d6c9`
+
+- `isola_memoria.py` 0.3.4 esporta `LOCK_THOUGHTS`, RLock condiviso nello stesso processo.
+- `isola_cognitive_engine.py` 0.9.6 protegge con il lock le letture del diario e l'intera transazione di `_save_thought()`.
+- La retention preserva i 150 record cronologicamente più recenti; lo score seleziona soltanto fra i record precedenti. Il risultato resta limitato a `max_records` e viene riscritto in ordine cronologico.
+- `isola_controllore.py` 1.6.4 sincronizza `pensieri()`; `isola_strumento_memoria_cognitiva.py` 0.3.8 sincronizza gli accessi al diario nei tre percorsi di lettura.
+- Cache JSONL, formato, scrittura atomica e archivi storici invariati. Il lock non coordina processi Python distinti.
+
+**Controlli statici:** 10/10 positivi su versioni, lock condiviso, letture protette, transazione di salvataggio, finestra cronologica e potatura.
+
+**Non eseguiti:** `py_compile`, test retention con fixture oltre 500 record, test concorrenti o prova runtime Windows/LM Studio.
