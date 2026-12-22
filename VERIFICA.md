@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 4a7881e17e5da417923e9c4e51751ec92dfbe214
-**Ultimo passaggio:** scoring ricalibrato e anti-duplicato esteso agli ultimi 20 pensieri.
+**HEAD codice:** 44542c849614d4e4c2c5e6e50c84efb7cf8c84d3
+**Ultimo passaggio:** fallback semantici prudenti e letture JSONL uniformate alla cache condivisa.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.8 | `268b2fed3ddd5fe33b0a02d0ab5b7852776e6b76` |
+| `isola_cognitive_engine.py` | 0.9.9 | `7990ec39041511d65095df7ea90d4ab02102ec24` |
 | `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
 | `isola_controllore.py` | 1.6.4 | `e899093f51c664d7e24a2fdd11b3ad56c02bd5e8` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
@@ -1993,3 +1993,20 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con refetch finale di sorgente e documenti.
 
 **Non eseguiti:** `py_compile`, test automatici su fixture di similarità, regressione scoring o runtime Windows/LM Studio.
+
+
+## Passaggio 21 — fallback semantici e letture JSONL uniformi
+
+**Codice:** `isola_cognitive_engine.py` v0.9.9  
+**Commit codice finale:** `44542c849614d4e4c2c5e6e50c84efb7cf8c84d3`  
+**Blob:** `7990ec39041511d65095df7ea90d4ab02102ec24`
+
+- Il parsing accetta JSON formalmente valido anche quando alcuni campi descrittivi mancano.
+- Le etichette canoniche `emotion` e `category` restano quelle già determinate. Solo i campi liberi mancanti vengono riempiti con le rispettive etichette canoniche.
+- Il tema mancante viene ricavato prima dal focus effettivo, richiedendo almeno due parole significative condivise nella stessa riga; altrimenti usa parole significative già presenti nel pensiero.
+- L'iniziativa autonoma legge i pensieri tramite `_read_thoughts()`. `get_theme_context()`, iniziativa autonoma e anti-duplicato condividono così la cache JSONL (firma mtime_ns/dimensione) e il lock `LOCK_THOUGHTS`.
+- Nessun nuovo archivio o round-trip LLM; modello, prompt, budget e parametri invariati.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test unitari dei fallback, fixture JSONL/cache, test concorrenti o prova runtime Windows/LM Studio.
