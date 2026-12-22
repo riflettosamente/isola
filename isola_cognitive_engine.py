@@ -8,8 +8,6 @@ version: 0.9.4
   consolidamento e pubblicazione di isola_intuizioni.jsonl con lo
   stesso RLock usato dallo strumento memoria cognitiva.
 
-0.9.3
-
 0.9.3 — RIMOZIONE RESIDUI DEL FOCUS E COSTANTI DNA INUTILIZZATE
   Rimossi i campi e il metodo di pubblicazione del focus finestra:
   la UI Qt corrente non li usa e nessun modulo del progetto li richiama.
