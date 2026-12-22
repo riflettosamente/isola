@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.6
+version: 1.8.7
+
+1.8.7 — RIELABORAZIONE DELLE SUGGESTIONI VISIBILE
+  Il pannello mostra la nuova stesura, l'aspetto ripensato, il nucleo
+  mantenuto e il salvataggio con versione precedente conservata.
 
 1.8.6 — VALUTAZIONE DELLE SUGGESTIONI VISIBILE
   Il pannello mostra rilettura, valutazione, motivazione, decisione e
@@ -2037,6 +2041,34 @@ class FinestraQt(QMainWindow):
                     f"\n\nDecisione applicata: {consultazione.get('decisione', '')}."
                     f"\nStato della suggestione: {consultazione.get('stato_finale', '')}."
                     f"\nIl testo originale è rimasto invariato."
+                )
+            elif stato_consultazione == "RIELABORAZIONE_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nSta rielaborando l'aspetto individuato, preservando il nucleo dell'idea."
+                )
+            elif stato_consultazione == "RIELABORAZIONE_COMPLETATA":
+                dettaglio_consultazione = (
+                    f"\n\nNuova stesura pronta."
+                    f"\nIntervento: {consultazione.get('motivazione_rielaborazione', '')}"
+                    f"\nNucleo mantenuto: {consultazione.get('nucleo_mantenuto', '')}"
+                )
+            elif stato_consultazione == "SALVATAGGIO_RIELABORAZIONE_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nSta conservando la versione precedente e salvando la nuova stesura."
+                )
+            elif stato_consultazione == "RIELABORAZIONE_SALVATA":
+                dettaglio_consultazione = (
+                    f"\n\nRielaborazione salvata. Versione precedente: {consultazione.get('versione_precedente', '')}."
+                    f"\nStato: {consultazione.get('stato_finale', '')}."
+                    f"\nIntervento: {consultazione.get('motivazione_rielaborazione', '')}"
+                )
+            elif stato_consultazione == "RIELABORAZIONE_NON_VALIDATA":
+                dettaglio_consultazione = (
+                    f"\n\nRielaborazione non salvata: {consultazione.get('dettaglio', '')}"
+                )
+            elif stato_consultazione == "RIELABORAZIONE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\n\nRielaborazione non disponibile: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "VALUTAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
