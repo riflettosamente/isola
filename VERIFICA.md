@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 97aaeade36e52d42e12b3baf056dc22a828f93b4
-**Ultimo passaggio:** stato osservabile del lavoro narrativo nel Giardino (Passaggio 59).
+**Snapshot codice verificato:** 35be241adc2b7360cc6ce88e9540f974d771e675
+**Ultimo passaggio:** API autoriali e descrizione del racconto (Passaggio 60).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.15 | `9e44f507fddb9cce212fa90915891588af45a282` |
-| `isola_finestra_qt_modificato.py` | 1.8.4 | `961d180dcfdf64dcd045aff884c06f444e3c2c10` |
+| `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
 | `isola_giardino.py` | 1.6.0 | `f3f94cd84a3628627720ca85e83a492d2ec75a97` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
@@ -34,6 +34,23 @@
 - La pausa mantiene attivo il contesto operativo del Giardino; il completamento rilascia il contesto, mentre `esci_giardino()` elimina anche lo stato pubblicato.
 - Il pannello Attività di Isola visualizza il lavoro narrativo e distingue una pausa da un'attività in corso. Le iniziative AFK e la cronologia delle consultazioni restano invariate.
 - Limite: le API sono un contratto di stato e non sono ancora invocate da un worker narrativo. Nessuna generazione o scrittura autonoma è stata attivata.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
+
+
+## Passaggio 60 — API autoriali e descrizione del racconto
+
+**Codice:**
+- `isola_giardino.py` 1.7.0, blob `24359d4cc30807593d7908a3df39871e2298164a`.
+- `isola_finestra_qt_modificato.py` 1.8.5, blob `a971245ba62c159474025b201bf27d4c142e63c2`.
+- Commit archivio: `8cd91b399f949a4db80878297dd189933811454d`.
+- Commit UI: `35be241adc2b7360cc6ce88e9540f974d771e675`.
+
+- `aggiorna_metadati_racconto()` aggiorna titolo e descrizione mantenendo invariato l'identificativo e il percorso del racconto.
+- `annota_diario_racconto()` aggiunge annotazioni datate e categorizzate senza toccare il manoscritto.
+- La UI mostra la descrizione autoriale nella scheda del racconto.
+- Limite: sono API di persistenza, non un worker narrativo. Nessuna generazione autonoma è stata attivata.
 
 **Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
