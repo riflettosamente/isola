@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit UI Passaggio 50 2a51147670346e2404d628756209ab5ddd66c28e.
+- Snapshot del codice analizzato: commit UI Passaggio 50 913229e96895b6b069d44329a0a7f67a23680bd4.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -34,8 +34,8 @@ PASSAGGIO 50 — PANNELLO OPERATIVO DEL GIARDINO
 - Non sono stati aggiunti motori, archivi o collegamenti ai Desideri. Il pannello non dichiara come completata un'operazione non presente nel registro.
 - Limite della fase: la UI mostra l'attività soltanto dopo l'avvio confermato dell'episodio AFK; non visualizza ancora una fase «in programma» prima di `start_afk()`. L'attuale consultazione testuale resta sincrona nel worker del CicloPonte. Non è stata implementata una riflessione creativa o scrittura autonoma.
 
-Commit UI: `2a51147670346e2404d628756209ab5ddd66c28e`
-Blob UI: `9346b3d096e75cdfb869682fc323f15fd75b938a`
+Commit UI: `913229e96895b6b069d44329a0a7f67a23680bd4`
+Blob UI: `4f140ab26dc66584784926f6c48473f5452d34ee`
 
 Verifiche statiche: da completare con refetch finale.
 
