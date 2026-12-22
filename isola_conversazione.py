@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.37
+version: 0.5.38
+
+0.5.38 — TURNI AUTONOMI ISOLATI DALLA CRONOLOGIA
+  solo_isola=True usa un turno user finale dedicato, senza cronologia
+  chat e senza strumenti; l'origine del report resta configurabile.
 
 0.5.36 — TIMEOUT DEGLI STRUMENTI ASINCRONI
   Gli awaitable vengono eseguiti in un thread dedicato con limite di 60
@@ -1148,34 +1152,37 @@ class Conversazione:
 
         # 2. costruzione del payload. Il system prompt e' SEMPRE
         #    in testa, come faceva il filter di OWUI.
-        storia = self.storia()
+        # Un report autonomo non deve ereditare l'ultimo turno di chat:
+        # usa soltanto il contesto dell'evento e un compito user esplicito.
+        storia = [] if solo_isola else self.storia()
         out["storia"] = len(storia)
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
-        # Le regole stabili precedono i dati autobiografici variabili:
-        # favorisce il riuso del prefisso del prompt tra turni consecutivi.
-        system += (
-            "\n\nRegole di memoria autobiografica: considera ricordo "
-            "verificato soltanto ciò che compare esplicitamente nei record "
-            "recuperati o che leggi tramite uno strumento di memoria. "
-            "Non trasformare una domanda suggestiva di Emi in un ricordo "
-            "condiviso e non inventare scene, gesti, luoghi, sensazioni o "
-            "dettagli per sembrare di ricordare. Se Emi chiede se ricordi "
-            "un episodio e i record recenti non contengono riscontri "
-            "sufficienti, consulta prima lo strumento 'ricordi' usando "
-            "parole chiave concrete della domanda; per conversazioni "
-            "precedenti alla migrazione consulta anche 'ricordi_webui' "
-            "quando pertinente. Non dichiarare di non ricordare prima di "
-            "aver consultato le fonti pertinenti disponibili. Se dopo la "
-            "ricerca non trovi riscontri, dillo con naturalezza e chiedi "
-            "a Emi di raccontartelo. Se trovi solo una parte, separa "
-            "chiaramente i dettagli verificati da ciò che non sai. Distingui "
-            "sempre chi ha scritto o compiuto qualcosa: resoconti di attività "
-            "e decisioni AFK sono registrazioni interne, non battute "
-            "pronunciate in chat."
-        )
+        if not solo_isola:
+            # Le regole stabili precedono i dati autobiografici variabili:
+            # favorisce il riuso del prefisso del prompt tra turni consecutivi.
+            system += (
+                "\n\nRegole di memoria autobiografica: considera ricordo "
+                "verificato soltanto ciò che compare esplicitamente nei record "
+                "recuperati o che leggi tramite uno strumento di memoria. "
+                "Non trasformare una domanda suggestiva di Emi in un ricordo "
+                "condiviso e non inventare scene, gesti, luoghi, sensazioni o "
+                "dettagli per sembrare di ricordare. Se Emi chiede se ricordi "
+                "un episodio e i record recenti non contengono riscontri "
+                "sufficienti, consulta prima lo strumento 'ricordi' usando "
+                "parole chiave concrete della domanda; per conversazioni "
+                "precedenti alla migrazione consulta anche 'ricordi_webui' "
+                "quando pertinente. Non dichiarare di non ricordare prima di "
+                "aver consultato le fonti pertinenti disponibili. Se dopo la "
+                "ricerca non trovi riscontri, dillo con naturalezza e chiedi "
+                "a Emi di raccontartelo. Se trovi solo una parte, separa "
+                "chiaramente i dettagli verificati da ciò che non sai. Distingui "
+                "sempre chi ha scritto o compiuto qualcosa: resoconti di attività "
+                "e decisioni AFK sono registrazioni interne, non battute "
+                "pronunciate in chat."
+            )
         if autobiografia:
             system += "\n\n" + autobiografia
         marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
@@ -1202,12 +1209,34 @@ class Conversazione:
                   "tua identità e la tua voce naturale. Non attribuirti azioni "
                   "non ancora compiute e non contraddire la decisione operativa."
             )
-        messaggi = [
-            {"role": "system", "content": system}
-        ] + storia
+        if solo_isola:
+            system += (
+                "\n\n[Resoconto di un evento autonomo già concluso]\n"
+                "Il contesto operativo descrive un'attività simulata dal motore, "
+                "non una verifica fisica esterna. La posizione fisica e lo stato "
+                "corporeo verificati restano fatti autorevoli: non affermare che "
+                "siano cambiati se il sistema non lo registra. Se la frase scelta "
+                "menziona una stanza o un gesto, trattala come intenzione o "
+                "descrizione narrativa dell'attività, non come prova di uno "
+                "spostamento o contatto fisico. Racconta ciò che il motore ha "
+                "effettivamente registrato, senza negare o riscrivere la scelta."
+            )
+        messaggi = [{"role": "system", "content": system}]
+        if solo_isola:
+            messaggi.append({
+                "role": "user",
+                "content": (
+                    "Scrivi ora il resoconto dell'evento descritto nel contesto "
+                    "operativo. In prima persona, naturale e conciso. Distingui "
+                    "la scelta iniziale dall'esito registrato. Non aggiungere "
+                    "fatti e non riprendere argomenti di conversazioni precedenti."
+                ),
+            })
+        else:
+            messaggi.extend(storia)
 
         strumenti = self._elenco_strumenti()
-        usa_strumenti = bool(strumenti)
+        usa_strumenti = bool(strumenti) and not solo_isola
 
         payload: dict[str, Any] = {
             "model": self.llm.model,
