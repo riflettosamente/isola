@@ -2244,3 +2244,17 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale del modulo e dei documenti.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 36 — rielaborazione tracciata delle suggestioni
+
+**Codice:**
+- `isola_giardino.py` 0.6.0, blob `678e8550bfd9d8a7f56b5eb8811049e48e22c690`.
+
+- `rielabora_suggestione()` aggiorna esplicitamente contenuto, stato e/o fonti, con motivazione obbligatoria.
+- La motivazione viene aggiunta al diario evolutivo con categoria e fonti; stati e categorie sono validati prima delle modifiche.
+- Le scritture dei singoli file sono atomiche, ma l'operazione complessiva non è una transazione multi-file.
+- Nessun collegamento alla UI, al Motore Cognitivo, al Pianificatore o a worker.
+
+**Controlli statici:** da completare con refetch finale del modulo e dei documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
