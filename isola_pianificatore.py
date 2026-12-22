@@ -387,6 +387,7 @@ Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
+ "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
  "azione": true | false}
 
 Regole:
@@ -563,9 +564,10 @@ AFK_RESPONSE_SCHEMA = {
     "properties": {
         "azione": {"type": "boolean"},
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
-        "attivita": {"type": "string"}, "frase": {"type": "string"}
+        "attivita": {"type": "string"}, "frase": {"type": "string"},
+        "luogo": {"type": "string"}
     },
-    "required": ["azione", "decisione"]
+    "required": ["azione", "decisione", "luogo"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
