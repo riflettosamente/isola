@@ -1,6 +1,6 @@
-version: 3.22.0
+version: 3.23.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.22.0 — 22-12-2026
+Versione: 3.23.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -23,6 +23,21 @@ RIFERIMENTO
 - Snapshot del codice analizzato: commit modulo Passaggio 35 7249c8ec87c4f36febff775c56096a3a0b4cf0c7.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 39 — CONSULTAZIONE DELLE SUGGESTIONI PER STATO
+
+- isola_finestra_qt_modificato.py v1.5.2 aggiunge un filtro nella scheda Suggestioni del Giardino.
+- Emi può visualizzare tutte le idee oppure separare quelle in coltivazione, quelle IN_DISPARTE e quelle CONCLUSE.
+- Il filtro opera solo sui record restituiti da elenca_suggestioni(includi_archivio=True); non modifica stati, contenuti, cartelle o collegamenti.
+- La selezione corrente viene mantenuta quando si aggiorna l'elenco, se la voce è ancora presente nel filtro scelto.
+- Nessuna nuova azione di modifica o ripresa viene esposta nella UI: la decisione di coltivare o riprendere resta una capacità del futuro processo di Isola.
+
+Commit UI: 0edf1722f240f1823912b04d095ec1006e8a2925
+Blob UI: 8f303f0c5ec5fa10ce104ab04571156c7a30fedd
+
+Controlli statici: da completare con refetch finale di codice e documenti.
+Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
 
 PASSAGGIO 38 — PAUSA E RIPRESA DELLE SUGGESTIONI
