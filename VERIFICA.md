@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 2e4a32bd99a0243c0fd96836289f12d573ed5143
-**Ultimo passaggio:** contratto di valutazione editoriale dei racconti (Passaggio 56).
+**Snapshot codice verificato:** 007aae2ec7a0dd07a13e9e0ccf7dace7d1d15acf
+**Ultimo passaggio:** sospensione del flusso Pensieri durante le attività del Giardino (Passaggio 57).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -12,7 +12,7 @@
 | `isola_cognitive_engine.py` | 0.9.15 | `9e44f507fddb9cce212fa90915891588af45a282` |
 | `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7` |
 | `isola_giardino.py` | 1.6.0 | `f3f94cd84a3628627720ca85e83a492d2ec75a97` |
-| `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
+| `isola_controllore.py` | 1.6.9 | `2e4474240055abedb5777728a1ab98d0bafe24e7` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
@@ -2583,3 +2583,19 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 7/7 asserzioni mirate positive sul contratto e sulla validazione.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
+
+
+## Passaggio 57 — sospensione dei Pensieri durante le attività del Giardino
+
+**Codice:**
+- `isola_controllore.py` 1.6.9, blob `2e4474240055abedb5777728a1ab98d0bafe24e7`.
+- Commit: `007aae2ec7a0dd07a13e9e0ccf7dace7d1d15acf`.
+
+- Il Controllore considera Isola operativamente nel Giardino quando l'episodio reale del motore azioni appartiene a Isola, è classificato `giardino` e non è terminale.
+- Il gate viene applicato dopo la valutazione delle iniziative AFK e prima dell'avvio di un nuovo pensiero. Un episodio sospeso o in attesa di Emi resta non terminale e mantiene quindi la sospensione.
+- `_annulla()` segnala al worker già attivo che il contesto è cambiato; `_genera()` impedisce inoltre di accodare un risultato arrivato dopo l'ingresso nel Giardino.
+- `svuota_pensieri()` non consuma la coda durante il Giardino: i pensieri già pronti restano conservati e tornano disponibili dopo la conclusione o l'annullamento dell'episodio.
+- Il criterio non legge la pagina Qt selezionata e non usa l'esistenza di un racconto in lavorazione. Chat e servizi di memoria non vengono disabilitati.
+
+**Controlli statici:** da completare con refetch finale del sorgente e dei documenti.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
