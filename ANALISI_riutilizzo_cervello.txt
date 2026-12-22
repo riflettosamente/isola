@@ -1,6 +1,6 @@
-version: 3.11.0
+version: 3.12.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.11.0 — 22-12-2026
+Versione: 3.12.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 357908a89b12fa96332e16c704419eee86f8d8e7.
-- L'ultimo passaggio ottimizza i tab Qt Intuizioni e Desideri: lettura JSONL condizionata alla firma del file, rendering lazy al cambio tab, cache delle sintesi legata al testo, stati EXPLORED/ARCHIVED gestiti separatamente e desideri espandibili.
+- Snapshot del codice analizzato: 64699b49ae3b15ccb8d83bc13f3f8d39e3522c6c.
+- L'ultimo passaggio aggiunge priorità alle tracce attive nella deduplicazione delle intuizioni e rimuove il refresh forzato dei pannelli al cambio tab.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
  
@@ -51,13 +51,23 @@ PASSAGGIO 27 — OTTIMIZZAZIONE TAB INTUIZIONI E DESIDERI (QT)
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test con fixture JSONL/cache o prova runtime Windows/LM Studio.
 
+PASSAGGIO 28 — PRIORITÀ TRACCE ATTIVE E CAMBIO TAB NON FORZATO
+
+- `isola_finestra_qt_modificato.py` v1.4.4: in `_aggiorna_intuizioni()` l'ordinamento precede la deduplicazione e assegna priorità agli stati non ARCHIVED/EXPLORED; a parità di priorità ordina per timestamp decrescente. Una traccia attiva non viene quindi nascosta da una copia esplorata o archiviata più recente.
+- `_cambia_tab()` usa `_aggiorna_pannelli(forza=False)`: il tab selezionato viene riallineato attraverso le firme, senza ricostruire inutilmente i pannelli Azioni e Casa né forzare il rendering del tab cognitivo se i dati non sono cambiati.
+- Nessuna modifica al controller, al motore cognitivo, agli archivi o ai parametri LLM.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
+
 STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.13     Shell, costruzione e wiring
 isola_controllore.py             1.6.7      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.4.3      UI PySide6, AFK e stato AZIONI
+isola_finestra_qt_modificato.py  1.4.4      UI PySide6, AFK e stato AZIONI
 isola_pianificatore.py           0.17.7     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.3     Episodi operativi e passi
 isola_conversazione.py           0.5.38     Chat, prompt, strumenti e report isolati
