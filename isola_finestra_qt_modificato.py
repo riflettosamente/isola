@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.15
+version: 1.8.16
+
+1.8.16 — CICLO AUTORIALE CONTINUATIVO
+  Il pannello Attività mostra la riflessione successiva alla rilettura e il prossimo intervento scelto.
 
 1.8.15 — IDEAZIONE DEL PROGETTO NARRATIVO
   Il pannello Attività mostra sviluppo, proposta e salvataggio del dossier ideativo.
@@ -2171,6 +2174,36 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     "\n\nRilettura non completata: "
                     + str(consultazione.get("dettaglio") or "il manoscritto salvato resta invariato.")
+                )
+            elif stato_consultazione == "RIFLESSIONE_AUTORIALE_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\n\nIsola sta riflettendo sul lavoro appena scritto e sta scegliendo come proseguire."
+                )
+            elif stato_consultazione == "RIFLESSIONE_AUTORIALE_SALVATA":
+                azione_autoriale = str(consultazione.get("prossima_azione") or "")
+                etichette_azione = {
+                    "continua_scrittura": "continuare la scrittura",
+                    "approfondisci": "approfondire un elemento narrativo",
+                    "mantieni_in_pausa": "mantenere il progetto in pausa",
+                    "chiedi_contributo_emi": "chiedere un contributo a Emi",
+                    "revisione": "affrontare una revisione",
+                }
+                dettaglio_consultazione = (
+                    "\n\nRiflessione autoriale conservata nel diario."
+                    "\nProssimo intervento scelto: "
+                    + etichette_azione.get(azione_autoriale, azione_autoriale or "da definire")
+                    + ".\nPunto di ripresa: "
+                    + str(consultazione.get("punto_ripresa") or "")
+                    + "\nRiflessione: "
+                    + str(consultazione.get("riflessione") or "")
+                    + "\nMotivazione: "
+                    + str(consultazione.get("motivazione") or "")
+                    + "\nIl manoscritto non è stato modificato."
+                )
+            elif stato_consultazione == "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    "\n\nRiflessione non completata: "
+                    + str(consultazione.get("dettaglio") or "manoscritto e rilettura restano conservati.")
                 )
             elif stato_consultazione == "RILETTURA_COMPARATIVA_RACCONTO_IN_CORSO":
                 dettaglio_consultazione = (
