@@ -35,8 +35,8 @@ PASSAGGIO 38 — PAUSA E RIPRESA DELLE SUGGESTIONI
 - La funzione è disponibile come API, ma non è ancora collegata alla UI o all'autonomia.
 - Diario e metadati sono scritti con operazioni atomiche distinte, non con una transazione multi-file.
 
-Commit modulo: 59ff9cda105f6a341701fa301b74e5302694ef7d
-Blob modulo: 631d83aa9cde2cbc86fc9727e32bd4e35141b788
+Commit modulo finale: 5b76ef9be66b9d501624a2b833f4dfdded742b97
+Blob modulo finale: 1cb420841ecc2e604ba766adb03b03c0c4473a58
 
 Controlli statici: da completare con refetch finale di codice e documenti.
 Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
