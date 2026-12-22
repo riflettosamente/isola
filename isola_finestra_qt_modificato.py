@@ -2837,6 +2837,7 @@ class FinestraQt(QMainWindow):
             self.descrizione_racconto_giardino.clear()
             for w in (self.manoscritto_giardino, self.diario_giardino, self.note_giardino):
                 w.clear()
+            self.concludi_confronto_note_btn.setVisible(False)
             self._aggiorna_controlli_lavoro_racconto()
             return
         try:
