@@ -1,6 +1,6 @@
-version: 3.33.0
+version: 3.34.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.33.0 — 22-12-2026
+Versione: 3.34.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,28 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit UI Passaggio 50 913229e96895b6b069d44329a0a7f67a23680bd4.
+- Snapshot del codice analizzato: commit UI Passaggio 51 cf49d1d3fe3637310da59993c355f2dd00aa6835.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 51 — DECISIONE «IN PROGRAMMA» NEL PANNELLO DEL GIARDINO
+
+- `isola_customtkinter.pyw` passa alla versione 1.8.16.
+- Dopo la risposta strutturata del Pianificatore, se Isola ha scelto di avviare un'attività di tipo Giardino, il worker pubblica sul motore delle azioni uno stato condiviso `IN_PROGRAMMA` con attività, descrizione, timestamp e scadenza.
+- La UI Qt legge lo stato condiviso ogni 150 ms. Il worker concede 350 ms prima di chiamare `start_afk()`, così il pannello può mostrare la decisione prima dell'avvio effettivo.
+- Dopo l'esito del motore, la UI passa alla vista dell'episodio reale; se l'avvio è rifiutato, mostra temporaneamente «Attività pianificata, ma non avviata» con il motivo. Se AFK viene disattivato o Emi torna durante la breve attesa, lo stato pianificato viene cancellato e non parte l'attività.
+- Non vengono usati desideri o testo narrativo come prova. La decisione è visibile soltanto quando `azione=true`, il campo attività è presente e il tipo strutturato è `giardino`.
+- La pausa di 350 ms avviene nel worker AFK, non nel thread grafico.
+
+Commit shell: `614207287356527911ac2dcdbc4f4a50523d1701`
+Blob shell: `4fe27ad60738c59cb357498151b6fc473bfb40c3`
+Commit UI: `cf49d1d3fe3637310da59993c355f2dd00aa6835`
+Blob UI: `9d78144d63c124e300fc300c05ba7b237bceae3f`
+
+Verifiche statiche: da completare con refetch finale.
+
+Non eseguiti: `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
 PASSAGGIO 50 — PANNELLO OPERATIVO DEL GIARDINO
 
