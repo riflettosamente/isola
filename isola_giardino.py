@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.6.0
-Aggiunge rielaborazione esplicita di contenuto, stato e fonti con motivazione nel diario.
-Nessuna trasformazione viene avviata automaticamente.
+Versione 0.7.0
+Aggiunge la creazione di nuove suggestioni derivate da due idee, con provenienza e collegamenti.
+Le idee originarie restano intatte.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.6.0"
+VERSIONE = "0.7.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -654,6 +654,56 @@ class ArchivioGiardino:
             "contenuto": (cartella / "sensazione.md").read_text(encoding="utf-8"),
         }
 
+    def unisci_suggestioni(
+        self,
+        primo_id: str,
+        secondo_id: str,
+        titolo: str,
+        contenuto: str,
+        interpretazione: str,
+    ) -> dict[str, Any]:
+        """Crea una nuova idea dalla rielaborazione di due suggestioni.
+
+        Le suggestioni originarie restano intatte; la nuova voce conserva
+        gli identificativi di provenienza e collegamenti bidirezionali.
+        """
+        primo = str(primo_id or "").strip()
+        secondo = str(secondo_id or "").strip()
+        if not primo or not secondo or primo == secondo:
+            raise ValueError("Servono due suggestioni distinte.")
+        nome = str(titolo or "").strip()
+        testo = str(contenuto or "").strip()
+        motivazione = str(interpretazione or "").strip()
+        if not nome or not testo or not motivazione:
+            raise ValueError("Titolo, contenuto e interpretazione sono obbligatori.")
+        cartella_primo = self._cartella_suggestione(primo)
+        cartella_secondo = self._cartella_suggestione(secondo)
+        meta_primo = _leggi_json(cartella_primo / "metadati.json")
+        meta_secondo = _leggi_json(cartella_secondo / "metadati.json")
+        fonti = list(dict.fromkeys(
+            [str(x) for x in meta_primo.get("fonti", []) if str(x).strip()]
+            + [str(x) for x in meta_secondo.get("fonti", []) if str(x).strip()]
+            + [f"suggestione:{primo}", f"suggestione:{secondo}"]
+        ))
+        nuova = self.crea_suggestione(nome, testo, fonti=fonti)
+        cartella_nuova = self._cartella_suggestione(nuova["id"])
+        metadati = _leggi_json(cartella_nuova / "metadati.json")
+        metadati["origine_suggestioni"] = [primo, secondo]
+        _scrivi_json(cartella_nuova / "metadati.json", metadati)
+        nota = f"Origine della nuova idea: {motivazione}"
+        self.collega_suggestioni(nuova["id"], primo, nota)
+        self.collega_suggestioni(nuova["id"], secondo, nota)
+        self.annota_evoluzione_suggestione(
+            nuova["id"], motivazione, categoria="associazione", fonti=fonti
+        )
+        return {
+            **nuova,
+            "origine_suggestioni": [primo, secondo],
+            "titoli_origine": [
+                str(meta_primo.get("titolo") or "Suggestione"),
+                str(meta_secondo.get("titolo") or "Suggestione"),
+            ],
+        }
     def collega_suggestioni(
         self, primo_id: str, secondo_id: str, nota: str = ""
     ) -> str:
