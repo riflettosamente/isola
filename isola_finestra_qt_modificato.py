@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.9
+version: 1.8.10
 
 1.8.8 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Il pannello mostra la nuova stesura, l'aspetto ripensato, il nucleo
