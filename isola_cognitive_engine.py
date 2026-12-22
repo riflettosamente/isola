@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.31
+version: 0.9.32
+
+0.9.32 — VALIDAZIONE EDITORIALE FINALE
+  Aggiunta valutazione conclusiva distinta dalla rilettura in corso:
+  richiede fase VALIDAZIONE, esamina il manoscritto integrale e restituisce
+  decisione, motivazione e controlli espliciti per la certificazione.
 
 0.9.31 — PROMPT DI SCRITTURA COMPLETO E RIFLESSIONE SICURA
   Corretto l'accesso alla riflessione precedente e incluso il dossier di ideazione.
@@ -2339,6 +2344,91 @@ class IsolaCognitiveEngine:
             "motivazione": motivazione, "intervento_proposto": intervento,
             "stato": "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA",
             "richiede_applicazione_esplicita": True,
+        }
+
+
+    def valuta_validazione_finale_racconto(
+        self, contesto: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Valuta l'opera completa in fase VALIDAZIONE, senza modificarla."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve un contesto del manoscritto in sola lettura.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        fase = str(metadati.get("fase") or "").strip().upper()
+        manoscritto = str(contesto.get("manoscritto") or "")
+        if not identificativo or not titolo or fase != "VALIDAZIONE" or not manoscritto.strip():
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        system_prompt = (
+            "Sei Isola, autrice e revisora finale del racconto. Valuta l'opera "
+            "completa prima della chiusura editoriale. Leggi tutto il manoscritto "
+            "fornito, senza limitarti agli ultimi capitoli e senza presumere parti "
+            "assenti. Esamina obbligatoriamente: completezza e tenuta della struttura, "
+            "continuità temporale e causale, coerenza interna, evoluzione e consistenza "
+            "dei personaggi, voce e punto di vista, ritmo, chiarezza, fili narrativi e "
+            "adeguatezza della conclusione. Confronta dossier, diario e note di Emi "
+            "quando disponibili, senza considerarli vincoli assoluti. Scegli valida "
+            "solo se l'opera è sostanzialmente completa e non presenta criticità "
+            "concrete che richiedono intervento. Se manca una conclusione, una parte "
+            "essenziale o una verifica non è possibile, scegli richiede_revisione. "
+            "Ogni controllo deve riportare un esito concreto. Non modificare né "
+            "riscrivere il testo. Rispondi solo JSON valido con decisione, motivazione, "
+            "controlli (almeno sei voci: struttura, continuità, coerenza, personaggi, "
+            "voce e conclusione) e criticita (lista)."
+        )
+        user_content = (
+            f"Titolo: {titolo}\nFase: VALIDAZIONE\n\n"
+            f"DOSSIER DI INNESCO:\n{str(contesto.get('innesco') or '')}\n\n"
+            f"IDEAZIONE:\n{str(contesto.get('ideazione') or '')}\n\n"
+            f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\n"
+            f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')}\n\n"
+            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.1, "max_tokens": 1200, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Validazione finale del racconto priva di JSON valido")
+            return None
+        decisione = str(dati.get("decisione") or "").strip().casefold()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1600]
+        controlli = dati.get("controlli")
+        criticita = dati.get("criticita")
+        richiesti = ("struttura", "continuità", "coerenza", "personaggi", "voce", "conclusione")
+        if decisione not in {"valida", "richiede_revisione"} or not motivazione:
+            return None
+        if not isinstance(controlli, list) or not isinstance(criticita, list):
+            return None
+        controlli = [str(x).strip()[:300] for x in controlli if str(x).strip()][:12]
+        criticita = [str(x).strip()[:350] for x in criticita if str(x).strip()][:8]
+        controlli_testo = " ".join(controlli).casefold()
+        if len(controlli) < 6 or any(voce not in controlli_testo for voce in richiesti):
+            return None
+        if decisione == "richiede_revisione" and not criticita:
+            return None
+        if decisione == "valida" and criticita:
+            return None
+        return {
+            "id": identificativo, "titolo": titolo, "decisione": decisione,
+            "motivazione": motivazione, "controlli": controlli, "criticita": criticita,
+            "stato": "VALIDAZIONE_FINALE_NON_REGISTRATA",
+            "richiede_registrazione_esplicita": True,
         }
 
 
