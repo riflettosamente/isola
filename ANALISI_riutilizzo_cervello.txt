@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 936e05573311cf6d1e52b97cca0aba7b5d874549.
+- Snapshot del codice analizzato: d6c2e1d1ad805dd314ae02d2bfe8d53e5c88c0a2.
 - L'ultimo passaggio aggiunge il Registro delle Sensazioni persistente e la sua consultazione read-only nel Giardino delle Possibilità; Chat e altre pagine restano separate.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
