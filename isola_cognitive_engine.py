@@ -2771,8 +2771,8 @@ class IsolaCognitiveEngine:
                             break
                 if interpretation.get("category"):
                     intuition_type = interpretation["category"]
-                emotion_free = interpretation.get("emotion_free", "")
-                category_free = interpretation.get("category_free", "")
+                emotion_free = interpretation.get("emotion_free") or emotion
+                category_free = interpretation.get("category_free") or intuition_type or ""
                 theme = interpretation.get("theme", "")
 
             # Il badge "corpo" lo decide l'interprete semantico (per senso,
