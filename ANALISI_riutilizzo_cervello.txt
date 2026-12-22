@@ -1,6 +1,6 @@
-version: 2.93.0
+version: 2.94.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.93.0 — 22-12-2026
+Versione: 2.94.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -2379,3 +2379,19 @@ Sono rimasti nel metodo orchestratore il gate AFK, la finestra di assenza, la ma
 **Controlli statici:** 9 controlli mirati su deleghe, callback, ramo annullamento, avvio azione, rifiuto e gestione errore del Pianificatore; tutti positivi.
 
 **Non eseguiti:** `py_compile`, test automatici, test di integrazione o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 11 — STATI E SCRITTURE SINCRONIZZATI IN isola_intuizioni.jsonl
+
+**Codice su main:** commit finale `cdda6709d3b3412fa5a86c1853987723d6565bd8`.
+
+- `isola_memoria.py` v0.3.2 esporta `LOCK_INTUIZIONI`, un `threading.RLock` condiviso dai componenti che aggiornano l'archivio.
+- `isola_cognitive_engine.py` v0.9.4 protegge con il lock l'intera transazione di finalizzazione: lettura dei record, marcatura d'uso, avanzamento, consolidamento e scrittura atomica.
+- `isola_strumento_memoria_cognitiva.py` v0.3.6 usa lo stesso lock per l'intero ciclo lettura-modifica-scrittura. La funzione pubblica `marca_intuizione_esplorata()` resta disponibile per compatibilità, ma ora porta lo stato a `ARCHIVED`.
+- Stati canonici: `AVAILABLE` e `RESTING` sono aperti; `ARCHIVED` è chiuso. Il vecchio `UNEXPLORED` viene accettato come alias storico di `AVAILABLE`; il vecchio `EXPLORED` viene trattato dal motore come già archiviato, senza migrazione distruttiva.
+- Le letture in cache del motore rilevano le sostituzioni esterne tramite la firma del file (`mtime_ns`, dimensione); il tool continua a pubblicare con file temporaneo, `fsync` e `os.replace`.
+- Il lock coordina i writer nello stesso processo Python; non è un lock inter-processo. Il runtime attuale condivide i moduli tra motore e tool.
+
+**Verifiche statiche:** controllo di import e definizione del lock condiviso; controllo dei due percorsi di scrittura; controllo degli stati canonici e degli alias legacy; controllo dei filtri del motore per escludere `EXPLORED` e `ARCHIVED`; controllo delle versioni e dei blob su GitHub.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti con thread, test di integrazione o prova runtime Windows/LM Studio.
