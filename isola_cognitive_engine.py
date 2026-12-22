@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.7
+version: 0.9.8
+
+0.9.8 — SCORING SOBRIO E ANTI-DUPLICATO ESTESO
+  Lo score non premia più la punteggiatura e limita il contributo della
+  lunghezza; valorizza invece segnali corporei espliciti. Il filtro
+  anti-duplicato confronta gli ultimi 20 pensieri con similarità testuale
+  e Jaccard sulle parole significative.
 
 0.9.7 — ARCHIVIO PENSIERI LIMITATO A 100 RECORD
   isola_thoughts.jsonl conserva i 100 pensieri cronologicamente più recenti.
@@ -1433,7 +1439,7 @@ class IsolaCognitiveEngine:
 
     def _calculate_thought_score(self, record: dict) -> int:
         score = 0
-        text = record.get("thought", "")
+        text = str(record.get("thought") or "")
         emotion = record.get("emotion", "")
         sources = record.get("sources", {})
 
@@ -1444,9 +1450,12 @@ class IsolaCognitiveEngine:
             score += 10
         if sources.get("has_internal_memory"):
             score += 5
-        score += min(len(text) // 20, 15)
-        if "?" in text or "..." in text:
-            score += 5
+        # La lunghezza contribuisce poco e si satura presto: la verbosita'
+        # non deve diventare un indicatore artificiale di qualita'.
+        score += min(len(text) // 80, 5)
+        # Un segnale corporeo esplicito e' un'informazione interiore concreta.
+        if sources.get("corpo") or record.get("corpo_parola"):
+            score += 8
         return score
 
     def _calculate_intuition_score(self, record: dict) -> int:
@@ -1680,6 +1689,22 @@ class IsolaCognitiveEngine:
     def _normalized_similarity(first: str, second: str) -> float:
         normalize = lambda value: re.sub(r"\s+", " ", value.casefold()).strip()
         return SequenceMatcher(None, normalize(first), normalize(second)).ratio()
+
+    @staticmethod
+    def _thought_token_similarity(first: str, second: str) -> float:
+        def tokens(value: str) -> set[str]:
+            parole = re.findall(r"\\w+", str(value or "").casefold())
+            return {
+                parola for parola in parole
+                if len(parola) > 2 and parola not in STOPWORDS
+            }
+
+        parole_a = tokens(first)
+        parole_b = tokens(second)
+        if len(parole_a) < 4 or len(parole_b) < 4:
+            return 0.0
+        unione = parole_a | parole_b
+        return len(parole_a & parole_b) / len(unione) if unione else 0.0
 
     def _save_or_consolidate_intuition(
         self,
@@ -2702,10 +2727,11 @@ class IsolaCognitiveEngine:
             # chiamata al modello.
             ultimi = [
                 str(r.get("thought") or "")
-                for r in self._read_thoughts(copy_records=False)[-8:]
+                for r in self._read_thoughts(copy_records=False)[-20:]
             ]
             if any(
                 self._normalized_similarity(thought_text, precedente) >= 0.80
+                or self._thought_token_similarity(thought_text, precedente) >= 0.72
                 for precedente in ultimi
             ):
                 LOGGER.info(
