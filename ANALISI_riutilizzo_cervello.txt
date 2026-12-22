@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 67, commit a8a5670773e46772545ae240979bd6827d66949b.
+- Snapshot del codice analizzato: Passaggio 68, codice aggiornato sul branch main fino al commit 8d88d4cb16e8877e97c15b83f6493225b068babd.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -3483,5 +3483,5 @@ PASSAGGIO 68 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI
 - `isola_finestra_qt_modificato.py` passa alla versione 1.8.8. Il pannello Attività di Isola mostra il confronto in corso, l'esito, la motivazione e le criticità residue.
 - Il ciclo non avvia ulteriori riscritture automatiche: evita iterazioni senza limite. Se Isola non può concludere il confronto, il manoscritto corrente e la versione precedente restano disponibili nell'archivio.
 
-**Controlli statici:** da eseguire dopo il commit e il refetch finale.
+**Controlli statici:** 15/15 asserzioni mirate positive dopo refetch finale di tutti e sei i file: versioni, API, validazione, idempotenza, confronto, collegamento AFK, stati UI e documentazione.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
