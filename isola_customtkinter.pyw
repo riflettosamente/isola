@@ -2,6 +2,10 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.8.23
 
+1.8.23 — RILETTURA CRITICA DOPO LA SCRITTURA
+  Dopo aver salvato un passaggio, rilegge il manoscritto effettivo, registra
+  l'esito e non avvia una seconda scrittura nella stessa iniziativa.
+
 1.8.21 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Se Isola decide rielabora, prepara una nuova stesura, conserva la versione
   precedente e salva solo dopo i controlli di coerenza e cancellazione.
