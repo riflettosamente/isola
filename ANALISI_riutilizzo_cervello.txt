@@ -1,6 +1,6 @@
-version: 3.39.0
+version: 3.40.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.39.0 — 22-12-2026
+Versione: 3.40.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,23 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 55 63e2ef56ed5dba46b56e2d42127ff8cf2d5dc7ad.
+- Snapshot del codice analizzato: commit Passaggio 57 007aae2ec7a0dd07a13e9e0ccf7dace7d1d15acf.
+- Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. La sospensione resta attiva anche se l'episodio è in pausa o in attesa di Emi; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita dal Giardino.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 57 — ESCLUSIVITÀ OPERATIVA DEL GIARDINO
+
+- `isola_controllore.py` passa alla versione 1.6.9.
+- Il Controllore riconosce il contesto Giardino tramite l'episodio reale del motore azioni: requester `isola`, `attivita_tipo` `giardino` e stato non terminale.
+- Il ciclo autonomo dei Pensieri non avvia nuovi worker finché l'episodio resta attivo. La condizione comprende anche gli episodi sospesi o in attesa di Emi; mettere in pausa il lavoro non riattiva i Pensieri.
+- Un worker dei Pensieri già in corso riceve il segnale di annullamento e il risultato non viene accodato se il Giardino è nel frattempo diventato operativo.
+- I pensieri già presenti in coda non vengono consumati né mostrati durante il Giardino; restano disponibili alla sua conclusione.
+- Il controllo non dipende dal tab Qt selezionato e non modifica chat, memoria, recupero dei ricordi, iniziative AFK o motore delle azioni.
+
+Controlli statici: da completare con refetch finale.
+Non eseguiti: `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
 
 PASSAGGIO 51 — DECISIONE «IN PROGRAMMA» NEL PANNELLO DEL GIARDINO
