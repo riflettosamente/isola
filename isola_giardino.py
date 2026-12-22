@@ -1,0 +1,369 @@
+"""
+isola_giardino.py — persistenza del Giardino delle Possibilità.
+
+Versione 0.1.0
+Fondamenta documentali: racconti, versioni, suggestioni e collegamenti.
+Non avvia attività autonome, non chiama il modello e non modifica la memoria
+cognitiva o conversazionale.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import tempfile
+import unicodedata
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable, Optional
+
+
+VERSIONE = "0.1.0"
+STATI_SUGGESTIONE = frozenset({
+    "NUOVA",
+    "IN_MATURAZIONE",
+    "RIELABORATA",
+    "COLLEGATA",
+    "SVILUPPATA",
+    "IN_DISPARTE",
+    "CONCLUSA",
+})
+
+
+class ErroreGiardino(Exception):
+    """Errore esplicito nella gestione dell'archivio creativo."""
+
+
+def _ora_iso() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def _slug(testo: str) -> str:
+    normalizzato = unicodedata.normalize("NFKD", str(testo or ""))
+    ascii_testo = normalizzato.encode("ascii", "ignore").decode("ascii")
+    risultato = re.sub(r"[^a-zA-Z0-9]+", "-", ascii_testo).strip("-").lower()
+    return risultato[:64].strip("-") or "senza-titolo"
+
+
+def _scrivi_atomico(percorso: Path, contenuto: str) -> None:
+    percorso.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporaneo = tempfile.mkstemp(
+        prefix=f".{percorso.name}.",
+        suffix=".tmp",
+        dir=str(percorso.parent),
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as file:
+            file.write(str(contenuto))
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporaneo, percorso)
+    except Exception:
+        try:
+            os.unlink(temporaneo)
+        except OSError:
+            pass
+        raise
+
+
+def _leggi_json(percorso: Path) -> dict[str, Any]:
+    try:
+        valore = json.loads(percorso.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ErroreGiardino(
+            f"Metadati non leggibili: {percorso.name}"
+        ) from exc
+    if not isinstance(valore, dict):
+        raise ErroreGiardino(f"Formato metadati non valido: {percorso.name}")
+    return valore
+
+
+def _scrivi_json(percorso: Path, valore: dict[str, Any]) -> None:
+    testo = json.dumps(valore, ensure_ascii=False, indent=2, sort_keys=True)
+    _scrivi_atomico(percorso, testo + "\n")
+
+
+class ArchivioGiardino:
+    """Accesso ai documenti persistenti del Giardino.
+
+    La cartella predefinita è 'Racconti' accanto ai moduli dell'applicazione.
+    ISOLA_RACCONTI_DIR può indicare una cartella diversa. La costruzione
+    dell'oggetto non crea cartelle: la creazione è esplicita con inizializza().
+    """
+
+    def __init__(self, radice: Optional[str | Path] = None) -> None:
+        configurata = radice or os.environ.get("ISOLA_RACCONTI_DIR")
+        self.radice = (
+            Path(configurata).expanduser()
+            if configurata
+            else Path(__file__).resolve().parent / "Racconti"
+        )
+
+    @property
+    def in_lavorazione(self) -> Path:
+        return self.radice / "In lavorazione"
+
+    @property
+    def archivio_racconti(self) -> Path:
+        return self.radice / "Archivio"
+
+    @property
+    def giardino(self) -> Path:
+        return self.radice / "Giardino"
+
+    @property
+    def suggestioni(self) -> Path:
+        return self.giardino / "suggestioni"
+
+    @property
+    def collegamenti(self) -> Path:
+        return self.giardino / "collegamenti"
+
+    @property
+    def archivio_suggestioni(self) -> Path:
+        return self.giardino / "archivio"
+
+    def inizializza(self) -> dict[str, str]:
+        """Crea soltanto la struttura di cartelle, senza sovrascrivere file."""
+        cartelle = (
+            self.radice,
+            self.in_lavorazione,
+            self.archivio_racconti,
+            self.suggestioni,
+            self.collegamenti,
+            self.archivio_suggestioni,
+        )
+        for cartella in cartelle:
+            cartella.mkdir(parents=True, exist_ok=True)
+        return {nome: str(path) for nome, path in (
+            ("radice", self.radice),
+            ("in_lavorazione", self.in_lavorazione),
+            ("archivio_racconti", self.archivio_racconti),
+            ("suggestioni", self.suggestioni),
+            ("collegamenti", self.collegamenti),
+            ("archivio_suggestioni", self.archivio_suggestioni),
+        )}
+
+    def _cartella_racconto(self, identificativo: str) -> Path:
+        chiave = str(identificativo or "").strip()
+        if not re.fullmatch(r"[a-f0-9]{12}", chiave):
+            raise ErroreGiardino("Identificativo racconto non valido.")
+        for base in (self.in_lavorazione, self.archivio_racconti):
+            if not base.exists():
+                continue
+            for cartella in base.iterdir():
+                if not cartella.is_dir():
+                    continue
+                metadati = cartella / "metadati.json"
+                if metadati.exists() and _leggi_json(metadati).get("id") == chiave:
+                    return cartella
+        raise FileNotFoundError(f"Racconto non trovato: {chiave}")
+
+    def crea_racconto(self, titolo: str) -> dict[str, str]:
+        """Crea un progetto narrativo vuoto, pronto per l'ideazione."""
+        self.inizializza()
+        nome = str(titolo or "").strip()
+        if not nome:
+            raise ValueError("Il titolo del racconto non può essere vuoto.")
+        identificativo = uuid.uuid4().hex[:12]
+        cartella = self.in_lavorazione / f"{_slug(nome)}--{identificativo}"
+        cartella.mkdir(parents=False, exist_ok=False)
+        (cartella / "versioni").mkdir()
+        ora = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", {
+            "id": identificativo,
+            "titolo": nome,
+            "stato": "IDEAZIONE",
+            "fase": "IDEAZIONE",
+            "creato_il": ora,
+            "aggiornato_il": ora,
+        })
+        _scrivi_atomico(
+            cartella / "racconto.md",
+            f"# {nome}\n\n",
+        )
+        _scrivi_atomico(
+            cartella / "diario_lavoro.md",
+            f"# Diario di bordo: {nome}\n\n",
+        )
+        _scrivi_atomico(
+            cartella / "appunti_Emi.md",
+            f"# Appunti di Emi: {nome}\n\n",
+        )
+        return {
+            "id": identificativo,
+            "titolo": nome,
+            "cartella": str(cartella),
+        }
+
+    def salva_racconto(self, identificativo: str, contenuto: str) -> str:
+        """Salva il manoscritto corrente senza creare versioni automatiche."""
+        cartella = self._cartella_racconto(identificativo)
+        _scrivi_atomico(cartella / "racconto.md", str(contenuto or ""))
+        metadati = _leggi_json(cartella / "metadati.json")
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return str(cartella / "racconto.md")
+
+    def crea_versione_racconto(
+        self, identificativo: str, nota: str = ""
+    ) -> dict[str, str]:
+        """Conserva uno snapshot esplicito del manoscritto corrente."""
+        cartella = self._cartella_racconto(identificativo)
+        manoscritto = cartella / "racconto.md"
+        testo = manoscritto.read_text(encoding="utf-8") if manoscritto.exists() else ""
+        versioni = cartella / "versioni"
+        versioni.mkdir(parents=True, exist_ok=True)
+        numeri = []
+        for file in versioni.glob("versione_*.md"):
+            match = re.fullmatch(r"versione_(\d{3,})\.md", file.name)
+            if match:
+                numeri.append(int(match.group(1)))
+        numero = max(numeri, default=0) + 1
+        destinazione = versioni / f"versione_{numero:03d}.md"
+        _scrivi_atomico(destinazione, testo)
+        if nota:
+            _scrivi_atomico(
+                versioni / f"versione_{numero:03d}.nota.md",
+                str(nota).strip() + "\n",
+            )
+        return {"numero": f"{numero:03d}", "percorso": str(destinazione)}
+
+    def _cartella_suggestione(self, identificativo: str) -> Path:
+        chiave = str(identificativo or "").strip()
+        if not re.fullmatch(r"[a-f0-9]{12}", chiave):
+            raise ErroreGiardino("Identificativo suggestione non valido.")
+        for base in (self.suggestioni, self.archivio_suggestioni):
+            cartella = base / chiave
+            if cartella.is_dir():
+                return cartella
+        raise FileNotFoundError(f"Suggestione non trovata: {chiave}")
+
+    def crea_suggestione(
+        self,
+        titolo: str,
+        contenuto: str,
+        fonti: Optional[Iterable[str]] = None,
+    ) -> dict[str, str]:
+        """Conserva una suggestione senza trasformarla in un racconto."""
+        self.inizializza()
+        nome = str(titolo or "").strip() or "Suggestione senza titolo"
+        identificativo = uuid.uuid4().hex[:12]
+        cartella = self.suggestioni / identificativo
+        cartella.mkdir(parents=False, exist_ok=False)
+        ora = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", {
+            "id": identificativo,
+            "titolo": nome,
+            "stato": "NUOVA",
+            "creato_il": ora,
+            "aggiornato_il": ora,
+            "fonti": [str(x) for x in (fonti or []) if str(x).strip()],
+            "racconto_collegato": None,
+        })
+        _scrivi_atomico(
+            cartella / "suggestione.md",
+            f"# {nome}\n\n{str(contenuto or '').strip()}\n",
+        )
+        _scrivi_atomico(cartella / "evoluzione.md", f"# Evoluzione: {nome}\n\n")
+        return {
+            "id": identificativo,
+            "titolo": nome,
+            "cartella": str(cartella),
+        }
+
+    def aggiorna_suggestione(
+        self,
+        identificativo: str,
+        *,
+        contenuto: Optional[str] = None,
+        stato: Optional[str] = None,
+        fonti: Optional[Iterable[str]] = None,
+    ) -> str:
+        cartella = self._cartella_suggestione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        if stato is not None:
+            nuovo_stato = str(stato).strip().upper()
+            if nuovo_stato not in STATI_SUGGESTIONE:
+                raise ValueError(f"Stato suggestione non valido: {stato}")
+            metadati["stato"] = nuovo_stato
+        if fonti is not None:
+            metadati["fonti"] = [
+                str(x) for x in fonti if str(x).strip()
+            ]
+        if contenuto is not None:
+            _scrivi_atomico(cartella / "suggestione.md", str(contenuto))
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return str(cartella)
+
+    def archivia_suggestione(self, identificativo: str) -> str:
+        """Sposta una suggestione conclusa nell'archivio, senza eliminarla."""
+        sorgente = self._cartella_suggestione(identificativo)
+        if sorgente.parent == self.archivio_suggestioni:
+            return str(sorgente)
+        metadati = _leggi_json(sorgente / "metadati.json")
+        metadati["stato"] = "CONCLUSA"
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(sorgente / "metadati.json", metadati)
+        destinazione = self.archivio_suggestioni / sorgente.name
+        self.archivio_suggestioni.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(sorgente), str(destinazione))
+        return str(destinazione)
+
+    def elenca_suggestioni(self, includi_archivio: bool = False) -> list[dict[str, Any]]:
+        """Restituisce metadati, senza caricare i manoscritti."""
+        basi = [self.suggestioni]
+        if includi_archivio:
+            basi.append(self.archivio_suggestioni)
+        risultati = []
+        for base in basi:
+            if not base.exists():
+                continue
+            for cartella in sorted(base.iterdir(), key=lambda p: p.name):
+                file_meta = cartella / "metadati.json"
+                if cartella.is_dir() and file_meta.is_file():
+                    risultati.append(_leggi_json(file_meta))
+        risultati.sort(
+            key=lambda x: str(x.get("aggiornato_il", "")),
+            reverse=True,
+        )
+        return risultati
+
+    def collega_suggestioni(
+        self, primo_id: str, secondo_id: str, nota: str = ""
+    ) -> str:
+        """Registra un collegamento esplicito e bidirezionale tra due idee."""
+        if primo_id == secondo_id:
+            raise ValueError("Una suggestione non può essere collegata a sé stessa.")
+        self._cartella_suggestione(primo_id)
+        self._cartella_suggestione(secondo_id)
+        self.collegamenti.mkdir(parents=True, exist_ok=True)
+        coppia = sorted((str(primo_id), str(secondo_id)))
+        nome = f"{coppia[0]}_{coppia[1]}.json"
+        percorso = self.collegamenti / nome
+        if percorso.exists():
+            return str(percorso)
+        _scrivi_json(percorso, {
+            "id": uuid.uuid4().hex[:12],
+            "suggestioni": coppia,
+            "nota": str(nota or "").strip(),
+            "creato_il": _ora_iso(),
+        })
+        return str(percorso)
+
+    def elenca_collegamenti(self, identificativo: str) -> list[dict[str, Any]]:
+        self._cartella_suggestione(identificativo)
+        risultati = []
+        if not self.collegamenti.exists():
+            return risultati
+        for file in self.collegamenti.glob("*.json"):
+            record = _leggi_json(file)
+            if identificativo in record.get("suggestioni", []):
+                risultati.append(record)
+        return risultati
