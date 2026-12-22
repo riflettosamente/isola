@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.20
+version: 1.8.21
+
+1.8.21 — CONSULTAZIONE VISIBILE DOPO IL PASSO FISICO
+  Se il passo AFK termina mentre il worker continua la consultazione, la
+  scheda mantiene visibile l'operazione finché resta attivo il contesto Giardino.
 
 1.8.20 — ESITO DELLA CONSULTAZIONE AFK NON DISPONIBILE
   Il pannello Giardino mostra quando non è stato trovato materiale testuale leggibile.
@@ -2000,11 +2004,23 @@ class FinestraQt(QMainWindow):
         # La card operativa legge soltanto l'episodio AFK già creato dal
         # motore delle azioni. Una frase del Planner, da sola, non basta.
         episodio = getattr(getattr(self.ctrl, "azioni", None), "episode", None)
-        attivo = (
+        episodio_giardino_afk = (
             isinstance(episodio, dict)
             and episodio.get("type") == "AFK"
             and episodio.get("attivita_tipo") == "giardino"
-            and episodio.get("status") == "IN_CORSO"
+        )
+        presenza_giardino = bool(
+            getattr(self.ctrl, "giardino_operativo", False)
+        )
+        attivo = (
+            episodio_giardino_afk
+            and (
+                episodio.get("status") == "IN_CORSO"
+                or (
+                    episodio.get("status") == "COMPLETATO"
+                    and presenza_giardino
+                )
+            )
         )
         pianificata = getattr(
             getattr(self.ctrl, "azioni", None),
