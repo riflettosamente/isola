@@ -1,6 +1,6 @@
-version: 3.02.0
+version: 3.03.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.02.0 — 22-12-2026
+Versione: 3.03.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 4911eeaa1a89ca89b14473289e2a8fb5e0e3d6c9.
+- Snapshot del codice analizzato: 6001d116af38bb88953081d8d68a6abb8d299f82.
 - Gli ultimi passaggi aggiornano lo streaming Qt e proteggono la retention e l'accesso concorrente a isola_thoughts.jsonl.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -44,9 +44,9 @@ isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.2     Episodi operativi e passi
 isola_conversazione.py           0.5.37     Chat, prompt, strumenti
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
-isola_memoria.py                 0.3.3      SQLite, proiezione, lettura JSONL a ritroso e lock intuizioni
+isola_memoria.py                 0.3.4      SQLite, proiezione, lettura JSONL a ritroso e lock intuizioni
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.5      Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.9.7      Nucleo cognitivo, cache e letture mirate
 isola_strumento_memoria_cognitiva.py 0.3.7  Diari, intuizioni e memoria cognitiva
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
 
@@ -2614,4 +2614,28 @@ Controlli statici: 10/10 positivi su versioni, lock condiviso, letture
 protette, transazione di salvataggio, finestra cronologica e potatura.
 
 Non eseguiti: py_compile, test retention con fixture oltre 500 record,
+test concorrenti o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 19 — ARCHIVIO DEI PENSIERI LIMITATO A 100 RECORD
+
+22-12-2026 · branch main · isola_cognitive_engine.py 0.9.7
+
+- Il limite predefinito di _save_thought() passa da 500 a 100 record.
+- Quando l'archivio supera il limite, vengono conservati esclusivamente
+  i 100 pensieri cronologicamente più recenti, in ordine cronologico.
+- Rimossa la selezione dei record da conservare tramite score: con un
+  archivio così compatto prevale la continuità temporale.
+- I punteggi già presenti nei record non vengono cancellati; il calcolo
+  dello score per i nuovi pensieri resta invariato per gli altri usi.
+- Nessuna cancellazione preventiva: i record storici vengono potati
+  soltanto al successivo salvataggio di un pensiero.
+- LOCK_THOUGHTS e la scrittura atomica restano invariati.
+
+Codice:
+- isola_cognitive_engine.py 0.9.7, commit
+  6001d116af38bb88953081d8d68a6abb8d299f82, blob
+  325a88562f07d44f1bae996b5166d665f8832e0f.
+
+Non eseguiti: py_compile, test automatici con archivio oltre 100 record,
 test concorrenti o prova runtime Windows/LM Studio.
