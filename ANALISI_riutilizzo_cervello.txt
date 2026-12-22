@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 52 7afa9b037b9dad9009b9f786e955916bea1e6179.
+- Snapshot del codice analizzato: commit codice Passaggio 52 ae6742b079a4f0e4617a1a40c7e93e1d90830520.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
