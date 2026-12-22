@@ -1,6 +1,6 @@
-version: 2.90.0
+version: 2.91.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.90.0 — 22-12-2026
+Versione: 2.91.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -2309,3 +2309,39 @@ vuoto e assenza di intuizioni mantenuti distinti.
 
 Non eseguiti: py_compile, test su JSONL campione con righe malformate,
 test su file con righe piu' grandi del blocco, test runtime.
+
+
+PASSAGGIO 10 — LETTURE LIMITATE NEL CONTROLLore
+22-12-2026 · branch main · ottimizzazione I/O e memoria
+
+In `_salva_resoconto()`, il recupero della richiesta originale di Emi
+usa ora `ultimi_messaggi_chat(limite=100)`: SQLite applica filtri e LIMIT
+prima di restituire le righe. La scansione inversa resta confinata alla
+finestra recente, senza materializzare l'intero archivio.
+
+In `isola_memoria.py` sono stati aggiunti:
+- `leggi_ultimi_jsonl()`: lettura binaria a ritroso per blocchi, con
+  limite e record dict validi restituiti dal più recente;
+- `conta_jsonl()`: conteggio streaming dei record dict validi, senza
+  conservare l'archivio in RAM.
+
+Il Controllore usa il lettore limitato in `pensieri()` e il conteggio
+streaming in `statistiche_memoria()`. `desideri()` accetta facoltativamente
+la lista di intuizioni già caricata; le statistiche la riutilizzano,
+evitando una seconda lettura di `isola_intuizioni.jsonl`. Le chiamate
+esterne a `desideri()` senza argomenti conservano il comportamento.
+
+Codice:
+- `isola_memoria.py` 0.3.1, commit
+  `03b8afd60196f372be9804e9388125417e16fba9`, blob
+  `7425d97cf2d180f2f9b1fd7bf42de1bc2ec1db0c`.
+- `isola_controllore.py` 1.4.9, commit
+  `cfbaedf31b490bc6ed82653fb2694284d5e22683`, blob
+  `0bd433fbe3e1408143c1cbcaf06ded67470e1217`.
+
+Controlli statici: versione dei due moduli; query SQL limitata;
+lettura JSONL a ritroso; conteggio streaming; riuso della lista intuizioni;
+assenza della precedente lettura completa in `_salva_resoconto()`.
+
+Non eseguiti: `py_compile`, test unitari su file JSONL, confronto
+funzionale con SQLite reale o prova runtime Windows.
