@@ -1,6 +1,6 @@
-version: 2.89.0
+version: 2.90.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.89.0 — 22-12-2026
+Versione: 2.90.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 33e1a87cf67f3a0088696bdec6d55343b172b50f.
+- Snapshot del codice analizzato: c792a23571cecc1d7d60679d44aa0b1e537fc1be.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -37,9 +37,34 @@ isola_conversazione.py           0.5.36     Chat, prompt, strumenti
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
 isola_memoria.py                 0.3.0      SQLite, proiezione e lettore OWUI read-only
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.2      Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.9.3      Nucleo cognitivo, cache e letture mirate
 isola_strumento_memoria_cognitiva.py 0.3.5  Diari, intuizioni e memoria cognitiva
 isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
+
+
+PASSAGGIO 9 — RIMOZIONE RESIDUI DEL FOCUS FINESTRA
+22-12-2026 · branch main · isola_cognitive_engine.py 0.9.3
+
+Rimossi DNA_PROMPT_FOLDER e DNA_PROMPT_PREFIXES dalla classe base e
+dalla sottoclasse Cognizione: erano dichiarati ma non consultati.
+Rimossi pubblica_stato_finestra(), _senza_focus_da() e i relativi campi
+di stato: la UI Qt corrente non pubblica il focus e nessun modulo dei
+14 sorgenti del progetto richiamava questa API. Il gate dei pensieri
+mantiene la stessa condizione effettiva del runtime corrente: chat attiva
+oppure inattività inferiore a SOGLIA_PENSIERO_S.
+
+self.memoria è stato mantenuto: contesto_iniziativa_autonoma() lo usa
+per recuperare attività e conversazioni dall'archivio. Anche gli import
+requests e la sottoclasse Cognizione restano necessari.
+
+Codice: commit c792a23571cecc1d7d60679d44aa0b1e537fc1be,
+blob 1d32505700055700d4505d1720e340dd96a1ef70.
+
+Controlli statici sui 14 sorgenti: nessun riferimento esterno alla vecchia
+API focus; costanti DNA senza callsite; memoria mantenuta e usata;
+gate chat/inattività preservato. Non ancora eseguiti py_compile,
+test automatici, confronto runtime o prova H24.
+
 
 PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
 21-12-2026 · branch main · isola_conversazione.py 0.5.28
