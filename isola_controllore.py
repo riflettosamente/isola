@@ -1993,8 +1993,18 @@ class Controllore:
     def _aggiorna_stato_afk_report(self, episode_id: str, stato: str) -> None:
         """Aggiorna la scheda AFK solo se riguarda ancora la stessa decisione."""
         decisione = getattr(self, "afk", None)
-        if (isinstance(decisione, dict)
-                and str(decisione.get("episode_id") or "") == str(episode_id)):
+        if not isinstance(decisione, dict):
+            return
+        id_episodio = str(decisione.get("episode_id") or "")
+        quando = str(decisione.get("quando") or "")
+        chiavi_contatto = set()
+        if quando:
+            suffisso = quando.replace(":", "").replace(" ", "-")
+            chiavi_contatto = {
+                "contatto-afk-" + suffisso,
+                "contatto-afk-fine-" + suffisso,
+            }
+        if str(episode_id) == id_episodio or str(episode_id) in chiavi_contatto:
             decisione["stato"] = str(stato)
 
     def _invia_report_tempo_libero_pendenti(self) -> bool:
@@ -2496,6 +2506,7 @@ class Controllore:
             pendenti = self._report_tempo_libero_pendenti
             if chiave not in pendenti:
                 pendenti[chiave] = "\n".join(parti)
+        self._aggiorna_stato_afk_report(chiave, "report in attesa")
 
     def registra_conclusione_condivisa_afk(self, precedente: dict) -> None:
         """Accoda il resoconto di un'attività condivisa mantenuta in AFK.
@@ -2546,6 +2557,7 @@ class Controllore:
                 return
             registrati.add(chiave)
             self._report_tempo_libero_pendenti[chiave] = "\n".join(parti)
+        self._aggiorna_stato_afk_report(chiave, "report in attesa")
         LOGGER.info("resoconto attività condivisa AFK accodato: %s", chiave[-16:])
         try:
             self._invia_report_tempo_libero_pendenti()
@@ -2854,9 +2866,15 @@ class Controllore:
                  if riga.strip().startswith("ID episodio:")),
                 "",
             )
-            if id_decisione and id_decisione in {
-                str(x) for x in (escludi_episode_ids or set())
-            }:
+            esclusi_decisione = {str(x) for x in (escludi_episode_ids or set())}
+            ts_decisione = str(record.get("ts") or "")
+            suffisso_decisione = ts_decisione.replace(":", "").replace(" ", "-")
+            chiavi_contatto = {
+                "contatto-afk-" + suffisso_decisione,
+                "contatto-afk-fine-" + suffisso_decisione,
+            } if suffisso_decisione else set()
+            if ((id_decisione and id_decisione in esclusi_decisione)
+                    or bool(chiavi_contatto & esclusi_decisione)):
                 continue
             righe_dec = [riga.strip()
                          for riga in testo_decisione.split("\n")
