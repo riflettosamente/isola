@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (21-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** fdd2339af7805052300b6c9375c6f6e0d339236b
-**Ultimo passaggio:** ordinamento cronologico e limiti per la ricerca nei diari.
+**HEAD codice:** bc8cd2d1b4ce2dcdd05b498657d04eb4958eb911
+**Ultimo passaggio:** pulizia rapida parser JSON, handler HTTP e lettore JSONL.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -1681,3 +1681,18 @@ Modifiche:
 **Controlli statici:** verificati helper di ordinamento, entrambi i callsite, singolo passaggio di normalizzazione, limiti e messaggio di output parziale.
 
 **Non eseguiti:** `py_compile`, test automatici, fixture diari o prova runtime.
+
+
+## Pulizia rapida parser JSON, handler HTTP e lettore JSONL
+
+**Snapshot codice:** `bc8cd2d1b4ce2dcdd05b498657d04eb4958eb911`
+
+- `isola_cognitive_engine.py` v0.9.2: rimossi handler requests non raggiungibili nel percorso standard e costante DNA inutilizzata.
+- `isola_llm.py` v0.2.1: aggiunto fast path `json.loads` per JSON pulito, con parser bilanciato come fallback.
+- `isola_strumento_memoria_cognitiva.py` v0.3.4: sostituito il lettore locale con `isola_memoria.leggi_jsonl`; mantenuto filtro dict nei callsite.
+
+**Commit:** `d2cb99b85ada59ef2ce41d882ce02858436c6320`, `bc8cd2d1b4ce2dcdd05b498657d04eb4958eb911`, `5b26d01e5fef4c81937529bead2e5c0521c33d43`.
+
+**Controlli statici:** assenza dei simboli rimossi, fast path/fallback presente, nessun lettore JSONL locale, callsite condivisi con filtro dict.
+
+**Non eseguiti:** `py_compile`, test unitari o runtime.
