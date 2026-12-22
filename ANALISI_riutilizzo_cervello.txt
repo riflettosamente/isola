@@ -1,6 +1,6 @@
-version: 3.24.0
+version: 3.25.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.24.0 — 22-12-2026
+Versione: 3.25.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -24,6 +24,19 @@ RIFERIMENTO
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 41 — COERENZA TRA MOVIMENTO AFK E POSIZIONE
+
+- `isola_pianificatore.py` v0.17.8 aggiunge alla decisione AFK il campo strutturato `luogo`. Isola lo valorizza soltanto quando sceglie di spostarsi fisicamente in un'altra stanza; altrimenti resta vuoto.
+- Il prompt AFK chiarisce che la frase narrativa non può annunciare uno spostamento se manca una destinazione strutturata. La destinazione rappresenta una scelta, non un arrivo già avvenuto.
+- `isola_customtkinter.pyw` v1.8.14 passa il luogo al motore delle azioni.
+- `isola_azioni.py` v0.12.4 costruisce un passo con intent `muovi` soltanto quando riceve una destinazione. La posizione autorevole continua a cambiare esclusivamente in `complete_current_step()`, tramite `_aggiorna_stanza()`, e quindi aggiorna anche la matrice esistente.
+- Se non è indicata una destinazione, l'attività resta locale e la posizione non viene dedotta dal testo della frase. Nessuna modifica alla UI, alla fonte di verità corporea o al comportamento delle attività non-AFK.
+- Nessun nuovo file, database, motore decisionale o chiamata LLM.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
 PASSAGGIO 40 — UNIFORMITÀ DEL TEMA GRAFICO QT
 
