@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.5
+version: 0.9.6
+
+0.9.6 — RETENTION E ACCESSO SINCRONIZZATO AI PENSIERI
+  La potatura conserva sempre i 150 pensieri cronologicamente più recenti;
+  lo score seleziona soltanto i record più vecchi. Letture e scrittura
+  dell'archivio condividono LOCK_THOUGHTS con Controllore e strumenti.
 
 0.9.5 — SINTESI E CONSOLIDAMENTO SICURO DELLE INTUIZIONI
   Le intuizioni archiviate (ARCHIVED/EXPLORED o con archived_at) non
@@ -229,7 +234,7 @@ import requests
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-from isola_memoria import LOCK_INTUIZIONI
+from isola_memoria import LOCK_INTUIZIONI, LOCK_THOUGHTS
 
 
 _DISCUSSION_TIMESTAMP_ONLY_RE = re.compile(
@@ -1056,7 +1061,7 @@ class IsolaCognitiveEngine:
         sua frequenza) +1 raro scelto a caso. Non e' un ordine: e' uno
         specchio. Se gli ultimi3 pensieri consecutivi hanno lo stesso tema,
         si aggiunge una nota meta-cognitiva che le restituisce la scelta."""
-        records = self._read_jsonl(self.thoughts_file, copy_records=False)
+        records = self._read_thoughts(copy_records=False)
 
         # I temi utili sono in coda: scorriamo all'indietro e ci fermiamo
         # dopo aver raccolto il pool richiesto. Così evitiamo di creare una
@@ -1322,6 +1327,13 @@ class IsolaCognitiveEngine:
             return ""
 
 
+    def _read_thoughts(self, strict: bool = False, copy_records: bool = True):
+        """Legge i pensieri sotto il lock condiviso dell'archivio."""
+        with LOCK_THOUGHTS:
+            return self._read_jsonl(
+                self.thoughts_file, strict=strict, copy_records=copy_records
+            )
+
     def _read_jsonl(
         self, path: Path, strict: bool = False, copy_records: bool = True
     ):
@@ -1445,7 +1457,7 @@ class IsolaCognitiveEngine:
         return score
 
     def get_internal_memory_context(self):
-        thoughts = self._read_jsonl(self.thoughts_file, copy_records=False)
+        thoughts = self._read_thoughts(copy_records=False)
         last_thought = ""
         self.latest_thought = ""
         self.latest_thought_emotion = ""
@@ -1606,28 +1618,33 @@ class IsolaCognitiveEngine:
         record["score"] = self._calculate_thought_score(record)
 
         try:
-            records = self._read_jsonl(self.thoughts_file, strict=True)
-            for existing in records:
-                if existing.get("score") is None:
-                    existing["score"] = self._calculate_thought_score(existing)
-            records.append(record)
-            if len(records) > max_records:
-                records.sort(
-                    key=lambda item: (
-                        item.get("score", 0),
-                        self._record_timestamp(item),
-                    ),
-                    reverse=True,
-                )
-                records = records[:max_records]
-            records.sort(key=self._record_timestamp)
-            self._atomic_write_jsonl(self.thoughts_file, records)
+            with LOCK_THOUGHTS:
+                records = self._read_thoughts(strict=True)
+                for existing in records:
+                    if existing.get("score") is None:
+                        existing["score"] = self._calculate_thought_score(existing)
+                records.append(record)
+                if len(records) > max_records:
+                    finestra_recente = min(150, max_records)
+                    records.sort(key=self._record_timestamp, reverse=True)
+                    protetti = records[:finestra_recente]
+                    precedenti = records[finestra_recente:]
+                    precedenti.sort(
+                        key=lambda item: (
+                            item.get("score", 0),
+                            self._record_timestamp(item),
+                        ),
+                        reverse=True,
+                    )
+                    records = protetti + precedenti[:max_records - len(protetti)]
+                records.sort(key=self._record_timestamp)
+                self._atomic_write_jsonl(self.thoughts_file, records)
         except OSError:
             LOGGER.exception("Pensiero non salvato per errore I/O")
 
     def get_category_stream_stats(self, active_category: str, window_size: int = 100):
         target = active_category or "SCONOSCIUTA"
-        records = self._read_jsonl(self.thoughts_file, copy_records=False)
+        records = self._read_thoughts(copy_records=False)
         if not records:
             return 0.0, "→", 0.0
 
@@ -2692,7 +2709,7 @@ class IsolaCognitiveEngine:
             # chiamata al modello.
             ultimi = [
                 str(r.get("thought") or "")
-                for r in self._read_jsonl(self.thoughts_file, copy_records=False)[-8:]
+                for r in self._read_thoughts(copy_records=False)[-8:]
             ]
             if any(
                 self._normalized_similarity(thought_text, precedente) >= 0.80
