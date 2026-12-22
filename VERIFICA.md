@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.15 | `9e44f507fddb9cce212fa90915891588af45a282` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
-| `isola_giardino.py` | 1.7.0 | `24359d4cc30807593d7908a3df39871e2298164a` |
+| `isola_giardino.py` | 1.7.0 | `17d7ec3ed57e0145749bb61a7bd89a9fa2710841` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -42,9 +42,9 @@
 ## Passaggio 60 — API autoriali e descrizione del racconto
 
 **Codice:**
-- `isola_giardino.py` 1.7.0, blob `24359d4cc30807593d7908a3df39871e2298164a`.
+- `isola_giardino.py` 1.7.0, blob `17d7ec3ed57e0145749bb61a7bd89a9fa2710841`.
 - `isola_finestra_qt_modificato.py` 1.8.5, blob `a971245ba62c159474025b201bf27d4c142e63c2`.
-- Commit archivio: `8cd91b399f949a4db80878297dd189933811454d`.
+- Commit archivio e coerenza frontespizio: `c72cdb12ae825a888ae5a6821d93635dffd8a6ad`.
 - Commit UI: `35be241adc2b7360cc6ce88e9540f974d771e675`.
 
 - `aggiorna_metadati_racconto()` aggiorna titolo e descrizione mantenendo invariato l'identificativo e il percorso del racconto.
