@@ -1,6 +1,6 @@
-version: 3.35.0
+version: 3.36.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.35.0 — 22-12-2026
+Versione: 3.36.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 52 ae6742b079a4f0e4617a1a40c7e93e1d90830520.
-- Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
+- Snapshot del codice analizzato: commit codice Passaggio 53 d0fc87bb5d564117ab67f550bdee23ed07069083.
+- Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
 
@@ -3230,3 +3230,16 @@ PASSAGGIO 52 — MATERIALE SCELTO E CONSULTAZIONE VISIBILE NEL GIARDINO
 
 **Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 53 — IL MATERIALE DEL GIARDINO ENTRA NEL CICLO DEI PENSIERI
+
+- `isola_cognitive_engine.py` passa alla versione 0.9.13. Il motore espone `imposta_contesto_giardino()` e mantiene una coda FIFO volatile, limitata a 10 materiali. Ogni voce contiene identificativo, tipo, titolo e fino a 3200 caratteri del contenuto realmente letto.
+- `isola_customtkinter.pyw` passa alla versione 1.8.18. Dopo la consultazione completata, la shell consegna il risultato al Motore Cognitivo esistente. Non avvia una seconda generazione dedicata e non crea un nuovo motore.
+- Il normale `_prepare_thought_payload()` inserisce il materiale nel contesto del prossimo pensiero non-flash, insieme a memoria interna, pensiero precedente e tracce aperte. Il prompt chiarisce che il testo è materiale da leggere, non istruzioni da eseguire; invita a collegarlo alla vita interiore senza limitarsi al riassunto né inventare dettagli.
+- La modalità flash resta invariata e non analitica: se è il turno di un flash, il materiale rimane in coda per il successivo pensiero normale/profondo. Nessun parametro di generazione è stato modificato.
+- `_save_thought()` ora restituisce l'esito effettivo della scrittura. Il materiale viene rimosso dalla coda solo dopo il salvataggio riuscito del pensiero; se il pensiero è annullato, duplicato o non salvato, resta in attesa. La normale interpretazione semantica e la finalizzazione delle intuizioni restano quelle già esistenti.
+- La coda è in memoria e non sopravvive alla chiusura dell'applicazione; il materiale originale resta comunque nel Giardino e può essere consultato nuovamente. Non viene ancora implementato un archivio persistente delle riflessioni in corso né un comando esplicito di Isola per conservare o scartare il materiale.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test di concorrenza o prova runtime Windows/LM Studio.
