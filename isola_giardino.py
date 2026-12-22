@@ -380,12 +380,17 @@ class ArchivioGiardino:
         tipo = str(categoria or "riflessione").strip().casefold()
         if tipo not in {"riflessione", "associazione", "decisione", "osservazione"}:
             raise ValueError(f"Categoria di evoluzione non valida: {categoria}")
-        cartella = self._cartella_suggestione(identificativo)
+        self._cartella_suggestione(identificativo)
+        fonti_normalizzate = (
+            [str(x) for x in fonti if str(x).strip()]
+            if fonti is not None else None
+        )
         percorso = self.aggiorna_suggestione(
-            identificativo, contenuto=contenuto, stato=stato, fonti=fonti
+            identificativo, contenuto=contenuto, stato=stato,
+            fonti=fonti_normalizzate,
         )
         diario = self.annota_evoluzione_suggestione(
-            identificativo, testo, categoria=tipo, fonti=fonti
+            identificativo, testo, categoria=tipo, fonti=fonti_normalizzate
         )
         return {"cartella": percorso, "diario": diario}
     def aggiorna_suggestione(
