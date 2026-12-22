@@ -1,6 +1,6 @@
-version: 3.05.0
+version: 3.06.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.05.0 — 22-12-2026
+Versione: 3.06.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 5c3d965578d1aff587738db9875a5688900233c0.
-- Gli ultimi passaggi aggiornano scoring, anti-duplicato, fallback semantici e letture sincronizzate di isola_thoughts.jsonl.
+- Snapshot del codice analizzato: 97e84426f5306344d6b640b84e6157ae46ba35ce.
+- Gli ultimi passaggi aggiornano il diario dei pensieri, proteggono la cache desideri dagli errori di lettura e uniformano i lock degli archivi cognitivi e la chiusura delle risposte HTTP.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
  
@@ -2702,3 +2702,48 @@ Controlli statici: da completare con refetch finale di sorgente e documenti.
 
 Non eseguiti: py_compile, test unitari del fallback su JSON incompleti,
 test con fixture JSONL/cache, test concorrenti o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 22 — LETTURE DIFENSIVE, LOCK E CHIUSURA HTTP
+
+22-12-2026 · branch main
+
+- isola_memoria.py 0.3.5: leggi_jsonl() accetta strict=True. Un file
+  assente continua a rappresentare un archivio vuoto; gli altri errori
+  I/O vengono propagati in modalità strict. Il comportamento predefinito
+  resta compatibile con i chiamanti esistenti.
+- isola_controllore.py 1.6.5: intuizioni() legge sotto LOCK_INTUIZIONI
+  e usa strict=True. Restituisce None in caso di errore I/O, distinto
+  da [] (archivio assente o realmente vuoto). desideri() interrompe
+  l'aggiornamento della cache quando riceve None: nessuna sintesi o
+  prenotazione viene potata sulla base di una lettura fallita.
+- statistiche_memoria() protegge conta_jsonl() dei pensieri con
+  LOCK_THOUGHTS. get_internal_memory_context() nel motore acquisisce
+  LOCK_INTUIZIONI durante la lettura delle tracce, allineandosi alle
+  scritture atomiche.
+- perform_web_search() usa il context manager HTTP e conserva il testo
+  della risposta prima di chiudere la connessione.
+- Il fallback standalone del Pianificatore e la richiesta standalone
+  della memoria visiva usano context manager per chiudere le risposte
+  dopo aver letto il JSON.
+- isola_pianificatore.py rimuove anche l'import json non utilizzato e
+  passa alla versione 0.17.7. Il prompt dei desideri corregge
+  «ed estrarre» in «ed estrai».
+- La callback dei report resta invariata: _voce_isola() avvia un worker
+  asincrono distinto e ritorna subito; la callback di completamento
+  avvia il dispatcher successivo senza accumulare chiamate annidate
+  sullo stesso stack.
+- I metodi lunghi rispondi(), costruisci() e _costruisci() restano
+  fuori ambito, come concordato.
+
+Codice:
+- isola_memoria.py 0.3.5, blob c95a1b3ce7b1b22a575354dc7dd8af0c29367a6d.
+- isola_controllore.py 1.6.5, blob 50c273ed636dde720c0683ce53e4c197a8b42d5c.
+- isola_cognitive_engine.py 0.9.10, blob 3892a8ea4080d24a6ccb9d9851e5461b73ceafc3.
+- isola_pianificatore.py 0.17.7, blob bc4b952b795d8d4ddbba393c39ea148f3ca0147e.
+- isola_strumento_memoria_visiva.py 0.6.7, blob e16a1bf60b1e7bec86641b02b6de75c7987ca46a.
+
+Controlli statici: da completare con refetch finale di sorgenti e documenti.
+
+Non eseguiti: py_compile, test di errore I/O simulato, test concorrenza
+su Windows o prova runtime con LM Studio.
