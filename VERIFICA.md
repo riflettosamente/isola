@@ -38,7 +38,8 @@
 - La UI mantiene la scheda della consultazione visibile dopo il completamento fisico e la rimuove quando termina anche il contesto operativo.
 - Nessuna modifica a durata, piano o logica del motore Azioni.
 
-**Controlli statici:** da completare dopo refetch finale.
+**Controlli statici:** 14/14 asserzioni mirate positive dopo refetch finale: versioni, ingresso/uscita dal contesto nel finally, semantica degli stati COMPLETATO/ANNULLATO, identità episodio, interruzione al ritorno di Emi, pubblicazione degli stati dopo il completamento fisico, gate Pensieri, visibilità UI e allineamento documentale.
+
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti, test filesystem, test GUI o runtime Windows/LM Studio.
 
