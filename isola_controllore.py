@@ -1,7 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.7
+version: 1.4.8
 
+1.4.8 — CACHE FIRMA FILE PER IL RICONGIUNGIMENTO
+  Il tick controlla mtime_ns e dimensione del file corporeo; il parser
+  di presenza viene richiamato soltanto quando il file cambia.
+  
 1.4.7 — AVVIO WORKER CENTRALIZZATO
   Il Controllore usa avvia_worker_condiviso(), mantenendo lock,
   registro e segnale di chiusura propri.
@@ -450,6 +454,7 @@ from isola_llm import PRIORITA_INTERPRETE
 from isola_memoria import Memoria, leggi_jsonl
 from isola_posizioni import (
     CONSENTITA,
+    FILE_STATO,
     DIVERSE,
     avviso_blocco,
     leggi_presenza,
@@ -868,6 +873,9 @@ class Controllore:
         # e nessun saluto parte. None = prima lettura della sessione:
         # si inizializza senza salutare all'avvio.
         self._ricongiungimento_prev: Optional[tuple[str, str]] = None
+        # Firma dell'ultimo file corporeo esaminato. Il tick esegue stat,
+        # ma rilegge e riparsa il contenuto soltanto se la firma cambia.
+        self._ricongiungimento_firma: Optional[tuple[int, int]] = None
         # Una sola voce alla volta: controllo e prenotazione atomici.
         self._mx_voce = threading.Lock()
         self._voce_in_corso = threading.Event()
@@ -2103,9 +2111,20 @@ class Controllore:
         Se la voce e' gia' in corso o Emi sta scrivendo, il fronte NON
         viene consumato: si riprova al tick successivo.
         """
+        uploads_dir = getattr(self.cognizione, "uploads_dir", None)
         try:
-            esito = leggi_presenza(
-                getattr(self.cognizione, "uploads_dir", None))
+            percorso = Path(uploads_dir) / FILE_STATO
+            stat = percorso.stat()
+            firma = (stat.st_mtime_ns, stat.st_size)
+        except (OSError, TypeError, ValueError):
+            # Anche la transizione verso file assente/illeggibile va
+            # osservata una sola volta, non riletta ad ogni tick.
+            firma = (-1, -1)
+        if firma == self._ricongiungimento_firma:
+            return
+        self._ricongiungimento_firma = firma
+        try:
+            esito = leggi_presenza(uploads_dir)
         except Exception:  # noqa: BLE001 — lettura fallita: nessun saluto
             return
         if esito is None:
