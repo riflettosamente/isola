@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 0a371c35a85ad2be99f005926ae7600129c96ed1
+**Snapshot codice verificato:** 24550e7505940bea0125b94ba6d4c08be0dad7c9
 **Ultimo passaggio:** registro delle attività effettive nel Giardino (Passaggio 48).
 
 | File | Versione | Blob SHA |
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.7.0 | `1a568dd5f9a809188c2e8840d5ba8580c4228b6f` |
-| `isola_giardino.py` | 1.2.0 | `26fa3d2823249464cc9b92a0580ccce98b23e8cc` |
+| `isola_finestra_qt_modificato.py` | 1.8.0 | `9b7599e594dc496b1be3af698cb3399ef4755a62` |
+| `isola_giardino.py` | 1.3.0 | `01426a463646e041998d1aec4bb6546d5b548a0a` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
