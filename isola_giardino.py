@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.19.0
+Conserva la riflessione autoriale dopo ogni passaggio e registra il prossimo intervento.
+
 Versione 1.18.0
 Aggiunge il salvataggio verificato del dossier di ideazione prima della fase BOZZETTO.
 
@@ -44,7 +47,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.18.0"
+VERSIONE = "1.19.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -159,6 +162,7 @@ class ArchivioGiardino:
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
             "REVISIONE_RACCONTO", "AVVIO_RACCONTO", "IDEAZIONE_RACCONTO",
+            "RIFLESSIONE_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -744,6 +748,73 @@ class ArchivioGiardino:
                 "caratteri_aggiunti": str(len(passaggio)),
             }
 
+
+    def applica_riflessione_autoriale_racconto(
+        self, contesto: dict[str, Any], proposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Conserva una riflessione sul manoscritto e il prossimo intervento scelto."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        if not isinstance(proposta, dict) or proposta.get("stato") != "RIFLESSIONE_AUTORIALE_NON_SALVATA":
+            raise ValueError("La riflessione non è valida o è già stata applicata.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        manoscritto = str(contesto.get("manoscritto") or "")
+        riflessione = str(proposta.get("riflessione") or "").strip()
+        punto = str(proposta.get("punto_ripresa") or "").strip()[:500]
+        motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
+        decisione = str(proposta.get("prossima_azione") or "").strip().casefold()
+        ammesse = {"continua_scrittura", "approfondisci", "mantieni_in_pausa", "chiedi_contributo_emi", "revisione"}
+        if (
+            not identificativo or not titolo or not manoscritto.strip()
+            or str(proposta.get("id") or "").strip() != identificativo
+            or str(proposta.get("titolo") or "").strip() != titolo
+            or not riflessione or len(riflessione) > 1800 or not motivazione
+            or not punto or decisione not in ammesse
+        ):
+            raise ValueError("Riflessione incompleta o riferita a un altro racconto.")
+        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            corrente = (cartella / "racconto.md").read_text(encoding="utf-8")
+            fase = str(metadati.get("fase") or "").upper()
+            if (
+                str(metadati.get("titolo") or "").strip() != titolo
+                or fase not in {"SCRITTURA", "REVISIONE"}
+                or hashlib.sha256(corrente.encode("utf-8")).hexdigest() != impronta
+            ):
+                raise ErroreGiardino("Il manoscritto è cambiato dopo la riflessione; annotazione non applicata.")
+            timestamp = _ora_iso()
+            diario = cartella / "diario_lavoro.md"
+            diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            blocco = (
+                f"## {timestamp} · Riflessione autoriale\n\n{riflessione}\n\n"
+                f"Motivazione: {motivazione}\n\nProssima azione: {decisione}.\n"
+                f"Punto di ripresa: {punto}\n"
+            )
+            metadati["ultima_riflessione_autoriale"] = {
+                "timestamp": timestamp, "impronta_manoscritto": impronta,
+                "riflessione": riflessione, "motivazione": motivazione,
+                "prossima_azione": decisione, "punto_ripresa": punto,
+            }
+            metadati["prossimo_intervento_autoriale"] = decisione
+            metadati["punto_ripresa"] = punto
+            metadati["aggiornato_il"] = timestamp
+            try:
+                _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + blocco)
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                _scrivi_atomico(diario, diario_corrente)
+                raise
+            return {
+                "id": identificativo, "titolo": titolo, "prossima_azione": decisione,
+                "punto_ripresa": punto, "timestamp": timestamp, "fase": fase,
+            }
 
     def applica_valutazione_manoscritto(
         self, contesto: dict[str, Any], valutazione: dict[str, Any],
