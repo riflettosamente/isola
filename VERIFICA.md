@@ -1,21 +1,21 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 5c3d965578d1aff587738db9875a5688900233c0
-**Ultimo passaggio:** fallback semantici prudenti e letture JSONL uniformate alla cache condivisa.
+**HEAD codice:** 97e84426f5306344d6b640b84e6157ae46ba35ce
+**Ultimo passaggio:** letture archivio difensive, lock uniformati e risposte HTTP chiuse esplicitamente.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
-| `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
+| `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.9 | `59b423558f8bdc6a22c9eb6007292f5a46da55a2` |
+| `isola_cognitive_engine.py` | 0.9.10 | `3892a8ea4080d24a6ccb9d9851e5461b73ceafc3` |
 | `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
-| `isola_controllore.py` | 1.6.4 | `e899093f51c664d7e24a2fdd11b3ad56c02bd5e8` |
+| `isola_controllore.py` | 1.6.5 | `50c273ed636dde720c0683ce53e4c197a8b42d5c` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
-| `isola_memoria.py` | 0.3.4 | `2dd2b4ea61889c86fe2b4bc2779ea1063f18e866` |
+| `isola_memoria.py` | 0.3.5 | `c95a1b3ce7b1b22a575354dc7dd8af0c29367a6d` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
-| `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
+| `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
@@ -2010,3 +2010,21 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test unitari dei fallback, fixture JSONL/cache, test concorrenti o prova runtime Windows/LM Studio.
+
+
+## Passaggio 22 — letture difensive, lock e chiusura HTTP
+
+**Commit codice finale:** `97e84426f5306344d6b640b84e6157ae46ba35ce`
+
+- `leggi_jsonl(strict=True)` distingue file assente da errore I/O; il default resta retrocompatibile.
+- `Controllore.intuizioni()` acquisisce `LOCK_INTUIZIONI`; un errore I/O restituisce `None`. `desideri()` non pota cache, tentativi o coda quando la lettura fallisce.
+- `statistiche_memoria()` protegge il conteggio dei pensieri con `LOCK_THOUGHTS`.
+- `get_internal_memory_context()` acquisisce `LOCK_INTUIZIONI` durante la lettura dell'archivio.
+- Le richieste HTTP standalone in motore, Pianificatore e memoria visiva chiudono esplicitamente le risposte con context manager.
+- Rimosso l'import `json` inutilizzato dal Pianificatore; corretto il testo del prompt da «ed estrarre» a «ed estrai».
+- La callback report non è stata modificata: `_voce_isola()` esegue la generazione su un worker asincrono separato, quindi la callback avvia il report successivo senza accumulare ricorsione sullo stack.
+- La decomposizione dei metodi estesi resta rinviata.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test con errore I/O simulato, test di concorrenza o prova runtime Windows/LM Studio.
