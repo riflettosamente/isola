@@ -928,7 +928,7 @@ class CicloPonte:
 
             if materiale == "SUGGESTIONE" and identificativo and not annullata():
                 pubblica(
-                    "AUTORILETTURA_RACCONTO_IN_CORSO", materiale, titolo,
+                    "RILETTURA_IN_CORSO", materiale, titolo,
                     operazione="Rilettura completa della suggestione e del suo diario evolutivo.",
                 )
                 contesto = archivio.leggi_suggestione(identificativo)
