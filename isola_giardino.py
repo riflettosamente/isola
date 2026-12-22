@@ -418,6 +418,47 @@ class ArchivioGiardino:
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella)
 
+    def metti_suggestione_in_disparte(
+        self, identificativo: str, motivo: str = "Pausa di maturazione."
+    ) -> dict[str, str]:
+        """Sospende una suggestione ricordando lo stato da cui proviene."""
+        nota = str(motivo or "").strip()
+        if not nota:
+            raise ValueError("Indicare il motivo della pausa.")
+        cartella = self._cartella_suggestione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        stato = str(metadati.get("stato") or "NUOVA").upper()
+        if stato == "IN_DISPARTE":
+            raise ValueError("La suggestione è già in disparte.")
+        if stato == "CONCLUSA":
+            raise ValueError("Una suggestione conclusa non può essere sospesa.")
+        self.annota_evoluzione_suggestione(identificativo, nota, categoria="decisione")
+        metadati["stato_precedente_in_disparte"] = stato
+        metadati["stato"] = "IN_DISPARTE"
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return {"id": str(identificativo), "stato": "IN_DISPARTE", "stato_precedente": stato}
+
+    def riprendi_suggestione(
+        self, identificativo: str, motivo: str = "Suggestione ripresa."
+    ) -> dict[str, str]:
+        """Riporta in attività una suggestione sospesa, ripristinandone lo stato."""
+        nota = str(motivo or "").strip()
+        if not nota:
+            raise ValueError("Indicare il motivo della ripresa.")
+        cartella = self._cartella_suggestione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        if str(metadati.get("stato") or "").upper() != "IN_DISPARTE":
+            raise ValueError("La suggestione non è in disparte.")
+        precedente = str(metadati.get("stato_precedente_in_disparte") or "IN_MATURAZIONE").upper()
+        if precedente not in STATI_SUGGESTIONE or precedente in {"IN_DISPARTE", "CONCLUSA"}:
+            precedente = "IN_MATURAZIONE"
+        self.annota_evoluzione_suggestione(identificativo, nota, categoria="decisione")
+        metadati["stato"] = precedente
+        metadati.pop("stato_precedente_in_disparte", None)
+        metadati["aggiornato_il"] = _ora_iso()
+        _scrivi_json(cartella / "metadati.json", metadati)
+        return {"id": str(identificativo), "stato": precedente}
     def archivia_suggestione(self, identificativo: str) -> str:
         """Sposta una suggestione conclusa nell'archivio, senza eliminarla."""
         sorgente = self._cartella_suggestione(identificativo)
