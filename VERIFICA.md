@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 357908a89b12fa96332e16c704419eee86f8d8e7
-**Ultimo passaggio:** ottimizzazione dei tab Qt Intuizioni e Desideri (Passaggio 27).
+**HEAD codice:** 64699b49ae3b15ccb8d83bc13f3f8d39e3522c6c
+**Ultimo passaggio:** priorità alle tracce attive e cambio tab non forzato (Passaggio 28).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.4.3 | `752b62b1b6761c4f6012fbfcf6fb836d27c9f0b2` |
+| `isola_finestra_qt_modificato.py` | 1.4.4 | `95743f658b1dc47b0ff5e02bacbea8363f3f717d` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -20,6 +20,20 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 28 — priorità tracce attive e cambio tab non forzato
+
+**Codice:** `isola_finestra_qt_modificato.py` 1.4.4, blob
+`95743f658b1dc47b0ff5e02bacbea8363f3f717d`.
+
+- La deduplicazione delle intuizioni ordina prima i record non ARCHIVED/EXPLORED e poi quelli archiviati/esplorati; all'interno di ciascun gruppo usa timestamp decrescente. I record attivi non vengono nascosti da duplicati inattivi più recenti.
+- `_cambia_tab()` chiama `_aggiorna_pannelli(forza=False)`, così le firme evitano ricostruzioni già non necessarie anche per Azioni e Casa.
+
+**Controlli statici:** da completare con refetch finale di codice e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
+
+---
 
 ## Passaggio 27 — ottimizzazione tab Qt Intuizioni e Desideri
 
