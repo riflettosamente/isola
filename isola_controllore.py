@@ -1,8 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.7.0
+version: 1.8.0
 
-1.7.0 — CONTESTO OPERATIVO ESPLICITO DEL GIARDINO
+1.8.0 — STATO OSSERVABILE DEL LAVORO NARRATIVO
+  Il Controllore pubblica operazione, racconto, fase e stato (in corso/in pausa)
+  per il pannello Attività di Isola. La pausa mantiene il contesto Giardino;
+  completamento e uscita lo rilasciano.
   Aggiunge entra_giardino()/esci_giardino() come contratto per il futuro
   worker narrativo. Il contesto resta attivo anche durante una pausa e
   si somma alla rilevazione degli episodi AFK Giardino già esistenti.
@@ -882,6 +885,8 @@ class Controllore:
         # Giardino, indipendente dagli episodi AFK del motore delle azioni.
         # Resta impostato anche quando il racconto viene messo in pausa.
         self._contesto_giardino = threading.Event()
+        self._mx_attivita_giardino = threading.Lock()
+        self._attivita_giardino: Optional[dict[str, str]] = None
         self._coda_pensieri: "queue.Queue[tuple]" = queue.Queue()
 
         # Stato chat e timestamp formano un'unica transizione: il tick non
@@ -2671,9 +2676,61 @@ class Controllore:
         self._contesto_giardino.set()
         return True
 
+    def aggiorna_attivita_giardino(
+        self, *, operazione: str, descrizione: str = "",
+        racconto_id: str = "", titolo: str = "", fase: str = "",
+        stato: str = "IN_CORSO",
+    ) -> Optional[dict[str, str]]:
+        """Pubblica l'operazione narrativa realmente in corso o in pausa.
+
+        La chiamata dichiara anche la presenza operativa nel Giardino.
+        Non avvia worker, non genera testo e non modifica i documenti.
+        """
+        nome = str(operazione or "").strip()[:100]
+        stato_norm = str(stato or "IN_CORSO").strip().upper()
+        if not nome:
+            raise ValueError("L'operazione del Giardino non può essere vuota.")
+        if stato_norm not in {"IN_CORSO", "IN_PAUSA"}:
+            raise ValueError("Stato dell'attività narrativa non valido.")
+        if self._chiuso.is_set():
+            return None
+        record = {
+            "operazione": nome,
+            "descrizione": str(descrizione or "").strip()[:1200],
+            "racconto_id": str(racconto_id or "").strip()[:80],
+            "titolo": str(titolo or "").strip()[:240],
+            "fase": str(fase or "").strip()[:40],
+            "stato": stato_norm,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        with self._mx_attivita_giardino:
+            if self._chiuso.is_set():
+                return None
+            self._attivita_giardino = record
+            self._contesto_giardino.set()
+            return dict(record)
+
+    def concludi_attivita_giardino(self) -> None:
+        """Conclude l'attività pubblicata e rilascia il contesto operativo."""
+        with self._mx_attivita_giardino:
+            if self._attivita_giardino is not None:
+                self._attivita_giardino["stato"] = "COMPLETATA"
+                self._attivita_giardino["timestamp"] = time.strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                )
+            self._contesto_giardino.clear()
+
     def esci_giardino(self) -> None:
         """Dichiara conclusa la presenza operativa nel Giardino."""
-        self._contesto_giardino.clear()
+        with self._mx_attivita_giardino:
+            self._contesto_giardino.clear()
+            self._attivita_giardino = None
+
+    @property
+    def attivita_giardino(self) -> Optional[dict[str, str]]:
+        """Snapshot indipendente dell'operazione narrativa pubblicata."""
+        with self._mx_attivita_giardino:
+            return dict(self._attivita_giardino) if self._attivita_giardino is not None else None
 
     @property
     def giardino_operativo(self) -> bool:
