@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.7
+version: 1.8.9
 
 1.8.8 — AUTOVALUTAZIONE COMPARATIVA DELLE SUGGESTIONI
   Il pannello mostra la nuova stesura, l'aspetto ripensato, il nucleo
@@ -2086,6 +2086,27 @@ class FinestraQt(QMainWindow):
                     consultazione.get("dettaglio")
                     or "Il confronto non è stato completato; le versioni restano conservate."
                 )
+            elif stato_consultazione == "SCRITTURA_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nIsola sta rileggendo il manoscritto e preparando un nuovo passaggio. Fase: {consultazione.get('fase', '')}."
+                )
+            elif stato_consultazione == "SCRITTURA_PROPOSTA":
+                dettaglio_consultazione = (
+                    f"\n\nNuovo passaggio elaborato.\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\nPunto di ripresa: {consultazione.get('punto_ripresa', '')}"
+                )
+            elif stato_consultazione == "SALVATAGGIO_SCRITTURA_IN_CORSO":
+                dettaglio_consultazione = "\n\nIsola sta conservando la versione precedente e salvando il nuovo passaggio."
+            elif stato_consultazione == "SCRITTURA_SALVATA":
+                dettaglio_consultazione = (
+                    f"\n\nPassaggio aggiunto al manoscritto. Versione precedente: {consultazione.get('versione_precedente', '')}."
+                    f"\nFase: {consultazione.get('fase', '')}.\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\nPunto di ripresa: {consultazione.get('punto_ripresa', '')}"
+                )
+            elif stato_consultazione == "SCRITTURA_NON_PRONTA":
+                dettaglio_consultazione = f"\n\nScrittura non avviata: {consultazione.get('dettaglio', '')}"
+            elif stato_consultazione == "SCRITTURA_NON_VALIDATA":
+                dettaglio_consultazione = f"\n\nPassaggio non salvato: {consultazione.get('dettaglio', '')}"
             elif stato_consultazione == "RIELABORAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
                     f"\n\nRielaborazione non disponibile: {consultazione.get('dettaglio', '')}"
