@@ -1735,7 +1735,7 @@ class CicloPonte:
                                                             operazione="RICHIESTA_VALIDAZIONE_FINALE", materiale="RACCONTO",
                                                             identificativo=identificativo, titolo=titolo,
                                                             esito="Isola ha richiesto la validazione finale; fase aggiornata a VALIDAZIONE.",
-                                                            dettagli=str(proposta_riflessione.get("motivazione") or "") + "\\n" + str(proposta_riflessione.get("riflessione") or ""),
+                                                            dettagli=str(proposta_riflessione.get("motivazione") or "") + "\n" + str(proposta_riflessione.get("riflessione") or ""),
                                                             episode_id=episode_id,
                                                         )
                                                     elif applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
