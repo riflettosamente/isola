@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.4
+version: 1.8.5
+
+1.8.5 — DESCRIZIONE DEL RACCONTO VISIBILE
+  La scheda del manoscritto mostra anche la descrizione autoriale conservata
+  nei metadati, distinta dal testo narrativo e dal diario di lavoro.
 
 1.8.4 — OPERAZIONE NARRATIVA VISIBILE NEL PANNELLO
   Il pannello Attività di Isola mostra lo stato pubblicato dal Controllore:
@@ -1824,12 +1828,16 @@ class FinestraQt(QMainWindow):
         self.titolo_racconto_giardino.setObjectName("titolo_card")
         self.fase_racconto_giardino = QLabel("Nessun manoscritto selezionato")
         self.fase_racconto_giardino.setObjectName("nota_card")
+        self.descrizione_racconto_giardino = QLabel("")
+        self.descrizione_racconto_giardino.setWordWrap(True)
+        self.descrizione_racconto_giardino.setObjectName("nota_card")
         self.manoscritto_giardino = QTextEdit()
         self.manoscritto_giardino.setReadOnly(True)
         self.manoscritto_giardino.setPlaceholderText(
             "Qui apparirà il manoscritto scritto da Isola.")
         cl.addWidget(self.titolo_racconto_giardino)
         cl.addWidget(self.fase_racconto_giardino)
+        cl.addWidget(self.descrizione_racconto_giardino)
         cl.addWidget(self.manoscritto_giardino, 1)
         destra = QFrame()
         destra.setObjectName("card")
@@ -2476,6 +2484,7 @@ class FinestraQt(QMainWindow):
         if not rid:
             self.titolo_racconto_giardino.setText("TELA BIANCA")
             self.fase_racconto_giardino.setText("Nessun manoscritto selezionato")
+            self.descrizione_racconto_giardino.clear()
             for w in (self.manoscritto_giardino, self.diario_giardino, self.note_giardino):
                 w.clear()
             return
@@ -2485,6 +2494,9 @@ class FinestraQt(QMainWindow):
             self.titolo_racconto_giardino.setText(str(meta.get("titolo", "Senza titolo")))
             self.fase_racconto_giardino.setText(
                 f"{meta.get('fase', meta.get('stato', ''))} · {meta.get('aggiornato_il', '—')}")
+            self.descrizione_racconto_giardino.setText(
+                str(meta.get("descrizione") or "").strip()
+            )
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
             self.diario_giardino.setPlainText(racconto["diario"])
             self.note_giardino.setPlainText(racconto["note_emi"])
