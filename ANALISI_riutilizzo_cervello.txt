@@ -1,6 +1,6 @@
-version: 3.57.0
+version: 3.58.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.57.0 — 22-12-2026
+Versione: 3.58.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -25,6 +25,14 @@ RIFERIMENTO
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 74 — IDEAZIONE DEL PROGETTO NARRATIVO
+
+- `isola_cognitive_engine.py` 0.9.27: `idea_progetto_racconto()` sviluppa il dossier di innesco in logline, tema, trama, personaggi, ambientazione, punto di vista, voce/stile, struttura e questioni aperte. Produce una proposta non salvata; non scrive scene o capitoli.
+- `isola_giardino.py` 1.18.0: `leggi_racconto()` e il contesto di ripresa includono `ideazione.md`; `applica_ideazione_racconto()` verifica fase, identità e impronta dell'innesco, salva il dossier senza sovrascrivere quello esistente e porta il progetto a `BOZZETTO`.
+- `isola_customtkinter.pyw` 1.8.27: il ciclo AFK gestisce i racconti in `INNESCO/IDEAZIONE` prima del ramo di scrittura. Usa il Motore Cognitivo e i materiali pertinenti già disponibili; annullamento o proposta incompleta non modificano il progetto.
+- `isola_finestra_qt_modificato.py` 1.8.15: il pannello Attività distingue ideazione in corso, proposta, salvataggio ed errore.
+- La consultazione testuale include dossier di innesco e ideazione oltre a manoscritto, diario e note di Emi. Il manoscritto resta intatto durante l'ideazione; il progetto diventa pronto per il BOZZETTO.
 
 CORREZIONI DI AUDIT DEL PASSAGGIO 73 — DOSSIER E REGISTRO
 
