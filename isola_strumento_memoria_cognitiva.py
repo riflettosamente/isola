@@ -41,6 +41,7 @@ e della comunicazione bidirezionale con Isola.
 from pathlib import Path
 from datetime import datetime
 import json
+from isola_memoria import leggi_jsonl
 import os
 import tempfile
 import random
@@ -259,23 +260,6 @@ class Tools:
     # ==================================================
     # FUNZIONI INTERNE CONDIVISE
     # ==================================================
-    def _read_jsonl(self, file_path: Path) -> list:
-        """Legge un archivio JSONL ignorando le righe malformate."""
-        records = []
-        if not file_path.exists():
-            return records
-        with open(file_path, "r", encoding="utf-8") as f:
-            for line in f:
-                if not line.strip():
-                    continue
-                try:
-                    record = json.loads(line)
-                    if isinstance(record, dict):
-                        records.append(record)
-                except json.JSONDecodeError:
-                    continue
-        return records
-
     def _format_timestamp(self) -> str:
         return datetime.now().strftime("%d-%m-%Y %H:%M")
 
@@ -487,7 +471,7 @@ class Tools:
                 "non esiste ancora. NON inventare pensieri."
             )
         try:
-            records = self._read_jsonl(self.thoughts_file)
+            records = [r for r in leggi_jsonl(self.thoughts_file) if isinstance(r, dict)]
             if not records:
                 return (
                     "AVVISO SISTEMA: Il diario di Isola "
@@ -532,7 +516,7 @@ class Tools:
         if not self.intuitions_file.exists():
             return "AVVISO SISTEMA: L'archivio delle intuizioni " "non esiste ancora."
         try:
-            records = self._read_jsonl(self.intuitions_file)
+            records = [r for r in leggi_jsonl(self.intuitions_file) if isinstance(r, dict)]
             if not records:
                 return "L'archivio delle intuizioni " "di Isola è attualmente vuoto."
             if solo_inexplorate:
@@ -620,7 +604,7 @@ class Tools:
                     handle.write("\n".join(nuove_linee) + "\n")
                     handle.flush()
                     os.fsync(handle.fileno())
-                os.replace(temporary_name, self.intuitions_file)
+                os.replace(temporary_name, self.intuitions_file) if isinstance(r, dict)]
             except OSError:
                 if temporary_name:
                     try:
@@ -692,13 +676,13 @@ class Tools:
 
             try:
                 thoughts = select_fragments(
-                    self._read_jsonl(self.thoughts_file), "thought", 3
+                    [r for r in leggi_jsonl(self.thoughts_file) if isinstance(r, dict)], "thought", 3
                 )
             except Exception:
                 thoughts = []
             try:
                 intuitions = select_fragments(
-                    self._read_jsonl(self.intuitions_file), "intuition_desire", 2
+                    [r for r in leggi_jsonl(self.intuitions_file) if isinstance(r, dict)], "intuition_desire", 2
                 )
             except Exception:
                 intuitions = []
@@ -817,7 +801,7 @@ class Tools:
                 "AVVISO: NON inventare dati se la finestra non risponde."
             )
         try:
-            records = self._read_jsonl(self.thoughts_file)
+            records = [r for r in leggi_jsonl(self.thoughts_file) if isinstance(r, dict)]
             if not records:
                 return (
                     f"Stato Inbox: {stato_inbox}\n"
