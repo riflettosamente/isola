@@ -1872,6 +1872,6 @@ test SQLite reale o prova runtime Windows.
 - `updated_at` viene aggiornato sia alla creazione sia al consolidamento.
 - Nessuna migrazione o cancellazione dei record esistenti. La fase di scoring è rimasta invariata.
 
-**Controlli statici:** 12/12 verifiche mirate positive su versione, prompt/parsing, propagazione della sintesi, fallback, campi conservati, esclusione degli archiviati, soglie e timestamp.
+**Controlli statici:** 15/15 verifiche mirate positive su versione, prompt/parsing, propagazione della sintesi, fallback, campi conservati, esclusione degli archiviati, soglie e timestamp.
 
 **Non eseguiti:** `py_compile`, test automatici con fixture, test di regressione sugli archivi reali o prova runtime Windows/LM Studio.
