@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.16.0
-Trasforma una suggestione scelta da Isola in un progetto narrativo tracciato, in fase INNESCO.
+Versione 1.17.0
+Corregge il registro delle revisioni e rende disponibile il dossier di innesco in ogni lettura del racconto.
 
 Versione 1.9.1
 Rende esplicita la sola lettura dei contesti e registra valutazione/applicazione delle suggestioni.
@@ -155,7 +155,7 @@ class ArchivioGiardino:
             "RIELABORAZIONE_SUGGESTIONE",
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
-            "AVVIO_RACCONTO",
+            "REVISIONE_RACCONTO", "AVVIO_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -416,7 +416,7 @@ class ArchivioGiardino:
         return risultati
 
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
-        """Legge metadati, manoscritto, diario e appunti di Emi."""
+        """Legge metadati, dossier di innesco, manoscritto, diario e appunti di Emi."""
         cartella = self._cartella_racconto(identificativo)
 
         def leggi_opzionale(nome: str) -> str:
@@ -425,6 +425,7 @@ class ArchivioGiardino:
 
         return {
             "metadati": _leggi_json(cartella / "metadati.json"),
+            "innesco": leggi_opzionale("innesco.md"),
             "manoscritto": leggi_opzionale("racconto.md"),
             "diario": leggi_opzionale("diario_lavoro.md"),
             "note_emi": leggi_opzionale("appunti_Emi.md"),
@@ -461,11 +462,12 @@ class ArchivioGiardino:
             "stato": "PAUSA",
             "fase_da_riprendere": fase_precedente,
             "punto_ripresa": str(metadati.get("punto_ripresa") or "").strip(),
+            "innesco": dati["innesco"],
             "manoscritto": dati["manoscritto"],
             "diario": dati["diario"],
             "note_emi": dati["note_emi"],
             "ordine_rilettura": (
-                "manoscritto", "diario", "note_emi"
+                "innesco", "manoscritto", "diario", "note_emi"
             ),
             "sola_lettura": True,
         }
@@ -760,6 +762,7 @@ class ArchivioGiardino:
         titolo = str(meta_ctx.get("titolo") or "").strip()
         originale = str(contesto.get("manoscritto") or "")
         nuovo = str(proposta.get("contenuto_revisionato") or "").strip()
+        prima_riga = nuovo.splitlines()[0].strip() if nuovo.splitlines() else ""
         motivazione = str(proposta.get("motivazione_revisione") or "").strip()[:1400]
         preservati = proposta.get("elementi_preservati")
         valutazione = meta_ctx.get("ultima_autovalutazione")
@@ -783,7 +786,7 @@ class ArchivioGiardino:
             or str(meta_ctx.get("fase") or "").upper() != "REVISIONE"
             or not motivazione or not isinstance(preservati, list) or not preservati
             or nuovo == originale.strip() or len(nuovo) < 120 or len(nuovo) > 20000
-            or not nuovo.lstrip().startswith(f"# {titolo}")
+            or prima_riga != f"# {titolo}"
         ):
             raise ValueError("La revisione non supera i controlli di completezza.")
         with self._lock_suggestioni:
