@@ -44,7 +44,7 @@ PASSAGGIO 82 — ARRESTO SICURO DEL CONTESTO GIARDINO
   soltanto così il timeout di chiusura potrà attenderlo prima di rilasciare
   il contesto.
 
-Controlli statici: da completare dopo refetch finale di codice e documenti.
+Controlli statici: 9/9 verifiche finali positive dopo refetch di codice e documenti, inclusi lock d'ingresso, doppio controllo di riattivazione, conservazione del contesto con worker vivi e pulizia post-arresto. Documentazione coerente con il codice.
 
 Non eseguiti: `py_compile`, test automatici, test concorrenti, test
 filesystem, test GUI o runtime Windows/LM Studio.
