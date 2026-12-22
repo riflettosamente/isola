@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.13
+version: 0.9.14
+
+0.9.14 — VALUTAZIONE DELLE RIFLESSIONI DEL GIARDINO
+  L'interprete semantico già previsto dal ciclo rilegge i pensieri nati
+  dal Giardino e decide esplicitamente se conservarli come intuizioni.
+  In assenza di una decisione valida, il pensiero resta nello storico ma
+  non genera né consolida una traccia interiore.
 
 0.9.13 — RIFLESSIONE SUI MATERIALI DEL GIARDINO
   Il contenuto realmente consultato viene consegnato al normale ciclo dei
@@ -2702,6 +2708,7 @@ class IsolaCognitiveEngine:
         intuition_type,
         interpretation,
         intuition_id,
+        valuta_giardino: bool = False,
     ) -> None:
         """Aggiorna le tracce correlate e pubblica lo stato interiore."""
         with LOCK_INTUIZIONI:
@@ -2709,9 +2716,11 @@ class IsolaCognitiveEngine:
             # lista: il JSONL viene pubblicato una sola volta a fine ciclo.
             spinta_canonica = intuition_type or ""
             spinta_libera = (interpretation or {}).get("category_free", "") or ""
+            decisione_giardino = (interpretation or {}).get("giardino_esito")
             salva_traccia = bool(
                 (spinta_canonica or spinta_libera)
                 and self._is_meaningful_intuition(thought_text)
+                and (not valuta_giardino or decisione_giardino == "conserva")
             )
             intuition_records = None
             intuition_changed = False
@@ -2749,6 +2758,13 @@ class IsolaCognitiveEngine:
                     persist=False,
                     summary=(interpretation or {}).get("summary", ""),
                     theme=(interpretation or {}).get("theme", ""),
+                )
+            elif valuta_giardino:
+                LOGGER.info(
+                    "Riflessione del Giardino non conservata come intuizione "
+                    "(esito=%s, motivo=%s)",
+                    decisione_giardino or "non_valutato",
+                    (interpretation or {}).get("giardino_motivo", "")[:160],
                 )
             elif spinta_canonica or spinta_libera:
                 LOGGER.info(
@@ -2869,8 +2885,10 @@ class IsolaCognitiveEngine:
                 trace_context = {"id": intuition_id, "text": top_intuition}
             fase = "interpretazione"
             diagnostics["fase"] = fase
+            valuta_giardino = provenance.get("giardino") == "on"
             interpretation = self.interpret_thought_semantically(
-                thought_text, cancel_check, trace_context=trace_context
+                thought_text, cancel_check, trace_context=trace_context,
+                garden_reflection=valuta_giardino,
             )
             if interpretation:
                 if interpretation.get("emotion"):
@@ -2934,6 +2952,7 @@ class IsolaCognitiveEngine:
                     intuition_type,
                     interpretation,
                     intuition_id,
+                    valuta_giardino=provenance.get("giardino") == "on",
                 )
             except Exception:
                 LOGGER.exception(
@@ -3199,6 +3218,7 @@ class Cognizione(IsolaCognitiveEngine):
         text: str,
         cancel_check: Optional[Callable[[], bool]] = None,
         trace_context: Optional[dict] = None,
+        garden_reflection: bool = False,
     ) -> Optional[dict]:
         if not text.strip():
             return None
@@ -3229,6 +3249,21 @@ class Cognizione(IsolaCognitiveEngine):
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
+        if garden_reflection:
+            system_prompt += (
+                "Questo pensiero nasce da una riflessione su un materiale "
+                "consultato nel Giardino delle Possibilità. Rileggi il "
+                "pensiero come pensiero tuo e valuta se contiene qualcosa "
+                "che merita di restare nella tua memoria interiore come "
+                "intuizione, oppure se è soltanto una reazione, un passaggio "
+                "momentaneo o un'idea che non vuoi conservare. Aggiungi al "
+                "JSON i campi:\\n"
+                ' "giardino_esito": "conserva" | "lascia_andare",\\n'
+                ' "giardino_motivo": "breve motivazione della tua scelta".\\n'
+                "Scegli conserva soltanto se il pensiero ha un significato "
+                "personale o un collegamento che vale la pena ritrovare; "
+                "non conservare per il solo fatto che deriva da una lettura."
+            )
         if trace_context:
             system_prompt += (
                 "\nInoltre ti mostro una traccia aperta di Isola su cui questo "
@@ -3321,6 +3356,16 @@ class Cognizione(IsolaCognitiveEngine):
             "corpo": str(raw.get("corpo") or "").strip().lower(),
             "corpo_parola": str(raw.get("corpo_parola") or "").strip()[:60],
         }
+        if garden_reflection:
+            esito_giardino = str(raw.get("giardino_esito") or "").strip().lower()
+            result["giardino_esito"] = (
+                esito_giardino
+                if esito_giardino in ("conserva", "lascia_andare")
+                else "non_valutato"
+            )
+            result["giardino_motivo"] = str(
+                raw.get("giardino_motivo") or ""
+            ).strip()[:160]
         if trace_context:
             esito_traccia = str(raw.get("traccia_esito") or "").strip().lower()
             result["traccia_esito"] = (
