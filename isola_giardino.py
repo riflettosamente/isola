@@ -199,13 +199,13 @@ class ArchivioGiardino:
         else:
             lettura = self.leggi_racconto(identificativo)
             sezioni = [
-                "MANOSCRITTO:\\n" + str(lettura.get("manoscritto") or "").strip(),
-                "DIARIO DI LAVORO:\\n" + str(lettura.get("diario") or "").strip(),
-                "NOTE DI EMI:\\n" + str(lettura.get("note_emi") or "").strip(),
+                "MANOSCRITTO:\n" + str(lettura.get("manoscritto") or "").strip(),
+                "DIARIO DI LAVORO:\n" + str(lettura.get("diario") or "").strip(),
+                "NOTE DI EMI:\n" + str(lettura.get("note_emi") or "").strip(),
             ]
             operazione = "LETTURA_RACCONTO"
 
-        contenuto = "\\n\\n".join(x for x in sezioni if x.strip()).strip()
+        contenuto = "\n\n".join(x for x in sezioni if x.strip()).strip()
         if not contenuto:
             return None
         if callable(cancel_check) and cancel_check():
