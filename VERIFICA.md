@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice e documentazione:** 936e05573311cf6d1e52b97cca0aba7b5d874549
-**Ultimo passaggio:** prima interfaccia del Giardino delle Possibilità (Passaggio 31).
+**Snapshot codice verificato:** 1ad220feef00046a6037709011050da9dbe5ec3b
+**Ultimo passaggio:** consultazione completa delle suggestioni (Passaggio 34).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,8 @@
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.4.8 | `246ecd9e9efcef378d59f1bcd91d78a3547fd6cb` |
+| `isola_finestra_qt_modificato.py` | 1.5.1 | `08dfe154895c794e30bf85b0be2884788dba8660` |
+| `isola_giardino.py` | 0.4.0 | `9d8788a8d7a64d7984947fe24e5bc0ee15e49ed4` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -2211,5 +2212,21 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 12/12 asserzioni mirate positive dopo refetch finale: versioni, ricerca tokenizzata e normalizzazione accentata, scoring per campo, limite risultati, contesto creativo con riferimenti, limite caratteri, nessuna scrittura/LLM, ricerca UI, ordinamento risultati, dettaglio read-only, layout verticale e refresh.
 **Commit UI:** `992f07dc086b84f85e0929112df5fdca96851b50`.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+
+## Passaggio 34 — consultazione completa delle suggestioni
+
+**Codice:**
+- `isola_giardino.py` 0.4.0, blob `9d8788a8d7a64d7984947fe24e5bc0ee15e49ed4`.
+- `isola_finestra_qt_modificato.py` 1.5.1, blob `08dfe154895c794e30bf85b0be2884788dba8660`.
+
+- `leggi_suggestione()` legge metadati, contenuto, evoluzione e collegamenti. Per ogni collegamento prova a recuperare titolo e stato dell'altra suggestione; un riferimento non risolvibile non impedisce la lettura principale.
+- La scheda Suggestioni è indipendente dalla selezione di un racconto e include anche le voci archiviate. Mostra contenuto, fonti, stato, date, evoluzione e idee collegate.
+- La consultazione è in sola lettura. Non sono introdotti generazione automatica, editor, worker, LLM o collegamenti al Pianificatore.
+- Il Registro delle Sensazioni resta separato dalle suggestioni.
+
+**Controlli statici:** verificata la presenza delle nuove API, dei collegamenti alla UI, della lettura delle voci archiviate, del mantenimento della selezione e della sola lettura. Refetch finale dei quattro file e confronto delle versioni/blob.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
