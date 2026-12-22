@@ -1,9 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.0
+version: 1.8.1
 
-1.8.0 — REGISTRO DELLE ATTIVITÀ DI ISOLA NEL GIARDINO
-  La UI mostra le consultazioni concluse registrate dal backend.
+1.8.1 — PANNELLO OPERATIVO DEL GIARDINO
+  Il pannello Attività di Isola mostra in evidenza l'attività AFK del Giardino
+  realmente avviata, con stato e descrizione, e mantiene sotto la cronologia
+  delle consultazioni concluse. Aggiornamento periodico sul thread GUI.
 
 1.7.0 — METADATI E ARCHIVIAZIONE DELLE IMMAGINI
   Titolo, descrizione, fonti e collegamenti diventano modificabili dalla UI.
@@ -1060,6 +1062,13 @@ class FinestraQt(QMainWindow):
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
+        self._timer_attivita_giardino = QTimer(self)
+        self._timer_attivita_giardino.setInterval(1500)
+        self._timer_attivita_giardino.timeout.connect(
+            self._aggiorna_attivita_isola_giardino
+        )
+        self._timer_attivita_giardino.start()
+
     def after(self, ms: int, fn: Any) -> None:
         """Pianifica `fn` tra `ms` ms sul thread GUI (come after in Tk)."""
         if self._chiuso:
@@ -1854,6 +1863,28 @@ class FinestraQt(QMainWindow):
         nota.setWordWrap(True)
         nota.setObjectName("nota_card")
         layout.addWidget(nota)
+
+        self.stato_attivita_isola_giardino = QLabel(
+            "Nessuna attività del Giardino in corso."
+        )
+        self.stato_attivita_isola_giardino.setWordWrap(True)
+        self.stato_attivita_isola_giardino.setObjectName("titolo_card")
+        self.dettaglio_stato_attivita_isola_giardino = QLabel(
+            "Quando Isola avvierà un'attività di esplorazione del Giardino, "
+            "qui vedrai cosa sta facendo. La cronologia sottostante conserva "
+            "le consultazioni effettivamente completate."
+        )
+        self.dettaglio_stato_attivita_isola_giardino.setWordWrap(True)
+        self.dettaglio_stato_attivita_isola_giardino.setObjectName("nota_card")
+        card_stato = QFrame()
+        card_stato.setObjectName("card")
+        card_layout = QVBoxLayout(card_stato)
+        card_layout.setContentsMargins(14, 12, 14, 12)
+        card_layout.setSpacing(6)
+        card_layout.addWidget(self.stato_attivita_isola_giardino)
+        card_layout.addWidget(self.dettaglio_stato_attivita_isola_giardino)
+        layout.addWidget(card_stato)
+
         self.lista_attivita_isola_giardino = QListWidget()
         self.dettaglio_attivita_isola_giardino = QTextEdit()
         self.dettaglio_attivita_isola_giardino.setReadOnly(True)
@@ -1880,7 +1911,33 @@ class FinestraQt(QMainWindow):
             record = self._archivio_giardino.elenca_attivita_isola(100)
         except (OSError, ValueError, TypeError, ErroreGiardino):
             LOGGER.exception("Registro attività del Giardino non leggibile")
-            return
+            record = []
+
+        # La card operativa legge soltanto l'episodio AFK già creato dal
+        # motore delle azioni. Una frase del Planner, da sola, non basta.
+        episodio = getattr(getattr(self.ctrl, "azioni", None), "episode", None)
+        attivo = (
+            isinstance(episodio, dict)
+            and episodio.get("type") == "AFK"
+            and episodio.get("attivita_tipo") == "giardino"
+            and episodio.get("status") == "IN_CORSO"
+        )
+        if attivo:
+            vista = self.ctrl.azioni.current_view()
+            obiettivo = str(episodio.get("goal") or "Attività del Giardino")
+            operazione = str(vista.get("display") or obiettivo).strip()
+            self.stato_attivita_isola_giardino.setText("ISOLA STA LAVORANDO NEL GIARDINO")
+            self.dettaglio_stato_attivita_isola_giardino.setText(
+                f"{obiettivo}\\n\\nOperazione corrente: {operazione}"
+            )
+        else:
+            self.stato_attivita_isola_giardino.setText(
+                "Nessuna attività del Giardino in corso."
+            )
+            self.dettaglio_stato_attivita_isola_giardino.setText(
+                "Le operazioni concluse restano consultabili nella cronologia."
+            )
+
         lista.blockSignals(True)
         lista.clear()
         for voce in record:
