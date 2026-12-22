@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.5.4
+version: 1.5.5
+
+1.5.5 — ACCESSO AI RACCONTI TRAMITE API PUBBLICHE
+  La UI delega all'archivio elenco, lettura e note di Emi, senza accesso diretto
+  ai file né chiamate ai metodi interni.
 
 1.5.4 — IDENTITÀ GRAFICA DEL GIARDINO
   Fondo ardesia anche sulle pagine interne, superfici coordinate con le
@@ -2036,28 +2040,22 @@ class FinestraQt(QMainWindow):
         if lista is None:
             return
         selezionato = self._racconto_corrente
+        try:
+            racconti = self._archivio_giardino.elenca_racconti(includi_archivio=True)
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(self, "Giardino", f"Elenco non leggibile: {errore}")
+            return
         lista.blockSignals(True)
         lista.clear()
-        for base in (self._archivio_giardino.in_lavorazione,
-                     self._archivio_giardino.archivio_racconti):
-            if not base.is_dir():
+        for dati in racconti:
+            rid = str(dati.get("id") or "")
+            if not rid:
                 continue
-            for cartella in sorted(base.iterdir(), key=lambda p: p.name.lower()):
-                meta = cartella / "metadati.json"
-                if not cartella.is_dir() or not meta.is_file():
-                    continue
-                try:
-                    dati = json.loads(meta.read_text(encoding="utf-8"))
-                    rid = str(dati.get("id") or "")
-                    if not rid:
-                        continue
-                    item = QListWidgetItem(str(dati.get("titolo") or cartella.name))
-                    item.setData(Qt.ItemDataRole.UserRole, rid)
-                    lista.addItem(item)
-                    if rid == selezionato:
-                        lista.setCurrentItem(item)
-                except (OSError, ValueError, TypeError):
-                    continue
+            item = QListWidgetItem(str(dati.get("titolo") or "Senza titolo"))
+            item.setData(Qt.ItemDataRole.UserRole, rid)
+            lista.addItem(item)
+            if rid == selezionato:
+                lista.setCurrentItem(item)
         lista.blockSignals(False)
         if lista.currentItem() is None and lista.count():
             lista.setCurrentRow(0)
@@ -2074,18 +2072,15 @@ class FinestraQt(QMainWindow):
                 w.clear()
             return
         try:
-            cartella = self._archivio_giardino._cartella_racconto(rid)
-            meta = json.loads((cartella / "metadati.json").read_text(encoding="utf-8"))
+            racconto = self._archivio_giardino.leggi_racconto(rid)
+            meta = racconto["metadati"]
             self.titolo_racconto_giardino.setText(str(meta.get("titolo", "Senza titolo")))
             self.fase_racconto_giardino.setText(
                 f"{meta.get('fase', meta.get('stato', ''))} · {meta.get('aggiornato_il', '—')}")
-            self.manoscritto_giardino.setPlainText(
-                (cartella / "racconto.md").read_text(encoding="utf-8"))
-            self.diario_giardino.setPlainText(
-                (cartella / "diario_lavoro.md").read_text(encoding="utf-8"))
-            self.note_giardino.setPlainText(
-                (cartella / "appunti_Emi.md").read_text(encoding="utf-8"))
-        except (OSError, ValueError, TypeError) as errore:
+            self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
+            self.diario_giardino.setPlainText(racconto["diario"])
+            self.note_giardino.setPlainText(racconto["note_emi"])
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Giardino", f"Lettura non riuscita: {errore}")
 
     def _seleziona_racconto_giardino(self, corrente, precedente=None) -> None:
@@ -2119,25 +2114,14 @@ class FinestraQt(QMainWindow):
                                     "Seleziona un racconto e scrivi una nota.")
             return
         try:
-            cartella = self._archivio_giardino._cartella_racconto(self._racconto_corrente)
-            percorso = cartella / "appunti_Emi.md"
-            precedente = percorso.read_text(encoding="utf-8") if percorso.exists() else ""
-            data = datetime.now().astimezone().isoformat(timespec="minutes")
-            contenuto = precedente.rstrip() + f"\n\n## Nota di Emi · {data}\n\n{testo}\n"
-            temporaneo = percorso.with_name(percorso.name + ".tmp")
-            try:
-                with temporaneo.open("w", encoding="utf-8", newline="\n") as file:
-                    file.write(contenuto)
-                    file.flush()
-                    os.fsync(file.fileno())
-                os.replace(temporaneo, percorso)
-            finally:
-                if temporaneo.exists():
-                    temporaneo.unlink()
+            self._archivio_giardino.aggiungi_nota_emi(
+                self._racconto_corrente, testo
+            )
             self.nuova_nota_giardino.clear()
             self._mostra_racconto_giardino(self._racconto_corrente)
+            self._aggiorna_giardino()
             self.tabs_giardino.setCurrentWidget(self.note_giardino)
-        except OSError as errore:
+        except (OSError, ValueError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Nota per Isola", f"Salvataggio non riuscito: {errore}")
 
     def _pagina_attivita(self, titolo: str, stanza: str,
