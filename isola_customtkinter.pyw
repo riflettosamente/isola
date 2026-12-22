@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.17
+version: 1.8.18
+
+1.8.18 — CONSEGNA DEL MATERIALE AL MOTORE COGNITIVO
+  Dopo la lettura riuscita, il materiale viene affidato al normale ciclo
+  dei Pensieri; non viene perso se il pensiero e' sospeso o non salvato.
 
 1.8.17 — STATO DELLA CONSULTAZIONE NEL GIARDINO
   Comunica alla UI il materiale realmente selezionato e l'avvio della
@@ -897,6 +901,19 @@ class CicloPonte:
                     "materiale": str(risultato.get("materiale") or ""),
                     "titolo": str(risultato.get("titolo") or ""),
                 }
+            consegna = getattr(self.cognizione, "imposta_contesto_giardino", None)
+            if callable(consegna):
+                if consegna(risultato):
+                    LOGGER.info(
+                        "Materiale del Giardino consegnato al prossimo pensiero cognitivo: %s",
+                        risultato.get("titolo", ""),
+                    )
+                else:
+                    LOGGER.warning(
+                        "Materiale letto ma non accodato: il Motore Cognitivo ha gia' un materiale pendente"
+                    )
+            else:
+                LOGGER.warning("Motore Cognitivo privo dell'API per il contesto del Giardino")
             LOGGER.info(
                 "Giardino consultato realmente: %s (%s)",
                 risultato.get("titolo", ""), risultato.get("materiale", ""),
