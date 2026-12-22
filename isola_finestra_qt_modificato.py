@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.6
+version: 1.4.7
+
+1.4.7 — IL TAB RACCONTI DIVENTA IL GIARDINO DELLE POSSIBILITÀ
+  La voce di navigazione e il titolo della pagina identificano l'intero
+  ambiente creativo; non viene aggiunto un quinto TAB.
 
 1.4.6 — NAVIGAZIONE COMPLETA DELLE QUATTRO PAGINE
   Il pulsante Motore Cognitivo riporta alla Chat principale; Racconti,
@@ -1385,7 +1389,7 @@ class FinestraQt(QMainWindow):
         self._gruppo_pagine.addButton(pulsante_motore, 0)
         self._pulsanti_pagine["motore"] = pulsante_motore
         lt.addWidget(pulsante_motore)
-        for indice, nome in enumerate(("Racconti", "Codice", "Web")):
+        for indice, nome in enumerate(("Giardino delle Possibilità", "Codice", "Web")): 
             pulsante = QPushButton(nome)
             pulsante.setObjectName("nav_attivita")
             pulsante.setCheckable(True)
@@ -1427,8 +1431,8 @@ class FinestraQt(QMainWindow):
         self._layout_pagina_chat.setSpacing(0)
         self.pagine_principali.addWidget(self.pagina_chat)
         self.pagine_principali.addWidget(self._pagina_attivita(
-            "Racconti", "Studio",
-            "Spazio dedicato alla scrittura autonoma di racconti brevi."))
+            "Giardino delle Possibilità", "Studio",
+            "Spazio creativo per esplorare suggestioni, coltivare idee e sviluppare racconti."))
         self.pagine_principali.addWidget(self._pagina_attivita(
             "Codice", "Studio",
             "Spazio dedicato alla lettura e all'autoverifica dei file Python."))
@@ -1707,7 +1711,7 @@ class FinestraQt(QMainWindow):
         self.pagine_principali.setCurrentIndex(int(indice))
         self.setWindowTitle(
             "Isola // " + ("Motore Cognitivo" if indice == 0 else
-                           ("Racconti", "Codice", "Web")[indice - 1])
+                           ("Giardino delle Possibilità", "Codice", "Web")[indice - 1])
             + " (Qt)"
         )
 
