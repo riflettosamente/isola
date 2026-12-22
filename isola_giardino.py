@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.12.0"
+VERSIONE = "1.13.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -154,6 +154,7 @@ class ArchivioGiardino:
             "VALUTAZIONE_SUGGESTIONE", "APPLICAZIONE_DECISIONE",
             "RIELABORAZIONE_SUGGESTIONE",
             "SCRITTURA_RACCONTO",
+            "RILETTURA_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -639,6 +640,84 @@ class ArchivioGiardino:
                 "versione_precedente": versione["numero"],
                 "fase": "SCRITTURA", "punto_ripresa": punto,
                 "caratteri_aggiunti": str(len(passaggio)),
+            }
+
+
+    def applica_valutazione_manoscritto(
+        self, contesto: dict[str, Any], valutazione: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Registra l'autovalutazione solo se il manoscritto è ancora identico."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        if not isinstance(valutazione, dict) or (
+            valutazione.get("stato") != "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA"
+            or valutazione.get("richiede_applicazione_esplicita") is not True
+        ):
+            raise ValueError("La valutazione del manoscritto non è valida.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        manoscritto = str(contesto.get("manoscritto") or "")
+        decisione = str(valutazione.get("decisione") or "").strip().casefold()
+        if (
+            not identificativo or not titolo or not manoscritto.strip()
+            or str(valutazione.get("id") or "").strip() != identificativo
+            or str(valutazione.get("titolo") or "").strip() != titolo
+            or decisione not in {"valida", "richiede_revisione"}
+            or not str(valutazione.get("motivazione") or "").strip()
+        ):
+            raise ValueError("Valutazione incompleta o riferita a un altro racconto.")
+        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            corrente = (cartella / "racconto.md").read_text(encoding="utf-8")
+            if (
+                str(metadati.get("titolo") or "").strip() != titolo
+                or str(metadati.get("fase") or "").upper() not in {"BOZZETTO", "SCRITTURA"}
+                or hashlib.sha256(corrente.encode("utf-8")).hexdigest() != impronta
+            ):
+                raise ErroreGiardino(
+                    "Il manoscritto è cambiato dopo la rilettura; la valutazione non è stata applicata."
+                )
+            timestamp = _ora_iso()
+            punti = [str(x).strip()[:350] for x in valutazione.get("punti_riusciti", []) if str(x).strip()][:5]
+            criticita = [str(x).strip()[:350] for x in valutazione.get("criticita", []) if str(x).strip()][:5]
+            intervento = str(valutazione.get("intervento_proposto") or "").strip()[:1200]
+            record = {
+                "decisione": decisione,
+                "motivazione": str(valutazione.get("motivazione") or "").strip()[:1400],
+                "punti_riusciti": punti,
+                "criticita": criticita,
+                "intervento_proposto": intervento,
+                "impronta_manoscritto": impronta,
+                "valutato_il": timestamp,
+            }
+            metadati["ultima_autovalutazione"] = record
+            metadati["revisione_richiesta"] = decisione == "richiede_revisione"
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso_meta, metadati)
+            diario = cartella / "diario_lavoro.md"
+            precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            elenco_riusciti = "\\n".join(f"- {x}" for x in punti) or "- Nessun elemento specifico annotato."
+            elenco_criticita = "\\n".join(f"- {x}" for x in criticita) or "- Nessuna criticità sostanziale rilevata."
+            annotazione = (
+                f"## {timestamp} · Rilettura critica\\n\\n"
+                f"Esito: {decisione}.\\n\\n"
+                f"Motivazione: {record['motivazione']}\\n\\n"
+                f"Punti riusciti:\\n{elenco_riusciti}\\n\\n"
+                f"Criticità:\\n{elenco_criticita}\\n\\n"
+                f"Intervento proposto: {intervento or 'Nessuno.'}\\n"
+            )
+            _scrivi_atomico(diario, precedente.rstrip() + "\\n\\n" + annotazione)
+            return {
+                "id": identificativo, "titolo": titolo, "decisione": decisione,
+                "punti_riusciti": punti, "criticita": criticita,
+                "intervento_proposto": intervento, "impronta_manoscritto": impronta,
+                "timestamp": timestamp,
             }
 
     def aggiorna_fase_racconto(
