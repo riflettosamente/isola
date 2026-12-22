@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `passaggio-71-revisione-manoscritto`
-**Snapshot codice verificato:** e19a4fee649e23f88df4fbec887826282b3cc3c6
+**Snapshot codice verificato:** 8fc6b3f8c5c32fb486e2afbd507e07ae33e42f33
 **Ultimo passaggio:** revisione autoriale del manoscritto dopo una critica pendente (Passaggio 71).
 
 | File | Versione | Blob SHA |
@@ -11,9 +11,9 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.23 | `9a8ff27db194ec402c635ee27326d300e9ab28c2` |
 | `isola_finestra_qt_modificato.py` | 1.8.11 | `8860c515d5388f9aa070eb935020b8976ae4c38f` |
-| `isola_giardino.py` | 1.14.0 | `7031261c85464aaa1c52a9594663bc32d20016cd` |
+| `isola_giardino.py` | 1.14.0 | `055d0aecb77b08b04467b2bf4ddfccb47a8f164f` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.24 | `5ff78b703515b02b324f5585aeb9703eae529443` |
+| `isola_customtkinter.pyw` | 1.8.24 | `55ae6c0161c0bb9b5874653a3da91f394771d535` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -26,10 +26,10 @@
 
 **Codice sul branch `passaggio-71-revisione-manoscritto`:**
 - `isola_cognitive_engine.py` 0.9.23, blob `0f189a2c3371cc0db5fbe3c9bc456b37d5f1ee0b`.
-- `isola_giardino.py` 1.14.0, blob `fbf4e458fd990cd97cbddedf06626ce595d9d70f`.
-- `isola_customtkinter.pyw` 1.8.24, blob `5ff78b703515b02b324f5585aeb9703eae529443`.
+- `isola_giardino.py` 1.14.0, blob `055d0aecb77b08b04467b2bf4ddfccb47a8f164f`.
+- `isola_customtkinter.pyw` 1.8.24, blob `55ae6c0161c0bb9b5874653a3da91f394771d535`.
 - `isola_finestra_qt_modificato.py` 1.8.11, blob `8860c515d5388f9aa070eb935020b8976ae4c38f`.
-- Snapshot del codice: `68c44c8a99e00339dcfd3f1da99b4ca07df78050`.
+- Snapshot del codice: `8fc6b3f8c5c32fb486e2afbd507e07ae33e42f33`.
 
 **Controlli da completare nell'ambiente locale:**
 - Verificare che il motore produca una proposta integrale non salvata solo per una critica `richiede_revisione`.
