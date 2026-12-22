@@ -122,7 +122,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 import time
@@ -132,7 +131,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.17.6"
+PLANNER_VERSION = "v0.17.7"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -659,14 +658,14 @@ class IsolaPlanner:
             finish_reason = esito.get("finish_reason")
         else:
             # Fallback storico, usato solo se il gestore non e' passato.
-            response = requests.post(
+            with requests.post(
                 self.url,
                 json=payload,
                 headers={"Content-Type": "application/json; charset=utf-8"},
                 timeout=(10, read_timeout),
-            )
-            response.raise_for_status()
-            data = response.json()
+            ) as response:
+                response.raise_for_status()
+                data = response.json()
             choice = (data.get("choices") or [{}])[0]
             message = choice.get("message") or {}
             finish_reason = choice.get("finish_reason")
