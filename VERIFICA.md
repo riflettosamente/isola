@@ -31,7 +31,7 @@
 - `isola_finestra_qt_modificato.py` 1.8.18, blob `8f6d4a4b75d1e5ad17dc36cb1be218b7c76c0084`.
 - Snapshot sorgenti: `e158c80f2cde3ac348bceeff27eb9105e87a1eb2`.
 
-**Controlli statici previsti:** integrazione AFK prima della scrittura, una nota per episodio, stop in caso di valutazione assente, blocco per confronto aperto, transizioni per le tre decisioni, filtro delle note accolte nel prompt di scrittura, visualizzazione Qt di stato e motivazione, conferma esplicita del confronto.
+**Controlli statici:** 19/19 verifiche mirate positive dopo refetch: versioni e hash, transizioni per le tre decisioni, valutazione AFK prima della scrittura, una nota per episodio, stop in caso di valutazione assente, blocco per confronto aperto, filtro delle note accolte nel prompt di scrittura, visualizzazione Qt di stato e motivazione, conferma esplicita del confronto.
 
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
