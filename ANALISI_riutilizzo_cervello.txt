@@ -1,12 +1,12 @@
-version: 2.86.0
+version: 2.87.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.86.0 — 22-12-2026
+Versione: 2.87.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
 Questa apertura descrive lo stato operativo verificato sul branch main
-al 21-12-2026. Le sezioni successive, a partire dall'archivio delle
+al 22-12-2026. Le sezioni successive, a partire dall'archivio delle
 fotografie precedenti, sono materiale storico: conservate per ricostruire
 decisioni e modifiche, ma NON devono essere interpretate come descrizione
 del codice corrente quando riportano versioni o flussi precedenti.
@@ -20,26 +20,26 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: bc8cd2d1b4ce2dcdd05b498657d04eb4958eb911.
-- VERIFICA.md aggiornato alla correzione delle transizioni chat/riposo,
-  commit: 592c5b3352ee1206a12379658294e5e5242c25fc.
-- Questo snapshot include il Controllore v1.4.5, la shell v1.8.7, la Conversazione v0.5.36, il motore cognitivo unificato v0.8.8, la memoria v0.2.8 e la finestra Qt v1.3.8. I moduli legacy isola_cognizione.py e isola_webui.py sono stati rimossi.
-- L'ultimo intervento ha trasferito il lettore delle conversazioni Open WebUI in isola_memoria.py, aggiornato i due importatori runtime e rimosso isola_webui.py. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura. Nessun prompt esterno, modello, schema SQLite o formato persistente è stato modificato.
+- Snapshot del codice analizzato: fb8d5b472807ad7d91ba293c42df1afcb2c63d75.
+- L'ultimo passaggio aggiorna la cache e il trasporto HTTP di Visione Web; la sessione persistente viene chiusa dal coordinatore Qt dopo l'arresto dei worker conversazionali.
+- I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
-isola_customtkinter.pyw          1.8.7      Shell, costruzione e wiring
-isola_controllore.py             1.4.5      Controllore, AFK, report,
+isola_customtkinter.pyw          1.8.12     Shell, costruzione e wiring
+isola_controllore.py             1.4.7      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.3.8      UI PySide6, AFK e arresto servizi
+isola_finestra_qt_modificato.py  1.3.9      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
-isola_azioni.py                  0.12.1     Episodi operativi e passi
+isola_azioni.py                  0.12.2     Episodi operativi e passi
 isola_conversazione.py           0.5.36     Chat, prompt, strumenti
-isola_llm.py                     0.1.9      Worker unico verso LM Studio
-isola_memoria.py                 0.2.8      SQLite, proiezione e lettore OWUI read-only
+isola_llm.py                     0.2.1      Worker unico verso LM Studio
+isola_memoria.py                 0.3.0      SQLite, proiezione e lettore OWUI read-only
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
-isola_cognitive_engine.py        0.9.1      Nucleo cognitivo, cache e letture mirate
+isola_cognitive_engine.py        0.9.2      Nucleo cognitivo, cache e letture mirate
+isola_strumento_memoria_cognitiva.py 0.3.4  Diari, intuizioni e memoria cognitiva
+isola_strumento_visione_web.py   0.3.7      Ricerca web e analisi visiva
 
 PASSAGGIO 4 — GESTIONE ERRORI E MODULARIZZAZIONE
 21-12-2026 · branch main · isola_conversazione.py 0.5.28
@@ -2174,3 +2174,42 @@ Le quattro correzioni descritte nelle sezioni immediatamente precedenti sono sta
 **Controlli statici previsti:** assenza dei simboli rimossi; fast path seguito dal parser fallback; assenza del metodo locale; tutti i callsite usano il lettore condiviso e filtrano i dict.
 
 **Non eseguiti:** `py_compile`, test unitari del parser, test con JSONL campione o runtime.
+
+
+PASSAGGIO 5 — CACHE E SESSIONE HTTP DELLA VISIONE WEB
+22-12-2026 · branch main · isola_strumento_visione_web.py 0.3.7
+
+La cache di search_web() usa una chiave composta da query normalizzata,
+profondità richiesta e MAX_RESULTS. Le voci hanno TTL di 120 secondi e
+la cache è un OrderedDict LRU limitato a 128 elementi; accessi e
+aggiornamenti sono protetti da lock.
+
+Le sette chiamate HTTP dirette sono state sostituite da una
+requests.Session persistente. L'helper _risposta_http() serializza
+l'accesso alla sessione e chiude sempre la singola Response, anche in
+caso di eccezione o ritorno anticipato. Sono coperti il fallback
+multimodale LM Studio, upload temporanei, ricerca inversa, lettura
+pagine con redirect e download immagini con streaming.
+
+Tools.chiudi() chiude la Session in modo idempotente. La shell espone
+l'istanza Visione Web nel dizionario dei servizi; il coordinatore Qt la
+chiude solo dopo che Conversazione conferma la terminazione dei propri
+worker. Se la chiusura della Conversazione non è confermata, la Session
+resta aperta per non interrompere una richiesta ancora attiva.
+
+Codice:
+- Visione Web 0.3.7, commit 503a6881f4cdff06eb5671fb5a51419a2687df79,
+  blob e5582b82a6d9b884af4b797b3026487045cca1df.
+- Shell 1.8.12, commit ea2debebcff3c2722b1207fd58d0e3e8820fac93,
+  blob 0c685f902dee558237d8769b619d0c94ef0637e0.
+- Qt 1.3.9, commit fb8d5b472807ad7d91ba293c42df1afcb2c63d75,
+  blob 67ebfa7f7e606a7285a9398ea5b66de6ca98df48.
+
+Controlli statici: chiave cache con profondità e MAX_RESULTS; TTL e
+limite LRU; lock cache; sette callsite HTTP migrati; nessuna chiamata
+requests.get/post/request diretta residua; chiusura delle risposte;
+chiusura Session collegata allo shutdown e protetta dalla conferma dei
+worker conversazionali.
+
+Non eseguiti: py_compile, test HTTP con mock, test concorrenti, test
+redirect/streaming, misurazioni del riuso TCP o prova runtime Windows.
