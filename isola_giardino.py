@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.3.0
-Aggiunge ricerca tematica e preparazione del contesto creativo dal Registro.
-Il recupero è esplicito: nessuna sensazione viene registrata automaticamente.
+Versione 0.4.0
+Aggiunge la lettura completa delle suggestioni e dei relativi collegamenti.
+Il recupero è esplicito: nessun materiale viene generato o modificato automaticamente.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.3.0"
+VERSIONE = "0.4.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
@@ -254,6 +254,43 @@ class ArchivioGiardino:
             if cartella.is_dir():
                 return cartella
         raise FileNotFoundError(f"Suggestione non trovata: {chiave}")
+
+    def leggi_suggestione(self, identificativo: str) -> dict[str, Any]:
+        """Legge una suggestione completa e le idee collegate, senza modificarle."""
+        cartella = self._cartella_suggestione(identificativo)
+        metadati = _leggi_json(cartella / "metadati.json")
+        contenuto = (cartella / "suggestione.md").read_text(encoding="utf-8")
+        file_evoluzione = cartella / "evoluzione.md"
+        evoluzione = (
+            file_evoluzione.read_text(encoding="utf-8")
+            if file_evoluzione.is_file() else ""
+        )
+        collegamenti = self.elenca_collegamenti(identificativo)
+        collegate = []
+        for record in collegamenti:
+            altri_id = [
+                str(x) for x in record.get("suggestioni", [])
+                if str(x) != str(identificativo)
+            ]
+            for altro_id in altri_id:
+                try:
+                    altra_cartella = self._cartella_suggestione(altro_id)
+                    altra_meta = _leggi_json(altra_cartella / "metadati.json")
+                except (OSError, ValueError, ErroreGiardino):
+                    continue
+                collegate.append({
+                    "id": altro_id,
+                    "titolo": str(altra_meta.get("titolo") or "Suggestione"),
+                    "stato": str(altra_meta.get("stato") or ""),
+                    "nota_collegamento": str(record.get("nota") or ""),
+                })
+        return {
+            "metadati": metadati,
+            "contenuto": contenuto,
+            "evoluzione": evoluzione,
+            "collegamenti": collegamenti,
+            "suggestioni_collegate": collegate,
+        }
 
     def crea_suggestione(
         self,
