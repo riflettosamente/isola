@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.24 | `0d4111f633d3bac16e1d9cf7cc2cb20a1a198b13` |
 | `isola_finestra_qt_modificato.py` | 1.8.12 | `87dfa60a9f970acf2329b9b493900066e9b775a8` |
-| `isola_giardino.py` | 1.15.0 | `7737330b3921e276f8053f11f19a3f670c188c93` | |
+| `isola_giardino.py` | 1.15.0 | `7737330b3921e276f8053f11f19a3f670c188c93` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.25 | `8a399a4ba4f9df97ad41b68d50e9039c4f976c87` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
