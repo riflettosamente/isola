@@ -1,6 +1,6 @@
-version: 3.17.0
+version: 3.18.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.17.0 — 22-12-2026
+Versione: 3.18.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,26 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 992f07dc086b84f85e0929112df5fdca96851b50.
-- L'ultimo passaggio aggiunge ricerca tematica e preparazione on-demand del contesto creativo dal Registro delle Sensazioni; non inietta materiali nel Motore Cognitivo generale.
+- Snapshot del codice analizzato: 1ad220feef00046a6037709011050da9dbe5ec3b.
+- L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 34 — CONSULTAZIONE COMPLETA DELLE SUGGESTIONI
+
+- isola_giardino.py v0.4.0 aggiunge leggi_suggestione(): restituisce metadati, contenuto Markdown, diario di evoluzione, collegamenti e metadati delle suggestioni collegate. La lettura non modifica i documenti.
+- La risoluzione dei collegamenti è bidirezionale e tollera riferimenti non più leggibili senza interrompere la consultazione della suggestione principale.
+- isola_finestra_qt_modificato.py v1.5.1 sostituisce il riepilogo testuale legato al racconto con una scheda autonoma Suggestioni: elenco delle idee attive e archiviate, dettaglio, fonti, stato, evoluzione e idee collegate.
+- La vista è in sola lettura. Non sono aggiunti editor, generazione, classificazione automatica, worker, LLM o collegamenti al Pianificatore.
+- Il Registro delle Sensazioni resta distinto: è materia prima consultabile, non viene trasferita automaticamente nel Giardino.
+
+Commit modulo: d32feb3a2032b8ad3aa57779dd23aeae9192f650
+Blob modulo: 9d8788a8d7a64d7984947fe24e5bc0ee15e49ed4
+Commit UI finale: 1ad220feef00046a6037709011050da9dbe5ec3b
+Blob UI: 08dfe154895c794e30bf85b0be2884788dba8660
+
+Controlli statici: da completare con refetch finale di codice e documenti.
+Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
 
 PASSAGGIO 33 — RECUPERO TEMATICO DEL REGISTRO
