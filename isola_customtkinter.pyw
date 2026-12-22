@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.14
+version: 1.8.15
+
+1.8.15 — CONSULTAZIONE REALE DEL GIARDINO DURANTE AFK
+  Il Pianificatore classifica le esplorazioni e CicloPonte legge un
+  materiale testuale reale, registrandolo solo dopo la consultazione.
 
 1.8.14 — POSIZIONE DELLE ATTIVITÀ AUTONOME AFK
   Passa al motore la destinazione strutturata scelta da Isola; la
@@ -320,6 +324,12 @@ class CicloPonte:
         # La cognizione fornisce percorsi e contesto per la percezione.
         self.cognizione = cognizione
         self.autobiografia = autobiografia
+        try:
+            from isola_giardino import ArchivioGiardino
+            self.archivio_giardino = ArchivioGiardino()
+        except Exception:  # noqa: BLE001 — il Giardino resta facoltativo
+            self.archivio_giardino = None
+            LOGGER.exception("Archivio del Giardino non disponibile nel CicloPonte")
         self._intervallo = intervallo_s
         self._chiuso = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -837,6 +847,40 @@ class CicloPonte:
             parti.append("Natura dell'attività: " + ", ".join(intenti))
         return "\n".join(parti)
 
+    def _consulta_giardino_afk(self, episode_id: str) -> None:
+        """Legge un materiale testuale reale e lo collega all'episodio AFK."""
+        archivio = getattr(self, "archivio_giardino", None)
+        if archivio is None:
+            LOGGER.warning("Esplorazione Giardino non eseguita: archivio assente")
+            return
+        ctrl = getattr(self, "_controllore", None)
+
+        def annullata() -> bool:
+            return (
+                self._emi_attivo()
+                or ctrl is None
+                or not ctrl.afk_abilitato()
+            )
+
+        try:
+            risultato = archivio.consulta_materiale_testuale(
+                episode_id=episode_id,
+                cancel_check=annullata,
+            )
+            if not risultato:
+                LOGGER.info("Esplorazione Giardino senza materiale consultabile o annullata")
+                return
+            episodio = getattr(self.azioni, "episode", None)
+            if (isinstance(episodio, dict)
+                    and str(episodio.get("id") or "") == str(episode_id)):
+                episodio["risultato_giardino"] = risultato
+            LOGGER.info(
+                "Giardino consultato realmente: %s (%s)",
+                risultato.get("titolo", ""), risultato.get("materiale", ""),
+            )
+        except Exception:  # noqa: BLE001 — non compromettere il ciclo AFK
+            LOGGER.exception("Consultazione autonoma del Giardino fallita")
+
     def _iniziativa(self) -> None:
         """Thread: UNA decisione AFK di Gemma, poi avvio oppure riposo.
 
@@ -924,6 +968,7 @@ class CicloPonte:
                 return
 
             decisione = str(esito.get("decisione"))
+            attivita_tipo = str(esito.get("attivita_tipo") or "generica")
             attivita = str(esito.get("attivita") or "").strip()
             frase = str(esito.get("frase") or "").strip() or attivita
             # Se il contatto è già attivo e Gemma sceglie di mantenerlo,
@@ -948,6 +993,7 @@ class CicloPonte:
                         condivisa=(decisione == "condivisa"),
                         decisione=decisione,
                         luogo=str(esito.get("luogo") or ""),
+                        attivita_tipo=attivita_tipo,
                     )
                 )
                 if event is None:
@@ -960,6 +1006,8 @@ class CicloPonte:
             # 2) POI la memoria, con lo stato COERENTE con event.ok:
             #    mai registrare "avviata" prima della conferma del motore.
             avviata = bool(event is not None and event.ok)
+            if avviata and attivita_tipo == "giardino":
+                self._consulta_giardino_afk(str(getattr(event, "episode_id", "") or ""))
             motivo = ("" if avviata else
                       str(getattr(event, "reason", "") or "")
                       if event is not None else "")
