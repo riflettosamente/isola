@@ -1,6 +1,10 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.1
-version: 0.12.2
+version: 0.12.3
+
+0.12.3 — METADATI E TEMPI DEGLI EPISODI AFK
+  start_afk conserva separatamente decisione e frase; completamento e
+  annullamento registrano finished_at. Il testo finale non presume un ritorno.
 
 0.12.2 — SCRITTURA ATOMICA DELLA MATRICE
   _aggiorna_matrice() riutilizza _scrivi_matrice(), evitando la scrittura
@@ -475,7 +479,8 @@ class IsolaActionEngine:
         return self._event(True, "EPISODE_CREATED", avvio)
 
     def start_afk(self, goal: str, descrizione: str = "",
-                  condivisa: bool = False) -> ActionEvent:
+                  condivisa: bool = False,
+                  decisione: str = "tempo_libero") -> ActionEvent:
         """Iniziativa AFK (0.11.0): UN obiettivo, UN solo passo corrente.
 
         SEPARATO da start_generated, che resta i percorsi
@@ -506,6 +511,7 @@ class IsolaActionEngine:
                 False, "EPISODE_REJECTED",
                 "Non so da dove cominciare.", reason="empty_plan",
             )
+        iniziato = utc_now()
         self._episode = {
             "id": uuid.uuid4().hex,
             "type": "AFK",
@@ -513,15 +519,21 @@ class IsolaActionEngine:
             "requester": "isola",
             "richiesta": "",
             "condivisa": bool(condivisa),
+            "decisione_afk": (
+                "condivisa" if str(decisione) == "condivisa"
+                else "tempo_libero"
+            ),
+            "frase_afk": testo,
             "status": EpisodeStatus.IN_PROGRESS.value,
-            "created_at": utc_now(),
+            "created_at": iniziato,
             "plan": [step],
             "current_index": 0,
             "step_started": False,
             "waiting": None,
             "obstacle": None,
-            "completion_text": None,
+            "completion_text": "Ho concluso questa attività.",
             "final_display": None,
+            "finished_at": None,
         }
         return self._event(True, "EPISODE_CREATED", testo)
 
@@ -562,6 +574,7 @@ class IsolaActionEngine:
         # la chiusura dell'attività resta una scelta esplicita di Emi.
         self._salva_attivita_condivisa(episode)
         episode["status"] = EpisodeStatus.CANCELLED.value
+        episode["finished_at"] = utc_now()
         episode["waiting"] = None
         episode["step_started"] = False
         episode["final_display"] = "Interrompo l'azione e resto in attesa."
@@ -802,6 +815,7 @@ class IsolaActionEngine:
         # suo stato residuo resta nella matrice (non qui in RAM).
         self._salva_attivita_condivisa(episode)
         episode["status"] = EpisodeStatus.COMPLETED.value
+        episode["finished_at"] = utc_now()
         episode["waiting"] = None
         episode["step_started"] = False
         episode["final_display"] = (
