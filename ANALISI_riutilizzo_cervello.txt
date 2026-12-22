@@ -1,6 +1,6 @@
-version: 3.29.0
+version: 3.30.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.29.0 — 22-12-2026
+Versione: 3.30.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -23,6 +23,22 @@ RIFERIMENTO
 - Snapshot del codice analizzato: commit codice Passaggio 45 253d225e1febfae501c7d8388196e23f9162c571.
 - Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 46 — RACCOLTA DI IMMAGINI ORIGINALI NEL GIARDINO
+
+- `isola_giardino.py` v1.1.0 aggiunge le cartelle `Giardino/immagini` e `Giardino/immagini_archivio`, incluse nell'inizializzazione.
+- `importa_immagine()` copia il file originale senza ricodificarlo, con nome originale e metadati; sono accettati JPG/JPEG, PNG, WebP, GIF, BMP e TIFF.
+- `elenca_immagini()`, `leggi_immagine()` e `archivia_immagine()` gestiscono consultazione e archiviazione. L'elenco verifica identificativi, nome file e presenza del file.
+- `isola_finestra_qt_modificato.py` v1.6.0 aggiunge il tab interno Immagini, importazione tramite selettore file, elenco persistente, anteprima e descrizione. Il refresh del Giardino aggiorna anche la raccolta.
+- Le immagini sono copiate nella cartella Racconti; gli originali esterni non vengono spostati o modificati. Nessuna analisi visiva automatica o collegamento creativo automatico è stato introdotto.
+
+**Backend:** `isola_giardino.py` 1.1.0, blob `caa925d64a4ae43e7c75864b7858aff0d85e6aa8`.
+**UI:** `isola_finestra_qt_modificato.py` 1.6.0, blob `854004d2c2813089db53030a6d8f2967c163ddf0`.
+**Commit UI:** `2b5261b01945a8f1476d73bd987d4950eaf79d74`.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, prova di importazione file o test runtime Windows.
 
 
 PASSAGGIO 45 — API PUBBLICHE PER I RACCONTI DEL GIARDINO
