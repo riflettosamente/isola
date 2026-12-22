@@ -1,6 +1,6 @@
-version: 3.36.0
+version: 3.37.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.36.0 — 22-12-2026
+Versione: 3.37.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -3243,3 +3243,17 @@ PASSAGGIO 53 — IL MATERIALE DEL GIARDINO ENTRA NEL CICLO DEI PENSIERI
 
 **Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test di concorrenza o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 54 — VALUTAZIONE E CONSERVAZIONE DELLE RIFLESSIONI DEL GIARDINO
+
+- `isola_cognitive_engine.py` passa alla versione 0.9.14.
+- Il ciclo riutilizza l'interprete semantico già presente: quando il pensiero porta `provenienza.giardino=on`, l'interprete riceve anche il compito di valutare se quel pensiero meriti di diventare un'intuizione da conservare oppure possa essere lasciato andare.
+- La decisione ammessa è strettamente validata: `conserva` oppure `lascia_andare`. Se il campo manca o contiene un valore diverso, l'esito diventa `non_valutato` e non viene creata né consolidata alcuna intuizione.
+- La scelta `conserva` passa attraverso il normale controllo di significatività e il normale archivio `isola_intuizioni.jsonl`; non crea un archivio parallelo. La scelta `lascia_andare` lascia comunque intatto il pensiero già salvato in `isola_thoughts.jsonl`.
+- La valutazione non altera l'aggiornamento delle eventuali tracce già aperte e non modifica il trattamento dei pensieri che non provengono dal Giardino.
+- Non è stata aggiunta una chiamata generativa: viene esteso l'interprete semantico già invocato dal normale ciclo di Isola. Nessun parametro di generazione è stato modificato.
+- Limite: se l'interprete semantico non restituisce un JSON valido, il pensiero resta nello storico ma non viene promosso a intuizione.
+
+**Controlli statici:** da completare con refetch finale del sorgente e dei documenti.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test runtime Windows/LM Studio o verifica di una decisione reale del modello.
