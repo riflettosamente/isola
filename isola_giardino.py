@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.28.0
+Registra la decisione autoriale e porta il manoscritto in VALIDAZIONE su richiesta esplicita di Isola.
+
 Versione 1.27.0
 Verifica nell'Archivio le sei categorie editoriali e le criticità della validazione finale.
 
@@ -68,7 +71,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.27.0"
+VERSIONE = "1.28.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -183,7 +186,7 @@ class ArchivioGiardino:
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
             "REVISIONE_RACCONTO", "AVVIO_RACCONTO", "IDEAZIONE_RACCONTO",
-            "RIFLESSIONE_RACCONTO", "VALUTAZIONE_NOTA_EMI",
+            "RIFLESSIONE_RACCONTO", "RICHIESTA_VALIDAZIONE_FINALE", "VALUTAZIONE_NOTA_EMI",
             "VALIDAZIONE_FINALE", "COMPLETAMENTO_RACCONTO",
         }
         if azione not in ammessi:
@@ -926,13 +929,17 @@ class ArchivioGiardino:
         punto = str(proposta.get("punto_ripresa") or "").strip()[:500]
         motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
         decisione = str(proposta.get("prossima_azione") or "").strip().casefold()
-        ammesse = {"continua_scrittura", "approfondisci", "mantieni_in_pausa", "chiedi_contributo_emi", "revisione"}
+        ammesse = {"continua_scrittura", "approfondisci", "mantieni_in_pausa", "chiedi_contributo_emi", "revisione", "richiedi_validazione_finale"}
         if (
             not identificativo or not titolo or not manoscritto.strip()
             or str(proposta.get("id") or "").strip() != identificativo
             or str(proposta.get("titolo") or "").strip() != titolo
             or not riflessione or len(riflessione) > 1800 or not motivazione
             or not punto or decisione not in ammesse
+            or (decisione == "richiedi_validazione_finale" and (
+                str(proposta.get("impronta_manoscritto") or "") != hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+                or str((meta_ctx.get("ultima_autovalutazione") or {}).get("decisione") or "") != "valida"
+            ))
         ):
             raise ValueError("Riflessione incompleta o riferita a un altro racconto.")
         impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
@@ -963,6 +970,12 @@ class ArchivioGiardino:
             }
             metadati["prossimo_intervento_autoriale"] = decisione
             metadati["punto_ripresa"] = punto
+            if decisione == "richiedi_validazione_finale":
+                metadati["fase"] = "VALIDAZIONE"
+                metadati["richiesta_validazione_finale"] = {
+                    "timestamp": timestamp, "impronta_manoscritto": impronta,
+                    "motivazione": motivazione, "riflessione": riflessione,
+                }
             metadati["aggiornato_il"] = timestamp
             try:
                 _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + blocco)
@@ -972,7 +985,8 @@ class ArchivioGiardino:
                 raise
             return {
                 "id": identificativo, "titolo": titolo, "prossima_azione": decisione,
-                "punto_ripresa": punto, "timestamp": timestamp, "fase": fase,
+                "punto_ripresa": punto, "timestamp": timestamp,
+                "fase": "VALIDAZIONE" if decisione == "richiedi_validazione_finale" else fase,
             }
 
     def registra_validazione_finale_racconto(
