@@ -1,6 +1,6 @@
-version: 3.20.0
+version: 3.21.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.20.0 — 22-12-2026
+Versione: 3.21.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -23,6 +23,22 @@ RIFERIMENTO
 - Snapshot del codice analizzato: commit modulo Passaggio 35 7249c8ec87c4f36febff775c56096a3a0b4cf0c7.
 - L'ultimo passaggio aggiunge la lettura completa delle suggestioni e la loro consultazione autonoma nella UI; non avvia generazione creativa né attività autonome.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 37 — FUSIONE TRACCIATA DI DUE SUGGESTIONI
+
+- isola_giardino.py v0.7.0 aggiunge unisci_suggestioni(): riceve due suggestioni distinte, un titolo, il contenuto della nuova idea e una spiegazione della connessione.
+- Crea una terza suggestione indipendente. Le due originali non vengono modificate né eliminate, anche quando si trovano nell'archivio.
+- La nuova voce conserva gli ID delle due origini in metadati (origine_suggestioni), eredita le fonti già registrate e aggiunge riferimenti espliciti suggestione:<id>.
+- Registra collegamenti bidirezionali con entrambe le idee originarie e annota nel diario della nuova voce la motivazione della fusione.
+- La funzione non decide autonomamente cosa unire e non genera il contenuto: titolo, testo e interpretazione devono essere forniti dal chiamante.
+- Le operazioni su più file non costituiscono una transazione unica; in caso di errore durante i passaggi successivi alla creazione, la nuova suggestione potrebbe restare parzialmente collegata.
+
+Commit modulo: d8a47a4b4bd1b96a5a342f94ff0578b21033ef9e
+Blob modulo: df370588c4e27dbe01bba34eab0369358ab79fce
+
+Controlli statici: da completare con refetch finale di codice e documenti.
+Non eseguiti: py_compile, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
 
 
 PASSAGGIO 36 — RIELABORAZIONE TRACCIATA DELLE SUGGESTIONI
