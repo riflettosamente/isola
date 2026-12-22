@@ -1,17 +1,17 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e158c80f2cde3ac348bceeff27eb9105e87a1eb2` (sorgenti Passaggio 79).
-**Ultimo passaggio:** Passaggio 79 — integrazione AFK e Qt delle note di Emi.
+**Snapshot codice verificato:** `d5d7d8800ce80275980f43d737746802c692c5fc` (sorgenti Passaggio 80).
+**Ultimo passaggio:** Passaggio 80 — correzioni bloccanti e coerenza del ciclo autoriale.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.30 | `f4983c42cf1107bcbc4a52382a0ba8a1439a6c68` |
-| `isola_finestra_qt_modificato.py` | 1.8.18 | `8f6d4a4b75d1e5ad17dc36cb1be218b7c76c0084` |
-| `isola_giardino.py` | 1.21.0 | `2c3fed80ca7f14069914a97aa4d4572fab36f684` |
+| `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
+| `isola_finestra_qt_modificato.py` | 1.8.19 | `401b45726fa6a5bb0c1db8a71205f94e698d63e6` |
+| `isola_giardino.py` | 1.22.0 | `eedb9b11f7dbf297216c99d0b344a5783064e3a8` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.29 | `b2b742605045f8947426b348950b63d969eeba49` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,24 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 80 — correzioni bloccanti e coerenza del ciclo autoriale
+
+**Codice aggiornato su `main`:**
+- `isola_giardino.py` 1.22.0, blob `eedb9b11f7dbf297216c99d0b344a5783064e3a8`.
+- `isola_cognitive_engine.py` 0.9.31, blob `a3191018e1acf13422c8b442bf60f2b34a821125`.
+- `isola_finestra_qt_modificato.py` 1.8.19, blob `401b45726fa6a5bb0c1db8a71205f94e698d63e6`.
+- Snapshot sorgenti: `d5d7d8800ce80275980f43d737746802c692c5fc`.
+
+**Correzioni:** accesso sicuro alla riflessione precedente; dossier di ideazione incluso nel prompt di scrittura; lock condiviso sulle due API che modificano il registro delle note; creazione di `innesco.md` per i racconti creati manualmente; suggerimento di pausa Qt letto dai metadati realmente persistiti.
+
+**Nota sul flusso delle note:** la semplice ricezione di una nota non sblocca la scrittura. Il Passaggio 79 è già presente su `main`: AFK valuta la nota e applica una delle tre decisioni autoriali prima di ideazione/scrittura.
+
+**Audit storico Passaggio 78:** verificato sul commit `98b128a511a9f5bf5c7af1a08006eeddae1e2a7a`. Blob corretto di `isola_cognitive_engine.py`: `e36619192799363ba20931bf098b8c930ff3f216`. Blob di `isola_giardino.py` confermato: `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649`.
+
+**Controlli statici:** da completare dopo refetch finale dei cinque file e verifica delle condizioni del passaggio.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 79 — integrazione AFK e Qt delle note di Emi
 
@@ -39,12 +57,14 @@
 
 **Codice:**
 - `isola_giardino.py` 1.20.0, blob `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649`.
-- `isola_cognitive_engine.py` 0.9.29, blob `298792a65a8525ac8a8e55602fdb20e7b568288c`.
+- `isola_cognitive_engine.py` 0.9.29, blob `e36619192799363ba20931bf098b8c930ff3f216`.
 - Snapshot sorgenti: `98b128a511a9f5bf5c7af1a08006eeddae1e2a7a`.
 
 **Controlli statici:** 13/13 asserzioni mirate positive dopo refetch: versioni, ID nota, stato pendente, assenza di accoglimento automatico, filtro pendenti, decisioni ammesse, idempotenza, motivazione, impronta SHA-256 e proposta cognitiva non applicata.
 
-**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio. Il collegamento al ciclo AFK e la visualizzazione Qt non fanno ancora parte di questo passaggio.
+**Nota di sequenza:** il collegamento al ciclo AFK e la visualizzazione Qt sono stati completati nel Passaggio 79. Le note preesistenti non vengono retroattivamente ricostruite nel registro.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 77 — controlli Qt di pausa e ripresa del racconto
 
