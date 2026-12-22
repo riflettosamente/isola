@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.29.0
-Verifica che l'autovalutazione positiva sia riferita all'impronta esatta del manoscritto corrente.
+Versione 1.30.0
+La richiesta di validazione e la relativa attività vengono persistite insieme, con rollback in caso di errore.
 Registra la decisione autoriale e porta il manoscritto in VALIDAZIONE su richiesta esplicita di Isola.
 
 Versione 1.27.0
@@ -913,9 +913,10 @@ class ArchivioGiardino:
 
 
     def applica_riflessione_autoriale_racconto(
-        self, contesto: dict[str, Any], proposta: dict[str, Any],
+        self, contesto: dict[str, Any], proposta: dict[str, Any], *,
+        episode_id: str = "",
     ) -> dict[str, Any]:
-        """Conserva una riflessione sul manoscritto e il prossimo intervento scelto."""
+        """Conserva la riflessione e, se richiesta, registra atomicamente la validazione."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
             raise ValueError("Serve il manoscritto letto in sola lettura.")
         if not isinstance(proposta, dict) or proposta.get("stato") != "RIFLESSIONE_AUTORIALE_NON_SALVATA":
@@ -960,6 +961,7 @@ class ArchivioGiardino:
             timestamp = _ora_iso()
             diario = cartella / "diario_lavoro.md"
             diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            metadati_precedenti = percorso_meta.read_text(encoding="utf-8")
             blocco = (
                 f"## {timestamp} · Riflessione autoriale\n\n{riflessione}\n\n"
                 f"Motivazione: {motivazione}\n\nProssima azione: {decisione}.\n"
@@ -982,8 +984,18 @@ class ArchivioGiardino:
             try:
                 _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + blocco)
                 _scrivi_json(percorso_meta, metadati)
+                if decisione == "richiedi_validazione_finale":
+                    self.registra_attivita_isola(
+                        operazione="RICHIESTA_VALIDAZIONE_FINALE",
+                        materiale="RACCONTO", identificativo=identificativo,
+                        titolo=titolo,
+                        esito="Isola ha richiesto la validazione finale; fase aggiornata a VALIDAZIONE.",
+                        dettagli=motivazione + "\n" + riflessione,
+                        episode_id=episode_id,
+                    )
             except Exception:
                 _scrivi_atomico(diario, diario_corrente)
+                _scrivi_atomico(percorso_meta, metadati_precedenti)
                 raise
             return {
                 "id": identificativo, "titolo": titolo, "prossima_azione": decisione,
