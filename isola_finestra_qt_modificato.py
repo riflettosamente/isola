@@ -1,8 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.24
+version: 1.8.25
 
-1.8.24 — RICHIESTA AUTORIALE DI VALIDAZIONE
+1.8.25 — CORREZIONE SEPARATORI VALIDAZIONE
+  I dettagli delle operazioni usano newline effettivi nel pannello Attività.
   Il pannello distingue la richiesta autoriale dalla certificazione conclusiva.
 
 1.8.23 — VALIDAZIONE FINALE DEI RACCONTI NEL PANNELLO ATTIVITÀ
@@ -2124,29 +2125,29 @@ class FinestraQt(QMainWindow):
                 )
             elif stato_consultazione == "RICHIESTA_VALIDAZIONE_FINALE_SALVATA":
                 dettaglio_consultazione = (
-                    "\\n\\nIsola ha deciso di sottoporre il racconto alla validazione editoriale finale."
-                    f"\\nMotivazione: {consultazione.get('motivazione', '')}"
-                    "\\nLa verifica deve ancora essere eseguita: il racconto non è COMPLETATO."
+                    "\n\nIsola ha deciso di sottoporre il racconto alla validazione editoriale finale."
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
+                    "\nLa verifica deve ancora essere eseguita: il racconto non è COMPLETATO."
                 )
             elif stato_consultazione == "VALIDAZIONE_FINALE_RACCONTO_IN_CORSO":
                 dettaglio_consultazione = (
-                    f"\\n\\nIsola sta verificando la versione completa di: {titolo_materiale}."
-                    "\\nControlla struttura, continuità, coerenza, personaggi, voce e conclusione."
+                    f"\n\nIsola sta verificando la versione completa di: {titolo_materiale}."
+                    "\nControlla struttura, continuità, coerenza, personaggi, voce e conclusione."
                 )
             elif stato_consultazione == "RACCONTO_COMPLETATO":
                 dettaglio_consultazione = (
-                    "\\n\\nValidazione finale superata: il racconto è stato completato."
-                    f"\\nMotivazione: {consultazione.get('motivazione', '')}"
+                    "\n\nValidazione finale superata: il racconto è stato completato."
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
                 )
             elif stato_consultazione == "VALIDAZIONE_FINALE_RICHIEDE_REVISIONE":
                 dettaglio_consultazione = (
-                    "\\n\\nLa validazione finale richiede ulteriori interventi."
-                    f"\\nCriticità: {'; '.join(consultazione.get('criticita') or [])}"
-                    "\\nIl racconto è tornato in REVISIONE."
+                    "\n\nLa validazione finale richiede ulteriori interventi."
+                    f"\nCriticità: {'; '.join(consultazione.get('criticita') or [])}"
+                    "\nIl racconto è tornato in REVISIONE."
                 )
             elif stato_consultazione == "VALIDAZIONE_FINALE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
-                    "\\n\\nValidazione finale non disponibile: "
+                    "\n\nValidazione finale non disponibile: "
                     + str(consultazione.get('dettaglio') or "il racconto resta in VALIDAZIONE.")
                 )
             elif stato_consultazione == "RILETTURA_IN_CORSO":
