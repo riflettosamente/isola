@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.8
+version: 0.9.9
+
+0.9.9 — FALLBACK SEMANTICI PRUDENTI E LETTURE JSONL UNIFORMI
+  L'interprete completa soltanto theme, emotion_free e category_free
+  mancanti, usando prima parole pertinenti condivise con il focus effettivo
+  e poi parole significative del pensiero. Le letture dei temi, dell'iniziativa
+  autonoma e dell'anti-duplicato passano tutte da _read_thoughts(), quindi
+  riusano la cache JSONL mtime_ns/dimensione e LOCK_THOUGHTS.
 
 0.9.8 — SCORING SOBRIO E ANTI-DUPLICATO ESTESO
   Lo score non premia più la punteggiatura e limita il contributo della
@@ -2193,9 +2200,7 @@ class IsolaCognitiveEngine:
 
         # --- TEMI ricorrenti (priorita' 1) — adattamento isolato
         try:
-            records = self._read_jsonl(
-                self.thoughts_file, copy_records=False
-            )
+            records = self._read_thoughts(copy_records=False)
             # Servono soltanto gli ultimi tre temi non vuoti.
             temi_recenti = []
             for record in reversed(records):
@@ -3020,6 +3025,57 @@ class Cognizione(IsolaCognitiveEngine):
     #      PARSING invece e' quello originale, ereditato dalla classe:
     #      _extract_json_object, _nearest_known_*, _coerce_message_content.
     # ------------------------------------------------------------------
+    @staticmethod
+    def _fallback_thought_theme(thought: str, focus_context: str = "") -> str:
+        """Ricava un tema breve solo da parole realmente presenti nelle fonti."""
+        def parole_significative(value: str):
+            originali = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}", str(value or ""))
+            return [
+                (parola, strip_accents(parola).casefold())
+                for parola in originali
+                if strip_accents(parola).casefold() not in STOPWORDS
+            ]
+
+        pensiero = parole_significative(thought)
+        termini_pensiero = {normalizzato for _originale, normalizzato in pensiero}
+        if not termini_pensiero:
+            return ""
+
+        # Il focus ha precedenza, ma viene usato solo se una sua riga
+        # condivide almeno due parole significative con il pensiero.
+        righe = []
+        for riga in str(focus_context or "").splitlines():
+            parole_riga = parole_significative(riga)
+            condivise = {
+                normalizzato for _originale, normalizzato in parole_riga
+                if normalizzato in termini_pensiero
+            }
+            if len(condivise) >= 2:
+                righe.append((len(condivise), parole_riga))
+        if righe:
+            _punteggio, parole_riga = max(righe, key=lambda item: item[0])
+            selezionate = []
+            viste = set()
+            for originale, normalizzato in parole_riga:
+                if normalizzato in termini_pensiero and normalizzato not in viste:
+                    selezionate.append(originale)
+                    viste.add(normalizzato)
+                if len(selezionate) == 4:
+                    break
+            if selezionate:
+                return " · ".join(selezionate)[:80]
+
+        # Senza un aggancio affidabile al focus, usa solo termini del pensiero.
+        selezionate = []
+        viste = set()
+        for originale, normalizzato in pensiero:
+            if normalizzato not in viste:
+                selezionate.append(originale)
+                viste.add(normalizzato)
+            if len(selezionate) == 4:
+                break
+        return " · ".join(selezionate)[:80]
+
     def interpret_thought_semantically(
         self,
         text: str,
@@ -3122,11 +3178,26 @@ class Cognizione(IsolaCognitiveEngine):
             self._nearest_known_category(str(raw.get("spinta_vicina") or ""))
             or self._nearest_known_category(spinta_free)
         )
+        # Il JSON puo' essere formalmente valido ma incompleto. Non
+        # sostituiamo etichette canoniche: completiamo soltanto i tre campi
+        # descrittivi mancanti, senza inventare contenuti non presenti.
+        focus_effettivo = ""
+        if self.focus_path is not None:
+            try:
+                if self.focus_path.suffix.lower() in self.DISCUSSION_SUFFIXES:
+                    focus_effettivo = self.get_recent_discussion(self.focus_path)
+                else:
+                    focus_effettivo = self.get_memoryvision_context(self.focus_path)
+            except (OSError, ValueError):
+                LOGGER.debug("Focus non disponibile per il fallback del tema", exc_info=True)
+        if not tema:
+            tema = self._fallback_thought_theme(text, focus_effettivo)
+
         result = {
-            "emotion": canon_emotion,          # puo' essere None -> fallback
-            "category": canon_category,        # puo' essere None -> fallback
-            "emotion_free": tonalita_free,
-            "category_free": spinta_free,
+            "emotion": canon_emotion,          # canonica: non viene sovrascritta
+            "category": canon_category,        # canonica: non viene sovrascritta
+            "emotion_free": tonalita_free or (canon_emotion or ""),
+            "category_free": spinta_free or (canon_category or ""),
             "theme": tema,
             "summary": sintesi,
             "corpo": str(raw.get("corpo") or "").strip().lower(),
