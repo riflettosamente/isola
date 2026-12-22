@@ -2,6 +2,9 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.8.20
 
+1.8.20 — ESITO DELLA CONSULTAZIONE AFK NON DISPONIBILE
+  Il pannello Giardino mostra quando non è stato trovato materiale testuale leggibile.
+
 1.8.19 — SUGGERIMENTO DI PAUSA DALLA RIFLESSIONE AUTORIALE
   Il punto di pausa usa la motivazione realmente salvata nella riflessione autoriale.
 
