@@ -2287,3 +2287,17 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+## Passaggio 39 — consultazione delle suggestioni per stato
+
+**Codice:**
+- `isola_finestra_qt_modificato.py` 1.5.2, blob `8f303f0c5ec5fa10ce104ab04571156c7a30fedd`.
+
+- La scheda Suggestioni aggiunge il filtro Tutte / In coltivazione / In disparte / Concluse.
+- Il filtro è esclusivamente di visualizzazione; legge anche l'archivio e non modifica dati o stati.
+- La selezione viene mantenuta se compatibile con il filtro scelto.
+- Non sono stati aggiunti comandi per riprendere o modificare idee: la scelta resta al futuro processo autonomo di Isola.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
