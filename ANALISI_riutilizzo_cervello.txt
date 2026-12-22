@@ -1,6 +1,6 @@
-version: 3.67.0
+version: 3.68.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.67.0 — 22-12-2026
+Versione: 3.68.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,40 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 83, commit `afcb05402cceb16c8f4729e7d2e43dfd0f16441a` su `main`.
+- Snapshot del codice analizzato: Passaggio 84, commit `956fb8065a1582951b10a4e345ea04823e6af7c6` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 84 — SEPARAZIONE DELLA CONSULTAZIONE AFK DAL PASSO FISICO
+
+- `isola_customtkinter.pyw` 1.8.31: il worker della consultazione entra
+  esplicitamente nel contesto operativo con `entra_giardino()` e lo rilascia
+  in un blocco `finally` con `esci_giardino()`. La presenza logica resta
+  quindi attiva anche quando il timer Qt completa prima il passo fisico.
+- La verifica di identità dell'episodio continua a richiedere lo stesso ID e
+  rifiuta ANNULLATO o un episodio sostituito, ma non considera COMPLETATO
+  un annullamento della consultazione. Il completamento fisico non tronca
+  quindi una valutazione o un'applicazione documentale ancora in corso.
+- La guardia di pubblicazione accetta il medesimo episodio anche in stato
+  COMPLETATO: gli avanzamenti della consultazione restano associati al suo
+  episodio originale finché il worker termina o Emi interviene.
+- `isola_finestra_qt_modificato.py` 1.8.21: se l'episodio fisico è COMPLETATO
+  ma la presenza esplicita nel Giardino è ancora attiva, la scheda continua
+  a mostrare l'operazione e il suo stato. Dopo il finally, se il passo fisico
+  è già terminato, la scheda torna allo stato inattivo.
+- Il gate dei Pensieri riutilizza il contesto esplicito già presente nel
+  Controllore: resta sospeso fino alla fine effettiva del worker. Se la
+  consultazione termina prima del passo fisico, l'episodio AFK non terminale
+  continua da solo a mantenere il gate.
+- Nessuna modifica al motore Azioni o alla durata fisica simulata. Il futuro
+  worker narrativo autonomo resta distinto da questa consultazione AFK.
+
+**Controlli statici:** da completare dopo refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti,
+test filesystem, test GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 83 — INTERRUZIONE COERENTE DELLE CONSULTAZIONI AFK DEL GIARDINO
 
