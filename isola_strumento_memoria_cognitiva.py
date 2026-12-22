@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.4
+version: 0.3.5
+
+0.3.5 — LETTURA JSONL A RITROSO
+  Pensieri, intuizioni e stato finestra recuperano i record dal fondo
+  senza caricare l'intero archivio. L'elenco dei giorni usa un set
+  ausiliario mantenendo l'ordine di prima apparizione.
 
 0.3.4 — LETTORE JSONL CONDIVISO
   I JSONL di pensieri e intuizioni usano leggi_jsonl() di isola_memoria,
@@ -191,14 +196,62 @@ class Tools:
         return ""
 
     @staticmethod
+    def _iter_jsonl_da_fondo(percorso, dimensione_blocco: int = 65536):
+        """Itera i record JSONL validi dal piu' recente al piu' vecchio.
+
+        Legge il file a blocchi binari da fondo, evitando read_text() e
+        il caricamento integrale quando servono soltanto gli ultimi record.
+        Le righe malformate e i record non-dict vengono ignorati, come
+        nel lettore condiviso leggi_jsonl().
+        """
+        try:
+            with Path(percorso).open("rb") as handle:
+                posizione = handle.seek(0, os.SEEK_END)
+                residuo = b""
+                while posizione > 0:
+                    quanti = min(max(1024, int(dimensione_blocco)), posizione)
+                    posizione -= quanti
+                    handle.seek(posizione)
+                    blocco = handle.read(quanti) + residuo
+                    righe = blocco.split(b"\\n")
+                    if posizione > 0:
+                        residuo = righe.pop(0)
+                    else:
+                        residuo = b""
+                    for raw in reversed(righe):
+                        riga = raw.strip()
+                        if not riga:
+                            continue
+                        try:
+                            record = json.loads(riga.decode("utf-8", errors="replace"))
+                        except (TypeError, ValueError, UnicodeError):
+                            continue
+                        if isinstance(record, dict):
+                            yield record
+                if residuo.strip():
+                    try:
+                        record = json.loads(
+                            residuo.decode("utf-8", errors="replace")
+                        )
+                    except (TypeError, ValueError, UnicodeError):
+                        record = None
+                    if isinstance(record, dict):
+                        yield record
+        except OSError:
+            return
+
+    @staticmethod
     def _giorni_disponibili(lines, max_giorni: int = 12) -> list:
         """Date presenti nel file, piu' recenti prima."""
-        visti = []
+        visti = set()
+        giorni = []
         for riga in lines:
-            m = re.match(r"^\[(\d{4}-\d{2}-\d{2})", riga.strip())
+            m = re.match(r"^\\[(\\d{4}-\\d{2}-\\d{2})", riga.strip())
             if m and m.group(1) not in visti:
-                visti.append(m.group(1))
-        return list(reversed(visti))[:max_giorni]
+                giorno = m.group(1)
+                visti.add(giorno)
+                giorni.append(giorno)
+        return list(reversed(giorni))[:max_giorni]
 
     def leggi_conversazione(self, limite: int = 20, data: str = "") -> str:
         """
@@ -475,13 +528,14 @@ class Tools:
                 "non esiste ancora. NON inventare pensieri."
             )
         try:
-            records = [r for r in leggi_jsonl(self.thoughts_file) if isinstance(r, dict)]
-            if not records:
+            ultimi = list(self._iter_jsonl_da_fondo(self.thoughts_file))
+            ultimi = ultimi[:limite_effettivo]
+            ultimi.reverse()
+            if not ultimi:
                 return (
                     "AVVISO SISTEMA: Il diario di Isola "
                     "è attualmente vuoto. NON inventare pensieri."
                 )
-            ultimi = records[-limite_effettivo:]
             output = []
             for d in ultimi:
                 ts = d.get("timestamp", "N/D")
@@ -520,19 +574,20 @@ class Tools:
         if not self.intuitions_file.exists():
             return "AVVISO SISTEMA: L'archivio delle intuizioni " "non esiste ancora."
         try:
-            records = [r for r in leggi_jsonl(self.intuitions_file) if isinstance(r, dict)]
-            if not records:
-                return "L'archivio delle intuizioni " "di Isola è attualmente vuoto."
-            if solo_inexplorate:
-                records = [
-                    d
-                    for d in records
-                    if d.get("status", "UNEXPLORED") in ("UNEXPLORED", "RESTING")
-                ]
-            if not records:
-                return "Nessuna intuizione UNEXPLORED o RESTING " "disponibile."
             limite_effettivo = max(1, min(10, limite))
-            selezionati = records[-limite_effettivo:]
+            selezionati = []
+            for record in self._iter_jsonl_da_fondo(self.intuitions_file):
+                if (not solo_inexplorate
+                        or record.get("status", "UNEXPLORED")
+                        in ("UNEXPLORED", "RESTING")):
+                    selezionati.append(record)
+                    if len(selezionati) >= limite_effettivo:
+                        break
+            selezionati.reverse()
+            if not selezionati:
+                if solo_inexplorate:
+                    return "Nessuna intuizione UNEXPLORED o RESTING " "disponibile."
+                return "L'archivio delle intuizioni " "di Isola è attualmente vuoto."
             output = []
             for d in selezionati:
                 ts = d.get("timestamp", "N/D")
@@ -805,14 +860,15 @@ class Tools:
                 "AVVISO: NON inventare dati se la finestra non risponde."
             )
         try:
-            records = [r for r in leggi_jsonl(self.thoughts_file) if isinstance(r, dict)]
-            if not records:
+            ultimo_record = next(
+                self._iter_jsonl_da_fondo(self.thoughts_file), None
+            )
+            if ultimo_record is None:
                 return (
-                    f"Stato Inbox: {stato_inbox}\n"
-                    "Stato Finestra: INATTIVA (Diario vuoto).\n"
+                    f"Stato Inbox: {stato_inbox}\\n"
+                    "Stato Finestra: INATTIVA (Diario vuoto).\\n"
                     "AVVISO: La finestra non ha ancora prodotto riflessioni."
                 )
-            ultimo_record = records[-1]
             ts_str = ultimo_record.get("timestamp")
             finestra_viva = False
             delta_minuti = -1
