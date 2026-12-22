@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 8918a84eb72aa10e879d1f4040a6b6dabd756e43
-**Ultimo passaggio:** consultazione reale di materiali testuali del Giardino durante AFK (Passaggio 49).
+**Snapshot codice verificato:** a8cc21a53dceef7b2f6590732e29acc1b7a8d351
+**Ultimo passaggio:** pannello operativo del Giardino nel TAB Racconti (Passaggio 50).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.8.0 | `9b7599e594dc496b1be3af698cb3399ef4755a62` |
+| `isola_finestra_qt_modificato.py` | 1.8.1 | `a7ca38112891d312ab6e73cf3524613ecbfeef14` |
 | `isola_giardino.py` | 1.4.0 | `8a33f71357d28fef1fd76edbeed3890760fa6f45` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
 | `isola_customtkinter.pyw` | 1.8.15 | `70bbdde58faa3f456d63493fe9456837f2576d8c` |
@@ -21,6 +21,22 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 50 — pannello operativo del Giardino nel TAB Racconti
+
+**Codice:**
+- `isola_finestra_qt_modificato.py` 1.8.1, blob `a7ca38112891d312ab6e73cf3524613ecbfeef14`.
+- Commit UI: `a8cc21a53dceef7b2f6590732e29acc1b7a8d351`.
+
+- Il pannello «Attività di Isola» aggiunge una scheda superiore nello stile grafico delle card del Motore Cognitivo.
+- La scheda mostra l'attività soltanto se `ctrl.azioni.episode` è un episodio AFK, di tipo Giardino e con stato `IN_CORSO`; mostra obiettivo e passo corrente da `current_view()`.
+- Un QTimer aggiorna la vista ogni 1,5 secondi sul thread GUI. La lista sottostante conserva la cronologia delle operazioni concluse lette dall'archivio.
+- Nessun collegamento ai Desideri e nessuna nuova infrastruttura di persistenza.
+- Limite: non viene ancora mostrata la fase «in programma» prima dell'avvio confermato dell'episodio. La consultazione testuale esistente resta sincrona nel worker del CicloPonte.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
 ## Passaggio 49 — consultazione reale del Giardino durante AFK
 
