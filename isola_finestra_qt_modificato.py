@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.19
+version: 1.8.20
 
 1.8.19 — SUGGERIMENTO DI PAUSA DALLA RIFLESSIONE AUTORIALE
   Il punto di pausa usa la motivazione realmente salvata nella riflessione autoriale.
@@ -2332,6 +2332,10 @@ class FinestraQt(QMainWindow):
             elif stato_consultazione == "VALUTAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
                     f"\n\nLa valutazione non è disponibile: {consultazione.get('dettaglio', '')}"
+                )
+            elif stato_consultazione == "CONSULTAZIONE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\n\nConsultazione non disponibile: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "ERRORE_OPERAZIONE":
                 dettaglio_consultazione = (
