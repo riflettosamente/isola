@@ -37,7 +37,7 @@
 - La pubblicazione del risultato e la consegna al Motore Cognitivo sono protette dallo stesso gate: non vengono accodate dopo l'acquisizione del messaggio di Emi.
 - La scrittura già autorizzata termina prima che il messaggio venga acquisito; le successive non iniziano. Il worker rilascia comunque il contesto nel `finally`, così i Pensieri riprendono soltanto dopo l'uscita effettiva.
 
-**Controlli statici:** 24/24 asserzioni mirate positive dopo refetch finale: versioni e blob, lock condiviso, ordine di acquisizione, validazione episodio, trattamento di COMPLETATO/ANNULLATO, copertura delle mutazioni, registro lettura, consegna cognitiva, lock assente durante generazione e rilascio nel finally.
+**Controlli statici:** 25/25 asserzioni mirate positive dopo refetch finale: versioni e blob, lock condiviso, ordine di acquisizione, validazione episodio, trattamento di COMPLETATO/ANNULLATO, copertura delle mutazioni, registro lettura, consegna cognitiva, lock assente durante generazione e rilascio nel finally.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti reali, test filesystem, test GUI o runtime Windows/LM Studio.
 
