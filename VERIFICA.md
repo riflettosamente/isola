@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `221b370619f07a53311e66c034e401a6e0a367b9` (sorgenti Passaggio 87).
-**Ultimo passaggio:** Passaggio 87 — note di Emi, lock del confronto e stati UI.
+**Snapshot codice verificato:** `e960c434221da62b6f138d8c51be49fc7ab6b046` (sorgenti Passaggio 89).
+**Ultimo passaggio:** Passaggio 89 — validazione editoriale finale dei racconti.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
-| `isola_finestra_qt_modificato.py` | 1.8.22 | `19ea643a8473ae26a190259d40dd61182994a098` |
-| `isola_giardino.py` | 1.24.0 | `c589cad25043bace464a63696dde9e60cd6f27dc` |
+| `isola_cognitive_engine.py` | 0.9.32 | `4db681b17603de8e5673bd81bcc4208d17fdc7a6` |
+| `isola_finestra_qt_modificato.py` | 1.8.23 | `cb2dacbf07052527c65ee0244198f97b427d2422` |
+| `isola_giardino.py` | 1.26.0 | `7baa2e51794ecb0dcd08ac5998c9cf475281965a` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
-| `isola_customtkinter.pyw` | 1.8.32 | `01f75ba2c68d54d2ced7a58b0616e64283366db8` |
+| `isola_customtkinter.pyw` | 1.8.33 | `20ac37c540c2a9862cb044b7c633477c0473a428` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -3093,3 +3093,27 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 
 **Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI, test concorrenti o runtime Windows/LM Studio.
+
+
+## Passaggio 89 — validazione editoriale finale dei racconti
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.32, blob `4db681b17603de8e5673bd81bcc4208d17fdc7a6`.
+- `isola_giardino.py` 1.26.0, blob `7baa2e51794ecb0dcd08ac5998c9cf475281965a`.
+- `isola_customtkinter.pyw` 1.8.33, blob `20ac37c540c2a9862cb044b7c633477c0473a428`.
+- `isola_finestra_qt_modificato.py` 1.8.23, blob `cb2dacbf07052527c65ee0244198f97b427d2422`.
+- `ANALISI_riutilizzo_cervello.txt` 3.72.0.
+
+**Comportamento introdotto:**
+- Il valutatore finale è separato dalla rilettura critica ordinaria e richiede fase VALIDAZIONE.
+- Esamina il manoscritto integrale e restituisce decisione, motivazione, sei controlli editoriali obbligatori e criticità.
+- Il ciclo AFK registra la valutazione nell'Archivio attraverso il gate atomico.
+- Esito positivo: invoca COMPLETATO, ancora protetto dalla certificazione e dall'impronta SHA-256 del testo corrente.
+- Esito negativo: ritorno a REVISIONE.
+- Valutazione mancante, annullata o incompleta: il racconto resta in VALIDAZIONE.
+- Il pannello Attività espone gli stati della validazione finale.
+
+**Limite funzionale:** questo passaggio non sceglie autonomamente quando un racconto sia pronto per VALIDAZIONE. Il valutatore si attiva quando la fase è già stata impostata a VALIDAZIONE. La transizione autoriale da SCRITTURA a VALIDAZIONE resta un passaggio successivo.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
