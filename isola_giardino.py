@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.20.0
+Registra i contributi di Emi con ID e stato di valutazione autoriale.
+
 Versione 1.19.0
 Conserva la riflessione autoriale dopo ogni passaggio e registra il prossimo intervento.
 
@@ -47,7 +50,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.19.0"
+VERSIONE = "1.20.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -484,23 +487,94 @@ class ArchivioGiardino:
         }
 
     def aggiungi_nota_emi(self, identificativo: str, testo: str) -> dict[str, str]:
-        """Aggiunge una nota di Emi senza modificare il manoscritto."""
+        """Registra un contributo immutabile e lo lascia in attesa di Isola."""
         nota = str(testo or "").strip()
         if not nota:
             raise ValueError("La nota non può essere vuota.")
         cartella = self._cartella_racconto(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
         percorso = cartella / "appunti_Emi.md"
         precedente = percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
         timestamp = _ora_iso()
-        blocco = f"## Nota di Emi · {timestamp}\n\n{nota}\n"
-        _scrivi_atomico(percorso, precedente.rstrip() + "\n\n" + blocco)
-        metadati = _leggi_json(cartella / "metadati.json")
-        if metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
-            metadati["prossimo_intervento_autoriale"] = "approfondisci"
-            metadati["nota_emi_ricevuta_il"] = timestamp
-        metadati["aggiornato_il"] = timestamp
-        _scrivi_json(cartella / "metadati.json", metadati)
-        return {"id": str(identificativo), "timestamp": timestamp}
+        nota_id = uuid.uuid4().hex
+        impronta = hashlib.sha256(nota.encode("utf-8")).hexdigest()
+        blocco = (
+            f"## Nota di Emi · {timestamp}\n\n"
+            f"<!-- nota_emi_id:{nota_id} -->\n\n{nota}\n"
+        )
+        registro = metadati.get("note_emi")
+        if not isinstance(registro, list):
+            registro = []
+        registro.append({
+            "id": nota_id, "timestamp": timestamp, "testo": nota,
+            "impronta": impronta, "stato": "DA_ESAMINARE",
+        })
+        try:
+            _scrivi_atomico(percorso, precedente.rstrip() + "\n\n" + blocco)
+            metadati["note_emi"] = registro
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso_meta, metadati)
+        except Exception:
+            _scrivi_atomico(percorso, precedente)
+            raise
+        return {"id": str(identificativo), "nota_id": nota_id, "timestamp": timestamp}
+
+    def elenca_note_emi(self, identificativo: str, *, solo_pendenti: bool = False) -> list[dict[str, Any]]:
+        """Restituisce le note di Emi con stato e decisione autoriale."""
+        metadati = _leggi_json(self._cartella_racconto(identificativo) / "metadati.json")
+        registro = metadati.get("note_emi")
+        if not isinstance(registro, list):
+            return []
+        note = [dict(x) for x in registro if isinstance(x, dict) and x.get("id")]
+        if solo_pendenti:
+            note = [x for x in note if x.get("stato") == "DA_ESAMINARE"]
+        return note
+
+    def applica_valutazione_nota_emi(
+        self, identificativo: str, proposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Conserva la decisione di Isola senza modificare la nota o il manoscritto."""
+        if not isinstance(proposta, dict) or proposta.get("stato") != "VALUTAZIONE_NOTA_EMI_NON_SALVATA":
+            raise ValueError("La valutazione della nota non è valida.")
+        nota_id = str(proposta.get("nota_id") or "").strip()
+        decisione = str(proposta.get("decisione") or "").strip().casefold()
+        motivazione = str(proposta.get("motivazione") or "").strip()[:1400]
+        ammesse = {"accogli", "discuti_con_emi", "mantieni_in_sospeso"}
+        if not nota_id or decisione not in ammesse or not motivazione:
+            raise ValueError("Decisione autoriale incompleta.")
+        cartella = self._cartella_racconto(identificativo)
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
+        registro = metadati.get("note_emi")
+        if not isinstance(registro, list):
+            raise ErroreGiardino("Registro delle note di Emi non disponibile.")
+        voce = next((x for x in registro if isinstance(x, dict) and x.get("id") == nota_id), None)
+        if not voce or voce.get("stato") != "DA_ESAMINARE":
+            raise ErroreGiardino("La nota non è più in attesa o è già stata valutata.")
+        if str(proposta.get("impronta") or "") != str(voce.get("impronta") or ""):
+            raise ErroreGiardino("La valutazione non corrisponde al testo originale della nota.")
+        timestamp = _ora_iso()
+        voce.update({
+            "stato": decisione.upper(), "decisione": decisione,
+            "motivazione": motivazione, "valutata_il": timestamp,
+        })
+        diario = cartella / "diario_lavoro.md"
+        diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+        blocco = (
+            f"## {timestamp} · Valutazione della nota di Emi\n\n"
+            f"ID nota: {nota_id}\nDecisione: {decisione}\n\n{motivazione}\n"
+        )
+        _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + blocco)
+        try:
+            metadati["note_emi"] = registro
+            metadati["ultima_nota_emi_valutata"] = nota_id
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso_meta, metadati)
+        except Exception:
+            _scrivi_atomico(diario, diario_corrente)
+            raise
+        return {"id": identificativo, "nota_id": nota_id, "decisione": decisione, "timestamp": timestamp}
 
     def crea_racconto(self, titolo: str) -> dict[str, str]:
         """Crea un progetto narrativo vuoto, pronto per l'ideazione."""
