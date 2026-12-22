@@ -2195,3 +2195,19 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - UI Qt: `d6c2e1d1ad805dd314ae02d2bfe8d53e5c88c0a2` (blob `0625c048f7c851da79c2489f400b2ae154247829`).
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
+
+
+## Passaggio 33 — Recupero tematico del Registro
+
+**Codice:**
+- `isola_giardino.py` v0.3.0.
+- `isola_finestra_qt_modificato.py` v1.5.0.
+
+- `cerca_sensazioni()` ricerca per termini su titolo, categoria, contenuto e fonti, con punteggio deterministico e provenienza. Non modifica l’archivio.
+- `prepara_contesto_creativo()` prepara un contesto limitato per tema con riferimenti agli ID e alle fonti originali. Non chiama il modello e non scrive racconti.
+- UI: campo di ricerca nel Registro, risultati ordinati per pertinenza e dettaglio in sola lettura.
+- Nessuna iniezione automatica nel Motore Cognitivo generale e nessuna registrazione automatica di pensieri/chat.
+- Limite: ricerca lessicale, non semantica. L’integrazione nel futuro ciclo creativo dedicato resta da realizzare.
+
+**Controlli statici:** da eseguire dopo il refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
