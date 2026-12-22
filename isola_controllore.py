@@ -1,6 +1,15 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.1\n\n1.6.1 — FILTRO COMPLETO DEI DESIDERI CHIUSI\n  desideri() esclude ARCHIVED, EXPLORED e ogni traccia con archived_at.\n
+version: 1.6.2
+
+1.6.2 — CACHE SINTESI LEGATA AL TESTO SORGENTE
+  Ogni voce di cache conserva l'impronta SHA-256 del testo sintetizzato;
+  una modifica della traccia invalida la vecchia sintesi e ne accoda una nuova.
+  La cache e i tentativi delle tracce non più desideri aperti vengono potati.
+
+1.6.1 — FILTRO COMPLETO DEI DESIDERI CHIUSI
+  desideri() esclude ARCHIVED, EXPLORED e ogni traccia con archived_at.
+
 
 1.6.0 — DECOMPOSIZIONE MIRATA DI _INOLTRA
   Annullamento esplicito e applicazione dell'esito del Pianificatore
@@ -451,6 +460,7 @@ Il Controllore non dipende dal toolkit grafico né dai moduli UI legacy.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -910,7 +920,7 @@ class Controllore:
         # --- sintesi dei desideri (opzione B): cache + coda in background ---
         self._mx_sintesi = threading.Lock()
         self._sintesi: Optional[dict] = None          # {id: {sintesi, data}}
-        self._sintesi_fila: list[tuple[str, str]] = []  # [(id, testo)]
+        self._sintesi_fila: list[tuple[str, str, str]] = []  # [(id, testo, firma)]
         self._sintesi_in_corso: set[str] = set()      # prenotazioni per ID
         self._thread_sintesi: Optional[threading.Thread] = None
         self._tentativi: dict[str, int] = {}     # id -> prove fatte (max3)
@@ -966,19 +976,39 @@ class Controllore:
         with self._mx_sintesi:
             return dict(self._carica_sintesi_locked())
 
-    def sintesi_di(self, traccia_id: str) -> str:
-        """La sintesi gia' calcolata, oppure '' (nessuna)."""
+    @staticmethod
+    def _firma_sorgente_sintesi(testo: str) -> str:
+        """Impronta stabile del testo normalizzato inviato al sintetizzatore."""
+        normalizzato = " ".join(str(testo or "").split())
+        return hashlib.sha256(normalizzato.encode("utf-8")).hexdigest()
+
+    def sintesi_di(
+        self, traccia_id: str, testo_sorgente: Optional[str] = None
+    ) -> str:
+        """Restituisce la sintesi solo se riferita alla sorgente corrente."""
         with self._mx_sintesi:
             voce = self._carica_sintesi_locked().get(str(traccia_id))
             if not isinstance(voce, dict):
                 return ""
+            if testo_sorgente is not None:
+                firma = self._firma_sorgente_sintesi(testo_sorgente)
+                if voce.get("firma_sorgente") != firma:
+                    return ""
             return str(voce.get("sintesi") or "")
 
-    def desiderio_escluso(self, traccia_id: str) -> bool:
-        """True se il modello ha dichiarato NESSUN DESIDERIO per questa traccia."""
+    def desiderio_escluso(
+        self, traccia_id: str, testo_sorgente: Optional[str] = None
+    ) -> bool:
+        """True se NESSUN DESIDERIO vale ancora per il testo corrente."""
         with self._mx_sintesi:
             voce = self._carica_sintesi_locked().get(str(traccia_id))
-            return bool(isinstance(voce, dict) and voce.get("nessuno"))
+            if not isinstance(voce, dict):
+                return False
+            if testo_sorgente is not None:
+                firma = self._firma_sorgente_sintesi(testo_sorgente)
+                if voce.get("firma_sorgente") != firma:
+                    return False
+            return bool(voce.get("nessuno"))
 
     def _salva_sintesi_locked(self) -> None:
         """Scrive la cache. Il chiamante deve possedere _mx_sintesi."""
@@ -1008,15 +1038,24 @@ class Controllore:
             return
         with self._mx_sintesi:
             cache = self._carica_sintesi_locked()
-            in_fila = {i for i, _ in self._sintesi_fila}
+            in_fila = {i for i, _, _ in self._sintesi_fila}
             for tid, testo in coppie:
                 tid = str(tid or "")
-                if (not tid or not testo or tid in cache or tid in in_fila
-                        or tid in self._sintesi_in_corso
-                        or self._tentativi.get(tid, 0) >= SINTESI_TENTATIVI):
+                testo = " ".join(str(testo or "").split())
+                if not tid or not testo or tid in in_fila or tid in self._sintesi_in_corso:
+                    continue
+                firma = self._firma_sorgente_sintesi(testo)
+                voce = cache.get(tid)
+                if isinstance(voce, dict) and voce.get("firma_sorgente") == firma:
+                    continue
+                if tid in cache:
+                    cache.pop(tid, None)
+                    self._salva_sintesi_locked()
+                self._tentativi.pop(tid, None)
+                if self._tentativi.get(tid, 0) >= SINTESI_TENTATIVI:
                     continue
                 in_fila.add(tid)
-                self._sintesi_fila.append((tid, testo))
+                self._sintesi_fila.append((tid, testo, firma))
             if not self._sintesi_fila:
                 return
             if self._thread_sintesi and self._thread_sintesi.is_alive():
@@ -1038,9 +1077,13 @@ class Controllore:
                 if not self._sintesi_fila:
                     self._thread_sintesi = None
                     return
-                tid, testo = self._sintesi_fila.pop(0)
+                tid, testo, firma = self._sintesi_fila.pop(0)
                 self._sintesi_in_corso.add(tid)
-                gia_presente = tid in self._carica_sintesi_locked()
+                voce_esistente = self._carica_sintesi_locked().get(tid)
+                gia_presente = (
+                    isinstance(voce_esistente, dict)
+                    and voce_esistente.get("firma_sorgente") == firma
+                )
 
             try:
                 if gia_presente:
@@ -1070,15 +1113,20 @@ class Controllore:
                     if risposta.strip(".!? ").upper() == "NESSUN DESIDERIO":
                         cache[tid] = {
                             "nessuno": True,
+                            "firma_sorgente": firma,
                             "data": time.strftime("%Y-%m-%d %H:%M:%S"),
                         }
                         self._tentativi[tid] = SINTESI_TENTATIVI
                         self._salva_sintesi_locked()
                         LOGGER.info("Desiderio %s: NESSUN DESIDERIO dichiarato",
                                     tid[:12])
-                    elif tid not in cache:
+                    elif (
+                        not isinstance(cache.get(tid), dict)
+                        or cache[tid].get("firma_sorgente") != firma
+                    ):
                         cache[tid] = {
                             "sintesi": risposta,
+                            "firma_sorgente": firma,
                             "data": time.strftime("%Y-%m-%d %H:%M:%S"),
                         }
                         self._salva_sintesi_locked()
@@ -1256,6 +1304,22 @@ class Controllore:
             libero = str(record.get("category_free") or "")
             if categoria == "DESIDERIO" or libero.upper() == "DESIDERIO":
                 fuori.append(record)
+
+        # La cache contiene solo sintesi di desideri: elimina le voci e i
+        # tentativi che non corrispondono più a desideri aperti.
+        attivi = {str(r.get("id") or "") for r in fuori}
+        attivi.discard("")
+        with self._mx_sintesi:
+            cache = self._carica_sintesi_locked()
+            obsolete = set(cache) - attivi
+            if obsolete:
+                for tid in obsolete:
+                    cache.pop(tid, None)
+                    self._tentativi.pop(tid, None)
+                self._sintesi_fila = [
+                    voce for voce in self._sintesi_fila if voce[0] in attivi
+                ]
+                self._salva_sintesi_locked()
         return fuori
 
     def statistiche_memoria(self) -> dict:
