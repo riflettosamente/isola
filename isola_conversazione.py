@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.36
+version: 0.5.37
 
 0.5.36 — TIMEOUT DEGLI STRUMENTI ASINCRONI
   Gli awaitable vengono eseguiti in un thread dedicato con limite di 60
@@ -171,9 +171,8 @@ DIPENDENZE (architettura v1.6.0, fase 0 del grafo):
 CARICAMENTO DEI PROMPT — soluzione B (decisione O1):
     loader INDIPENDENTE, senza filtri di prefisso ne' di nome.
     Carica TUTTI i file .txt di prompts/ (oggi 6, domani N).
-    Non usa DNA_PROMPT_PREFIXES: quel filtro resta nel motore
-    cognitivo originale (file vietato) e verra' aggirato in fase 4
-    con l'override di load_dna().
+    Non applica filtri per prefisso: carica tutti i file .txt
+    presenti in prompts/ tramite il loader indipendente.
     I prompt originali di systemprompt/ NON vengono letti, copiati
     ne' modificati: prompts/ e' gia' stato preparato a mano.
 
