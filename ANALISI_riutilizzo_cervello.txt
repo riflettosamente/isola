@@ -1,6 +1,6 @@
-version: 3.46.0
+version: 3.47.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.46.0 — 22-12-2026
+Versione: 3.47.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,28 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 63, commit 5817037e82b086276c1f66946847630b58a1efdc.
+- Snapshot del codice analizzato: Passaggio 64, commit adf4e21d4b972332af1ae8516a210d8f7f6f0036.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 64 — RILETTURA E VALUTAZIONE DELLE SUGGESTIONI
+
+- `isola_cognitive_engine.py` passa alla versione 0.9.18 e aggiunge
+  `valuta_suggestione_narrativa(contesto, cancel_check=None)`.
+- Accetta il contesto completo di una suggestione letto dall'archivio,
+  marcato `sola_lettura=True), con metadati, idea e diario evolutivo.
+- L'interprete esistente riceve il contenuto originale, la motivazione,
+  la direzione possibile, le fonti e le annotazioni precedenti.
+- La valutazione propone una sola decisione: `mantieni`, `rielabora` o
+  `metti_in_disparte`. Per `rielabora` deve indicare l'aspetto specifico
+  da ripensare. Restituisce motivazione e prossimo passaggio.
+- Il risultato è marcato `VALUTAZIONE_NON_APPLICATA`: il metodo non cambia
+  stato, contenuto, metadati o diario della suggestione. Non crea racconti,
+  non avvia worker e non attiva attività AFK.
+- Limite: il metodo è una primitiva cognitiva non ancora collegata a un
+  ciclo operativo, a una UI o all'applicazione della decisione.
 
 PASSAGGIO 63 — PERSISTENZA DELLE PROPOSTE NARRATIVE
 
