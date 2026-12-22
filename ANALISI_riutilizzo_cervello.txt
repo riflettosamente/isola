@@ -1,6 +1,6 @@
-version: 2.95.0
+version: 2.96.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.95.0 — 22-12-2026
+Versione: 2.96.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 80f271fcc7119e9fb77bae07dbe629b54cd24c11.
+- Snapshot del codice analizzato: b194241bcebdda51803acacf2cab15c3f6927837.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -35,7 +35,7 @@ isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.2     Episodi operativi e passi
 isola_conversazione.py           0.5.37     Chat, prompt, strumenti
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
-isola_memoria.py                 0.3.0      SQLite, proiezione e lettore OWUI read-only
+isola_memoria.py                 0.3.3      SQLite, proiezione, lettura JSONL a ritroso e lock intuizioni
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
 isola_cognitive_engine.py        0.9.3      Nucleo cognitivo, cache e letture mirate
 isola_strumento_memoria_cognitiva.py 0.3.5  Diari, intuizioni e memoria cognitiva
@@ -2440,3 +2440,31 @@ timestamp e conservazione category_free.
 
 Non eseguiti: py_compile, test automatici con fixture di intuizioni,
 test di regressione su archivi reali o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 13 — CORREZIONE DEL SEPARATORE NEL LETTORE JSONL A RITROSO
+
+22-12-2026 · branch main · isola_memoria.py 0.3.3
+
+Corretto il separatore usato da _iter_jsonl_da_fondo(): il blocco
+binario viene ora diviso sul byte newline reale (b"\n"), non sulla
+sequenza letterale backslash+n (b"\\n").
+
+Il difetto impediva di ricostruire correttamente le singole righe JSONL
+durante la scansione a ritroso. Di conseguenza leggi_ultimi_jsonl()
+poteva restituire una lista vuota e conta_jsonl() poteva contare zero,
+anche in presenza di record validi.
+
+La modifica è limitata al separatore; algoritmo a blocchi, gestione del
+residuo, decodifica, filtri dei record e API pubbliche restano invariati.
+
+Codice:
+- isola_memoria.py 0.3.3, commit
+  b194241bcebdda51803acacf2cab15c3f6927837, blob
+  eae274488b6f994ed9ab79e0cd4619bf6471d57d.
+
+Verifica statica: controllata la riga effettiva del sorgente e verificato
+che il separatore contiene un solo escape newline Python.
+
+Non eseguiti dopo la correzione: py_compile, test automatici con file
+JSONL di fixture, test su archivi reali o prova runtime Windows.
