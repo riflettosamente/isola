@@ -2548,7 +2548,7 @@ class IsolaCognitiveEngine:
             "Se scegli rielabora, indica quale aspetto andrebbe ripensato, "
             "senza riscrivere l'intera suggestione. Rispondi esclusivamente "
             "con JSON: "
-            '{"decisione":"mantieni" | "rielabora" | "metti_in_disparte",'
+            '{"decisione":"mantieni" | "rielabora" | "metti_in_disparte" | "sviluppa",'
             '"motivazione":"ragionamento concreto e fedele ai materiali",'
             '"aspetto_da_ripensare":"aspetto specifico oppure stringa vuota",'
             '"prossimo_passaggio":"azione futura suggerita, senza dichiararla eseguita"}. '
