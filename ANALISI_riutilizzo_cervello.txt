@@ -1,6 +1,6 @@
-version: 3.10.0
+version: 3.11.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.10.0 — 22-12-2026
+Versione: 3.11.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,8 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: b300315d4b1fc8ebebdbef94d5db06db4fcb40fe.
-- L'ultimo passaggio riallinea la catena AFK: report isolati dalla cronologia, decisione distinta dall'esito simulato, stati del Tab Azioni sincronizzati e consegna deduplicata.
+- Snapshot del codice analizzato: 357908a89b12fa96332e16c704419eee86f8d8e7.
+- L'ultimo passaggio ottimizza i tab Qt Intuizioni e Desideri: lettura JSONL condizionata alla firma del file, rendering lazy al cambio tab, cache delle sintesi legata al testo, stati EXPLORED/ARCHIVED gestiti separatamente e desideri espandibili.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
  
@@ -32,6 +32,24 @@ PASSAGGIO 11 — TIMESTAMP E PROIEZIONE ALL’ARCHIVIAZIONE DELLE INTUIZIONI
 - Anche la proiezione usa file temporaneo, flush(), fsync() e os.replace(). Se la proiezione fallisce, l'archiviazione resta valida e il tool restituisce un avviso esplicito.
 - Nessuna migrazione, cancellazione o modifica delle altre tracce.
 - Non eseguiti: py_compile, test automatici, test su JSONL reali o prova runtime Windows/LM Studio.
+
+PASSAGGIO 27 — OTTIMIZZAZIONE TAB INTUIZIONI E DESIDERI (QT)
+
+- `isola_finestra_qt_modificato.py` v1.4.3: i tab cognitivi vengono aggiornati solo quando selezionati; al cambio tab viene effettuato un riallineamento immediato.
+- La UI controlla `mtime_ns` e dimensione di `isola_intuizioni.jsonl`; se la firma non cambia riutilizza lo snapshot in memoria senza rileggere il JSONL o riacquisire `LOCK_INTUIZIONI`.
+- Il tab attivo riceve una sola lista di intuizioni per ciclo. In Memoria la stessa lista viene passata a `statistiche_memoria(intuizioni=...)`, che la riutilizza anche per il conteggio dei desideri.
+- Un errore di lettura (`None`) conserva l'ultima vista invece di svuotarla o provocare un errore su `reversed(None)`.
+- `sintesi_intuizione()` lega la cache alla coppia ID + SHA-256 del testo normalizzato; una traccia rinforzata con testo cambiato non riutilizza la sintesi precedente. La cache locale è limitata a 512 voci.
+- Intuizioni e desideri sono ordinati per `updated_at`/timestamp decrescente. Le categorie DESIDERIO sono mostrate solo nel tab Desideri.
+- AVAILABLE, RESTING, EXPLORED e ARCHIVED hanno gruppi distinti. EXPLORED e ARCHIVED sono espandibili; il limite di 12 schede vale per gruppo e le eccedenze sono indicate.
+- Desideri mostra le prime quattro sintesi con espansione Mostra altri/Mostra meno. Le fonti normalizzate duplicate vengono scartate prima di accodare la sintesi LLM.
+- Il testo delle schede Intuizioni e Desideri è selezionabile per copia.
+- `isola_controllore.py` v1.6.7: `statistiche_memoria(intuizioni=None)` mantiene la compatibilità delle chiamate esistenti e accetta uno snapshot già caricato per evitare una seconda lettura.
+- Nessun nuovo archivio, nessuna modifica al motore cognitivo, ai prompt o ai parametri LLM.
+
+**Controlli statici:** da completare con refetch finale di sorgenti e documentazione; verificare firme, callsite, filtri, ordinamento, limiti, callback di espansione e versioni.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test con fixture JSONL/cache o prova runtime Windows/LM Studio.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
