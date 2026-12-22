@@ -1,6 +1,6 @@
-version: 3.26.0
+version: 3.27.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.26.0 — 22-12-2026
+Versione: 3.27.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,26 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 42 73847b16735fff807660260f885fcd1a326d2cd1.
+- Snapshot del codice analizzato: commit codice Passaggio 43 6649d7d855bac03e56777a3f6988397a8224f26.
 - Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 43 — CICLO DI LAVORO DEI RACCONTI NEL GIARDINO
+
+- `isola_giardino.py` v0.9.0 definisce le fasi editoriali INNESCO, IDEAZIONE, BOZZETTO, SCRITTURA, REVISIONE, VALIDAZIONE e COMPLETATO. I nuovi racconti iniziano in INNESCO.
+- `aggiorna_fase_racconto()` registra un cambio di fase nel Diario di lavoro e nei metadati. Non impone una sequenza lineare: Isola può tornare a una fase precedente. Riaprire un racconto COMPLETATO richiede una motivazione.
+- `metti_racconto_in_pausa()` richiede un punto di ripresa e conserva la fase sospesa; `riprendi_racconto()` ripristina quella fase e restituisce il punto da cui continuare.
+- I passaggi sono espliciti: nessun timer, worker, LLM o generazione automatica. Il modulo resta un archivio e un insieme di API per il futuro processo creativo di Isola.
+- Diario e metadati vengono scritti atomicamente come singoli file, ma l'aggiornamento dei due file non è una transazione multi-file.
+- Verificato anche il flusso di posizione AFK: il TAB Posizione legge `isola_stato_corporeo.txt`; il cambio stanza avviene solo al completamento del passo di movimento. Durante il passo è quindi corretto mostrare ancora la stanza di partenza. Un'eventuale persistenza della stanza vecchia dopo il completamento richiede una prova runtime per distinguere errore di scrittura da aggiornamento UI.
+
+**Codice:** `isola_giardino.py` 0.9.0, blob `08fabb7869aafdf8b6731e126051e5f79034a543`.
+**Commit codice:** `6649d7d855bac03e56777a3f6988397a8224f26`.
+
+**Controlli statici:** da completare con refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o prova runtime Windows/LM Studio.
 
 
 PASSAGGIO 42 — VALIDAZIONE DELLE DESTINAZIONI AFK
