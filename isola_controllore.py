@@ -1050,8 +1050,8 @@ class Controllore:
                     continue
                 if tid in cache:
                     cache.pop(tid, None)
+                    self._tentativi.pop(tid, None)
                     self._salva_sintesi_locked()
-                self._tentativi.pop(tid, None)
                 if self._tentativi.get(tid, 0) >= SINTESI_TENTATIVI:
                     continue
                 in_fila.add(tid)
