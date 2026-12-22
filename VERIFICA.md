@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 35be241adc2b7360cc6ce88e9540f974d771e675
-**Ultimo passaggio:** API autoriali e descrizione del racconto (Passaggio 60).
+**Snapshot codice verificato:** 0d5930fe183e5dd09a51d1e138939af78eacf66f
+**Ultimo passaggio:** dossier autoriale dalle fonti interiori (Passaggio 61).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.15 | `9e44f507fddb9cce212fa90915891588af45a282` |
+| `isola_cognitive_engine.py` | 0.9.16 | `b7625e2e596ac2d93c68bff47204c579b9882dca` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
 | `isola_giardino.py` | 1.7.0 | `17d7ec3ed57e0145749bb61a7bd89a9fa2710841` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
@@ -53,6 +53,21 @@
 - Limite: sono API di persistenza, non un worker narrativo. Nessuna generazione autonoma è stata attivata.
 
 **Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
+
+
+## Passaggio 61 — dossier autoriale dalle fonti interiori
+
+**Codice:**
+- `isola_cognitive_engine.py` 0.9.16, blob `b7625e2e596ac2d93c68bff47204c579b9882dca`.
+- Commit: `0d5930fe183e5dd09a51d1e138939af78eacf66f`.
+
+- `prepara_materiali_narrativi()` prepara un dossier pertinente a un tema usando pensieri, intuizioni/desideri non archiviati e documenti Markdown della cartella `discussione`.
+- La selezione è deterministica e in sola lettura. Non usa il ciclo di generazione, non chiama LM Studio, non cambia focus/RNG, non consuma tracce e non modifica archivi.
+- I materiali mantengono provenienza, identificativi, categorie e date. È previsto un limite di voci e caratteri.
+- Limite: il dossier non è ancora collegato a un ciclo di ideazione/scrittura. La ricerca nei testi è lessicale e può non trovare sinonimi o temi impliciti.
+
+**Controlli statici:** da completare con refetch finale di sorgente e documentazione.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
 
 
