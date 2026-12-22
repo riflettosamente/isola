@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 253d225e1febfae501c7d8388196e23f9162c571
-**Ultimo passaggio:** API pubbliche per i racconti del Giardino (Passaggio 45).
+**Snapshot codice verificato:** 2b5261b01945a8f1476d73bd987d4950eaf79d74
+**Ultimo passaggio:** raccolta di immagini originali nel Giardino (Passaggio 46).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.17.9 | `19be1d8d66311e40ac88ee0181b24543cba63290` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.5.5 | `1c8afd7799ecd5107f3868889bc03a58e3ecc263` |
-| `isola_giardino.py` | 1.0.0 | `5c20071566f54005859fe9a769fc1059564e86a3` |
+| `isola_finestra_qt_modificato.py` | 1.6.0 | `854004d2c2813089db53030a6d8f2967c163ddf0` |
+| `isola_giardino.py` | 1.1.0 | `caa925d64a4ae43e7c75864b7858aff0d85e6aa8` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.14 | `2b33deceb0dd9e583e7bd2ac97faed820f47933e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,22 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 46 — raccolta di immagini originali nel Giardino
+
+**Codice:**
+- `isola_giardino.py` 1.1.0, blob `caa925d64a4ae43e7c75864b7858aff0d85e6aa8`.
+- `isola_finestra_qt_modificato.py` 1.6.0, blob `854004d2c2813089db53030a6d8f2967c163ddf0`.
+- Commit UI: `2b5261b01945a8f1476d73bd987d4950eaf79d74`.
+
+- Cartelle persistenti: `Racconti/Giardino/immagini` e `Racconti/Giardino/immagini_archivio`.
+- Importazione con copia dell'originale e metadati; formati ammessi: JPG/JPEG, PNG, WebP, GIF, BMP, TIFF.
+- API backend: `importa_immagine()`, `elenca_immagini()`, `leggi_immagine()`, `archivia_immagine()`.
+- Nuovo tab interno Immagini con importazione, elenco, anteprima e descrizione. Il refresh generale lo aggiorna.
+- Nessuna elaborazione o interpretazione automatica delle immagini.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test GUI, prova di importazione file o runtime Windows.
 
 ## Passaggio 45 — API pubbliche per i racconti del Giardino
 
