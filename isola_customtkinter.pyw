@@ -1371,6 +1371,12 @@ class CicloPonte:
                             "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
                             dettaglio="L'ideazione non è stata completata; il progetto resta nella fase attuale e il manoscritto non è stato modificato.",
                         )
+                elif metadati_racconto.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+                    pubblica(
+                        "ATTESA_CONTRIBUTO_EMI", materiale, titolo,
+                        operazione="Isola ha chiesto un contributo a Emi e attende una sua nota prima di riprendere la scrittura.",
+                        dettaglio="Il manoscritto resta invariato. Quando Emi aggiunge una nota, il prossimo intervento diventa approfondimento.",
+                    )
                 elif fase_racconto not in {"BOZZETTO", "SCRITTURA"}:
                     pubblica(
                         "SCRITTURA_NON_PRONTA", materiale, titolo,
@@ -1508,6 +1514,19 @@ class CicloPonte:
                                                     applicazione_riflessione = archivio.applica_riflessione_autoriale_racconto(
                                                         contesto_riflessione, proposta_riflessione
                                                     )
+                                                    if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
+                                                        pausa = archivio.metti_racconto_in_pausa(
+                                                            identificativo,
+                                                            applicazione_riflessione.get("punto_ripresa", ""),
+                                                            motivo="Pausa autoriale scelta da Isola dopo la rilettura e la riflessione.",
+                                                        )
+                                                        archivio.registra_attivita_isola(
+                                                            operazione="PAUSA", materiale="RACCONTO",
+                                                            identificativo=identificativo, titolo=titolo,
+                                                            esito="Racconto messo in pausa su decisione autoriale.",
+                                                            dettagli=str(pausa.get("punto_ripresa") or ""),
+                                                            episode_id=episode_id,
+                                                        )
                                                     archivio.registra_attivita_isola(
                                                         operazione="RIFLESSIONE_RACCONTO",
                                                         materiale="RACCONTO",
@@ -1529,7 +1548,12 @@ class CicloPonte:
                                                         punto_ripresa=applicazione_riflessione.get("punto_ripresa", ""),
                                                         riflessione=proposta_riflessione.get("riflessione", ""),
                                                         motivazione=proposta_riflessione.get("motivazione", ""),
-                                                        operazione="Riflessione aggiunta al diario e prossimo intervento conservato nei metadati. Nessuna modifica al manoscritto.",
+                                                        fase=("PAUSA" if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa" else applicazione_riflessione.get("fase", "")),
+                                                        operazione=(
+                                                            "Riflessione conservata e racconto messo in pausa."
+                                                            if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa"
+                                                            else "Riflessione aggiunta al diario e prossimo intervento conservato nei metadati. Nessuna modifica al manoscritto."
+                                                        ),
                                                     )
                                                 elif not annullata():
                                                     pubblica(
