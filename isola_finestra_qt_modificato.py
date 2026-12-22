@@ -220,7 +220,7 @@ from PySide6.QtWidgets import (
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
 )
 
-from isola_giardino import ArchivioGiardino
+from isola_giardino import ArchivioGiardino, ErroreGiardino
 
 from isola_posizioni import (
     leggi_interazione_corporea,
@@ -1795,7 +1795,7 @@ class FinestraQt(QMainWindow):
         )
         try:
             record = self._archivio_giardino.elenca_suggestioni(includi_archivio=True)
-        except (OSError, ValueError, TypeError) as errore:
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Suggestioni", f"Lettura non riuscita: {errore}")
             return
         lista.blockSignals(True)
@@ -1818,6 +1818,8 @@ class FinestraQt(QMainWindow):
             self.dettaglio_suggestione_giardino.clear()
             self.dettaglio_suggestione_giardino.setPlaceholderText(
                 "Il Giardino è ancora vuoto. Le idee appariranno qui quando Isola sceglierà di conservarle.")
+        else:
+            self._seleziona_suggestione_giardino(lista.currentItem())
 
     def _seleziona_suggestione_giardino(self, corrente, precedente=None) -> None:
         if corrente is None:
@@ -1851,8 +1853,9 @@ class FinestraQt(QMainWindow):
             if evoluzione:
                 parti.extend(["\nEVOLUZIONE\n", evoluzione])
             self.dettaglio_suggestione_giardino.setPlainText("\n\n".join(parti))
-        except (OSError, ValueError, TypeError, KeyError) as errore:
+        except (OSError, ValueError, TypeError, KeyError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Suggestioni", f"Voce non leggibile: {errore}")
+
     def _costruisci_tab_sensazioni_giardino(self) -> None:
         """Registro consultabile, non editor: il materiale è custodito da Isola."""
         pagina = QWidget()
