@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.16
+version: 1.8.17
+
+1.8.17 — STATO DELLA CONSULTAZIONE NEL GIARDINO
+  Comunica alla UI il materiale realmente selezionato e l'avvio della
+  lettura; collega il risultato solo dopo la registrazione riuscita.
 
 1.8.15 — CONSULTAZIONE REALE DEL GIARDINO DURANTE AFK
   Il Pianificatore classifica le esplorazioni e CicloPonte legge un
@@ -862,10 +866,20 @@ class CicloPonte:
                 or not ctrl.afk_abilitato()
             )
 
+        def aggiorna_stato(stato: str, materiale: str, titolo: str) -> None:
+            episodio = getattr(self.azioni, "episode", None)
+            if not (isinstance(episodio, dict)
+                    and str(episodio.get("id") or "") == str(episode_id)):
+                return
+            episodio["consultazione_giardino"] = {
+                "stato": stato, "materiale": materiale, "titolo": titolo,
+            }
+
         try:
             risultato = archivio.consulta_materiale_testuale(
                 episode_id=episode_id,
                 cancel_check=annullata,
+                stato_callback=aggiorna_stato,
             )
             if not risultato:
                 LOGGER.info("Esplorazione Giardino senza materiale consultabile o annullata")
@@ -874,6 +888,11 @@ class CicloPonte:
             if (isinstance(episodio, dict)
                     and str(episodio.get("id") or "") == str(episode_id)):
                 episodio["risultato_giardino"] = risultato
+                episodio["consultazione_giardino"] = {
+                    "stato": "COMPLETATA",
+                    "materiale": str(risultato.get("materiale") or ""),
+                    "titolo": str(risultato.get("titolo") or ""),
+                }
             LOGGER.info(
                 "Giardino consultato realmente: %s (%s)",
                 risultato.get("titolo", ""), risultato.get("materiale", ""),
