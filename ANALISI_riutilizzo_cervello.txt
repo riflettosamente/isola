@@ -1,6 +1,6 @@
-version: 3.31.0
+version: 3.32.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.31.0 — 22-12-2026
+Versione: 3.32.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,10 +20,25 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 46 2b5261b01945a8f1476d73bd987d4950eaf79d74.
-- Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
+- Snapshot del codice analizzato: commit codice Passaggio 49 8918a84eb72aa10e879d1f4040a6b6dabd756e43.
+- Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 49 — CONSULTAZIONE REALE DEL GIARDINO DURANTE AFK
+
+- isola_pianificatore.py 0.18.0 aggiunge il campo strutturato attivita_tipo: giardino oppure generica. Il tipo non viene dedotto dalla sola frase mostrata nel pannello Azioni.
+- isola_azioni.py 0.12.5 conserva il tipo nell'episodio AFK.
+- isola_giardino.py 1.4.0 aggiunge consulta_materiale_testuale(): seleziona un elemento disponibile fra racconti, suggestioni e sensazioni, lo legge attraverso le API dell'archivio e registra l'operazione solo dopo una lettura non vuota e non annullata.
+- isola_customtkinter.pyw 1.8.15 esegue la consultazione solo dopo che start_afk() ha confermato l'avvio. Se Emi torna a scrivere o AFK viene disattivato prima della registrazione, la consultazione viene annullata.
+- Il risultato viene associato all'episodio corretto. isola_controllore.py 1.6.8 include nel resoconto AFK il tipo, il titolo e un estratto del materiale effettivamente letto.
+- Il tab «Attività di Isola» già presente nella UI legge il registro persistente: Emi può verificare il materiale consultato e il suo contenuto. La pagina è una vista dell'archivio, non una finestra che Isola deve cliccare.
+- La scelta della categoria (Giardino oppure altra attività) è di Isola; in questa prima fase il singolo elemento testuale viene selezionato casualmente fra quelli disponibili. Non è ancora una scelta ragionata del singolo documento.
+- Limiti espliciti: questa fase consulta solo materiali testuali. Non analizza ancora le immagini del Giardino, non genera riflessioni autonome dedicate e non avvia la scrittura o revisione dei racconti. Per le immagini si riutilizzerà il servizio MemoryVision esistente.
+
+Controlli statici: 19/19 verifiche mirate positive dopo refetch dei sei moduli coinvolti.
+
+Non eseguiti: py_compile, test automatici, test con archivio reale, test GUI o prova runtime Windows/LM Studio.
 
 PASSAGGIO 47 — METADATI E ARCHIVIAZIONE DELLE IMMAGINI
 
