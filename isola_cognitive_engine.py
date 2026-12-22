@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.32
+version: 0.9.33
+
+0.9.33 — DECISIONE AUTORIALE DI VALIDAZIONE
+  La riflessione successiva alla rilettura può proporre la verifica conclusiva.
 
 0.9.32 — VALIDAZIONE EDITORIALE FINALE
   Aggiunta valutazione conclusiva distinta dalla rilettura in corso:
@@ -2461,9 +2464,9 @@ class IsolaCognitiveEngine:
             "fermati a riflettere sul lavoro compiuto. Non riscrivere il testo e non ripetere "
             "la valutazione critica: interpreta cosa è cambiato, cosa hai imparato sulla storia, "
             "quale elemento vuoi sviluppare e da dove ripartire. Scegli una sola prossima_azione "
-            "tra continua_scrittura, approfondisci, mantieni_in_pausa, chiedi_contributo_emi, revisione. "
+            "tra continua_scrittura, approfondisci, mantieni_in_pausa, chiedi_contributo_emi, revisione, richiedi_validazione_finale. "
             "Se la valutazione critica è richiede_revisione, la prossima_azione DEVE essere revisione. "
-            "Se è valida, non scegliere revisione. Non dichiarare di aver messo davvero in pausa "
+            "Se è valida, non scegliere revisione. Scegli richiedi_validazione_finale soltanto se ritieni conclusa l'opera e non restano sviluppi necessari; non usarla per stanchezza o perché il passaggio corrente è riuscito. La scelta richiede una verifica separata e non certifica il racconto. Non dichiarare di aver messo davvero in pausa "
             "il racconto né di aver contattato Emi: sono proposte da conservare. Rispondi solo JSON "
             "con riflessione, motivazione, prossima_azione e punto_ripresa."
         )
@@ -2497,7 +2500,7 @@ class IsolaCognitiveEngine:
         motivazione = str(dati.get("motivazione") or "").strip()[:1200]
         prossima = str(dati.get("prossima_azione") or "").strip().casefold()
         punto = str(dati.get("punto_ripresa") or "").strip()[:500]
-        ammesse = {"continua_scrittura", "approfondisci", "mantieni_in_pausa", "chiedi_contributo_emi", "revisione"}
+        ammesse = {"continua_scrittura", "approfondisci", "mantieni_in_pausa", "chiedi_contributo_emi", "revisione", "richiedi_validazione_finale"}
         if (
             not riflessione or len(riflessione) > 1800 or not motivazione or not punto
             or prossima not in ammesse
@@ -2508,7 +2511,9 @@ class IsolaCognitiveEngine:
         return {
             "id": identificativo, "titolo": titolo, "riflessione": riflessione,
             "motivazione": motivazione, "prossima_azione": prossima,
-            "punto_ripresa": punto, "stato": "RIFLESSIONE_AUTORIALE_NON_SALVATA",
+            "punto_ripresa": punto,
+            "impronta_manoscritto": hashlib.sha256(manoscritto.encode("utf-8")).hexdigest(),
+            "stato": "RIFLESSIONE_AUTORIALE_NON_SALVATA",
             "richiede_salvataggio_esplicito": True,
         }
 
