@@ -1,6 +1,6 @@
-version: 3.27.0
+version: 3.28.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.27.0 — 22-12-2026
+Versione: 3.28.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,22 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit codice Passaggio 43 6649d7d855bac03e56777a3f6988397a8224f26.
+- Snapshot del codice analizzato: commit codice Passaggio 44 9de5632b2de54ff5431ece2fedb169f487ab9abf.
 - Gli ultimi passaggi documentati riguardano il Giardino delle Possibilità e la coerenza tra iniziative AFK, movimento fisico e posizione. Le descrizioni storiche successive non prevalgono sul codice corrente.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+
+PASSAGGIO 44 — IDENTITÀ GRAFICA DEL GIARDINO
+
+- `isola_finestra_qt_modificato.py` v1.5.4 applica esplicitamente la palette Ardesia e ambra alle superfici del Giardino: fondo pagina `QT_BG`, superfici delle pagine interne `QT_PANEL`, testo chiaro e controlli già governati dal QSS condiviso.
+- La pagina principale e le pagine interne Suggestioni e Registro delle Sensazioni hanno objectName dedicati, così il QSS non dipende dal colore predefinito del widget Qt.
+- L'intestazione RACCONTI usa lo stesso stile ambra `titolo_card` delle intestazioni del Motore Cognitivo.
+- Restano invariati layout, contenuti, segnali, azioni, persistenza e comportamento dei tab. Nessuna modifica al motore o al Giardino backend.
+- Controlli statici: 8/8 asserzioni mirate positive dopo refetch.
+- Non eseguiti: `py_compile`, test GUI, prova visiva su Windows o test runtime.
+
+**Codice:** `isola_finestra_qt_modificato.py` 1.5.4, blob `5aad6a6b5ebb236239c8399de97427a8ec6cb853`.
+**Commit codice:** `9de5632b2de54ff5431ece2fedb169f487ab9abf`.
 
 
 PASSAGGIO 43 — CICLO DI LAVORO DEI RACCONTI NEL GIARDINO
