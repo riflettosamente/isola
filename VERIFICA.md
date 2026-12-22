@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** b194241bcebdda51803acacf2cab15c3f6927837
-**Ultimo passaggio:** correzione del separatore newline nel lettore JSONL a ritroso.
+**HEAD codice:** 8afe1545c902ddde691fd28e33fa58f9346d9964
+**Ultimo passaggio:** timestamp e rigenerazione immediata della proiezione all'archiviazione delle intuizioni.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -14,7 +14,7 @@
 | `isola_controllore.py` | 1.6.0 | `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.3 | `eae274488b6f994ed9ab79e0cd4619bf6471d57d` |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.6 | `b7bf522da865d3a2b43a05a4d2d425a9d084af1d` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.7 | `edf5388d41b7bfccecea68160bf7016b178a0f4a` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
@@ -1890,3 +1890,11 @@ test SQLite reale o prova runtime Windows.
 **Verifica eseguita:** refetch del sorgente e controllo statico della riga corretta.
 
 **Non eseguiti dopo il fix:** `py_compile`, test automatici JSONL, test su archivio reale o prova runtime Windows.
+
+ 
+## Passaggio 11 — timestamp e proiezione all'archiviazione delle intuizioni
+
+- marca_intuizione_esplorata() aggiorna updated_at e archived_at quando una traccia aperta passa a ARCHIVED.
+- Dopo il salvataggio atomico di isola_intuizioni.jsonl, rigenera isola_stato_interiore.txt immediatamente sotto LOCK_INTUIZIONI, con il criterio di selezione del motore e scrittura atomica.
+- Se la seconda scrittura fallisce, l'archiviazione resta completata e il tool segnala che la proiezione verrà riallineata al successivo aggiornamento cognitivo.
+- Non eseguiti: py_compile, test automatici e prova runtime Windows/LM Studio.
