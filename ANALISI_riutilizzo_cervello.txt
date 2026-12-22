@@ -3422,9 +3422,6 @@ PASSAGGIO 52 — MATERIALE SCELTO E CONSULTAZIONE VISIBILE NEL GIARDINO
 **Controlli statici:** 17/17 asserzioni mirate positive dopo refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
-
-
-
 PASSAGGIO 68 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI
 
 - `isola_giardino.py` passa alla versione 1.11.0. Aggiunta la lettura in sola lettura di una versione storica e l'applicazione controllata dell'esito comparativo. Isola può convalidare la nuova stesura oppure ripristinare quella precedente. Prima del ripristino viene conservata anche la stesura sostituita come nuova versione; il diario registra motivazione e numeri delle versioni. ID, titolo, numero della versione precedente e contenuto corrente vengono verificati prima di ogni applicazione; l'impronta evita duplicazioni.
