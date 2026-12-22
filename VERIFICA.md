@@ -1916,3 +1916,14 @@ test SQLite reale o prova runtime Windows.
 - Gli ID non più presenti tra i desideri aperti vengono rimossi da cache, tentativi e coda.
 - Nessuna modifica all'archivio originale `isola_intuizioni.jsonl`.
 - Non eseguiti: `py_compile`, test automatici, concorrenza e runtime Windows/LM Studio.
+
+
+## Passaggio 16 — rifiuto delle sintesi troncate
+
+- Il worker controlla `finish_reason` restituito da IsolaLLM.
+- Con `length` scarta integralmente il contenuto parziale, incrementa i tentativi e non scrive alcuna voce in cache.
+- Un successivo aggiornamento UI può riprovare entro il limite `SINTESI_TENTATIVI`.
+- Corretto il refuso del prompt: `ed estrarre` → `ed estrai`.
+- `isola_llm.py` non è stato modificato: `_post_json()` espone già `finish_reason`.
+- Nessuna modifica a budget token, temperatura o parametri globali.
+- Non eseguiti: `py_compile`, test automatici, test simulato `finish_reason=length` o runtime Windows/LM Studio.
