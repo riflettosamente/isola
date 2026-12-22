@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e00c4f318f6c097ac50430894427b531996398f7` (sorgenti Passaggio 90).
+**Snapshot codice verificato:** `9496d278ebd679038d1222d7678424be11aafdae` (sorgenti Passaggio 90).
 **Ultimo passaggio:** Passaggio 90 — decisione autoriale di validazione finale.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.33 | `5359f9e62c440e175696d9cb83deb60b7b786f93` |
+| `isola_cognitive_engine.py` | 0.9.33 | `a999e50d9e971024dd8e982ea7efc5c1e8c58e6d` |
 | `isola_finestra_qt_modificato.py` | 1.8.24 | `0f3c2a46fcb3eabf3a08bda3ee58676c705469c3` |
 | `isola_giardino.py` | 1.28.0 | `439d24360ab854391efad30426b7da1ff55aac55` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
@@ -3122,7 +3122,7 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 ## Passaggio 90 — decisione autoriale di validazione finale
 
 **Codice aggiornato:**
-- `isola_cognitive_engine.py` 0.9.33, blob `5359f9e62c440e175696d9cb83deb60b7b786f93`.
+- `isola_cognitive_engine.py` 0.9.33, blob `a999e50d9e971024dd8e982ea7efc5c1e8c58e6d`.
 - `isola_giardino.py` 1.28.0, blob `439d24360ab854391efad30426b7da1ff55aac55`.
 - `isola_customtkinter.pyw` 1.8.34, blob `b93e8daec5d3d9061cb13393a118a8a3378ef710`.
 - `isola_finestra_qt_modificato.py` 1.8.24, blob `0f3c2a46fcb3eabf3a08bda3ee58676c705469c3`.
@@ -3130,6 +3130,6 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 
 **Modifiche:** la riflessione autoriale può proporre la validazione finale. L'Archivio verifica che l'impronta del manoscritto coincida e che l'ultima autovalutazione sia positiva, poi registra la decisione e imposta la fase VALIDAZIONE. Il ciclo AFK registra l'operazione e rende visibile la richiesta nel pannello Attività. La certificazione conclusiva resta separata e continua a essere l'unica via verso COMPLETATO.
 
-**Controlli statici:** 11/11 asserzioni preliminari positive. Da completare il refetch finale dei sei file e il confronto di versioni/blob.
+**Controlli statici:** 19/19 asserzioni positive dopo refetch finale dei sei file, confronto di versioni/blob e verifica della corrispondenza dell'impronta SHA-256 sul testo integrale.
 
 **Non eseguiti:** `py_compile`, test automatici, test LM Studio, filesystem, GUI, concorrenza reale o runtime Windows.
