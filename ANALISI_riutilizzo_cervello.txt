@@ -1,6 +1,6 @@
-version: 3.53.0
+version: 3.54.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.53.0 — 22-12-2026
+Versione: 3.54.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -3497,6 +3497,40 @@ PASSAGGIO 69 — PRIMO PASSAGGIO DI SCRITTURA DEL RACCONTO
 Controlli statici: 20/20 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, snapshot, fase ammessa, registro attività, integrazione AFK, dossier, stati UI e documentazione.
 Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Windows/LM Studio.
 
+
+PASSAGGIO 71 — REVISIONE AUTORIALE DEL MANOSCRITTO
+
+- `isola_cognitive_engine.py` 0.9.23: `revisiona_manoscritto_racconto()`
+  prepara una proposta integrale non salvata partendo dalla valutazione
+  critica pendente, dal manoscritto, dal diario e dalle note di Emi.
+  Chiede di correggere le criticità concrete preservando gli elementi
+  riusciti. La proposta contiene impronte SHA-256 del manoscritto e della
+  valutazione, motivazione ed elementi preservati. Usa l'interprete già
+  esistente; nessun nuovo motore o worker.
+- `isola_giardino.py` 1.14.0: `applica_revisione_manoscritto()` accetta
+  soltanto una proposta non salvata riferita al racconto in fase REVISIONE
+  con `revisione_richiesta` ancora attiva. Ricontrolla identità, titolo,
+  impronta del testo e impronta della valutazione. Conserva prima uno
+  snapshot immutabile, poi sostituisce il manoscritto, annota motivazione
+  ed elementi preservati e marca la revisione come in attesa di rilettura
+  comparativa. La fase resta REVISIONE: non è una validazione.
+- `isola_customtkinter.pyw` 1.8.24: il ciclo AFK riconosce una critica
+  pendente e avvia una sola revisione. Ricontrolla annullamento/ritorno di
+  Emi prima del salvataggio; una proposta assente o interrotta non modifica
+  il manoscritto.
+- `isola_finestra_qt_modificato.py` 1.8.11: il pannello Attività mostra
+  preparazione, proposta, salvataggio, versione precedente, motivazione,
+  elementi preservati e attesa della rilettura comparativa.
+- La valutazione critica originale resta nei metadati. Dopo la revisione,
+  `revisione_da_valutare` segnala il lavoro al successivo passaggio; non
+  viene avviato alcun ciclo automatico di riscrittura o validazione.
+
+Snapshot del codice Passaggio 71: `68c44c8a99e00339dcfd3f1da99b4ca07df78050`.
+Controlli statici: verificare presenza delle API, dei gate di fase, delle
+impronte, dello snapshot precedente e degli stati UI sul branch dedicato.
+Non eseguiti: `py_compile`, test automatici, filesystem, GUI o runtime
+Windows/LM Studio. La qualità narrativa della revisione e il salvataggio
+reale devono essere provati nell'ambiente locale.
 
 PASSAGGIO 70 — RILETTURA CRITICA DEL MANOSCRITTO DOPO LA SCRITTURA
 
