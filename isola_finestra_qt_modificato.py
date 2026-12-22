@@ -1,10 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.5.3
+version: 1.5.4
 
-1.5.3 — COERENZA TEMA SCURO IN TUTTI I PANNELLI
-  Liste, editor, filtri, schede e finestre di dialogo usano la palette
-  della Chat del Motore Cognitivo, evitando controlli Qt bianchi.
+1.5.4 — IDENTITÀ GRAFICA DEL GIARDINO
+  Fondo ardesia anche sulle pagine interne, superfici coordinate con le
+  card del Motore Cognitivo e intestazioni ambra. Nessuna modifica funzionale.
 
 1.5.2 — FILTRO DELLE SUGGESTIONI PER STATO
   La consultazione distingue idee in coltivazione, in disparte e concluse.
@@ -606,6 +606,8 @@ def _html_da_segmenti(segmenti: list) -> str:
 
 QSS = f"""
 QMainWindow, QWidget#radice {{ background: {QT_BG}; }}
+QWidget#pagina_giardino {{ background: {QT_BG}; }}
+QWidget#pagina_giardino_interno {{ background: {QT_PANEL}; }}
 QWidget {{ color: {QT_TESTO}; font-family: {_FAM_UI}; font-size: 14px; }}
 QLabel {{ background: transparent; }}
 
@@ -1745,6 +1747,7 @@ class FinestraQt(QMainWindow):
     def _pagina_giardino(self) -> QWidget:
         """Pagina documentale del Giardino, senza attività autonome."""
         pagina = QWidget()
+        pagina.setObjectName("pagina_giardino")
         root = QVBoxLayout(pagina)
         root.setContentsMargins(18, 18, 18, 18)
         root.setSpacing(12)
@@ -1770,7 +1773,9 @@ class FinestraQt(QMainWindow):
         sinistra = QFrame()
         sinistra.setObjectName("card")
         sl = QVBoxLayout(sinistra)
-        sl.addWidget(QLabel("RACCONTI"))
+        intestazione_racconti = QLabel("RACCONTI")
+        intestazione_racconti.setObjectName("titolo_card")
+        sl.addWidget(intestazione_racconti)
         self.lista_racconti_giardino = QListWidget()
         self.lista_racconti_giardino.currentItemChanged.connect(
             self._seleziona_racconto_giardino)
@@ -1822,6 +1827,7 @@ class FinestraQt(QMainWindow):
     def _costruisci_tab_suggestioni_giardino(self) -> None:
         """Esplorazione in sola lettura delle idee custodite nel Giardino."""
         pagina = QWidget()
+        pagina.setObjectName("pagina_giardino_interno")
         layout = QVBoxLayout(pagina)
         layout.setContentsMargins(6, 6, 6, 6)
         barra = QHBoxLayout()
@@ -1936,6 +1942,7 @@ class FinestraQt(QMainWindow):
     def _costruisci_tab_sensazioni_giardino(self) -> None:
         """Registro consultabile, non editor: il materiale è custodito da Isola."""
         pagina = QWidget()
+        pagina.setObjectName("pagina_giardino_interno")
         layout = QVBoxLayout(pagina)
         layout.setContentsMargins(6, 6, 6, 6)
         splitter = QSplitter(Qt.Orientation.Horizontal)
