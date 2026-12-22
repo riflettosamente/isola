@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.14
+version: 1.8.15
+
+1.8.15 — IDEAZIONE DEL PROGETTO NARRATIVO
+  Il pannello Attività mostra sviluppo, proposta e salvataggio del dossier ideativo.
 
 1.8.14 — PROVENIENZA E RILETTURA DEL DOSSIER DI INNESCO
   La provenienza Giardino è ammessa nel pannello e il contesto narrativo
@@ -2069,6 +2072,27 @@ class FinestraQt(QMainWindow):
                     f"\nFase attuale: {consultazione.get('fase', 'INNESCO')}."
                     "\nLa suggestione originale è conservata e collegata al progetto."
                     "\nIl manoscritto è ancora vuoto: la scrittura non è iniziata."
+                )
+            elif stato_consultazione == "IDEAZIONE_RACCONTO_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\\n\\nSta sviluppando il progetto: {titolo_materiale}. "
+                    "Lavora su trama, personaggi, ambientazione e struttura, senza scrivere capitoli."
+                )
+            elif stato_consultazione == "IDEAZIONE_RACCONTO_PROPOSTA":
+                dettaglio_consultazione = (
+                    f"\\n\\nDossier di ideazione pronto per {titolo_materiale}."
+                    f"\\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\\nProssimo passaggio: {consultazione.get('prossimo_passaggio', '')}"
+                )
+            elif stato_consultazione == "IDEAZIONE_RACCONTO_SALVATA":
+                dettaglio_consultazione = (
+                    f"\\n\\nDossier di ideazione conservato per {titolo_materiale}."
+                    f"\\nFase attuale: {consultazione.get('fase', 'BOZZETTO')}."
+                    "\\nIl manoscritto non è stato modificato."
+                )
+            elif stato_consultazione == "IDEAZIONE_RACCONTO_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\\n\\nIdeazione non completata: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "AVVIO_RACCONTO_NON_RIUSCITO":
                 dettaglio_consultazione = (
