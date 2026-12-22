@@ -3190,3 +3190,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 **Controlli statici:** da completare con refetch finale.
 
 **Non eseguiti:** `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
+
+
+## PASSAGGIO 94 — IMPRONTA DEL TESTO LETTO NELLE RISPOSTE COGNITIVE
+
+- `isola_cognitive_engine.py` 0.9.34: la rilettura critica e la validazione finale restituiscono SHA-256 del manoscritto effettivamente inviato al modello. La riflessione autoriale verifica che l'autovalutazione persistita abbia la stessa impronta del testo corrente.
+- `isola_giardino.py` 1.33.0: l'Archivio rifiuta valutazioni critiche e validazioni finali prive di impronta corrispondente; revisione e riflessione verificano sia l'impronta della proposta sia quella della critica persistita. I controlli restano ripetuti sotto lock contro modifiche concorrenti.
+- Il vincolo di certificazione finale per `COMPLETATO` resta invariato; la validazione positiva continua a essere registrabile solo sul testo corrente.
+- Il worker e la UI non cambiano: il contratto aggiunge un dato di integrità e rafforza i controlli lato Archivio.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
