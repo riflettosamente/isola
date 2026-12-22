@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 0.7.0
-Aggiunge la creazione di nuove suggestioni derivate da due idee, con provenienza e collegamenti.
-Le idee originarie restano intatte.
+Versione 0.8.0
+Aggiunge sospensione e ripresa delle suggestioni, conservando lo stato precedente e il diario.
+Le idee in pausa restano disponibili nell'archivio attivo.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "0.7.0"
+VERSIONE = "0.8.0"
 STATI_SUGGESTIONE = frozenset({
     "NUOVA",
     "IN_MATURAZIONE",
