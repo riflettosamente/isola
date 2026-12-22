@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.10
+version: 0.9.11
 
 0.9.10 — LETTURA INTUIZIONI SINCRONIZZATA
   get_internal_memory_context() acquisisce LOCK_INTUIZIONI durante la
@@ -985,7 +985,9 @@ class IsolaCognitiveEngine:
         chiusura), non a ogni pensiero."""
         try:
             with LOCK_INTUIZIONI:
-            records = self._read_jsonl(self.intuitions_file, copy_records=False)
+                records = self._read_jsonl(
+                    self.intuitions_file, copy_records=True
+                )
             open_traces = [
                 r for r in records
                 if str(r.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
