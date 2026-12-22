@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `469384f642a706b39c683d077187fd067bfd3931` (sorgenti Passaggio 81).
-**Ultimo passaggio:** Passaggio 80 — correzioni bloccanti e coerenza del ciclo autoriale.
+**Snapshot codice verificato:** `afcb05402cceb16c8f4729e7d2e43dfd0f16441a` (sorgenti Passaggio 83).
+**Ultimo passaggio:** Passaggio 83 — interruzione coerente delle consultazioni AFK del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.31 | `a3191018e1acf13422c8b442bf60f2b34a821125` |
-| `isola_finestra_qt_modificato.py` | 1.8.19 | `401b45726fa6a5bb0c1db8a71205f94e698d63e6` |
+| `isola_finestra_qt_modificato.py` | 1.8.20 | `cf0816f33ed9a71477dad400b54113c38a28bafd` |
 | `isola_giardino.py` | 1.22.0 | `69d9357fe335db8e121cfb1798675677484b3f02` |
-| `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.29 | `b2b742605045f8947426b348950b63d969eeba49` |
+| `isola_controllore.py` | 1.8.2 | `4f04d1e1464bc60c58e52b6cd8135c3f4103ddff` |
+| `isola_customtkinter.pyw` | 1.8.30 | `63fc2ce11ae5d4683292c135f7bf66fc42193ba7` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,25 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 83 — interruzione coerente delle consultazioni AFK del Giardino
+
+**Codice aggiornato:**
+- `isola_controllore.py` 1.8.2, blob `4f04d1e1464bc60c58e52b6cd8135c3f4103ddff`.
+- `isola_customtkinter.pyw` 1.8.30, blob `63fc2ce11ae5d4683292c135f7bf66fc42193ba7`.
+- `isola_finestra_qt_modificato.py` 1.8.20, blob `cf0816f33ed9a71477dad400b54113c38a28bafd`.
+- Snapshot sorgenti: `afcb05402cceb16c8f4729e7d2e43dfd0f16441a`.
+
+**Correzioni e controlli statici:**
+- L'annullamento controlla sotto il lock di avanzamento che episodio, richiedente e tipo siano quelli attesi; gli episodi terminali o sostituiti restano intatti.
+- Il ritorno di Emi durante il lavoro AFK Giardino chiude l'episodio con stato ANNULLATO, azzera la sospensione e salva il resoconto fuori dal lock.
+- AFK OFF non annulla un'iniziativa già avviata; blocca soltanto quelle future.
+- L'assenza di materiale leggibile e gli errori hanno stati UI distinti; il messaggio di errore conserva tipo e titolo reali del materiale.
+- Il controllo statico finale comprende versioni, presenza del metodo di annullamento, guardie ID/tipo/stato, uso del lock, reset dei latch, persistenza del resoconto, semantica AFK OFF, stato senza materiale, classificazione corretta degli errori, visualizzazione Qt e coerenza dei documenti.
+
+**Controlli statici:** da completare dopo refetch finale.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 82 — arresto sicuro del contesto Giardino
 
