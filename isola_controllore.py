@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.8
+version: 1.4.9
+
+1.4.9 — LETTURE LIMITATE DEGLI ARCHIVI
+  I resoconti recuperano la richiesta da una finestra SQL limitata;
+  pensieri e statistiche usano letture JSONL a ritroso/conteggio streaming.
+  Le statistiche riutilizzano la lista di intuizioni già caricata.
 
 1.4.8 — CACHE FIRMA FILE PER IL RICONGIUNGIMENTO
   Il tick controlla mtime_ns e dimensione del file corporeo; il parser
@@ -451,7 +456,7 @@ from typing import Any, Callable, Optional
 from isola_cognitive_engine import Cognizione
 from isola_conversazione import Conversazione
 from isola_llm import PRIORITA_INTERPRETE
-from isola_memoria import Memoria, leggi_jsonl
+from isola_memoria import Memoria, leggi_jsonl, leggi_ultimi_jsonl, conta_jsonl
 from isola_posizioni import (
     CONSENTITA,
     FILE_STATO,
@@ -1173,10 +1178,11 @@ class Controllore:
     def pensieri(self, limite: int = 40) -> list[dict]:
         """Ultimi pensieri da isola_thoughts.jsonl, dal piu' recente."""
         try:
-            records = leggi_jsonl(Path(self.cognizione.thoughts_file))
+            return leggi_ultimi_jsonl(
+                Path(self.cognizione.thoughts_file), limite=limite
+            )
         except Exception:  # noqa: BLE001
             return []
-        return records[-limite:][::-1] if limite else records[::-1]
 
     def ultima_modalita(self) -> str:
         """La modalita' (flash | normale | profondo) dell'ultimo pensiero.
@@ -1213,7 +1219,7 @@ class Controllore:
         except OSError:
             return []
 
-    def desideri(self) -> list[dict]:
+    def desideri(self, intuizioni: Optional[list[dict]] = None) -> list[dict]:
         """Desideri e impulsi: tracce con categoria DESIDERIO.
 
         Le lette da isola_stato_interiore.txt sono gia' pronte; qui si
@@ -1221,7 +1227,8 @@ class Controllore:
         sono la fonte completa.
         """
         fuori = []
-        for record in self.intuizioni():
+        archivio = self.intuizioni() if intuizioni is None else intuizioni
+        for record in archivio:
             if record.get("status") == "ARCHIVED":
                 continue
             categoria = str(record.get("category") or "")
@@ -1237,7 +1244,7 @@ class Controllore:
             messaggi = rapporto.get("messaggi", {})
         except Exception:  # noqa: BLE001
             messaggi = {}
-        pensieri = len(leggi_jsonl(Path(self.cognizione.thoughts_file)))
+        pensieri = conta_jsonl(Path(self.cognizione.thoughts_file))
         intuizioni = self.intuizioni()
         per_stato = {s: 0 for s in STATI_INTUIZIONE}
         for record in intuizioni:
@@ -1248,7 +1255,7 @@ class Controllore:
             "pensieri": pensieri,
             "intuizioni": len(intuizioni),
             "per_stato": per_stato,
-            "desideri": len(self.desideri()),
+            "desideri": len(self.desideri(intuizioni)),
             "tracce_aperte": len(self.stato_interiore()),
         }
 
@@ -1673,7 +1680,7 @@ class Controllore:
             autonomo = richiedente == "isola"
             richiesta = str(episodio.get("richiesta") or "").strip()
             if not richiesta and richiedente == "emi":
-                for r in reversed(self.memoria.messaggi()):
+                for r in reversed(self.memoria.ultimi_messaggi_chat(limite=100)):
                     if str(r.get("ruolo") or "") == "emi":
                         richiesta = str(r.get("testo") or "")
                         break
