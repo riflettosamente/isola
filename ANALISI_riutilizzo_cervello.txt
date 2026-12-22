@@ -1,6 +1,6 @@
-version: 3.60.0
+version: 3.61.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.60.0 — 22-12-2026
+Versione: 3.61.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,18 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 76, commit sorgenti `f58793efe76ec059a9518c0a9d4da80312a4f472` su `main`.
+- Snapshot del codice analizzato: Passaggio 77, commit sorgenti `86965e536afe135abd0bd4acc47db599ec1fad25` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 77 — CONTROLLI QT DI PAUSA E RIPRESA DEL RACCONTO
+
+- `isola_finestra_qt_modificato.py` 1.8.17: nel TAB Giardino sono visibili lo stato del lavoro e i comandi `Metti in pausa` / `Riprendi lavoro`. I pulsanti sono abilitati in base alla fase persistita: la pausa è disponibile per le fasi non terminali e la ripresa soltanto in PAUSA.
+- La pausa chiede a Emi un punto preciso da conservare, richiama `ArchivioGiardino.metti_racconto_in_pausa()` e mostra fase precedente e punto di ripresa. La ripresa richiama `riprendi_racconto()`, ripristina la fase e mostra il punto salvato.
+- La ripresa non avvia direttamente una generazione né crea un worker: il ciclo AFK e le sue condizioni restano gli unici responsabili dell'eventuale lavoro successivo.
+- Il manoscritto resta in sola lettura per Emi. La lettura del manoscritto e l'inserimento delle note persistenti di Emi erano già disponibili; il flusso esistente continua a conservarle in `appunti_Emi.md` senza sovrascrivere il testo autoriale.
 
 PASSAGGIO 76 — NORMALIZZAZIONE DELL'APOSTROFO NELLE DESTINAZIONI AFK
 
