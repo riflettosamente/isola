@@ -1,6 +1,6 @@
-version: 3.66.0
+version: 3.67.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.66.0 — 22-12-2026
+Versione: 3.67.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,36 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 82, commit sorgenti `eef6cdcc81ae5df44a311dba7c78d4441e4dd8c9` su `main`.
+- Snapshot del codice analizzato: Passaggio 83, commit `afcb05402cceb16c8f4729e7d2e43dfd0f16441a` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 83 — INTERRUZIONE COERENTE DELLE CONSULTAZIONI AFK DEL GIARDINO
+
+- `isola_controllore.py` 1.8.2: aggiunge `annulla_episodio_giardino_afk()`.
+  Sotto `_mx_avanzamento` verifica ID, richiedente, tipo attività e stato
+  non terminale; annulla il solo episodio AFK Giardino corrispondente,
+  azzera i latch di sospensione e salva il resoconto dopo il rilascio del lock.
+- `isola_customtkinter.pyw` 1.8.30: quando Emi torna durante la consultazione,
+  il worker interrompe il lavoro e chiede al Controllore di chiudere l'episodio
+  con stato ANNULLATO. Un episodio già completato, annullato o sostituito non
+  viene modificato. AFK OFF impedisce nuove iniziative, ma non tronca un
+  lavoro già avviato, in coerenza con il contratto di `imposta_afk_abilitato()`.
+- Se non è disponibile alcun materiale testuale leggibile, il worker pubblica
+  `CONSULTAZIONE_NON_DISPONIBILE`. Gli errori riportano il materiale e il
+  titolo effettivamente in lavorazione, senza classificarli arbitrariamente
+  come suggestioni.
+- `isola_finestra_qt_modificato.py` 1.8.20: il pannello Giardino rende visibile
+  anche l'esito di consultazione non disponibile.
+- Il ciclo AFK di consultazione resta distinto dal futuro worker narrativo
+  autonomo. Nessuna modifica alla scrittura autonoma dei racconti.
+
+**Controlli statici:** da completare dopo refetch finale di sorgenti e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test concorrenti,
+test filesystem, test GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 82 — ARRESTO SICURO DEL CONTESTO GIARDINO
 
