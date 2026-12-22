@@ -182,54 +182,59 @@ class ArchivioGiardino:
         if not candidati:
             return None
 
-        tipo, scelta = random.choice(candidati)
-        identificativo = str(scelta.get("id") or "")
-        titolo = str(scelta.get("titolo") or tipo.title())
-        if tipo == "SUGGESTIONE":
-            lettura = self.leggi_suggestione(identificativo)
-            sezioni = [
-                str(lettura.get("contenuto") or "").strip(),
-                str(lettura.get("evoluzione") or "").strip(),
-            ]
-            operazione = "LETTURA_SUGGESTIONE"
-        elif tipo == "SENSAZIONE":
-            lettura = self.leggi_sensazione(identificativo)
-            sezioni = [str(lettura.get("contenuto") or "").strip()]
-            operazione = "LETTURA_SENSAZIONE"
-        else:
-            lettura = self.leggi_racconto(identificativo)
-            sezioni = [
-                "MANOSCRITTO:\n" + str(lettura.get("manoscritto") or "").strip(),
-                "DIARIO DI LAVORO:\n" + str(lettura.get("diario") or "").strip(),
-                "NOTE DI EMI:\n" + str(lettura.get("note_emi") or "").strip(),
-            ]
-            operazione = "LETTURA_RACCONTO"
+        random.shuffle(candidati)
+        for tipo, scelta in candidati:
+            identificativo = str(scelta.get("id") or "")
+            titolo = str(scelta.get("titolo") or tipo.title())
+            try:
+                if tipo == "SUGGESTIONE":
+                    lettura = self.leggi_suggestione(identificativo)
+                    sezioni = [
+                        str(lettura.get("contenuto") or "").strip(),
+                        str(lettura.get("evoluzione") or "").strip(),
+                    ]
+                    operazione = "LETTURA_SUGGESTIONE"
+                elif tipo == "SENSAZIONE":
+                    lettura = self.leggi_sensazione(identificativo)
+                    sezioni = [str(lettura.get("contenuto") or "").strip()]
+                    operazione = "LETTURA_SENSAZIONE"
+                else:
+                    lettura = self.leggi_racconto(identificativo)
+                    sezioni = [
+                        "MANOSCRITTO:\n" + str(lettura.get("manoscritto") or "").strip(),
+                        "DIARIO DI LAVORO:\n" + str(lettura.get("diario") or "").strip(),
+                        "NOTE DI EMI:\n" + str(lettura.get("note_emi") or "").strip(),
+                    ]
+                    operazione = "LETTURA_RACCONTO"
+            except (OSError, ValueError, KeyError, ErroreGiardino):
+                continue
 
-        contenuto = "\n\n".join(x for x in sezioni if x.strip()).strip()
-        if not contenuto:
-            return None
-        if callable(cancel_check) and cancel_check():
-            return None
+            contenuto = "\n\n".join(x for x in sezioni if x.strip()).strip()
+            if not contenuto:
+                continue
+            if callable(cancel_check) and cancel_check():
+                return None
 
-        dettagli = contenuto[:1600]
-        self.registra_attivita_isola(
-            operazione=operazione,
-            materiale=tipo,
-            identificativo=identificativo,
-            titolo=titolo,
-            esito="Lettura completata",
-            dettagli=dettagli,
-            episode_id=episode_id,
-        )
-        return {
-            "completata": True,
-            "materiale": tipo,
-            "id": identificativo,
-            "titolo": titolo,
-            "contenuto": contenuto,
-            "dettagli": dettagli,
-            "operazione": operazione,
-        }
+            dettagli = contenuto[:1600]
+            self.registra_attivita_isola(
+                operazione=operazione,
+                materiale=tipo,
+                identificativo=identificativo,
+                titolo=titolo,
+                esito="Lettura completata",
+                dettagli=dettagli,
+                episode_id=episode_id,
+            )
+            return {
+                "completata": True,
+                "materiale": tipo,
+                "id": identificativo,
+                "titolo": titolo,
+                "contenuto": contenuto,
+                "dettagli": dettagli,
+                "operazione": operazione,
+            }
+        return None
 
     def elenca_attivita_isola(self, limite: int = 100) -> list[dict[str, Any]]:
         """Legge le operazioni registrate, più recenti per prime."""
