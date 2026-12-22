@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: c792a23571cecc1d7d60679d44aa0b1e537fc1be.
+- Snapshot del codice analizzato: 45654fd56eb48b327028cad27b483e80422c0e2b.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -33,7 +33,7 @@ isola_controllore.py             1.4.8      Controllore, AFK, report,
 isola_finestra_qt_modificato.py  1.3.9      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.2     Episodi operativi e passi
-isola_conversazione.py           0.5.36     Chat, prompt, strumenti
+isola_conversazione.py           0.5.37     Chat, prompt, strumenti
 isola_llm.py                     0.2.1      Worker unico verso LM Studio
 isola_memoria.py                 0.3.0      SQLite, proiezione e lettore OWUI read-only
 isola_posizioni.py               0.9.0      Presenza e stato corporeo
@@ -51,14 +51,18 @@ Rimossi pubblica_stato_finestra(), _senza_focus_da() e i relativi campi
 di stato: la UI Qt corrente non pubblica il focus e nessun modulo dei
 14 sorgenti del progetto richiamava questa API. Il gate dei pensieri
 mantiene la stessa condizione effettiva del runtime corrente: chat attiva
-oppure inattività inferiore a SOGLIA_PENSIERO_S.
+oppure inattività inferiore a SOGLIA_PENSIERO_S. Il commento nel loader
+di isola_conversazione.py è stato riallineato: non esistono più riferimenti
+alla costante rimossa.
 
 self.memoria è stato mantenuto: contesto_iniziativa_autonoma() lo usa
 per recuperare attività e conversazioni dall'archivio. Anche gli import
 requests e la sottoclasse Cognizione restano necessari.
 
-Codice: commit c792a23571cecc1d7d60679d44aa0b1e537fc1be,
+Codice motore: commit c792a23571cecc1d7d60679d44aa0b1e537fc1be,
 blob 1d32505700055700d4505d1720e340dd96a1ef70.
+Commento loader: commit 45654fd56eb48b327028cad27b483e80422c0e2b,
+blob 15f2e20f2d65b5ca57f457afe8857ab08931a3a5.
 
 Controlli statici sui 14 sorgenti: nessun riferimento esterno alla vecchia
 API focus; costanti DNA senza callsite; memoria mantenuta e usata;
