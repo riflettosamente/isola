@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.5
+version: 1.8.6
+
+1.8.6 — VALUTAZIONE DELLE SUGGESTIONI VISIBILE
+  Il pannello mostra rilettura, valutazione, motivazione, decisione e
+  applicazione effettiva della decisione durante l'attività AFK.
 
 1.8.5 — DESCRIZIONE DEL RACCONTO VISIBILE
   La scheda del manoscritto mostra anche la descrizione autoriale conservata
@@ -2009,6 +2013,38 @@ class FinestraQt(QMainWindow):
             elif stato_consultazione == "COMPLETATA":
                 dettaglio_consultazione = (
                     f"\n\nConsultazione completata: {titolo_materiale} ({materiale})."
+                )
+            elif stato_consultazione == "RILETTURA_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nSta rileggendo integralmente la suggestione: {titolo_materiale}."
+                )
+            elif stato_consultazione == "VALUTAZIONE_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nSta valutando l'idea, le fonti e il diario: {titolo_materiale}."
+                )
+            elif stato_consultazione == "VALUTAZIONE_COMPLETATA":
+                dettaglio_consultazione = (
+                    f"\n\nValutazione di Isola: {consultazione.get('decisione', 'non disponibile')}."
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\nProssimo passaggio: {consultazione.get('prossimo_passaggio', '')}"
+                )
+            elif stato_consultazione == "APPLICAZIONE_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nSta registrando la decisione: {consultazione.get('decisione', '')}."
+                )
+            elif stato_consultazione == "DECISIONE_APPLICATA":
+                dettaglio_consultazione = (
+                    f"\n\nDecisione applicata: {consultazione.get('decisione', '')}."
+                    f"\nStato della suggestione: {consultazione.get('stato_finale', '')}."
+                    f"\nIl testo originale è rimasto invariato."
+                )
+            elif stato_consultazione == "VALUTAZIONE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\n\nLa valutazione non è disponibile: {consultazione.get('dettaglio', '')}"
+                )
+            elif stato_consultazione == "ERRORE_OPERAZIONE":
+                dettaglio_consultazione = (
+                    f"\n\nOperazione non completata: {consultazione.get('dettaglio', '')}"
                 )
             self.dettaglio_stato_attivita_isola_giardino.setText(
                 f"{obiettivo}\n\nOperazione corrente: {operazione}"
