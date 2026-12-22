@@ -25,13 +25,13 @@
 ## Passaggio 75 — ciclo autoriale continuativo
 
 **Codice aggiornato su `main`:**
-- `isola_cognitive_engine.py` 0.9.28, blob `50629a46334a36da2bfbf86c2a77f9012a1c683c`: riflessione autoriale dopo la rilettura e scelta vincolata del prossimo intervento.
-- `isola_giardino.py` 1.19.0, blob `9c21f422e72d5c3a3c4b77b82e619824d1956adb`: verifica SHA-256 e salvataggio della riflessione nel diario e nei metadati.
-- `isola_customtkinter.pyw` 1.8.28, blob `d198b212c4135df7425d62caf71abffd85867dd1`: collegamento al ciclo AFK dopo la rilettura critica.
-- `isola_finestra_qt_modificato.py` 1.8.16, blob `38c414b683dfb74176bd65a2d3778bc63ef2b3a0`: stati visibili della riflessione e prossimo intervento.
+- `isola_cognitive_engine.py` 0.9.28, blob `f8c801aec7a98efa288a87ef95814057e1d00c28`: riflessione autoriale dopo la rilettura e scelta vincolata del prossimo intervento.
+- `isola_giardino.py` 1.19.0, blob `e5fcd35aa9b3c238293da4362db5d398517aea21`: verifica SHA-256 e salvataggio della riflessione nel diario e nei metadati; una nota di Emi sblocca la scelta di approfondimento.
+- `isola_customtkinter.pyw` 1.8.28, blob `a3475c163354217bdcc3e2496a5e9bfc38220e1a`: collegamento al ciclo AFK dopo la rilettura critica; applica la pausa scelta e attende il contributo di Emi quando richiesto.
+- `isola_finestra_qt_modificato.py` 1.8.16, blob `de52e9e79911f10ad109b767cd151b75456475f9`: stati visibili della riflessione, attesa di Emi e prossimo intervento.
 - Snapshot sorgenti: `5471c8e4c5b974de375884c4a5efef3b2dbca41a`.
 
-**Controlli statici:** 28/28 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, integrazione AFK e stati Qt.
+**Controlli statici:** 35/35 asserzioni mirate positive dopo refetch dei quattro sorgenti e dei documenti: versioni, contratto della riflessione, vincoli sulla prossima azione, impronta, persistenza, applicazione della pausa, attesa e sblocco dopo una nota di Emi, integrazione AFK e stati Qt.
 **Non eseguiti:** `py_compile`, test automatici, filesystem, GUI o runtime Windows/LM Studio.
 
 ## Passaggio 74 — ideazione del progetto narrativo
