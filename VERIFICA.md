@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** 2899f1c0af119b26d93e5a7460c33294949b5f6c
-**Ultimo passaggio:** timestamp e rigenerazione immediata della proiezione all'archiviazione delle intuizioni.
+**HEAD codice:** cdf812081a4f7ce290ccc6e623e9c5d42f300d18
+**Ultimo passaggio:** il Controllore scarta le sintesi desideri troncate e rispetta il limite dei tentativi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.5 | `e38872b2c05bab7bfd319323545c8d683a2f8529` |
 | `isola_finestra_qt_modificato.py` | 1.4.0 | `d0cf91408e78128d81ce6cdf087c6a1d380a3139` |
-| `isola_controllore.py` | 1.6.2 | `e95c298f5a9c660326d7cbd87beee6704ac719cf` |
+| `isola_controllore.py` | 1.6.3 | `b7d46a43aae795a641059a41eab34f1a58b57a4e` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.3 | `eae274488b6f994ed9ab79e0cd4619bf6471d57d` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.7 | `edf5388d41b7bfccecea68160bf7016b178a0f4a` |
