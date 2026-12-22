@@ -1,6 +1,6 @@
-version: 2.99.0
+version: 3.00.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.99.0 — 22-12-2026
+Versione: 3.00.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -2525,3 +2525,28 @@ Codice:
 - isola_finestra_qt_modificato.py 1.4.0, commit 0342bae1e72cfe8935b4bae44f74122eacdb08ae, blob d0cf91408e78128d81ce6cdf087c6a1d380a3139.
 
 Non eseguiti: py_compile, test automatici, concorrenza o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 16 — RIFIUTO DELLE SINTESI TRONCATE
+
+22-12-2026 · branch main · Controllore 1.6.3
+
+Il worker di sintesi controlla finish_reason restituito da IsolaLLM.
+Se vale "length", non legge né salva il contenuto parziale, incrementa
+il contatore dei tentativi e registra un warning con ID abbreviato e
+numero tentativo. Un successivo aggiornamento UI può accodare un nuovo
+tentativo finché resta sotto SINTESI_TENTATIVI. Non vengono modificati
+SINTESI_MAX_TOKEN, temperatura o parametri globali del modello.
+
+Corretto anche il refuso grammaticale nel prompt:
+"ed estrarre" -> "ed estrai".
+
+IsolaLLM._post_json() restituisce già finish_reason nel formato
+{"finish_reason": ..., "message": ...}; non è stata necessaria alcuna
+modifica a isola_llm.py.
+
+Codice:
+- isola_controllore.py 1.6.3, commit cdf812081a4f7ce290ccc6e623e9c5d42f300d18, blob b7d46a43aae795a641059a41eab34f1a58b57a4e.
+
+Non eseguiti: py_compile, test automatici, test con risposta simulata
+finish_reason=length o prova runtime Windows/LM Studio.
