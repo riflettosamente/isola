@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.17 | `34cef5099c498d71d50e0929d45e1914a5b5a4a0` |
+| `isola_cognitive_engine.py` | 0.9.18 | `7b9d03da639c93c8bc24b3234dc27ccdf02c5a2f` |
 | `isola_finestra_qt_modificato.py` | 1.8.5 | `a971245ba62c159474025b201bf27d4c142e63c2` |
 | `isola_giardino.py` | 1.8.0 | `51346dfbebd776c84ec02d6e2b5ca109eb2b8c98` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
