@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.5
+version: 1.6.6
+
+1.6.6 — REPORT AFK COERENTI E CONSEGNA DEDUPLICATA
+  I report distinguono decisione, frase, durata ed esito del motore;
+  gli stati AFK seguono completamento e consegna, senza duplicare il
+  medesimo episodio nel contesto dell'assenza e nel report in chat.
 
 1.6.5 — LETTURE INTUIZIONI E POTATURA CACHE SICURE
   intuizioni() usa LOCK_INTUIZIONI e modalità strict; un errore I/O
@@ -1584,7 +1589,8 @@ class Controllore:
     # ------------------------------------------------------------------
     def registra_decisione_afk(self, decisione: str, attivita: str,
                                frase: str, avviata: bool = False,
-                               motivo: str = "", mantenuta: bool = False) -> None:
+                               motivo: str = "", mantenuta: bool = False,
+                               episode_id: str = "") -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
 
         Conserva: decisione (condivisa | tempo libero), attivita' scelta,
@@ -1618,12 +1624,20 @@ class Controllore:
             LOGGER.exception("Decisione AFK non salvata")
         # Stato corrente per il TAB AZIONI: ogni decisione SOSTITUISCE
         # la precedente (nessun accumulo).
+        episodio_corrente = getattr(getattr(self, "azioni", None), "episode", None)
+        precedente_id = ""
+        if (not episode_id and isinstance(episodio_corrente, dict)
+                and str(episodio_corrente.get("status") or "")
+                in ("COMPLETATO", "ANNULLATO")):
+            precedente_id = str(episodio_corrente.get("id") or "")
         self.afk = {
             "decisione": str(decisione or "tempo_libero"),
             "attivita": str(attivita or ""),
             "frase": str(frase or ""),
             "stato": stato,
             "quando": ts,
+            "episode_id": str(episode_id or ""),
+            "precedente_episode_id": precedente_id,
         }
 
     def _risposte(self) -> set:
@@ -1872,6 +1886,12 @@ class Controllore:
                 ts=time.strftime("%Y-%m-%d %H:%M:%S"),
                 label="Isola", testo=testo, origine="azione", riga=None,
             )
+            if str(episodio.get("type") or "").upper() == "AFK":
+                self._aggiorna_stato_afk_report(
+                    episode_id,
+                    "attività completata" if stato == "COMPLETATO"
+                    else "attività interrotta",
+                )
             # La chiamata e' idempotente per la vita dell'episodio:
             # anche se SQLite segnala un duplicato, non si ritenta a ogni tick.
             episodio["_resoconto_salvato"] = True
@@ -1891,12 +1911,7 @@ class Controllore:
                 LOGGER.exception("Pubblicazione report Tempo Libero fallita")
 
     def _pubblica_report_tempo_libero(self, episodio: dict) -> None:
-        """Racconta la decisione AFK e il suo esito, senza inventare fatti.
-
-        Si applica a tutte le iniziative AFK di Isola, condivise o
-        individuali. Il piano AFK corrente contiene un solo passo:
-        il confronto usa goal, display del passo e current_index.
-        """
+        """Accoda un resoconto AFK basato sui metadati e sull'esito reale."""
         if not isinstance(episodio, dict):
             return
         if (str(episodio.get("type") or "").upper() != "AFK"
@@ -1908,46 +1923,57 @@ class Controllore:
         episode_id = str(episodio.get("id") or "")
         if not episode_id or episodio.get("_report_tempo_libero_avviato"):
             return
-        piano = [p for p in (episodio.get("plan") or [])
-                 if isinstance(p, dict)]
-        try:
-            indice = max(0, min(int(episodio.get("current_index", 0)),
-                                len(piano)))
-        except (TypeError, ValueError):
-            indice = 0
         obiettivo = _clip_testo(episodio.get("goal"), 240)
+        piano = episodio.get("plan") or []
+        primo_passo = piano[0] if piano and isinstance(piano[0], dict) else {}
+        frase = _clip_testo(
+            episodio.get("frase_afk") or primo_passo.get("display") or "", 300
+        )
         if not obiettivo:
             return
-        descrizione = _clip_testo(
-            piano[0].get("display") if piano else "", 300)
-        fatti = [_clip_testo(p.get("display"), 240)
-                 for p in piano[:indice] if _clip_testo(p.get("display"), 240)]
-        non_fatti = [_clip_testo(p.get("display"), 240)
-                     for p in piano[indice:]
-                     if _clip_testo(p.get("display"), 240)]
+        decisione = str(
+            episodio.get("decisione_afk")
+            or ("condivisa" if episodio.get("condivisa") else "tempo_libero")
+        )
         esito = "completata" if stato == "COMPLETATO" else "interrotta"
+        inizio = str(episodio.get("created_at") or "")
+        fine = str(episodio.get("finished_at") or "")
+        durata = None
+        ora_inizio, ora_fine = inizio, fine
+        try:
+            dt_inizio = datetime.fromisoformat(inizio.replace("Z", "+00:00"))
+            dt_fine = datetime.fromisoformat(fine.replace("Z", "+00:00"))
+            if dt_inizio.tzinfo is None:
+                dt_inizio = dt_inizio.replace(tzinfo=timezone.utc)
+            if dt_fine.tzinfo is None:
+                dt_fine = dt_fine.replace(tzinfo=timezone.utc)
+            durata = max(0.0, (dt_fine - dt_inizio).total_seconds())
+            ora_inizio = dt_inizio.astimezone().strftime("%H:%M:%S")
+            ora_fine = dt_fine.astimezone().strftime("%H:%M:%S")
+        except (TypeError, ValueError, OverflowError):
+            pass
         parti = [
             "[Esperienza autonoma di Isola da raccontare a Emi]",
-            f"Scelta iniziale: {obiettivo}.",
+            f"Attività scelta: {obiettivo}.",
+            "Tipo di decisione: "
+            + ("attività condivisa" if decisione == "condivisa"
+               else "tempo libero") + ".",
         ]
-        if descrizione:
-            parti.append(f"Come Isola aveva pensato di farlo: {descrizione}.")
-        if fatti:
-            parti.append("Il motore ha registrato come svolto: "
-                         + "; ".join(fatti) + ".")
-        else:
-            parti.append("Il motore non ha registrato passi completati.")
-        if non_fatti:
-            parti.append("Era ancora da fare: " + "; ".join(non_fatti) + ".")
-        parti.append(f"Esito registrato dal motore: {esito}.")
+        if frase:
+            parti.append("Come avevi descritto l'attività: " + frase + ".")
+        if ora_inizio and ora_fine:
+            parti.append(f"Orario registrato: dalle {ora_inizio} alle {ora_fine}.")
+        if durata is not None:
+            parti.append(f"Durata reale dell'episodio: circa {durata:.1f} secondi.")
+        parti.append(f"Esito del motore: {esito}.")
         parti.append(
-            "Racconta a Emi in prima persona, con tono spontaneo e "
-            "colloquiale, cosa volevi fare e cosa è successo davvero. "
-            "Niente intestazioni o formule come 'durante il mio tempo "
-            "libero' o 'ecco il resoconto'. Se qualcosa è rimasto da fare, "
-            "dillo con naturalezza. Non inventare altre attività, luoghi, "
-            "sensazioni o motivazioni. Si tratta dell'avanzamento narrativo "
-            "del mondo simulato, non di una verifica fisica esterna."
+            "L'episodio è un avanzamento narrativo simulato. Il completamento "
+            "non certifica un movimento fisico, un cambio di stanza o un "
+            "contatto corporeo: riferisci soltanto ciò che è registrato. "
+            "La frase descriveva la scelta/intenzione, non un secondo elenco "
+            "di azioni già svolte. Racconta a Emi in prima persona, in modo "
+            "naturale e conciso, distinguendo la scelta dall'esito. Non "
+            "inventare luoghi, gesti, sensazioni o motivazioni."
         )
         contesto = "\n".join(parti)
         with self._mx_report:
@@ -1955,10 +1981,16 @@ class Controllore:
                     or episode_id in self._report_tempo_libero_in_corso):
                 return
             self._report_tempo_libero_pendenti[episode_id] = contesto
-        # Il dispatcher verifica i gate di chat e voce. Se Emi è tornata
-        # a scrivere, il report resta in coda senza sovrapporsi.
+        self._aggiorna_stato_afk_report(episode_id, "report in attesa")
         if self._invia_report_tempo_libero_pendenti():
             episodio["_report_tempo_libero_avviato"] = True
+
+    def _aggiorna_stato_afk_report(self, episode_id: str, stato: str) -> None:
+        """Aggiorna la scheda AFK solo se riguarda ancora la stessa decisione."""
+        decisione = getattr(self, "afk", None)
+        if (isinstance(decisione, dict)
+                and str(decisione.get("episode_id") or "") == str(episode_id)):
+            decisione["stato"] = str(stato)
 
     def _invia_report_tempo_libero_pendenti(self) -> bool:
         """Prenota un report e avvia una sola voce; resta pendente se fallisce."""
@@ -1987,6 +2019,9 @@ class Controllore:
                 if riuscito:
                     self._report_tempo_libero_pendenti.pop(episode_id, None)
             if riuscito:
+                self._aggiorna_stato_afk_report(
+                    episode_id, "report consegnato"
+                )
                 LOGGER.info("report Tempo Libero consegnato: %s",
                             episode_id[:12])
                 # Prosegue subito con il report successivo, mantenendo
@@ -2002,7 +2037,9 @@ class Controllore:
                     episode_id[:12])
 
         try:
-            avvio = self._voce_isola(contesto, on_complete=concluso)
+            avvio = self._voce_isola(
+                contesto, on_complete=concluso, origine="report_afk"
+            )
         except Exception:  # noqa: BLE001 — il resoconto non blocca il motore
             LOGGER.exception("Avvio report Tempo Libero fallito")
             concluso(False)
@@ -2757,7 +2794,10 @@ class Controllore:
     # primo controllo, invariato, e il ciclo autonomo dei rumori non
     # passa da qui.
     # ------------------------------------------------------------------
-    def contesto_assenza(self, dal_orologio: str, dal_monotonic: float) -> str:
+    def contesto_assenza(
+        self, dal_orologio: str, dal_monotonic: float,
+        escludi_episode_ids: Optional[set[str]] = None,
+    ) -> str:
         """Blocco di contesto con le attivita' AUTONOME fatte durante
         l'assenza di Emi (H24 Fase 2, passo 5).
 
@@ -2818,8 +2858,21 @@ class Controllore:
         except Exception:  # noqa: BLE001 — il contesto e' opzionale
             LOGGER.exception("Resoconti dell'assenza non leggibili")
             return ""
-        voci = [v for v in (_voce_assenza(str(r.get("testo") or ""))
-                            for r in righe) if v]
+        esclusi = {str(x) for x in (escludi_episode_ids or set())}
+        voci = []
+        for record in righe:
+            testo_record = str(record.get("testo") or "")
+            id_record = next(
+                (riga.split(":", 1)[1].strip()
+                 for riga in testo_record.splitlines()
+                 if riga.strip().startswith("ID episodio:")),
+                "",
+            )
+            if id_record and id_record in esclusi:
+                continue
+            voce = _voce_assenza(testo_record)
+            if voce:
+                voci.append(voce)
         troncato = len(righe) >= 40
         corso = self._attivita_autonoma_in_corso(dal_orologio)
         if corso:
@@ -2913,9 +2966,17 @@ class Controllore:
         # turno normale: con contesto_decisione (messaggi di servizio,
         # planner occupato, errore) non ha senso e non va inquinato.
         assenza = ""
+        # Snapshot dei report pendenti prima di comporre il contesto:
+        # se un episodio verrà raccontato come report in questo turno,
+        # non deve comparire anche nei resoconti dell'assenza.
+        with self._mx_report:
+            report_da_escludere = set(self._report_tempo_libero_pendenti)
         if not contesto_decisione.strip():
             try:
-                assenza = self.contesto_assenza(*self._finestra_assenza)
+                assenza = self.contesto_assenza(
+                    *self._finestra_assenza,
+                    escludi_episode_ids=report_da_escludere,
+                )
             except Exception:  # noqa: BLE001 — il contesto e' opzionale
                 LOGGER.exception("Contesto dell'assenza non disponibile")
                 assenza = ""
@@ -2989,6 +3050,9 @@ class Controllore:
                 if esito.get("eseguito"):
                     for report_id in report_ids:
                         self._report_tempo_libero_pendenti.pop(report_id, None)
+                        self._aggiorna_stato_afk_report(
+                            report_id, "report consegnato"
+                        )
                 self._report_tempo_libero_in_corso.difference_update(report_ids)
         if esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
@@ -3000,6 +3064,7 @@ class Controllore:
     def _voce_isola(
         self, contesto_decisione: str, *,
         on_complete: Optional[Callable[[bool], None]] = None,
+        origine: str = "chat",
     ) -> dict[str, Any]:
         """Genera una battuta in background e notifica l'esito reale."""
         # Il controllo e il set sono una sola operazione: due chiamanti
@@ -3014,7 +3079,8 @@ class Controllore:
             riuscito = False
             try:
                 esito = self.conversazione.rispondi(
-                    "", contesto_decisione=contesto_decisione, solo_isola=True,
+                    "", contesto_decisione=contesto_decisione,
+                    solo_isola=True, origine=origine,
                     tool_event_callback=self._mostra_tool,
                     token_callback=self._mostra_token,
                     stream_reset_callback=self._reset_stream,
