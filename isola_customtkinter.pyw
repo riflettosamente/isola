@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.29
+version: 1.8.30
+
+1.8.30 — INTERRUZIONE COERENTE DELLE CONSULTAZIONI AFK
+  Il ritorno di Emi annulla l'episodio AFK Giardino sotto il lock del
+  Controllore; AFK OFF non tronca attività già avviate. Gli esiti senza
+  materiale leggibile e gli errori mantengono uno stato osservabile.
 
 1.8.29 — VALUTAZIONE AFK DELLE NOTE DI EMI
   Il ciclo AFK valuta i contributi pendenti prima di ideazione o scrittura.
@@ -907,10 +912,22 @@ class CicloPonte:
             )
 
         def annullata() -> bool:
-            return (
-                self._emi_attivo() or ctrl is None
-                or not ctrl.afk_abilitato() or not episodio_corrente()
-            )
+            if ctrl is None or not episodio_corrente():
+                return True
+            if self._emi_attivo():
+                annulla = getattr(ctrl, "annulla_episodio_giardino_afk", None)
+                if callable(annulla):
+                    try:
+                        annulla(
+                            episode_id,
+                            reason="Consultazione del Giardino interrotta: Emi è tornata.",
+                        )
+                    except Exception:  # noqa: BLE001 — l'interruzione resta comunque richiesta
+                        LOGGER.exception("Chiusura episodio dopo il ritorno di Emi fallita")
+                return True
+            # AFK OFF impedisce nuove iniziative, ma non tronca un'attività
+            # già avviata: la regola è coerente con il contratto del Controllore.
+            return False
 
         def pubblica(stato: str, materiale: str, titolo: str, **dettagli) -> None:
             episodio = getattr(self.azioni, "episode", None)
@@ -926,18 +943,28 @@ class CicloPonte:
                 # Lascia al timer Qt almeno un ciclo per rendere visibile la scelta.
                 time.sleep(0.25)
 
+        materiale_corrente = "ATTIVITA"
+        titolo_corrente = "Consultazione del Giardino"
         try:
             risultato = archivio.consulta_materiale_testuale(
                 episode_id=episode_id, cancel_check=annullata,
                 stato_callback=aggiorna_stato,
             )
             if not risultato:
+                if not annullata():
+                    pubblica(
+                        "CONSULTAZIONE_NON_DISPONIBILE",
+                        materiale_corrente, titolo_corrente,
+                        dettaglio="Nessun materiale testuale disponibile o leggibile nel Giardino.",
+                    )
                 LOGGER.info("Esplorazione Giardino senza materiale consultabile o annullata")
                 return
 
             materiale = str(risultato.get("materiale") or "").upper()
             identificativo = str(risultato.get("id") or "")
             titolo = str(risultato.get("titolo") or "Materiale del Giardino")
+            materiale_corrente = materiale
+            titolo_corrente = titolo
             if episodio_corrente():
                 self.azioni.episode["risultato_giardino"] = risultato
                 pubblica("COMPLETATA", materiale, titolo)
@@ -1655,8 +1682,10 @@ class CicloPonte:
 
             LOGGER.info("Giardino consultato realmente: %s (%s)", titolo, materiale)
         except Exception:  # noqa: BLE001 — non compromettere il ciclo AFK
+            if annullata():
+                return
             pubblica(
-                "ERRORE_OPERAZIONE", "SUGGESTIONE", "Materiale del Giardino",
+                "ERRORE_OPERAZIONE", materiale_corrente, titolo_corrente,
                 dettaglio="Operazione non completata; consultare il log tecnico.",
             )
             LOGGER.exception("Consultazione/valutazione autonoma del Giardino fallita")
