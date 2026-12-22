@@ -1,6 +1,6 @@
-version: 3.00.0
+version: 3.01.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.00.0 — 22-12-2026
+Versione: 3.01.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: cdf812081a4f7ce290ccc6e623e9c5d42f300d18.
+- Snapshot del codice analizzato: 9084d11a2e2af65a9da9f6813c4a1bd839be7956.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -2550,3 +2550,34 @@ Codice:
 
 Non eseguiti: py_compile, test automatici, test con risposta simulata
 finish_reason=length o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 17 — STREAMING CHAT QT E STABILITÀ DELL'ULTIMA RIGA
+
+22-12-2026 · branch main · isola_finestra_qt_modificato.py 1.4.1
+
+Gli aggiornamenti dei token sono accorpati in finestre GUI da 24 ms:
+il callback del worker continua a consegnare i frammenti tramite Signal,
+ma il QLabel e il layout vengono aggiornati una volta per batch invece
+che per ogni singolo frammento. Il buffer viene scaricato anche quando
+arriva la risposta finale, così l'ultimo testo non resta in attesa del
+timer; il reset dell'anteprima azzera il buffer.
+
+Il fumetto riceve 6 pixel verticali aggiuntivi oltre alla misura del
+testo e del padding. Dopo la finalizzazione, un callback sul successivo
+ciclo Qt ricalcola dimensione e geometria del layout e riallinea lo
+scroll in fondo, quando il layout ha già avuto modo di assestarsi.
+
+Non cambiano worker, modello, parametri di generazione, markup o
+sequenza dei token. Il batching introduce al massimo una breve attesa
+di 24 ms prima di visualizzare l'ultimo gruppo di frammenti.
+
+Codice:
+- isola_finestra_qt_modificato.py 1.4.1, commit
+  9084d11a2e2af65a9da9f6813c4a1bd839be7956, blob
+  3a56291a679700b6a8c0cf504a701a15c9316938.
+
+Controlli statici: da eseguire dopo il refetch del codice e dei documenti.
+
+Non eseguiti: py_compile, test GUI automatizzati o prova runtime Windows
+con streaming LM Studio.
