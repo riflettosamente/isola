@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.18
+version: 1.8.19
+
+1.8.19 — VALUTAZIONE AUTONOMA DELLE SUGGESTIONI
+  Dopo la lettura di una suggestione, Isola rilegge il dossier completo,
+  formula una decisione con il Motore Cognitivo e la registra nell'archivio.
+  Le fasi sono visibili nell'attività del Giardino e nel registro persistente.
 
 1.8.18 — CONSEGNA DEL MATERIALE AL MOTORE COGNITIVO
   Dopo la lettura riuscita, il materiale viene affidato al normale ciclo
@@ -856,70 +861,147 @@ class CicloPonte:
         return "\n".join(parti)
 
     def _consulta_giardino_afk(self, episode_id: str) -> None:
-        """Legge un materiale testuale reale e lo collega all'episodio AFK."""
+        """Consulta un materiale e, per le suggestioni, valuta/applica la decisione."""
         archivio = getattr(self, "archivio_giardino", None)
         if archivio is None:
             LOGGER.warning("Esplorazione Giardino non eseguita: archivio assente")
             return
         ctrl = getattr(self, "_controllore", None)
 
-        def annullata() -> bool:
+        def episodio_corrente() -> bool:
+            episodio = getattr(self.azioni, "episode", None)
             return (
-                self._emi_attivo()
-                or ctrl is None
-                or not ctrl.afk_abilitato()
+                isinstance(episodio, dict)
+                and str(episodio.get("id") or "") == str(episode_id)
+                and str(episodio.get("status") or "").upper()
+                not in {"COMPLETATO", "ANNULLATO"}
             )
 
-        def aggiorna_stato(stato: str, materiale: str, titolo: str) -> None:
+        def annullata() -> bool:
+            return (
+                self._emi_attivo() or ctrl is None
+                or not ctrl.afk_abilitato() or not episodio_corrente()
+            )
+
+        def pubblica(stato: str, materiale: str, titolo: str, **dettagli) -> None:
             episodio = getattr(self.azioni, "episode", None)
-            if not (isinstance(episodio, dict)
-                    and str(episodio.get("id") or "") == str(episode_id)):
+            if not episodio_corrente() or not isinstance(episodio, dict):
                 return
-            episodio["consultazione_giardino"] = {
-                "stato": stato, "materiale": materiale, "titolo": titolo,
-            }
+            record = {"stato": stato, "materiale": materiale, "titolo": titolo}
+            record.update(dettagli)
+            episodio["consultazione_giardino"] = record
+
+        def aggiorna_stato(stato: str, materiale: str, titolo: str) -> None:
+            pubblica(stato, materiale, titolo)
             if stato == "SCELTO":
-                # Lascia al timer Qt almeno un ciclo per rendere visibile
-                # la scelta prima di dichiarare iniziata la lettura.
+                # Lascia al timer Qt almeno un ciclo per rendere visibile la scelta.
                 time.sleep(0.25)
 
         try:
             risultato = archivio.consulta_materiale_testuale(
-                episode_id=episode_id,
-                cancel_check=annullata,
+                episode_id=episode_id, cancel_check=annullata,
                 stato_callback=aggiorna_stato,
             )
             if not risultato:
                 LOGGER.info("Esplorazione Giardino senza materiale consultabile o annullata")
                 return
-            episodio = getattr(self.azioni, "episode", None)
-            if (isinstance(episodio, dict)
-                    and str(episodio.get("id") or "") == str(episode_id)):
-                episodio["risultato_giardino"] = risultato
-                episodio["consultazione_giardino"] = {
-                    "stato": "COMPLETATA",
-                    "materiale": str(risultato.get("materiale") or ""),
-                    "titolo": str(risultato.get("titolo") or ""),
-                }
+
+            materiale = str(risultato.get("materiale") or "").upper()
+            identificativo = str(risultato.get("id") or "")
+            titolo = str(risultato.get("titolo") or "Materiale del Giardino")
+            if episodio_corrente():
+                self.azioni.episode["risultato_giardino"] = risultato
+                pubblica("COMPLETATA", materiale, titolo)
+
+            # Il materiale letto resta disponibile per la successiva riflessione
+            # cognitiva; il gate del Controllore sospende i Pensieri nel Giardino.
             consegna = getattr(self.cognizione, "imposta_contesto_giardino", None)
             if callable(consegna):
                 if consegna(risultato):
-                    LOGGER.info(
-                        "Materiale del Giardino consegnato al prossimo pensiero cognitivo: %s",
-                        risultato.get("titolo", ""),
-                    )
+                    LOGGER.info("Materiale del Giardino accodato per la successiva riflessione: %s", titolo)
                 else:
-                    LOGGER.warning(
-                        "Materiale letto ma non accodato: la coda dei materiali del Motore Cognitivo e' piena"
+                    LOGGER.warning("Materiale letto ma non accodato: coda del Motore Cognitivo piena")
+
+            if materiale == "SUGGESTIONE" and identificativo and not annullata():
+                pubblica(
+                    "RILETTURA_IN_CORSO", materiale, titolo,
+                    operazione="Rilettura completa della suggestione e del suo diario evolutivo.",
+                )
+                contesto = archivio.leggi_suggestione(identificativo)
+                contesto["sola_lettura"] = True
+                if annullata():
+                    return
+
+                valutatore = getattr(self.cognizione, "valuta_suggestione_narrativa", None)
+                if not callable(valutatore):
+                    pubblica(
+                        "VALUTAZIONE_NON_DISPONIBILE", materiale, titolo,
+                        dettaglio="Il Motore Cognitivo non espone la valutazione delle suggestioni.",
                     )
-            else:
-                LOGGER.warning("Motore Cognitivo privo dell'API per il contesto del Giardino")
-            LOGGER.info(
-                "Giardino consultato realmente: %s (%s)",
-                risultato.get("titolo", ""), risultato.get("materiale", ""),
-            )
+                    return
+
+                pubblica(
+                    "VALUTAZIONE_IN_CORSO", materiale, titolo,
+                    operazione="Isola valuta l'idea, le fonti e le riflessioni precedenti.",
+                )
+                valutazione = valutatore(contesto, cancel_check=annullata)
+                if not valutazione or annullata():
+                    LOGGER.info("Valutazione della suggestione interrotta o non disponibile: %s", titolo)
+                    return
+
+                decisione = str(valutazione.get("decisione") or "").strip()
+                motivazione = str(valutazione.get("motivazione") or "").strip()
+                prossimo = str(valutazione.get("prossimo_passaggio") or "").strip()
+                archivio.registra_attivita_isola(
+                    operazione="VALUTAZIONE_SUGGESTIONE", materiale="SUGGESTIONE",
+                    identificativo=identificativo, titolo=titolo, esito=decisione,
+                    dettagli=motivazione + ("\nProssimo passaggio: " + prossimo if prossimo else ""),
+                    episode_id=episode_id,
+                )
+                pubblica(
+                    "VALUTAZIONE_COMPLETATA", materiale, titolo,
+                    decisione=decisione, motivazione=motivazione,
+                    aspetto_da_ripensare=str(valutazione.get("aspetto_da_ripensare") or ""),
+                    prossimo_passaggio=prossimo,
+                    operazione="Valutazione completata; Isola sta applicando la propria decisione.",
+                )
+                if annullata():
+                    return
+
+                pubblica(
+                    "APPLICAZIONE_IN_CORSO", materiale, titolo,
+                    decisione=decisione,
+                    operazione="Registrazione della decisione nel diario della suggestione.",
+                )
+                applicazione = archivio.applica_valutazione_suggestione(contesto, valutazione)
+                if not applicazione.get("gia_applicata"):
+                    dettagli = motivazione
+                    aspetto = str(valutazione.get("aspetto_da_ripensare") or "").strip()
+                    if decisione == "rielabora" and aspetto:
+                        dettagli += "\nAspetto da ripensare: " + aspetto
+                    if prossimo:
+                        dettagli += "\nProssimo passaggio: " + prossimo
+                    archivio.registra_attivita_isola(
+                        operazione="APPLICAZIONE_DECISIONE", materiale="SUGGESTIONE",
+                        identificativo=identificativo, titolo=titolo,
+                        esito=f"{decisione} · {applicazione.get('stato', '')}",
+                        dettagli=dettagli, episode_id=episode_id,
+                    )
+                pubblica(
+                    "DECISIONE_APPLICATA", materiale, titolo,
+                    decisione=decisione, stato_finale=str(applicazione.get("stato") or ""),
+                    motivazione=motivazione, prossimo_passaggio=prossimo,
+                    operazione="Decisione registrata nel diario; il testo originale è rimasto invariato.",
+                )
+                LOGGER.info("Decisione %s applicata alla suggestione %s", decisione, titolo)
+
+            LOGGER.info("Giardino consultato realmente: %s (%s)", titolo, materiale)
         except Exception:  # noqa: BLE001 — non compromettere il ciclo AFK
-            LOGGER.exception("Consultazione autonoma del Giardino fallita")
+            pubblica(
+                "ERRORE_OPERAZIONE", "SUGGESTIONE", "Materiale del Giardino",
+                dettaglio="Operazione non completata; consultare il log tecnico.",
+            )
+            LOGGER.exception("Consultazione/valutazione autonoma del Giardino fallita")
 
     def _iniziativa(self) -> None:
         """Thread: UNA decisione AFK di Gemma, poi avvio oppure riposo.
