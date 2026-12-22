@@ -2209,5 +2209,7 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - Nessuna iniezione automatica nel Motore Cognitivo generale e nessuna registrazione automatica di pensieri/chat.
 - Limite: ricerca lessicale, non semantica. L’integrazione nel futuro ciclo creativo dedicato resta da realizzare.
 
-**Controlli statici:** da eseguire dopo il refetch finale.
+**Controlli statici:** 12/12 asserzioni mirate positive dopo refetch finale: versioni, ricerca tokenizzata e normalizzazione accentata, scoring per campo, limite risultati, contesto creativo con riferimenti, limite caratteri, nessuna scrittura/LLM, ricerca UI, ordinamento risultati, dettaglio read-only, layout verticale e refresh.
+**Commit UI:** `992f07dc086b84f85e0929112df5fdca96851b50`.
+
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem Windows o runtime Windows/LM Studio.
