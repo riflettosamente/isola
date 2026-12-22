@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.6
+version: 0.9.7
+
+0.9.7 — ARCHIVIO PENSIERI LIMITATO A 100 RECORD
+  isola_thoughts.jsonl conserva i 100 pensieri cronologicamente più recenti.
+  La potatura non usa più lo score per scegliere quali record mantenere.
+  Letture e scrittura continuano a condividere LOCK_THOUGHTS.
 
 0.9.6 — RETENTION E ACCESSO SINCRONIZZATO AI PENSIERI
   La potatura conserva sempre i 150 pensieri cronologicamente più recenti;
@@ -1573,7 +1578,7 @@ class IsolaCognitiveEngine:
         has_discussion: bool,
         has_vision: bool,
         has_internal_memory: bool,
-        max_records: int = 500,
+        max_records: int = 100,
         emotion_free: str = "",
         category_free: str = "",
         theme: str = "",
@@ -1620,24 +1625,12 @@ class IsolaCognitiveEngine:
         try:
             with LOCK_THOUGHTS:
                 records = self._read_thoughts(strict=True)
-                for existing in records:
-                    if existing.get("score") is None:
-                        existing["score"] = self._calculate_thought_score(existing)
                 records.append(record)
                 if len(records) > max_records:
-                    finestra_recente = min(150, max_records)
-                    records.sort(key=self._record_timestamp, reverse=True)
-                    protetti = records[:finestra_recente]
-                    precedenti = records[finestra_recente:]
-                    precedenti.sort(
-                        key=lambda item: (
-                            item.get("score", 0),
-                            self._record_timestamp(item),
-                        ),
-                        reverse=True,
-                    )
-                    records = protetti + precedenti[:max_records - len(protetti)]
-                records.sort(key=self._record_timestamp)
+                    records.sort(key=self._record_timestamp)
+                    records = records[-max_records:]
+                else:
+                    records.sort(key=self._record_timestamp)
                 self._atomic_write_jsonl(self.thoughts_file, records)
         except OSError:
             LOGGER.exception("Pensiero non salvato per errore I/O")
