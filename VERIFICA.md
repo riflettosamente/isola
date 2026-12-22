@@ -1,22 +1,45 @@
-# VERIFICA — Stato aggiornato (21-12-2026)
+# VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** bc8cd2d1b4ce2dcdd05b498657d04eb4958eb911
-**Ultimo passaggio:** pulizia rapida parser JSON, handler HTTP e lettore JSONL.
+**HEAD codice:** fb8d5b472807ad7d91ba293c42df1afcb2c63d75
+**Ultimo passaggio:** cache LRU/TTL e sessione HTTP persistente per Visione Web.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.36 | `17705166c0aaffc9143f1ff8e87537135251b478` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
-| `isola_llm.py` | 0.2.0 | `137606fd0f4fdd46ae4727b51f257ce02ab46c3a` |
-| `isola_cognitive_engine.py` | 0.9.1 | `acb343aa1e388696976bb7334042e01aaf23cdb1` |
-| `isola_finestra_qt_modificato.py` | 1.3.8 | `3a26da0dafc0a47778b85c282bdb01c3627b8c99` |
+| `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
+| `isola_cognitive_engine.py` | 0.9.2 | `6b2dab48672bd51e21b168072bb260ef3f0c5dbc` |
+| `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
 | `isola_controllore.py` | 1.4.7 | `1ef520c932a7bee34d03dd170835d8dbdc436a82` |
-| `isola_customtkinter.pyw` | 1.8.9 | `e57b33bf53b89d45de0dbcbc3c5c12ceb19a771d` |
+| `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.0 | `0f7c8774230dc576764dae20c13b310be1390cea` |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.3 | `1f4e9e95a2c212146a72eaa6e12fd64e8a412f0a` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.4 | `9a300b2129a99c1ea59559b87db42bb9da6ccfe6` |
 | `isola_strumento_memoria_visiva.py` | 0.6.6 | `ce5210977c25ec5e1ce857abbe05319414d836f5` |
-| `isola_strumento_visione_web.py` | 0.3.5 | `d1a0b24771679b5503b80681194354a16fbf5cb9` |
+| `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 6 — cache e sessione HTTP della Visione Web
+
+**Codice:** `isola_strumento_visione_web.py` v0.3.7  
+**Commit codice:** `503a6881f4cdff06eb5671fb5a51419a2687df79`  
+**Blob:** `e5582b82a6d9b884af4b797b3026487045cca1df`
+
+Modifiche:
+- La chiave della cache testuale include query normalizzata, profondità e `MAX_RESULTS`: una ricerca con profondità 1 non può soddisfare una successiva richiesta con profondità 5.
+- Cache `OrderedDict` LRU con massimo 128 voci e TTL di 120 secondi; lock dedicato per lettura, scadenza, promozione LRU e inserimento.
+- Le sette chiamate HTTP dirette sono state migrate a una `requests.Session` persistente. L'helper `_risposta_http()` protegge la sessione con lock e chiude ogni Response in `finally`, anche su ritorni anticipati e streaming.
+- `Tools.chiudi()` chiude la sessione in modo idempotente.
+- La shell espone l'istanza nel dizionario `pezzi`; Qt la chiude dopo la conferma della terminazione dei worker della Conversazione. Se la Conversazione non conferma la chiusura, la sessione non viene chiusa.
+
+**Wiring di chiusura:**
+- Shell `isola_customtkinter.pyw` v1.8.12, commit `ea2debebcff3c2722b1207fd58d0e3e8820fac93`, blob `0c685f902dee558237d8769b619d0c94ef0637e0`.
+- Qt `isola_finestra_qt_modificato.py` v1.3.9, commit `fb8d5b472807ad7d91ba293c42df1afcb2c63d75`, blob `67ebfa7f7e606a7285a9398ea5b66de6ca98df48`.
+
+**Controlli statici:** chiave cache con profondità e limite risultati; TTL e LRU; lock cache; sette callsite migrati; nessuna chiamata `requests.get/post/request` diretta residua; chiusura delle risposte; chiusura sessione collegata allo shutdown dopo i worker.
+
+**Non ancora verificato:** `py_compile`, test HTTP con mock, test concorrenti, redirect, streaming, riuso effettivo delle connessioni e prova runtime Windows/LM Studio.
+
+---
 
 ## Passaggio 4 — gestione degli errori e modularizzazione
 
