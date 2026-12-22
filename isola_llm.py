@@ -89,6 +89,14 @@ def estrai_oggetto_json(testo: str) -> Optional[dict]:
     """
     if not testo:
         return None
+    testo = testo.strip()
+    if testo.startswith("{"):
+        try:
+            data = json.loads(testo)
+            if isinstance(data, dict):
+                return data
+        except ValueError:
+            pass
     start = testo.find("{")
     while start != -1:
         depth = 0
