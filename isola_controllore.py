@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.4.9
+version: 1.5.0
+
+1.5.0 — PERSISTENZA DURABILE E DEDUPLICA INDICIZZATA
+  La cache delle sintesi viene sincronizzata su disco prima della
+  sostituzione atomica; il contesto dell'assenza usa set di supporto
+  per deduplicare decisioni AFK e resoconti senza riordinare le voci.
 
 1.4.9 — LETTURE LIMITATE DEGLI ARCHIVI
   I resoconti recuperano la richiesta da una finestra SQL limitata;
@@ -444,6 +449,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import queue
 import random
 import re
@@ -976,10 +982,18 @@ class Controllore:
             percorso = self._percorso_sintesi()
             percorso.parent.mkdir(parents=True, exist_ok=True)
             tmp = percorso.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(self._carica_sintesi_locked(), ensure_ascii=False,
-                                      indent=2), encoding="utf-8")
-            tmp.replace(percorso)
+            contenuto = json.dumps(
+                self._carica_sintesi_locked(), ensure_ascii=False, indent=2)
+            with open(tmp, "w", encoding="utf-8") as handle:
+                handle.write(contenuto)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, percorso)
         except OSError:
+            try:
+                tmp.unlink(missing_ok=True)
+            except (OSError, UnboundLocalError):
+                pass
             LOGGER.exception("Cache sintesi non scritta")
 
     def chiedi_sintesi(self, coppie: list[tuple[str, str]]) -> None:
@@ -2656,6 +2670,7 @@ class Controllore:
         # resta in memoria resta quella dei resoconti (origine="azione"),
         # esattamente come prima di questa modifica.
         voci_afk: list = []
+        voci_afk_set: set[str] = set()
         try:
             decisioni = memoria.messaggi(
                 origine=ORIGINE_AFK, da_ts=dal_orologio, limite=10,
@@ -2673,8 +2688,9 @@ class Controllore:
             if not righe_dec:
                 continue
             voce = "Isola ha deciso: " + " · ".join(righe_dec)
-            if voce not in voci_afk:
+            if voce not in voci_afk_set:
                 voci_afk.append(voce)
+                voci_afk_set.add(voce)
 
         try:
             righe = memoria.messaggi(
@@ -2694,12 +2710,14 @@ class Controllore:
         riga_condivisa = riga_attivita_condivisa(self._attivita_condivisa())
         if riga_condivisa:
             voci.append(riga_condivisa)
+        voci_set = set(voci)
         # 0.9.0 — le DECISIONI AFK si aggiungono al blocco: al ritorno
         # Emi ritrova anche ciò che Isola ha SCELTO, non solo ciò che ha
         # eseguito. Deduplicate, mai duplicate.
         for voce in voci_afk:
-            if voce not in voci:
+            if voce not in voci_set:
                 voci.append(voce)
+                voci_set.add(voce)
         if not voci:
             return ""
         adesso = time.strftime("%Y-%m-%d %H:%M:%S")
