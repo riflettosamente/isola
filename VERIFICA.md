@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** bd06b3d1ce8679f2ec61848eab2b43b777b55476
-**Ultimo passaggio:** coerenza della catena AFK, report isolati, stati AZIONI sincronizzati e consegna deduplicata.
+**HEAD codice:** 4917c0724c7159a2adaa0aba4730fbf1ff890944
+**Ultimo passaggio:** fix IndentationError in write_interior_state; resta documentato il Passaggio 23 AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.38 | `4cd1ddfd954ed5edbcc380fc9891ea477ee0fa50` |
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.10 | `3892a8ea4080d24a6ccb9d9851e5461b73ceafc3` |
+| `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
 | `isola_finestra_qt_modificato.py` | 1.4.2 | `28d12958ac25ab916da42ae6fe30c723330c5745` |
 | `isola_controllore.py` | 1.6.6 | `c9edae55ab16b98720528d633f84c667b04c63c8` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
@@ -2046,3 +2046,14 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** 15/15 verifiche mirate positive sui sei moduli e sulla logica di deduplica.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti o prova runtime Windows/LM Studio.
+
+
+## Passaggio 24 — fix avvio del motore cognitivo
+
+**Commit codice:** `4917c0724c7159a2adaa0aba4730fbf1ff890944`
+
+- Corretto il livello di indentazione della lettura dentro `with LOCK_INTUIZIONI` in `write_interior_state()`.
+- Impostato `copy_records=True` per lavorare su una copia dei record e non esporre la cache condivisa durante la costruzione dello stato interiore.
+- Il blocco sintattico è stato ricontrollato sul sorgente aggiornato.
+
+**Non eseguiti:** `py_compile` e avvio runtime Windows/LM Studio.
