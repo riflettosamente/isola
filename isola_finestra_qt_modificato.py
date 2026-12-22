@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.4.8
+version: 1.4.9
+
+1.4.9 — REGISTRO DELLE SENSAZIONI
+  Aggiunta consultazione del Registro persistente, distinto da Diario,
+  suggestioni e manoscritti. Nessuna generazione autonoma viene avviata.
 
 1.4.8 — PRIMA INTERFACCIA DEL GIARDINO
   Elenco manoscritti, testo centrale in sola lettura, Diario, Note di Emi
@@ -1736,6 +1740,7 @@ class FinestraQt(QMainWindow):
         self.tabs_giardino.addTab(self.diario_giardino, "Diario")
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
         self.tabs_giardino.addTab(self.suggestioni_giardino, "Suggestioni")
+        self._costruisci_tab_sensazioni_giardino()
         dl.addWidget(self.tabs_giardino, 1)
         self.nuova_nota_giardino = QTextEdit()
         self.nuova_nota_giardino.setMaximumHeight(100)
@@ -1752,8 +1757,87 @@ class FinestraQt(QMainWindow):
         colonne.setStretchFactor(2, 2)
         root.addWidget(colonne, 1)
         self._aggiorna_giardino()
+        self._aggiorna_sensazioni_giardino()
         return pagina
 
+    def _costruisci_tab_sensazioni_giardino(self) -> None:
+        """Registro consultabile, non editor: il materiale è custodito da Isola."""
+        pagina = QWidget()
+        layout = QHBoxLayout(pagina)
+        layout.setContentsMargins(6, 6, 6, 6)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.lista_sensazioni_giardino = QListWidget()
+        self.lista_sensazioni_giardino.currentItemChanged.connect(
+            self._seleziona_sensazione_giardino)
+        self.dettaglio_sensazione_giardino = QTextEdit()
+        self.dettaglio_sensazione_giardino.setReadOnly(True)
+        self.dettaglio_sensazione_giardino.setPlaceholderText(
+            "Le sensazioni che Isola sceglie di conservare appariranno qui.")
+        splitter.addWidget(self.lista_sensazioni_giardino)
+        splitter.addWidget(self.dettaglio_sensazione_giardino)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 2)
+        layout.addWidget(splitter)
+        self.tabs_giardino.addTab(pagina, "Sensazioni")
+
+    def _aggiorna_sensazioni_giardino(self) -> None:
+        lista = getattr(self, "lista_sensazioni_giardino", None)
+        if lista is None:
+            return
+        selezionato = (lista.currentItem().data(Qt.ItemDataRole.UserRole)
+                       if lista.currentItem() else None)
+        lista.blockSignals(True)
+        lista.clear()
+        try:
+            record = self._archivio_giardino.elenca_sensazioni()
+        except (OSError, ValueError, TypeError) as errore:
+            lista.blockSignals(False)
+            QMessageBox.warning(self, "Registro delle Sensazioni",
+                                f"Lettura non riuscita: {errore}")
+            return
+        for voce in record:
+            sid = str(voce.get("id") or "")
+            if not sid:
+                continue
+            titolo = str(voce.get("titolo") or "Sensazione")
+            categoria = str(voce.get("categoria") or "")
+            etichetta = f"{titolo} · {categoria}" if categoria else titolo
+            item = QListWidgetItem(etichetta)
+            item.setData(Qt.ItemDataRole.UserRole, sid)
+            lista.addItem(item)
+            if sid == selezionato:
+                lista.setCurrentItem(item)
+        lista.blockSignals(False)
+        if lista.currentItem() is None and lista.count():
+            lista.setCurrentRow(0)
+        elif lista.currentItem() is None:
+            self.dettaglio_sensazione_giardino.clear()
+            self.dettaglio_sensazione_giardino.setPlaceholderText(
+                "Il Registro è ancora vuoto. Isola potrà conservarvi materiali quando lo riterrà.")
+
+    def _seleziona_sensazione_giardino(self, corrente, precedente=None) -> None:
+        if corrente is None:
+            return
+        sid = corrente.data(Qt.ItemDataRole.UserRole)
+        try:
+            voce = self._archivio_giardino.leggi_sensazione(sid)
+            meta = voce["metadati"]
+            dettagli = [
+                str(meta.get("categoria") or "Senza categoria"),
+                f"Creata: {meta.get('creato_il', '—')}",
+                f"Aggiornata: {meta.get('aggiornato_il', '—')}",
+            ]
+            fonti = meta.get("fonti") or []
+            if fonti:
+                dettagli.append("Fonti: " + "; ".join(str(x) for x in fonti))
+            collegamenti = meta.get("collegamenti") or []
+            if collegamenti:
+                dettagli.append("Collegamenti: " + "; ".join(str(x) for x in collegamenti))
+            testo = str(voce.get("contenuto") or "")
+            self.dettaglio_sensazione_giardino.setPlainText("\n".join(dettagli) + "\n\n" + testo)
+        except (OSError, ValueError, TypeError, KeyError) as errore:
+            QMessageBox.warning(self, "Registro delle Sensazioni",
+                                f"Voce non leggibile: {errore}")
     def _aggiorna_giardino(self) -> None:
         lista = getattr(self, "lista_racconti_giardino", None)
         if lista is None:
