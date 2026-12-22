@@ -27,7 +27,7 @@
 - `isola_memoria.py` v0.3.2: introdotto `LOCK_INTUIZIONI`, RLock condiviso nello stesso processo.
 - `isola_cognitive_engine.py` v0.9.4: `_finalize_thought_traces()` protegge l'intera transazione di aggiornamento dell'archivio.
 - `isola_strumento_memoria_cognitiva.py` v0.3.6: lettura, modifica e sostituzione atomica sono protette dallo stesso lock.
-- Il tool usa `AVAILABLE`/`RESTING` come stati aperti e `ARCHIVED` come stato chiuso. `UNEXPLORED` resta accettato come alias storico; `EXPLORED` è considerato chiuso dai filtri del motore.
+- Il tool usa `AVAILABLE`/`RESTING` come stati aperti e `ARCHIVED` come stato chiuso. `UNEXPLORED` resta accettato come alias storico; `EXPLORED` è escluso dai filtri di lettura/selezione. La protezione dal ri-consolidamento dei record archiviati resta nella fase successiva.
 - Nessuna migrazione o cancellazione dei record esistenti. La cache del motore rileva le sostituzioni esterne tramite `mtime_ns` e dimensione del file.
 - Il lock è valido tra thread dello stesso processo, non tra processi Python distinti.
 
