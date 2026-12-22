@@ -1,6 +1,6 @@
-version: 3.70.0
+version: 3.72.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.70.0 — 22-12-2026
+Versione: 3.72.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 87, commit `221b370619f07a53311e66c034e401a6e0a367b9` su `main`.
+- Snapshot del codice analizzato: Passaggio 89, commit `e960c434221da62b6f138d8c51be49fc7ab6b046` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -3835,3 +3835,17 @@ Non eseguiti: `py_compile`, test automatici, test filesystem, test GUI o runtime
 
 **Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI, test concorrenti o runtime Windows/LM Studio.
+
+
+## PASSAGGIO 89 — VALIDAZIONE EDITORIALE FINALE
+
+- `isola_cognitive_engine.py` 0.9.32, blob `4db681b17603de8e5673bd81bcc4208d17fdc7a6`: nuovo `valuta_validazione_finale_racconto()`, distinto dalla rilettura ordinaria. Accetta solo contesti in sola lettura e fase VALIDAZIONE; invia al modello il manoscritto integrale, dossier, diario e note di Emi. Richiede JSON strutturato con decisione, motivazione, sei controlli editoriali e criticità. Risposte incomplete, incoerenti o annullate non producono certificazione.
+- `isola_giardino.py` 1.26.0, blob `7baa2e51794ecb0dcd08ac5998c9cf475281965a`: il registro ammette `VALIDAZIONE_FINALE` e `COMPLETAMENTO_RACCONTO`.
+- `isola_customtkinter.pyw` 1.8.33, blob `20ac37c540c2a9862cb044b7c633477c0473a428`: il ciclo AFK, quando trova un racconto in VALIDAZIONE, chiama il valutatore dedicato; registra l'esito tramite il gate atomico del Controllore. Esito positivo: invoca la transizione protetta a COMPLETATO e registra il completamento. Esito negativo: Archivio riporta il racconto in REVISIONE. Esito assente o incompleto: resta in VALIDAZIONE.
+- `isola_finestra_qt_modificato.py` 1.8.23, blob `cb2dacbf07052527c65ee0244198f97b427d2422`: stati visibili per validazione in corso, completamento, richiesta di revisione e validazione non disponibile.
+- Il vincolo archivistico introdotto al Passaggio 88 resta l'ultima barriera: anche un chiamante diretto non può impostare COMPLETATO senza certificazione positiva legata all'impronta SHA-256 corrente.
+
+**Limite:** il ciclo AFK esegue la validazione quando il racconto è già stato portato in fase VALIDAZIONE. La scelta autoriale e la transizione automatica da SCRITTURA a VALIDAZIONE non sono introdotte in questo passaggio.
+
+**Controlli statici:** da completare con refetch finale.
+**Non eseguiti:** `py_compile`, test automatici, test con LM Studio, test filesystem, test GUI, test concorrenti reali o runtime Windows.
