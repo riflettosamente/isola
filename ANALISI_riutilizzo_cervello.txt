@@ -1,6 +1,6 @@
-version: 2.91.0
+version: 2.92.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.91.0 — 22-12-2026
+Versione: 2.92.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: 45654fd56eb48b327028cad27b483e80422c0e2b.
+- Snapshot del codice analizzato: a72f725bc1d9385e7ca0e2d893e1692a910728ab.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -28,7 +28,7 @@ STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.12     Shell, costruzione e wiring
-isola_controllore.py             1.4.8      Controllore, AFK, report,
+isola_controllore.py             1.5.0      Controllore, AFK, report,
                                              worker e coordinamento
 isola_finestra_qt_modificato.py  1.3.9      UI PySide6, AFK e arresto servizi
 isola_pianificatore.py           0.17.6     Decisioni Gemma per azioni
@@ -2345,3 +2345,19 @@ assenza della precedente lettura completa in `_salva_resoconto()`.
 
 Non eseguiti: `py_compile`, test unitari su file JSONL, confronto
 funzionale con SQLite reale o prova runtime Windows.
+
+
+## Ottimizzazione persistenza cache sintesi e deduplica contesto AFK
+
+**Codice:** `isola_controllore.py` v1.5.0  
+**Commit codice finale:** `a72f725bc1d9385e7ca0e2d893e1692a910728ab`  
+**Blob:** `be22283c78466228b663ca799305349bb6674921`
+
+- `_salva_sintesi_locked()` scrive il JSON temporaneo, esegue `flush()` e `os.fsync()`, quindi pubblica con `os.replace()`.
+- Se la scrittura o la sostituzione fallisce, il temporaneo viene rimosso quando presente; la cache precedente resta intatta.
+- `contesto_assenza()` usa un set per deduplicare le decisioni AFK e un secondo set per confrontarle con le voci già raccolte. Le liste mantengono l'ordine originale.
+- La coda dei report autonomi e il relativo dispatcher non sono stati modificati.
+
+**Controlli statici:** da completare con il refetch del codice e dei documenti aggiornati.
+
+**Non eseguiti:** `py_compile`, test automatici, test di crash/persistenza o prova runtime Windows/LM Studio.
