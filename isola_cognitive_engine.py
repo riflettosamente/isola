@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.20
+version: 0.9.21
 
 0.9.20 — AUTOVALUTAZIONE COMPARATIVA DELLE RIELABORAZIONI DELLE SUGGESTIONI
   rielabora_suggestione_narrativa() prepara un nuovo testo limitato all'aspetto
@@ -2028,6 +2028,82 @@ class IsolaCognitiveEngine:
             "motivazione_rielaborazione": spiegazione,
             "nucleo_mantenuto": mantenuto,
             "stato": "PROPOSTA_RIELABORAZIONE_NON_SALVATA",
+            "richiede_salvataggio_esplicito": True,
+        }
+
+    def scrivi_passaggio_racconto(
+        self, contesto: dict[str, Any],
+        dossier: Optional[dict[str, Any]] = None,
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Propone un singolo passaggio narrativo senza modificare il manoscritto."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il racconto letto in sola lettura.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        fase = str(metadati.get("fase") or "").strip().upper()
+        manoscritto = str(contesto.get("manoscritto") or "").strip()
+        if not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"} or not manoscritto:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        materiali = ""
+        if isinstance(dossier, dict) and dossier.get("sola_lettura") is True:
+            materiali = str(dossier.get("contesto") or "").strip()[:4500]
+        system_prompt = (
+            "Sei Isola e stai scrivendo un tuo racconto nel Giardino delle Possibilità. "
+            "Il servizio linguistico ti aiuta a formulare il testo, ma il progetto, la "
+            "direzione narrativa e la responsabilità autoriale appartengono a Isola. "
+            "Scrivi UN SOLO nuovo passaggio da aggiungere in coda al manoscritto, non "
+            "riscrivere il testo già esistente e non restituire l'intero manoscritto. "
+            "Mantieni voce, tempo, punto di vista, personaggi e continuità già stabiliti. "
+            "Non introdurre cambi di scena o nuovi personaggi senza necessità narrativa. "
+            "I pensieri, le intuizioni e i documenti forniti sono spunti creativi, non "
+            "fatti da copiare né informazioni da attribuire a Emi. Non inventare ricordi "
+            "reali o dichiarare come accaduti eventi immaginari. Il passaggio deve avere "
+            "un'evoluzione narrativa riconoscibile e lasciare un punto naturale da cui "
+            "proseguire. Restituisci solo JSON con i campi: "
+            '{"testo":"solo il nuovo passaggio in Markdown, senza titolo generale",'
+            '"motivazione":"perché questo passaggio è coerente con il racconto",'
+            '"punto_ripresa":"cosa resta aperto per la prossima sessione"}. '
+            "Non dire che il testo è stato salvato o validato."
+        )
+        user_content = (
+            f"Titolo: {titolo}\nFase: {fase}\n\nMANOSCRITTO ATTUALE:\n"
+            f"{manoscritto[-6500:]}\n\nDIARIO DI LAVORO:\n"
+            f"{str(contesto.get('diario') or '')[-1800:]}\n\n"
+            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}\n\n"
+            f"MATERIALI INTERIORI E DOCUMENTI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente disponibile.'}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2, "max_tokens": 600, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Passaggio narrativo privo di JSON valido")
+            return None
+        testo = str(dati.get("testo") or "").strip()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1200]
+        punto = str(dati.get("punto_ripresa") or "").strip()[:500]
+        if not testo or len(testo) > 6000 or not motivazione or not punto:
+            LOGGER_COGNIZIONE.info("Passaggio narrativo incompleto o oltre i limiti")
+            return None
+        return {
+            "id": identificativo, "titolo": titolo, "testo": testo,
+            "motivazione": motivazione, "punto_ripresa": punto,
+            "stato": "PASSAGGIO_NON_SALVATO",
             "richiede_salvataggio_esplicito": True,
         }
 
