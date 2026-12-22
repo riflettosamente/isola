@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.10.0
+Conserva versioni precedenti e applica rielaborazioni validate delle suggestioni.
+
 Versione 1.9.1
 Rende esplicita la sola lettura dei contesti e registra valutazione/applicazione delle suggestioni.
 
@@ -38,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.9.1"
+VERSIONE = "1.10.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -149,6 +152,7 @@ class ArchivioGiardino:
             "CONSULTAZIONE_IMMAGINE", "OSSERVAZIONE_IMMAGINE",
             "ANNOTAZIONE_IMMAGINE", "PAUSA", "RIPRESA",
             "VALUTAZIONE_SUGGESTIONE", "APPLICAZIONE_DECISIONE",
+            "RIELABORAZIONE_SUGGESTIONE",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -848,6 +852,130 @@ class ArchivioGiardino:
                 "applicata": True, "gia_applicata": False,
                 "contenuto_modificato": False, "aspetto_da_ripensare": aspetto,
             }
+    def crea_versione_suggestione(
+        self, identificativo: str, nota: str = ""
+    ) -> dict[str, str]:
+        """Conserva una copia immutabile della suggestione prima della revisione."""
+        cartella = self._cartella_suggestione(identificativo)
+        contenuto = (cartella / "suggestione.md").read_text(encoding="utf-8")
+        versioni = cartella / "versioni"
+        versioni.mkdir(parents=True, exist_ok=True)
+        numeri = []
+        for file in versioni.glob("versione_*.md"):
+            match = re.fullmatch(r"versione_(\d{3,})\.md", file.name)
+            if match:
+                numeri.append(int(match.group(1)))
+        numero = max(numeri, default=0) + 1
+        destinazione = versioni / f"versione_{numero:03d}.md"
+        _scrivi_atomico(destinazione, contenuto)
+        if nota:
+            _scrivi_atomico(
+                versioni / f"versione_{numero:03d}.nota.md",
+                str(nota).strip() + "\n",
+            )
+        return {"numero": f"{numero:03d}", "percorso": str(destinazione)}
+
+    def applica_rielaborazione_suggestione(
+        self,
+        contesto: dict[str, Any],
+        valutazione: dict[str, Any],
+        proposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Salva una revisione solo dopo backup e verifica della versione letta."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il dossier originale in sola lettura.")
+        if not isinstance(valutazione, dict) or valutazione.get("decisione") != "rielabora":
+            raise ValueError("La revisione richiede una decisione cognitiva di rielaborazione.")
+        if not isinstance(proposta, dict) or proposta.get("stato") != "PROPOSTA_RIELABORAZIONE_NON_SALVATA":
+            raise ValueError("La proposta di revisione non è valida o è già stata salvata.")
+
+        metadati_contesto = contesto.get("metadati")
+        if not isinstance(metadati_contesto, dict):
+            raise ValueError("I metadati della suggestione originale non sono disponibili.")
+        identificativo = str(metadati_contesto.get("id") or "").strip()
+        titolo = str(metadati_contesto.get("titolo") or "").strip()
+        if (
+            not identificativo
+            or str(valutazione.get("id") or "").strip() != identificativo
+            or str(valutazione.get("titolo") or "").strip() != titolo
+            or str(proposta.get("id") or "").strip() != identificativo
+            or str(proposta.get("titolo") or "").strip() != titolo
+            or proposta.get("richiede_salvataggio_esplicito") is not True
+        ):
+            raise ValueError("Valutazione o revisione riferita a una suggestione diversa.")
+
+        originale = str(contesto.get("contenuto") or "")
+        nuovo = str(proposta.get("contenuto_rielaborato") or "").strip()
+        motivazione = str(proposta.get("motivazione_rielaborazione") or "").strip()[:1200]
+        aspetto = str(valutazione.get("aspetto_da_ripensare") or "").strip()[:800]
+        mantenuto = str(proposta.get("nucleo_mantenuto") or "").strip()[:800]
+        if not originale.strip() or not nuovo or nuovo == originale.strip() or len(nuovo) < 40:
+            raise ValueError("La revisione è vuota, troppo breve o identica all'originale.")
+        if not motivazione or not aspetto:
+            raise ValueError("La revisione deve spiegare l'intervento sull'aspetto individuato.")
+        intestazione = f"# {titolo}"
+        if not nuovo.startswith(intestazione):
+            nuovo = intestazione + "\n\n" + nuovo.lstrip("# \n")
+        if len(nuovo) > 5000:
+            raise ValueError("La revisione supera il limite consentito.")
+
+        impronta = hashlib.sha256(
+            (identificativo + "\0" + originale + "\0" + nuovo).encode("utf-8")
+        ).hexdigest()
+        with self._lock_suggestioni:
+            cartella = self._cartella_suggestione(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            ultima = metadati.get("ultima_rielaborazione")
+            if isinstance(ultima, dict) and ultima.get("impronta") == impronta:
+                return {
+                    "id": identificativo, "titolo": titolo,
+                    "stato": str(metadati.get("stato") or "RIELABORATA"),
+                    "versione_precedente": str(ultima.get("versione_precedente") or ""),
+                    "gia_applicata": True, "contenuto_modificato": True,
+                }
+            valutazione_applicata = metadati.get("ultima_valutazione_applicata")
+            if not isinstance(valutazione_applicata, dict) or valutazione_applicata.get("decisione") != "rielabora":
+                raise ErroreGiardino("La decisione di rielaborazione non risulta applicata.")
+            if str(metadati.get("titolo") or "").strip() != titolo:
+                raise ErroreGiardino("Il titolo è cambiato dopo la valutazione.")
+            percorso_contenuto = cartella / "suggestione.md"
+            corrente = percorso_contenuto.read_text(encoding="utf-8")
+            if corrente != originale:
+                raise ErroreGiardino("La suggestione è cambiata dopo la lettura: occorre ripartire dal dossier aggiornato.")
+
+            nota_versione = (
+                "Versione precedente alla rielaborazione di Isola.\n"
+                f"Aspetto ripensato: {aspetto}\n"
+                f"Motivazione: {motivazione}"
+            )
+            versione = self.crea_versione_suggestione(identificativo, nota=nota_versione)
+            annotazione = (
+                "Rielaborazione autoriale di Isola.\n\n"
+                f"Aspetto ripensato: {aspetto}\n\n"
+                f"Motivazione: {motivazione}"
+            )
+            if mantenuto:
+                annotazione += f"\n\nNucleo mantenuto: {mantenuto}"
+            self.rielabora_suggestione(
+                identificativo, annotazione,
+                contenuto=nuovo, stato="RIELABORATA", categoria="decisione",
+            )
+            metadati_finali = _leggi_json(percorso_meta)
+            metadati_finali["ultima_rielaborazione"] = {
+                "impronta": impronta,
+                "versione_precedente": versione["numero"],
+                "applicata_il": _ora_iso(),
+                "aspetto_ripensato": aspetto,
+            }
+            _scrivi_json(percorso_meta, metadati_finali)
+            return {
+                "id": identificativo, "titolo": titolo, "stato": "RIELABORATA",
+                "versione_precedente": versione["numero"],
+                "percorso_versione": versione["percorso"],
+                "gia_applicata": False, "contenuto_modificato": True,
+            }
+
     def crea_suggestione(
         self,
         titolo: str,
