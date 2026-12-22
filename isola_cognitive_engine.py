@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.9
+version: 0.9.10
+
+0.9.10 — LETTURA INTUIZIONI SINCRONIZZATA
+  get_internal_memory_context() acquisisce LOCK_INTUIZIONI durante la
+  lettura dell'archivio, allineandosi ai percorsi di scrittura atomica.
 
 0.9.9 — FALLBACK SEMANTICI PRUDENTI E LETTURE JSONL UNIFORMI
   L'interprete completa soltanto theme, emotion_free e category_free
@@ -980,6 +984,7 @@ class IsolaCognitiveEngine:
         un obbligo. Scritto solo quando le tracce cambiano (nascita,
         chiusura), non a ogni pensiero."""
         try:
+            with LOCK_INTUIZIONI:
             records = self._read_jsonl(self.intuitions_file, copy_records=False)
             open_traces = [
                 r for r in records
@@ -1332,10 +1337,11 @@ class IsolaCognitiveEngine:
         try:
             url = f"https://html.duckduckgo.com/html/?q={requests.utils.quote(query)}"
             headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-            response = requests.get(url, headers=headers, timeout=8)
-            response.raise_for_status()
+            with requests.get(url, headers=headers, timeout=8) as response:
+                response.raise_for_status()
+                contenuto = response.text
             parser = DDGParser()
-            parser.feed(response.text)
+            parser.feed(contenuto)
             top_snippets = parser.snippets[:2]
             if top_snippets:
                 self._log_web_search(query, top_snippets, source_file)
