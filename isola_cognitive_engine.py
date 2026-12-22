@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.29
+version: 0.9.30
+
+0.9.30 — NOTE DI EMI FILTRATE PER DECISIONE AUTORIALE
+  La scrittura considera soltanto i contributi esplicitamente accolti.
 
 0.9.29 — VALUTAZIONE AUTORIALE DEI CONTRIBUTI DI EMI
   Isola esamina ogni nota pendente e propone accogliere, discutere o sospendere.
@@ -2147,6 +2150,24 @@ class IsolaCognitiveEngine:
                 "motivazione": campi["motivazione"], "prossimo_passaggio": campi["prossimo_passaggio"],
                 "stato": "IDEAZIONE_NON_SALVATA", "richiede_salvataggio_esplicito": True}
 
+    @staticmethod
+    def _note_emi_accolte_per_scrittura(metadati: dict[str, Any]) -> str:
+        """Espone alla scrittura soltanto le note che Isola ha esplicitamente accolto."""
+        registro = metadati.get("note_emi")
+        if not isinstance(registro, list):
+            return "Nessun contributo di Emi è stato ancora accolto."
+        accolte = [
+            voce for voce in registro
+            if isinstance(voce, dict) and voce.get("decisione") == "accogli"
+            and voce.get("stato") == "ACCOGLI"
+        ]
+        if not accolte:
+            return "Nessun contributo di Emi è stato ancora accolto. Le altre note non sono istruzioni per la scrittura."
+        return "\n\n".join(
+            f"Nota accolta ({str(x.get('timestamp') or '')}): {str(x.get('testo') or '')[:1800]}"
+            for x in accolte[-5:]
+        )[:5000]
+
     def scrivi_passaggio_racconto(
         self, contesto: dict[str, Any],
         dossier: Optional[dict[str, Any]] = None,
@@ -2200,7 +2221,7 @@ class IsolaCognitiveEngine:
             f"Punto di ripresa scelto: {str(metadati.get('punto_ripresa') or '')}\n"
             f"Prossima azione: {prossima_azione}\n\nDIARIO DI LAVORO:\n"
             f"{str(contesto.get('diario') or '')[-1800:]}\n\n"
-            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}\n\n"
+            f"NOTE DI EMI ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}\n\n"
             f"MATERIALI INTERIORI E DOCUMENTI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente disponibile.'}"
         )
         payload = {
