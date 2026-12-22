@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `86965e536afe135abd0bd4acc47db599ec1fad25` (sorgenti Passaggio 77).
-**Ultimo passaggio:** Passaggio 78 — registro e valutazione autoriale delle note di Emi.
+**Snapshot codice verificato:** `e158c80f2cde3ac348bceeff27eb9105e87a1eb2` (sorgenti Passaggio 79).
+**Ultimo passaggio:** Passaggio 79 — integrazione AFK e Qt delle note di Emi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.29 | `e36619192799363ba20931bf098b8c930ff3f216` |
-| `isola_finestra_qt_modificato.py` | 1.8.17 | `d189fba63099807d6ba8fc754c611ebcf25b16a4` |
-| `isola_giardino.py` | 1.20.0 | `25a72cf2fde9ba7a6f3ac37a7bc4fec22cd87649` |
+| `isola_cognitive_engine.py` | 0.9.30 | `f4983c42cf1107bcbc4a52382a0ba8a1439a6c68` |
+| `isola_finestra_qt_modificato.py` | 1.8.18 | `8f6d4a4b75d1e5ad17dc36cb1be218b7c76c0084` |
+| `isola_giardino.py` | 1.21.0 | `2c3fed80ca7f14069914a97aa4d4572fab36f684` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
-| `isola_customtkinter.pyw` | 1.8.28 | `880b7f8fce9bde9cbf2241704b0844d80179389b` |
+| `isola_customtkinter.pyw` | 1.8.29 | `b2b742605045f8947426b348950b63d969eeba49` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -21,6 +21,19 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 79 — integrazione AFK e Qt delle note di Emi
+
+**Codice:**
+- `isola_giardino.py` 1.21.0, blob `2c3fed80ca7f14069914a97aa4d4572fab36f684`.
+- `isola_cognitive_engine.py` 0.9.30, blob `f4983c42cf1107bcbc4a52382a0ba8a1439a6c68`.
+- `isola_customtkinter.pyw` 1.8.29, blob `b2b742605045f8947426b348950b63d969eeba49`.
+- `isola_finestra_qt_modificato.py` 1.8.18, blob `8f6d4a4b75d1e5ad17dc36cb1be218b7c76c0084`.
+- Snapshot sorgenti: `e158c80f2cde3ac348bceeff27eb9105e87a1eb2`.
+
+**Controlli statici previsti:** integrazione AFK prima della scrittura, una nota per episodio, stop in caso di valutazione assente, blocco per confronto aperto, transizioni per le tre decisioni, filtro delle note accolte nel prompt di scrittura, visualizzazione Qt di stato e motivazione, conferma esplicita del confronto.
+
+**Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 78 — registro e valutazione autoriale delle note di Emi
 
