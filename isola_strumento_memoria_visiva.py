@@ -424,14 +424,15 @@ class Tools:
                 )
             return contenuto
 
-        response = requests.post(
+        with requests.post(
             self.valves.LMSTUDIO_API_URL, json=payload, timeout=180
-        )
-        if response.status_code != 200:
-            raise RuntimeError(
-                f"Errore API LM Studio ({response.status_code}): {response.text}"
-            )
-        contenuto = _contenuto_da_worker(response.json())
+        ) as response:
+            if response.status_code != 200:
+                raise RuntimeError(
+                    f"Errore API LM Studio ({response.status_code}): {response.text}"
+                )
+            dati = response.json()
+        contenuto = _contenuto_da_worker(dati)
         if not contenuto:
             raise RuntimeError("LM Studio ha restituito un'analisi visiva vuota.")
         return contenuto
