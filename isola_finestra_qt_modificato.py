@@ -2,6 +2,11 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.4.8
 
+1.4.8 — PRIMA INTERFACCIA DEL GIARDINO
+  Elenco manoscritti, testo centrale in sola lettura, Diario, Note di Emi
+  e consultazione suggestioni. Le note sono aggiunte atomicamente ad
+  appunti_Emi.md; nessun worker o attività autonoma viene avviato.
+
 1.4.7 — IL TAB RACCONTI DIVENTA IL GIARDINO DELLE POSSIBILITÀ
   La voce di navigazione e il titolo della pagina identificano l'intero
   ambiente creativo; non viene aggiunto un quinto TAB.
@@ -200,7 +205,7 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
-    QInputDialog, QListWidget, QMessageBox, QSplitter, QTabWidget,
+    QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
 )
 
 from isola_giardino import ArchivioGiardino
