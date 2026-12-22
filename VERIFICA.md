@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 007aae2ec7a0dd07a13e9e0ccf7dace7d1d15acf
-**Ultimo passaggio:** sospensione del flusso Pensieri durante le attività del Giardino (Passaggio 57).
+**Snapshot codice verificato:** ef8322e4c41d72d00346b6ef181b56fb8c0a00da
+**Ultimo passaggio:** contratto esplicito di presenza operativa nel Giardino (Passaggio 58).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -12,7 +12,7 @@
 | `isola_cognitive_engine.py` | 0.9.15 | `9e44f507fddb9cce212fa90915891588af45a282` |
 | `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7` |
 | `isola_giardino.py` | 1.6.0 | `f3f94cd84a3628627720ca85e83a492d2ec75a97` |
-| `isola_controllore.py` | 1.6.9 | `2e4474240055abedb5777728a1ab98d0bafe24e7` |
+| `isola_controllore.py` | 1.7.0 | `c8a5e59429eebe5420320ba47f62c7eec24a4408` |
 | `isola_customtkinter.pyw` | 1.8.18 | `7022173d3447b1a3a412e8c3b51fd70d052f44ae` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
@@ -2598,4 +2598,20 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 - Il criterio non legge la pagina Qt selezionata e non usa l'esistenza di un racconto in lavorazione. Chat e servizi di memoria non vengono disabilitati.
 
 **Controlli statici:** da completare con refetch finale del sorgente e dei documenti.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
+
+
+## Passaggio 58 — contratto esplicito di presenza operativa nel Giardino
+
+**Codice:**
+- `isola_controllore.py` 1.7.0, blob `c8a5e59429eebe5420320ba47f62c7eec24a4408`.
+- Commit: `ef8322e4c41d72d00346b6ef181b56fb8c0a00da`.
+
+- Aggiunti `entra_giardino()` ed `esci_giardino()` per dichiarare l'inizio e la fine dell'attività operativa narrativa. L'ingresso rifiuta solo quando il Controllore è già chiuso.
+- `giardino_operativo` espone lo stato combinato della presenza esplicita e degli episodi AFK Giardino già riconosciuti.
+- Il gate del Passaggio 57 consulta lo stato combinato: la presenza esplicita mantiene sospesi generazione, accodamento e visualizzazione dei Pensieri anche durante una pausa.
+- Le API non avviano un worker e non sono ancora collegate a una generazione narrativa. La loro integrazione nel futuro ciclo dei racconti è il passaggio successivo.
+- Nessuna modifica a chat, memoria, posizione fisica, UI o archivio dei racconti.
+
+**Controlli statici:** da completare con refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
