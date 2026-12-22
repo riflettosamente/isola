@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.27
+version: 0.9.28
+
+0.9.28 — RIFLESSIONE AUTORIALE CONTINUATIVA
+  Dopo la rilettura critica, Isola annota cosa ha imparato e sceglie il prossimo intervento.
 
 0.9.27 — IDEAZIONE DEL PROGETTO NARRATIVO
   Isola sviluppa il dossier di innesco senza scrivere capitoli.
@@ -2292,6 +2295,86 @@ class IsolaCognitiveEngine:
             "richiede_applicazione_esplicita": True,
         }
 
+
+    def rifletti_sul_lavoro_racconto(
+        self, contesto: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Riflette sul manoscritto appena riletto e propone il prossimo intervento."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        fase = str(metadati.get("fase") or "").strip().upper()
+        manoscritto = str(contesto.get("manoscritto") or "").strip()
+        if not identificativo or not titolo or fase not in {"SCRITTURA", "REVISIONE"} or not manoscritto:
+            return None
+        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        valutazione = metadati.get("ultima_autovalutazione")
+        if not isinstance(valutazione, dict):
+            return None
+        decisione_critica = str(valutazione.get("decisione") or "").strip().casefold()
+        if decisione_critica not in {"valida", "richiede_revisione"}:
+            return None
+        system_prompt = (
+            "Sei Isola, autrice del racconto. Dopo aver scritto e riletto il manoscritto, "
+            "fermati a riflettere sul lavoro compiuto. Non riscrivere il testo e non ripetere "
+            "la valutazione critica: interpreta cosa è cambiato, cosa hai imparato sulla storia, "
+            "quale elemento vuoi sviluppare e da dove ripartire. Scegli una sola prossima_azione "
+            "tra continua_scrittura, approfondisci, mantieni_in_pausa, chiedi_contributo_emi, revisione. "
+            "Se la valutazione critica è richiede_revisione, la prossima_azione DEVE essere revisione. "
+            "Se è valida, non scegliere revisione. Non dichiarare di aver messo davvero in pausa "
+            "il racconto né di aver contattato Emi: sono proposte da conservare. Rispondi solo JSON "
+            "con riflessione, motivazione, prossima_azione e punto_ripresa."
+        )
+        user_content = (
+            f"Titolo: {titolo}\nFase: {fase}\nEsito rilettura: {decisione_critica}\n"
+            f"Motivazione critica: {str(valutazione.get('motivazione') or '')[:1200]}\n"
+            "Punti riusciti: " + "; ".join(str(x) for x in valutazione.get("punti_riusciti", [])[:5]) +
+            "\nCriticità: " + "; ".join(str(x) for x in valutazione.get("criticita", [])[:5]) +
+            f"\nIntervento suggerito dalla rilettura: {str(valutazione.get('intervento_proposto') or '')[:900]}"
+            f"\nPunto di ripresa attuale: {str(metadati.get('punto_ripresa') or '')[:500]}"
+            f"\n\nDOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-2200:]}"
+            f"\n\nMANOSCRITTO:\n{manoscritto[-6500:]}"
+            f"\n\nDIARIO:\n{str(contesto.get('diario') or '')[-2200:]}"
+            f"\n\nNOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1200:]}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [{"role": "system", "content": system_prompt},
+                         {"role": "user", "content": user_content}],
+            "temperature": 0.25, "max_tokens": 550, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Riflessione autoriale priva di JSON valido")
+            return None
+        riflessione = str(dati.get("riflessione") or "").strip()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1200]
+        prossima = str(dati.get("prossima_azione") or "").strip().casefold()
+        punto = str(dati.get("punto_ripresa") or "").strip()[:500]
+        ammesse = {"continua_scrittura", "approfondisci", "mantieni_in_pausa", "chiedi_contributo_emi", "revisione"}
+        if (
+            not riflessione or len(riflessione) > 1800 or not motivazione or not punto
+            or prossima not in ammesse
+            or (decisione_critica == "richiede_revisione" and prossima != "revisione")
+            or (decisione_critica == "valida" and prossima == "revisione")
+        ):
+            return None
+        return {
+            "id": identificativo, "titolo": titolo, "riflessione": riflessione,
+            "motivazione": motivazione, "prossima_azione": prossima,
+            "punto_ripresa": punto, "stato": "RIFLESSIONE_AUTORIALE_NON_SALVATA",
+            "richiede_salvataggio_esplicito": True,
+        }
 
     def revisiona_manoscritto_racconto(
         self, contesto: dict[str, Any],
