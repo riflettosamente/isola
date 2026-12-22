@@ -1,6 +1,6 @@
-version: 3.64.0
+version: 3.65.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.64.0 — 22-12-2026
+Versione: 3.65.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,45 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 80, commit sorgenti `d5d7d8800ce80275980f43d737746802c692c5fc` su `main`.
+- Snapshot del codice analizzato: Passaggio 81, commit sorgenti `469384f642a706b39c683d077187fd067bfd3931` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
+
+PASSAGGIO 81 — ALLINEAMENTO VERSIONE E AUDIT DEL CICLO GIARDINO
+
+- `isola_giardino.py` resta alla versione funzionale 1.22.0; la costante
+  `VERSIONE`, rimasta erroneamente a 1.20.0, è stata riallineata a 1.22.0.
+  Non è cambiata la logica dell'archivio.
+- Audit delle transizioni: `aggiorna_fase_racconto()` valida le fasi,
+  impedisce cambi di fase mentre il racconto è in PAUSA e richiede una
+  motivazione per riaprire un racconto COMPLETATO. La pausa conserva fase
+  precedente e punto di ripresa; la ripresa è ammessa solo da PAUSA e
+  ripristina una fase valida, annotando entrambe le transizioni nel diario.
+- Le API autoriali esaminate verificano il contesto in sola lettura,
+  l'identità del racconto e il testo di partenza; le operazioni protette
+  usano il lock dell'archivio e le impronte SHA-256/snapshot previsti dal
+  singolo percorso.
+- Il Controllore conserva la presenza logica nel Giardino anche durante
+  IN_PAUSA. La conclusione dell'attività marca lo stato COMPLETATA e
+  rilascia il contesto; l'uscita esplicita rilascia anche il pannello.
+- Il gate dei Pensieri impedisce generazione e consumo della coda durante
+  il Giardino. I pensieri già accodati non vengono eliminati da questo
+  percorso e tornano disponibili dopo l'uscita.
+- Il contratto `entra_giardino()/esci_giardino()` prepara il Controllore
+  per un worker narrativo dedicato, ma tale worker autonomo separato non
+  è ancora presente. Il ciclo AFK di consultazione del Giardino esistente
+  non equivale al futuro worker di scrittura dei racconti.
+
+Controlli statici: refetch e confronto di versioni, fasi ammesse, guardie
+PAUSA/COMPLETATO, conservazione e ripristino del punto di ripresa,
+controlli di identità/contenuto, lock e snapshot, rilascio del contesto,
+gate e coda dei Pensieri, allineamento di VERIFICA.md e ANALISI.
+
+Non eseguiti: `py_compile`, test automatici, test filesystem, test GUI
+o runtime Windows/LM Studio. Il comportamento reale del modello e della
+finestra resta da verificare sul PC.
 
 PASSAGGIO 80 — CORREZIONI BLOCCANTI E COERENZA DEL CICLO AUTORIALE
 
