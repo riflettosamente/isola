@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.23
+version: 0.9.24
+
+0.9.24 — RILETTURA COMPARATIVA DELLE REVISIONI
+  valuta_revisione_manoscritto() confronta versione precedente, nuova stesura
+  e critica originaria senza generare una seconda riscrittura.
 
 0.9.23 — REVISIONE AUTORIALE DEI MANOSCRITTI
   revisiona_manoscritto_racconto() prepara una nuova stesura integrale non salvata
@@ -2290,6 +2294,123 @@ class IsolaCognitiveEngine:
             "impronta_valutazione": impronta_valutazione,
             "stato": "REVISIONE_MANOSCRITTO_NON_SALVATA",
             "richiede_salvataggio_esplicito": True,
+        }
+
+
+    def valuta_revisione_manoscritto(
+        self,
+        contesto: dict[str, Any],
+        versione_precedente: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+    ) -> Optional[dict[str, Any]]:
+        """Confronta la revisione con il testo precedente e con la critica originaria."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto revisionato letto in sola lettura.")
+        if not isinstance(versione_precedente, dict):
+            raise ValueError("La versione precedente non è disponibile.")
+        metadati = contesto.get("metadati")
+        if not isinstance(metadati, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(metadati.get("id") or "").strip()
+        titolo = str(metadati.get("titolo") or "").strip()
+        corrente = str(contesto.get("manoscritto") or "")
+        precedente = str(versione_precedente.get("contenuto") or "")
+        numero = str(versione_precedente.get("numero") or "").strip()
+        revisione = metadati.get("ultima_revisione")
+        critica = metadati.get("ultima_autovalutazione")
+        if (
+            not identificativo or not titolo or not corrente.strip() or not precedente.strip()
+            or not numero or str(versione_precedente.get("id") or "") != identificativo
+            or not isinstance(revisione, dict) or not isinstance(critica, dict)
+            or revisione.get("stato") != "IN_ATTESA_DI_RILETTURA_COMPARATIVA"
+            or metadati.get("revisione_da_valutare") is not True
+            or str(revisione.get("versione_precedente") or "") != numero
+            or critica.get("decisione") != "richiede_revisione"
+        ):
+            return None
+        if (
+            len(corrente) > 20000 or len(precedente) > 20000
+            or (cancel_check and cancel_check()) or self.is_locked_by_webui()
+        ):
+            return None
+        criticita = critica.get("criticita")
+        riusciti = critica.get("punti_riusciti")
+        if not isinstance(criticita, list) or not criticita:
+            return None
+        system_prompt = (
+            "Sei Isola, autrice del manoscritto. Devi fare una rilettura comparativa "
+            "dopo una tua revisione integrale. Confronta la versione precedente con "
+            "quella nuova e verifica, punto per punto, se la critica originaria è "
+            "stata risolta. Controlla anche che voce, scene, personaggi, immagini e "
+            "passaggi riusciti siano stati preservati. Non premiare automaticamente "
+            "la novità o la lunghezza. Non riscrivere il testo e non proporre una "
+            "nuova stesura. Se le criticità concrete sono state risolte senza perdere "
+            "gli elementi riusciti, scegli valida. Se almeno una criticità sostanziale "
+            "resta irrisolta o la revisione ha danneggiato elementi validi, scegli "
+            "richiede_ulteriore_revisione. In quest'ultimo caso spiega cosa resta da "
+            "affrontare, ma fermati: nessuna nuova riscrittura deve partire da questa "
+            "valutazione. Rispondi solo JSON con decisione, motivazione, miglioramenti "
+            "e criticita_residue. "
+            '{"decisione":"valida" oppure "richiede_ulteriore_revisione",'
+            '"motivazione":"confronto concreto",'
+            '"miglioramenti":"cambiamenti riusciti",'
+            '"criticita_residue":"problemi ancora presenti oppure stringa vuota"}.'
+        )
+        user_content = (
+            f"Titolo: {titolo}\nID: {identificativo}\nVersione precedente: {numero}\n\n"
+            f"CRITICA ORIGINARIA DA RISOLVERE:\n"
+            f"Motivazione: {str(critica.get('motivazione') or '')[:1400]}\n"
+            "Criticità:\n" + "\n".join(f"- {str(x)[:350]}" for x in criticita[:5]) +
+            "\nElementi riusciti da preservare:\n" +
+            "\n".join(f"- {str(x)[:350]}" for x in (riusciti or [])[:5]) +
+            f"\nIntervento richiesto: {str(critica.get('intervento_proposto') or '')[:1200]}\n\n"
+            f"VERSIONE PRECEDENTE COMPLETA:\n{precedente}\n\n"
+            f"NUOVA VERSIONE COMPLETA:\n{corrente}\n\n"
+            f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}\n\n"
+            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1500:]}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2, "max_tokens": 700, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Rilettura comparativa del manoscritto priva di JSON valido")
+            return None
+        decisione = str(dati.get("decisione") or "").strip().casefold()
+        motivazione = str(dati.get("motivazione") or "").strip()[:1400]
+        miglioramenti = str(dati.get("miglioramenti") or "").strip()[:1000]
+        criticita_residue = str(dati.get("criticita_residue") or "").strip()[:1000]
+        if (
+            decisione not in {"valida", "richiede_ulteriore_revisione"}
+            or not motivazione or not miglioramenti
+            or (decisione == "richiede_ulteriore_revisione" and not criticita_residue)
+            or (cancel_check and cancel_check())
+        ):
+            return None
+        return {
+            "id": identificativo,
+            "titolo": titolo,
+            "versione_precedente": numero,
+            "decisione": decisione,
+            "motivazione": motivazione,
+            "miglioramenti": miglioramenti,
+            "criticita_residue": criticita_residue,
+            "impronta_manoscritto": hashlib.sha256(corrente.encode("utf-8")).hexdigest(),
+            "impronta_versione_precedente": hashlib.sha256(precedente.encode("utf-8")).hexdigest(),
+            "impronta_critica": hashlib.sha256(json.dumps(
+                critica, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")).hexdigest(),
+            "stato": "CONFRONTO_REVISIONE_NON_APPLICATO",
+            "richiede_applicazione_esplicita": True,
         }
 
     def valuta_rielaborazione_suggestione(

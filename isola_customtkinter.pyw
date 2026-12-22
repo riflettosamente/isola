@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.24
+version: 1.8.25
+
+1.8.25 — RILETTURA COMPARATIVA DELLA REVISIONE
+  Dopo il salvataggio, confronta nuova stesura, versione precedente e critica;
+  registra l'esito una sola volta senza avviare una seconda riscrittura.
 
 1.8.24 — REVISIONE AUTORIALE DEL MANOSCRITTO
   Una critica pendente in fase REVISIONE avvia una sola revisione integrale,
@@ -1130,7 +1134,80 @@ class CicloPonte:
                 contesto_racconto["sola_lettura"] = True
                 metadati_racconto = contesto_racconto.get("metadati") or {}
                 fase_racconto = str(metadati_racconto.get("fase") or "").upper()
-                if fase_racconto == "REVISIONE" and metadati_racconto.get("revisione_richiesta") is True:
+                if fase_racconto == "REVISIONE" and metadati_racconto.get("revisione_da_valutare") is True:
+                    pubblica(
+                        "RILETTURA_COMPARATIVA_RACCONTO_IN_CORSO", materiale, titolo,
+                        operazione="Isola confronta la nuova stesura con la versione precedente e con la critica originaria.",
+                    )
+                    try:
+                        revisione_pendente = metadati_racconto.get("ultima_revisione") or {}
+                        numero_versione = str(revisione_pendente.get("versione_precedente") or "").strip()
+                        contesto_comparativo = archivio.leggi_racconto(identificativo)
+                        contesto_comparativo["sola_lettura"] = True
+                        versione_precedente = archivio.leggi_versione_racconto(
+                            identificativo, numero_versione
+                        ) if numero_versione and not annullata() else None
+                        comparatore = getattr(self.cognizione, "valuta_revisione_manoscritto", None)
+                        valutazione_comparativa = (
+                            comparatore(
+                                contesto_comparativo, versione_precedente,
+                                cancel_check=annullata,
+                            )
+                            if callable(comparatore) and versione_precedente and not annullata()
+                            else None
+                        )
+                        if valutazione_comparativa and not annullata():
+                            esito_comparativo = archivio.applica_valutazione_comparativa_manoscritto(
+                                contesto_comparativo, versione_precedente, valutazione_comparativa
+                            )
+                            try:
+                                archivio.registra_attivita_isola(
+                                    operazione="RILETTURA_COMPARATIVA_RACCONTO",
+                                    materiale="RACCONTO", identificativo=identificativo,
+                                    titolo=titolo,
+                                    esito=str(esito_comparativo.get("decisione") or ""),
+                                    dettagli=(
+                                        str(esito_comparativo.get("motivazione") or "")
+                                        + "\nMiglioramenti: " + str(esito_comparativo.get("miglioramenti") or "")
+                                        + "\nCriticità residue: " + str(esito_comparativo.get("criticita_residue") or "")
+                                    ),
+                                    episode_id=episode_id,
+                                )
+                            except Exception:
+                                LOGGER.exception("Confronto salvato, ma registro attività non aggiornato")
+                            stato_comparativo = (
+                                "RILETTURA_COMPARATIVA_RACCONTO_COMPLETATA"
+                                if esito_comparativo.get("decisione") == "valida"
+                                else "RILETTURA_COMPARATIVA_RACCONTO_NON_SODDISFACENTE"
+                            )
+                            pubblica(
+                                stato_comparativo, materiale, titolo,
+                                decisione=esito_comparativo.get("decisione", ""),
+                                versione_precedente=esito_comparativo.get("versione_precedente", ""),
+                                motivazione=esito_comparativo.get("motivazione", ""),
+                                miglioramenti=esito_comparativo.get("miglioramenti", ""),
+                                criticita_residue=esito_comparativo.get("criticita_residue", ""),
+                                operazione=(
+                                    "Confronto completato: la revisione ha risolto le criticità. "
+                                    "La validazione finale resta un passaggio distinto."
+                                    if esito_comparativo.get("decisione") == "valida"
+                                    else "Confronto completato: restano criticità. Isola si ferma senza avviare un'altra riscrittura."
+                                ),
+                            )
+                        elif not annullata():
+                            pubblica(
+                                "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE", materiale, titolo,
+                                dettaglio="Il confronto non è stato completato; la rilettura comparativa resta in attesa.",
+                            )
+                    except Exception:
+                        LOGGER.exception("Rilettura comparativa del manoscritto non completata")
+                        if not annullata():
+                            pubblica(
+                                "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE", materiale, titolo,
+                                dettaglio="Il confronto non è stato applicato; il manoscritto e la versione precedente restano invariati.",
+                            )
+                elif fase_racconto == "REVISIONE" and metadati_racconto.get("revisione_richiesta") is True:
+
                     pubblica(
                         "REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
                         operazione="Isola rilegge la propria valutazione critica e prepara una revisione integrale.",

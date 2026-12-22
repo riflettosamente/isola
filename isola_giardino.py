@@ -1,8 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.14.0
-Applica revisioni autoriali dei manoscritti con snapshot e controllo della critica pendente.
+Versione 1.15.0
+Confronta le revisioni con la versione precedente e registra l'esito senza avviare altre riscritture.
 
 Versione 1.9.1
 Rende esplicita la sola lettura dei contesti e registra valutazione/applicazione delle suggestioni.
@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.14.0"
+VERSIONE = "1.15.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -154,7 +154,7 @@ class ArchivioGiardino:
             "VALUTAZIONE_SUGGESTIONE", "APPLICAZIONE_DECISIONE",
             "RIELABORAZIONE_SUGGESTIONE",
             "SCRITTURA_RACCONTO",
-            "RILETTURA_RACCONTO",
+            "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
         }
         if azione not in ammessi:
             raise ValueError("Operazione del Giardino non riconosciuta.")
@@ -202,7 +202,10 @@ class ArchivioGiardino:
                 continue
             if (
                 str(voce.get("fase") or "").upper() == "REVISIONE"
-                and voce.get("revisione_richiesta") is True
+                and (
+                    voce.get("revisione_richiesta") is True
+                    or voce.get("revisione_da_valutare") is True
+                )
             ):
                 revisioni_pendenti.append(("RACCONTO", voce))
             else:
@@ -211,9 +214,8 @@ class ArchivioGiardino:
         if not candidati and not revisioni_pendenti:
             return None
 
-        # Una revisione critica pendente ha precedenza sulle consultazioni
-        # casuali: Isola non deve lasciare indefinitamente in sospeso il
-        # manoscritto che ha già deciso di correggere.
+        # Una revisione critica o una rilettura comparativa pendente ha
+        # precedenza sulle consultazioni casuali del Giardino.
         if revisioni_pendenti:
             random.shuffle(revisioni_pendenti)
             candidati = revisioni_pendenti + candidati
@@ -953,6 +955,152 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = timestamp
         _scrivi_json(percorso_meta, metadati)
         return {"id": str(identificativo), "fase": fase, "punto_ripresa": punto}
+
+
+    def leggi_versione_racconto(
+        self, identificativo: str, numero: str
+    ) -> dict[str, str]:
+        """Legge in sola lettura una versione storica dello stesso racconto."""
+        chiave = str(numero or "").strip()
+        if not re.fullmatch(r"\d{3,}", chiave):
+            raise ValueError("Numero di versione non valido.")
+        cartella = self._cartella_racconto(identificativo)
+        percorso = cartella / "versioni" / f"versione_{chiave}.md"
+        contenuto = percorso.read_text(encoding="utf-8")
+        if not contenuto.strip():
+            raise ErroreGiardino("La versione storica del manoscritto è vuota.")
+        return {
+            "id": str(identificativo),
+            "numero": chiave,
+            "contenuto": contenuto,
+            "sola_lettura": True,
+        }
+
+    def applica_valutazione_comparativa_manoscritto(
+        self,
+        contesto: dict[str, Any],
+        versione_precedente: dict[str, Any],
+        valutazione: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Registra il confronto una sola volta, senza riscrivere il manoscritto."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto revisionato letto in sola lettura.")
+        if not isinstance(versione_precedente, dict) or versione_precedente.get("sola_lettura") is not True:
+            raise ValueError("Serve la versione precedente letta in sola lettura.")
+        if not isinstance(valutazione, dict) or (
+            valutazione.get("stato") != "CONFRONTO_REVISIONE_NON_APPLICATO"
+            or valutazione.get("richiede_applicazione_esplicita") is not True
+        ):
+            raise ValueError("La valutazione comparativa non è valida.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        corrente = str(contesto.get("manoscritto") or "")
+        precedente = str(versione_precedente.get("contenuto") or "")
+        numero = str(versione_precedente.get("numero") or "").strip()
+        revisione = meta_ctx.get("ultima_revisione")
+        critica = meta_ctx.get("ultima_autovalutazione")
+        decisione = str(valutazione.get("decisione") or "").strip().casefold()
+        if (
+            not identificativo or not titolo or not corrente.strip() or not precedente.strip()
+            or str(versione_precedente.get("id") or "") != identificativo
+            or str(valutazione.get("id") or "") != identificativo
+            or str(valutazione.get("titolo") or "") != titolo
+            or str(valutazione.get("versione_precedente") or "") != numero
+            or decisione not in {"valida", "richiede_ulteriore_revisione"}
+            or not str(valutazione.get("motivazione") or "").strip()
+            or not str(valutazione.get("miglioramenti") or "").strip()
+            or (decisione == "richiede_ulteriore_revisione"
+                and not str(valutazione.get("criticita_residue") or "").strip())
+            or not isinstance(revisione, dict) or not isinstance(critica, dict)
+            or revisione.get("stato") != "IN_ATTESA_DI_RILETTURA_COMPARATIVA"
+            or meta_ctx.get("revisione_da_valutare") is not True
+            or str(revisione.get("versione_precedente") or "") != numero
+        ):
+            raise ValueError("Il confronto è incompleto o non corrisponde al racconto.")
+        impronta_corrente = hashlib.sha256(corrente.encode("utf-8")).hexdigest()
+        impronta_precedente = hashlib.sha256(precedente.encode("utf-8")).hexdigest()
+        impronta_critica = hashlib.sha256(json.dumps(
+            critica, ensure_ascii=False, sort_keys=True
+        ).encode("utf-8")).hexdigest()
+        if (
+            str(valutazione.get("impronta_manoscritto") or "") != impronta_corrente
+            or str(valutazione.get("impronta_versione_precedente") or "") != impronta_precedente
+            or str(valutazione.get("impronta_critica") or "") != impronta_critica
+        ):
+            raise ValueError("Il manoscritto, la versione storica o la critica sono cambiati.")
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            percorso_testo = cartella / "racconto.md"
+            metadati = _leggi_json(percorso_meta)
+            testo_corrente = percorso_testo.read_text(encoding="utf-8")
+            versione_corrente = self.leggi_versione_racconto(identificativo, numero)
+            critica_corrente = metadati.get("ultima_autovalutazione")
+            revisione_corrente = metadati.get("ultima_revisione")
+            if (
+                str(metadati.get("titolo") or "").strip() != titolo
+                or str(metadati.get("fase") or "").upper() != "REVISIONE"
+                or metadati.get("revisione_da_valutare") is not True
+                or not isinstance(revisione_corrente, dict)
+                or revisione_corrente.get("stato") != "IN_ATTESA_DI_RILETTURA_COMPARATIVA"
+                or str(revisione_corrente.get("versione_precedente") or "") != numero
+                or hashlib.sha256(testo_corrente.encode("utf-8")).hexdigest() != impronta_corrente
+                or hashlib.sha256(versione_corrente["contenuto"].encode("utf-8")).hexdigest() != impronta_precedente
+                or not isinstance(critica_corrente, dict)
+                or hashlib.sha256(json.dumps(
+                    critica_corrente, ensure_ascii=False, sort_keys=True
+                ).encode("utf-8")).hexdigest() != impronta_critica
+            ):
+                raise ErroreGiardino("Il racconto è cambiato durante il confronto; l'esito non è stato applicato.")
+            timestamp = _ora_iso()
+            record = {
+                "decisione": decisione,
+                "motivazione": str(valutazione.get("motivazione") or "").strip()[:1400],
+                "miglioramenti": str(valutazione.get("miglioramenti") or "").strip()[:1000],
+                "criticita_residue": str(valutazione.get("criticita_residue") or "").strip()[:1000],
+                "versione_precedente": numero,
+                "impronta_manoscritto": impronta_corrente,
+                "impronta_versione_precedente": impronta_precedente,
+                "impronta_critica": impronta_critica,
+                "valutato_il": timestamp,
+            }
+            metadati_precedenti = json.loads(json.dumps(metadati, ensure_ascii=False))
+            diario = cartella / "diario_lavoro.md"
+            diario_precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            revisione_corrente["stato"] = "CONFRONTO_COMPLETATO"
+            revisione_corrente["decisione_comparativa"] = decisione
+            revisione_corrente["confronto"] = record
+            metadati["ultima_revisione"] = revisione_corrente
+            metadati["revisione_da_valutare"] = False
+            metadati["ultima_valutazione_comparativa"] = record
+            metadati["aggiornato_il"] = timestamp
+            annotazione = (
+                f"## {timestamp} · Rilettura comparativa della revisione\n\n"
+                f"Esito: {decisione}.\n\n"
+                f"Versione precedente confrontata: {numero}.\n\n"
+                f"Motivazione: {record['motivazione']}\n\n"
+                f"Miglioramenti rilevati: {record['miglioramenti']}\n\n"
+                f"Criticità residue: {record['criticita_residue'] or 'Nessuna criticità sostanziale rilevata.'}\n\n"
+                "Il confronto non avvia una nuova riscrittura e non costituisce la validazione finale.\n"
+            )
+            try:
+                _scrivi_atomico(diario, diario_precedente.rstrip() + "\n\n" + annotazione)
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                _scrivi_atomico(diario, diario_precedente)
+                _scrivi_json(percorso_meta, metadati_precedenti)
+                raise
+            return {
+                "id": identificativo, "titolo": titolo, "decisione": decisione,
+                "versione_precedente": numero, "timestamp": timestamp,
+                "motivazione": record["motivazione"],
+                "miglioramenti": record["miglioramenti"],
+                "criticita_residue": record["criticita_residue"],
+                "stato": "CONFRONTO_COMPLETATO",
+            }
 
     def crea_versione_racconto(
         self, identificativo: str, nota: str = ""

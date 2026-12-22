@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.11
+version: 1.8.12
+
+1.8.12 — RILETTURA COMPARATIVA DELLA REVISIONE
+  Il pannello Attività mostra confronto, decisione, miglioramenti e criticità residue.
 
 1.8.11 — REVISIONE AUTORIALE DEL MANOSCRITTO
   Il pannello Attività mostra preparazione, proposta, salvataggio, versione
@@ -2121,6 +2124,35 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     "\n\nRilettura non completata: "
                     + str(consultazione.get("dettaglio") or "il manoscritto salvato resta invariato.")
+                )
+            elif stato_consultazione == "RILETTURA_COMPARATIVA_RACCONTO_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\n\nIsola sta confrontando la nuova stesura con la versione precedente "
+                    "e con la critica originaria."
+                )
+            elif stato_consultazione == "RILETTURA_COMPARATIVA_RACCONTO_COMPLETATA":
+                dettaglio_consultazione = (
+                    "\n\nConfronto completato: la revisione ha risolto le criticità individuate."
+                    "\nLa validazione finale resta un passaggio distinto."
+                    + "\nVersione precedente: " + str(consultazione.get("versione_precedente") or "")
+                    + "\nMotivazione: " + str(consultazione.get("motivazione") or "")
+                    + "\nMiglioramenti: " + str(consultazione.get("miglioramenti") or "")
+                )
+                residue = str(consultazione.get("criticita_residue") or "").strip()
+                if residue:
+                    dettaglio_consultazione += "\nCriticità residue: " + residue
+            elif stato_consultazione == "RILETTURA_COMPARATIVA_RACCONTO_NON_SODDISFACENTE":
+                dettaglio_consultazione = (
+                    "\n\nConfronto completato: la revisione non ha ancora risolto tutte le criticità."
+                    "\nIsola non avvia un'altra riscrittura automatica."
+                    + "\nMotivazione: " + str(consultazione.get("motivazione") or "")
+                    + "\nMiglioramenti: " + str(consultazione.get("miglioramenti") or "")
+                    + "\nCriticità residue: " + str(consultazione.get("criticita_residue") or "")
+                )
+            elif stato_consultazione == "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    "\n\nRilettura comparativa non completata: "
+                    + str(consultazione.get("dettaglio") or "il confronto resta in attesa.")
                 )
             elif stato_consultazione == "REVISIONE_MANOSCRITTO_IN_CORSO":
                 dettaglio_consultazione = (
