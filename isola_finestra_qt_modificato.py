@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.10
+version: 1.8.11
+
+1.8.11 — REVISIONE AUTORIALE DEL MANOSCRITTO
+  Il pannello Attività mostra preparazione, proposta, salvataggio, versione
+  precedente conservata e attesa della rilettura comparativa.
 
 1.8.10 — ESITO DELLA RILETTURA DEL MANOSCRITTO
   Il pannello mostra punti riusciti, criticità, motivazione e revisione richiesta.
@@ -2117,6 +2121,37 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     "\n\nRilettura non completata: "
                     + str(consultazione.get("dettaglio") or "il manoscritto salvato resta invariato.")
+                )
+            elif stato_consultazione == "REVISIONE_MANOSCRITTO_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\n\nIsola sta rileggendo la critica pendente e preparando una nuova stesura completa del manoscritto."
+                )
+            elif stato_consultazione == "REVISIONE_MANOSCRITTO_PROPOSTA":
+                dettaglio_consultazione = (
+                    "\n\nLa nuova stesura è pronta, ma non è ancora stata salvata."
+                    + "\nMotivazione: " + str(consultazione.get("motivazione_revisione") or "")
+                )
+                preservati = consultazione.get("elementi_preservati") or []
+                if preservati:
+                    dettaglio_consultazione += "\nElementi preservati:\n- " + "\n- ".join(preservati)
+            elif stato_consultazione == "SALVATAGGIO_REVISIONE_MANOSCRITTO_IN_CORSO":
+                dettaglio_consultazione = (
+                    "\n\nIsola sta conservando la versione precedente e applicando la revisione."
+                )
+            elif stato_consultazione == "REVISIONE_MANOSCRITTO_SALVATA":
+                dettaglio_consultazione = (
+                    "\n\nRevisione autoriale salvata. Versione precedente conservata: "
+                    + str(consultazione.get("versione_precedente") or "")
+                    + ". Il manoscritto resta in REVISIONE e attende la rilettura comparativa."
+                    + "\nMotivazione: " + str(consultazione.get("motivazione_revisione") or "")
+                )
+                preservati = consultazione.get("elementi_preservati") or []
+                if preservati:
+                    dettaglio_consultazione += "\nElementi preservati:\n- " + "\n- ".join(preservati)
+            elif stato_consultazione == "REVISIONE_MANOSCRITTO_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    "\n\nRevisione non completata: "
+                    + str(consultazione.get("dettaglio") or "il manoscritto originale resta invariato.")
                 )
             elif stato_consultazione == "SCRITTURA_IN_CORSO":
                 dettaglio_consultazione = (
