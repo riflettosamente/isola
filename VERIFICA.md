@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** 63e2ef56ed5dba46b56e2d42127ff8cf2d5dc7ad
-**Ultimo passaggio:** preparazione della ripresa dei racconti (Passaggio 55).
+**Snapshot codice verificato:** 2e4a32bd99a0243c0fd96836289f12d573ed5143
+**Ultimo passaggio:** contratto di valutazione editoriale dei racconti (Passaggio 56).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.0 | `36e868005c1247e55675558d39bc5f193fe6cedb` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.14 | `a761dbc997942ac261e6e16c31453a6691513eee` |
+| `isola_cognitive_engine.py` | 0.9.15 | `9e44f507fddb9cce212fa90915891588af45a282` |
 | `isola_finestra_qt_modificato.py` | 1.8.3 | `387bd4b693c017d18d8b7c3ea34bd65a99d488b7` |
 | `isola_giardino.py` | 1.6.0 | `f3f94cd84a3628627720ca85e83a492d2ec75a97` |
 | `isola_controllore.py` | 1.6.8 | `06e30584d51d38b02f584d01a14f61453be0e9e8` |
@@ -2567,3 +2567,19 @@ Non eseguiti: `py_compile`, test automatici, test GUI, test filesystem Windows o
 
 **Controlli statici:** 7/7 asserzioni mirate positive sul sorgente; documentazione e SHA aggiornati dopo refetch.
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o prova runtime Windows/LM Studio.
+
+## Passaggio 56 — contratto di valutazione editoriale dei racconti
+
+**Codice:**
+- `isola_cognitive_engine.py` 0.9.15, blob `9e44f507fddb9cce212fa90915891588af45a282`.
+- Commit codice: `2e4a32bd99a0243c0fd96836289f12d573ed5143`.
+
+- L'interprete semantico accetta il parametro opzionale `story_context` e, quando presente, richiede una decisione editoriale fra `continua`, `revisiona`, `mantieni_in_pausa`, `abbandona`.
+- Esito, motivazione e prossimo intervento vengono estratti e validati. Un esito fuori schema diventa `non_valutato`.
+- Il prompt specifica che la valutazione non equivale a una modifica del manoscritto e vieta di dichiarare operazioni non eseguite.
+- Il chiamante può fornire manoscritto, diario, appunti, fase sospesa e punto di ripresa.
+- **Non collegato:** il parametro non è ancora usato dal ciclo dei Pensieri o da un worker/UI. Nessuna ripresa autonoma è attiva.
+- Nessuna chiamata generativa aggiuntiva; budget dell'interprete a 600 token solo in presenza di `story_context` o traccia aperta.
+
+**Controlli statici:** 7/7 asserzioni mirate positive sul contratto e sulla validazione.
+**Non eseguiti:** `py_compile`, test automatici, test GUI o runtime Windows/LM Studio.
