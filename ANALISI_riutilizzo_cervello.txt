@@ -1,6 +1,6 @@
-version: 2.94.0
+version: 2.95.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.94.0 — 22-12-2026
+Versione: 2.95.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: b55f61086b21a9fdeb48142c81183812ee1af21c.
+- Snapshot del codice analizzato: 80f271fcc7119e9fb77bae07dbe629b54cd24c11.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -2388,10 +2388,55 @@ PASSAGGIO 11 — STATI E SCRITTURE SINCRONIZZATI IN isola_intuizioni.jsonl
 - `isola_memoria.py` v0.3.2 esporta `LOCK_INTUIZIONI`, un `threading.RLock` condiviso dai componenti che aggiornano l'archivio.
 - `isola_cognitive_engine.py` v0.9.4 protegge con il lock l'intera transazione di finalizzazione: lettura dei record, marcatura d'uso, avanzamento, consolidamento e scrittura atomica.
 - `isola_strumento_memoria_cognitiva.py` v0.3.6 usa lo stesso lock per l'intero ciclo lettura-modifica-scrittura. La funzione pubblica `marca_intuizione_esplorata()` resta disponibile per compatibilità, ma ora porta lo stato a `ARCHIVED`.
-- Stati canonici: `AVAILABLE` e `RESTING` sono aperti; `ARCHIVED` è chiuso. Il vecchio `UNEXPLORED` viene accettato come alias storico di `AVAILABLE`; il vecchio `EXPLORED` viene escluso dai filtri di lettura/selezione del motore, senza migrazione distruttiva. La protezione dal suo eventuale ri-consolidamento è parte della fase successiva.
+- Stati canonici: `AVAILABLE` e `RESTING` sono aperti; `ARCHIVED` è chiuso. Il vecchio `UNEXPLORED` viene accettato come alias storico di `AVAILABLE`; il vecchio `EXPLORED` viene escluso dai filtri di lettura/selezione del motore, senza migrazione distruttiva. La protezione dal ri-consolidamento è stata completata nel passaggio successivo: i record ARCHIVED/EXPLORED o con archived_at vengono esclusi prima di qualsiasi confronto.
 - Le letture in cache del motore rilevano le sostituzioni esterne tramite la firma del file (`mtime_ns`, dimensione); il tool continua a pubblicare con file temporaneo, `fsync` e `os.replace`.
 - Il lock coordina i writer nello stesso processo Python; non è un lock inter-processo. Il runtime attuale condivide i moduli tra motore e tool.
 
 **Verifiche statiche:** controllo di import e definizione del lock condiviso; controllo dei due percorsi di scrittura; controllo degli stati canonici e degli alias legacy; controllo dei filtri del motore per escludere `EXPLORED` e `ARCHIVED`; controllo delle versioni e dei blob su GitHub.
 
 **Non eseguiti:** `py_compile`, test automatici, test concorrenti con thread, test di integrazione o prova runtime Windows/LM Studio.
+
+
+PASSAGGIO 12 — SINTESI, DEDUPLICAZIONE E PROTEZIONE DELLE INTUIZIONI ARCHIVIATE
+
+22-12-2026 · branch main · isola_cognitive_engine.py 0.9.5
+
+Il ciclo di interpretazione semantica già esistente richiede ora anche
+una sintesi fedele in una o due frasi. Non viene introdotta una seconda
+chiamata al modello: la sintesi è prodotta nella stessa risposta JSON
+che fornisce tema, categoria ed emozione.
+
+Le nuove intuizioni salvano in intuition_desire la sintesi, limitata a
+360 caratteri, e conservano separatamente theme e category_free. Se
+l'interprete non restituisce una sintesi, resta il fallback compatibile
+sul pensiero originale, limitato a 600 caratteri. Il pensiero completo
+continua a essere conservato nell'archivio dei pensieri.
+
+Il consolidamento:
+- salta prima del matching ogni record con status ARCHIVED o EXPLORED,
+  e ogni record con archived_at valorizzato; non ne modifica stato,
+  testo, score o contatori;
+- confronta la sintesi con intuition_desire e, per compatibilità con i
+  record storici, confronta anche il pensiero originale;
+- usa soglia di similarità 0.84; in presenza dello stesso tema e della
+  stessa categoria canonica accetta una soglia lessicale minima 0.60;
+- aggiorna updated_at e last_reinforced_at quando consolida;
+- assegna updated_at anche alle nuove intuizioni.
+
+Il limite massimo dell'archivio continua a privilegiare i record aperti
+quando deve eliminare eccedenze, senza cambiare la struttura JSONL né
+migrare o cancellare in blocco i record esistenti. La fase di scoring
+resta separata e non è stata modificata.
+
+Codice:
+- isola_cognitive_engine.py 0.9.5, commit finale
+  80f271fcc7119e9fb77bae07dbe629b54cd24c11, blob
+  e38872b2c05bab7bfd319323545c8d683a2f8529.
+
+Controlli statici: versione, prompt e parsing della sintesi, passaggio
+summary/theme alla finalizzazione, fallback storico, esclusione degli
+archiviati prima del matching, soglie di deduplicazione, aggiornamento
+timestamp e conservazione category_free.
+
+Non eseguiti: py_compile, test automatici con fixture di intuizioni,
+test di regressione su archivi reali o prova runtime Windows/LM Studio.
