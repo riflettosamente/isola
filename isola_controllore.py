@@ -978,6 +978,7 @@ class Controllore:
 
     def _salva_sintesi_locked(self) -> None:
         """Scrive la cache. Il chiamante deve possedere _mx_sintesi."""
+        tmp: Optional[Path] = None
         try:
             percorso = self._percorso_sintesi()
             percorso.parent.mkdir(parents=True, exist_ok=True)
@@ -990,10 +991,11 @@ class Controllore:
                 os.fsync(handle.fileno())
             os.replace(tmp, percorso)
         except OSError:
-            try:
-                tmp.unlink(missing_ok=True)
-            except (OSError, UnboundLocalError):
-                pass
+            if tmp is not None:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
             LOGGER.exception("Cache sintesi non scritta")
 
     def chiedi_sintesi(self, coppie: list[tuple[str, str]]) -> None:
