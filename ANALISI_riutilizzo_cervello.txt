@@ -1,6 +1,6 @@
-version: 2.96.0
+version: 2.97.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 2.96.0 — 22-12-2026
+Versione: 2.97.0 — 22-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,18 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: b194241bcebdda51803acacf2cab15c3f6927837.
+- Snapshot del codice analizzato: 8afe1545c902ddde691fd28e33fa58f9346d9964.
 - Gli ultimi passaggi aggiornano cache/sessione HTTP di Visione Web, lettura della presenza su variazione del file e recupero a ritroso dei JSONL cognitivi.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
+
+ 
+PASSAGGIO 11 — TIMESTAMP E PROIEZIONE ALL’ARCHIVIAZIONE DELLE INTUIZIONI
+
+- isola_strumento_memoria_cognitiva.py v0.3.7: marca_intuizione_esplorata() assegna updated_at e archived_at alla transizione verso ARCHIVED.
+- Dopo la sostituzione atomica di isola_intuizioni.jsonl, rigenera immediatamente isola_stato_interiore.txt sotto lo stesso LOCK_INTUIZIONI, applicando il criterio del motore: esclude ARCHIVED/EXPLORED, ordina per score e timestamp e proietta al massimo tre tracce.
+- Anche la proiezione usa file temporaneo, flush(), fsync() e os.replace(). Se la proiezione fallisce, l'archiviazione resta valida e il tool restituisce un avviso esplicito.
+- Nessuna migrazione, cancellazione o modifica delle altre tracce.
+- Non eseguiti: py_compile, test automatici, test su JSONL reali o prova runtime Windows/LM Studio.
 
 STATO CORRENTE DEI MODULI PRINCIPALI
 
