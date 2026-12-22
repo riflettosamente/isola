@@ -1766,7 +1766,7 @@ class FinestraQt(QMainWindow):
     def _costruisci_tab_sensazioni_giardino(self) -> None:
         """Registro consultabile, non editor: il materiale è custodito da Isola."""
         pagina = QWidget()
-        layout = QHBoxLayout(pagina)
+        layout = QVBoxLayout(pagina)
         layout.setContentsMargins(6, 6, 6, 6)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.ricerca_sensazioni_giardino = QLineEdit()
