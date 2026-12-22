@@ -190,6 +190,7 @@ class ArchivioGiardino:
             return None
 
         candidati: list[tuple[str, dict[str, Any]]] = []
+        revisioni_pendenti: list[tuple[str, dict[str, Any]]] = []
         for voce in self.elenca_suggestioni(includi_archivio=True):
             if voce.get("id"):
                 candidati.append(("SUGGESTIONE", voce))
@@ -197,13 +198,27 @@ class ArchivioGiardino:
             if voce.get("id"):
                 candidati.append(("SENSAZIONE", voce))
         for voce in self.elenca_racconti(includi_archivio=True):
-            if voce.get("id"):
+            if not voce.get("id"):
+                continue
+            if (
+                str(voce.get("fase") or "").upper() == "REVISIONE"
+                and voce.get("revisione_richiesta") is True
+            ):
+                revisioni_pendenti.append(("RACCONTO", voce))
+            else:
                 candidati.append(("RACCONTO", voce))
 
-        if not candidati:
+        if not candidati and not revisioni_pendenti:
             return None
 
-        random.shuffle(candidati)
+        # Una revisione critica pendente ha precedenza sulle consultazioni
+        # casuali: Isola non deve lasciare indefinitamente in sospeso il
+        # manoscritto che ha già deciso di correggere.
+        if revisioni_pendenti:
+            random.shuffle(revisioni_pendenti)
+            candidati = revisioni_pendenti + candidati
+        else:
+            random.shuffle(candidati)
         for tipo, scelta in candidati:
             identificativo = str(scelta.get("id") or "")
             titolo = str(scelta.get("titolo") or tipo.title())
