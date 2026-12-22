@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.6.0
+version: 1.6.1\n\n1.6.1 — FILTRO COMPLETO DEI DESIDERI CHIUSI\n  desideri() esclude ARCHIVED, EXPLORED e ogni traccia con archived_at.\n
 
 1.6.0 — DECOMPOSIZIONE MIRATA DI _INOLTRA
   Annullamento esplicito e applicazione dell'esito del Pianificatore
@@ -1249,7 +1249,8 @@ class Controllore:
         fuori = []
         archivio = self.intuizioni() if intuizioni is None else intuizioni
         for record in archivio:
-            if record.get("status") == "ARCHIVED":
+            stato = str(record.get("status") or "AVAILABLE").upper()
+            if stato in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
                 continue
             categoria = str(record.get("category") or "")
             libero = str(record.get("category_free") or "")
