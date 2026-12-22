@@ -1,6 +1,6 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.2.0
+version: 0.2.1
 
 0.2.0 — SESSIONE HTTP PERSISTENTE
   Il worker unico riutilizza una requests.Session per GET /models e
