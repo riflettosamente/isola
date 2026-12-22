@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.5.0
+version: 1.6.0
+
+1.6.0 — DECOMPOSIZIONE MIRATA DI _INOLTRA
+  Annullamento esplicito e applicazione dell'esito del Pianificatore
+  sono isolati in metodi dedicati; il flusso e l'ordine operativo restano invariati.
 
 1.5.0 — PERSISTENZA DURABILE E DEDUPLICA INDICIZZATA
   La cache delle sintesi viene sincronizzata su disco prima della
@@ -3006,41 +3010,10 @@ class Controllore:
         )
         return posizione, posizioni, conversazione, contesto_attivita
 
-    def _inoltra(self, testo: str) -> dict[str, Any]:
-        """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
-        # Seconda barriera: copre chiamate dirette e cambi AFK successivi
-        # al controllo iniziale di invia()/invia_in_thread().
-        rifiuto_afk = self._rifiuta_chat_durante_afk(testo)
-        if rifiuto_afk is not None:
-            return rifiuto_afk
-        # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA. Va letta PRIMA di
-        # segnala_attivita_chat(), che aggiorna l'orologio: altrimenti la
-        # finestra partirebbe da questo messaggio e non da quello
-        # precedente. Orologio di parete per SQLite + monotonic per la
-        # soglia: due valori, due usi, nessuna confusione.
-        with self._mx_stato_chat:
-            self._finestra_assenza = (
-                self._ultimo_messaggio_orologio, self._ultimo_messaggio)
-        self.segnala_attivita_chat()
-
-        # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
-        # plan_action, che richiede decine di secondi, cosi' il polling
-        # di CicloPonte.tick() non puo' intercettare il messaggio durante
-        # l'elaborazione — e va fatta ANCHE quando si cade sulla chat
-        # normale (pianificatore assente o irraggiungibile).
-        # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
-        # con il thread del ponte (docs/VERIFICA.md sez.23).
-        self._segna_ponte(testo)
-
-        # Stato dell'episodio corrente: una conversazione non deve essere
-        # assorbita automaticamente da un'attività già in corso.
-        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
-        episodio_aperto = (
-            isinstance(episodio_attivo, dict)
-            and str(episodio_attivo.get("status") or "")
-            not in ("COMPLETATO", "ANNULLATO")
-        )
-
+    def _gestisci_annullamento_chat(
+        self, testo: str, episodio_aperto: bool,
+    ) -> Optional[dict[str, Any]]:
+        """Gestisce un annullamento esplicito quando esiste un episodio."""
         # (0) ANNULLAMENTO: deterministico, solo con episodio aperto e
         # soltanto per comandi espliciti riconosciuti dal Ponte.
         if episodio_aperto and self._e_interrupt(testo):
@@ -3061,131 +3034,14 @@ class Controllore:
             self._mostra_risposta(frase)
             return {"eseguito": True, "risposta": frase, "tipo": "annulla"}
 
-        # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
-        # dall'episodio operativo corrente, poi lo passa a Gemma.
-        if episodio_aperto and episodio_attivo.get("condivisa"):
-            try:
-                with self._mx_avanzamento:
-                    self.azioni._salva_attivita_condivisa(episodio_attivo)
-            except Exception:  # noqa: BLE001 — il contesto condiviso è facoltativo
-                LOGGER.exception("Aggiornamento del residuo condiviso fallito")
-        attivita = self._attivita_condivisa()
-        # Un messaggio durante un'attività viene comunque interpretato
-        # dal Pianificatore: se è conversazione, l'episodio prosegue; se
-        # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
-        # Nessun messaggio viene classificato come comando solo perché
-        # Isola sta già facendo qualcosa.
+        return None
 
-        pianificatore = getattr(self, "pianificatore", None)
-        if pianificatore is None:
-            LOGGER.warning(
-                "Pianificatore assente: richiesta di Emi instradata direttamente alla chat"
-            )
-            return self._chat(testo)      # nessun pianificatore: chat
-
-        pos, contesto_posizioni, contesto, contesto_attivita = (
-            self._prepara_contesto_planner(attivita)
-        )
-        prenotato = False
-        prenota = getattr(self, "prenota_pianificatore", None)
-        rilascia = getattr(self, "rilascia_pianificatore", None)
-
-        def _rilascia_planner() -> None:
-            nonlocal prenotato
-            if prenotato and rilascia is not None:
-                try:
-                    rilascia()
-                finally:
-                    prenotato = False
-
-        if prenota is not None:
-            inizio_prenotazione = time.perf_counter()
-            try:
-                prenotato = bool(prenota())
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Prenotazione Pianificatore fallita")
-                prenotato = False
-            LOGGER.info(
-                "LATENZA Prenotazione Pianificatore: %.2fs (%s)",
-                time.perf_counter() - inizio_prenotazione,
-                "ottenuta" if prenotato else "occupato/non disponibile",
-            )
-            if not prenotato:
-                LOGGER.warning(
-                    "Pianificatore occupato: richiesta di Emi instradata "
-                    "alla chat senza valutazione operativa"
-                )
-                return self._chat(
-                    testo,
-                    contesto_decisione=(
-                        "Stai già valutando un'altra attività e non puoi avviare "
-                        "questa nuova richiesta adesso. Dillo a Emi con parole "
-                        "tue, chiedendole di attendere un momento."
-                    ),
-                ) | {"tipo": "planner_occupato"}
-        else:
-            LOGGER.warning(
-                "Prenotazione Pianificatore non configurata: "
-                "la chiamata prosegue senza prenotazione"
-            )
-        # Durante la decisione, congela temporaneamente un episodio
-        # richiesto da Emi: il piano non deve partire da una posizione
-        # di Isola che cambia mentre Gemma sta ancora elaborando.
-        episodio_in_pausa = ""
-        if (
-            episodio_aperto
-            and isinstance(episodio_attivo, dict)
-            and str(episodio_attivo.get("requester") or "emi") == "emi"
-            and str(episodio_attivo.get("status") or "") == "IN_CORSO"
-        ):
-            try:
-                with self._mx_avanzamento:
-                    corrente = getattr(self.azioni, "episode", None)
-                    if (
-                        isinstance(corrente, dict)
-                        and corrente.get("id") == episodio_attivo.get("id")
-                        and str(corrente.get("status") or "") == "IN_CORSO"
-                    ):
-                        self._sospeso = True
-                        self._sospeso_da = time.monotonic()
-                        episodio_in_pausa = str(corrente.get("id") or "")
-            except Exception:  # noqa: BLE001
-                LOGGER.exception("Pausa temporanea dell'episodio fallita")
-        if episodio_in_pausa:
-            # La posizione di partenza va letta dopo aver fermato il passo
-            # corrente, non prima dell'acquisizione del lock.
-            try:
-                presenza = leggi_presenza(
-                    getattr(self.cognizione, "uploads_dir", None))
-                pos = presenza.isola or pos
-                contesto_posizioni = contesto_presenza(presenza)
-            except Exception:  # noqa: BLE001
-                contesto_posizioni = contesto_presenza(None)
-                LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
-        inizio_pianificatore = time.perf_counter()
-        try:
-            outcome = pianificatore.plan_action(
-                testo, posizione=pos, positions=contesto_posizioni,
-                conversation=contesto,
-                attivita_condivisa=contesto_attivita,
-                valuta_conclusione_condivisa=bool(
-                    attivita and not episodio_aperto
-                ))
-        except Exception:  # noqa: BLE001
-            LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
-            outcome = None
-        finally:
-            LOGGER.info(
-                "LATENZA Pianificatore: %.2fs (esito=%s)",
-                time.perf_counter() - inizio_pianificatore,
-                "errore" if outcome is None else "risposta",
-            )
-        if outcome is None:
-            _rilascia_planner()
-            if episodio_in_pausa:
-                self._libera_sospensione()
-            return self._chat(testo)      # non raggiungibile: chat
-
+    def _applica_esito_pianificatore(
+        self, testo: str, outcome: dict[str, Any], attivita: dict,
+        episodio_aperto: bool, pos: str, episodio_in_pausa: str,
+        rilascia_planner: Callable[[], None],
+    ) -> dict[str, Any]:
+        """Applica l'esito del Pianificatore e produce la risposta chat."""
         rifiuto = bool(outcome.get("rifiuto"))
         if (
             not rifiuto
@@ -3365,6 +3221,175 @@ class Controllore:
             ) | {"tipo": "rifiuto", "motivo": motivo}
 
         return self._chat(testo)          # nessuna azione: chat
+
+    def _inoltra(self, testo: str) -> dict[str, Any]:
+        """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        # Seconda barriera: copre chiamate dirette e cambi AFK successivi
+        # al controllo iniziale di invia()/invia_in_thread().
+        rifiuto_afk = self._rifiuta_chat_durante_afk(testo)
+        if rifiuto_afk is not None:
+            return rifiuto_afk
+        # H24 Fase 2, passo 5 — FINESTRA DELL'ASSENZA. Va letta PRIMA di
+        # segnala_attivita_chat(), che aggiorna l'orologio: altrimenti la
+        # finestra partirebbe da questo messaggio e non da quello
+        # precedente. Orologio di parete per SQLite + monotonic per la
+        # soglia: due valori, due usi, nessuna confusione.
+        with self._mx_stato_chat:
+            self._finestra_assenza = (
+                self._ultimo_messaggio_orologio, self._ultimo_messaggio)
+        self.segnala_attivita_chat()
+
+        # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
+        # plan_action, che richiede decine di secondi, cosi' il polling
+        # di CicloPonte.tick() non puo' intercettare il messaggio durante
+        # l'elaborazione — e va fatta ANCHE quando si cade sulla chat
+        # normale (pianificatore assente o irraggiungibile).
+        # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
+        # con il thread del ponte (docs/VERIFICA.md sez.23).
+        self._segna_ponte(testo)
+
+        # Stato dell'episodio corrente: una conversazione non deve essere
+        # assorbita automaticamente da un'attività già in corso.
+        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
+        episodio_aperto = (
+            isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("status") or "")
+            not in ("COMPLETATO", "ANNULLATO")
+        )
+
+        esito_annullamento = self._gestisci_annullamento_chat(
+            testo, episodio_aperto)
+        if esito_annullamento is not None:
+            return esito_annullamento
+
+        # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
+        # dall'episodio operativo corrente, poi lo passa a Gemma.
+        if episodio_aperto and episodio_attivo.get("condivisa"):
+            try:
+                with self._mx_avanzamento:
+                    self.azioni._salva_attivita_condivisa(episodio_attivo)
+            except Exception:  # noqa: BLE001 — il contesto condiviso è facoltativo
+                LOGGER.exception("Aggiornamento del residuo condiviso fallito")
+        attivita = self._attivita_condivisa()
+        # Un messaggio durante un'attività viene comunque interpretato
+        # dal Pianificatore: se è conversazione, l'episodio prosegue; se
+        # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
+        # Nessun messaggio viene classificato come comando solo perché
+        # Isola sta già facendo qualcosa.
+
+        pianificatore = getattr(self, "pianificatore", None)
+        if pianificatore is None:
+            LOGGER.warning(
+                "Pianificatore assente: richiesta di Emi instradata direttamente alla chat"
+            )
+            return self._chat(testo)      # nessun pianificatore: chat
+
+        pos, contesto_posizioni, contesto, contesto_attivita = (
+            self._prepara_contesto_planner(attivita)
+        )
+        prenotato = False
+        prenota = getattr(self, "prenota_pianificatore", None)
+        rilascia = getattr(self, "rilascia_pianificatore", None)
+
+        def _rilascia_planner() -> None:
+            nonlocal prenotato
+            if prenotato and rilascia is not None:
+                try:
+                    rilascia()
+                finally:
+                    prenotato = False
+
+        if prenota is not None:
+            inizio_prenotazione = time.perf_counter()
+            try:
+                prenotato = bool(prenota())
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Prenotazione Pianificatore fallita")
+                prenotato = False
+            LOGGER.info(
+                "LATENZA Prenotazione Pianificatore: %.2fs (%s)",
+                time.perf_counter() - inizio_prenotazione,
+                "ottenuta" if prenotato else "occupato/non disponibile",
+            )
+            if not prenotato:
+                LOGGER.warning(
+                    "Pianificatore occupato: richiesta di Emi instradata "
+                    "alla chat senza valutazione operativa"
+                )
+                return self._chat(
+                    testo,
+                    contesto_decisione=(
+                        "Stai già valutando un'altra attività e non puoi avviare "
+                        "questa nuova richiesta adesso. Dillo a Emi con parole "
+                        "tue, chiedendole di attendere un momento."
+                    ),
+                ) | {"tipo": "planner_occupato"}
+        else:
+            LOGGER.warning(
+                "Prenotazione Pianificatore non configurata: "
+                "la chiamata prosegue senza prenotazione"
+            )
+        # Durante la decisione, congela temporaneamente un episodio
+        # richiesto da Emi: il piano non deve partire da una posizione
+        # di Isola che cambia mentre Gemma sta ancora elaborando.
+        episodio_in_pausa = ""
+        if (
+            episodio_aperto
+            and isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("requester") or "emi") == "emi"
+            and str(episodio_attivo.get("status") or "") == "IN_CORSO"
+        ):
+            try:
+                with self._mx_avanzamento:
+                    corrente = getattr(self.azioni, "episode", None)
+                    if (
+                        isinstance(corrente, dict)
+                        and corrente.get("id") == episodio_attivo.get("id")
+                        and str(corrente.get("status") or "") == "IN_CORSO"
+                    ):
+                        self._sospeso = True
+                        self._sospeso_da = time.monotonic()
+                        episodio_in_pausa = str(corrente.get("id") or "")
+            except Exception:  # noqa: BLE001
+                LOGGER.exception("Pausa temporanea dell'episodio fallita")
+        if episodio_in_pausa:
+            # La posizione di partenza va letta dopo aver fermato il passo
+            # corrente, non prima dell'acquisizione del lock.
+            try:
+                presenza = leggi_presenza(
+                    getattr(self.cognizione, "uploads_dir", None))
+                pos = presenza.isola or pos
+                contesto_posizioni = contesto_presenza(presenza)
+            except Exception:  # noqa: BLE001
+                contesto_posizioni = contesto_presenza(None)
+                LOGGER.debug("Posizione di Isola non rileggibile dopo la pausa", exc_info=True)
+        inizio_pianificatore = time.perf_counter()
+        try:
+            outcome = pianificatore.plan_action(
+                testo, posizione=pos, positions=contesto_posizioni,
+                conversation=contesto,
+                attivita_condivisa=contesto_attivita,
+                valuta_conclusione_condivisa=bool(
+                    attivita and not episodio_aperto
+                ))
+        except Exception:  # noqa: BLE001
+            LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
+            outcome = None
+        finally:
+            LOGGER.info(
+                "LATENZA Pianificatore: %.2fs (esito=%s)",
+                time.perf_counter() - inizio_pianificatore,
+                "errore" if outcome is None else "risposta",
+            )
+        if outcome is None:
+            _rilascia_planner()
+            if episodio_in_pausa:
+                self._libera_sospensione()
+            return self._chat(testo)      # non raggiungibile: chat
+
+        return self._applica_esito_pianificatore(
+            testo, outcome, attivita, episodio_aperto, pos,
+            episodio_in_pausa, _rilascia_planner)
 
     def invia_in_thread(self, testo: str) -> None:
         # AFK ON riserva la chat a Isola anche per l'ingresso asincrono Qt.
