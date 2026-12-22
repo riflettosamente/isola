@@ -2810,8 +2810,8 @@ Non eseguiti: py_compile, test automatici, test filesystem, GUI o runtime Window
 - `isola_giardino.py` 1.13.0, blob `ee05dfba351066c56d4454740a27729216b1f72f`.
 - `isola_customtkinter.pyw` 1.8.23, blob `f3bcdf127e61f42d20eec2f6d73bf8ea111014e9`.
 - `isola_finestra_qt_modificato.py` 1.8.10, blob `e681b99d3abc95cbe43711c45b88a9a5cddd5370`.
-- Snapshot del codice: `926e7a54bf0bc7addb918bb5231e7c78527d216c`.
+- Snapshot del codice: `d58203607a82dfbecb730a2d81b8f2c70c24b1fe`.
 
-**Controlli statici:** da completare dopo il refetch finale dei sorgenti e dei documenti.
+**Controlli statici:** 20/20 asserzioni mirate positive dopo refetch finale dei sei file: versioni, API, controllo SHA-256, fase REVISIONE, collegamento AFK, separazione degli stati UI, documentazione e blob SHA.
 
 **Non eseguiti:** `py_compile`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
