@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** b300315d4b1fc8ebebdbef94d5db06db4fcb40fe
-**Ultimo passaggio:** istruzioni standalone specifiche per origine report_afk (Passaggio 26).
+**HEAD codice:** 357908a89b12fa96332e16c704419eee86f8d8e7
+**Ultimo passaggio:** ottimizzazione dei tab Qt Intuizioni e Desideri (Passaggio 27).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.4.2 | `28d12958ac25ab916da42ae6fe30c723330c5745` |
-| `isola_controllore.py` | 1.6.6 | `c9edae55ab16b98720528d633f84c667b04c63c8` |
+| `isola_finestra_qt_modificato.py` | 1.4.3 | `752b62b1b6761c4f6012fbfcf6fb836d27c9f0b2` |
+| `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
@@ -20,6 +20,28 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 27 — ottimizzazione tab Qt Intuizioni e Desideri
+
+**Codice:** `isola_finestra_qt_modificato.py` 1.4.3, blob
+`752b62b1b6761c4f6012fbfcf6fb836d27c9f0b2`; `isola_controllore.py`
+1.6.7, blob `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf`.
+
+- I tab Intuizioni, Desideri e Memoria vengono aggiornati solo quando selezionati; al cambio tab si riallineano subito.
+- La UI controlla la firma `mtime_ns/size` di `isola_intuizioni.jsonl`; a firma invariata riusa lo snapshot e non ripete la lettura JSONL/il lock. La cache Desideri considera anche la firma del file delle sintesi.
+- Una singola lista di intuizioni viene passata al tab attivo. `statistiche_memoria(intuizioni=...)` riutilizza lo stesso snapshot per conteggi e desideri.
+- Se `intuizioni()` restituisce `None`, la UI conserva la vista precedente e non tratta l'errore come archivio vuoto.
+- La cache delle sintesi UI è indicizzata da ID e SHA-256 del testo normalizzato, con limite di 512 voci.
+- I record sono ordinati per `updated_at`/timestamp decrescente. Le tracce DESIDERIO sono escluse dal tab Intuizioni e mostrate nel tab Desideri.
+- AVAILABLE, RESTING, EXPLORED e ARCHIVED hanno gruppi distinti. EXPLORED e ARCHIVED sono espandibili; il limite di 12 schede è per gruppo e le eccedenze sono indicate.
+- Desideri mostra le prime quattro voci con espansione completa; le fonti normalizzate duplicate non vengono accodate più volte al sintetizzatore.
+- Le schede Intuizioni e Desideri consentono la selezione e copia del testo.
+
+**Controlli statici:** da completare con refetch finale di codice e documenti.
+
+**Non eseguiti:** `py_compile`, test automatici, test GUI, test con fixture JSONL/cache o prova runtime Windows/LM Studio.
+
+---
 
 ## Passaggio 10 — stati e scritture sincronizzati nell'archivio intuizioni
 
