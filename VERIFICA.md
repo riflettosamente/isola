@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** cdda6709d3b3412fa5a86c1853987723d6565bd8
-**Ultimo passaggio:** sincronizzazione degli stati e delle scritture di `isola_intuizioni.jsonl`.
+**HEAD codice:** 80f271fcc7119e9fb77bae07dbe629b54cd24c11
+**Ultimo passaggio:** sintesi, deduplicazione e protezione delle intuizioni archiviate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.37 | `15f2e20f2d65b5ca57f457afe8857ab08931a3a5` |
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.4 | `d96a6de3076f8a012eb6f8ee06dfeff4ec6bc1b2` |
+| `isola_cognitive_engine.py` | 0.9.5 | `e38872b2c05bab7bfd319323545c8d683a2f8529` |
 | `isola_finestra_qt_modificato.py` | 1.3.9 | `67ebfa7f7e606a7285a9398ea5b66de6ca98df48` |
 | `isola_controllore.py` | 1.6.0 | `d8d40dd78569ac13dfb417ff3f8e8aa2ab321aeb` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
@@ -27,7 +27,7 @@
 - `isola_memoria.py` v0.3.2: introdotto `LOCK_INTUIZIONI`, RLock condiviso nello stesso processo.
 - `isola_cognitive_engine.py` v0.9.4: `_finalize_thought_traces()` protegge l'intera transazione di aggiornamento dell'archivio.
 - `isola_strumento_memoria_cognitiva.py` v0.3.6: lettura, modifica e sostituzione atomica sono protette dallo stesso lock.
-- Il tool usa `AVAILABLE`/`RESTING` come stati aperti e `ARCHIVED` come stato chiuso. `UNEXPLORED` resta accettato come alias storico; `EXPLORED` è escluso dai filtri di lettura/selezione. La protezione dal ri-consolidamento dei record archiviati resta nella fase successiva.
+- Il tool usa `AVAILABLE`/`RESTING` come stati aperti e `ARCHIVED` come stato chiuso. `UNEXPLORED` resta accettato come alias storico; `EXPLORED` è escluso dai filtri di lettura/selezione. La protezione dal ri-consolidamento è stata completata nel passaggio successivo: ARCHIVED, EXPLORED e archived_at vengono esclusi prima del matching.
 - Nessuna migrazione o cancellazione dei record esistenti. La cache del motore rileva le sostituzioni esterne tramite `mtime_ns` e dimensione del file.
 - Il lock è valido tra thread dello stesso processo, non tra processi Python distinti.
 
@@ -1857,3 +1857,21 @@ test SQLite reale o prova runtime Windows.
 **Controlli statici:** 9 controlli mirati positivi su struttura, deleghe e rami principali.
 
 **Non eseguiti:** `py_compile`, test automatici, test di integrazione o prova runtime Windows/LM Studio.
+
+
+## Passaggio 11 — sintesi e consolidamento sicuro delle intuizioni
+
+**Codice:** `isola_cognitive_engine.py` v0.9.5  
+**Commit codice finale:** `80f271fcc7119e9fb77bae07dbe629b54cd24c11`  
+**Blob:** `e38872b2c05bab7bfd319323545c8d683a2f8529`
+
+- L'interprete semantico esistente produce anche una sintesi fedele in una o due frasi nella stessa chiamata già prevista. Nessun nuovo motore o round-trip LLM.
+- `intuition_desire` conserva la sintesi (massimo 360 caratteri); `theme` e `category_free` restano campi separati. Se la sintesi manca, fallback sul pensiero originale (massimo 600 caratteri).
+- Il consolidamento ignora `ARCHIVED`, `EXPLORED` e ogni record con `archived_at` prima del confronto. Questi record non possono essere riaperti dal matching.
+- Deduplicazione: similarità almeno 0.84; in aggiunta, tema e categoria canonica identici consentono il consolidamento con similarità almeno 0.60. I record storici sono confrontati anche con il pensiero originale.
+- `updated_at` viene aggiornato sia alla creazione sia al consolidamento.
+- Nessuna migrazione o cancellazione dei record esistenti. La fase di scoring è rimasta invariata.
+
+**Controlli statici:** 12/12 verifiche mirate positive su versione, prompt/parsing, propagazione della sintesi, fallback, campi conservati, esclusione degli archiviati, soglie e timestamp.
+
+**Non eseguiti:** `py_compile`, test automatici con fixture, test di regressione sugli archivi reali o prova runtime Windows/LM Studio.
