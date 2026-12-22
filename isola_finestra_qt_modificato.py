@@ -1929,7 +1929,7 @@ class FinestraQt(QMainWindow):
             operazione = str(vista.get("display") or obiettivo).strip()
             self.stato_attivita_isola_giardino.setText("ISOLA STA LAVORANDO NEL GIARDINO")
             self.dettaglio_stato_attivita_isola_giardino.setText(
-                f"{obiettivo}\\n\\nOperazione corrente: {operazione}"
+                f"{obiettivo}\n\nOperazione corrente: {operazione}"
             )
         else:
             self.stato_attivita_isola_giardino.setText(
