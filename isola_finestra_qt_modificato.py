@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.9
+version: 1.4.0
+
+1.4.0 — CACHE DESIDERI AGGIORNATA ALLA SORGENTE
+  La UI valida sintesi ed esclusioni contro il testo corrente della traccia;
+  una variazione della sorgente mostra ATTESA e richiede una nuova sintesi.
 
 1.3.9 — CHIUSURA SESSIONE HTTP VISIONE WEB
   Dopo l'arresto dei worker della Conversazione, il coordinatore chiude
@@ -2468,12 +2472,12 @@ class FinestraQt(QMainWindow):
             tid = str(r.get("id") or "")
             fonte = " ".join(str(r.get("intuition_desire") or "").split())
             try:
-                sintesi = self.ctrl.sintesi_di(tid) if tid else ""
+                sintesi = self.ctrl.sintesi_di(tid, fonte) if tid else ""
             except Exception:  # noqa: BLE001
                 sintesi = ""
             if not sintesi and tid:
                 try:
-                    if self.ctrl.desiderio_escluso(tid):
+                    if self.ctrl.desiderio_escluso(tid, fonte):
                         esclusi += 1
                         continue
                 except Exception:  # noqa: BLE001
