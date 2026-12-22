@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `fd9b0cfc7f5f10993b35af46aca2e6b85b314754` (correzioni post-Passaggio 90).
-**Ultimo aggiornamento:** Passaggio 91, richiesta autoriale di validazione e registro Attività atomici.
+**Snapshot codice verificato:** `fcf29ca9d718ca8c6bb37b7e183f74f0dbf8b2c8` (sorgenti Passaggio 91).
+**Ultimo passaggio:** Passaggio 91, richiesta autoriale di validazione e registro Attività atomici.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
