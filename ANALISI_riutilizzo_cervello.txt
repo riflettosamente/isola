@@ -47,7 +47,7 @@ PASSAGGIO 27 — OTTIMIZZAZIONE TAB INTUIZIONI E DESIDERI (QT)
 - `isola_controllore.py` v1.6.7: `statistiche_memoria(intuizioni=None)` mantiene la compatibilità delle chiamate esistenti e accetta uno snapshot già caricato per evitare una seconda lettura.
 - Nessun nuovo archivio, nessuna modifica al motore cognitivo, ai prompt o ai parametri LLM.
 
-**Controlli statici:** da completare con refetch finale di sorgenti e documentazione; verificare firme, callsite, filtri, ordinamento, limiti, callback di espansione e versioni.
+**Controlli statici:** 23/23 asserzioni mirate positive dopo refetch finale: versioni e blob, guardia su None, lettura condizionata alla firma, aggiornamento lazy/on-demand, snapshot condiviso, cache ID+hash, stati EXPLORED/ARCHIVED, limiti per gruppo, toggle desideri, deduplica fonti, ordinamento e selezionabilità.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test con fixture JSONL/cache o prova runtime Windows/LM Studio.
 
@@ -55,9 +55,9 @@ STATO CORRENTE DEI MODULI PRINCIPALI
 
 MODULO                           VERSIONE   RUOLO
 isola_customtkinter.pyw          1.8.13     Shell, costruzione e wiring
-isola_controllore.py             1.6.6      Controllore, AFK, report,
+isola_controllore.py             1.6.7      Controllore, AFK, report,
                                              worker e coordinamento
-isola_finestra_qt_modificato.py  1.4.2      UI PySide6, AFK e stato AZIONI
+isola_finestra_qt_modificato.py  1.4.3      UI PySide6, AFK e stato AZIONI
 isola_pianificatore.py           0.17.7     Decisioni Gemma per azioni
 isola_azioni.py                  0.12.3     Episodi operativi e passi
 isola_conversazione.py           0.5.38     Chat, prompt, strumenti e report isolati
