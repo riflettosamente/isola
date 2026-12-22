@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice:** cdf812081a4f7ce290ccc6e623e9c5d42f300d18
-**Ultimo passaggio:** il Controllore scarta le sintesi desideri troncate e rispetta il limite dei tentativi.
+**HEAD codice:** 9084d11a2e2af65a9da9f6813c4a1bd839be7956
+**Ultimo passaggio:** la chat Qt accorpa gli aggiornamenti token e assesta altezza e scroll del fumetto al termine dello streaming.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.6 | `1bab8bc2719ad419a5ce7b822654f0bc0f019864` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.5 | `e38872b2c05bab7bfd319323545c8d683a2f8529` |
-| `isola_finestra_qt_modificato.py` | 1.4.0 | `d0cf91408e78128d81ce6cdf087c6a1d380a3139` |
+| `isola_finestra_qt_modificato.py` | 1.4.1 | `3a56291a679700b6a8c0cf504a701a15c9316938` |
 | `isola_controllore.py` | 1.6.3 | `b7d46a43aae795a641059a41eab34f1a58b57a4e` |
 | `isola_customtkinter.pyw` | 1.8.12 | `0c685f902dee558237d8769b619d0c94ef0637e0` |
 | `isola_memoria.py` | 0.3.3 | `eae274488b6f994ed9ab79e0cd4619bf6471d57d` |
@@ -1927,3 +1927,20 @@ test SQLite reale o prova runtime Windows.
 - `isola_llm.py` non è stato modificato: `_post_json()` espone già `finish_reason`.
 - Nessuna modifica a budget token, temperatura o parametri globali.
 - Non eseguiti: `py_compile`, test automatici, test simulato `finish_reason=length` o runtime Windows/LM Studio.
+
+
+## Passaggio 17 — streaming chat Qt e stabilità dell'ultima riga
+
+**Codice:** `isola_finestra_qt_modificato.py` v1.4.1  
+**Commit:** `9084d11a2e2af65a9da9f6813c4a1bd839be7956`  
+**Blob:** `3a56291a679700b6a8c0cf504a701a15c9316938`
+
+- I frammenti token vengono accorpati in batch da 24 ms prima di aggiornare QLabel e layout.
+- Il buffer viene scaricato all'arrivo della risposta finale; il reset dell'anteprima lo svuota.
+- Altezza del fumetto aumentata di 6 px per compensare il clipping verticale.
+- Dopo la finalizzazione, un callback sul ciclo Qt successivo ricalcola dimensioni/geometria e porta lo scroll in fondo.
+- Worker, modello, parametri LLM, markup e contenuto dei token invariati.
+
+**Controlli statici:** da completare con refetch finale di sorgente e documenti.
+
+**Non eseguiti:** `py_compile`, test GUI automatizzati o prova runtime Windows/LM Studio.
