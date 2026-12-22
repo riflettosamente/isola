@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.11
+version: 1.8.12
+
+1.8.12 — SESSIONE HTTP VISIONE WEB
+  Espone l'istanza Visione Web nel dizionario dei servizi, così il
+  coordinatore Qt può chiuderne la sessione dopo l'arresto dei worker.
 
 1.8.11 — FIX CONCLUSIONE ATTIVITÀ CORPOREA
   Il callback _aggiorna_interazione usa il Controllore catturato
@@ -1312,6 +1316,7 @@ def costruisci(
     # 7 funzioni, tutte SYNC. La ricerca web ha un doppio import
     # nel tool: prova `ddgs` e poi `duckduckgo_search`. Sul PC
     # dell'utente e' presente solo il secondo, e il fallback copre.
+    _vw = None
     try:
         # FASE 4-C: il modulo e' nostro, non piu' owui_*
         from isola_strumento_visione_web import Tools as _VisioneWeb
@@ -1728,6 +1733,7 @@ def costruisci(
         "ponte": ponte,
         "pianificatore": pianificatore,
         "strumenti": strumenti_registrati,
+        "visione_web": _vw,
         "ciclo_ponte": ciclo_ponte,
     }
 
