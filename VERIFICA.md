@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `main`
-**HEAD codice e documentazione:** 580b59a506623d1d8e2b43374aeb772d4c809bb5
+**HEAD codice e documentazione:** 936e05573311cf6d1e52b97cca0aba7b5d874549
 **Ultimo passaggio:** prima interfaccia del Giardino delle Possibilità (Passaggio 31).
 
 | File | Versione | Blob SHA |
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.17.7 | `bc4b952b795d8d4ddbba393c39ea148f3ca0147e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.11 | `7a7da2f0bcae07cdfa27abd78122def61e1dcf17` |
-| `isola_finestra_qt_modificato.py` | 1.4.8 | `03c2becb2dfc0c8ce01e9a3f046a16e8719e45f9` |
+| `isola_finestra_qt_modificato.py` | 1.4.8 | `246ecd9e9efcef378d59f1bcd91d78a3547fd6cb` |
 | `isola_controllore.py` | 1.6.7 | `7e41eca91dc6b5dc15911641da107ac9b3a5eaaf` |
 | `isola_customtkinter.pyw` | 1.8.13 | `aeb19cd774d53ed724ffec5007b3022f091c6554` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
