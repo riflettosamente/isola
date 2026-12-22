@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.31
+version: 1.8.32
+
+1.8.32 — AUTORIZZAZIONE ATOMICA DELLE SCRITTURE DEL GIARDINO
+  Ogni modifica documentale, registrazione e consegna cognitiva passa
+  dal Controllore; messaggi e scritture si serializzano su un gate breve,
+  che non viene mantenuto durante letture o generazioni.
 
 1.8.31 — SEPARAZIONE DEL CICLO CONSULTAZIONE/EPISODIO FISICO
   La consultazione mantiene il contesto operativo del Giardino anche se
@@ -917,6 +922,16 @@ class CicloPonte:
             LOGGER.exception("Ingresso nel contesto operativo del Giardino fallito")
             return
 
+        def esegui_operazione_giardino(funzione, *args, **kwargs):
+            autorizzata, risultato_operazione = ctrl.esegui_operazione_giardino_afk(
+                episode_id, lambda: funzione(*args, **kwargs)
+            )
+            if not autorizzata:
+                raise RuntimeError(
+                    "Operazione del Giardino interrotta prima della scrittura documentale."
+                )
+            return risultato_operazione
+
         def episodio_corrente() -> bool:
             episodio = getattr(self.azioni, "episode", None)
             return (
@@ -965,6 +980,7 @@ class CicloPonte:
             risultato = archivio.consulta_materiale_testuale(
                 episode_id=episode_id, cancel_check=annullata,
                 stato_callback=aggiorna_stato,
+                write_guard=lambda callback: esegui_operazione_giardino(callback),
             )
             if not risultato:
                 if not annullata():
@@ -981,15 +997,19 @@ class CicloPonte:
             titolo = str(risultato.get("titolo") or "Materiale del Giardino")
             materiale_corrente = materiale
             titolo_corrente = titolo
-            if episodio_corrente():
-                self.azioni.episode["risultato_giardino"] = risultato
-                pubblica("COMPLETATA", materiale, titolo)
-
-            # Il materiale letto resta disponibile per la successiva riflessione
-            # cognitiva; il gate del Controllore sospende i Pensieri nel Giardino.
+            # La pubblicazione del risultato e la consegna cognitiva sono
+            # sincronizzate con il ritorno di Emi, come le scritture su disco.
             consegna = getattr(self.cognizione, "imposta_contesto_giardino", None)
+
+            def registra_e_consegna_risultato():
+                if episodio_corrente():
+                    self.azioni.episode["risultato_giardino"] = risultato
+                return consegna(risultato) if callable(consegna) else None
+
+            esito_consegna = esegui_operazione_giardino(registra_e_consegna_risultato)
+            pubblica("COMPLETATA", materiale, titolo)
             if callable(consegna):
-                if consegna(risultato):
+                if esito_consegna:
                     LOGGER.info("Materiale del Giardino accodato per la successiva riflessione: %s", titolo)
                 else:
                     LOGGER.warning("Materiale letto ma non accodato: coda del Motore Cognitivo piena")
@@ -1024,7 +1044,7 @@ class CicloPonte:
                 decisione = str(valutazione.get("decisione") or "").strip()
                 motivazione = str(valutazione.get("motivazione") or "").strip()
                 prossimo = str(valutazione.get("prossimo_passaggio") or "").strip()
-                archivio.registra_attivita_isola(
+                esegui_operazione_giardino(archivio.registra_attivita_isola, 
                     operazione="VALUTAZIONE_SUGGESTIONE", materiale="SUGGESTIONE",
                     identificativo=identificativo, titolo=titolo, esito=decisione,
                     dettagli=motivazione + ("\nProssimo passaggio: " + prossimo if prossimo else ""),
@@ -1045,7 +1065,7 @@ class CicloPonte:
                     decisione=decisione,
                     operazione="Registrazione della decisione nel diario della suggestione.",
                 )
-                applicazione = archivio.applica_valutazione_suggestione(contesto, valutazione)
+                applicazione = esegui_operazione_giardino(archivio.applica_valutazione_suggestione, contesto, valutazione)
                 if not applicazione.get("gia_applicata"):
                     dettagli = motivazione
                     aspetto = str(valutazione.get("aspetto_da_ripensare") or "").strip()
@@ -1053,7 +1073,7 @@ class CicloPonte:
                         dettagli += "\nAspetto da ripensare: " + aspetto
                     if prossimo:
                         dettagli += "\nProssimo passaggio: " + prossimo
-                    archivio.registra_attivita_isola(
+                    esegui_operazione_giardino(archivio.registra_attivita_isola, 
                         operazione="APPLICAZIONE_DECISIONE", materiale="SUGGESTIONE",
                         identificativo=identificativo, titolo=titolo,
                         esito=f"{decisione} · {applicazione.get('stato', '')}",
@@ -1073,8 +1093,8 @@ class CicloPonte:
                         operazione="Isola sta trasformando la suggestione in un progetto narrativo nella fase INNESCO.",
                     )
                     try:
-                        avvio = archivio.crea_racconto_da_suggestione(contesto, valutazione)
-                        archivio.registra_attivita_isola(
+                        avvio = esegui_operazione_giardino(archivio.crea_racconto_da_suggestione, contesto, valutazione)
+                        esegui_operazione_giardino(archivio.registra_attivita_isola, 
                             operazione="AVVIO_RACCONTO", materiale="RACCONTO",
                             identificativo=str(avvio.get("id") or ""),
                             titolo=str(avvio.get("titolo") or titolo),
@@ -1119,11 +1139,11 @@ class CicloPonte:
                                     "SALVATAGGIO_RIELABORAZIONE_IN_CORSO", materiale, titolo,
                                     operazione="Creazione della copia precedente e salvataggio della nuova stesura.",
                                 )
-                                salvataggio = archivio.applica_rielaborazione_suggestione(
+                                salvataggio = esegui_operazione_giardino(archivio.applica_rielaborazione_suggestione, 
                                     contesto, valutazione, proposta
                                 )
                                 if not salvataggio.get("gia_applicata"):
-                                    archivio.registra_attivita_isola(
+                                    esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                         operazione="RIELABORAZIONE_SUGGESTIONE",
                                         materiale="SUGGESTIONE",
                                         identificativo=identificativo, titolo=titolo,
@@ -1164,11 +1184,11 @@ class CicloPonte:
                                                 contesto_riletto, precedente, cancel_check=annullata
                                             )
                                             if autovalutazione and not annullata():
-                                                applicazione_auto = archivio.applica_autovalutazione_rielaborazione(
+                                                applicazione_auto = esegui_operazione_giardino(archivio.applica_autovalutazione_rielaborazione, 
                                                     contesto_riletto, autovalutazione
                                                 )
                                                 if not applicazione_auto.get("gia_applicata"):
-                                                    archivio.registra_attivita_isola(
+                                                    esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                                         operazione="RIELABORAZIONE_SUGGESTIONE",
                                                         materiale="SUGGESTIONE",
                                                         identificativo=identificativo, titolo=titolo,
@@ -1255,8 +1275,8 @@ class CicloPonte:
                                 dettaglio="La nota resta DA_ESAMINARE; Isola non avvia scrittura o ideazione.",
                             )
                         return
-                    esito_nota = archivio.applica_valutazione_nota_emi(identificativo, proposta_nota)
-                    archivio.registra_attivita_isola(
+                    esito_nota = esegui_operazione_giardino(archivio.applica_valutazione_nota_emi, identificativo, proposta_nota)
+                    esegui_operazione_giardino(archivio.registra_attivita_isola, 
                         operazione="VALUTAZIONE_NOTA_EMI", materiale="RACCONTO",
                         identificativo=identificativo, titolo=titolo,
                         esito=esito_nota.get("decisione", ""),
@@ -1304,11 +1324,11 @@ class CicloPonte:
                             else None
                         )
                         if valutazione_comparativa and not annullata():
-                            esito_comparativo = archivio.applica_valutazione_comparativa_manoscritto(
+                            esito_comparativo = esegui_operazione_giardino(archivio.applica_valutazione_comparativa_manoscritto, 
                                 contesto_comparativo, versione_precedente, valutazione_comparativa
                             )
                             try:
-                                archivio.registra_attivita_isola(
+                                esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                     operazione="RILETTURA_COMPARATIVA_RACCONTO",
                                     materiale="RACCONTO", identificativo=identificativo,
                                     titolo=titolo,
@@ -1380,10 +1400,10 @@ class CicloPonte:
                                     "SALVATAGGIO_REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
                                     operazione="Isola conserva la versione precedente e applica la revisione.",
                                 )
-                                salvataggio_revisione = archivio.applica_revisione_manoscritto(
+                                salvataggio_revisione = esegui_operazione_giardino(archivio.applica_revisione_manoscritto, 
                                     contesto_revisione, proposta_revisione
                                 )
-                                archivio.registra_attivita_isola(
+                                esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                     operazione="REVISIONE_RACCONTO", materiale="RACCONTO",
                                     identificativo=identificativo, titolo=titolo,
                                     esito=(
@@ -1451,10 +1471,10 @@ class CicloPonte:
                             operazione="Dossier ideativo pronto; Isola verifica l'innesco prima di conservarlo.",
                         )
                         if not annullata():
-                            applicazione_ideazione = archivio.applica_ideazione_racconto(
+                            applicazione_ideazione = esegui_operazione_giardino(archivio.applica_ideazione_racconto, 
                                 contesto_racconto, proposta_ideazione
                             )
-                            archivio.registra_attivita_isola(
+                            esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                 operazione="IDEAZIONE_RACCONTO", materiale="RACCONTO",
                                 identificativo=identificativo, titolo=titolo,
                                 esito="Dossier ideativo salvato; fase BOZZETTO",
@@ -1527,10 +1547,10 @@ class CicloPonte:
                                 "SALVATAGGIO_SCRITTURA_IN_CORSO", materiale, titolo,
                                 operazione="Isola conserva la versione precedente e aggiunge il nuovo passaggio.",
                             )
-                            salvataggio_scrittura = archivio.applica_passaggio_racconto(
+                            salvataggio_scrittura = esegui_operazione_giardino(archivio.applica_passaggio_racconto, 
                                 contesto_racconto, proposta_scrittura
                             )
-                            archivio.registra_attivita_isola(
+                            esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                 operazione="SCRITTURA_RACCONTO", materiale="RACCONTO",
                                 identificativo=identificativo, titolo=titolo,
                                 esito=(
@@ -1572,10 +1592,10 @@ class CicloPonte:
                                         if callable(valutatore) and not annullata() else None
                                     )
                                     if valutazione and not annullata():
-                                        applicazione_rilettura = archivio.applica_valutazione_manoscritto(
+                                        applicazione_rilettura = esegui_operazione_giardino(archivio.applica_valutazione_manoscritto, 
                                             contesto_rilettura, valutazione
                                         )
-                                        archivio.registra_attivita_isola(
+                                        esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                             operazione="RILETTURA_RACCONTO",
                                             materiale="RACCONTO",
                                             identificativo=identificativo,
@@ -1622,23 +1642,23 @@ class CicloPonte:
                                                     if callable(riflettore) and not annullata() else None
                                                 )
                                                 if proposta_riflessione and not annullata():
-                                                    applicazione_riflessione = archivio.applica_riflessione_autoriale_racconto(
+                                                    applicazione_riflessione = esegui_operazione_giardino(archivio.applica_riflessione_autoriale_racconto, 
                                                         contesto_riflessione, proposta_riflessione
                                                     )
                                                     if applicazione_riflessione.get("prossima_azione") == "mantieni_in_pausa":
-                                                        pausa = archivio.metti_racconto_in_pausa(
+                                                        pausa = esegui_operazione_giardino(archivio.metti_racconto_in_pausa, 
                                                             identificativo,
                                                             applicazione_riflessione.get("punto_ripresa", ""),
                                                             motivo="Pausa autoriale scelta da Isola dopo la rilettura e la riflessione.",
                                                         )
-                                                        archivio.registra_attivita_isola(
+                                                        esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                                             operazione="PAUSA", materiale="RACCONTO",
                                                             identificativo=identificativo, titolo=titolo,
                                                             esito="Racconto messo in pausa su decisione autoriale.",
                                                             dettagli=str(pausa.get("punto_ripresa") or ""),
                                                             episode_id=episode_id,
                                                         )
-                                                    archivio.registra_attivita_isola(
+                                                    esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                                         operazione="RIFLESSIONE_RACCONTO",
                                                         materiale="RACCONTO",
                                                         identificativo=identificativo,
