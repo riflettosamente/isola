@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.27
+version: 1.8.28
+
+1.8.28 — CICLO AUTORIALE CONTINUATIVO
+  Dopo la rilettura critica integra una riflessione persistente e il prossimo intervento.
 
 1.8.27 — IDEAZIONE DEL PROGETTO NARRATIVO
   Il ciclo AFK sviluppa i progetti INNESCO/IDEAZIONE prima della scrittura.
@@ -1484,6 +1487,62 @@ class CicloPonte:
                                                 "Rilettura completata; nessuna modifica automatica al testo."
                                             ),
                                         )
+                                        # La riflessione viene formulata sullo stato
+                                        # effettivamente persistito dopo la rilettura.
+                                        if not annullata():
+                                            try:
+                                                contesto_riflessione = archivio.leggi_racconto(identificativo)
+                                                contesto_riflessione["sola_lettura"] = True
+                                                pubblica(
+                                                    "RIFLESSIONE_AUTORIALE_IN_CORSO", materiale, titolo,
+                                                    operazione="Isola riflette sul lavoro appena scritto e sceglie il prossimo intervento.",
+                                                )
+                                                riflettore = getattr(
+                                                    self.cognizione, "rifletti_sul_lavoro_racconto", None
+                                                )
+                                                proposta_riflessione = (
+                                                    riflettore(contesto_riflessione, cancel_check=annullata)
+                                                    if callable(riflettore) and not annullata() else None
+                                                )
+                                                if proposta_riflessione and not annullata():
+                                                    applicazione_riflessione = archivio.applica_riflessione_autoriale_racconto(
+                                                        contesto_riflessione, proposta_riflessione
+                                                    )
+                                                    archivio.registra_attivita_isola(
+                                                        operazione="RIFLESSIONE_RACCONTO",
+                                                        materiale="RACCONTO",
+                                                        identificativo=identificativo,
+                                                        titolo=titolo,
+                                                        esito="Riflessione autoriale conservata",
+                                                        dettagli=(
+                                                            str(proposta_riflessione.get("riflessione") or "")
+                                                            + "\nProssima azione: "
+                                                            + str(applicazione_riflessione.get("prossima_azione") or "")
+                                                            + "\nPunto di ripresa: "
+                                                            + str(applicazione_riflessione.get("punto_ripresa") or "")
+                                                        ),
+                                                        episode_id=episode_id,
+                                                    )
+                                                    pubblica(
+                                                        "RIFLESSIONE_AUTORIALE_SALVATA", materiale, titolo,
+                                                        prossima_azione=applicazione_riflessione.get("prossima_azione", ""),
+                                                        punto_ripresa=applicazione_riflessione.get("punto_ripresa", ""),
+                                                        riflessione=proposta_riflessione.get("riflessione", ""),
+                                                        motivazione=proposta_riflessione.get("motivazione", ""),
+                                                        operazione="Riflessione aggiunta al diario e prossimo intervento conservato nei metadati. Nessuna modifica al manoscritto.",
+                                                    )
+                                                elif not annullata():
+                                                    pubblica(
+                                                        "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE", materiale, titolo,
+                                                        dettaglio="La riflessione non è stata completata; manoscritto e rilettura restano conservati.",
+                                                    )
+                                            except Exception:
+                                                LOGGER.exception("Riflessione autoriale non completata")
+                                                if not annullata():
+                                                    pubblica(
+                                                        "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE", materiale, titolo,
+                                                        dettaglio="La riflessione non è stata applicata; manoscritto e rilettura restano conservati.",
+                                                    )
                                     elif not annullata():
                                         pubblica(
                                             "AUTORILETTURA_RACCONTO_NON_DISPONIBILE", materiale, titolo,
