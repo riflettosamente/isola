@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (22-12-2026)
 
 **Branch:** `passaggio-71-revisione-manoscritto`
-**Snapshot codice verificato:** 8fc6b3f8c5c32fb486e2afbd507e07ae33e42f33
+**Snapshot codice verificato:** c72db5c3eabe2a598f6debe70e5032f79cf802fc
 **Ultimo passaggio:** revisione autoriale del manoscritto dopo una critica pendente (Passaggio 71).
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.23 | `9a8ff27db194ec402c635ee27326d300e9ab28c2` |
 | `isola_finestra_qt_modificato.py` | 1.8.11 | `8860c515d5388f9aa070eb935020b8976ae4c38f` |
-| `isola_giardino.py` | 1.14.0 | `055d0aecb77b08b04467b2bf4ddfccb47a8f164f` |
+| `isola_giardino.py` | 1.14.0 | `f7dc303ca77521401b113e211d4be84fd0dc3a53` |
 | `isola_controllore.py` | 1.8.0 | `507eae0b7669a119d135ff4d88610463b01538fe` |
 | `isola_customtkinter.pyw` | 1.8.24 | `55ae6c0161c0bb9b5874653a3da91f394771d535` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -26,10 +26,10 @@
 
 **Codice sul branch `passaggio-71-revisione-manoscritto`:**
 - `isola_cognitive_engine.py` 0.9.23, blob `9a8ff27db194ec402c635ee27326d300e9ab28c2`.
-- `isola_giardino.py` 1.14.0, blob `055d0aecb77b08b04467b2bf4ddfccb47a8f164f`.
+- `isola_giardino.py` 1.14.0, blob `f7dc303ca77521401b113e211d4be84fd0dc3a53`.
 - `isola_customtkinter.pyw` 1.8.24, blob `55ae6c0161c0bb9b5874653a3da91f394771d535`.
 - `isola_finestra_qt_modificato.py` 1.8.11, blob `8860c515d5388f9aa070eb935020b8976ae4c38f`.
-- Snapshot del codice: `8fc6b3f8c5c32fb486e2afbd507e07ae33e42f33`.
+- Snapshot del codice: `c72db5c3eabe2a598f6debe70e5032f79cf802fc`.
 
 **Controlli statici sul branch:** 14/14 asserzioni di coerenza positive dopo refetch dei sei file.\n\n**Verifiche da completare nell'ambiente locale:**
 - Verificare che il motore produca una proposta integrale non salvata solo per una critica `richiede_revisione`.
