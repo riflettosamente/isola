@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit Passaggio 52 5077adae5b31950cc9fdfab5b8a04fe14ef29758.
+- Snapshot del codice analizzato: commit Passaggio 52 7afa9b037b9dad9009b9f786e955916bea1e6179.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino; le immagini e la riflessione creativa autonoma restano fasi successive.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
@@ -171,7 +171,7 @@ PASSAGGIO 41 — COERENZA TRA MOVIMENTO AFK E POSIZIONE
 - Se non è indicata una destinazione, l'attività resta locale e la posizione non viene dedotta dal testo della frase. Nessuna modifica alla UI, alla fonte di verità corporea o al comportamento delle attività non-AFK.
 - Nessun nuovo file, database, motore decisionale o chiamata LLM.
 
-**Controlli statici:** da completare con refetch finale di sorgenti e documentazione.
+**Controlli statici:** 11/11 asserzioni mirate positive dopo refetch finale; nessun test runtime dichiarato.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
