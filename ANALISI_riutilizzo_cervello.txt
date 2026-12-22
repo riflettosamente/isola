@@ -333,7 +333,7 @@ PASSAGGIO 28 — PRIORITÀ TRACCE ATTIVE E CAMBIO TAB NON FORZATO
 - `_cambia_tab()` usa `_aggiorna_pannelli(forza=False)`: il tab selezionato viene riallineato attraverso le firme, senza ricostruire inutilmente i pannelli Azioni e Casa né forzare il rendering del tab cognitivo se i dati non sono cambiati.
 - Nessuna modifica al controller, al motore cognitivo, agli archivi o ai parametri LLM.
 
-**Controlli statici:** 16/16 asserzioni mirate positive dopo refetch finale; nessun test runtime dichiarato.
+**Controlli statici:** 17/17 asserzioni mirate positive dopo refetch finale; nessun test runtime dichiarato.
 
 **Non eseguiti:** `py_compile`, test automatici, test GUI o prova runtime Windows/LM Studio.
 
@@ -3228,7 +3228,7 @@ PASSAGGIO 52 — MATERIALE SCELTO E CONSULTAZIONE VISIBILE NEL GIARDINO
 - `isola_finestra_qt_modificato.py` passa alla versione 1.8.3. Il pannello Attività di Isola mostra distintamente «Ha scelto di consultare», «Sta consultando» e «Consultazione completata», con titolo e tipo del materiale.
 - Il pannello non dichiara che Isola abbia riflettuto sul materiale o aperto/cliccato una pagina: mostra soltanto selezione, lettura avviata e risultato completato dal servizio documentale.
 
-**Controlli statici:** 16/16 asserzioni mirate positive dopo refetch finale.
+**Controlli statici:** 17/17 asserzioni mirate positive dopo refetch finale.
 **Non eseguiti:** `py_compile`, test automatici, test GUI, test filesystem o prova runtime Windows/LM Studio.
 
 
