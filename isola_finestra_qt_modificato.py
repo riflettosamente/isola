@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.3.8
+version: 1.3.9
+
+1.3.9 — CHIUSURA SESSIONE HTTP VISIONE WEB
+  Dopo l'arresto dei worker della Conversazione, il coordinatore chiude
+  la sessione HTTP persistente della Visione Web. Se i worker non sono
+  terminati, la sessione resta aperta per non interrompere richieste vive.
 
 1.3.8 — CONSOLIDAMENTO UI E RIMOZIONE MODULI LEGACY
   Costanti e helper prima importati da isola_ui sono ora locali; il
@@ -2713,15 +2718,29 @@ def spegni_rieppilogo(pezzi: dict, controllore: Any) -> bool:
 
     chiusura_completa = True
     conversazione = pezzi.get("conversazione")
+    conversazione_chiusa = True
     if conversazione is not None:
         try:
             esito = conversazione.chiudi()
             if esito is False:
+                conversazione_chiusa = False
                 chiusura_completa = False
                 print("ARRESTO INCOMPLETO: Conversazione non conferma la chiusura.")
         except Exception as errore:  # noqa: BLE001
+            conversazione_chiusa = False
             chiusura_completa = False
             print(f"ARRESTO INCOMPLETO: errore chiudendo Conversazione: {errore}")
+
+    # La Visione Web usa una requests.Session propria. Si chiude solo
+    # dopo la conferma che i worker della Conversazione sono terminati:
+    # in caso contrario potrebbe interrompere una risposta ancora letta.
+    visione_web = pezzi.get("visione_web")
+    if visione_web is not None and conversazione_chiusa:
+        try:
+            visione_web.chiudi()
+        except Exception as errore:  # noqa: BLE001
+            chiusura_completa = False
+            print(f"ARRESTO INCOMPLETO: errore chiudendo Visione Web: {errore}")
 
     # Conversazione.chiudi() chiude gia' la Memoria che le e' stata
     # passata da costruisci(). Chiudiamo a parte solo un'eventuale istanza
