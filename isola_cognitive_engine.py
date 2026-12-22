@@ -1713,7 +1713,7 @@ class IsolaCognitiveEngine:
                     and tema_traccia.casefold() == old_theme.casefold()
                     and category
                     and old_category == category
-                    and similarita >= 0.45
+                    and similarita >= 0.60
                 )
                 if similarita < 0.84 and not stesso_tema_categoria:
                     continue
