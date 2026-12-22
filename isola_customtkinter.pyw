@@ -1,8 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.34
+version: 1.8.35
 
-1.8.34 — DECISIONE AUTORIALE DI VALIDAZIONE
+1.8.35 — CORREZIONI VALIDAZIONE E REGISTRO
+  Corregge il parametro materiale nel completamento e i separatori testuali.
   La riflessione di Isola può chiedere all'Archivio l'ingresso in VALIDAZIONE.
 
 1.8.33 — VALIDAZIONE FINALE DEI RACCONTI
@@ -1529,9 +1530,9 @@ class CicloPonte:
                                 esito=registrazione.get("decisione", ""),
                                 dettagli=(
                                     str(valutazione_finale.get("motivazione") or "")
-                                    + "\\nControlli: "
+                                    + "\nControlli: "
                                     + "; ".join(valutazione_finale.get("controlli") or [])
-                                    + "\\nCriticità: "
+                                    + "\nCriticità: "
                                     + "; ".join(valutazione_finale.get("criticita") or [])
                                 ),
                                 episode_id=episode_id,
@@ -1544,7 +1545,7 @@ class CicloPonte:
                                 )
                                 esegui_operazione_giardino(
                                     archivio.registra_attivita_isola,
-                                    operazione="COMPLETAMENTO_RACCONTO", material="RACCONTO",
+                                    operazione="COMPLETAMENTO_RACCONTO", materiale="RACCONTO",
                                     identificativo=identificativo, titolo=titolo,
                                     esito="COMPLETATO",
                                     dettagli="Il manoscritto ha superato la validazione finale.",
