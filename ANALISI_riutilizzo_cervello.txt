@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: Passaggio 75, commit sorgenti `b95e38e24ce207ee5a2b9403bc05cdd111ebc7bd` su `main`.
+- Snapshot del codice analizzato: Passaggio 75, ultimo commit sorgenti `5471c8e4c5b974de375884c4a5efef3b2dbca41a` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -32,7 +32,7 @@ PASSAGGIO 75 — CICLO AUTORIALE CONTINUATIVO
 - `isola_giardino.py` 1.19.0: `applica_riflessione_autoriale_racconto()` verifica identità, fase e impronta SHA-256 del manoscritto prima di aggiungere la riflessione a `diario_lavoro.md` e conservare nei metadati prossima azione, motivazione e punto di ripresa.
 - `isola_customtkinter.pyw` 1.8.28: dopo la rilettura critica del passaggio salvato, il ciclo AFK rilegge lo stato persistito, formula la riflessione con il Motore Cognitivo esistente e la salva tramite l'archivio. Un errore nella riflessione non annulla scrittura o valutazione già completate.
 - `isola_finestra_qt_modificato.py` 1.8.16: il pannello Attività distingue riflessione in corso, riflessione salvata e indisponibilità; mostra prossima azione, punto di ripresa e motivazione.
-- La prossima azione è una decisione autoriale persistente, non un comando fisico o un cambio automatico di fase. La pausa effettiva, il coinvolgimento di Emi e l'avvio di un nuovo passaggio restano operazioni distinte.
+- La prossima azione viene rispettata dal ciclo AFK: `mantieni_in_pausa` invoca l'API di pausa esistente; `chiedi_contributo_emi` sospende la scrittura finché non arriva una nota di Emi, che trasforma l'attesa in `approfondisci`; `approfondisci` orienta il passaggio successivo sul nodo indicato nella riflessione; `continua_scrittura` prosegue normalmente. La scelta `revisione` resta vincolata alla critica pendente.
 
 PASSAGGIO 74 — IDEAZIONE DEL PROGETTO NARRATIVO
 
