@@ -698,6 +698,9 @@ class ArchivioGiardino:
             }
             metadati["ultima_autovalutazione"] = record
             metadati["revisione_richiesta"] = decisione == "richiede_revisione"
+            if decisione == "richiede_revisione":
+                metadati["fase"] = "REVISIONE"
+                metadati["stato"] = "REVISIONE"
             metadati["aggiornato_il"] = timestamp
             _scrivi_json(percorso_meta, metadati)
             diario = cartella / "diario_lavoro.md"
