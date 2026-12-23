@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `592bd2a4aedaf0c1382294d14ff8ab65b0919162` (sorgenti Passaggio 96).
-**Ultimo passaggio:** Passaggio 97, visualizzazione completa della decisione AFK nel TAB Azione e conservazione della frase nel Pianificatore.
+**Snapshot codice verificato:** `7568940a7e09a2bdec11f99016c7a279137f51c1` (sorgenti Passaggio 98).
+**Ultimo passaggio:** Passaggio 98, motivazione e diagnosi delle decisioni AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.18.3 | `0cfacebbc885cd9ee7ed38fa19e46769911a658e` |
+| `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.36 | `2074a3b427628707bf1aa73cb25129446a51469a` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
-| `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
-| `isola_customtkinter.pyw` | 1.8.37 | `5b26b0bdf9fbf717022561240de250a4a77a8149` |
+| `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
+| `isola_customtkinter.pyw` | 1.8.38 | `b387ea64b9736e1fc0f22b99ab5992757d14039e` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -3235,6 +3235,18 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - `isola_customtkinter.pyw` 1.8.37 passa `episode_id` all'Archivio e non registra più una seconda attività separata.
 - Rimangono invariati l'hash SHA-256 del manoscritto, i sei controlli editoriali obbligatori, l'esito negativo in REVISIONE e la certificazione di COMPLETATO.
 - Refetch GitHub: modifiche sorgenti e chiamata del worker controllate. Non eseguiti `py_compile`, test automatici, test runtime Windows, test LM Studio o test concorrenti reali.
+
+
+## PASSAGGIO 98 — MOTIVAZIONE E DIAGNOSTICA DELLE DECISIONI AFK
+
+- `isola_pianificatore.py` 0.18.4: il prompt AFK richiede una motivazione breve e concreta in prima persona. Lo schema JSON la include; `sanitize_afk()` la conserva fino a 400 caratteri. Se Gemma restituisce `azione=true` senza un'attività, l'azione viene fermata ma la risposta conserva `azione_originale=true` e `causa_tecnica=attivita_vuota`, così il caso non viene scambiato per riposo scelto.
+- `isola_customtkinter.pyw` 1.8.38: il log distingue la scelta autonoma di non avviare, il mantenimento di un'attività condivisa, l'attività priva di descrizione, il blocco dovuto a uno stato corporeo già attivo e il rifiuto del motore operativo. La motivazione e la causa tecnica vengono passate al Controllore.
+- `isola_controllore.py` 1.8.4: la memoria breve AFK conserva la motivazione e l'eventuale causa tecnica. Lo stato distingue `riposo scelto` da `attività non partita`; il mantenimento condiviso e l'avvio effettivo restano separati.
+- Non cambiano libertà di scelta, intervalli AFK, numero di chiamate a Gemma, motore delle azioni o criteri per l'avvio effettivo.
+
+**Controlli effettuati:** refetch GitHub dei tre sorgenti; verificati schema, prompt, normalizzazione, propagazione della motivazione, distinzione delle cause nel log e persistenza in memoria.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Il comportamento del JSON strutturato e la qualità delle motivazioni devono essere verificati con Gemma4 locale.
 
 
 ## PASSAGGIO 97 — FRASE AFK COMPLETA NEL TAB AZIONE
