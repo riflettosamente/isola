@@ -28,8 +28,8 @@
 - In `applica_passaggio_racconto()`, i riferimenti di sezione precedenti vengono prima validati per tipo degli offset, intervallo, ID e SHA-256; fra quelli validi viene mantenuto il primo in ordine storico e vengono scartati gli intervalli duplicati o sovrapposti. Gli intervalli adiacenti restano validi.
 - `isola_finestra_qt_modificato.py` 1.8.47: la firma della cache della scheda Scaletta include anche `blocchi_sezione_invalidati`, così un cambiamento del solo flag provoca il ridisegno del messaggio.
 - Snapshot codice: commit `4511d1d9797b061f685e17f09f9db0692da1f4cb`. Blob Giardino `72d71af2c53c01536f0724d537f4e812296fe7f3`; blob Qt `95b9391f0cee6a25e254f5ede94b9a161861fd2b`.
-- Verifiche previste dopo refetch: controlli testuali su pulizia dei due residui, gestione dell'errore di pulizia, validazione SHA, deduplicazione/sovrapposizione, intervalli adiacenti, firma UI, versioni e documenti.
-- Non dichiarare eseguiti test Python, fault-injection, test UI o runtime Windows/Qt finché non vengono effettivamente svolti.
+- Verifiche effettuate: refetch GitHub finale dei quattro file e 16 controlli testuali mirati su pulizia di snapshot e nota anche in caso di file illeggibile, gestione degli errori di pulizia, validazione di offset/ID/SHA, scarto di duplicati e sovrapposizioni, conservazione degli intervalli adiacenti, firma della cache Qt, versioni e allineamento dei documenti: **16/16 superati**. Il confronto Git tra snapshot sorgenti e HEAD conferma che i commit successivi hanno modificato soltanto i due documenti.
+- Non eseguiti: `py_compile`, `ast.parse`, test automatici, fault-injection dedicata ai nuovi percorsi, test UI Qt o runtime Windows/LM Studio.
 
 ## Passaggio 139 — consolidamento della persistenza del Giardino (23-12-2026)
 
