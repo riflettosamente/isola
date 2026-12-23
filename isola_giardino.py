@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.38.0
+Le istanze sulla stessa radice condividono un lock rientrante; ricerca e
+salvataggio dei racconti gestiscono metadati illeggibili e rollback.
+
 Versione 1.37.3
 Le note registrano quando Isola le ha lette, la valutazione in corso e gli eventuali impedimenti.
 Il feedback resta visibile anche se la valutazione non viene completata.
