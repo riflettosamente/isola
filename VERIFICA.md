@@ -1,13 +1,13 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f` (sintesi delle intuizioni più articolate, Passaggio 111).
-**Ultimo passaggio:** Passaggio 111, sintesi delle intuizioni più articolate.
+**Snapshot codice verificato:** `00b4d73b6f62f81f61d377b16160ba908d94aada` (attività AFK obbligatoria nello schema, Passaggio 112).
+**Ultimo passaggio:** Passaggio 112, campo attività AFK obbligatorio nello schema strutturato.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
-| `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
+| `isola_pianificatore.py` | 0.18.5 | `7a534ede24c38b074f56d225542a285b6b31b017` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.45 | `3e8b1428da70979866155973ff6d3e4d75a9d58d` |
 | `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
@@ -19,6 +19,14 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 112 — attività AFK obbligatoria nello schema strutturato (23-12-2026)
+
+- `isola_pianificatore.py` 0.18.5, blob `7a534ede24c38b074f56d225542a285b6b31b017`: aggiunto `attivita` ai campi obbligatori di `AFK_RESPONSE_SCHEMA`. Il prompt già richiedeva il campo, ma lo schema strutturato lo lasciava facoltativo: Gemma poteva quindi restituire `azione=true` senza un'attività eseguibile.
+- Il normalizzatore conserva la protezione esistente: se l'attività è vuota, l'avvio viene ancora bloccato e registrato come causa tecnica. Non viene inventata un'attività a partire dalla motivazione.
+- Nessuna modifica al ciclo dei Pensieri: il codice già sospende i Pensieri quando l'episodio Giardino è operativo. Il mancato avvio impediva di raggiungere quella condizione.
+- Snapshot del codice aggiornato: commit `00b4d73b6f62f81f61d377b16160ba908d94aada`.
+- Refetch GitHub da eseguire dopo l'aggiornamento documentale. Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 111 — intuizioni più articolate e comprensibili (23-12-2026)
 
