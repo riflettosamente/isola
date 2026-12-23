@@ -1,22 +1,22 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `d48b2b8abd5e910360355cac2262c92e26714b2d`.
-**Ultimo passaggio:** Passaggio 126, annotazione autonoma nel Registro delle Sensazioni.
+**Snapshot codice verificato:** `cc8b69c7998ea0847fc78a9eedbad99503cb318d`.
+**Ultimo passaggio:** Passaggio 127, osservazione autonoma e annotazione personale delle immagini del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
-| `isola_pianificatore.py` | 0.18.9 | `e2d75a1258b706f30fd80cba52158ffa7294b962` |
+| `isola_pianificatore.py` | 0.19.0 | `76b7c51a53373564df857650c1b9ac3c8edc96b9` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.52 | `e9fa6fae962dcc76aca8268dcb1e564cbdc28a89` |
-| `isola_finestra_qt_modificato.py` | 1.8.34 | `f073bfe40a69ef1af1627e59411d630441459036` |
-| `isola_giardino.py` | 1.36.1 | `4b17ec4850080cb0594ca64e386a2824cc160c9b` |
+| `isola_cognitive_engine.py` | 0.9.53 | `6fcf4664ba606e22290f16f697141dfd0ceb88a9` |
+| `isola_finestra_qt_modificato.py` | 1.8.35 | `20964b267da316259833887701f2dc98c1558b75` |
+| `isola_giardino.py` | 1.37.0 | `06a0a539c2caed145d9bb668634c1b0435d162a2` |
 | `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
-| `isola_customtkinter.pyw` | 1.8.50 | `3022fb3935fa364637363e26358615d9a1962efc` |
+| `isola_customtkinter.pyw` | 1.8.51 | `a9dd98650d191a614ccd8c22ddf8736371890d25` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
-| `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
+| `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
@@ -3611,4 +3611,18 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Gli appunti restano materiali autonomi. Non vengono convertiti automaticamente in suggestioni o manoscritti.
 
 **Verifiche:** refetch GitHub finale dei sette file; verificati schema e normalizzazione dell'intento, prompt, metodo cognitivo, gate AFK, conservazione del testo precedente, whitelist Attività, messaggi UI e versioni. Non sono stati eseguiti test Python o runtime.
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
+
+
+## PASSAGGIO 127 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO (23-12-2026)
+
+- `isola_pianificatore.py` 0.19.0: aggiunto l'intento AFK `osserva_immagine`. Il riepilogo del Giardino include immagini attive e titoli; prompt, schema e normalizzazione distinguono l'osservazione dalla consultazione testuale.
+- `isola_strumento_memoria_visiva.py` 0.6.8: aggiunto `osserva_immagine_giardino()`. Riutilizza normalizzazione pixel e richiesta multimodale al worker unico di IsolaLLM, ma restituisce soltanto l'osservazione oggettiva e non scrive in `memoryvision`.
+- `isola_cognitive_engine.py` 0.9.53: aggiunto `elabora_impressione_immagine()`. Riceve l'osservazione VLM e il contesto interiore disponibile, quindi formula separatamente l'impressione personale di Isola in prima persona.
+- `isola_giardino.py` 1.37.0: le schede immagine conservano i campi distinti `osservazione` e `impressione`. `annota_immagine()` salva i due campi e il record Attività con rollback dei metadati in caso di errore; lettura, aggiornamento e archiviazione sono sincronizzati.
+- `isola_customtkinter.pyw` 1.8.51: collega al Motore Cognitivo l'istanza VLM già configurata; il worker seleziona un'immagine attiva, raccoglie osservazione e impressione, aggiunge i nuovi frammenti senza cancellare quelli precedenti e salva sotto il gate AFK.
+- `isola_finestra_qt_modificato.py` 1.8.35: il TAB Immagini mostra separatamente osservazione di Gemma, impressione di Isola e note aggiuntive di Emi. Il pannello Attività espone avvio, completamento e indisponibilità.
+- Le immagini archiviate non vengono scelte dal worker autonomo. L'originale non viene modificato e il percorso non usa il salvataggio automatico di MemoryVision.
+
+**Verifiche:** refetch GitHub finale dei sei sorgenti e controlli testuali su enum/schema/prompt, collegamento VLM, annullamento, separazione osservazione/impressione, conservazione delle annotazioni precedenti, gate AFK, rollback del registro Attività e stati UI. Nessun workflow GitHub è stato eseguito per il commit.
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.

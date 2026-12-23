@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `d48b2b8abd5e910360355cac2262c92e26714b2d` su `main`.
+- Snapshot del codice analizzato: commit `cc8b69c7998ea0847fc78a9eedbad99503cb318d` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4217,3 +4217,14 @@ PASSAGGIO 126 — AFFINAMENTO DELLA RIPRESA DEGLI APPUNTI
 Prima di proporre l'aggiornamento di una sensazione esistente, il worker legge le schede attive e passa al Motore Cognitivo anche il loro contenuto, non soltanto titolo e identificativo. Isola può così valutare la continuità dell'appunto prima di aggiungere un nuovo frammento. Il testo precedente resta conservato.
 
 Versione documento: 4.14.0 (23-12-2026).
+
+
+PASSAGGIO 127 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO
+
+Il Giardino espone al Pianificatore le immagini attive come materiali che Isola può scegliere di osservare. Il worker riutilizza il componente VLM già configurato in `isola_strumento_memoria_visiva.py` e la richiesta multimodale passa da IsolaLLM.interprete(): il VLM restituisce soltanto una descrizione dei pixel, senza salvare o aggiornare file in `memoryvision`. Il Motore Cognitivo riceve questa osservazione separata e formula l'impressione personale di Isola in prima persona, usando anche il contesto interiore disponibile quando presente.
+
+La scheda immagine conserva i due livelli in campi distinti: `osservazione` e `impressione`. Le annotazioni successive vengono aggiunte senza cancellare i frammenti precedenti. L'Archivio registra l'operazione `ANNOTAZIONE_IMMAGINE` insieme all'aggiornamento dei metadati e ripristina i metadati originali se la registrazione fallisce. Le immagini archiviate non sono candidate alle iniziative autonome. Il TAB Immagini rende leggibili separatamente osservazione di Gemma, impressione di Isola e note aggiuntive di Emi.
+
+Non sono stati introdotti nuovi worker o motori. Il flusso usa il Pianificatore, il worker AFK, il VLM già presente, il Motore Cognitivo e il gate del Giardino.
+
+Versione documento: 4.15.0 (23-12-2026).
