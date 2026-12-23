@@ -1,24 +1,43 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `d94cd2d63751c2cdeb3bbaa76cd386a12775a1f0` (sorgenti Passaggio 102).
-**Ultimo passaggio:** Passaggio 102, retention limitata degli archivi evento.
+**Snapshot codice verificato:** `1938a77acd2cdec2634c60c5e05c7a70caaa888e` (sorgenti Passaggio 103).
+**Ultimo passaggio:** Passaggio 103, retention completa degli archivi JSONL evento.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
+| `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.39 | `304a31e2ba43d000fcb1bc1691ed36a9dce912a1` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
-| `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
+| `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
-| `isola_customtkinter.pyw` | 1.8.39 | `cf6c0a5401d142c5ba97e678506526113451ef81` |
+| `isola_customtkinter.pyw` | 1.8.40 | `9940551d3129ed5cef6cec93bba3320c015e62b8` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 103 — retention completa degli archivi JSONL evento (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_giardino.py` 1.35.0, blob `d77168218e117b48b440715185074d3c4bc10219`.
+- `isola_customtkinter.pyw` 1.8.40, blob `9940551d3129ed5cef6cec93bba3320c015e62b8`.
+- `isola_conversazione.py` 0.5.40, blob `296d250013f6cfc7ae4d2d8cd43936a982214517`.
+- Snapshot codice: `1938a77acd2cdec2634c60c5e05c7a70caaa888e`.
+
+**Correzioni:**
+- `attivita_isola.jsonl`: massimo 500 righe. La scrittura conserva la coda precedente e aggiunge il nuovo evento con sostituzione atomica; la lettura della coda procede a ritroso in blocchi, senza caricare l'intero storico in memoria. Il lock è condiviso fra le istanze di `ArchivioGiardino` nello stesso processo.
+- `isola_posizione_log.jsonl` e `isola_rifiuti.jsonl`: massimo 500 righe ciascuno. L'helper legge soltanto la coda necessaria, poi sostituisce atomicamente il file; non usa più `read_text()` sull'intero archivio a ogni evento.
+- `isola_tool_audit.jsonl`: resta attivo il limite di 5 MiB. Dopo ogni registrazione vengono mantenuti al massimo i cinque archivi ruotati più recenti; gli archivi più vecchi vengono eliminati sotto lo stesso lock che protegge la rotazione.
+- Rimangono invariati i limiti già presenti: `isola_thoughts.jsonl` 100 record, `isola_intuizioni.jsonl` 50 e `isola_web_searches.jsonl` 100. `isola_actions.jsonl` e `isola_world_events.jsonl` restano legacy/non scritti.
+- Le retention si applicano al successivo evento scritto: non viene eseguita una pulizia distruttiva immediata all'avvio.
+
+**Controlli effettuati:** refetch GitHub dei tre sorgenti; controlli testuali mirati su versioni, limiti, lock, lettura della sola coda, rimozione della vecchia riscrittura integrale, rotazione e regex dei nomi archivio. Documentazione aggiornata con blob e snapshot correnti.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test concorrenti su filesystem, prova di rotazione con archivi reali, UI o runtime Windows/LM Studio.
 
 ## Passaggio 102 — retention degli archivi evento (23-12-2026)
 
