@@ -1,8 +1,8 @@
-# VERIFICA — Stato aggiornato (22-12-2026)
+# VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `ff0c4724f2185e0ba3b5dae4b0ab9774a3ea994d` (sorgenti Passaggio 93).
-**Ultimo passaggio:** Passaggio 93, ripresa del ciclo autoriale dopo il confronto positivo.
+**Snapshot codice verificato:** `6cd7f661e0ebe10bb3b2a296dcaff5ab6b835cba` (sorgenti Passaggio 95).
+**Ultimo passaggio:** Passaggio 95, registrazione atomica della validazione finale.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,9 +11,9 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.33 | `a999e50d9e971024dd8e982ea7efc5c1e8c58e6d` |
 | `isola_finestra_qt_modificato.py` | 1.8.25 | `3e61dc15de3ae300ef449644ec201a846e024aef` |
-| `isola_giardino.py` | 1.32.0 | `19c1bdc5c8f07452cc96c43f74ba02fe343a8f33` |
+| `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
-| `isola_customtkinter.pyw` | 1.8.36 | `069acb856df3131321f7be024e54895bc24060c3` |
+| `isola_customtkinter.pyw` | 1.8.37 | `5b26b0bdf9fbf717022561240de250a4a77a8149` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -3210,3 +3210,11 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 
 
 **Snapshot codice Passaggio 94:** commit `9ffe6ae418fd636fb9b90d6997f801076f7210f6` su `main`. Versioni verificate: `isola_giardino.py` 1.33.1; `isola_cognitive_engine.py` 0.9.35. Controlli statici mirati: 15/15. Non eseguiti test runtime.
+
+
+## Passaggio 95 — validazione finale atomica
+
+- `isola_giardino.py` 1.34.0 registra nello stesso percorso protetto l'esito della validazione e la relativa attività AFK, includendo `episode_id`. Se la scrittura del registro attività fallisce, ripristina i metadati precedenti e il registro al contenuto precedente.
+- `isola_customtkinter.pyw` 1.8.37 passa `episode_id` all'Archivio e non registra più una seconda attività separata.
+- Rimangono invariati l'hash SHA-256 del manoscritto, i sei controlli editoriali obbligatori, l'esito negativo in REVISIONE e la certificazione di COMPLETATO.
+- Refetch GitHub: modifiche sorgenti e chiamata del worker controllate. Non eseguiti `py_compile`, test automatici, test runtime Windows, test LM Studio o test concorrenti reali.
