@@ -3067,8 +3067,12 @@ class IsolaCognitiveEngine:
             "ora una direzione utile; sviluppa = l'idea è sufficientemente "
             "matura e tu, Isola, scegli consapevolmente di avviare un progetto "
             "narrativo distinto, ancora nella sola fase INNESCO. Scegli sviluppa "
-            "solo quando emerge una reale volontà di lavorarci, non per il solo "
-            "fatto che l'idea sia interessante. Non confondere mettere in "
+            "quando l'idea è concreta, coerente e abbastanza matura da "
+            "diventare un progetto narrativo. Non serve una certezza assoluta "
+            "o una spinta eccezionale: una curiosità autoriale autentica e una "
+            "direzione praticabile sono sufficienti. Non scegliere sviluppa "
+            "automaticamente, ma non rifugiarti in mantieni o rielabora soltanto "
+            "per prudenza quando il progetto è pronto per iniziare. Non confondere mettere in "
             "disparte con cancellare o concludere. Non scrivere il racconto "
             "né il primo capitolo e non dichiarare di aver applicato la decisione. "
             "Se scegli rielabora, indica quale aspetto andrebbe ripensato, "
@@ -3125,7 +3129,7 @@ class IsolaCognitiveEngine:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_content},
                 ],
-                "temperature": 0.2,
+                "temperature": 0.35,
                 "max_tokens": budget,
                 "response_format": response_schema,
                 "stream": False,
