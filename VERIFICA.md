@@ -30,7 +30,7 @@
 - Limite noto: il primo passaggio viene salvato nella stessa consultazione, ma la rilettura critica e la riflessione autoriale completa restano un intervento successivo. Non vengono saltati i controlli di integrità dell'Archivio sul dossier e sul manoscritto.
 - Snapshot codice: commit `c4893c41fcd0c646f4969dab14841aa01bdf8a30`.
 - Blob verificati: Giardino `f44cae7ae2d285e275a787b62b23f8395a925c6b`; Pianificatore `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893`; Motore Cognitivo `3a26579217e6ef8c9dbd0b64fa37bbb9357ba0f8`; Shell `2cf253f7e89a1ab53f444f42531b1ec7bad27585`.
-- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Refetch GitHub finale dei quattro sorgenti e dei due documenti; 19 controlli testuali mirati su 19 superati.
 - Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 117 — micro-tracce senza tetto rigido e stato dei retry desiderio (23-12-2026)
