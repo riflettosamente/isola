@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f`.
-**Ultimo passaggio:** Passaggio 123, intento del Giardino dichiarato dal Pianificatore e instradamento senza euristiche testuali.
+**Snapshot codice verificato:** `f2b6b829002b2b84885ca3b545d81f2195818f38`.
+**Ultimo passaggio:** Passaggio 124, registrazione delle nuove suggestioni nel registro Attività del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.50 | `466d28257f5063dffc7ed33b4abeac4be2dedaa6` |
 | `isola_finestra_qt_modificato.py` | 1.8.32 | `d9dcaad13cc4da6ba668a75bdcfcd301719634cc` |
-| `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
+| `isola_giardino.py` | 1.36.1 | `d252e825119781f7cbfe88575debda420b2b7b59` |
 | `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
 | `isola_customtkinter.pyw` | 1.8.48 | `a3a5b9bdf39a825f54eb9964e246e94b7323fb9d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -19,6 +19,15 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 124 — registrazione della creazione di suggestioni (23-12-2026)
+
+- `isola_giardino.py` 1.36.1, blob `d252e825119781f7cbfe88575debda420b2b7b59`: aggiunta `CREAZIONE_SUGGESTIONE` all'insieme delle operazioni ammesse da `registra_attivita_isola()`. Il worker AFK può quindi registrare nel registro Attività la suggestione appena salvata, senza più generare il `ValueError` osservato nel log.
+- Non cambia il salvataggio della suggestione, il flusso di creazione, l'instradamento del Pianificatore o la gestione dell'episodio AFK.
+
+**Controlli effettuati:** refetch GitHub del sorgente; verificati versione 1.36.1 e presenza di `CREAZIONE_SUGGESTIONE` nell'insieme ammesso. Refetch finale dei documenti e controlli di allineamento da completare.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test del registro su filesystem reale, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 123 — intento strutturato del Giardino AFK (23-12-2026)
 
