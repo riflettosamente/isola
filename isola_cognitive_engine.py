@@ -3563,7 +3563,9 @@ class IsolaCognitiveEngine:
             return tipo
         categoria = str(record.get("category") or "").strip().upper()
         libera = str(record.get("category_free") or "").strip().upper()
-        return "DESIDERIO" if categoria == "DESIDERIO" or libera == "DESIDERIO" else "INTUIZIONE"
+        if categoria == "DESIDERIO" or libera == "DESIDERIO":
+            return "DESIDERIO"
+        return "INTUIZIONE"
 
     @staticmethod
     def _is_meaningful_intuition(text: str) -> bool:
@@ -4311,7 +4313,7 @@ class IsolaCognitiveEngine:
                     theme=(interpretation or {}).get("theme", ""),
                     trace_type="INTUIZIONE",
                 )
-            elif valuta_giardino:
+            elif valuta_giardino and ha_intuizione:
                 LOGGER.info(
                     "Riflessione del Giardino non conservata come intuizione "
                     "(esito=%s, motivo=%s)",
