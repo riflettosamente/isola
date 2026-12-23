@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `d895b8a0905f49e89b7d56421f4d56494c1317e6`.
-**Ultimo passaggio:** Passaggio 144, collegamenti verificabili tra scaletta e manoscritto.
+**Snapshot codice verificato:** `59360a9df7f3077e49dad89cabecd7fabd8dac72`.
+**Ultimo passaggio:** Passaggio 145, integrità dei collegamenti, normalizzazione dei fine riga e rollback della revisione.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
-| `isola_finestra_qt_modificato.py` | 1.8.45 | `9461296c11a3d6ae4d00889a7a6f418c94f9178e` |
-| `isola_giardino.py` | 1.40.0 | `2b5305194f8e0eb47004f432d809175b59e14b25` |
+| `isola_finestra_qt_modificato.py` | 1.8.46 | `60582a60fa4d0e4ad8379dabc0bc683085be9935` |
+| `isola_giardino.py` | 1.40.0 | `c1f1013ad13976df0ab3af18ef5ff5b4d792e301` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -3799,3 +3799,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Compatibilità: i racconti precedenti non vengono migrati né ricostruiti per supposizione. Le parti già presenti senza riferimenti restano leggibili; i collegamenti vengono creati per i passaggi salvati da questa versione in poi. Dopo una revisione integrale i riferimenti precedenti risultano non disponibili fino ai nuovi passaggi.
 - Snapshot codice: commit `d895b8a0905f49e89b7d56421f4d56494c1317e6`. Blob Qt `9461296c11a3d6ae4d00889a7a6f418c94f9178e`; blob Giardino `2b5305194f8e0eb47004f432d809175b59e14b25`.
 - Verifica statica testuale tramite refetch GitHub: 14 controlli su 14 superati su sorgenti e documenti aggiornati. Non eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/LM Studio.
+
+
+## Passaggio 145 — integrità dei collegamenti e normalizzazione dei testi (23-12-2026)
+
+- `isola_giardino.py` 1.40.0: `salva_racconto()`, `applica_passaggio_racconto()` e `applica_revisione_manoscritto()` normalizzano CRLF e CR isolati in LF prima di calcolare impronte, lunghezze e offset. Il manoscritto persistito mantiene così una rappresentazione coerente con quella riletta da Python e mostrata da Qt.
+- In `applica_passaggio_racconto()`, i riferimenti precedenti vengono conservati soltanto se gli offset sono interi effettivi (non booleani), rientrano nel testo base non rifilato e l'impronta SHA-256 del segmento corrisponde al testo corrente. I riferimenti non verificabili vengono scartati.
+- Il rollback di `applica_revisione_manoscritto()` ripristina il manoscritto e il diario se preesistenti, elimina il diario se creato durante il tentativo e rimuove lo snapshot e la relativa nota in caso di fallimento. Un errore durante il rollback viene segnalato esplicitamente.
+- La costante `VERSIONE` in `isola_giardino.py` è allineata a 1.40.0, già indicata nell'intestazione del modulo.
+- `isola_finestra_qt_modificato.py` 1.8.46: i controlli degli offset escludono i booleani; la scheda Scaletta distingue i collegamenti invalidati dalle ancore non ancora create; la navigazione intercetta anche `UnicodeEncodeError`.
+- Snapshot codice: commit `59360a9df7f3077e49dad89cabecd7fabd8dac72`. Blob Giardino `c1f1013ad13976df0ab3af18ef5ff5b4d792e301`; blob Qt `60582a60fa4d0e4ad8379dabc0bc683085be9935`.
+- Verifiche eseguite: refetch GitHub dei due sorgenti e controllo testuale dei contratti di normalizzazione, integrità SHA-256, validazione degli offset, rollback, messaggio UI e versioni. Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio. La compilazione Python eseguita da Gemini si riferisce allo snapshot precedente alle modifiche del Passaggio 145.
