@@ -4409,4 +4409,4 @@ PASSAGGIO 145 — INTEGRITÀ DEI COLLEGAMENTI E NORMALIZZAZIONE DEI TESTI (23-12
 - Il rollback della revisione integrale ora tratta simmetricamente manoscritto, diario e snapshot: ripristina i file preesistenti, elimina il diario creato ex novo e rimuove snapshot e nota associata se la transazione fallisce. La costante VERSIONE è allineata all'intestazione 1.40.0.
 - isola_finestra_qt_modificato.py 1.8.46: validazione degli offset senza bool, messaggio specifico quando i collegamenti sono stati invalidati e gestione di UnicodeEncodeError durante la navigazione.
 - Snapshot codice: commit 59360a9df7f3077e49dad89cabecd7fabd8dac72. Blob Giardino c1f1013ad13976df0ab3af18ef5ff5b4d792e301; Qt 60582a60fa4d0e4ad8379dabc0bc683085be9935.
-- Refetch GitHub e controlli statici testuali documentati in VERIFICA.md. Non eseguiti py_compile, ast.parse, test automatici, fault-injection, UI o runtime Windows/LM Studio.
+- Refetch GitHub e 13 controlli statici testuali (13/13 superati), documentati in VERIFICA.md. Non eseguiti py_compile, ast.parse, test automatici, fault-injection, UI o runtime Windows/LM Studio.
