@@ -1,24 +1,34 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `4d8eb863248e4e6b216089b1a6ff6f1c72c6b869`.
-**Ultimo passaggio:** Passaggio 120, margine del contesto report AFK e conservazione degli a capo nel lavoro narrativo.
+**Snapshot codice verificato:** `28063de4f850d8b6a350d9039e2c07e383e4c8b0`.
+**Ultimo passaggio:** Passaggio 121, gate temporale circoscritto al Giardino AFK e diagnostica delle interruzioni narrative.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.18.7 | `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.48 | `39fe883ddf4f16fd611646799999b094a0d18b14` |
+| `isola_cognitive_engine.py` | 0.9.49 | `9a901cb4cb39f0f52d2aed27854fd2bad0a0afd2` |
 | `isola_finestra_qt_modificato.py` | 1.8.31 | `b93addd4f20d5929653fb29a600e34f40a9fb27c` |
 | `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
 | `isola_controllore.py` | 1.8.12 | `4679edd41c5343d64c143ebf7279b8f7b0d88119` |
-| `isola_customtkinter.pyw` | 1.8.45 | `ad84387d7a4dcb119a60c18bc61e67bc2e540f0a` |
+| `isola_customtkinter.pyw` | 1.8.46 | `2deeaa1ee733e074cbaa67c630210509bcda57df` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 121 — gate temporale del Giardino AFK e diagnostica narrativa (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.49, blob `9a901cb4cb39f0f52d2aed27854fd2bad0a0afd2`: aggiunto un gate dedicato alle tre operazioni che costituiscono l'avvio narrativo AFK (valutazione della suggestione, ideazione del progetto e scrittura del passaggio). Il parametro `afk_giardino=True` consente di non applicare la soglia generale dei Pensieri, ma è accettato soltanto insieme a un `cancel_check` callable. Il controllo di annullamento viene eseguito prima e dopo la chiamata LLM e durante i retry della valutazione. Le normali chiamate cognitive mantengono il controllo `is_locked_by_webui()` e la soglia di 90 secondi resta invariata.
+- Il Motore Cognitivo registra cause distinguibili per annullamento, blocco temporale, risposta LLM assente e dati narrativi incompleti. I log di ideazione riportano i campi obbligatori mancanti; quelli del passaggio riportano presenza e lunghezza del testo e dei campi accessori.
+- `isola_customtkinter.pyw` 1.8.46, blob `2deeaa1ee733e074cbaa67c630210509bcda57df`: il worker AFK passa esplicitamente `afk_giardino=True` alla valutazione, all'ideazione e a entrambe le chiamate di scrittura. Se una fase non restituisce un risultato e l'episodio non è stato annullato, pubblica uno stato di non disponibilità nel pannello Attività e scrive un warning. Il ritorno di Emi continua a interrompere l'episodio tramite `annullata`; non viene allentato il gate atomico delle scritture archivistiche.
+- Non sono stati modificati `SOGLIA_PENSIERO_S=90.0`, `ATTESA_RIPRESA_S=60.0`, l'attesa AFK di 30 secondi, il cooldown di 240 secondi, lo schema `strict=True` o i budget token. Schema e recupero delle risposte incomplete restano il passaggio successivo.
+- Snapshot codice: commit `28063de4f850d8b6a350d9039e2c07e383e4c8b0`.
+- Refetch GitHub finale e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 120 — margine del contesto AFK e testo narrativo multilinea (23-12-2026)
 
