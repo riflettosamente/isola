@@ -1412,7 +1412,7 @@ class Controllore:
         return str(records[0].get("modalita") or "") if records else ""
 
     def intuizioni(self) -> Optional[list[dict]]:
-        """Tutte le intuizioni; None segnala un errore di lettura, [] archivio assente."""
+        """Archivio condiviso delle tracce interiori: intuizioni e desideri."""
         try:
             with LOCK_INTUIZIONI:
                 return leggi_jsonl(
