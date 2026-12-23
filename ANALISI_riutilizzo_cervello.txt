@@ -1,6 +1,6 @@
-version: 4.21.0
+version: 4.22.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.21.0 — 23-12-2026
+Versione: 4.22.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `e31f7e872c1ac48f33f3e10f34f01b8d1ada56f2` su `main`.
+- Snapshot del codice analizzato: commit `52ee78788e2ab0b33f77a36cf886eec5124a7f16` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4290,5 +4290,18 @@ Il Diario nel pannello Giardino viene presentato come una cronologia di schede i
 La trasformazione avviene soltanto nella UI: non modifica il file `diario_lavoro.md`, non riordina né sintetizza le annotazioni, non aggiunge API o dipendenze.
 
 File e versione: `isola_finestra_qt_modificato.py` 1.8.38. Snapshot codice: `e7dfc61e0af9c160f1a74028238f53e8b0904b06`. Blob: `12b6511b5064646a0adf6340d0cf3402128691dc`.
+
+Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.
+
+
+PASSAGGIO 134 — NUOVA PRESENTAZIONE DELLE NOTE DI EMI NEL GIARDINO (23-12-2026)
+
+La scheda Note di Emi mostra le note in card separate, con data e stato visibili. Il testo scritto da Emi è distinto dalla valutazione autoriale di Isola, presentata in un riquadro dedicato con decisione e data di valutazione quando presenti. Gli stati vengono tradotti in etichette leggibili: da esaminare, accolta da Isola, da discutere insieme, mantenuta in sospeso e confronto concluso. Quando manca una valutazione, la UI lo esplicita senza dedurre una decisione.
+
+Se il registro strutturato non contiene note, gli appunti storici presenti nel file restano consultabili. Il campo di composizione riceve un'intestazione e una dimensione minima più comoda.
+
+La modifica è solo di presentazione: la UI legge il registro già esistente in `metadati.note_emi` e il file degli appunti; non altera testo, stati, decisioni, ordine o persistenza. Non cambia l'uso autoriale delle note, non introduce nuove API o dipendenze.
+
+File e versione: `isola_finestra_qt_modificato.py` 1.8.39. Snapshot codice: `52ee78788e2ab0b33f77a36cf886eec5124a7f16`. Blob Qt: `483e7716cfcb82b6c4bc944d067b82e86287b1af`.
 
 Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.
