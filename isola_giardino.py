@@ -765,7 +765,10 @@ class ArchivioGiardino:
             voce.update({
                 "stato": decisione.upper(), "decisione": decisione,
                 "motivazione": motivazione, "valutata_il": timestamp,
+                "valutazione_stato": "COMPLETATA",
+                "valutazione_aggiornata_il": timestamp,
             })
+            voce.pop("dettaglio_valutazione", None)
             intervento_corrente = metadati.get("prossimo_intervento_autoriale")
             if decisione == "accogli" and intervento_corrente == "chiedi_contributo_emi":
                 metadati["prossimo_intervento_autoriale"] = "approfondisci"
