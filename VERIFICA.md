@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`.
+**Snapshot codice verificato:** `94a0ccdb47c9df9872b3086e79990fd56fb9217e`.
 **Ultimo passaggio:** Passaggio 141, JSON strutturato e retry controllato per ideazione e scrittura.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.59 | `c78e188ad7d351494681c6e20cb34d6cbdd9844c` |
+| `isola_cognitive_engine.py` | 0.9.59 | `53697254bec2a8879aceb2f9da62ecb0db62e1c1` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
 | `isola_giardino.py` | 1.38.0 | `2f16eec7a1fd7463807af1cc2359fcecf0043f0d` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
