@@ -1,6 +1,6 @@
-version: 4.10.0
+version: 4.11.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.10.0 — 23-12-2026
+Versione: 4.11.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f` su `main`.
+- Snapshot del codice analizzato: commit `f2b6b829002b2b84885ca3b545d81f2195818f38` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4181,6 +4181,14 @@ PASSAGGIO 101 — SELEZIONE DELLE MICRO-INTUIZIONI (23-12-2026)
 - La UI non è stata modificata: riusa il gruppo ARCHIVED già presente e collassato.
 - Refetch GitHub del sorgente e verifica testuale dei nuovi campi, gate, limiti, regex e migrazione. Non eseguiti test Python, automatici, di migrazione su JSONL reale, UI o runtime Windows/LM Studio.
 
+
+PASSAGGIO 124 — REGISTRAZIONE DELLA CREAZIONE DI SUGGESTIONI (23-12-2026)
+
+- isola_giardino.py 1.36.1: aggiunta l'operazione `CREAZIONE_SUGGESTIONE` tra quelle ammesse da `registra_attivita_isola()`. La creazione AFK può ora registrare l'attività dopo aver salvato la nuova suggestione. La correzione elimina il disallineamento tra il nome operazione usato dal worker e la whitelist dell'Archivio.
+- Il salvataggio della suggestione e il flusso di creazione restano invariati; nessuna nuova chiamata LLM o worker.
+- Snapshot sorgente: commit `f2b6b829002b2b84885ca3b545d81f2195818f38`. Blob isola_giardino.py: `d252e825119781f7cbfe88575debda420b2b7b59`.
+- Verificato tramite refetch GitHub: versione e presenza dell'operazione nella whitelist. Refetch finale documentale da completare.
+- Non eseguiti test Python, automatici, filesystem, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 123 — INTENTO STRUTTURATO DEL GIARDINO AFK (23-12-2026)
 
