@@ -1670,6 +1670,7 @@ class ArchivioGiardino:
                 str(valutazione.get("ambito_intervento") or "integrale").strip().casefold()
             )
             record["sezione_id"] = str(valutazione.get("sezione_id") or "").strip()
+            record["blocco_progressivo"] = valutazione.get("blocco_progressivo")
             metadati["ultima_autovalutazione"] = record
             metadati["revisione_richiesta"] = decisione == "richiede_revisione"
             if decisione == "richiede_revisione":
@@ -1893,6 +1894,9 @@ class ArchivioGiardino:
         originale = str(contesto.get("manoscritto") or "")
         valutazione = meta_ctx.get("ultima_autovalutazione")
         sezione_id = str(proposta.get("sezione_id") or "").strip()
+        blocco_progressivo = proposta.get("blocco_progressivo")
+        if type(blocco_progressivo) is not int or blocco_progressivo <= 0:
+            raise ValueError("Il blocco da revisionare non è identificato.")
         if not isinstance(valutazione, dict) or valutazione.get("decisione") != "richiede_revisione":
             raise ValueError("Non esiste una critica pendente da affrontare.")
         impronta = hashlib.sha256(originale.encode("utf-8")).hexdigest()
@@ -1905,7 +1909,8 @@ class ArchivioGiardino:
             or proposta.get("impronta_manoscritto") != impronta
             or proposta.get("impronta_valutazione") != impronta_valutazione
             or valutazione.get("ambito_intervento") != "mirata"
-            or valutazione.get("sezione_id") != sezione_id or not sezione_id
+            or valutazione.get("sezione_id") != sezione_id
+            or valutazione.get("blocco_progressivo") != blocco_progressivo or not sezione_id
         ):
             raise ValueError("La proposta non corrisponde al manoscritto o alla decisione autoriale.")
         sostitutivo = str(proposta.get("testo_sostitutivo") or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -1916,9 +1921,13 @@ class ArchivioGiardino:
         blocchi = meta_ctx.get("blocchi_sezione_manoscritto")
         if not isinstance(blocchi, list) or meta_ctx.get("blocchi_sezione_invalidati") is True:
             raise ErroreGiardino("I collegamenti alla scaletta non sono verificabili; revisione mirata non applicata.")
-        bersagli = [b for b in blocchi if isinstance(b, dict) and str(b.get("id") or "").strip() == sezione_id]
+        bersagli = [
+            b for b in blocchi if isinstance(b, dict)
+            and str(b.get("id") or "").strip() == sezione_id
+            and b.get("progressivo") == blocco_progressivo
+        ]
         if len(bersagli) != 1:
-            raise ErroreGiardino("La parte scelta non identifica un unico blocco; nessuna sostituzione applicata.")
+            raise ErroreGiardino("Il blocco scelto non è univoco; nessuna sostituzione applicata.")
         bersaglio = bersagli[0]
         inizio, fine = bersaglio.get("inizio"), bersaglio.get("fine")
         impronta_segmento = str(bersaglio.get("impronta") or "")
@@ -1967,7 +1976,10 @@ class ArchivioGiardino:
                     or hashlib.sha256(originale[a:b].encode("utf-8")).hexdigest() != str(blocco.get("impronta") or "")
                 ):
                     continue
-                if str(blocco.get("id") or "").strip() == sezione_id:
+                if (
+                    str(blocco.get("id") or "").strip() == sezione_id
+                    and blocco.get("progressivo") == blocco_progressivo
+                ):
                     copia = dict(blocco)
                     copia.update({
                         "inizio": inizio, "fine": inizio + len(sostitutivo),
@@ -1981,7 +1993,11 @@ class ArchivioGiardino:
                 else:
                     continue
                 blocchi_aggiornati.append(copia)
-            if sum(1 for b in blocchi_aggiornati if str(b.get("id") or "").strip() == sezione_id) != 1:
+            if sum(
+                1 for b in blocchi_aggiornati
+                if str(b.get("id") or "").strip() == sezione_id
+                and b.get("progressivo") == blocco_progressivo
+            ) != 1:
                 snapshot.unlink(missing_ok=True)
                 nota_snapshot.unlink(missing_ok=True)
                 raise ErroreGiardino("Non è stato possibile aggiornare univocamente il riferimento della scaletta.")
@@ -2031,6 +2047,7 @@ class ArchivioGiardino:
                 raise
             return {
                 "id": identificativo, "titolo": titolo, "sezione_id": sezione_id,
+                "blocco_progressivo": blocco_progressivo,
                 "versione_precedente": versione["numero"], "fase": "REVISIONE",
                 "stato": "IN_ATTESA_DI_RILETTURA_COMPARATIVA", "motivazione": motivazione,
                 "elementi_preservati": preservati,
