@@ -1,6 +1,6 @@
-version: 4.16.0
+version: 4.17.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.16.0 — 23-12-2026
+Versione: 4.17.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `cc8b69c7998ea0847fc78a9eedbad99503cb318d` su `main`.
+- Snapshot del codice analizzato: commit `fbf43b3204b9310332331633b4c1381e72e17c1b` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4227,7 +4227,7 @@ La scheda immagine conserva i due livelli in campi distinti: `osservazione` e `i
 
 Non sono stati introdotti nuovi worker o motori. Il flusso usa il Pianificatore, il worker AFK, il VLM già presente, il Motore Cognitivo e il gate del Giardino.
 
-Versione documento: 4.15.0 (23-12-2026).
+Versione documento: 4.17.0 (23-12-2026).
 
 
 PASSAGGIO 128 — SOSPENSIONE EFFETTIVA DEI PENSIERI NEL GIARDINO
@@ -4237,3 +4237,12 @@ Il Controllore mantiene separati la preferenza manuale di Emi e lo stato effetti
 All'uscita dal Giardino i Pensieri tornano ON soltanto se la preferenza manuale è ON e non resta attivo un episodio Giardino. Se Emi aveva scelto OFF prima dell'ingresso, tale scelta viene conservata. Un'eventuale richiesta ON durante il lavoro viene memorizzata ma non riattiva il ciclo finché Isola non è uscita.
 
 La UI mostra OFF e disabilita temporaneamente l'interruttore durante il Giardino. Lo stato del Controllore espone distintamente preferenza manuale, stato effettivo e presenza operativa. Chat, memoria, ricordi e iniziative non vengono sospesi. Nessun nuovo worker, motore o passaggio LLM.
+
+
+PASSAGGIO 129 — SOSPENSIONE DELLE AZIONI AUTONOME ORDINARIE NEL GIARDINO
+
+Durante la presenza operativa nel Giardino, il Controllore non richiede nuove iniziative autonome AFK ordinarie. Anche la valutazione per riprendere un'azione autonoma precedentemente sospesa viene rinviata. Il controllo è applicato sia prima di avviare la valutazione sia quando il suo eventuale esito viene applicato: una valutazione già partita prima dell'ingresso nel Giardino non può riattivare o annullare un'azione ordinaria mentre Isola sta lavorando nel Giardino.
+
+Il Motore Azioni non viene disattivato. `_avanza_azioni()` continua a far avanzare gli episodi classificati come Giardino, necessari al worker e alla registrazione del lavoro creativo. La sospensione riguarda esclusivamente la generazione e la ripresa delle iniziative autonome ordinarie, non le operazioni del Giardino né le richieste esplicite di Emi.
+
+Nessun nuovo worker, motore o percorso LLM è stato aggiunto. I timer AFK e il comportamento delle richieste esplicite di Emi restano invariati. Un'eventuale chiamata LLM di valutazione già in corso prima dell'ingresso può terminare, ma il suo verdetto non viene applicato fino a quando il Giardino è operativo.
