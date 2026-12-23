@@ -1072,7 +1072,7 @@ class CicloPonte:
                     episodio["risultato_giardino"] = corrente
                 precedente = str(corrente.get("lavoro_narrativo") or "").strip()
                 if testo not in precedente:
-                    corrente["lavoro_narrativo"] = "\\n".join(
+                    corrente["lavoro_narrativo"] = "\n".join(
                         parte for parte in (precedente, testo) if parte
                     )[:2000]
                 return True
