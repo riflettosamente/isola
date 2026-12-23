@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.36
+version: 1.8.37
+
+1.8.37 — VALIDAZIONE FINALE ATOMICA
+  Archivio registra esito e attività insieme, propagando episode_id; rimossa la seconda scrittura dal worker.
 
 1.8.36 — RICHIESTA DI VALIDAZIONE ATOMICA
   La riflessione, il cambio fase e il registro Attività vengono salvati come un'unica operazione compensabile.
@@ -1523,19 +1526,6 @@ class CicloPonte:
                             registrazione = esegui_operazione_giardino(
                                 archivio.registra_validazione_finale_racconto,
                                 contesto_racconto, valutazione_finale,
-                            )
-                            esegui_operazione_giardino(
-                                archivio.registra_attivita_isola,
-                                operazione="VALIDAZIONE_FINALE", materiale="RACCONTO",
-                                identificativo=identificativo, titolo=titolo,
-                                esito=registrazione.get("decisione", ""),
-                                dettagli=(
-                                    str(valutazione_finale.get("motivazione") or "")
-                                    + "\nControlli: "
-                                    + "; ".join(valutazione_finale.get("controlli") or [])
-                                    + "\nCriticità: "
-                                    + "; ".join(valutazione_finale.get("criticita") or [])
-                                ),
                                 episode_id=episode_id,
                             )
                             if registrazione.get("decisione") == "valida" and not annullata():
