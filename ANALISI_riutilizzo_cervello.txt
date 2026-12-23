@@ -1,6 +1,6 @@
-version: 3.83.0
+version: 3.84.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.83.0 — 23-12-2026
+Versione: 3.84.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,20 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `ae17757755677327ab7062357b8ea973c25d7103` su `main`, sorgenti del Passaggio 96.
+- Snapshot del codice analizzato: commit `592bd2a4aedaf0c1382294d14ff8ab65b0919162` su `main`, sorgenti del Passaggio 97.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+STATO CORRENTE — PASSAGGIO 97
+
+- `isola_finestra_qt_modificato.py` 1.8.27: la frase di Isola nel blocco
+  AFK del TAB Azione è mostrata in una scheda dedicata, senza colonna
+  numerica. La QLabel usa word wrap e QSizePolicy Preferred per consentire
+  al layout della QScrollArea di calcolare l'altezza completa.
+- `isola_pianificatore.py` 0.18.3: `sanitize_afk()` conserva la frase fino
+  a 1200 caratteri. Il taglio, quando necessario, preferisce un confine
+  di frase e poi un confine di parola; non modifica gli altri limiti.
+- I controlli documentali sono aggiornati in VERIFICA.md. Non sono stati
+  eseguiti test Python statici, test GUI o runtime Windows/LM Studio.
+
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
 
