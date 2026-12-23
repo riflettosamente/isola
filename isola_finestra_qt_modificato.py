@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.37
+version: 1.8.38
+
+1.8.38 — DIARIO DEL GIARDINO CON CRONOLOGIA VISIVA
+  Le annotazioni sono presentate in schede cronologiche con data, categoria,
+  spaziatura e gerarchia visiva; il testo originale resta invariato.
 
 1.8.37 — SEZIONE NARRATIVA NEL PANNELLO ATTIVITÀ
   La proposta e il passaggio salvato mostrano la sezione della struttura
@@ -3046,6 +3050,90 @@ class FinestraQt(QMainWindow):
         )
         self.riprendi_racconto_btn.setEnabled(fase == "PAUSA")
 
+    def _html_diario_giardino(self, testo: str) -> str:
+        """Presenta il diario originale in schede cronologiche, senza riscriverlo."""
+        import html as _html
+
+        originale = str(testo or "")
+        righe = originale.splitlines()
+        titolo = "Diario di bordo"
+        if righe and righe[0].lstrip().startswith("# "):
+            titolo = righe.pop(0).lstrip()[2:].strip() or titolo
+            originale = "\n".join(righe).lstrip("\n")
+
+        parti = re.split(r"(?m)^##\\s+(.+?)\\s*$", originale)
+        voci = []
+        if len(parti) > 1:
+            if parti[0].strip():
+                voci.append(("Appunti iniziali", parti[0].strip()))
+            for indice in range(1, len(parti), 2):
+                intestazione = parti[indice].strip()
+                corpo = parti[indice + 1] if indice + 1 < len(parti) else ""
+                voci.append((intestazione, corpo.strip()))
+        elif originale.strip():
+            voci.append(("Annotazioni", originale.strip()))
+
+        def _corpo_html(corpo: str) -> str:
+            blocchi = re.split(r"\\n\\s*\\n", corpo)
+            resi = []
+            for blocco in blocchi:
+                if not blocco.strip():
+                    continue
+                sicuro = _html.escape(blocco.strip())
+                sicuro = re.sub(r"\\*\\*(.+?)\\*\\*", r"<strong>\\1</strong>", sicuro, flags=re.DOTALL)
+                sicuro = re.sub(r"(?<!\\*)\\*([^*]+?)\\*(?!\\*)", r"<em>\\1</em>", sicuro)
+                resi.append(
+                    '<div style="margin:0 0 12px 0; white-space:pre-wrap;">'
+                    + sicuro + "</div>"
+                )
+            return "".join(resi) or '<span style="color:#8792a0;">Nessun testo in questa annotazione.</span>'
+
+        schede = []
+        for intestazione, corpo in voci:
+            data = ""
+            categoria = intestazione
+            corrispondenza = re.match(
+                r"^(\\d{4}-\\d{2}-\\d{2}T[^·]+?)\\s*·\\s*(.*)$",
+                intestazione,
+            )
+            if corrispondenza:
+                data = _html.escape(_data_leggibile(corrispondenza.group(1).strip()))
+                categoria = corrispondenza.group(2).strip() or "Annotazione"
+            categoria = _html.escape(categoria)
+            data_html = (
+                f'<span style="color:{QT_MUTED}; font-size:11px;">{data}</span>'
+                if data else ""
+            )
+            schede.append(
+                '<table width="100%" cellspacing="0" cellpadding="0" '
+                'style="background:#202a34; border:1px solid #34414d; border-radius:9px; '
+                'margin:0 0 13px 0;"><tr><td style="padding:13px 15px;">'
+                f'<div style="color:{QT_ACCENTO}; font-size:12px; font-weight:700; '
+                f'letter-spacing:1px; margin-bottom:7px;">{categoria}</div>'
+                f'{data_html}'
+                '<div style="color:#e9eef3; font-size:13px; line-height:1.55; '
+                'margin-top:9px;">'
+                + _corpo_html(corpo)
+                + "</div></td></tr></table>"
+            )
+
+        contenuto = "".join(schede)
+        if not contenuto:
+            contenuto = (
+                '<div style="color:#8792a0; padding:24px; text-align:center;">'
+                'Il diario è ancora vuoto. Le annotazioni di Isola appariranno qui.'
+                '</div>'
+            )
+        return (
+            '<html><head><meta charset="utf-8"></head>'
+            '<body style="background:#161b21; color:#e9eef3; '
+            'font-family:Segoe UI, Noto Sans, sans-serif; margin:0; padding:14px;">'
+            f'<div style="color:{QT_ACCENTO}; font-size:17px; font-weight:700; '
+            f'margin:2px 2px 15px 2px;">{_html.escape(titolo)}</div>'
+            + contenuto
+            + "</body></html>"
+        )
+
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
             self.titolo_racconto_giardino.setText("TELA BIANCA")
@@ -3066,7 +3154,7 @@ class FinestraQt(QMainWindow):
                 str(meta.get("descrizione") or "").strip()
             )
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
-            self.diario_giardino.setPlainText(racconto["diario"])
+            self.diario_giardino.setHtml(self._html_diario_giardino(racconto["diario"]))
             registro_note = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
             sezioni_note = [str(racconto.get("note_emi") or "").strip()]
             for nota in registro_note:
