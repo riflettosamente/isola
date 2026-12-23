@@ -4203,3 +4203,10 @@ PASSAGGIO 123 — INTENTO STRUTTURATO DEL GIARDINO AFK (23-12-2026)
 - Non sono stati aggiunti worker, chiamate LLM o nuovi sistemi decisionali. Il campo è prodotto nella stessa decisione AFK già esistente.
 - Snapshot sorgenti: commit `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f`. Blob: planner `72b8647301044a38a6c96e55704069f08b76bba8`; shell `a3a5b9bdf39a825f54eb9964e246e94b7323fb9d`.
 - Verificato tramite refetch GitHub: schema e prompt, normalizzazione, instradamento del worker e assenza della precedente euristica testuale. Nessun test Python o runtime eseguito.
+
+
+PASSAGGIO 126 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI
+
+Il Giardino usa il Pianificatore già esistente per distinguere tre intenzioni: creare una suggestione, annotare una sensazione o consultare materiali. L'annotazione riutilizza `prepara_materiali_narrativi()` per raccogliere fonti interiori e `elabora_appunto_sensazione()` nel Motore Cognitivo per formulare un appunto in prima persona. Il worker salva attraverso `ArchivioGiardino.crea_sensazione()` oppure `aggiorna_sensazione()`, preservando il contenuto precedente e la provenienza. Il registro Attività viene aggiornato dopo il salvataggio, entro il gate del Giardino. Nessun nuovo motore o worker.
+
+Versione documento: 4.13.0 (23-12-2026).
