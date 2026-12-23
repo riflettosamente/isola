@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.47
+version: 0.9.48
 
 0.9.47 — VALUTAZIONE ROBUSTA DELLE SUGGESTIONI AFK
   La valutazione usa JSON Schema, un budget più ampio e un retry
@@ -4884,9 +4884,9 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta": "solo se ha_intuizione=true; altrimenti stringa vuota",\n'
             ' "spinta_vicina": "la piu vicina tra le note oppure stringa vuota",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
-            ' "sintesi": "se ha_intuizione=true: frase completa e chiara di 18-30 parole, massimo 220 caratteri; altrimenti stringa vuota",\n'
+            ' "sintesi": "se ha_intuizione=true: frase completa e chiara di 18-30 parole; altrimenti stringa vuota",\n'
             ' "ha_desiderio": false,\n'
-            ' "desiderio": "se ha_desiderio=true: frase completa in prima persona di 18-30 parole, massimo 220 caratteri; altrimenti stringa vuota",\n'
+            ' "desiderio": "se ha_desiderio=true: frase completa in prima persona di 18-30 parole; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -4906,7 +4906,7 @@ class Cognizione(IsolaCognitiveEngine):
             "Dichiara ha_intuizione=true soltanto se emerge un collegamento "
             "non ovvio, un dubbio autentico, un'ipotesi o una domanda che "
             "apre una comprensione. Formula la sintesi in una sola frase completa e comprensibile, di "
-            "18-30 parole e massimo 220 caratteri. Deve chiarire che cosa hai "
+            "18-30 parole. Deve chiarire che cosa hai "
             "colto, quale collegamento o relazione hai riconosciuto e quale "
             "significato assume per la comprensione, quando questi elementi "
             "emergono dal pensiero. Conserva i dettagli e le sfumature che "
@@ -4921,7 +4921,7 @@ class Cognizione(IsolaCognitiveEngine):
             "desidera realmente vivere, fare o esplorare. Non basta nominare "
             "un oggetto, descrivere un'emozione o riportare il desiderio di "
             "un'altra persona. Formula il desiderio in prima persona, in "
-            "una frase completa di 18-30 parole e massimo 220 caratteri. Spiega con "
+            "una frase completa di 18-30 parole. Spiega con "
             "naturalezza che cosa desideri e sviluppa il significato, il legame "
             "o il motivo del desiderio soltanto quando emerge dal pensiero "
             "originale. Conserva i particolari che rendono riconoscibile ciò "
