@@ -1,6 +1,6 @@
-version: 3.82.0
+version: 3.83.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.82.0 — 23-12-2026
+Versione: 3.83.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `6cd7f661e0ebe10bb3b2a296dcaff5ab6b835cba` su `main`, sorgenti del Passaggio 95.
+- Snapshot del codice analizzato: commit `ae17757755677327ab7062357b8ea973c25d7103` su `main`, sorgenti del Passaggio 96.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -3927,3 +3927,28 @@ PASSAGGIO 95 — VALIDAZIONE FINALE ATOMICA (23-12-2026)
 - I criteri editoriali, il controllo SHA-256 del manoscritto, la transizione negativa a REVISIONE e il successivo gate di certificazione COMPLETATO restano invariati.
 - Non sono stati aggiunti worker o chiamate LLM.
 - Verifica eseguita: controllo mirato delle modifiche sorgenti e dei blocchi chiamanti tramite refetch GitHub. Non eseguiti `py_compile`, test automatici, test runtime o test concorrenti su Windows.
+
+
+PASSAGGIO 96 — SINTESI STABILE DELLE INTUIZIONI
+
+- `isola_cognitive_engine.py` 0.9.36: il prompt dell'interprete chiede una
+  sola frase breve in prima persona, fedele al nucleo dell'intuizione e
+  contenuta entro 180 caratteri. La sintesi viene normalizzata e limitata
+  sul confine di parola, aggiungendo un'ellissi quando il modello eccede.
+  Anche il fallback dal pensiero originale usa lo stesso limite.
+- Il consolidamento aggiorna i dati di rinforzo e contesto, ma conserva
+  `intuition_desire` già presente: un nuovo pensiero simile non riscrive
+  la formulazione della scheda. Il testo viene impostato solo se mancante.
+- `isola_finestra_qt_modificato.py` 1.8.26: il TAB Intuizioni visualizza
+  direttamente il testo persistito dal Motore Cognitivo. Rimossi il secondo
+  passaggio di sintesi, il taglio cieco a 200 caratteri e la relativa cache.
+- Non è stato modificato il ciclo di selezione, rinforzo o archiviazione
+  delle intuizioni.
+
+**Controlli effettuati:** refetch GitHub dei due sorgenti e controllo mirato
+di versioni, prompt, limite, conservazione del testo consolidato,
+visualizzazione diretta e documentazione.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici,
+test UI o runtime Windows/LM Studio. La qualità della prima persona e la
+resa delle schede devono essere verificate con Gemma4 locale.
