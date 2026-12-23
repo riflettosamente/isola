@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `f2b6b829002b2b84885ca3b545d81f2195818f38`.
-**Ultimo passaggio:** Passaggio 124, registrazione delle nuove suggestioni nel registro Attività del Giardino.
+**Snapshot codice verificato:** `0d9a43b169be109b1cb09e0a144b23999c1fd676`.
+**Ultimo passaggio:** Passaggio 125, filtri della sezione Suggestioni convertiti in pulsanti.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.8 | `72b8647301044a38a6c96e55704069f08b76bba8` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.50 | `466d28257f5063dffc7ed33b4abeac4be2dedaa6` |
-| `isola_finestra_qt_modificato.py` | 1.8.32 | `d9dcaad13cc4da6ba668a75bdcfcd301719634cc` |
+| `isola_finestra_qt_modificato.py` | 1.8.33 | `21dfecf94ee27e227e8ca7f72a5f9f0d8f8cc2a9` |
 | `isola_giardino.py` | 1.36.1 | `d252e825119781f7cbfe88575debda420b2b7b59` |
 | `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
 | `isola_customtkinter.pyw` | 1.8.48 | `a3a5b9bdf39a825f54eb9964e246e94b7323fb9d` |
@@ -19,6 +19,16 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 125 — filtri della sezione Suggestioni a pulsante (23-12-2026)
+
+- `isola_finestra_qt_modificato.py` 1.8.33, blob `21dfecf94ee27e227e8ca7f72a5f9f0d8f8cc2a9`: nella barra della sezione Suggestioni, i filtri Tutte, In coltivazione, In disparte e Concluse sono ora pulsanti cliccabili affiancati all'etichetta MOSTRA. Il pulsante selezionato è evidenziato in ambra; gli altri usano la palette ardesia.
+- La selezione continua a usare gli stessi quattro valori e la stessa logica di filtraggio già esistente. Non cambia la lettura, l'ordinamento o la persistenza delle suggestioni; non viene modificato alcun dato dell'archivio.
+- Commit sorgente: `0d9a43b169be109b1cb09e0a144b23999c1fd676`.
+
+**Controlli effettuati:** refetch GitHub del sorgente e dei documenti; verifica testuale di versione, quattro pulsanti, selezione esclusiva, filtro iniziale TUTTE e collegamento al metodo di aggiornamento. Refetch finale e controlli di allineamento documentale completati.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/PySide6.
 
 ## Passaggio 124 — registrazione della creazione di suggestioni (23-12-2026)
 
