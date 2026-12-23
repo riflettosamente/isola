@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.40
+version: 1.8.41
+
+1.8.41 — NOTE DI EMI: CONFRONTO FACOLTATIVO
+  La UI chiarisce che una nota da discutere non sospende la scrittura;
+  la registrazione del confronto aggiorna soltanto lo stato della nota.
 
 1.8.40 — ATTIVITÀ DEL GIARDINO LEGGIBILI E COPIABILI
   Il pannello dettagli riceve più spazio, il testo è selezionabile e due
@@ -1962,7 +1966,7 @@ class FinestraQt(QMainWindow):
         self.note_giardino.setReadOnly(True)
         self.tabs_giardino.addTab(self.diario_giardino, "Diario")
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
-        self.concludi_confronto_note_btn = QPushButton("Confronto con Emi concluso")
+        self.concludi_confronto_note_btn = QPushButton("Segna confronto come concluso (facoltativo)")
         self.concludi_confronto_note_btn.clicked.connect(self._concludi_confronto_note_giardino)
         self.concludi_confronto_note_btn.setVisible(False)
         dl.addWidget(self.concludi_confronto_note_btn)
@@ -3215,7 +3219,7 @@ class FinestraQt(QMainWindow):
         stati = {
             "DA_ESAMINARE": ("DA ESAMINARE", "#e0a84e", "#3a2e1a"),
             "ACCOGLI": ("ACCOLTA DA ISOLA", "#7cd4a0", "#20382e"),
-            "DISCUTI_CON_EMI": ("DA DISCUTERE INSIEME", "#e0a84e", "#3a2e1a"),
+            "DISCUTI_CON_EMI": ("VUOLE DISCUTERNE · NON BLOCCA IL LAVORO", "#e0a84e", "#3a2e1a"),
             "MANTIENI_IN_SOSPESO": ("MANTENUTA IN SOSPESO", "#9aa8b8", "#2a323c"),
             "CONFRONTO_COMPLETATO": ("CONFRONTO CONCLUSO", "#7cd4a0", "#20382e"),
         }
@@ -3353,8 +3357,9 @@ class FinestraQt(QMainWindow):
             return
         risposta = QMessageBox.question(
             self, "Confronto concluso",
-            "Confermi che hai affrontato con Isola il confronto richiesto sulle note? "
-            "La decisione autoriale originale resterà nel Diario.",
+            "Confermi che hai affrontato con Isola il confronto sulle note? "
+            "Questa registrazione aggiorna soltanto lo stato della nota: Isola continua "
+            "a lavorare anche senza questa conferma.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -3366,7 +3371,8 @@ class FinestraQt(QMainWindow):
             self._aggiorna_giardino()
             QMessageBox.information(
                 self, "Confronto registrato",
-                "Il confronto è stato segnato come concluso. Isola potrà riprendere il lavoro nel prossimo ciclo AFK.",
+                "Confronto registrato. L'aggiornamento riguarda soltanto lo stato della nota; "
+                "non era necessario per la ripresa del lavoro di Isola.",
             )
         except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Confronto con Emi", f"Operazione non riuscita: {errore}")
