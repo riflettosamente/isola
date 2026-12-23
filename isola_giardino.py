@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.37.1
+La scrittura dei racconti registra la parte della struttura narrativa sviluppata.
+
 Versione 1.37.0
 Le schede immagine conservano separatamente osservazione visiva e impressione personale; annotazione e registro Attività vengono compensati insieme.
 
@@ -969,12 +972,13 @@ class ArchivioGiardino:
         passaggio = str(proposta.get("testo") or "").strip()
         motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
         punto = str(proposta.get("punto_ripresa") or "").strip()[:500]
+        sezione = str(proposta.get("sezione_in_sviluppo") or "").strip()[:500]
         if (
             not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
             or str(proposta.get("id") or "").strip() != identificativo
             or str(proposta.get("titolo") or "").strip() != titolo
             or not originale.strip() or not passaggio or len(passaggio) > 6000
-            or not motivazione or not punto
+            or not motivazione or not punto or not sezione
         ):
             raise ValueError("Passaggio incompleto o racconto non in una fase di scrittura.")
         if passaggio in originale:
@@ -1002,12 +1006,13 @@ class ArchivioGiardino:
             annotazione = (
                 f"## {timestamp} · Scrittura\n\n"
                 f"Isola ha aggiunto un nuovo passaggio al manoscritto. Versione precedente conservata: {versione['numero']}.\n\n"
-                f"Motivazione autoriale: {motivazione}\n\nPunto di ripresa: {punto}\n"
+                f"Parte sviluppata: {sezione}\n\nMotivazione autoriale: {motivazione}\n\nPunto di ripresa: {punto}\n"
             )
             _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
             metadati["fase"] = "SCRITTURA"
             metadati["stato"] = "SCRITTURA"
             metadati["punto_ripresa"] = punto
+            metadati["ultima_sezione_sviluppata"] = sezione
             metadati["ultima_versione"] = versione["numero"]
             metadati["aggiornato_il"] = timestamp
             _scrivi_json(percorso_meta, metadati)
