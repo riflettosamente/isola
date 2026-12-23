@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.51
+version: 0.9.52
 
 0.9.50 — CREAZIONE DI SUGGESTIONI NEL GIARDINO AFK
   L'elaborazione di una nuova suggestione usa il gate AFK dedicato,
@@ -2017,7 +2017,10 @@ class IsolaCognitiveEngine:
                 sid = str(voce.get("id") or "").strip()
                 titolo_esistente = str(voce.get("titolo") or "").strip()
                 if sid and titolo_esistente:
-                    esistenti.append({"id": sid, "titolo": titolo_esistente})
+                    esistenti.append({
+                        "id": sid, "titolo": titolo_esistente,
+                        "contenuto": str(voce.get("contenuto") or "").strip()[:1800],
+                    })
         system_prompt = (
             "Sei Isola e stai scrivendo un appunto per il tuo taccuino personale "
             "nel Registro delle Sensazioni del Giardino delle Possibilità. Non "
@@ -2026,7 +2029,7 @@ class IsolaCognitiveEngine:
             "associazioni o frammenti ancora incompleti. Non inventare esperienze, "
             "ricordi o sensazioni non presenti nei materiali. Puoi scegliere "
             "di creare una nuova scheda oppure aggiungere un frammento a una "
-            "scheda esistente se il collegamento è davvero pertinente. Se nessuna "
+            "scheda esistente soltanto se il suo contenuto conferma un legame reale. Le schede esistenti sono appunti personali: leggile prima di decidere se aggiungere un frammento. Se nessuna "
             "scheda esistente è adatta, crea una nuova scheda. Non forzare "
             "collegamenti narrativi. Rispondi solo con JSON: "
             '{"modalita":"crea|aggiorna","sensazione_id":"ID esatto o vuoto",'
@@ -2037,7 +2040,7 @@ class IsolaCognitiveEngine:
             f"Tema o intenzione di partenza: {tema[:240]}\n\n"
             "Fonti disponibili:\n" + "\n".join(f"- {x}" for x in riferimenti)
             + "\n\nSensazioni già disponibili (usa soltanto un ID esatto):\n"
-            + ("\n".join(f"- {x['id']} | {x['titolo']}" for x in esistenti) or "- Nessuna")
+            + ("\n".join(f"- {x['id']} | {x['titolo']}\n{x['contenuto']}" for x in esistenti) or "- Nessuna")
             + "\n\nMateriali personali raccolti da Isola:\n" + contesto[:9000]
         )
         payload = {
