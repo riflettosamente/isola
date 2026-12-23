@@ -1936,8 +1936,8 @@ class IsolaCognitiveEngine:
                 "id": voce["id"],
             })
 
-        # Documenti .md: si leggono solo file già presenti in discussione.
-        # Il fallback ampio li ordina per recenza quando il tema non trova match.
+        # Documenti .md: si includono soltanto file già presenti in discussione
+        # che hanno una corrispondenza col tema, anche nel fallback ampio.
         candidati_documenti = []
         for percorso in self._discussion_files():
             if percorso.suffix.lower() != ".md":
@@ -1948,7 +1948,7 @@ class IsolaCognitiveEngine:
                 LOGGER.info("Documento creativo non leggibile: %s", percorso.name)
                 continue
             score = punteggio(testo)
-            if testo and (score or fallback_ampio):
+            if testo and score:
                 candidati_documenti.append((score, percorso, testo))
         candidati_documenti.sort(
             key=lambda x: (x[0], self._safe_mtime(x[1])),
