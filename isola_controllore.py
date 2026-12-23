@@ -2125,17 +2125,6 @@ class Controllore:
             "simulato: non presentarlo come prova di movimento fisico, cambio "
             "di stanza o contatto corporeo."
         )
-        consultazione = episodio.get("risultato_giardino")
-        if isinstance(consultazione, dict) and consultazione.get("completata"):
-            titolo_materiale = _clip_testo(consultazione.get("titolo"), 180)
-            tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
-            testo_letto = _clip_testo(consultazione.get("dettagli"), 1200)
-            parti.append(
-                f"Consultazione effettiva del Giardino: {tipo_materiale}, '{titolo_materiale}'. "
-                "Il materiale è stato letto dall’archivio locale e registrato nel tab Attività di Isola."
-            )
-            if testo_letto:
-                parti.append("Estratto effettivamente consultato:\n" + testo_letto)
         contesto = "\n".join(parti)
         with self._mx_report:
             if (episode_id in self._report_tempo_libero_pendenti
