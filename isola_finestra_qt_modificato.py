@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.30
+version: 1.8.31
 
 1.8.29 — MARKDOWN DURANTE LO STREAMING CHAT
   Il fumetto provvisorio rielabora il markup a ogni batch già previsto,
@@ -2183,6 +2183,21 @@ class FinestraQt(QMainWindow):
                     f"\n\nDossier di ideazione conservato per {titolo_materiale}."
                     f"\nFase attuale: {consultazione.get('fase', 'BOZZETTO')}."
                     "\nIl manoscritto non è stato modificato."
+                )
+            elif stato_consultazione == "PRIMO_PASSAGGIO_SCRITTO":
+                dettaglio_consultazione = (
+                    f"\n\nPrimo passaggio scritto e salvato nel manoscritto di {titolo_materiale}."
+                    f"\nFase attuale: {consultazione.get('fase', 'SCRITTURA')}."
+                )
+                motivazione_scrittura = str(consultazione.get("motivazione") or "").strip()
+                if motivazione_scrittura:
+                    dettaglio_consultazione += "\nMotivazione: " + motivazione_scrittura
+                punto_ripresa = str(consultazione.get("punto_ripresa") or "").strip()
+                if punto_ripresa:
+                    dettaglio_consultazione += "\nPunto di ripresa: " + punto_ripresa
+            elif stato_consultazione == "PRIMO_PASSAGGIO_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\n\nPrimo passaggio non completato: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "IDEAZIONE_RACCONTO_NON_DISPONIBILE":
                 dettaglio_consultazione = (
