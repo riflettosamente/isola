@@ -1,6 +1,6 @@
-version: 4.34.0
+version: 4.35.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.34.0 — 23-12-2026
+Versione: 4.35.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,16 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `4511d1d9797b061f685e17f09f9db0692da1f4cb` su `main`.
+- Snapshot del codice analizzato: commit `43320e3d98d83ce03ac21a8cbda60204d54365af` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+PASSAGGIO 147 — PULIZIA DEGLI ARTEFATTI INCOMPLETI E DIAGNOSTICA DEGLI SNAPSHOT (23-12-2026)
+
+- `isola_giardino.py` 1.42.0: se la scrittura della nota di una nuova versione fallisce, `crea_versione_racconto()` tenta di eliminare sia la nota sia lo snapshot appena creati. Gli eventuali errori di pulizia vengono registrati; l'eccezione originaria della scrittura viene rilanciata senza essere mascherata.
+- In `applica_revisione_manoscritto()`, la pulizia di snapshot e nota conserva tutti gli errori `OSError`: il messaggio esplicito riporta nome ed errore di ciascun residuo e la prima eccezione resta la causa concatenata.
+- Nessuna modifica al flusso narrativo, al formato delle versioni o ai criteri di applicazione della revisione.
+- Commit sorgente: `43320e3d98d83ce03ac21a8cbda60204d54365af`. Blob Giardino: `cdcb7f4fe8b31ceb5ef8535f62405e70f788cd50`.
+- Refetch GitHub finale e 9 controlli testuali mirati superati. Non eseguiti `py_compile`, `ast.parse`, fault-injection, test automatici, test UI o runtime Windows/LM Studio.
+
 PASSAGGIO 146 — PULIZIA SNAPSHOT E INTEGRITÀ DEI COLLEGAMENTI DELLA SCALETTA (23-12-2026)
 
 - `isola_giardino.py` 1.41.0: il controllo preliminare dello snapshot in `applica_revisione_manoscritto()` tratta come non verificabile anche uno snapshot mancante, illeggibile o diverso dal manoscritto, e tenta di eliminare snapshot e nota. Se uno dei tentativi di pulizia fallisce, l'errore viene reso esplicito e la revisione non prosegue.
