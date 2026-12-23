@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.50
+version: 0.9.51
 
 0.9.50 — CREAZIONE DI SUGGESTIONI NEL GIARDINO AFK
   L'elaborazione di una nuova suggestione usa il gate AFK dedicato,
@@ -1977,6 +1977,113 @@ class IsolaCognitiveEngine:
             "fonti": fonti,
             "numero_materiali": len(fonti),
             "sola_lettura": True,
+        }
+
+
+    def elabora_appunto_sensazione(
+        self,
+        dossier: dict[str, Any],
+        sensazioni_esistenti: Optional[list[dict[str, Any]]] = None,
+        cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Formula un appunto personale, senza trasformarlo in una suggestione."""
+        if not isinstance(dossier, dict) or not dossier.get("sola_lettura"):
+            raise ValueError("Serve un dossier personale preparato dal Motore Cognitivo.")
+        tema = str(dossier.get("tema") or "").strip()
+        contesto = str(dossier.get("contesto") or "").strip()
+        fonti = dossier.get("fonti")
+        if not tema or not contesto or not isinstance(fonti, list) or not fonti:
+            return None
+        if self._blocco_operazione_narrativa(
+            operazione="Annotazione di una sensazione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
+            return None
+        riferimenti = []
+        for fonte in fonti[:40]:
+            if not isinstance(fonte, dict):
+                continue
+            tipo = str(fonte.get("tipo") or "").strip()
+            identificativo = str(fonte.get("id") or fonte.get("nome") or "").strip()
+            if tipo and identificativo:
+                riferimenti.append(f"{tipo}:{identificativo}")
+        if not riferimenti:
+            return None
+        esistenti = []
+        for voce in (sensazioni_esistenti or [])[:30]:
+            if isinstance(voce, dict):
+                sid = str(voce.get("id") or "").strip()
+                titolo_esistente = str(voce.get("titolo") or "").strip()
+                if sid and titolo_esistente:
+                    esistenti.append({"id": sid, "titolo": titolo_esistente})
+        system_prompt = (
+            "Sei Isola e stai scrivendo un appunto per il tuo taccuino personale "
+            "nel Registro delle Sensazioni del Giardino delle Possibilità. Non "
+            "stai creando una suggestione né un racconto. Conserva ciò che ti "
+            "colpisce: percezioni, atmosfere, emozioni, immagini mentali, "
+            "associazioni o frammenti ancora incompleti. Non inventare esperienze, "
+            "ricordi o sensazioni non presenti nei materiali. Puoi scegliere "
+            "di creare una nuova scheda oppure aggiungere un frammento a una "
+            "scheda esistente se il collegamento è davvero pertinente. Se nessuna "
+            "scheda esistente è adatta, crea una nuova scheda. Non forzare "
+            "collegamenti narrativi. Rispondi solo con JSON: "
+            '{"modalita":"crea|aggiorna","sensazione_id":"ID esatto o vuoto",'
+            '"titolo":"titolo breve","contenuto":"testo dell’appunto in prima persona",'
+            '"categoria":"categoria facoltativa","fonti_utilizzate":["riferimento esatto"]}.'
+        )
+        user_content = (
+            f"Tema o intenzione di partenza: {tema[:240]}\\n\\n"
+            "Fonti disponibili:\\n" + "\\n".join(f"- {x}" for x in riferimenti)
+            + "\\n\\nSensazioni già disponibili (usa soltanto un ID esatto):\\n"
+            + ("\\n".join(f"- {x['id']} | {x['titolo']}" for x in esistenti) or "- Nessuna")
+            + "\\n\\nMateriali personali raccolti da Isola:\\n" + contesto[:9000]
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.35,
+            "max_tokens": 900,
+            "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Annotazione di una sensazione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
+            return None
+        contenuto = self._coerce_message_content(
+            (esito.get("message") or {}).get("content")
+        )
+        dati = self._extract_json_object(fix_mojibake(contenuto))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Appunto di sensazione non valido: JSON assente")
+            return None
+        titolo = str(dati.get("titolo") or "").strip()[:120]
+        testo = str(dati.get("contenuto") or "").strip()[:5000]
+        categoria = str(dati.get("categoria") or "").strip()[:80]
+        modalita = str(dati.get("modalita") or "crea").strip().casefold()
+        sensazione_id = str(dati.get("sensazione_id") or "").strip()
+        if not titolo or not testo:
+            return None
+        if modalita != "aggiorna" or not any(x["id"] == sensazione_id for x in esistenti):
+            modalita, sensazione_id = "crea", ""
+        dichiarate = dati.get("fonti_utilizzate")
+        fonti_utilizzate = (
+            [str(x).strip() for x in dichiarate if str(x).strip() in riferimenti][:20]
+            if isinstance(dichiarate, list) else []
+        )
+        if not fonti_utilizzate:
+            fonti_utilizzate = riferimenti[:8]
+        return {
+            "modalita": modalita, "sensazione_id": sensazione_id,
+            "titolo": titolo, "contenuto": testo, "categoria": categoria,
+            "fonti_utilizzate": fonti_utilizzate,
         }
 
     def elabora_suggestione_narrativa(
