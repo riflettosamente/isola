@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `5f29b9a6a75a12eb7f528f20c82337ff1be9e7f2`.
-**Ultimo passaggio:** Passaggio 140, rimozione della doppia ideazione dal prompt narrativo.
+**Snapshot codice verificato:** `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`.
+**Ultimo passaggio:** Passaggio 141, JSON strutturato e retry controllato per ideazione e scrittura.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.58 | `2891460133452f0f553c682f62c1b7a4d54674eb` |
+| `isola_cognitive_engine.py` | 0.9.59 | `c78e188ad7d351494681c6e20cb34d6cbdd9844c` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
 | `isola_giardino.py` | 1.38.0 | `2f16eec7a1fd7463807af1cc2359fcecf0043f0d` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
@@ -3760,3 +3760,13 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - La modifica riduce il contesto duplicato e lascia invariata la direzione narrativa richiesta al modello.
 - Snapshot sorgente: commit `5f29b9a6a75a12eb7f528f20c82337ff1be9e7f2`. Blob `isola_cognitive_engine.py`: `2891460133452f0f553c682f62c1b7a4d54674eb`.
 - Verifica statica testuale tramite refetch GitHub: confermati versione, blocco rimosso e singola inclusione del dossier nella funzione. Non eseguiti `py_compile`, `ast.parse`, test automatici, test con LM Studio o runtime Windows.
+
+
+## Passaggio 141 — JSON strutturato e retry controllato per ideazione e scrittura (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.59: `idea_progetto_racconto()` e `scrivi_passaggio_racconto()` inviano `response_format` in modalità `json_schema`, `strict: true`, con proprietà obbligatorie e `additionalProperties: false`. Lo schema dell'ideazione descrive anche gli oggetti dei personaggi e gli array; quello di scrittura definisce i quattro campi del passaggio.
+- Entrambe le operazioni effettuano al massimo due tentativi: budget iniziale invariato (ideazione 1500, scrittura 2200), secondo tentativo solo quando `finish_reason` è `length` (rispettivamente 2400 e 3200 token). Risposte JSON non valide con altra causa non generano richieste aggiuntive.
+- Il controllo `_blocco_operazione_narrativa()` è eseguito prima di ogni tentativo e dopo ogni risposta: cancellazione AFK, ritorno di Emi e gate del Giardino continuano a prevalere. Nessun testo viene salvato automaticamente; restano attivi i controlli applicativi dei campi e delle lunghezze.
+- Il trasporto `isola_llm.py` non è stato modificato: restituisce già `finish_reason` dalla risposta OpenAI-compatible e il progetto usa già JSON Schema in un'altra valutazione del Giardino.
+- Snapshot sorgente: commit `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`. Blob `isola_cognitive_engine.py`: `c78e188ad7d351494681c6e20cb34d6cbdd9844c`.
+- Verifica statica testuale tramite refetch GitHub. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4 o runtime Windows; il supporto effettivo del modello va confermato con una prova locale.
