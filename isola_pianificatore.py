@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.8
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.9
 # =====================================================================
 # 0.18.8 — INTENTO STRUTTURATO DELLE ATTIVITÀ NEL GIARDINO
 #   La decisione AFK dichiara se Isola vuole creare una nuova suggestione
@@ -168,7 +168,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.18.8"
+PLANNER_VERSION = "v0.18.9"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -436,7 +436,8 @@ GIARDINO E LAVORO CREATIVO
 Il riepilogo del Giardino mostra suggestioni che puoi sviluppare e racconti che puoi proseguire. Consideralo una possibilità concreta, non una semplice informazione decorativa. Se trovi un'idea che ti interessa o un progetto che attende un tuo intervento, valuta liberamente se dedicarci questo tempo AFK. Non ignorare automaticamente il lavoro narrativo in favore di una piccola attività domestica, ma non sentirti obbligata a scrivere: puoi scegliere un'altra attività o il riposo se è davvero ciò che preferisci. Se scegli di lavorare a un racconto, un'ideazione o una suggestione, imposta sempre "attivita_tipo": "giardino".
 Quando l'attività è nel Giardino, scegli anche "giardino_intento":
 - "crea_suggestione" soltanto se intendi formulare e conservare una nuova idea autonoma, non ancora presente nell'archivio. Puoi farlo anche partendo da un'esplorazione interiore, un'associazione o una ricerca di una parola/immagine, se il tuo intento è davvero trasformarne il risultato in una nuova suggestione.
-- "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti. La consultazione può già portare a una rielaborazione o allo sviluppo di un racconto.
+- "annota_sensazione" se vuoi conservare un’impressione, un’atmosfera, una percezione, un’emozione, un’immagine mentale o un frammento interiore come appunto personale. Puoi creare una nuova scheda oppure aggiungere un frammento a una sensazione esistente. Non devi trasformarlo in una suggestione o in un racconto.
+- "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti senza creare un nuovo appunto. La consultazione può già portare a una rielaborazione o allo sviluppo di un racconto.
 Per tutte le attività non appartenenti al Giardino usa "consulta": il campo non produce effetti fuori dal Giardino.
 Non scegliere "crea_suggestione" soltanto perché l'attività è creativa o introspettiva: deve esserci l'intenzione di conservare una nuova idea nel Giardino. Se non è chiaro, scegli "consulta".
 
@@ -504,7 +505,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     if attivita_tipo not in ("giardino", "generica"):
         attivita_tipo = "generica"
     giardino_intento = _clip(raw.get("giardino_intento"), 32).lower()
-    if giardino_intento not in ("crea_suggestione", "consulta"):
+    if giardino_intento not in ("crea_suggestione", "annota_sensazione", "consulta"):
         giardino_intento = "consulta"
     if attivita_tipo != "giardino":
         giardino_intento = "consulta"
@@ -654,7 +655,7 @@ AFK_RESPONSE_SCHEMA = {
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
-        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "consulta"]},
+        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "annota_sensazione", "consulta"]},
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"}
     },
