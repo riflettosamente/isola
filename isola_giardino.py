@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.35.0
+Il registro attività mantiene le ultime 500 righe con append atomico a coda limitata.
+
 Versione 1.34.0
 La validazione finale registra metadati e attività in un'unica operazione compensabile.
 
@@ -78,7 +81,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.34.0"
+VERSIONE = "1.35.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -114,6 +117,30 @@ def _slug(testo: str) -> str:
     return risultato[:64].strip("-") or "senza-titolo"
 
 
+def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
+    """Legge solo la coda del file, senza caricare tutto lo storico in RAM."""
+    massimo = max(0, int(limite))
+    if massimo == 0:
+        return []
+    try:
+        with percorso.open("rb") as file:
+            posizione = file.seek(0, os.SEEK_END)
+            buffer = b""
+            righe = []
+            while posizione > 0 and len(righe) <= massimo:
+                blocco = min(8192, posizione)
+                posizione -= blocco
+                file.seek(posizione)
+                buffer = file.read(blocco) + buffer
+                righe = buffer.splitlines()
+            if posizione > 0 and righe:
+                righe = righe[1:]
+            return [riga.decode("utf-8") for riga in righe[-massimo:]]
+    except FileNotFoundError:
+        return []
+
+
+_LOCK_ATTIVITA_ISOLA = threading.Lock()
 def _scrivi_atomico(percorso: Path, contenuto: str) -> None:
     percorso.parent.mkdir(parents=True, exist_ok=True)
     fd, temporaneo = tempfile.mkstemp(
@@ -169,7 +196,7 @@ class ArchivioGiardino:
             if configurata
             else Path(__file__).resolve().parent / "Racconti"
         )
-        self._lock_attivita = threading.Lock()
+        self._lock_attivita = _LOCK_ATTIVITA_ISOLA
         self._lock_suggestioni = threading.RLock()
 
     @property
@@ -211,10 +238,13 @@ class ArchivioGiardino:
         }
         linea = json.dumps(record, ensure_ascii=False, sort_keys=True)
         with self._lock_attivita:
-            precedente = ""
-            if self.registro_attivita_isola.is_file():
-                precedente = self.registro_attivita_isola.read_text(encoding="utf-8")
-            _scrivi_atomico(self.registro_attivita_isola, precedente + linea + "\n")
+            precedenti = _ultime_righe_file(
+                self.registro_attivita_isola, 499
+            )
+            _scrivi_atomico(
+                self.registro_attivita_isola,
+                "\n".join(precedenti + [linea]) + "\n",
+            )
         return {"timestamp": record["timestamp"], "operazione": azione}
 
     def consulta_materiale_testuale(
