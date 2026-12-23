@@ -1,6 +1,6 @@
-version: 4.31.0
+version: 4.32.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.31.0 — 23-12-2026
+Versione: 4.32.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -4387,3 +4387,16 @@ Il refresh usa la lettura del racconto già svolta dal timer Giardino a interval
 File e versione: isola_finestra_qt_modificato.py 1.8.44. Snapshot codice: commit c7e0f14f1a3680a548352563d3afe28638cd9d1d; blob Qt de45a0bcad3a02e4d24c0dd1d42ec1a638837558.
 
 Verifica statica testuale tramite refetch GitHub, 8 controlli su 8 superati. Non eseguiti py_compile, ast.parse, test UI o runtime Windows.
+
+
+PASSAGGIO 144 — COLLEGAMENTI VERIFICABILI TRA SCALETTA E MANOSCRITTO (23-12-2026)
+
+Il Giardino conserva ora, per ogni passaggio narrativo aggiunto, un riferimento alla parte della scaletta che Isola ha dichiarato di sviluppare. Il riferimento contiene intervallo di caratteri nel manoscritto, titolo e ID della parte, progressivo del passaggio e impronta SHA-256 del testo. La persistenza è inclusa nell'aggiornamento compensabile già esistente: non viene creato un archivio parallelo.
+
+La UI rende navigabili i riferimenti dalla scheda Scaletta. Ogni collegamento viene mostrato solo se l'impronta dell'intero manoscritto coincide con quella registrata e se l'impronta del segmento individuato corrisponde. Il click seleziona il testo e lo porta a vista nel pannello centrale. La conversione degli offset tiene conto delle posizioni UTF-16 richieste da QTextCursor.
+
+Le riscritture integrali invalidano gli intervalli precedenti: una nuova prosa non viene associata a una parte sulla base di somiglianze o supposizioni. I racconti esistenti non vengono migrati automaticamente; il tracciamento comincia con i passaggi salvati dalla versione 1.40.0. Se una parte viene sviluppata in più passaggi, la scheda offre un collegamento separato per ciascun segmento.
+
+File e versioni: isola_giardino.py 1.40.0; isola_finestra_qt_modificato.py 1.8.45. Snapshot sorgenti: commit d895b8a0905f49e89b7d56421f4d56494c1317e6.
+
+La verifica prevista è statica e basata sul refetch GitHub. Non sono stati eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
