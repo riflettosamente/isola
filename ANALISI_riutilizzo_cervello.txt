@@ -31,7 +31,7 @@ PASSAGGIO 118 — PERCORSO AFK DEL GIARDINO E PRIMO PASSAGGIO NARRATIVO (23-12-2
 - `isola_cognitive_engine.py` 0.9.47: la valutazione delle suggestioni usa JSON Schema, temperatura 0.35 e budget 1000/1600 token. Il retry avviene solo se LM Studio segnala `finish_reason=length`. Il prompt non richiede una spinta eccezionale per sviluppare un'idea concreta e praticabile.
 - Limite noto: il primo passaggio viene scritto nella stessa consultazione, mentre rilettura critica e riflessione autoriale completa restano un intervento successivo. Non vengono saltati i controlli di integrità dell'Archivio.
 - Snapshot codice: `c4893c41fcd0c646f4969dab14841aa01bdf8a30`.
-- Refetch GitHub finale e controlli testuali mirati da completare dopo l'aggiornamento documentale. Nessun test Python, automatico, filesystem, GUI o runtime dichiarato in questa fase.
+- Refetch GitHub finale dei quattro sorgenti e dei due documenti; 19 controlli testuali mirati su 19 superati. Non eseguiti test Python, automatici, filesystem, GUI o runtime Windows/LM Studio.
 
 PASSAGGIO 117 — MICRO-TRACCE E RETRY DELLE SINTESI DESIDERIO (23-12-2026)
 
@@ -45,7 +45,7 @@ STATO CORRENTE — PASSAGGIO 118
 
 - Passaggio 118: `isola_giardino.py` 1.36.0 espone il materiale narrativo attivo alla decisione AFK e impedisce che archivi, suggestioni terminali e sensazioni competano alla pari con i progetti lavorabili. `isola_pianificatore.py` 0.18.7 riceve il riepilogo e distingue Studio fisico da attività Giardino. `isola_customtkinter.pyw` 1.8.44 passa il contesto alla decisione e, dopo una scelta SVILUPPA, prosegue senza un nuovo sorteggio: ideazione e primo passaggio possono essere salvati nella stessa consultazione. Le API dell'Archivio continuano a verificare fase, identità e contenuto originale. La rilettura critica e la riflessione autoriale completa restano successive al primo passaggio.
 - `isola_cognitive_engine.py` 0.9.47 struttura la valutazione delle suggestioni con JSON Schema, 1000/1600 token e retry solo su troncamento segnalato. La temperatura passa a 0.35 e il prompt non pretende una spinta eccezionale per scegliere di sviluppare un'idea matura.
-- Snapshot codice: `c4893c41fcd0c646f4969dab14841aa01bdf8a30`. Refetch GitHub finale e controlli testuali da completare dopo la documentazione. Nessun test Python, automatico, GUI o runtime dichiarato.
+- Snapshot codice: `c4893c41fcd0c646f4969dab14841aa01bdf8a30`. Refetch GitHub finale e 19 controlli testuali su 19 superati. Nessun test Python, automatico, GUI o runtime eseguito.
 
 - Passaggio 115, `isola_controllore.py` 1.8.8: il report AFK continua a usare lo snapshot della decisione registrata nel TAB AZIONE, ma recupera anche il risultato reale della consultazione del Giardino da `risultato_giardino`. Tipo, titolo ed estratto vengono aggiunti soltanto se la lettura risulta completata. Decisione e materiale letto restano due informazioni distinte: la seconda non viene presentata come parte dell'intenzione iniziale.
 - Il report di un episodio Giardino attende che il contesto operativo sia uscito e che lo snapshot della decisione sia disponibile. `isola_customtkinter.pyw` 1.8.42 riprova la pubblicazione dopo la consultazione e la registrazione della decisione, coprendo il caso in cui il passo Qt sia già terminato mentre il worker continua a leggere/valutare il materiale.
