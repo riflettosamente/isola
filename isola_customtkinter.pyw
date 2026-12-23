@@ -1,6 +1,13 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.50
+version: 1.8.51
+
+1.8.51 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO
+  Il worker usa il VLM già collegato a IsolaLLM per descrivere i pixel;
+  il Motore Cognitivo formula separatamente l'impressione personale.
+  Scheda immagine e registro Attività vengono salvati sotto il gate AFK.
+
+1.8.50
 
 1.8.50 — AGGIORNAMENTO INFORMATO DEGLI APPUNTI
   Prima di aggiungere un frammento, Isola riceve anche il contenuto
@@ -1230,6 +1237,153 @@ class CicloPonte:
                     operazione="Appunto personale conservato. Non è stata creata una suggestione né avviato un racconto.",
                 )
                 LOGGER.info("Appunto di Isola conservato nel Registro delle Sensazioni: %s", titolo_corrente)
+                return
+
+            if str(giardino_intento or "").strip().casefold() == "osserva_immagine":
+                titolo_corrente = "Osservazione di un'immagine del Giardino"
+                pubblica(
+                    "OSSERVAZIONE_IMMAGINE_IN_CORSO", "IMMAGINE", titolo_corrente,
+                    operazione="Gemma descrive i pixel; Isola prepara separatamente la propria impressione personale.",
+                )
+                immagini = archivio.elenca_immagini(includi_archivio=False)
+                if not immagini:
+                    pubblica(
+                        "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                        dettaglio="Nel Giardino non ci sono immagini attive da osservare.",
+                    )
+                    return
+                testo_scelta = " ".join(
+                    str(x or "").strip() for x in (attivita, frase, motivazione)
+                    if str(x or "").strip()
+                ).casefold()
+                scelta = next((
+                    voce for voce in immagini
+                    if str(voce.get("titolo") or "").strip()
+                    and str(voce.get("titolo") or "").strip().casefold() in testo_scelta
+                ), None)
+                if scelta is None:
+                    da_osservare = [
+                        voce for voce in immagini
+                        if not str(voce.get("osservazione") or "").strip()
+                        or not str(voce.get("impressione") or "").strip()
+                    ]
+                    candidati = da_osservare or immagini
+                    scelta = min(
+                        candidati,
+                        key=lambda voce: str(voce.get("aggiornato_il") or ""),
+                    )
+                identificativo = str(scelta.get("id") or "").strip()
+                if not identificativo or annullata():
+                    return
+                lettura = archivio.leggi_immagine(identificativo)
+                meta = lettura.get("metadati") or {}
+                titolo_corrente = str(meta.get("titolo") or "Immagine del Giardino")
+                analizzatore = getattr(self.cognizione, "analizzatore_visivo", None)
+                osserva = getattr(analizzatore, "osserva_immagine_giardino", None)
+                elabora_impressione = getattr(
+                    self.cognizione, "elabora_impressione_immagine", None
+                )
+                if not callable(osserva) or not callable(elabora_impressione):
+                    pubblica(
+                        "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                        dettaglio="Il componente visivo o il percorso cognitivo per l'impressione personale non è disponibile.",
+                    )
+                    return
+                try:
+                    osservazione = osserva(lettura.get("percorso"), cancel_check=annullata)
+                except Exception as errore:
+                    if not annullata():
+                        LOGGER.exception("Osservazione VLM dell'immagine non riuscita")
+                        pubblica(
+                            "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                            dettaglio=f"Gemma non è riuscita a osservare l'immagine ({type(errore).__name__}).",
+                        )
+                    return
+                if not osservazione or annullata():
+                    return
+                contesto_personale = ""
+                try:
+                    dossier_personale = self.cognizione.prepara_materiali_narrativi(
+                        f"immagine {titolo_corrente} {attivita}", fallback_ampio=True
+                    )
+                    if isinstance(dossier_personale, dict):
+                        contesto_personale = str(dossier_personale.get("contesto") or "")
+                except Exception:
+                    LOGGER.info("Contesto interiore non disponibile per l'impressione dell'immagine")
+                impressione = elabora_impressione(
+                    titolo=titolo_corrente,
+                    osservazione=osservazione,
+                    contesto_personale=contesto_personale,
+                    impressione_precedente=str(meta.get("impressione") or ""),
+                    cancel_check=annullata,
+                    afk_giardino=True,
+                )
+                if not impressione or annullata():
+                    if not annullata():
+                        pubblica(
+                            "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                            dettaglio="L'osservazione è riuscita, ma Isola non ha formulato un'impressione personale valida; la scheda è rimasta invariata.",
+                        )
+                    return
+                impressione_testo = str(impressione.get("impressione") or "").strip()
+                if not impressione_testo:
+                    pubblica(
+                        "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                        dettaglio="L'impressione personale è vuota; la scheda è rimasta invariata.",
+                    )
+                    return
+
+                def aggiungi_frammento(precedente: str, nuovo: str, etichetta: str) -> str:
+                    vecchio = str(precedente or "").strip()
+                    aggiunta = str(nuovo or "").strip()
+                    if not vecchio:
+                        return aggiunta
+                    if aggiunta.casefold() in vecchio.casefold():
+                        return vecchio
+                    return vecchio.rstrip() + "\n\n---\n\n" + etichetta + ":\n" + aggiunta
+
+                def salva_annotazione_immagine():
+                    corrente = archivio.leggi_immagine(identificativo)
+                    meta_corrente = corrente.get("metadati") or {}
+                    osservazioni_finali = aggiungi_frammento(
+                        meta_corrente.get("osservazione"), osservazione,
+                        "Nuova osservazione visiva di Gemma",
+                    )
+                    impressioni_finali = aggiungi_frammento(
+                        meta_corrente.get("impressione"), impressione_testo,
+                        "Nuova impressione personale di Isola",
+                    )
+                    salvata = archivio.annota_immagine(
+                        identificativo,
+                        osservazione=osservazioni_finali,
+                        impressione=impressioni_finali,
+                        episode_id=episode_id,
+                    )
+                    lavoro = (
+                        f"Immagine osservata: {titolo_corrente}.\n"
+                        f"Osservazione di Gemma: {osservazione[:650]}\n"
+                        f"Impressione di Isola: {impressione_testo[:650]}"
+                    )[:2000]
+                    episodio = getattr(self.azioni, "episode", None)
+                    if episodio_corrente() and isinstance(episodio, dict):
+                        episodio["risultato_giardino"] = {
+                            "completata": True,
+                            "tipo_risultato": "IMMAGINE_ANNOTATA",
+                            "materiale": "IMMAGINE",
+                            "id": identificativo,
+                            "titolo": titolo_corrente,
+                            "dettagli": "Osservazione visiva e impressione personale conservate.",
+                            "lavoro_narrativo": lavoro,
+                        }
+                    return salvata
+
+                salvata = esegui_operazione_giardino(salva_annotazione_immagine)
+                pubblica(
+                    "IMMAGINE_ANNOTATA", "IMMAGINE", titolo_corrente,
+                    identificativo=identificativo,
+                    operazione="Osservazione di Gemma e impressione personale di Isola conservate nella scheda dell'immagine.",
+                )
+                LOGGER.info("Immagine del Giardino osservata e annotata: %s (%s)", titolo_corrente, identificativo)
                 return
 
             crea_nuova_suggestione = (
@@ -2684,6 +2838,7 @@ def costruisci(
         # diretta. Il payload con image_url va invariato: nessuna modifica
         # a isola_llm.py. Senza questa iniezione il tool resta standalone.
         _memoria_visiva.llm = llm
+        cognizione.analizzatore_visivo = _memoria_visiva
 
         _elenco = [
             (

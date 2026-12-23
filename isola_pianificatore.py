@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.9
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.0
 # =====================================================================
+# 0.19.0 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO
+#   Il riepilogo AFK espone le immagini attive e il planner può scegliere
+#   l'intento osserva_immagine, distinto dalla consultazione testuale.
 # 0.18.8 — INTENTO STRUTTURATO DELLE ATTIVITÀ NEL GIARDINO
 #   La decisione AFK dichiara se Isola vuole creare una nuova suggestione
 #   oppure consultare i materiali esistenti; il worker non deduce più
@@ -420,7 +423,7 @@ Ricevi sette cose:
 - STATO CORPOREO VERIFICATO: attività fisica effettivamente registrata in corso, con tipo, partecipanti e descrizione.
 - ORARIO: data, ora e fascia della giornata.
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
-- GIARDINO: conteggio e titoli di suggestioni sviluppabili e racconti attivi.
+- GIARDINO: conteggio e titoli di suggestioni sviluppabili, racconti attivi e immagini disponibili da osservare.
 - STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
 
 Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che vi trovate in stanze diverse.
@@ -437,6 +440,7 @@ Il riepilogo del Giardino mostra suggestioni che puoi sviluppare e racconti che 
 Quando l'attività è nel Giardino, scegli anche "giardino_intento":
 - "crea_suggestione" soltanto se intendi formulare e conservare una nuova idea autonoma, non ancora presente nell'archivio. Puoi farlo anche partendo da un'esplorazione interiore, un'associazione o una ricerca di una parola/immagine, se il tuo intento è davvero trasformarne il risultato in una nuova suggestione.
 - "annota_sensazione" se vuoi conservare un’impressione, un’atmosfera, una percezione, un’emozione, un’immagine mentale o un frammento interiore come appunto personale. Puoi creare una nuova scheda oppure aggiungere un frammento a una sensazione esistente. Non devi trasformarlo in una suggestione o in un racconto.
+- "osserva_immagine" se vuoi scegliere un'immagine attiva del Giardino, guardarla davvero con la capacità visiva e conservare separatamente la descrizione oggettiva dei pixel e la tua impressione personale. Sceglilo soltanto se il riepilogo segnala immagini disponibili; l'osservazione non avvia un racconto né crea una suggestione.
 - "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti senza creare un nuovo appunto. La consultazione può già portare a una rielaborazione o allo sviluppo di un racconto.
 Per tutte le attività non appartenenti al Giardino usa "consulta": il campo non produce effetti fuori dal Giardino.
 Non scegliere "crea_suggestione" soltanto perché l'attività è creativa o introspettiva: deve esserci l'intenzione di conservare una nuova idea nel Giardino. Se non è chiaro, scegli "consulta".
@@ -505,7 +509,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     if attivita_tipo not in ("giardino", "generica"):
         attivita_tipo = "generica"
     giardino_intento = _clip(raw.get("giardino_intento"), 32).lower()
-    if giardino_intento not in ("crea_suggestione", "annota_sensazione", "consulta"):
+    if giardino_intento not in ("crea_suggestione", "annota_sensazione", "osserva_immagine", "consulta"):
         giardino_intento = "consulta"
     if attivita_tipo != "giardino":
         giardino_intento = "consulta"
@@ -655,7 +659,7 @@ AFK_RESPONSE_SCHEMA = {
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
-        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "annota_sensazione", "consulta"]},
+        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "annota_sensazione", "osserva_immagine", "consulta"]},
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"}
     },
@@ -992,7 +996,7 @@ class IsolaPlanner:
         if spunto.strip():
             user += "CONTESTO:\n" + spunto.strip()[:600] + "\n\n"
         if contesto_giardino.strip():
-            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:700] + "\n\n"
+            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:950] + "\n\n"
         else:
             user += "GIARDINO DELLE POSSIBILITÀ: riepilogo non disponibile.\n\n"
         if posizione.strip():

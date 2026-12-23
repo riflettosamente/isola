@@ -1,6 +1,13 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.34
+version: 1.8.35
+
+1.8.35 — OSSERVAZIONE E IMPRESSIONE NELLE SCHEDE IMMAGINE
+  Il TAB Immagini mostra separatamente l'osservazione dei pixel di Gemma,
+  l'impressione personale di Isola e le note aggiuntive di Emi.
+  Il pannello Attività espone gli esiti dell'osservazione autonoma.
+
+1.8.34
 
 1.8.34 — ANNOTAZIONI NEL REGISTRO DELLE SENSAZIONI
   Il pannello Attività distingue annotazione in corso, appunto conservato
@@ -2418,6 +2425,18 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     f"\n\nRielaborazione non disponibile: {consultazione.get('dettaglio', '')}"
                 )
+            elif stato_consultazione == "OSSERVAZIONE_IMMAGINE_IN_CORSO":
+                dettaglio_consultazione = (
+                    f"\n\nIsola sta osservando l'immagine «{titolo_materiale}»: Gemma descrive i pixel e Isola prepara la propria impressione."
+                )
+            elif stato_consultazione == "IMMAGINE_ANNOTATA":
+                dettaglio_consultazione = (
+                    f"\n\nOsservazione visiva e impressione personale conservate nella scheda: {consultazione.get('titolo', '')}."
+                )
+            elif stato_consultazione == "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\n\nOsservazione dell'immagine non completata: {consultazione.get('dettaglio', '')}"
+                )
             elif stato_consultazione == "ANNOTAZIONE_SENSAZIONE_IN_CORSO":
                 dettaglio_consultazione = "\n\nIsola sta preparando un appunto personale per il Registro delle Sensazioni."
             elif stato_consultazione == "SENSAZIONE_ANNOTATA":
@@ -2794,8 +2813,16 @@ class FinestraQt(QMainWindow):
         self.anteprima_immagine_giardino.setObjectName("area_immagine_giardino")
         self.titolo_immagine_giardino = QLineEdit()
         self.titolo_immagine_giardino.setPlaceholderText("Titolo dell'immagine")
+        self.osservazione_immagine_giardino = QTextEdit()
+        self.osservazione_immagine_giardino.setReadOnly(True)
+        self.osservazione_immagine_giardino.setPlaceholderText("L'osservazione oggettiva dei pixel prodotta da Gemma apparirà qui.")
+        self.osservazione_immagine_giardino.setMaximumHeight(130)
+        self.impressione_immagine_giardino = QTextEdit()
+        self.impressione_immagine_giardino.setReadOnly(True)
+        self.impressione_immagine_giardino.setPlaceholderText("L'impressione personale di Isola apparirà qui.")
+        self.impressione_immagine_giardino.setMaximumHeight(130)
         self.descrizione_immagine_giardino = QTextEdit()
-        self.descrizione_immagine_giardino.setPlaceholderText("Descrizione e impressioni")
+        self.descrizione_immagine_giardino.setPlaceholderText("Note aggiuntive di Emi")
         self.descrizione_immagine_giardino.setMaximumHeight(100)
         self.fonti_immagine_giardino = QLineEdit()
         self.fonti_immagine_giardino.setPlaceholderText("Fonti, separate da punto e virgola")
@@ -2813,6 +2840,10 @@ class FinestraQt(QMainWindow):
         azioni.addStretch()
         dettaglio_layout.addWidget(self.anteprima_immagine_giardino, 1)
         dettaglio_layout.addWidget(self.titolo_immagine_giardino)
+        dettaglio_layout.addWidget(QLabel("OSSERVAZIONE VISIVA · GEMMA"))
+        dettaglio_layout.addWidget(self.osservazione_immagine_giardino)
+        dettaglio_layout.addWidget(QLabel("IMPRESSIONE PERSONALE · ISOLA"))
+        dettaglio_layout.addWidget(self.impressione_immagine_giardino)
         dettaglio_layout.addWidget(self.descrizione_immagine_giardino)
         dettaglio_layout.addWidget(self.fonti_immagine_giardino)
         dettaglio_layout.addWidget(self.collegamenti_immagine_giardino)
@@ -2859,6 +2890,8 @@ class FinestraQt(QMainWindow):
                 "Il Giardino non contiene ancora immagini."
             )
             self.descrizione_immagine_giardino.clear()
+            self.osservazione_immagine_giardino.clear()
+            self.impressione_immagine_giardino.clear()
         else:
             self._seleziona_immagine_giardino(lista.currentItem())
 
@@ -2888,6 +2921,12 @@ class FinestraQt(QMainWindow):
             descrizione = str(meta.get("descrizione") or "").strip()
             originale = str(meta.get("nome_originale") or "")
             self.titolo_immagine_giardino.setText(str(meta.get("titolo") or ""))
+            self.osservazione_immagine_giardino.setPlainText(
+                str(meta.get("osservazione") or "").strip()
+            )
+            self.impressione_immagine_giardino.setPlainText(
+                str(meta.get("impressione") or "").strip()
+            )
             self.descrizione_immagine_giardino.setPlainText(descrizione)
             self.fonti_immagine_giardino.setText(
                 "; ".join(str(x) for x in meta.get("fonti", []) if str(x).strip())

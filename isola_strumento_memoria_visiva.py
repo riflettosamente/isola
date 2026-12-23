@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.7
+version: 0.6.8
+
+0.6.8 — OSSERVAZIONE DIRETTA DELLE IMMAGINI DEL GIARDINO
+  Aggiunge un percorso senza scritture: prepara i pixel con il normalizzatore
+  esistente e chiede a Gemma soltanto una descrizione visiva oggettiva.
+  La richiesta passa dal worker unico e supporta l'annullamento AFK.
 
 0.6.7 — CHIUSURA RISPOSTA HTTP VISIONE
   La richiesta HTTP standalone usa un context manager; il corpo JSON viene
@@ -410,16 +415,20 @@ class Tools:
             raise ValueError(f"Impossibile preparare l'immagine '{image_path.name}' per Gemma 4.") from exc
         return base64.b64encode(raw).decode("utf-8"), mime
 
-    def _chiama_llm(self, payload: dict) -> str:
+    def _chiama_llm(self, payload: dict, cancel_check=None) -> str:
         """Richiesta a LM Studio: worker unico se disponibile, altrimenti HTTP.
 
         Il payload multimodale (content con image_url) passa INVARO: sia
         IsolaLLM.interprete() sia il percorso diretto lo inoltrano come
         dict, quindi nessuna modifica a isola_llm.py e' necessaria.
         """
+        if callable(cancel_check) and cancel_check():
+            return ""
         llm = getattr(self, "llm", None)
         if llm is not None:
-            esito = llm.interprete(payload)
+            esito = llm.interprete(payload, cancel_check=cancel_check)
+            if callable(cancel_check) and cancel_check():
+                return ""
             contenuto = _contenuto_da_worker(esito)
             if not contenuto:
                 raise RuntimeError(
@@ -440,6 +449,50 @@ class Tools:
         if not contenuto:
             raise RuntimeError("LM Studio ha restituito un'analisi visiva vuota.")
         return contenuto
+
+    def osserva_immagine_giardino(
+        self, image_path: str | Path, cancel_check=None
+    ) -> str:
+        """Descrive i pixel di un'immagine del Giardino senza salvarne note."""
+        percorso = Path(image_path).expanduser().resolve()
+        estensioni_giardino = VALID_EXTENSIONS | {".bmp", ".tif", ".tiff"}
+        if not percorso.is_file():
+            raise FileNotFoundError(f"Immagine del Giardino non trovata: {percorso.name}")
+        if percorso.suffix.lower() not in estensioni_giardino:
+            raise ValueError("Formato immagine non supportato per l'osservazione.")
+        if callable(cancel_check) and cancel_check():
+            return ""
+        b64_img, mime = self._encode_image(percorso)
+        prompt = (
+            "Descrivi esclusivamente ciò che è visibile nei pixel di questa immagine. "
+            "Indica soggetti, oggetti, colori, forme, posizioni, relazioni spaziali, "
+            "testi e dettagli effettivamente distinguibili. Distingui i fatti visibili "
+            "dagli elementi incerti o non leggibili. Non aggiungere emozioni, impressioni, "
+            "significati simbolici, associazioni personali o interpretazioni. Non inventare "
+            "dettagli mancanti. Rispondi con una descrizione chiara e concreta."
+        )
+        payload = {
+            "model": self.valves.VISION_MODEL,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/{mime};base64,{b64_img}"},
+                    },
+                    {"type": "text", "text": prompt},
+                ],
+            }],
+            "max_tokens": 900,
+            "temperature": 0.1,
+            "stream": False,
+        }
+        osservazione = self._chiama_llm(payload, cancel_check=cancel_check).strip()
+        if callable(cancel_check) and cancel_check():
+            return ""
+        if not osservazione:
+            raise RuntimeError("Gemma non ha restituito un'osservazione visiva.")
+        return osservazione[:6000]
 
     def _analyze_image_in_background(self, image_path: Path) -> str:
         """Analizza l'immagine e ritorna il .txt nel FORMATO A DUE SEZIONI.

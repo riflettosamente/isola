@@ -1,7 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.52
+version: 0.9.53
+
+0.9.53 — IMPRESSIONE PERSONALE DELLE IMMAGINI DEL GIARDINO
+  Il Motore Cognitivo riceve l'osservazione visiva separata e formula
+  l'impressione in prima persona usando il contesto interiore disponibile.
+  Non delega al VLM la voce personale e non crea suggestioni o racconti.
+
+0.9.52
 
 0.9.50 — CREAZIONE DI SUGGESTIONI NEL GIARDINO AFK
   L'elaborazione di una nuova suggestione usa il gate AFK dedicato,
@@ -2088,6 +2095,80 @@ class IsolaCognitiveEngine:
             "titolo": titolo, "contenuto": testo, "categoria": categoria,
             "fonti_utilizzate": fonti_utilizzate,
         }
+
+    def elabora_impressione_immagine(
+        self,
+        *,
+        titolo: str,
+        osservazione: str,
+        contesto_personale: str = "",
+        impressione_precedente: str = "",
+        cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Formula l'impressione di Isola dopo l'osservazione oggettiva dei pixel."""
+        nome = str(titolo or "").strip()[:160]
+        visione = str(osservazione or "").strip()[:6000]
+        if not nome or not visione:
+            return None
+        if self._blocco_operazione_narrativa(
+            operazione="Impressione personale di un'immagine",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
+            return None
+        system_prompt = (
+            "Sei Isola e stai osservando un'immagine conservata nel tuo Giardino. "
+            "La sezione OSSERVAZIONE è stata prodotta separatamente dal servizio "
+            "visivo e descrive soltanto i pixel: non riscriverla e non confonderla "
+            "con la tua voce. Formula ora la tua IMPRESSIONE PERSONALE in prima "
+            "persona. Puoi raccontare ciò che ti colpisce, l'atmosfera che percepisci, "
+            "un'associazione o un'emozione, ma soltanto se nasce davvero da ciò che "
+            "vedi e dal tuo contesto interiore. Non inventare ricordi, esperienze, "
+            "sensazioni corporee o legami autobiografici. Non trasformare l'immagine "
+            "in una suggestione o in un racconto. Se non emerge un significato "
+            "particolare, esprimi con semplicità una reazione autentica. "
+            "Restituisci solo JSON: {\"impressione\":\"testo in prima persona\"}."
+        )
+        user_content = (
+            f"IMMAGINE: {nome}\n\n"
+            f"OSSERVAZIONE VISIVA (fatti descritti dal VLM):\n{visione}\n\n"
+            f"IMPRESSIONE PRECEDENTE DI ISOLA (se presente):\n"
+            f"{str(impressione_precedente or '').strip()[-2200:] or 'Nessuna annotazione precedente.'}\n\n"
+            f"CONTESTO INTERIORE DISPONIBILE:\n"
+            f"{str(contesto_personale or '').strip()[:5000] or 'Nessun ulteriore materiale personale disponibile.'}\n\n"
+            "Aggiungi un'impressione che sia tua, non una seconda descrizione dei pixel. "
+            "Se riprendi un'associazione già annotata, approfondiscila soltanto se "
+            "qualcosa nell'immagine o nel contesto la rende davvero significativa."
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.45,
+            "max_tokens": 700,
+            "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Impressione personale di un'immagine",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
+            return None
+        contenuto = self._coerce_message_content(
+            (esito.get("message") or {}).get("content")
+        )
+        dati = self._extract_json_object(fix_mojibake(contenuto))
+        if not isinstance(dati, dict):
+            LOGGER_COGNIZIONE.info("Impressione dell'immagine non valida: JSON assente")
+            return None
+        impressione = str(dati.get("impressione") or "").strip()[:4000]
+        if len(impressione) < 20:
+            return None
+        return {"impressione": impressione}
 
     def elabora_suggestione_narrativa(
         self,

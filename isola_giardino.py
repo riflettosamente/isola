@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.37.0
+Le schede immagine conservano separatamente osservazione visiva e impressione personale; annotazione e registro Attività vengono compensati insieme.
+
 Versione 1.36.1
 Il registro Attività riconosce la creazione e il salvataggio di nuove suggestioni AFK.
 
@@ -88,7 +91,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.36.1"
+VERSIONE = "1.37.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -207,6 +210,7 @@ class ArchivioGiardino:
         )
         self._lock_attivita = _LOCK_ATTIVITA_ISOLA
         self._lock_suggestioni = threading.RLock()
+        self._lock_immagini = threading.RLock()
 
     @property
     def registro_attivita_isola(self) -> Path:
@@ -510,7 +514,7 @@ class ArchivioGiardino:
         )
         return risultati
 
-    def contesto_iniziativa_afk(self, limite: int = 700) -> str:
+    def contesto_iniziativa_afk(self, limite: int = 1000) -> str:
         """Riepilogo compatto del materiale narrativo effettivamente lavorabile."""
         stati_suggestione = {"NUOVA", "IN_MATURAZIONE", "RIELABORATA", "COLLEGATA"}
         suggestioni = [
@@ -532,8 +536,9 @@ class ArchivioGiardino:
             if fase in fasi_attive or revisione_pendente:
                 racconti.append(voce)
 
+        immagini = self.elenca_immagini(includi_archivio=False)
         righe = [
-            "MATERIALE NARRATIVO DISPONIBILE NEL GIARDINO (solo progetti attivi, non archiviati):",
+            "MATERIALE DISPONIBILE NEL GIARDINO (solo elementi attivi, non archiviati):",
             f"- Suggestioni sviluppabili: {len(suggestioni)}"
         ]
         for voce in suggestioni[:3]:
@@ -545,8 +550,16 @@ class ArchivioGiardino:
             titolo = str(voce.get("titolo") or "Racconto senza titolo").strip()
             fase = str(voce.get("fase") or voce.get("stato") or "").upper()
             righe.append(f"  • {titolo[:90]} [{fase}]")
-        if not suggestioni and not racconti:
-            righe.append("- Nessuna suggestione o progetto narrativo attivo.")
+        righe.append(f"- Immagini disponibili da osservare o rileggere: {len(immagini)}")
+        for voce in immagini[:3]:
+            titolo = str(voce.get("titolo") or "Immagine senza titolo").strip()
+            stato = "osservata e annotata" if (
+                str(voce.get("osservazione") or "").strip()
+                and str(voce.get("impressione") or "").strip()
+            ) else "ancora da osservare"
+            righe.append(f"  • {titolo[:90]} [{stato}]")
+        if not suggestioni and not racconti and not immagini:
+            righe.append("- Nessuna suggestione, progetto narrativo o immagine attiva.")
         return "\n".join(righe)[:max(120, int(limite))]
 
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
@@ -2614,31 +2627,76 @@ class ArchivioGiardino:
     def aggiorna_immagine(
         self, identificativo: str, *, titolo: Optional[str] = None,
         descrizione: Optional[str] = None,
+        osservazione: Optional[str] = None,
+        impressione: Optional[str] = None,
         fonti: Optional[Iterable[str]] = None,
         collegamenti: Optional[Iterable[str]] = None,
     ) -> dict[str, str]:
-        """Aggiorna descrizione e riferimenti senza toccare il file originale."""
+        """Aggiorna la scheda senza toccare l'immagine originale."""
+        with self._lock_immagini:
+            cartella = self._cartella_immagine(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            meta = _leggi_json(percorso_meta)
+            if titolo is not None:
+                nome = str(titolo).strip()
+                if not nome:
+                    raise ValueError("Il titolo dell'immagine non può essere vuoto.")
+                meta["titolo"] = nome
+            if descrizione is not None:
+                meta["descrizione"] = str(descrizione).strip()
+            if osservazione is not None:
+                meta["osservazione"] = str(osservazione).strip()
+            if impressione is not None:
+                meta["impressione"] = str(impressione).strip()
+            if fonti is not None:
+                meta["fonti"] = list(dict.fromkeys(
+                    str(x).strip() for x in fonti if str(x).strip()
+                ))
+            if collegamenti is not None:
+                meta["collegamenti"] = list(dict.fromkeys(
+                    str(x).strip() for x in collegamenti if str(x).strip()
+                ))
+            meta["aggiornato_il"] = _ora_iso()
+            _scrivi_json(percorso_meta, meta)
+            return {"id": str(identificativo), "titolo": str(meta.get("titolo") or "")}
+
+    def annota_immagine(
+        self, identificativo: str, *, osservazione: str,
+        impressione: str, episode_id: str = "",
+    ) -> dict[str, str]:
+        """Salva insieme osservazione, impressione e attività, con rollback."""
+        osservazione = str(osservazione or "").strip()
+        impressione = str(impressione or "").strip()
+        if not osservazione or not impressione:
+            raise ValueError("Osservazione visiva e impressione personale sono entrambe obbligatorie.")
         cartella = self._cartella_immagine(identificativo)
         percorso_meta = cartella / "metadati.json"
-        meta = _leggi_json(percorso_meta)
-        if titolo is not None:
-            nome = str(titolo).strip()
-            if not nome:
-                raise ValueError("Il titolo dell'immagine non può essere vuoto.")
-            meta["titolo"] = nome
-        if descrizione is not None:
-            meta["descrizione"] = str(descrizione).strip()
-        if fonti is not None:
-            meta["fonti"] = list(dict.fromkeys(
-                str(x).strip() for x in fonti if str(x).strip()
-            ))
-        if collegamenti is not None:
-            meta["collegamenti"] = list(dict.fromkeys(
-                str(x).strip() for x in collegamenti if str(x).strip()
-            ))
-        meta["aggiornato_il"] = _ora_iso()
-        _scrivi_json(percorso_meta, meta)
-        return {"id": str(identificativo), "titolo": str(meta.get("titolo") or "")}
+        with self._lock_immagini:
+            originale = _leggi_json(percorso_meta)
+            titolo = str(originale.get("titolo") or "Immagine")
+            dettagli = (
+                "OSSERVAZIONE VISIVA (Gemma):\n" + osservazione
+                + "\n\nIMPRESSIONE PERSONALE (Isola):\n" + impressione
+            )[:1600]
+            try:
+                self.aggiorna_immagine(
+                    identificativo,
+                    osservazione=osservazione,
+                    impressione=impressione,
+                )
+                self.registra_attivita_isola(
+                    operazione="ANNOTAZIONE_IMMAGINE",
+                    materiale="IMMAGINE",
+                    identificativo=identificativo,
+                    titolo=titolo,
+                    esito="Osservazione visiva e impressione personale conservate",
+                    dettagli=dettagli,
+                    episode_id=episode_id,
+                )
+            except Exception:
+                _scrivi_json(percorso_meta, originale)
+                raise
+        return {"id": str(identificativo), "titolo": titolo}
 
     def archivia_immagine(self, identificativo: str) -> str:
         """Sposta un'immagine nell'archivio senza modificarne l'originale."""
