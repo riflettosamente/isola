@@ -4736,11 +4736,13 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta_vicina": "la piu vicina tra le note oppure stringa vuota",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
             ' "sintesi": "se ha_intuizione=true: micro-intuizione di 4-9 parole, massimo 80 caratteri; altrimenti stringa vuota",\n'
-            ' "corpo": "si" | "no",\n'
+            ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
-            'stringa vuota se no"\n'
-            f"Tonalita note: {emozioni}.\n"
+            'stringa vuota se no"'
+            + ("," if (garden_reflection or story_context or trace_context) else "")
+            + "\\n"
+            f"Tonalita note: {emozioni}.\\n"
             f"Spinte note: {spinte}.\n"
             "Dichiara ha_intuizione=false se il pensiero è soltanto una "
             "percezione, una descrizione della stanza, un fatto sensoriale, "
@@ -4764,8 +4766,10 @@ class Cognizione(IsolaCognitiveEngine):
                 "intuizione, oppure se è soltanto una reazione, un passaggio "
                 "momentaneo o un'idea che non vuoi conservare. Aggiungi al "
                 "JSON i campi:\n"
-                ' "giardino_esito": "conserva" | "lascia_andare",\n'
-                ' "giardino_motivo": "breve motivazione della tua scelta".\n'
+                ' "giardino_esito": "lascia_andare",\\n'
+                ' "giardino_motivo": "breve motivazione della tua scelta"'
+                + ("," if (story_context or trace_context) else "")
+                + "\\n"
                 "Scegli conserva soltanto se il pensiero ha un significato "
                 "personale o un collegamento che vale la pena ritrovare; "
                 "non conservare per il solo fatto che deriva da una lettura."
@@ -4774,9 +4778,11 @@ class Cognizione(IsolaCognitiveEngine):
             system_prompt += (
                 "\nStai rileggendo un tuo racconto lasciato in pausa. Valuta "
                 "il manoscritto e il percorso di lavoro e aggiungi al JSON:\n"
-                ' "racconto_esito": "continua" | "revisiona" | "mantieni_in_pausa" | "abbandona",\n'
-                ' "racconto_motivo": "motivazione concreta e breve",\n'
-                ' "racconto_punto_lavoro": "prossimo intervento specifico o stringa vuota".\n'
+                ' "racconto_esito": "mantieni_in_pausa",\\n'
+                ' "racconto_motivo": "motivazione concreta e breve",\\n'
+                ' "racconto_punto_lavoro": "prossimo intervento specifico o stringa vuota"'
+                + ("," if trace_context else "")
+                + "\\n"
                 "Valuta soltanto: non modificare il testo e non dichiarare "
                 "operazioni già eseguite. continua = proseguire dalla fase "
                 "sospesa; revisiona = intervenire sul testo esistente; "
@@ -4788,9 +4794,9 @@ class Cognizione(IsolaCognitiveEngine):
                 "\nInoltre ti mostro una traccia aperta di Isola su cui questo "
                 "pensiero stava lavorando. Giudica il LAVORO fatto, non la "
                 "qualita' del pensiero, e aggiungi al JSON:\n"
-                ' "traccia_esito": "avvicinato" | "chiuso" | "margine" | "nessuno",\n'
+                ' "traccia_esito": "nessuno",\\n'
                 ' "traccia_nota": "se avvicinato o chiuso, una frase su cosa '
-                'ha capito; altrimenti stringa vuota",\n'
+                'ha capito; altrimenti stringa vuota",\\n'
                 "Significati: avvicinato = il pensiero ha portato piu' vicino "
                 "alla risposta; chiuso = la domanda ha trovato risposta o e' "
                 "stata dichiarata irrisolvibile; margine = ha sfiorato il "
