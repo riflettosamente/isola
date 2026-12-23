@@ -1824,7 +1824,7 @@ class IsolaCognitiveEngine:
     def prepara_materiali_narrativi(
         self, tema: str, *, limite_pensieri: int = 8,
         limite_intuizioni: int = 6, limite_documenti: int = 4,
-        limite_caratteri: int = 9000,
+        limite_caratteri: int = 9000, fallback_ampio: bool = False,
     ) -> dict[str, Any]:
         """Prepara un dossier creativo dalle fonti interiori e dai .md.
 
@@ -1866,7 +1866,7 @@ class IsolaCognitiveEngine:
                 str(record.get("category_free") or ""),
                 str(record.get("category") or ""),
             )))
-            if testo and score:
+            if testo and (score or fallback_ampio):
                 candidati_pensieri.append((score, self._record_timestamp(record), record))
         candidati_pensieri.sort(key=lambda x: (x[0], x[1]), reverse=True)
         for score, _ts, record in candidati_pensieri[:limite_pensieri]:
@@ -1907,7 +1907,7 @@ class IsolaCognitiveEngine:
                     testo, str(record.get("category") or ""),
                     str(record.get("category_free") or ""),
                 )))
-                if testo and score:
+                if testo and (score or fallback_ampio):
                     candidati_tracce.append((score, self._record_timestamp(record), record))
         candidati_tracce.sort(key=lambda x: (x[0], x[1]), reverse=True)
         for score, _ts, record in candidati_tracce[:limite_intuizioni]:
@@ -1936,8 +1936,8 @@ class IsolaCognitiveEngine:
                 "id": voce["id"],
             })
 
-        # Documenti .md: si leggono solo file già presenti in discussione,
-        # selezionati per corrispondenza letterale con il tema.
+        # Documenti .md: si leggono solo file già presenti in discussione.
+        # Il fallback ampio li ordina per recenza quando il tema non trova match.
         candidati_documenti = []
         for percorso in self._discussion_files():
             if percorso.suffix.lower() != ".md":
@@ -1948,7 +1948,7 @@ class IsolaCognitiveEngine:
                 LOGGER.info("Documento creativo non leggibile: %s", percorso.name)
                 continue
             score = punteggio(testo)
-            if testo and score:
+            if testo and (score or fallback_ampio):
                 candidati_documenti.append((score, percorso, testo))
         candidati_documenti.sort(
             key=lambda x: (x[0], self._safe_mtime(x[1])),
