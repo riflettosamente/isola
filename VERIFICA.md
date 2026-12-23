@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `faf52ee26f4d1fdbd4b30556298089c7ce3ae7b0`.
+**Snapshot codice verificato:** `35cc2f1273d70f953ff37a878fc240ffaec15574`.
 **Ultimo passaggio:** Passaggio 148, revisione mirata dei manoscritti con preservazione dei blocchi non interessati.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.61 | `7e0bfac38775b60f1e95c556b31b619eaefb576a` |
+| `isola_cognitive_engine.py` | 0.9.61 | `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36` |
 | `isola_finestra_qt_modificato.py` | 1.8.47 | `95b9391f0cee6a25e254f5ede94b9a161861fd2b` |
 | `isola_giardino.py` | 1.43.0 | `7bca6ee3f265a983564d1d02b1b9dde2561487e1` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
@@ -26,10 +26,10 @@
 
 - `isola_cognitive_engine.py` 0.9.61: la rilettura critica di Isola sceglie esplicitamente tra revisione mirata e integrale. La scelta mirata può riferirsi soltanto a un blocco della scaletta il cui offset e SHA-256 corrispondono al manoscritto letto. Poiché una stessa parte narrativa può contenere più blocchi, la selezione usa anche il progressivo univoco. Gemma4 riceve il blocco selezionato e il contesto circostante, ma restituisce soltanto il testo sostitutivo, la motivazione e gli elementi preservati.
 - `isola_giardino.py` 1.43.0: `applica_revisione_mirata_manoscritto()` ricontrolla manoscritto, valutazione, progressivo, offset e impronta del segmento. Sostituisce il solo intervallo con slice Python, mantenendo invariati prefisso e suffisso originali. Aggiorna il riferimento interessato, trasla gli offset successivi e conserva gli altri riferimenti solo se verificabili. Snapshot, manoscritto, diario e metadati sono gestiti con rollback compensativo.
-- La registrazione della rilettura critica ora compensa insieme diario e metadati in caso di errore, preservando anche l'eventuale assenza iniziale del diario.
+- La registrazione della rilettura critica ora compensa insieme diario e metadati in caso di errore, preservando anche l'eventuale assenza iniziale del diario. Il confronto successivo è esplicitamente formulato per revisioni mirate e integrali, mantenendo la rilettura dell'intero manoscritto.
 - `isola_customtkinter.pyw` 1.8.57: il worker sceglie l'applicatore mirato o integrale in base alla proposta autoriale. Il successivo confronto comparativo riutilizza il flusso esistente e rilegge l'intero manoscritto; non parte una seconda riscrittura automatica.
 - Nessun nuovo modulo, archivio parallelo, modifica alle temperature o cambiamento alle regole delle Note di Emi.
-- Commit snapshot sorgenti: `faf52ee26f4d1fdbd4b30556298089c7ce3ae7b0`. Blob: cognitive engine `7e0bfac38775b60f1e95c556b31b619eaefb576a`; Giardino `7bca6ee3f265a983564d1d02b1b9dde2561487e1`; shell `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8`.
+- Commit snapshot sorgenti: `35cc2f1273d70f953ff37a878fc240ffaec15574`. Blob: cognitive engine `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36`; Giardino `7bca6ee3f265a983564d1d02b1b9dde2561487e1`; shell `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8`.
 - Verifiche: refetch GitHub e controlli statici testuali mirati da completare sullo snapshot finale. Non sono ancora eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 147 — pulizia degli artefatti incompleti e diagnostica degli snapshot (23-12-2026)
