@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `eebc64f3cee945d71780cfe343fcc87a22771c15` (separazione semantica Passaggio 105).
-**Ultimo passaggio:** Passaggio 105, riconoscimento e archiviazione distinti di desideri e intuizioni.
+**Snapshot codice verificato:** `9d458c3ea41853b6e4819e0f532010e9651b8e59` (report colloquiale della scelta autonoma di riposo AFK, Passaggio 106).
+**Ultimo passaggio:** Passaggio 106, report in chat della scelta autonoma di riposo AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -12,13 +12,32 @@
 | `isola_cognitive_engine.py` | 0.9.41 | `614e154354cad2f5526e0338188947b44ff94311` |
 | `isola_finestra_qt_modificato.py` | 1.8.28 | `165fa0b667197ea261e5224ec7ee58b9218c67eb` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
-| `isola_controllore.py` | 1.8.5 | `4dea20d23edbbb0d899d7b18a5909d1811071770` |
-| `isola_customtkinter.pyw` | 1.8.40 | `9940551d3129ed5cef6cec93bba3320c015e62b8` |
+| `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
+| `isola_customtkinter.pyw` | 1.8.41 | `c1ac61d377777377349b2ca85f4289310aff9da6` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 106 — report colloquiale della scelta autonoma di riposo AFK (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_customtkinter.pyw` 1.8.41, blob `c1ac61d377777377349b2ca85f4289310aff9da6`.
+- `isola_controllore.py` 1.8.6, blob `acb70198c37ef4738b6422656bd1496211d1f036`.
+- Snapshot del codice: `9d458c3ea41853b6e4819e0f532010e9651b8e59`.
+
+**Comportamento:**
+- Quando la decisione AFK è `tempo_libero`, Isola restituisce esplicitamente `azione=false`, la decisione è stata registrata correttamente, non esiste una causa tecnica, non è stato tentato un avvio e non è già attiva un'attività corporea, la scelta viene trattata come riposo autonomo.
+- Il Controllore riutilizza la coda e la voce dei report AFK già esistenti. Il contesto del report contiene la frase e la motivazione già registrate e mostrate nel TAB AZIONE; non viene effettuata una seconda valutazione della decisione.
+- Isola comunica in chat, in prima persona e con tono colloquiale, che per ora preferisce restare con Emi. Il messaggio non deve introdurre motivazioni, sensazioni o dettagli assenti dalla decisione originale.
+- Se Emi sta scrivendo o la voce è occupata, il report resta nella coda esistente e viene ripreso dal normale dispatcher.
+- Le attività condivise già in corso, gli avvii rifiutati, le risposte malformate e i blocchi tecnici/operativi non vengono classificati come riposo autonomo e non generano questo report.
+- La scheda AFK può mostrare gli stati `report in attesa` e `report consegnato`, usando la stessa sincronizzazione già impiegata dagli altri resoconti.
+
+**Controlli effettuati:** refetch GitHub dei due sorgenti e verifica mirata dei gate, della propagazione della decisione registrata, del riuso della coda AFK, della deduplicazione e dell'aggiornamento dello stato.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Il comportamento della voce e la qualità colloquiale del messaggio devono essere provati con Gemma4 locale.
 
 ## Passaggio 105 — separazione semantica di desideri e intuizioni (23-12-2026)
 
