@@ -2,18 +2,18 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** `fbf43b3204b9310332331633b4c1381e72e17c1b`.
-**Ultimo passaggio:** Passaggio 129, sospensione delle iniziative autonome ordinarie nel Giardino.
+**Ultimo passaggio:** Passaggio 130, gate AFK delle operazioni narrative, report di appunti/immagini e sincronizzazione dei Pensieri.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
-| `isola_pianificatore.py` | 0.19.0 | `76b7c51a53373564df857650c1b9ac3c8edc96b9` |
+| `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.53 | `6fcf4664ba606e22290f16f697141dfd0ceb88a9` |
+| `isola_cognitive_engine.py` | 0.9.54 | `495fb4ec9223481d6cd0bd2a650767e057bb8bff` |
 | `isola_finestra_qt_modificato.py` | 1.8.36 | `c9bd4783a3533a9bd6ae302a0c1d175ff00bc1df` |
 | `isola_giardino.py` | 1.37.0 | `06a0a539c2caed145d9bb668634c1b0435d162a2` |
-| `isola_controllore.py` | 1.8.15 | `876622bf87ebb854923671a2ccb1c35789cdb3cc` |
-| `isola_customtkinter.pyw` | 1.8.51 | `a9dd98650d191a614ccd8c22ddf8736371890d25` |
+| `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
+| `isola_customtkinter.pyw` | 1.8.52 | `2b6cd8f40a78cc1be9980c28418bd8c11f3e6e25` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
@@ -3651,3 +3651,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 **Controlli effettuati:** refetch GitHub del Controllore e dei documenti; verifica testuale delle guardie su nuove iniziative, valutazione e applicazione della ripresa, nonché dell'assenza di una guardia in `_avanza_azioni()` che blocchi il Giardino.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Un'eventuale valutazione già avviata prima dell'ingresso nel Giardino non viene interrotta a metà chiamata LLM; il suo esito viene però rinviato e non applicato finché il Giardino resta operativo.
+
+
+## PASSAGGIO 130 — GATE AFK, REPORT DEL GIARDINO E SINCRONIZZAZIONE DEI PENSIERI (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.54: le otto operazioni narrative secondarie (rielaborazione e valutazione delle suggestioni, rilettura e validazione dei manoscritti, riflessione autoriale, valutazione delle note di Emi, revisione e confronto) accettano `afk_giardino`. Quando sono invocate dal worker del Giardino ricevono `afk_giardino=True` e usano `_blocco_operazione_narrativa()` prima e dopo la chiamata LLM. Il gate ordinario resta invariato per le chiamate non AFK; il controllo di annullamento resta obbligatorio.
+- `isola_customtkinter.pyw` 1.8.52: i percorsi AFK passano il flag dedicato a tutte le otto operazioni. Se l'osservazione VLM non restituisce una descrizione utilizzabile, il worker registra `OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE` invece di terminare senza esito.
+- `isola_controllore.py` 1.8.16: il report distingue gli appunti creati/aggiornati e le immagini annotate dai materiali semplicemente letti. `VALUTAZIONE_NON_DISPONIBILE`, `ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE` e `OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE` sono riconosciuti come fallimenti del lavoro Giardino, anche quando il worker aveva già consultato un materiale. La preferenza ON/OFF dei Pensieri e le transizioni di ingresso/uscita dal Giardino condividono `_mx_attivita_giardino`.
+- `isola_pianificatore.py` 0.19.1: il contesto del Giardino usa tutti i 1000 caratteri forniti dall'Archivio, senza il precedente taglio a 950 che poteva eliminare l'ultima voce immagini.
+- Commit sorgenti: `2940a7d96f147be7bce98b7e3f8da522e8ff3bb6`.
+- Controlli effettuati: refetch GitHub dei quattro sorgenti; verificati versioni, gate AFK e flag nei chiamanti, stati di errore, classificazione dei tre risultati, lock condiviso e limite contesto.
+- Non eseguiti: `py_compile`, `ast.parse`, `symtable`, test automatici, test concorrenti reali, UI o runtime Windows/LM Studio. La race condition e la qualità del report richiedono conferma nell'app locale.

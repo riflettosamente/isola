@@ -1,6 +1,6 @@
-version: 4.17.0
+version: 4.18.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.17.0 — 23-12-2026
+Versione: 4.18.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `fbf43b3204b9310332331633b4c1381e72e17c1b` su `main`.
+- Snapshot del codice analizzato: commit `2940a7d96f147be7bce98b7e3f8da522e8ff3bb6` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4246,3 +4246,16 @@ Durante la presenza operativa nel Giardino, il Controllore non richiede nuove in
 Il Motore Azioni non viene disattivato. `_avanza_azioni()` continua a far avanzare gli episodi classificati come Giardino, necessari al worker e alla registrazione del lavoro creativo. La sospensione riguarda esclusivamente la generazione e la ripresa delle iniziative autonome ordinarie, non le operazioni del Giardino né le richieste esplicite di Emi.
 
 Nessun nuovo worker, motore o percorso LLM è stato aggiunto. I timer AFK e il comportamento delle richieste esplicite di Emi restano invariati. Un'eventuale chiamata LLM di valutazione già in corso prima dell'ingresso può terminare, ma il suo verdetto non viene applicato fino a quando il Giardino è operativo.
+
+
+PASSAGGIO 130 — GATE AFK, REPORT DEL GIARDINO E SINCRONIZZAZIONE DEI PENSIERI (23-12-2026)
+
+Le operazioni narrative secondarie del Motore Cognitivo ora distinguono esplicitamente il contesto AFK Giardino dalla generazione ordinaria dei Pensieri. Rielaborazione e valutazione delle suggestioni, rilettura critica e validazione dei manoscritti, riflessione autoriale, valutazione delle note di Emi, revisione e confronto comparativo ricevono il flag `afk_giardino=True` dal worker. Il gate dedicato continua a richiedere un `cancel_check` attivo e viene verificato prima e dopo la chiamata LLM. Le chiamate esterne al Giardino mantengono il gate temporale ordinario.
+
+Il report AFK distingue ora tre risultati effettivamente conservati: suggestione creata, appunto personale creato/aggiornato e immagine osservata/annotata. Appunti e immagini non vengono descritti come materiali letti. I fallimenti di valutazione, annotazione delle sensazioni e osservazione delle immagini sono riconosciuti anche se una lettura iniziale era già stata completata. Un'osservazione VLM vuota produce uno stato esplicito di indisponibilità.
+
+L'interruttore manuale dei Pensieri usa lo stesso lock delle transizioni del Giardino: la preferenza ON/OFF non può più intercalarsi tra l'ingresso operativo e la sospensione effettiva. Le richieste ON durante il Giardino vengono conservate come preferenza, ma il ciclo resta sospeso fino all'uscita. Il Pianificatore riceve fino a tutti i 1000 caratteri del riepilogo del Giardino, evitando di perdere l'ultima voce delle immagini.
+
+Versioni aggiornate: Motore Cognitivo 0.9.54; Shell 1.8.52; Controllore 1.8.16; Pianificatore 0.19.1. Commit sorgenti: `2940a7d96f147be7bce98b7e3f8da522e8ff3bb6`.
+
+Verificato tramite refetch GitHub dei quattro sorgenti e controllo testuale dei nuovi contratti, chiamanti, stati report, sincronizzazione e limite contesto. Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, concorrenza reale, UI o runtime Windows/LM Studio.
