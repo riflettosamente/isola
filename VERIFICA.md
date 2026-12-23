@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `1c357118c94e2880b34a001bc7fb109845889485` (sorgenti Passaggio 100).
+**Snapshot codice verificato:** `8c72724415262d7716f57de04b5524abc6ec0791` (sorgenti Passaggio 100).
 **Ultimo passaggio:** Passaggio 100, robustezza JSON, budget token e sincronizzazione degli archivi.
 
 | File | Versione | Blob SHA |
@@ -9,7 +9,7 @@
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.38 | `18a4b5480a780b946ee42ed5e7733a7fcedb26c5` |
+| `isola_cognitive_engine.py` | 0.9.38 | `7428efc3ebd5f8aeb00b42c73a82905c9aa907cc` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
@@ -24,7 +24,7 @@
 
 **Codice aggiornato:**
 - `isola_cognitive_engine.py` 0.9.38, blob `18a4b5480a780b946ee42ed5e7733a7fcedb26c5`.
-- Commit sorgente: `1c357118c94e2880b34a001bc7fb109845889485`.
+- Commit sorgente finale: `8c72724415262d7716f57de04b5524abc6ec0791`.
 
 **Correzioni:**
 - Aumentati i budget di generazione: rielaborazione suggestione 600 → 2000 token; scrittura passaggio 600 → 2200; revisione integrale 5000 → 8000.
@@ -37,6 +37,8 @@
 - La dipendenza di `IsolaCognitiveEngine` dai metodi di `Cognizione` è intenzionale: il runtime istanzia la sottoclasse `Cognizione`; non è stata introdotta una seconda implementazione autonoma.
 
 **Controlli effettuati:** refetch del sorgente prima della modifica; sostituzioni vincolate a occorrenze univoche o al metodo interessato; controlli testuali interni su versione, budget, lock, schema e helper. Da completare il refetch finale di tutti i file e i controlli statici Python.
+
+**Correzione dopo il primo refetch:** il JSON base dell'interprete non chiude più l'oggetto prima dei campi opzionali Giardino/Racconto/Traccia; la chiusura viene richiesta una sola volta alla fine del prompt. Blob finale del sorgente: `7428efc3ebd5f8aeb00b42c73a82905c9aa907cc`.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test concorrenti reali, test filesystem, GUI o runtime Windows/LM Studio. I nuovi budget e la resa JSON devono essere verificati con Gemma4 locale.
 
