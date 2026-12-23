@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.48
+version: 1.8.49
+
+1.8.49 — CACHE GIARDINO INIZIALIZZATE ALL'INIZIO DEL COSTRUTTORE
+  Le cache sono predisposte subito dopo super().__init__(), prima di callback,
+  costruzione e refresh UI; il primo aggiornamento non può leggerle prima che esistano.
 
 1.8.48 — INIZIALIZZAZIONE PRECOCE DELLE CACHE GIARDINO
   Gli attributi usati durante il primo refresh della pagina vengono inizializzati
@@ -1121,6 +1125,13 @@ class FinestraQt(QMainWindow):
         self._chiuso = False
         self._fumetti: list = []
 
+        # Cache del Giardino disponibili prima di qualsiasi costruzione/refresh UI.
+        self._firma_attivita_isola_giardino = None
+        self._firma_note_emi_giardino = None
+        self._firma_scaletta_giardino = None
+        self._blocchi_scaletta_giardino = []
+        self._manoscritto_giardino_testo = ""
+
         # --- code di animazione (pensieri e chat) ---
         self._coda_mostra: list = []
         self._animando = False
@@ -1164,11 +1175,6 @@ class FinestraQt(QMainWindow):
         self._anim_timer.setInterval(ANIM_VEL_MS)
         self._anim_colore = QT_TESTO
 
-        self._firma_attivita_isola_giardino = None
-        self._firma_note_emi_giardino = None
-        self._firma_scaletta_giardino = None
-        self._blocchi_scaletta_giardino = []
-        self._manoscritto_giardino_testo = ""
         self._costruisci()
         self._aggiorna_afk()
 
