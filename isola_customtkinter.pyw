@@ -1,6 +1,12 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.45
+version: 1.8.46
+
+1.8.46 — AUTORIZZAZIONE TEMPORALE DEL LAVORO NARRATIVO AFK
+  Il worker passa al Motore Cognitivo un'autorizzazione circoscritta al
+  Giardino, sempre accompagnata dal controllo di annullamento dell'episodio.
+  Gli esiti non disponibili di valutazione, ideazione e scrittura diventano
+  visibili nel pannello Attività.
 
 1.8.45 — RISULTATO NARRATIVO COMPLETO E USCITA PULITA
   La sessione AFK conserva nel risultato anche progetto, ideazione e
@@ -1147,9 +1153,23 @@ class CicloPonte:
                     "VALUTAZIONE_IN_CORSO", materiale, titolo,
                     operazione="Isola valuta l'idea, le fonti e le riflessioni precedenti.",
                 )
-                valutazione = valutatore(contesto, cancel_check=annullata)
+                valutazione = valutatore(
+                    contesto, cancel_check=annullata, afk_giardino=True
+                )
                 if not valutazione or annullata():
-                    LOGGER.info("Valutazione della suggestione interrotta o non disponibile: %s", titolo)
+                    dettaglio = (
+                        "La valutazione è stata annullata perché Emi è tornato."
+                        if annullata() else
+                        "Il Motore Cognitivo non ha restituito una valutazione valida; controllare il log per la causa."
+                    )
+                    LOGGER.warning(
+                        "Valutazione della suggestione non disponibile: %s; annullata=%s",
+                        titolo, annullata(),
+                    )
+                    pubblica(
+                        "VALUTAZIONE_NON_DISPONIBILE", materiale, titolo,
+                        dettaglio=dettaglio,
+                    )
                     return
 
                 decisione = str(valutazione.get("decisione") or "").strip()
@@ -1586,9 +1606,18 @@ class CicloPonte:
                             LOGGER.exception("Materiali interiori per l'ideazione non disponibili")
                     ideatore = getattr(self.cognizione, "idea_progetto_racconto", None)
                     proposta_ideazione = (
-                        ideatore(contesto_racconto, dossier_ideazione, cancel_check=annullata)
+                        ideatore(
+                            contesto_racconto, dossier_ideazione,
+                            cancel_check=annullata, afk_giardino=True,
+                        )
                         if callable(ideatore) and not annullata() else None
                     )
+                    if not proposta_ideazione and not annullata():
+                        LOGGER.warning("Ideazione del racconto non disponibile: %s", titolo)
+                        pubblica(
+                            "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
+                            dettaglio="L'ideazione non ha prodotto un dossier valido; controllare il log per la causa.",
+                        )
                     if proposta_ideazione and not annullata():
                         pubblica(
                             "IDEAZIONE_RACCONTO_PROPOSTA", materiale, titolo,
@@ -1642,9 +1671,16 @@ class CicloPonte:
                                         contesto_prima_scrittura,
                                         dossier_prima_scrittura,
                                         cancel_check=annullata,
+                                        afk_giardino=True,
                                     )
                                     if callable(scrittore_iniziale) and not annullata() else None
                                 )
+                                if not proposta_iniziale and not annullata():
+                                    LOGGER.warning("Primo passaggio narrativo non disponibile: %s", titolo)
+                                    pubblica(
+                                        "PRIMO_PASSAGGIO_NON_DISPONIBILE", materiale, titolo,
+                                        dettaglio="Il primo passaggio non ha prodotto un testo valido; controllare il log per la causa.",
+                                    )
                                 if proposta_iniziale and not annullata():
                                     salvataggio_iniziale = esegui_operazione_giardino(
                                         archivio.applica_passaggio_racconto,
@@ -1794,9 +1830,18 @@ class CicloPonte:
                             LOGGER.exception("Materiali interiori per il racconto non disponibili")
                     scrittore = getattr(self.cognizione, "scrivi_passaggio_racconto", None)
                     proposta_scrittura = (
-                        scrittore(contesto_racconto, dossier, cancel_check=annullata)
+                         scrittore(
+                            contesto_racconto, dossier,
+                            cancel_check=annullata, afk_giardino=True,
+                        )
                         if callable(scrittore) and not annullata() else None
                     )
+                    if not proposta_scrittura and not annullata():
+                        LOGGER.warning("Nuovo passaggio narrativo non disponibile: %s", titolo)
+                        pubblica(
+                            "PRIMO_PASSAGGIO_NON_DISPONIBILE", materiale, titolo,
+                            dettaglio="La scrittura non ha prodotto un passaggio valido; controllare il log per la causa.",
+                        )
                     if proposta_scrittura and not annullata():
                         pubblica(
                             "SCRITTURA_PROPOSTA", materiale, titolo,
