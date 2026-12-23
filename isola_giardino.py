@@ -1962,7 +1962,12 @@ class ArchivioGiardino:
             )
             snapshot = Path(versione["percorso"])
             nota_snapshot = snapshot.with_name(snapshot.stem + ".nota.md")
-            if not snapshot.is_file() or snapshot.read_text(encoding="utf-8") != corrente:
+            snapshot_coerente = False
+            try:
+                snapshot_coerente = snapshot.is_file() and snapshot.read_text(encoding="utf-8") == corrente
+            except (OSError, UnicodeError):
+                snapshot_coerente = False
+            if not snapshot_coerente:
                 errori_pulizia = []
                 for residuo in (snapshot, nota_snapshot):
                     try:
