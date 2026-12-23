@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.8
+version: 1.8.9
+
+1.8.9 — REPORT GIARDINO RESILIENTE E CONTENUTO MULTILINEA
+  Il report Giardino usa un fallback dai dati dell'episodio se manca
+  lo snapshot della decisione; il retry verifica l'identità dell'episodio.
+  Il prompt include esplicitamente il materiale letto e l'estratto
+  conserva gli a capo originali.
 
 1.8.8 — REPORT GIARDINO COMPLETO E SNAPSHOT SINCRONIZZATO
   Il report mantiene la decisione del TAB AZIONE e aggiunge il materiale
@@ -783,6 +789,13 @@ def _epoch_da_locale(testo: Any) -> Optional[float]:
 def _clip_testo(valore: Any, limite: int = 160) -> str:
     """Una riga compatta, spazi compattati. Nessuna inventione."""
     return " ".join(str(valore or "").split())[:limite].strip()
+
+
+def _clip_testo_multilinea(valore: Any, limite: int = 1600) -> str:
+    """Compatta gli spazi di ogni riga, conservando i ritorni a capo."""
+    testo = str(valore or "").replace("\r\n", "\n").replace("\r", "\n")
+    righe = [" ".join(riga.split()) for riga in testo.split("\n")]
+    return "\n".join(righe).strip()[:limite].rstrip()
 
 
 def _voce_assenza(testo: str) -> str:
@@ -2089,8 +2102,6 @@ class Controllore:
             contesto_giardino = getattr(self, "_contesto_giardino", None)
             if contesto_giardino is not None and contesto_giardino.is_set():
                 return
-            if not episodio.get("report_afk_decisione"):
-                return
         piano = episodio.get("plan") or []
         primo_passo = piano[0] if piano and isinstance(piano[0], dict) else {}
         # La fonte primaria è lo snapshot della decisione già mostrata nel
@@ -2138,7 +2149,7 @@ class Controllore:
                 and consultazione.get("completata") is True):
             tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
             titolo_materiale = _clip_testo(consultazione.get("titolo"), 240)
-            estratto = _clip_testo(
+            estratto = _clip_testo_multilinea(
                 consultazione.get("dettagli") or consultazione.get("contenuto"), 1600
             )
             if tipo_materiale or titolo_materiale or estratto:
@@ -2155,10 +2166,13 @@ class Controllore:
         parti.append(
             "Scrivi a Emi una sintesi colloquiale in prima persona di questa "
             "decisione, come un breve messaggio di chat. La sintesi deve "
-            "rispecchiare scelta, attività, frase e motivazione già registrate; "
-            "non formulare una nuova decisione e non aggiungere fatti, "
-            "motivazioni, emozioni o dettagli assenti. Distingui lo stato "
-            "di avvio dall'esito finale. L'episodio è un avanzamento narrativo "
+            "rispecchiare la scelta, l'attività, la frase e la motivazione "
+            "registrate nel TAB AZIONE. Se è presente il materiale del Giardino, "
+            "menziona anche il tipo, il titolo e il contenuto effettivamente letto, "
+            "senza confonderli con la decisione iniziale e senza attribuire a Isola "
+            "contenuti non presenti nell'estratto. Non formulare una nuova decisione "
+            "e non aggiungere fatti, motivazioni, emozioni o dettagli assenti. "
+            "Distingui lo stato di avvio dall'esito finale. L'episodio è un avanzamento narrativo "
             "simulato: non presentarlo come prova di movimento fisico, cambio "
             "di stanza o contatto corporeo."
         )
