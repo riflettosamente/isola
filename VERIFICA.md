@@ -1,8 +1,8 @@
-# VERIFICA — Stato aggiornato (23-12-2026)
+# VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
 **Snapshot codice verificato:** `35cc2f1273d70f953ff37a878fc240ffaec15574`.
-**Ultimo passaggio:** Passaggio 148, revisione mirata dei manoscritti con preservazione dei blocchi non interessati.
+**Ultimo passaggio:** Passaggio 149, inizializzazione anticipata delle cache del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.61 | `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36` |
-| `isola_finestra_qt_modificato.py` | 1.8.47 | `95b9391f0cee6a25e254f5ede94b9a161861fd2b` |
+| `isola_finestra_qt_modificato.py` | 1.8.48 | `78fa013efcc2f5dfe54895aa8769b30abb52d59c` |
 | `isola_giardino.py` | 1.43.0 | `7bca6ee3f265a983564d1d02b1b9dde2561487e1` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.57 | `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8` |
@@ -21,6 +21,14 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 149 — inizializzazione delle cache del Giardino prima della UI (24-12-2026)
+
+- `isola_finestra_qt_modificato.py` versione 1.8.48: gli attributi `_firma_attivita_isola_giardino`, `_firma_note_emi_giardino`, `_firma_scaletta_giardino`, `_blocchi_scaletta_giardino` e `_manoscritto_giardino_testo` vengono inizializzati prima di `self._costruisci()`.
+- La pagina del Giardino richiama `_aggiorna_giardino()` durante la costruzione; il primo aggiornamento delle attività può quindi leggere la firma della cronologia senza incontrare un attributo non ancora creato. Il timer delle attività mantiene posizione e comportamento precedenti.
+- Correzione limitata all'ordine di inizializzazione: nessuna modifica al worker, all'archivio o al flusso autoriale.
+- Commit sorgente: `f4e63cb0e659831186ce69f7d6ba5b10c97cb554`. Blob Qt: `78fa013efcc2f5dfe54895aa8769b30abb52d59c`.
+- Verifiche testuali sul contenuto aggiornato: inizializzazione presente una sola volta e collocata prima di `self._costruisci()`; timer mantenuto dopo la costruzione. Non eseguiti `py_compile`, `ast.parse`, test UI o runtime Windows/Qt.
 
 ## Passaggio 148 — revisione mirata dei manoscritti (23-12-2026)
 
