@@ -2615,7 +2615,7 @@ class IsolaCognitiveEngine:
             "sviluppo, svolta/climax o conclusione) e la sua funzione nella trama. "
             "Non saltare direttamente alla conclusione e non aggiungere un paragrafo "
             "privo di avanzamento narrativo. Se la parte prevista è già completa, scegli "
-            "un'altra parte ancora necessaria oppure indica che la scrittura deve fermarsi. "
+            "la successiva parte ancora necessaria secondo il dossier, senza anticipare la conclusione. "
             + ("La tua scelta precedente è APPROFONDISCI: sviluppa in modo concreto il nodo o la questione ancora aperta indicata dalla tua ultima riflessione, senza divagare. "
                if prossima_azione == "approfondisci" else
                "La tua scelta precedente è CONTINUA SCRITTURA: prosegui con coerenza dal punto di ripresa. ")
@@ -2702,7 +2702,8 @@ class IsolaCognitiveEngine:
         titolo = str(metadati.get("titolo") or "").strip()
         fase = str(metadati.get("fase") or "").strip().upper()
         manoscritto = str(contesto.get("manoscritto") or "").strip()
-        if not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"} or not manoscritto:
+        if (not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
+                or not manoscritto or len(manoscritto) > 20000):
             return None
         if self._blocco_operazione_narrativa(
             operazione="Rilettura critica del manoscritto",
