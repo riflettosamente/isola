@@ -1,6 +1,6 @@
-version: 4.08.0
+version: 4.09.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.08.0 — 23-12-2026
+Versione: 4.09.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,17 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `28063de4f850d8b6a350d9039e2c07e383e4c8b0` su `main`.
+- Snapshot del codice analizzato: commit `f85e49d6a780fbae6a2c07b35aa8f514f73738c0` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
+
+- isola_customtkinter.pyw 1.8.47: quando la decisione AFK e la frase di Isola indicano esplicitamente la creazione di una nuova suggestione, il worker non tenta prima una consultazione casuale di materiale esistente. Raccoglie un dossier, formula una proposta e la salva tramite l'Archivio. La normale consultazione di racconti, suggestioni e sensazioni resta il percorso per le altre decisioni Giardino.
+- isola_cognitive_engine.py 0.9.50: il dossier può usare un fallback ampio sulle fonti interiori recenti quando il tema non trova corrispondenze letterali. I documenti Markdown continuano a richiedere pertinenza effettiva. L'elaborazione della proposta usa il gate dedicato al Giardino AFK e richiede il controllo di annullamento, così non viene bloccata dalla soglia ordinaria dei Pensieri.
+- La proposta non diventa un racconto: viene conservata come nuova suggestione provvisoria, con motivazione, direzione e riferimenti alle fonti disponibili/utilizzate. Non viene avviata automaticamente la scrittura di un manoscritto.
+- La creazione e la registrazione dell'attività, insieme allo snapshot del risultato per il report, passano dal gate atomico del Controllore. Se non esistono fonti utilizzabili, se il modello non produce una proposta valida o se il servizio non è disponibile, l'attività viene dichiarata non completata e non viene registrata una suggestione.
+- isola_controllore.py 1.8.13 distingue nel report una nuova suggestione salvata da un materiale letto e non presenta come completato il lavoro nel Giardino quando la creazione o la consultazione fallisce. isola_finestra_qt_modificato.py 1.8.32 rende visibili preparazione, salvataggio e indisponibilità nel pannello Attività.
+- Snapshot codice: f85e49d6a780fbae6a2c07b35aa8f514f73738c0.
+
 PASSAGGIO 121 — GATE TEMPORALE DEL GIARDINO AFK E DIAGNOSTICA NARRATIVA (23-12-2026)
 
 - `isola_cognitive_engine.py` 0.9.49: le operazioni narrative AFK possono superare la soglia generale dei Pensieri soltanto tramite il parametro circoscritto `afk_giardino=True`, che richiede obbligatoriamente un `cancel_check` callable. Il controllo dell'annullamento resta attivo prima e dopo le chiamate LLM e durante il retry della valutazione. Le altre operazioni cognitive continuano a usare `is_locked_by_webui()`; la soglia generale resta 90 secondi.
