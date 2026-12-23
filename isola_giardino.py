@@ -1,7 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.40.0
+Versione 1.41.0
+La revisione elimina anche gli snapshot non coerenti prima di interrompersi; i riferimenti di sezione duplicati o sovrapposti vengono scartati.
 Ogni passaggio scritto registra intervalli verificabili collegati all'ID della parte narrativa;
 le revisioni integrali invalidano gli intervalli precedenti senza alterare la scaletta.
 
@@ -112,7 +113,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.40.0"
+VERSIONE = "1.41.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -1275,17 +1276,32 @@ class ArchivioGiardino:
                 or metadati.get("blocchi_sezione_impronta_manoscritto") != impronta_corrente
             ):
                 blocchi_precedenti = []
-            blocchi_sezione = [
-                dict(x) for x in blocchi_precedenti
-                if isinstance(x, dict)
-                and type(x.get("inizio")) is int
-                and type(x.get("fine")) is int
-                and 0 <= x["inizio"] < x["fine"] <= len(base_testo)
-                and hashlib.sha256(
-                    corrente[x["inizio"]:x["fine"]].encode("utf-8")
-                ).hexdigest() == str(x.get("impronta") or "")
-                and str(x.get("id") or "").strip()
-            ]
+            blocchi_sezione = []
+            intervalli_accettati = []
+            for blocco in blocchi_precedenti:
+                if not isinstance(blocco, dict):
+                    continue
+                inizio = blocco.get("inizio")
+                fine = blocco.get("fine")
+                if (
+                    type(inizio) is not int
+                    or type(fine) is not int
+                    or not 0 <= inizio < fine <= len(base_testo)
+                    or not str(blocco.get("id") or "").strip()
+                    or hashlib.sha256(
+                        corrente[inizio:fine].encode("utf-8")
+                    ).hexdigest() != str(blocco.get("impronta") or "")
+                ):
+                    continue
+                # Mantiene il primo riferimento valido in ordine storico;
+                # duplicati e intervalli parzialmente sovrapposti non passano.
+                if any(
+                    inizio < fine_accettata and fine > inizio_accettato
+                    for inizio_accettato, fine_accettata in intervalli_accettati
+                ):
+                    continue
+                blocchi_sezione.append(dict(blocco))
+                intervalli_accettati.append((inizio, fine))
             blocchi_sezione.append({
                 "id": sezione_id,
                 "titolo": sezione,
@@ -1750,7 +1766,19 @@ class ArchivioGiardino:
                 percorso_snapshot.stem + ".nota.md"
             )
             if not percorso_snapshot.is_file() or percorso_snapshot.read_text(encoding="utf-8") != corrente:
-                raise ErroreGiardino("Lo snapshot non coincide con il manoscritto verificato; revisione annullata.")
+                errore_pulizia_snapshot = None
+                for residuo in (percorso_snapshot, percorso_nota_snapshot):
+                    try:
+                        residuo.unlink(missing_ok=True)
+                    except OSError as exc:
+                        errore_pulizia_snapshot = exc
+                if errore_pulizia_snapshot is not None:
+                    raise ErroreGiardino(
+                        "Snapshot non coerente; pulizia dei residui incompleta."
+                    ) from errore_pulizia_snapshot
+                raise ErroreGiardino(
+                    "Lo snapshot non coincide con il manoscritto verificato; revisione annullata."
+                )
             timestamp = _ora_iso()
             diario = cartella / "diario_lavoro.md"
             diario_esisteva = diario.is_file()
