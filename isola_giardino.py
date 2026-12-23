@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.43.0
+La revisione mirata sostituisce un blocco verificato, preserva il testo esterno e aggiorna i riferimenti scaletta.
+La registrazione della rilettura critica ripristina metadati e diario se una delle scritture fallisce.
+
 Versione 1.42.0
 La creazione di una versione elimina gli artefatti incompleti se la nota non viene salvata;
 la pulizia degli snapshot conserva tutti gli errori riscontrati.
@@ -1662,15 +1666,20 @@ class ArchivioGiardino:
                 "impronta_manoscritto": impronta,
                 "valutato_il": timestamp,
             }
+            record["ambito_intervento"] = (
+                str(valutazione.get("ambito_intervento") or "integrale").strip().casefold()
+            )
+            record["sezione_id"] = str(valutazione.get("sezione_id") or "").strip()
             metadati["ultima_autovalutazione"] = record
             metadati["revisione_richiesta"] = decisione == "richiede_revisione"
             if decisione == "richiede_revisione":
                 metadati["fase"] = "REVISIONE"
                 metadati["stato"] = "REVISIONE"
             metadati["aggiornato_il"] = timestamp
-            _scrivi_json(percorso_meta, metadati)
             diario = cartella / "diario_lavoro.md"
-            precedente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            diario_esisteva = diario.is_file()
+            diario_precedente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
+            meta_precedenti = percorso_meta.read_text(encoding="utf-8")
             elenco_riusciti = "\n".join(f"- {x}" for x in punti) or "- Nessun elemento specifico annotato."
             elenco_criticita = "\n".join(f"- {x}" for x in criticita) or "- Nessuna criticità sostanziale rilevata."
             annotazione = (
@@ -1680,8 +1689,24 @@ class ArchivioGiardino:
                 f"Punti riusciti:\n{elenco_riusciti}\n\n"
                 f"Criticità:\n{elenco_criticita}\n\n"
                 f"Intervento proposto: {intervento or 'Nessuno.'}\n"
+                f"Ambito scelto da Isola: {record['ambito_intervento']}."
+                + (f" Parte: {record['sezione_id']}." if record["sezione_id"] else "")
             )
-            _scrivi_atomico(diario, precedente.rstrip() + "\n\n" + annotazione)
+            try:
+                _scrivi_atomico(diario, diario_precedente.rstrip() + "\n\n" + annotazione)
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                try:
+                    _scrivi_atomico(percorso_meta, meta_precedenti)
+                    if diario_esisteva:
+                        _scrivi_atomico(diario, diario_precedente)
+                    elif diario.exists():
+                        diario.unlink()
+                except Exception as rollback:
+                    raise ErroreGiardino(
+                        "Registrazione della rilettura fallita e rollback incompleto."
+                    ) from rollback
+                raise
             return {
                 "id": identificativo, "titolo": titolo, "decisione": decisione,
                 "punti_riusciti": punti, "criticita": criticita,
@@ -1849,6 +1874,166 @@ class ArchivioGiardino:
                 "fase": "REVISIONE", "stato": "IN_ATTESA_DI_RILETTURA_COMPARATIVA",
                 "motivazione": motivazione,
                 "elementi_preservati": [str(x)[:350] for x in preservati[:8]],
+            }
+
+    @_sincronizzato
+    def applica_revisione_mirata_manoscritto(
+        self, contesto: dict[str, Any], proposta: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Sostituisce un solo blocco narrativo verificato, senza riscrivere il resto."""
+        if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
+            raise ValueError("Serve il manoscritto letto in sola lettura.")
+        if not isinstance(proposta, dict) or proposta.get("stato") != "REVISIONE_MIRATA_NON_SALVATA":
+            raise ValueError("La proposta di revisione mirata non è valida o è già stata applicata.")
+        meta_ctx = contesto.get("metadati")
+        if not isinstance(meta_ctx, dict):
+            raise ValueError("Metadati del racconto non disponibili.")
+        identificativo = str(meta_ctx.get("id") or "").strip()
+        titolo = str(meta_ctx.get("titolo") or "").strip()
+        originale = str(contesto.get("manoscritto") or "")
+        valutazione = meta_ctx.get("ultima_autovalutazione")
+        sezione_id = str(proposta.get("sezione_id") or "").strip()
+        if not isinstance(valutazione, dict) or valutazione.get("decisione") != "richiede_revisione":
+            raise ValueError("Non esiste una critica pendente da affrontare.")
+        impronta = hashlib.sha256(originale.encode("utf-8")).hexdigest()
+        impronta_valutazione = hashlib.sha256(json.dumps(
+            valutazione, ensure_ascii=False, sort_keys=True
+        ).encode("utf-8")).hexdigest()
+        if (
+            not identificativo or not titolo or not originale
+            or proposta.get("id") != identificativo or proposta.get("titolo") != titolo
+            or proposta.get("impronta_manoscritto") != impronta
+            or proposta.get("impronta_valutazione") != impronta_valutazione
+            or valutazione.get("ambito_intervento") != "mirata"
+            or valutazione.get("sezione_id") != sezione_id or not sezione_id
+        ):
+            raise ValueError("La proposta non corrisponde al manoscritto o alla decisione autoriale.")
+        sostitutivo = str(proposta.get("testo_sostitutivo") or "").replace("\r\n", "\n").replace("\r", "\n")
+        motivazione = str(proposta.get("motivazione_revisione") or "").strip()[:1400]
+        preservati = proposta.get("elementi_preservati")
+        if not sostitutivo.strip() or len(sostitutivo) > 6000 or not motivazione or not isinstance(preservati, list) or not preservati:
+            raise ValueError("La proposta di revisione mirata è incompleta.")
+        blocchi = meta_ctx.get("blocchi_sezione_manoscritto")
+        if not isinstance(blocchi, list) or meta_ctx.get("blocchi_sezione_invalidati") is True:
+            raise ErroreGiardino("I collegamenti alla scaletta non sono verificabili; revisione mirata non applicata.")
+        bersagli = [b for b in blocchi if isinstance(b, dict) and str(b.get("id") or "").strip() == sezione_id]
+        if len(bersagli) != 1:
+            raise ErroreGiardino("La parte scelta non identifica un unico blocco; nessuna sostituzione applicata.")
+        bersaglio = bersagli[0]
+        inizio, fine = bersaglio.get("inizio"), bersaglio.get("fine")
+        impronta_segmento = str(bersaglio.get("impronta") or "")
+        if (
+            type(inizio) is not int or type(fine) is not int or not 0 <= inizio < fine <= len(originale)
+            or hashlib.sha256(originale[inizio:fine].encode("utf-8")).hexdigest() != impronta_segmento
+            or proposta.get("impronta_segmento") != impronta_segmento
+        ):
+            raise ErroreGiardino("Il blocco narrativo è cambiato o non è verificabile; revisione non applicata.")
+        nuovo = originale[:inizio] + sostitutivo + originale[fine:]
+        if nuovo == originale:
+            raise ValueError("La revisione proposta non modifica il blocco selezionato.")
+        with self._lock_suggestioni:
+            cartella = self._cartella_racconto(identificativo)
+            percorso_meta = cartella / "metadati.json"
+            percorso_testo = cartella / "racconto.md"
+            diario = cartella / "diario_lavoro.md"
+            metadati = _leggi_json(percorso_meta)
+            corrente = percorso_testo.read_text(encoding="utf-8")
+            valutazione_corrente = metadati.get("ultima_autovalutazione")
+            impronta_valutazione_corrente = hashlib.sha256(json.dumps(
+                valutazione_corrente, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")).hexdigest() if isinstance(valutazione_corrente, dict) else ""
+            if (
+                corrente != originale or metadati.get("revisione_richiesta") is not True
+                or str(metadati.get("fase") or "").upper() != "REVISIONE"
+                or impronta_valutazione_corrente != impronta_valutazione
+            ):
+                raise ErroreGiardino("Manoscritto o valutazione cambiati; revisione mirata non applicata.")
+            versione = self.crea_versione_racconto(
+                identificativo, nota="Versione precedente alla revisione mirata autoriale."
+            )
+            snapshot = Path(versione["percorso"])
+            nota_snapshot = snapshot.with_name(snapshot.stem + ".nota.md")
+            if not snapshot.is_file() or snapshot.read_text(encoding="utf-8") != corrente:
+                raise ErroreGiardino("Lo snapshot non coincide con il manoscritto; revisione mirata annullata.")
+            timestamp = _ora_iso()
+            delta = len(sostitutivo) - (fine - inizio)
+            blocchi_aggiornati = []
+            for blocco in blocchi:
+                if not isinstance(blocco, dict):
+                    continue
+                a, b = blocco.get("inizio"), blocco.get("fine")
+                if (
+                    type(a) is not int or type(b) is not int or not 0 <= a < b <= len(originale)
+                    or hashlib.sha256(originale[a:b].encode("utf-8")).hexdigest() != str(blocco.get("impronta") or "")
+                ):
+                    continue
+                if str(blocco.get("id") or "").strip() == sezione_id:
+                    copia = dict(blocco)
+                    copia.update({
+                        "inizio": inizio, "fine": inizio + len(sostitutivo),
+                        "impronta": hashlib.sha256(sostitutivo.encode("utf-8")).hexdigest(),
+                    })
+                elif b <= inizio:
+                    copia = dict(blocco)
+                elif a >= fine:
+                    copia = dict(blocco)
+                    copia["inizio"], copia["fine"] = a + delta, b + delta
+                else:
+                    continue
+                blocchi_aggiornati.append(copia)
+            if sum(1 for b in blocchi_aggiornati if str(b.get("id") or "").strip() == sezione_id) != 1:
+                snapshot.unlink(missing_ok=True)
+                nota_snapshot.unlink(missing_ok=True)
+                raise ErroreGiardino("Non è stato possibile aggiornare univocamente il riferimento della scaletta.")
+            diario_esisteva = diario.is_file()
+            diario_precedente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
+            meta_precedenti = percorso_meta.read_text(encoding="utf-8")
+            preservati = [str(x).strip()[:350] for x in preservati if str(x).strip()][:8]
+            annotazione = (
+                f"## {timestamp} · Revisione autoriale mirata\n\n"
+                f"Parte revisionata: {sezione_id}. Versione precedente conservata: {versione['numero']}.\n\n"
+                f"Motivazione: {motivazione}\n\n"
+                + "Elementi preservati:\n" + "\n".join(f"- {x}" for x in preservati)
+                + "\n\nLa revisione attende la rilettura comparativa dell'intero manoscritto.\n"
+            )
+            metadati["revisione_richiesta"] = False
+            metadati["revisione_da_valutare"] = True
+            metadati["ultima_revisione"] = {
+                "tipo": "MIRATA", "sezione_id": sezione_id,
+                "versione_precedente": versione["numero"],
+                "impronta_originale": impronta,
+                "impronta_nuova": hashlib.sha256(nuovo.encode("utf-8")).hexdigest(),
+                "impronta_valutazione": impronta_valutazione,
+                "motivazione": motivazione, "elementi_preservati": preservati,
+                "revisionato_il": timestamp, "stato": "IN_ATTESA_DI_RILETTURA_COMPARATIVA",
+            }
+            metadati["ultima_versione"] = versione["numero"]
+            metadati["blocchi_sezione_manoscritto"] = blocchi_aggiornati
+            metadati["blocchi_sezione_impronta_manoscritto"] = hashlib.sha256(nuovo.encode("utf-8")).hexdigest()
+            metadati["blocchi_sezione_invalidati"] = False
+            metadati["aggiornato_il"] = timestamp
+            try:
+                _scrivi_atomico(percorso_testo, nuovo)
+                _scrivi_atomico(diario, diario_precedente.rstrip() + "\n\n" + annotazione)
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                try:
+                    _scrivi_atomico(percorso_testo, corrente)
+                    if diario_esisteva:
+                        _scrivi_atomico(diario, diario_precedente)
+                    elif diario.exists():
+                        diario.unlink()
+                    _scrivi_atomico(percorso_meta, meta_precedenti)
+                    snapshot.unlink(missing_ok=True)
+                    nota_snapshot.unlink(missing_ok=True)
+                except Exception as rollback:
+                    raise ErroreGiardino("Revisione mirata fallita e rollback incompleto.") from rollback
+                raise
+            return {
+                "id": identificativo, "titolo": titolo, "sezione_id": sezione_id,
+                "versione_precedente": versione["numero"], "fase": "REVISIONE",
+                "stato": "IN_ATTESA_DI_RILETTURA_COMPARATIVA", "motivazione": motivazione,
+                "elementi_preservati": preservati,
             }
 
     @_sincronizzato
