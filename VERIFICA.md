@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `9d458c3ea41853b6e4819e0f532010e9651b8e59` (report colloquiale della scelta autonoma di riposo AFK, Passaggio 106).
-**Ultimo passaggio:** Passaggio 106, report in chat della scelta autonoma di riposo AFK.
+**Snapshot codice verificato:** `cebf6f469e2b20adb43c2c6bbe99688b0fe611c1` (sintesi delle intuizioni più chiare, Passaggio 107).
+**Ultimo passaggio:** Passaggio 107, ampliamento controllato delle sintesi nel TAB Intuizioni.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.41 | `614e154354cad2f5526e0338188947b44ff94311` |
+| `isola_cognitive_engine.py` | 0.9.42 | `316462201c35cbaa101f702cff553bf03d01647c` |
 | `isola_finestra_qt_modificato.py` | 1.8.28 | `165fa0b667197ea261e5224ec7ee58b9218c67eb` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
@@ -19,6 +19,23 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 107 — sintesi delle intuizioni più chiare (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.42, blob `316462201c35cbaa101f702cff553bf03d01647c`.
+- Snapshot del codice: `cebf6f469e2b20adb43c2c6bbe99688b0fe611c1`.
+
+**Comportamento:**
+- La sola sintesi delle INTUIZIONI passa da 4-9 parole / 80 caratteri a 7-14 parole / 120 caratteri.
+- Il prompt chiede una frase breve ma comprensibile, che espliciti che cosa Isola ha colto e il collegamento o significato riconosciuto, senza riassumere tutto il pensiero.
+- Vengono scoraggiati slogan, etichette astratte e frammenti telegrafici.
+- La validazione e la generazione dei DESIDERI restano invariate: 4-9 parole / 80 caratteri.
+- Le intuizioni storiche già archiviate non vengono riscritte; la nuova formulazione vale per le nuove tracce e per quelle successivamente rigenerate dal normale ciclo cognitivo.
+
+**Controlli effettuati:** refetch GitHub e controlli testuali mirati su versione, prompt e validatore; verificata la separazione dei limiti delle intuizioni da quelli dei desideri.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 106 — report colloquiale della scelta autonoma di riposo AFK (23-12-2026)
 
