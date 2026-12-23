@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.39
+version: 1.8.40
+
+1.8.40 — ATTIVITÀ DEL GIARDINO LEGGIBILI E COPIABILI
+  Il pannello dettagli riceve più spazio, il testo è selezionabile e due
+  comandi copiano negli appunti lo stato corrente o i dettagli completi.
 
 1.8.39 — NOTE DI EMI IN SCHEDE DISTINTE
   Le note originali e le valutazioni autoriali sono mostrate in sezioni separate,
@@ -2035,7 +2039,7 @@ class FinestraQt(QMainWindow):
         copia_stato.clicked.connect(
             lambda: self._copia_testo_giardino(
                 self.stato_attivita_isola_giardino.text()
-                + "\\n\\n"
+                + "\n\n"
                 + self.dettaglio_stato_attivita_isola_giardino.text()
             )
         )
