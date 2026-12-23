@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.35
+version: 1.8.36
+
+1.8.36 — STATO OFF DEI PENSIERI DURANTE IL GIARDINO
+  L'interruttore mostra la sospensione automatica durante il lavoro nel GdP
+  e resta disabilitato finché il contesto operativo non viene rilasciato.
 
 1.8.35 — OSSERVAZIONE E IMPRESSIONE NELLE SCHEDE IMMAGINE
   Il TAB Immagini mostra separatamente l'osservazione dei pixel di Gemma,
@@ -1517,22 +1521,43 @@ class FinestraQt(QMainWindow):
                 "Chat riservata a Isola durante AFK"
                 if abilitato else "Invia il messaggio a Isola")
 
+    def _sincronizza_interruttore_pensieri(self, stato: dict) -> None:
+        """Mostra lo stato effettivo, distinto dalla preferenza manuale."""
+        giardino = bool(stato.get("giardino_operativo"))
+        abilitati = bool(stato.get("pensieri_abilitati"))
+        pulsante = getattr(self, "interruttore_pensieri", None)
+        if pulsante is None:
+            return
+        pulsante.blockSignals(True)
+        pulsante.setChecked(abilitati)
+        pulsante.setText("ON" if abilitati else "OFF")
+        pulsante.setEnabled(not giardino)
+        pulsante.blockSignals(False)
+        pulsante.setToolTip(
+            "Pensieri sospesi automaticamente: Isola sta lavorando nel Giardino"
+            if giardino else
+            "Pensieri autonomi attivi" if abilitati else
+            "Pensieri autonomi sospesi manualmente; chat e iniziative restano attive"
+        )
+
     def _imposta_pensieri(self, abilitati: bool) -> None:
-        """Comanda il solo ciclo dei pensieri autonomi."""
+        """Comanda la preferenza manuale dei soli pensieri autonomi."""
         try:
             self.ctrl.imposta_pensieri_abilitati(bool(abilitati))
+            stato = self.ctrl.stato()
         except Exception:  # noqa: BLE001
             self.interruttore_pensieri.blockSignals(True)
             self.interruttore_pensieri.setChecked(not abilitati)
             self.interruttore_pensieri.blockSignals(False)
             return
-        self.interruttore_pensieri.setText("ON" if abilitati else "OFF")
-        self.interruttore_pensieri.setToolTip(
-            "Pensieri autonomi attivi" if abilitati
-            else "Pensieri autonomi sospesi; chat e iniziative restano attive")
-        self.barra.setText(
-            "Pensieri autonomi riattivati" if abilitati
-            else "Pensieri autonomi sospesi")
+        self._sincronizza_interruttore_pensieri(stato)
+        if stato.get("giardino_operativo"):
+            self.barra.setText("Pensieri OFF durante il lavoro nel Giardino")
+        else:
+            self.barra.setText(
+                "Pensieri autonomi riattivati" if stato.get("pensieri_abilitati")
+                else "Pensieri autonomi sospesi"
+            )
 
     # ------------------------------------------------------------------
     # costruzione
@@ -3849,6 +3874,7 @@ class FinestraQt(QMainWindow):
             s = self.ctrl.stato()
         except Exception:  # noqa: BLE001
             return
+        self._sincronizza_interruttore_pensieri(s)
         parti = []
         if s.get("chat_attiva"):
             parti.append("chat attiva")
