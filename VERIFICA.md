@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e7dfc61e0af9c160f1a74028238f53e8b0904b06`.
-**Ultimo passaggio:** Passaggio 133, nuova presentazione cronologica del Diario del Giardino.
+**Snapshot codice verificato:** `52ee78788e2ab0b33f77a36cf886eec5124a7f16`.
+**Ultimo passaggio:** Passaggio 134, nuova presentazione delle Note di Emi nel Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.56 | `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0` |
-| `isola_finestra_qt_modificato.py` | 1.8.38 | `12b6511b5064646a0adf6340d0cf3402128691dc` |
+| `isola_finestra_qt_modificato.py` | 1.8.39 | `483e7716cfcb82b6c4bc944d067b82e86287b1af` |
 | `isola_giardino.py` | 1.37.1 | `6a5d577b3dd45fdc4dc3311d9c5de2d2884e9718` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.54 | `8fd859d2d3aaf11f1c5a8b8cc0f05dfedf018482` |
@@ -3691,3 +3691,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Snapshot codice Passaggio 133: `e7dfc61e0af9c160f1a74028238f53e8b0904b06`.
 - Blob verificato: Finestra Qt `12b6511b5064646a0adf6340d0cf3402128691dc`.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica va confermata nell'app locale.
+
+
+## Passaggio 134 - nuova presentazione delle Note di Emi nel Giardino (23-12-2026)
+
+- `isola_finestra_qt_modificato.py` 1.8.39: la scheda Note di Emi presenta ogni nota registrata come card separata. Il testo originale di Emi è distinto visivamente dalla valutazione autoriale di Isola; data, stato, decisione e data della valutazione sono mostrati quando disponibili.
+- Gli stati noti sono resi leggibili: da esaminare, accolta da Isola, da discutere insieme, mantenuta in sospeso e confronto concluso. Se Isola non ha ancora valutato la nota, la UI lo dichiara senza attribuirle una decisione.
+- Gli archivi storici senza registro strutturato restano visibili tramite una scheda di appunti precedenti. Il campo per scrivere nuove note ha ora un'intestazione e un'altezza minima più comoda.
+- La UI legge i dati già presenti in `metadati.note_emi` e nel file appunti; non modifica contenuti, stati, decisioni, ordine, prompt o persistenza. Nessuna nuova API o dipendenza.
+- Snapshot codice: `52ee78788e2ab0b33f77a36cf886eec5124a7f16`.
+- Blob Qt: `483e7716cfcb82b6c4bc944d067b82e86287b1af`.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.
