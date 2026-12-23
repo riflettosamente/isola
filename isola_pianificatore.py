@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.5
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.6
 # =====================================================================
+# 0.18.6 — FRASE AFK OBBLIGATORIA NELLO SCHEMA
+#   Rende obbligatoria la frase formulata da Gemma, già dichiarata tra
+#   le proprietà, così il TAB AZIONE e il report non devono ricostruirla.
 # 0.18.5 — ATTIVITÀ AFK OBBLIGATORIA NELLO SCHEMA
 #   Lo schema JSON strutturato rende "attivita" obbligatoria, come già
 #   richiesto dal prompt. Evita decisioni positive senza contenuto operativo.
@@ -630,7 +633,7 @@ AFK_RESPONSE_SCHEMA = {
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"}
     },
-    "required": ["azione", "decisione", "attivita", "luogo", "attivita_tipo", "motivazione"]
+    "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "motivazione"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
