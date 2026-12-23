@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.14
+version: 1.8.15
+
+1.8.15 — SOSPENSIONE DELLE INIZIATIVE AUTONOME NEL GIARDINO
+  Il Giardino sospende nuove iniziative AFK e valutazioni di ripresa
+  delle azioni autonome ordinarie; l'avanzamento delle attività Giardino
+  tramite Motore Azioni resta attivo.
 
 1.8.14 — OFF EFFETTIVO DEI PENSIERI NEL GIARDINO
   L'ingresso nel Giardino sospende il ciclo e aggiorna lo stato effettivo;
@@ -2469,7 +2474,10 @@ class Controllore:
         corso · Isola non sta scrivendo · ATTESA_RIPRESA_S di silenzio
         continuo (un messaggio rinfresca _ultimo_messaggio) · episodio
         autonomo ancora vivo. requester != "isola" -> R-P5, fuori.
+        Durante il Giardino la valutazione ordinaria viene rinviata.
         """
+        if self._nel_giardino_operativo():
+            return
         if not self._sospeso or self._ripresa_in_corso:
             return
         if self.sta_scrivendo:
@@ -2587,6 +2595,11 @@ class Controllore:
 
     def _applica_esito_ripresa(self, esito: Any, episodio: dict) -> None:
         """Riprende, abbandona o rimanda senza agire su episodi sostituiti."""
+        # Una valutazione già avviata prima dell'ingresso nel Giardino può
+        # terminare, ma non deve riattivare un'azione ordinaria al suo interno.
+        if self._nel_giardino_operativo():
+            LOGGER.info("esito ripresa ordinaria rinviato: Giardino operativo")
+            return
         scelta, motivo = "riprendi", ""
         if isinstance(esito, dict):
             valore = str(esito.get("esito") or "").strip().lower()
@@ -2953,7 +2966,10 @@ class Controllore:
 
         Dopo il primo via, mantiene l'intervallo esistente fra i tentativi.
         La chat e gli altri gate del Controllore restano invariati.
+        Nel Giardino non richiede nuove azioni autonome ordinarie.
         """
+        if self._nel_giardino_operativo():
+            return False
         richiesta = getattr(self, "iniziativa", None)
         if richiesta is None or not self._afk_abilitato.is_set():
             return False
