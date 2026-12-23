@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.29
+version: 1.8.30
 
 1.8.29 — MARKDOWN DURANTE LO STREAMING CHAT
   Il fumetto provvisorio rielabora il markup a ogni batch già previsto,
@@ -4142,6 +4142,7 @@ class FinestraQt(QMainWindow):
         self._svuota(lay)
         in_attesa = 0
         esclusi = 0
+        fallite = 0
         accodati: list = []
         fonti_viste = set()
         visti: set = set()
@@ -4170,6 +4171,12 @@ class FinestraQt(QMainWindow):
                 try:
                     if self.ctrl.desiderio_escluso(tid, fonte):
                         esclusi += 1
+                        continue
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    if self.ctrl.sintesi_fallita(tid, fonte):
+                        fallite += 1
                         continue
                 except Exception:  # noqa: BLE001
                     pass
@@ -4226,10 +4233,12 @@ class FinestraQt(QMainWindow):
             nota.setCursor(Qt.CursorShape.PointingHandCursor)
             nota.mousePressEvent = self._alterna_desideri
             lay.addWidget(nota)
-        if in_attesa or esclusi:
+        if in_attesa or esclusi or fallite:
             parti = []
             if in_attesa:
                 parti.append(f"sintesi in elaborazione ({in_attesa})")
+            if fallite:
+                parti.append(f"sintesi non riuscite ({fallite})")
             if esclusi:
                 parti.append(f"esclusi dal modello ({esclusi})")
             nota = QLabel("  ·  ".join(parti))
