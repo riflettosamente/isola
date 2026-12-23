@@ -1,6 +1,6 @@
-version: 4.13.0
+version: 4.14.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.13.0 — 23-12-2026
+Versione: 4.14.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
