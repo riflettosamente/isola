@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.44
+version: 1.8.45
+
+1.8.45 — RISULTATO NARRATIVO COMPLETO E USCITA PULITA
+  La sessione AFK conserva nel risultato anche progetto, ideazione e
+  primo passaggio effettivamente salvati; la cancellazione prima della
+  creazione evita di trattare il ritorno di Emi come errore tecnico.
 
 1.8.44 — CONTESTO AFK DEL GIARDINO E PRIMO PASSAGGIO NARRATIVO
   La decisione AFK riceve il riepilogo dei materiali creativi attivi.
@@ -1049,6 +1054,31 @@ class CicloPonte:
             record.update(dettagli)
             episodio["consultazione_giardino"] = record
 
+        def aggiorna_risultato_giardino(lavoro: str) -> None:
+            """Aggiunge al risultato AFK soltanto un avanzamento realmente salvato."""
+            testo = str(lavoro or "").strip()
+            if not testo:
+                return
+
+            def aggiorna():
+                episodio = getattr(self.azioni, "episode", None)
+                if not episodio_corrente() or not isinstance(episodio, dict):
+                    return False
+                corrente = episodio.get("risultato_giardino")
+                if not isinstance(corrente, dict):
+                    corrente = dict(risultato) if isinstance(risultato, dict) else {
+                        "completata": True
+                    }
+                    episodio["risultato_giardino"] = corrente
+                precedente = str(corrente.get("lavoro_narrativo") or "").strip()
+                if testo not in precedente:
+                    corrente["lavoro_narrativo"] = "\\n".join(
+                        parte for parte in (precedente, testo) if parte
+                    )[:2000]
+                return True
+
+            esegui_operazione_giardino(aggiorna)
+
         def aggiorna_stato(stato: str, materiale: str, titolo: str) -> None:
             pubblica(stato, materiale, titolo)
             if stato == "SCELTO":
@@ -1173,6 +1203,8 @@ class CicloPonte:
                         decisione=decisione,
                         operazione="Isola sta trasformando la suggestione in un progetto narrativo nella fase INNESCO.",
                     )
+                    if annullata():
+                        return
                     try:
                         avvio = esegui_operazione_giardino(archivio.crea_racconto_da_suggestione, contesto, valutazione)
                         esegui_operazione_giardino(archivio.registra_attivita_isola, 
@@ -1182,6 +1214,11 @@ class CicloPonte:
                             esito="Progetto narrativo creato nella fase INNESCO",
                             dettagli=f"Suggestione di origine: {identificativo}. Il manoscritto non è ancora stato scritto.",
                             episode_id=episode_id,
+                        )
+                        aggiorna_risultato_giardino(
+                            "Progetto narrativo creato: "
+                            + str(avvio.get("titolo") or titolo)
+                            + " (fase INNESCO)."
                         )
                         pubblica(
                             "RACCONTO_AVVIATO", "RACCONTO", str(avvio.get("titolo") or titolo),
@@ -1197,6 +1234,9 @@ class CicloPonte:
                         identificativo = str(avvio.get("id") or "")
                         titolo = str(avvio.get("titolo") or titolo)
                     except Exception as exc:
+                        if annullata():
+                            LOGGER.info("Avvio del racconto interrotto per annullamento dell'episodio AFK")
+                            return
                         LOGGER.exception("Avvio del racconto dalla suggestione non riuscito")
                         pubblica(
                             "AVVIO_RACCONTO_NON_RIUSCITO", materiale, titolo,
@@ -1571,6 +1611,13 @@ class CicloPonte:
                                 ),
                                 episode_id=episode_id,
                             )
+                            aggiorna_risultato_giardino(
+                                "Dossier di ideazione salvato per "
+                                + titolo
+                                + " (fase "
+                                + str(applicazione_ideazione.get("fase") or "BOZZETTO")
+                                + ")."
+                            )
                             pubblica(
                                 "IDEAZIONE_RACCONTO_SALVATA", materiale, titolo,
                                 fase=applicazione_ideazione.get("fase", "BOZZETTO"),
@@ -1621,6 +1668,13 @@ class CicloPonte:
                                             + str(proposta_iniziale.get("punto_ripresa") or "")
                                         ),
                                         episode_id=episode_id,
+                                    )
+                                    aggiorna_risultato_giardino(
+                                        "Primo passaggio scritto e salvato nel manoscritto di "
+                                        + titolo
+                                        + " (fase "
+                                        + str(salvataggio_iniziale.get("fase") or "SCRITTURA")
+                                        + ")."
                                     )
                                     pubblica(
                                         "PRIMO_PASSAGGIO_SCRITTO", materiale, titolo,
