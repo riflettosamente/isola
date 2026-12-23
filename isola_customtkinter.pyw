@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.40
+version: 1.8.41
+
+1.8.41 — REPORT IN CHAT DEL RIPOSO AUTONOMO AFK
+  Quando Isola sceglie davvero di non iniziare un'attività nel tempo libero,
+  accoda alla voce AFK esistente un breve messaggio colloquiale in chat,
+  usando frase e motivazione già mostrate nel TAB AZIONE.
 
 1.8.40 — RETENTION DEGLI ARCHIVI EVENTO
   La shell conserva solo le ultime 500 righe dei log posizione e rifiuti,
@@ -2048,6 +2053,25 @@ class CicloPonte:
                         ))
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
+
+            # Una vera scelta di riposo non è un errore né un'attività
+            # condivisa già in corso: riusa la coda delle voci AFK e
+            # comunica a Emi la decisione già visibile nel TAB AZIONE.
+            riposo_autonomo = (
+                decisione == "tempo_libero"
+                and esito.get("azione") is False
+                and esito.get("azione_originale") is False
+                and not causa_tecnica
+                and event is None
+                and not stato_corporeo_corrente.get("attiva")
+            )
+            if riposo_autonomo:
+                try:
+                    ctrl.registra_report_riposo_afk(
+                        frase=frase, motivazione=motivazione
+                    )
+                except Exception:  # noqa: BLE001 — il report non blocca AFK
+                    LOGGER.exception("Report del riposo autonomo AFK non accodato")
 
             if not avviata:
                 if causa_tecnica:
