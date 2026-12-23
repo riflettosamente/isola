@@ -112,7 +112,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.39.0"
+VERSIONE = "1.40.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -1059,7 +1059,7 @@ class ArchivioGiardino:
                 raise ErroreGiardino(
                     "Salvataggio rifiutato: il manoscritto è cambiato dopo la lettura."
                 )
-        nuovo_contenuto = str(contenuto or "")
+        nuovo_contenuto = str(contenuto or "").replace("\r\n", "\n").replace("\r", "\n")
         _scrivi_atomico(percorso, nuovo_contenuto)
         if nuovo_contenuto != precedente:
             metadati["blocchi_sezione_manoscritto"] = []
@@ -1175,7 +1175,7 @@ class ArchivioGiardino:
         titolo = str(meta_ctx.get("titolo") or "").strip()
         fase = str(meta_ctx.get("fase") or "").strip().upper()
         originale = str(contesto.get("manoscritto") or "")
-        passaggio = str(proposta.get("testo") or "").strip()
+        passaggio = str(proposta.get("testo") or "").replace("\r\n", "\n").replace("\r", "\n").strip()
         motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
         punto = str(proposta.get("punto_ripresa") or "").strip()[:500]
         sezione = str(proposta.get("sezione_in_sviluppo") or "").strip()[:500]
@@ -1278,9 +1278,12 @@ class ArchivioGiardino:
             blocchi_sezione = [
                 dict(x) for x in blocchi_precedenti
                 if isinstance(x, dict)
-                and isinstance(x.get("inizio"), int)
-                and isinstance(x.get("fine"), int)
-                and 0 <= x["inizio"] < x["fine"] <= len(corrente)
+                and type(x.get("inizio")) is int
+                and type(x.get("fine")) is int
+                and 0 <= x["inizio"] < x["fine"] <= len(base_testo)
+                and hashlib.sha256(
+                    corrente[x["inizio"]:x["fine"]].encode("utf-8")
+                ).hexdigest() == str(x.get("impronta") or "")
                 and str(x.get("id") or "").strip()
             ]
             blocchi_sezione.append({
@@ -1688,7 +1691,7 @@ class ArchivioGiardino:
         identificativo = str(meta_ctx.get("id") or "").strip()
         titolo = str(meta_ctx.get("titolo") or "").strip()
         originale = str(contesto.get("manoscritto") or "")
-        nuovo = str(proposta.get("contenuto_revisionato") or "").strip()
+        nuovo = str(proposta.get("contenuto_revisionato") or "").replace("\r\n", "\n").replace("\r", "\n").strip()
         prima_riga = nuovo.splitlines()[0].strip() if nuovo.splitlines() else ""
         motivazione = str(proposta.get("motivazione_revisione") or "").strip()[:1400]
         preservati = proposta.get("elementi_preservati")
@@ -1743,11 +1746,15 @@ class ArchivioGiardino:
                 identificativo, nota="Versione precedente alla revisione autoriale del Passaggio 71."
             )
             percorso_snapshot = Path(versione["percorso"])
+            percorso_nota_snapshot = percorso_snapshot.with_name(
+                percorso_snapshot.stem + ".nota.md"
+            )
             if not percorso_snapshot.is_file() or percorso_snapshot.read_text(encoding="utf-8") != corrente:
                 raise ErroreGiardino("Lo snapshot non coincide con il manoscritto verificato; revisione annullata.")
             timestamp = _ora_iso()
             diario = cartella / "diario_lavoro.md"
-            diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            diario_esisteva = diario.is_file()
+            diario_corrente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
             elenco = "\n".join(f"- {str(x)[:350]}" for x in preservati[:8])
             annotazione = (
                 f"## {timestamp} · Revisione autoriale\n\n"
@@ -1779,8 +1786,18 @@ class ArchivioGiardino:
                 _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
                 _scrivi_json(percorso_meta, metadati)
             except Exception:
-                _scrivi_atomico(percorso_testo, corrente)
-                _scrivi_atomico(diario, diario_corrente)
+                try:
+                    _scrivi_atomico(percorso_testo, corrente)
+                    if diario_esisteva:
+                        _scrivi_atomico(diario, diario_corrente)
+                    elif diario.exists():
+                        diario.unlink()
+                    percorso_snapshot.unlink(missing_ok=True)
+                    percorso_nota_snapshot.unlink(missing_ok=True)
+                except Exception as rollback:
+                    raise ErroreGiardino(
+                        "Revisione fallita e rollback incompleto."
+                    ) from rollback
                 raise
             return {
                 "id": identificativo, "titolo": titolo,
