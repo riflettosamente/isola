@@ -1,6 +1,6 @@
-version: 4.22.0
+version: 4.23.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.22.0 — 23-12-2026
+Versione: 4.23.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -4304,4 +4304,4 @@ La modifica è solo di presentazione: la UI legge il registro già esistente in 
 
 File e versione: `isola_finestra_qt_modificato.py` 1.8.39. Snapshot codice: `52ee78788e2ab0b33f77a36cf886eec5124a7f16`. Blob Qt: `483e7716cfcb82b6c4bc944d067b82e86287b1af`.
 
-Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.
+Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.\n\nPASSAGGIO 135 — LEGGIBILITÀ E COPIA DELLE ATTIVITÀ DEL GIARDINO (23-12-2026)\n\nNel tab «Attività di Isola» il pannello dei dettagli riceve più spazio verticale rispetto all'elenco, dimensioni minime adeguate e ritorno a capo. I testi dello stato corrente sono selezionabili. Due comandi copiano negli appunti l'intero stato corrente oppure tutti i dettagli della voce selezionata. Nessuna modifica al registro o ai dati delle attività.\n\nFile: isola_finestra_qt_modificato.py 1.8.40.\n
