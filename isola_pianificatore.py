@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.2
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.3
 # =====================================================================
+# 0.18.3 — FRASE AFK COMPLETA NEL PANNELLO AZIONE
+#   La frase viene conservata fino a 1200 caratteri; se eccede il limite,
+#   il taglio rispetta prima il confine di frase e poi quello di parola.
 # 0.18.2 — NORMALIZZAZIONE APOSTROFO NELLE DESTINAZIONI AFK
 #   Uniforma l'apostrofo tipografico prima della whitelist delle stanze;
 #   il prompt usa la grafia canonica "giardino d'inverno".
@@ -147,7 +150,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.18.2"
+PLANNER_VERSION = "v0.18.3"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -175,6 +178,23 @@ AFK_ALLOWED_ROOMS = frozenset({
 
 def _clip(value: Any, limit: int = MAX_STEP_CHARS) -> str:
     return " ".join(str(value or "").split())[:limit].strip()
+
+
+def _clip_frase_afk(value: Any, limit: int = 1200) -> str:
+    """Limita la frase AFK senza spezzare parole o, se possibile, periodi."""
+    testo = " ".join(str(value or "").split()).strip()
+    if len(testo) <= limit:
+        return testo
+    candidato = testo[:limit]
+    # Preferisce l'ultimo confine di frase sufficientemente vicino al limite.
+    confini = list(re.finditer(r"""[.!?…](?:["'’”)]*)?(?=\s|$)""", candidato))
+    if confini and confini[-1].end() >= int(limit * 0.65):
+        return candidato[:confini[-1].end()].rstrip()
+    # In assenza di un confine di frase utile, conserva l'ultima parola intera.
+    taglio = candidato.rfind(" ")
+    if taglio < int(limit * 0.65):
+        taglio = limit
+    return candidato[:taglio].rstrip() + "…"
 
 
 def _number(value: Any, default: float, low: float, high: float) -> float:
@@ -437,7 +457,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(azione, bool):
         return None
     attivita = _clip(raw.get("attivita"), 160)
-    frase = _clip(raw.get("frase"), 400) or attivita
+    frase = _clip_frase_afk(raw.get("frase")) or attivita
     luogo = _clip(raw.get("luogo"), 60).replace("’", "'").replace("‘", "'").lower()
     if luogo and luogo not in AFK_ALLOWED_ROOMS:
         return None
