@@ -1,6 +1,6 @@
-version: 4.37.0
+version: 4.38.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.37.0 — 24-12-2026
+Versione: 4.38.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `f4e63cb0e659831186ce69f7d6ba5b10c97cb554` su `main`.
+- Snapshot del codice analizzato: commit `2e3843d03f391dddf6e49c98c4d00e69f8ee6f60` su `main`.
+
+PASSAGGIO 150 — CACHE DEL GIARDINO INIZIALIZZATE ALL'INIZIO DEL COSTRUTTORE (24-12-2026)
+
+isola_finestra_qt_modificato.py 1.8.49: le cinque cache utilizzate dalla pagina Giardino vengono create subito dopo super().__init__(), prima della registrazione dei callback e prima della costruzione dell'interfaccia. Il refresh iniziale non può quindi raggiungere _aggiorna_attivita_isola_giardino() prima che _firma_attivita_isola_giardino e le altre cache esistano.
+
+I timer GUI restano dopo self._costruisci() e mantengono intervallo e comportamento. La modifica è limitata all'ordine di inizializzazione e non introduce servizi, worker o percorsi paralleli.
+
+Snapshot codice: commit 2e3843d03f391dddf6e49c98c4d00e69f8ee6f60; blob Qt 56aee86c703d6c08b1c5120747d7417ed31f9c7d.
 
 PASSAGGIO 149 — INIZIALIZZAZIONE ANTICIPATA DELLE CACHE DEL GIARDINO (24-12-2026)
 
