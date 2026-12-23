@@ -1,6 +1,6 @@
-version: 4.32.0
+version: 4.32.1
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.32.0 — 23-12-2026
+Versione: 4.32.1 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -4399,4 +4399,4 @@ Le riscritture integrali invalidano gli intervalli precedenti: una nuova prosa n
 
 File e versioni: isola_giardino.py 1.40.0; isola_finestra_qt_modificato.py 1.8.45. Snapshot sorgenti: commit d895b8a0905f49e89b7d56421f4d56494c1317e6.
 
-La verifica prevista è statica e basata sul refetch GitHub. Non sono stati eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
+Verifica statica testuale tramite refetch GitHub: 14 controlli su 14 superati su sorgenti e documenti aggiornati. Non sono stati eseguiti py_compile, ast.parse, test automatici, test UI o runtime Windows/LM Studio.
