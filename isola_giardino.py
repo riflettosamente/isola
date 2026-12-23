@@ -1,8 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.41.0
-La revisione elimina anche gli snapshot non coerenti prima di interrompersi; i riferimenti di sezione duplicati o sovrapposti vengono scartati.
+Versione 1.42.0
+La creazione di una versione elimina gli artefatti incompleti se la nota non viene salvata;
+la pulizia degli snapshot conserva tutti gli errori riscontrati.
 Ogni passaggio scritto registra intervalli verificabili collegati all'ID della parte narrativa;
 le revisioni integrali invalidano gli intervalli precedenti senza alterare la scaletta.
 
@@ -113,7 +114,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.41.0"
+VERSIONE = "1.42.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -1776,16 +1777,21 @@ class ArchivioGiardino:
                 # va rimosso insieme alla nota, senza avviare la revisione.
                 snapshot_coerente = False
             if not snapshot_coerente:
-                errore_pulizia_snapshot = None
+                errori_pulizia_snapshot = []
                 for residuo in (percorso_snapshot, percorso_nota_snapshot):
                     try:
                         residuo.unlink(missing_ok=True)
                     except OSError as exc:
-                        errore_pulizia_snapshot = exc
-                if errore_pulizia_snapshot is not None:
+                        errori_pulizia_snapshot.append((residuo.name, exc))
+                if errori_pulizia_snapshot:
+                    dettagli_errori = "; ".join(
+                        f"{nome}: {errore}"
+                        for nome, errore in errori_pulizia_snapshot
+                    )
                     raise ErroreGiardino(
-                        "Snapshot non coerente; pulizia dei residui incompleta."
-                    ) from errore_pulizia_snapshot
+                        "Snapshot non coerente; pulizia dei residui incompleta. "
+                        f"Errori: {dettagli_errori}"
+                    ) from errori_pulizia_snapshot[0][1]
                 raise ErroreGiardino(
                     "Lo snapshot non coincide con il manoscritto verificato; revisione annullata."
                 )
@@ -2150,10 +2156,24 @@ class ArchivioGiardino:
         destinazione = versioni / f"versione_{numero:03d}.md"
         _scrivi_atomico(destinazione, testo)
         if nota:
-            _scrivi_atomico(
-                versioni / f"versione_{numero:03d}.nota.md",
-                str(nota).strip() + "\n",
-            )
+            percorso_nota = versioni / f"versione_{numero:03d}.nota.md"
+            try:
+                _scrivi_atomico(
+                    percorso_nota,
+                    str(nota).strip() + "\n",
+                )
+            except Exception:
+                # La versione e la nota costituiscono un'unica coppia:
+                # se la nota non viene salvata, non lasciare uno snapshot orfano.
+                for residuo in (percorso_nota, destinazione):
+                    try:
+                        residuo.unlink(missing_ok=True)
+                    except OSError:
+                        _LOGGER.exception(
+                            "Impossibile rimuovere l'artefatto incompleto %s",
+                            residuo,
+                        )
+                raise
         return {"numero": f"{numero:03d}", "percorso": str(destinazione)}
 
     @_sincronizzato
