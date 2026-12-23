@@ -28,7 +28,7 @@
 - I timer GUI restano avviati dopo self._costruisci(): non cambia la loro frequenza né il comportamento degli aggiornamenti periodici.
 - La modifica rende più forte e meno dipendente dall'ordine dei passaggi intermedi la correzione del Passaggio 149; non aggiunge worker, servizi o logica al Giardino.
 - Commit sorgente: 2e3843d03f391dddf6e49c98c4d00e69f8ee6f60. Blob Qt: 56aee86c703d6c08b1c5120747d7417ed31f9c7d.
-- Verifiche statiche testuali da refetch: versione, presenza unica delle cinque inizializzazioni, posizione prima dei callback e di self._costruisci(), timer ancora dopo la costruzione. Non eseguiti py_compile, ast.parse, test UI o runtime Windows/Qt.
+- Verifiche statiche testuali da refetch: versione, presenza delle cinque inizializzazioni nel costruttore prima dei callback e di self._costruisci(), timer ancora dopo la costruzione. Non eseguiti py_compile, ast.parse, test UI o runtime Windows/Qt.
 
 ## Passaggio 149 — inizializzazione delle cache del Giardino prima della UI (24-12-2026)
 
