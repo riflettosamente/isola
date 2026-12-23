@@ -28,8 +28,9 @@ PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 - La ricerca dei racconti ignora e segnala con warning i singoli metadati corrotti o non accessibili, continuando a cercare nelle altre cartelle e nell'altra radice di archivio.
 - salva_racconto() usa il lock condiviso e ripristina il manoscritto se la scrittura dei metadati fallisce. Il parametro opzionale impronta_attesa consente un controllo SHA-256 ottimistico; leggi_racconto() restituisce impronta_manoscritto. I chiamanti legacy restano compatibili, ma devono passare l'impronta per attivare il rifiuto delle modifiche superate.
 - Il registro Attività è descritto correttamente come coda limitata alle ultime 500 righe. Nessuna rotazione mensile e nessun helper transazionale generico sono stati introdotti.
-- Snapshot sorgente: 94a079570b395ee18b69e2d2beb7096356becfb1. Blob: isola_giardino.py 2f16eec7a1fd7463807af1cc2359fcecf0043f0d.
+- Snapshot sorgente corretto: 0b083f375a7882993d3190ecfe6217cc7b3f6e8d. Blob: isola_giardino.py 2f16eec7a1fd7463807af1cc2359fcecf0043f0d.
 - Controlli statici e refetch GitHub documentati in VERIFICA.md. Non eseguiti test Python, automatici, di concorrenza, fault-injection, filesystem Windows o runtime.
+- Correzione durante l'audit: il decoratore era stato applicato ricorsivamente alla funzione interna esegui(); corretto nel commit sorgente 0b083f375a7882993d3190ecfe6217cc7b3f6e8d. Il refetch finale conferma che la funzione interna non è decorata.
 
 PASSAGGIO 138 — FEEDBACK PERSISTENTE SULLE NOTE DI EMI (23-12-2026)
 
