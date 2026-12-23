@@ -89,6 +89,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import random
 import re
@@ -97,12 +98,13 @@ import tempfile
 import threading
 import unicodedata
 import uuid
+from functools import wraps
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.37.2"
+VERSIONE = "1.38.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -162,6 +164,30 @@ def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
 
 
 _LOCK_ATTIVITA_ISOLA = threading.Lock()
+_LOCK_ARCHIVI_GIARDINO: dict[str, threading.RLock] = {}
+_LOCK_ARCHIVI_GIARDINO_GUARD = threading.Lock()
+_LOGGER = logging.getLogger(__name__)
+
+
+def _lock_condiviso_archivio(radice: Path) -> threading.RLock:
+    """Restituisce il lock condiviso dalle istanze che usano la stessa radice."""
+    chiave = os.path.normcase(str(radice.expanduser().resolve()))
+    with _LOCK_ARCHIVI_GIARDINO_GUARD:
+        lock = _LOCK_ARCHIVI_GIARDINO.get(chiave)
+        if lock is None:
+            lock = threading.RLock()
+            _LOCK_ARCHIVI_GIARDINO[chiave] = lock
+        return lock
+
+
+def _sincronizzato(metodo):
+    """Serializza letture e scritture di un archivio, consentendo chiamate annidate."""
+    @wraps(metodo)
+    @_sincronizzato
+    def esegui(self, *args, **kwargs):
+        with self._lock_archivio:
+            return metodo(self, *args, **kwargs)
+    return esegui
 
 
 def _scrivi_atomico(percorso: Path, contenuto: str) -> None:
@@ -219,15 +245,20 @@ class ArchivioGiardino:
             if configurata
             else Path(__file__).resolve().parent / "Racconti"
         )
-        self._lock_attivita = _LOCK_ATTIVITA_ISOLA
-        self._lock_suggestioni = threading.RLock()
-        self._lock_immagini = threading.RLock()
+        self._lock_archivio = _lock_condiviso_archivio(self.radice)
+        # Alias mantenuti per compatibilità interna: tutte le entità della
+        # stessa radice condividono la medesima sezione critica rientrante.
+        self._lock_attivita = self._lock_archivio
+        self._lock_suggestioni = self._lock_archivio
+        self._lock_immagini = self._lock_archivio
 
     @property
+    @_sincronizzato
     def registro_attivita_isola(self) -> Path:
-        """Registro append-only delle operazioni realmente concluse da Isola."""
+        """Registro a coda limitata: conserva le ultime 500 operazioni concluse."""
         return self.giardino / "attivita_isola.jsonl"
 
+    @_sincronizzato
     def registra_attivita_isola(
         self, *, operazione: str, materiale: str, identificativo: str = "",
         titolo: str = "", esito: str = "", dettagli: str = "",
@@ -272,6 +303,7 @@ class ArchivioGiardino:
             )
         return {"timestamp": record["timestamp"], "operazione": azione}
 
+    @_sincronizzato
     def consulta_materiale_testuale(
         self, *, episode_id: str = "", cancel_check=None, stato_callback=None,
         write_guard=None,
@@ -391,6 +423,7 @@ class ArchivioGiardino:
             }
         return None
 
+    @_sincronizzato
     def elenca_attivita_isola(self, limite: int = 100) -> list[dict[str, Any]]:
         """Legge le operazioni registrate, più recenti per prime."""
         try:
@@ -413,45 +446,56 @@ class ArchivioGiardino:
         return risultati[-massimo:][::-1]
 
     @property
+    @_sincronizzato
     def in_lavorazione(self) -> Path:
         return self.radice / "In lavorazione"
 
     @property
+    @_sincronizzato
     def archivio_racconti(self) -> Path:
         return self.radice / "Archivio"
 
     @property
+    @_sincronizzato
     def giardino(self) -> Path:
         return self.radice / "Giardino"
 
     @property
+    @_sincronizzato
     def suggestioni(self) -> Path:
         return self.giardino / "suggestioni"
 
     @property
+    @_sincronizzato
     def collegamenti(self) -> Path:
         return self.giardino / "collegamenti"
 
     @property
+    @_sincronizzato
     def sensazioni(self) -> Path:
         return self.giardino / "sensazioni"
 
     @property
+    @_sincronizzato
     def archivio_sensazioni(self) -> Path:
         return self.giardino / "sensazioni_archivio"
 
     @property
+    @_sincronizzato
     def archivio_suggestioni(self) -> Path:
         return self.giardino / "archivio"
 
     @property
+    @_sincronizzato
     def immagini(self) -> Path:
         return self.giardino / "immagini"
 
     @property
+    @_sincronizzato
     def archivio_immagini(self) -> Path:
         return self.giardino / "immagini_archivio"
 
+    @_sincronizzato
     def inizializza(self) -> dict[str, str]:
         """Crea soltanto la struttura di cartelle, senza sovrascrivere file."""
         cartelle = (
@@ -481,6 +525,7 @@ class ArchivioGiardino:
             ("archivio_immagini", self.archivio_immagini),
         )}
 
+    @_sincronizzato
     def _cartella_racconto(self, identificativo: str) -> Path:
         chiave = str(identificativo or "").strip()
         if not re.fullmatch(r"[a-f0-9]{12}", chiave):
@@ -488,14 +533,29 @@ class ArchivioGiardino:
         for base in (self.in_lavorazione, self.archivio_racconti):
             if not base.exists():
                 continue
-            for cartella in base.iterdir():
-                if not cartella.is_dir():
-                    continue
-                metadati = cartella / "metadati.json"
-                if metadati.exists() and _leggi_json(metadati).get("id") == chiave:
-                    return cartella
+            try:
+                for cartella in base.iterdir():
+                    if not cartella.is_dir():
+                        continue
+                    metadati = cartella / "metadati.json"
+                    if not metadati.exists():
+                        continue
+                    try:
+                        if _leggi_json(metadati).get("id") == chiave:
+                            return cartella
+                    except (ErroreGiardino, OSError) as exc:
+                        _LOGGER.warning(
+                            "Metadati di un racconto ignorati durante la ricerca (%s): %s",
+                            metadati, exc,
+                        )
+            except OSError as exc:
+                _LOGGER.warning(
+                    "Cartella racconti non consultabile durante la ricerca (%s): %s",
+                    base, exc,
+                )
         raise FileNotFoundError(f"Racconto non trovato: {chiave}")
 
+    @_sincronizzato
     def elenca_racconti(self, includi_archivio: bool = True) -> list[dict[str, Any]]:
         """Restituisce i metadati dei racconti, dal più aggiornato."""
         basi = [(self.in_lavorazione, False)]
@@ -525,6 +585,7 @@ class ArchivioGiardino:
         )
         return risultati
 
+    @_sincronizzato
     def contesto_iniziativa_afk(self, limite: int = 1000) -> str:
         """Riepilogo compatto dei materiali creativi e visivi attivi."""
         stati_suggestione = {"NUOVA", "IN_MATURAZIONE", "RIELABORATA", "COLLEGATA"}
@@ -573,6 +634,7 @@ class ArchivioGiardino:
             righe.append("- Nessuna suggestione, progetto narrativo o immagine attiva.")
         return "\n".join(righe)[:max(120, int(limite))]
 
+    @_sincronizzato
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
         """Legge metadati, dossier di innesco e ideazione, manoscritto, diario e appunti di Emi."""
         cartella = self._cartella_racconto(identificativo)
@@ -590,6 +652,7 @@ class ArchivioGiardino:
             "note_emi": leggi_opzionale("appunti_Emi.md"),
         }
 
+    @_sincronizzato
     def prepara_contesto_ripresa_racconto(
         self, identificativo: str
     ) -> dict[str, Any]:
@@ -632,6 +695,7 @@ class ArchivioGiardino:
             "sola_lettura": True,
         }
 
+    @_sincronizzato
     def aggiungi_nota_emi(self, identificativo: str, testo: str) -> dict[str, str]:
         """Registra un contributo immutabile e lo lascia in attesa di Isola."""
         nota = str(testo or "").strip()
@@ -672,6 +736,7 @@ class ArchivioGiardino:
                 raise
             return {"id": str(identificativo), "nota_id": nota_id, "timestamp": timestamp}
 
+    @_sincronizzato
     def elenca_note_emi(self, identificativo: str, *, solo_pendenti: bool = False) -> list[dict[str, Any]]:
         """Restituisce le note di Emi con stato e decisione autoriale."""
         metadati = _leggi_json(self._cartella_racconto(identificativo) / "metadati.json")
@@ -683,6 +748,7 @@ class ArchivioGiardino:
             note = [x for x in note if x.get("stato") == "DA_ESAMINARE"]
         return note
 
+    @_sincronizzato
     def normalizza_attesa_contributo_dopo_note(self, identificativo: str) -> bool:
         """Rimuove una vecchia attesa di Emi quando il contributo è già arrivato."""
         with self._lock_suggestioni:
@@ -700,6 +766,7 @@ class ArchivioGiardino:
             _scrivi_json(percorso, metadati)
             return True
 
+    @_sincronizzato
     def aggiorna_stato_valutazione_nota_emi(
         self, identificativo: str, nota_id: str, *,
         stato: str, dettaglio: str = "",
@@ -737,6 +804,7 @@ class ArchivioGiardino:
                 "letta_il": voce["letta_il"], "timestamp": timestamp,
             }
 
+    @_sincronizzato
     def applica_valutazione_nota_emi(
         self, identificativo: str, proposta: dict[str, Any],
     ) -> dict[str, Any]:
@@ -798,6 +866,7 @@ class ArchivioGiardino:
                 raise
             return {"id": identificativo, "nota_id": nota_id, "decisione": decisione, "timestamp": timestamp}
 
+    @_sincronizzato
     def concludi_confronto_note_emi(self, identificativo: str) -> dict[str, Any]:
         """Registra che Emi e Isola hanno affrontato le note in attesa di confronto."""
         with self._lock_suggestioni:
@@ -838,6 +907,7 @@ class ArchivioGiardino:
                 raise
             return {"id": identificativo, "note": len(pendenti), "timestamp": timestamp}
 
+    @_sincronizzato
     def crea_racconto(self, titolo: str) -> dict[str, str]:
         """Crea un progetto narrativo vuoto, pronto per l'ideazione."""
         self.inizializza()
@@ -885,6 +955,7 @@ class ArchivioGiardino:
             "cartella": str(cartella),
         }
 
+    @_sincronizzato
     def aggiorna_metadati_racconto(
         self, identificativo: str, *, titolo: Optional[str] = None,
         descrizione: Optional[str] = None,
@@ -924,6 +995,7 @@ class ArchivioGiardino:
             "aggiornato_il": timestamp,
         }
 
+    @_sincronizzato
     def annota_diario_racconto(
         self, identificativo: str, testo: str, *, categoria: str = "riflessione",
     ) -> dict[str, str]:
@@ -946,15 +1018,51 @@ class ArchivioGiardino:
         _scrivi_json(cartella / "metadati.json", metadati)
         return {"id": str(identificativo), "categoria": tipo, "timestamp": timestamp}
 
-    def salva_racconto(self, identificativo: str, contenuto: str) -> str:
-        """Salva il manoscritto corrente senza creare versioni automatiche."""
-        cartella = self._cartella_racconto(identificativo)
-        _scrivi_atomico(cartella / "racconto.md", str(contenuto or ""))
-        metadati = _leggi_json(cartella / "metadati.json")
-        metadati["aggiornato_il"] = _ora_iso()
-        _scrivi_json(cartella / "metadati.json", metadati)
-        return str(cartella / "racconto.md")
+    @_sincronizzato
+    def salva_racconto(
+        self, identificativo: str, contenuto: str, *,
+        impronta_attesa: Optional[str] = None,
+    ) -> str:
+        """Salva il manoscritto senza versioni automatiche e con rollback.
 
+        Se il chiamante ha conservato l'hash del testo letto, può passarlo
+        come impronta_attesa: un manoscritto cambiato nel frattempo non viene
+        sovrascritto. Il parametro opzionale mantiene compatibili i chiamanti
+        precedenti, che sono comunque protetti dal lock e dal rollback.
+        """
+        cartella = self._cartella_racconto(identificativo)
+        percorso = cartella / "racconto.md"
+        percorso_meta = cartella / "metadati.json"
+        metadati = _leggi_json(percorso_meta)
+        esisteva = percorso.is_file()
+        precedente = percorso.read_text(encoding="utf-8") if esisteva else ""
+        impronta_corrente = hashlib.sha256(precedente.encode("utf-8")).hexdigest()
+        if impronta_attesa is not None:
+            attesa = str(impronta_attesa).strip().lower()
+            if not re.fullmatch(r"[a-f0-9]{64}", attesa):
+                raise ValueError("Impronta manoscritto attesa non valida.")
+            if attesa != impronta_corrente:
+                raise ErroreGiardino(
+                    "Salvataggio rifiutato: il manoscritto è cambiato dopo la lettura."
+                )
+        _scrivi_atomico(percorso, str(contenuto or ""))
+        metadati["aggiornato_il"] = _ora_iso()
+        try:
+            _scrivi_json(percorso_meta, metadati)
+        except Exception as errore:
+            try:
+                if esisteva:
+                    _scrivi_atomico(percorso, precedente)
+                elif percorso.exists():
+                    percorso.unlink()
+            except Exception as rollback:
+                raise ErroreGiardino(
+                    "Aggiornamento metadati fallito e rollback del manoscritto non riuscito."
+                ) from rollback
+            raise errore
+        return str(percorso)
+
+    @_sincronizzato
     def applica_ideazione_racconto(
         self, contesto: dict[str, Any], proposta: dict[str, Any],
     ) -> dict[str, Any]:
@@ -1030,6 +1138,7 @@ class ArchivioGiardino:
             return {"id": identificativo, "titolo": titolo, "fase": "BOZZETTO",
                     "gia_applicata": False, "impronta": impronta, "caratteri": len(contenuto)}
 
+    @_sincronizzato
     def applica_passaggio_racconto(
         self, contesto: dict[str, Any], proposta: dict[str, Any],
     ) -> dict[str, Any]:
@@ -1100,6 +1209,7 @@ class ArchivioGiardino:
             }
 
 
+    @_sincronizzato
     def applica_riflessione_autoriale_racconto(
         self, contesto: dict[str, Any], proposta: dict[str, Any], *,
         episode_id: str = "",
@@ -1205,6 +1315,7 @@ class ArchivioGiardino:
                 "fase": "VALIDAZIONE" if decisione == "richiedi_validazione_finale" else fase,
             }
 
+    @_sincronizzato
     def registra_validazione_finale_racconto(
         self, contesto: dict[str, Any], valutazione: dict[str, Any], *,
         episode_id: str = "",
@@ -1336,6 +1447,7 @@ class ArchivioGiardino:
             return {"id": identificativo, "decisione": decisione,
                     "impronta_manoscritto": impronta, "timestamp": timestamp}
 
+    @_sincronizzato
     def applica_valutazione_manoscritto(
         self, contesto: dict[str, Any], valutazione: dict[str, Any],
     ) -> dict[str, Any]:
@@ -1419,6 +1531,7 @@ class ArchivioGiardino:
             }
 
 
+    @_sincronizzato
     def applica_revisione_manoscritto(
         self, contesto: dict[str, Any], proposta: dict[str, Any],
     ) -> dict[str, Any]:
@@ -1533,6 +1646,7 @@ class ArchivioGiardino:
                 "elementi_preservati": [str(x)[:350] for x in preservati[:8]],
             }
 
+    @_sincronizzato
     def aggiorna_fase_racconto(
         self, identificativo: str, fase: str, nota: str = ""
     ) -> dict[str, str]:
@@ -1594,6 +1708,7 @@ class ArchivioGiardino:
         _scrivi_json(percorso_meta, metadati)
         return {"id": str(identificativo), "fase": nuova_fase, "precedente": precedente}
 
+    @_sincronizzato
     def metti_racconto_in_pausa(
         self, identificativo: str, punto_ripresa: str, motivo: str = ""
     ) -> dict[str, str]:
@@ -1626,6 +1741,7 @@ class ArchivioGiardino:
         return {"id": str(identificativo), "fase": "PAUSA", "fase_precedente": fase,
                 "punto_ripresa": punto}
 
+    @_sincronizzato
     def riprendi_racconto(
         self, identificativo: str, nota: str = ""
     ) -> dict[str, str]:
@@ -1660,6 +1776,7 @@ class ArchivioGiardino:
         return {"id": str(identificativo), "fase": fase, "punto_ripresa": punto}
 
 
+    @_sincronizzato
     def leggi_versione_racconto(
         self, identificativo: str, numero: str
     ) -> dict[str, str]:
@@ -1679,6 +1796,7 @@ class ArchivioGiardino:
             "sola_lettura": True,
         }
 
+    @_sincronizzato
     def applica_valutazione_comparativa_manoscritto(
         self,
         contesto: dict[str, Any],
@@ -1814,6 +1932,7 @@ class ArchivioGiardino:
                 "stato": "CONFRONTO_COMPLETATO",
             }
 
+    @_sincronizzato
     def crea_versione_racconto(
         self, identificativo: str, nota: str = ""
     ) -> dict[str, str]:
@@ -1838,6 +1957,7 @@ class ArchivioGiardino:
             )
         return {"numero": f"{numero:03d}", "percorso": str(destinazione)}
 
+    @_sincronizzato
     def _cartella_suggestione(self, identificativo: str) -> Path:
         chiave = str(identificativo or "").strip()
         if not re.fullmatch(r"[a-f0-9]{12}", chiave):
@@ -1848,6 +1968,7 @@ class ArchivioGiardino:
                 return cartella
         raise FileNotFoundError(f"Suggestione non trovata: {chiave}")
 
+    @_sincronizzato
     def leggi_suggestione(self, identificativo: str) -> dict[str, Any]:
         """Legge una suggestione completa e le idee collegate, senza modificarle."""
         cartella = self._cartella_suggestione(identificativo)
@@ -1886,6 +2007,7 @@ class ArchivioGiardino:
             "sola_lettura": True,
         }
 
+    @_sincronizzato
     def applica_valutazione_suggestione(
         self,
         contesto: dict[str, Any],
@@ -1988,6 +2110,7 @@ class ArchivioGiardino:
                 "applicata": True, "gia_applicata": False,
                 "contenuto_modificato": False, "aspetto_da_ripensare": aspetto,
             }
+    @_sincronizzato
     def crea_racconto_da_suggestione(
         self, contesto: dict[str, Any], valutazione: dict[str, Any],
     ) -> dict[str, Any]:
@@ -2104,6 +2227,7 @@ class ArchivioGiardino:
                 "gia_creato": False,
             }
 
+    @_sincronizzato
     def crea_versione_suggestione(
         self, identificativo: str, nota: str = ""
     ) -> dict[str, str]:
@@ -2127,6 +2251,7 @@ class ArchivioGiardino:
             )
         return {"numero": f"{numero:03d}", "percorso": str(destinazione)}
 
+    @_sincronizzato
     def applica_autovalutazione_rielaborazione(
         self, contesto: dict[str, Any], valutazione: dict[str, Any]
     ) -> dict[str, Any]:
@@ -2225,6 +2350,7 @@ class ArchivioGiardino:
                 "versione_sostituita": versione_corrente,
             }
 
+    @_sincronizzato
     def leggi_versione_suggestione(
         self, identificativo: str, numero: str
     ) -> dict[str, str]:
@@ -2239,6 +2365,7 @@ class ArchivioGiardino:
             raise ErroreGiardino("La versione storica è vuota.")
         return {"id": str(identificativo), "numero": chiave, "contenuto": contenuto}
 
+    @_sincronizzato
     def applica_rielaborazione_suggestione(
         self,
         contesto: dict[str, Any],
@@ -2340,6 +2467,7 @@ class ArchivioGiardino:
                 "gia_applicata": False, "contenuto_modificato": True,
             }
 
+    @_sincronizzato
     def crea_suggestione(
         self,
         titolo: str,
@@ -2373,6 +2501,7 @@ class ArchivioGiardino:
             "cartella": str(cartella),
         }
 
+    @_sincronizzato
     def salva_proposta_narrativa(
         self, proposta: dict[str, Any]
     ) -> dict[str, str]:
@@ -2447,6 +2576,7 @@ class ArchivioGiardino:
             "cartella": str(cartella),
         }
 
+    @_sincronizzato
     def annota_evoluzione_suggestione(
         self,
         identificativo: str,
@@ -2477,6 +2607,7 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = timestamp
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(percorso)
+    @_sincronizzato
     def rielabora_suggestione(
         self,
         identificativo: str,
@@ -2515,6 +2646,7 @@ class ArchivioGiardino:
             identificativo, testo, categoria=tipo, fonti=fonti_normalizzate
         )
         return {"cartella": percorso, "diario": diario}
+    @_sincronizzato
     def aggiorna_suggestione(
         self,
         identificativo: str,
@@ -2540,6 +2672,7 @@ class ArchivioGiardino:
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella)
 
+    @_sincronizzato
     def metti_suggestione_in_disparte(
         self, identificativo: str, motivo: str = "Pausa di maturazione."
     ) -> dict[str, str]:
@@ -2561,6 +2694,7 @@ class ArchivioGiardino:
         _scrivi_json(cartella / "metadati.json", metadati)
         return {"id": str(identificativo), "stato": "IN_DISPARTE", "stato_precedente": stato}
 
+    @_sincronizzato
     def riprendi_suggestione(
         self, identificativo: str, motivo: str = "Suggestione ripresa."
     ) -> dict[str, str]:
@@ -2581,6 +2715,7 @@ class ArchivioGiardino:
         metadati["aggiornato_il"] = _ora_iso()
         _scrivi_json(cartella / "metadati.json", metadati)
         return {"id": str(identificativo), "stato": precedente}
+    @_sincronizzato
     def archivia_suggestione(self, identificativo: str) -> str:
         """Sposta una suggestione conclusa nell'archivio, senza eliminarla."""
         sorgente = self._cartella_suggestione(identificativo)
@@ -2595,6 +2730,7 @@ class ArchivioGiardino:
         shutil.move(str(sorgente), str(destinazione))
         return str(destinazione)
 
+    @_sincronizzato
     def elenca_suggestioni(self, includi_archivio: bool = False) -> list[dict[str, Any]]:
         """Restituisce metadati, senza caricare i manoscritti."""
         basi = [self.suggestioni]
@@ -2614,6 +2750,7 @@ class ArchivioGiardino:
         )
         return risultati
 
+    @_sincronizzato
     def _cartella_immagine(self, identificativo: str) -> Path:
         chiave = str(identificativo or "").strip()
         if not re.fullmatch(r"[a-f0-9]{12}", chiave):
@@ -2624,6 +2761,7 @@ class ArchivioGiardino:
                 return cartella
         raise FileNotFoundError(f"Immagine non trovata: {chiave}")
 
+    @_sincronizzato
     def importa_immagine(
         self, percorso: str | Path, titolo: str = "", descrizione: str = "",
         *, fonti: Optional[Iterable[str]] = None,
@@ -2664,6 +2802,7 @@ class ArchivioGiardino:
             raise
         return {"id": identificativo, "titolo": nome, "percorso": str(destinazione)}
 
+    @_sincronizzato
     def elenca_immagini(self, includi_archivio: bool = False) -> list[dict[str, Any]]:
         """Restituisce metadati delle immagini, senza caricarne i contenuti."""
         basi = [(self.immagini, False)]
@@ -2695,6 +2834,7 @@ class ArchivioGiardino:
         risultati.sort(key=lambda x: str(x.get("aggiornato_il") or ""), reverse=True)
         return risultati
 
+    @_sincronizzato
     def leggi_immagine(self, identificativo: str) -> dict[str, Any]:
         """Restituisce metadati e percorso del file originale conservato."""
         with self._lock_immagini:
@@ -2708,6 +2848,7 @@ class ArchivioGiardino:
                 raise FileNotFoundError(f"File immagine mancante: {nome_file}")
             return {"metadati": meta, "percorso": str(percorso)}
 
+    @_sincronizzato
     def aggiorna_immagine(
         self, identificativo: str, *, titolo: Optional[str] = None,
         descrizione: Optional[str] = None,
@@ -2744,6 +2885,7 @@ class ArchivioGiardino:
             _scrivi_json(percorso_meta, meta)
             return {"id": str(identificativo), "titolo": str(meta.get("titolo") or "")}
 
+    @_sincronizzato
     def annota_immagine(
         self, identificativo: str, *, osservazione: str,
         impressione: str, episode_id: str = "",
@@ -2784,6 +2926,7 @@ class ArchivioGiardino:
                 raise
         return {"id": str(identificativo), "titolo": titolo}
 
+    @_sincronizzato
     def archivia_immagine(self, identificativo: str) -> str:
         """Sposta un'immagine nell'archivio senza modificarne l'originale."""
         with self._lock_immagini:
@@ -2799,6 +2942,7 @@ class ArchivioGiardino:
             shutil.move(str(sorgente), str(destinazione))
             return str(destinazione)
 
+    @_sincronizzato
     def _cartella_sensazione(self, identificativo: str) -> Path:
         chiave = str(identificativo or "").strip()
         if not re.fullmatch(r"[a-f0-9]{12}", chiave):
@@ -2809,6 +2953,7 @@ class ArchivioGiardino:
                 return cartella
         raise FileNotFoundError(f"Sensazione non trovata: {chiave}")
 
+    @_sincronizzato
     def crea_sensazione(
         self, titolo: str, contenuto: str, *, categoria: str = "",
         fonti: Optional[Iterable[str]] = None,
@@ -2834,6 +2979,7 @@ class ArchivioGiardino:
         _scrivi_atomico(cartella / "sensazione.md", f"# {nome}\n\n{testo}\n")
         return {"id": identificativo, "titolo": nome, "cartella": str(cartella)}
 
+    @_sincronizzato
     def aggiorna_sensazione(
         self, identificativo: str, *, contenuto: Optional[str] = None,
         categoria: Optional[str] = None, fonti: Optional[Iterable[str]] = None,
@@ -2858,6 +3004,7 @@ class ArchivioGiardino:
         _scrivi_json(cartella / "metadati.json", metadati)
         return str(cartella)
 
+    @_sincronizzato
     def archivia_sensazione(self, identificativo: str) -> str:
         """Sposta una sensazione in archivio, conservandone testo e metadati."""
         sorgente = self._cartella_sensazione(identificativo)
@@ -2872,6 +3019,7 @@ class ArchivioGiardino:
         shutil.move(str(sorgente), str(destinazione))
         return str(destinazione)
 
+    @_sincronizzato
     def elenca_sensazioni(self, includi_archivio: bool = False) -> list[dict[str, Any]]:
         """Restituisce i metadati delle sensazioni, dalla più recente."""
         basi = [self.sensazioni]
@@ -2894,6 +3042,7 @@ class ArchivioGiardino:
         normalizzato = "".join(c for c in normalizzato if not unicodedata.combining(c))
         return {parola for parola in re.findall(r"[a-z0-9]{3,}", normalizzato)}
 
+    @_sincronizzato
     def cerca_sensazioni(
         self, tema: str, *, limite: int = 8, includi_archivio: bool = False
     ) -> list[dict[str, Any]]:
@@ -2950,6 +3099,7 @@ class ArchivioGiardino:
         )
         return risultati[:limite]
 
+    @_sincronizzato
     def prepara_contesto_creativo(
         self, tema: str, *, limite_voci: int = 6, limite_caratteri: int = 5000
     ) -> dict[str, Any]:
@@ -2994,6 +3144,7 @@ class ArchivioGiardino:
             "numero_materiali": len(riferimenti),
         }
 
+    @_sincronizzato
     def leggi_sensazione(self, identificativo: str) -> dict[str, Any]:
         """Restituisce metadati e testo di una singola sensazione."""
         cartella = self._cartella_sensazione(identificativo)
@@ -3002,6 +3153,7 @@ class ArchivioGiardino:
             "contenuto": (cartella / "sensazione.md").read_text(encoding="utf-8"),
         }
 
+    @_sincronizzato
     def unisci_suggestioni(
         self,
         primo_id: str,
@@ -3052,6 +3204,7 @@ class ArchivioGiardino:
                 str(meta_secondo.get("titolo") or "Suggestione"),
             ],
         }
+    @_sincronizzato
     def collega_suggestioni(
         self, primo_id: str, secondo_id: str, nota: str = ""
     ) -> str:
@@ -3074,6 +3227,7 @@ class ArchivioGiardino:
         })
         return str(percorso)
 
+    @_sincronizzato
     def elenca_collegamenti(self, identificativo: str) -> list[dict[str, Any]]:
         self._cartella_suggestione(identificativo)
         risultati = []
