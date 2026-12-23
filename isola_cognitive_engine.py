@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.44
+version: 0.9.45
+
+0.9.45 — INTUIZIONI PIÙ ARTICOLATE E COMPRENSIBILI
+  La sintesi delle intuizioni ammette 18-30 parole e massimo 220 caratteri.
+  Il prompt richiede una frase completa che chiarisca cosa è stato colto,
+  il collegamento riconosciuto e il suo significato, senza inventare dettagli.
 
 0.9.44 — DESIDERI PIÙ ARTICOLATI E MENO TELEGRAFICI
   La sintesi dei desideri ammette 18-30 parole e massimo 220 caratteri.
@@ -3544,12 +3549,12 @@ class IsolaCognitiveEngine:
 
     @staticmethod
     def _is_micro_intuition(text: str) -> bool:
-        """Un'intuizione breve ma comprensibile: 7-14 parole, massimo 120 caratteri."""
+        """Un'intuizione articolata e comprensibile: 18-30 parole, massimo 220 caratteri."""
         value = " ".join(str(text or "").split())
         words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
         return (
-            len(value) <= 120
-            and 7 <= len(words) <= 14
+            len(value) <= 220
+            and 18 <= len(words) <= 30
             and IsolaCognitiveEngine._is_meaningful_intuition(value)
             and not value.endswith(("…", "..."))
         )
@@ -4831,7 +4836,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta": "solo se ha_intuizione=true; altrimenti stringa vuota",\n'
             ' "spinta_vicina": "la piu vicina tra le note oppure stringa vuota",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
-            ' "sintesi": "se ha_intuizione=true: frase breve e chiara di 7-14 parole, massimo 120 caratteri; altrimenti stringa vuota",\n'
+            ' "sintesi": "se ha_intuizione=true: frase completa e chiara di 18-30 parole, massimo 220 caratteri; altrimenti stringa vuota",\n'
             ' "ha_desiderio": false,\n'
             ' "desiderio": "se ha_desiderio=true: frase completa in prima persona di 18-30 parole, massimo 220 caratteri; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
@@ -4852,12 +4857,16 @@ class Cognizione(IsolaCognitiveEngine):
             "inventare una spinta per riempire il campo.\n"
             "Dichiara ha_intuizione=true soltanto se emerge un collegamento "
             "non ovvio, un dubbio autentico, un'ipotesi o una domanda che "
-            "apre una comprensione. Formula la sintesi in una sola frase "
-            "breve ma comprensibile, di 7-14 parole e massimo 120 caratteri. "
-            "Deve far capire sia che cosa hai colto sia il legame o il "
-            "significato che hai riconosciuto, senza diventare il riassunto "
-            "del pensiero originale. Evita slogan, etichette astratte e "
-            "frammenti telegrafici. Se non emerge un'intuizione autentica, "
+            "apre una comprensione. Formula la sintesi in una sola frase completa e comprensibile, di "
+            "18-30 parole e massimo 220 caratteri. Deve chiarire che cosa hai "
+            "colto, quale collegamento o relazione hai riconosciuto e quale "
+            "significato assume per la comprensione, quando questi elementi "
+            "emergono dal pensiero. Conserva i dettagli e le sfumature che "
+            "rendono riconoscibile l'intuizione, senza riassumere tutto il "
+            "pensiero. Evita slogan, etichette astratte e frammenti "
+            "telegrafici. Non aggiungere spiegazioni o dettagli non presenti "
+            "e non allungare artificialmente la frase. Se non emerge "
+            "un'intuizione autentica, "
             "usa false e stringa vuota.\n"
             "Dichiara ha_desiderio=true soltanto quando il pensiero esprime "
             "una volontà, un bisogno, un'intenzione o qualcosa che Isola "
