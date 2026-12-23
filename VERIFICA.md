@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `730ae0eaf86ef6a55a3df7f47b9644d2f990042f` (sintesi dei desideri più chiare, Passaggio 108).
-**Ultimo passaggio:** Passaggio 108, ampliamento controllato delle sintesi nel TAB Desideri.
+**Snapshot codice verificato:** `6fe06a953c75b2b73d3a4464ae595ebb355fc117` (Markdown durante lo streaming chat, Passaggio 109).
+**Ultimo passaggio:** Passaggio 109, formattazione Markdown progressiva durante lo streaming chat.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.43 | `713ee4ba20d9878254890b9e93d064717803e7a6` |
-| `isola_finestra_qt_modificato.py` | 1.8.28 | `165fa0b667197ea261e5224ec7ee58b9218c67eb` |
+| `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
 | `isola_customtkinter.pyw` | 1.8.41 | `c1ac61d377777377349b2ca85f4289310aff9da6` |
@@ -3424,3 +3424,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 **Controlli effettuati:** refetch GitHub del sorgente e verifica mirata di versione, prompt, limite di 110 caratteri, gate di archiviazione e rimozione del fallback sul pensiero esteso.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI, test LM Studio o runtime Windows. La qualità delle nuove sintesi deve essere osservata con Gemma4 locale.
+
+
+## Passaggio 109 — Markdown progressivo durante lo streaming chat (23-12-2026)
+
+- `isola_finestra_qt_modificato.py` 1.8.29, blob `287b329a9fa758c1579ade6cf7d1714f9b965f09`: il metodo `_scarica_token_stream()` interpreta il testo accumulato con il parser Markdown già usato dalla finalizzazione. I segmenti riconosciuti vengono resi subito con QLabel in RichText, così grassetto e corsivo compaiono durante la risposta, non soltanto al termine.
+- I delimitatori non ancora completi restano temporaneamente testo semplice; appena arriva la chiusura, il parser riconosce il segmento e applica il formato. La finalizzazione `_su_chat()` continua a ricostruire il fumetto dal testo finale ricevuto.
+- `STREAM_BATCH_MS` resta 24 ms: nessun aumento della frequenza degli aggiornamenti GUI. Non cambiano modello, prompt, worker, trasporto LM Studio o parametri di generazione.
+- Snapshot sorgente: commit `6fe06a953c75b2b73d3a4464ae595ebb355fc117`.
+- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento della documentazione.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test GUI o runtime Windows/LM Studio. La resa visiva e la fluidità vanno confermate nella chat locale.
