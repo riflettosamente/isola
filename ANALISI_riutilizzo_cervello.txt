@@ -1,6 +1,6 @@
-version: 3.97.0
+version: 3.98.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.97.0 — 23-12-2026
+Versione: 3.98.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,13 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7` su `main`, sorgente del Passaggio 110.
+- Snapshot del codice analizzato: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f` su `main`, sorgente del Passaggio 111.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 110
+STATO CORRENTE — PASSAGGIO 111
 
-- Passaggio 110, `isola_cognitive_engine.py` 0.9.44: sintesi DESIDERIO di 18-30 parole e massimo 220 caratteri; prompt più articolato, conservazione dei dettagli significativi e nessuna motivazione inventata. Il limite dello stato interiore è stato allineato a 220 caratteri. Le intuizioni non cambiano e i record storici non vengono riscritti.
-- Snapshot sorgente Passaggio 110: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7`; blob engine `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab`.
-- Refetch GitHub finale dei tre file e 14 controlli testuali mirati su 14 superati. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
+- Passaggio 111, `isola_cognitive_engine.py` 0.9.45: sintesi INTUIZIONE di 18-30 parole e massimo 220 caratteri. Il prompt richiede una frase completa che chiarisca cosa è stato colto, il collegamento o la relazione riconosciuta e il significato per la comprensione quando emerge dal pensiero. Conserva dettagli e sfumature senza inventare spiegazioni o allungare artificialmente.
+- Passaggio 110 resta invariato: sintesi DESIDERIO di 18-30 parole e massimo 220 caratteri; lo stato interiore conserva già fino a 220 caratteri.
+- Le intuizioni e i desideri storici non vengono riscritti. Nessuna modifica alla UI, al ciclo di selezione/archiviazione, alle chiamate LLM o ai worker.
+- Snapshot sorgente Passaggio 111: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f`; blob engine `3e8b1428da70979866155973ff6d3e4d75a9d58d`.
+- Refetch GitHub finale dei tre file e controlli testuali mirati: da completare. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
 
 - `isola_customtkinter.pyw` 1.8.41: dopo la registrazione riuscita di una decisione AFK `tempo_libero` con `azione=false`, senza causa tecnica, senza tentativo di avvio e senza attività corporea già attiva, inoltra la scelta autonoma di riposo al Controllore.
 - `isola_controllore.py` 1.8.6: `registra_report_riposo_afk()` accoda un messaggio colloquiale alla coda dei report AFK già esistente. Riutilizza la frase e la motivazione già mostrate nel TAB AZIONE; non formula una seconda decisione e non introduce un nuovo worker o una nuova coda.
@@ -53,6 +55,16 @@ STATO CORRENTE — PASSAGGIO 110
 - Snapshot sorgente: commit `eebc64f3cee945d71780cfe343fcc87a22771c15`. Blob: engine `614e154354cad2f5526e0338188947b44ff94311`, Controllore `4dea20d23edbbb0d899d7b18a5909d1811071770`, Qt `165fa0b667197ea261e5224ec7ee58b9218c67eb`.
 - Refetch GitHub dei tre sorgenti e documentazione; controlli testuali mirati su prompt, parser, doppio salvataggio, filtri e compatibilità storica.
 - Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio.
+
+PASSAGGIO 111 — INTUIZIONI PIÙ ARTICOLATE E COMPRENSIBILI (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.45: il validatore delle intuizioni ammette 18-30 parole e massimo 220 caratteri.
+- Il prompt richiede una frase completa che chiarisca cosa Isola ha colto, il collegamento o la relazione riconosciuta e il significato per la comprensione, quando emerge dal pensiero. Conserva i dettagli e le sfumature riconoscibili, senza inventare spiegazioni o allungare artificialmente.
+- I DESIDERI restano a 18-30 parole e 220 caratteri. Lo stato interiore era già allineato a 220 nel Passaggio 110.
+- Nessuna riscrittura dei record storici, modifica UI, chiamata LLM aggiuntiva o worker nuovo.
+- Snapshot sorgente: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f`; blob engine `3e8b1428da70979866155973ff6d3e4d75a9d58d`.
+- Refetch GitHub finale e controlli testuali mirati: da completare. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
+
 
 STORICO — PASSAGGIO 104
 
