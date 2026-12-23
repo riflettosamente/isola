@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.43
+version: 1.8.44
+
+1.8.44 — CONTESTO AFK DEL GIARDINO E PRIMO PASSAGGIO NARRATIVO
+  La decisione AFK riceve il riepilogo dei materiali creativi attivi.
+  Dopo una scelta sviluppa, ideazione e primo passaggio possono essere
+  completati nella stessa consultazione, con i controlli dell’Archivio.
 
 1.8.43 — RETRY REPORT GIARDINO CON IDENTITÀ EPISODIO
   Il retry non dipende dal successo della registrazione in memoria:
@@ -1184,8 +1189,13 @@ class CicloPonte:
                             fase=str(avvio.get("fase") or "INNESCO"),
                             suggestione_id=identificativo,
                             gia_creato=bool(avvio.get("gia_creato")),
-                            operazione="Progetto narrativo creato e collegato alla suggestione. La scrittura non è ancora iniziata.",
+                            operazione="Progetto narrativo creato e collegato alla suggestione. Isola prosegue con l'ideazione nella stessa consultazione.",
                         )
+                        # Prosegue nel ramo RACCONTO sottostante: il progetto
+                        # appena creato non deve attendere un altro sorteggio AFK.
+                        materiale = "RACCONTO"
+                        identificativo = str(avvio.get("id") or "")
+                        titolo = str(avvio.get("titolo") or titolo)
                     except Exception as exc:
                         LOGGER.exception("Avvio del racconto dalla suggestione non riuscito")
                         pubblica(
@@ -1193,7 +1203,7 @@ class CicloPonte:
                             dettaglio=str(exc)[:800],
                             operazione="La decisione è stata registrata, ma il progetto narrativo non è stato creato.",
                         )
-                    return
+                        return
                 if decisione == "rielabora" and not annullata():
                     rielaboratore = getattr(self.cognizione, "rielabora_suggestione_narrativa", None)
                     if callable(rielaboratore):
@@ -1313,7 +1323,7 @@ class CicloPonte:
                             dettaglio="Il Motore Cognitivo non espone il servizio di rielaborazione.",
                         )
 
-            elif materiale == "RACCONTO" and identificativo and not annullata():
+            if materiale == "RACCONTO" and identificativo and not annullata():
                 contesto_racconto = archivio.leggi_racconto(identificativo)
                 contesto_racconto["sola_lettura"] = True
                 metadati_racconto = contesto_racconto.get("metadati") or {}
@@ -1565,8 +1575,66 @@ class CicloPonte:
                                 "IDEAZIONE_RACCONTO_SALVATA", materiale, titolo,
                                 fase=applicazione_ideazione.get("fase", "BOZZETTO"),
                                 gia_applicata=bool(applicazione_ideazione.get("gia_applicata")),
-                                operazione="Dossier ideativo conservato in ideazione.md. Il manoscritto è intatto; il progetto è pronto per il BOZZETTO.",
+                                operazione="Dossier ideativo conservato in ideazione.md. Isola può ora iniziare il manoscritto nella stessa consultazione.",
                             )
+                            # Primo passaggio immediato: la fase BOZZETTO è
+                            # stata salvata e riletta dall'Archivio; il gate
+                            # SHA dell'applicazione protegge il manoscritto.
+                            if not annullata():
+                                contesto_prima_scrittura = archivio.leggi_racconto(identificativo)
+                                contesto_prima_scrittura["sola_lettura"] = True
+                                dossier_prima_scrittura = None
+                                if callable(prepara_materiali) and not annullata():
+                                    try:
+                                        dossier_prima_scrittura = prepara_materiali(titolo)
+                                    except Exception:
+                                        LOGGER.exception("Materiali interiori per il primo passaggio non disponibili")
+                                scrittore_iniziale = getattr(self.cognizione, "scrivi_passaggio_racconto", None)
+                                proposta_iniziale = (
+                                    scrittore_iniziale(
+                                        contesto_prima_scrittura,
+                                        dossier_prima_scrittura,
+                                        cancel_check=annullata,
+                                    )
+                                    if callable(scrittore_iniziale) and not annullata() else None
+                                )
+                                if proposta_iniziale and not annullata():
+                                    salvataggio_iniziale = esegui_operazione_giardino(
+                                        archivio.applica_passaggio_racconto,
+                                        contesto_prima_scrittura,
+                                        proposta_iniziale,
+                                    )
+                                    esegui_operazione_giardino(
+                                        archivio.registra_attivita_isola,
+                                        operazione="SCRITTURA_RACCONTO",
+                                        materiale="RACCONTO",
+                                        identificativo=identificativo,
+                                        titolo=titolo,
+                                        esito=(
+                                            "Primo passaggio aggiunto al manoscritto; versione precedente "
+                                            + str(salvataggio_iniziale.get("versione_precedente") or "")
+                                            + " conservata."
+                                        ),
+                                        dettagli=(
+                                            str(proposta_iniziale.get("motivazione") or "")
+                                            + "\nPunto di ripresa: "
+                                            + str(proposta_iniziale.get("punto_ripresa") or "")
+                                        ),
+                                        episode_id=episode_id,
+                                    )
+                                    pubblica(
+                                        "PRIMO_PASSAGGIO_SCRITTO", materiale, titolo,
+                                        versione_precedente=salvataggio_iniziale.get("versione_precedente", ""),
+                                        fase=salvataggio_iniziale.get("fase", "SCRITTURA"),
+                                        motivazione=proposta_iniziale.get("motivazione", ""),
+                                        punto_ripresa=proposta_iniziale.get("punto_ripresa", ""),
+                                        operazione="Il primo passaggio è stato scritto e salvato nel manoscritto. La rilettura critica resta un intervento successivo.",
+                                    )
+                                elif not annullata():
+                                    pubblica(
+                                        "PRIMO_PASSAGGIO_NON_DISPONIBILE", materiale, titolo,
+                                        dettaglio="L'ideazione è stata salvata, ma il primo passaggio non è stato completato. Il progetto resta in BOZZETTO.",
+                                    )
                     elif not annullata():
                         pubblica(
                             "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
@@ -1919,11 +1987,20 @@ class CicloPonte:
                     spunto = (spunto[:280].rstrip() + "\n" + autobiografia[:300]).strip()
                 else:
                     spunto = spunto[:600]
+                contesto_giardino = ""
+                try:
+                    archivio = getattr(self, "archivio_giardino", None)
+                    riepilogo = getattr(archivio, "contesto_iniziativa_afk", None)
+                    if callable(riepilogo):
+                        contesto_giardino = str(riepilogo() or "").strip()
+                except Exception:  # noqa: BLE001 — il riepilogo non deve bloccare la decisione AFK
+                    LOGGER.debug("Riepilogo Giardino non disponibile per AFK", exc_info=True)
                 esito = self.pianificatore.decidi_afk(
                     conversation=self._ultime_battute(),
                     attivita_condivisa=self._testo_attivita_condivisa(
                         self._attivita_condivisa()),
                     spunto=spunto,
+                    contesto_giardino=contesto_giardino,
                     posizione=pos,
                     positions=stato_presenza,
                     stato_corporeo=self._testo_stato_corporeo(),
