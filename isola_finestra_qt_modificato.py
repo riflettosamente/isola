@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.33
+version: 1.8.34
+
+1.8.34 — ANNOTAZIONI NEL REGISTRO DELLE SENSAZIONI
+  Il pannello Attività distingue annotazione in corso, appunto conservato
+  e indisponibilità del percorso.
 
 1.8.33 — FILTRI SUGGESTIONI A PULSANTE
   I quattro filtri della sezione Suggestioni sono pulsanti affiancati a MOSTRA;
@@ -2415,15 +2419,15 @@ class FinestraQt(QMainWindow):
                     f"\n\nRielaborazione non disponibile: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "ANNOTAZIONE_SENSAZIONE_IN_CORSO":
-                dettaglio_consultazione = "\\n\\nIsola sta preparando un appunto personale per il Registro delle Sensazioni."
+                dettaglio_consultazione = "\n\nIsola sta preparando un appunto personale per il Registro delle Sensazioni."
             elif stato_consultazione == "SENSAZIONE_ANNOTATA":
                 dettaglio_consultazione = (
-                    f"\\n\\nAppunto personale conservato nel Registro delle Sensazioni: {consultazione.get('titolo', '')}. "
+                    f"\n\nAppunto personale conservato nel Registro delle Sensazioni: {consultazione.get('titolo', '')}. "
                     "Non è stata avviata una suggestione o un racconto."
                 )
             elif stato_consultazione == "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
-                    f"\\n\\nAppunto non salvato: {consultazione.get('dettaglio', '')}"
+                    f"\n\nAppunto non salvato: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "CREAZIONE_SUGGESTIONE_IN_CORSO":
                 dettaglio_consultazione = "\n\nIsola sta raccogliendo il proprio dossier per formulare una nuova suggestione."
