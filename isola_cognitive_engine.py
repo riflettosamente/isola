@@ -1190,7 +1190,11 @@ class IsolaCognitiveEngine:
             return False
         try:
             if records is None:
-                records = self._read_jsonl(self.intuitions_file, strict=True)
+                with LOCK_INTUIZIONI:
+                    records = self._read_jsonl(self.intuitions_file, strict=True)
+                    return self._mark_trace_progress(
+                        trace_id, esito, nota, records=records, persist=persist
+                    )
             now_iso = datetime.now().isoformat()
             for record in records:
                 if str(record.get("id") or "") != str(trace_id):
@@ -2410,17 +2414,30 @@ class IsolaCognitiveEngine:
             "concrete che richiedono intervento. Se manca una conclusione, una parte "
             "essenziale o una verifica non è possibile, scegli richiede_revisione. "
             "Ogni controllo deve riportare un esito concreto. Non modificare né "
-            "riscrivere il testo. Rispondi solo JSON valido con decisione, motivazione, "
-            "controlli (almeno sei voci: struttura, continuità, coerenza, personaggi, "
-            "voce e conclusione) e criticita (lista)."
+            "riscrivere il testo. Rispondi solo con questo schema JSON esatto: "
+            '{"decisione":"valida oppure richiede_revisione",'
+            '"motivazione":"valutazione complessiva",'
+            '"controlli":["struttura: esito concreto", "continuità: esito concreto", '
+            '"coerenza: esito concreto", "personaggi: esito concreto", '
+            '"voce: esito concreto", "conclusione: esito concreto"],'
+            '"criticita":[]}. Usa sempre un array per controlli e criticita."
         )
+        # La validazione deve leggere il manoscritto per intero. Se supera
+        # il limite prudenziale, non inviamo un estratto che potrebbe essere
+        # certificato erroneamente come opera completa.
+        if len(manoscritto) > 40000:
+            LOGGER_COGNIZIONE.warning(
+                "Validazione finale sospesa: manoscritto oltre 40000 caratteri (%s)",
+                len(manoscritto),
+            )
+            return None
         user_content = (
             f"Titolo: {titolo}\nFase: VALIDAZIONE\n\n"
-            f"DOSSIER DI INNESCO:\n{str(contesto.get('innesco') or '')}\n\n"
-            f"IDEAZIONE:\n{str(contesto.get('ideazione') or '')}\n\n"
+            f"DOSSIER DI INNESCO:\n{str(contesto.get('innesco') or '')[:4000]}\n\n"
+            f"IDEAZIONE:\n{str(contesto.get('ideazione') or '')[:6000]}\n\n"
             f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\n"
-            f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')}\n\n"
-            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')}"
+            f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
+            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-2000:]}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -2442,14 +2459,16 @@ class IsolaCognitiveEngine:
         motivazione = str(dati.get("motivazione") or "").strip()[:1600]
         controlli = dati.get("controlli")
         criticita = dati.get("criticita")
-        richiesti = ("struttura", "continuità", "coerenza", "personaggi", "voce", "conclusione")
+        richiesti = ("struttura", "continuita", "coerenza", "personaggi", "voce", "conclusione")
         if decisione not in {"valida", "richiede_revisione"} or not motivazione:
             return None
+        if isinstance(controlli, dict):
+            controlli = [f"{chiave}: {valore}" for chiave, valore in controlli.items()]
         if not isinstance(controlli, list) or not isinstance(criticita, list):
             return None
         controlli = [str(x).strip()[:300] for x in controlli if str(x).strip()][:12]
         criticita = [str(x).strip()[:350] for x in criticita if str(x).strip()][:8]
-        controlli_testo = " ".join(controlli).casefold()
+        controlli_testo = strip_accents(" ".join(controlli).casefold())
         if len(controlli) < 6 or any(voce not in controlli_testo for voce in richiesti):
             return None
         if decisione == "richiede_revisione" and not criticita:
@@ -2780,6 +2799,14 @@ class IsolaCognitiveEngine:
             '"miglioramenti":"cambiamenti riusciti",'
             '"criticita_residue":"problemi ancora presenti oppure stringa vuota"}.'
         )
+        # Il confronto richiede entrambe le versioni integrali. Oltre il
+        # budget prudenziale si interrompe senza confrontare estratti.
+        if len(precedente) > 20000 or len(corrente) > 20000 or len(precedente) + len(corrente) > 40000:
+            LOGGER_COGNIZIONE.warning(
+                "Confronto revisione sospeso: versioni oltre il budget (%s + %s caratteri)",
+                len(precedente), len(corrente),
+            )
+            return None
         user_content = (
             f"Titolo: {titolo}\nID: {identificativo}\nVersione precedente: {numero}\n\n"
             f"CRITICA ORIGINARIA DA RISOLVERE:\n"
@@ -3045,7 +3072,11 @@ class IsolaCognitiveEngine:
         try:
             owns_records = records is None
             if records is None:
-                records = self._read_jsonl(self.intuitions_file, strict=True)
+                with LOCK_INTUIZIONI:
+                    records = self._read_jsonl(self.intuitions_file, strict=True)
+                    return self._mark_intuition_used(
+                        intuition_id, records=records, persist=persist
+                    )
             now = datetime.now().isoformat()
             for record in records:
                 if self._intuition_id(record) != intuition_id:
@@ -3210,7 +3241,13 @@ class IsolaCognitiveEngine:
         try:
             owns_records = records is None
             if records is None:
-                records = self._read_jsonl(self.intuitions_file, strict=True)
+                with LOCK_INTUIZIONI:
+                    records = self._read_jsonl(self.intuitions_file, strict=True)
+                    return self._save_or_consolidate_intuition(
+                        thought, emotion, source, category, max_records,
+                        category_free, records=records, persist=persist,
+                        summary=summary, theme=theme,
+                    )
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
             testo_traccia = " ".join(str(summary or "").split())
@@ -4655,7 +4692,7 @@ class Cognizione(IsolaCognitiveEngine):
         )
         if garden_reflection:
             system_prompt += (
-                "Questo pensiero nasce da una riflessione su un materiale "
+                "\nQuesto pensiero nasce da una riflessione su un materiale "
                 "consultato nel Giardino delle Possibilità. Rileggi il "
                 "pensiero come pensiero tuo e valuta se contiene qualcosa "
                 "che merita di restare nella tua memoria interiore come "
@@ -4670,7 +4707,7 @@ class Cognizione(IsolaCognitiveEngine):
             )
         if story_context:
             system_prompt += (
-                "Stai rileggendo un tuo racconto lasciato in pausa. Valuta "
+                "\nStai rileggendo un tuo racconto lasciato in pausa. Valuta "
                 "il manoscritto e il percorso di lavoro e aggiungi al JSON:\n"
                 ' "racconto_esito": "continua" | "revisiona" | "mantieni_in_pausa" | "abbandona",\n'
                 ' "racconto_motivo": "motivazione concreta e breve",\n'
@@ -4688,7 +4725,7 @@ class Cognizione(IsolaCognitiveEngine):
                 "qualita' del pensiero, e aggiungi al JSON:\n"
                 ' "traccia_esito": "avvicinato" | "chiuso" | "margine" | "nessuno",\n'
                 ' "traccia_nota": "se avvicinato o chiuso, una frase su cosa '
-                'ha capito; altrimenti stringa vuota"}\n'
+                'ha capito; altrimenti stringa vuota",\n'
                 "Significati: avvicinato = il pensiero ha portato piu' vicino "
                 "alla risposta; chiuso = la domanda ha trovato risposta o e' "
                 "stata dichiarata irrisolvibile; margine = ha sfiorato il "
