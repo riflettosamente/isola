@@ -2635,6 +2635,7 @@ class IsolaCognitiveEngine:
         user_content = (
             f"Titolo: {titolo}\nFase: {fase}\n\nSTRUTTURA COMPLESSIVA DA RISPETTARE:\n"
             f"{ideazione or 'Struttura non disponibile: mantieni una progressione narrativa coerente.'}\n\n"
+            f"ULTIMA PARTE DELLA STRUTTURA SVILUPPATA: {str(metadati.get('ultima_sezione_sviluppata') or 'Nessuna parte ancora registrata.')}\n"
             f"MANOSCRITTO ATTUALE:\n{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
             f"{testo_riflessione_precedente}\n"
             f"Punto di ripresa scelto: {str(metadati.get('punto_ripresa') or '')}\n"
@@ -3110,6 +3111,7 @@ class IsolaCognitiveEngine:
             "\nElementi riusciti:\n" +
             "\n".join(f"- {str(x)[:350]}" for x in (riusciti or [])[:5]) +
             f"\nIntervento proposto: {str(valutazione.get('intervento_proposto') or '')[:1200]}\n\n"
+            f"DOSSIER DI IDEAZIONE E STRUTTURA DA RISPETTARE:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
             f"MANOSCRITTO COMPLETO DA REVISIONARE:\n{manoscritto}\n\n"
             f"DIARIO EVOLUTIVO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
             f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
@@ -3249,6 +3251,7 @@ class IsolaCognitiveEngine:
             "\nElementi riusciti da preservare:\n" +
             "\n".join(f"- {str(x)[:350]}" for x in (riusciti or [])[:5]) +
             f"\nIntervento richiesto: {str(critica.get('intervento_proposto') or '')[:1200]}\n\n"
+            f"DOSSIER DI IDEAZIONE E STRUTTURA:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
             f"VERSIONE PRECEDENTE COMPLETA:\n{precedente}\n\n"
             f"NUOVA VERSIONE COMPLETA:\n{corrente}\n\n"
             f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}\n\n"
