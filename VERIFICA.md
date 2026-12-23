@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `3f71e5eada5656c4930525c22b2565e3c3d16af7` (sintesi dei desideri più articolate, Passaggio 110).
-**Ultimo passaggio:** Passaggio 110, sintesi dei desideri più articolate.
+**Snapshot codice verificato:** `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f` (sintesi delle intuizioni più articolate, Passaggio 111).
+**Ultimo passaggio:** Passaggio 111, sintesi delle intuizioni più articolate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.44 | `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab` |
+| `isola_cognitive_engine.py` | 0.9.45 | `3e8b1428da70979866155973ff6d3e4d75a9d58d` |
 | `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
@@ -19,6 +19,18 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 111 — intuizioni più articolate e comprensibili (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.45, blob `3e8b1428da70979866155973ff6d3e4d75a9d58d`: il validatore `_is_micro_intuition()` ammette ora sintesi di 18-30 parole e massimo 220 caratteri.
+- Lo schema JSON e le istruzioni dell'interprete chiedono una frase completa che chiarisca che cosa Isola ha colto, quale collegamento o relazione ha riconosciuto e quale significato assume per la comprensione, quando questi elementi emergono dal pensiero.
+- Il prompt chiede di conservare dettagli e sfumature riconoscibili, senza riassumere l'intero pensiero, aggiungere spiegazioni non presenti o allungare artificialmente la frase.
+- I DESIDERI restano invariati a 18-30 parole e massimo 220 caratteri. Lo stato interiore era già dimensionato a 220 caratteri nel Passaggio 110.
+- Nessuna modifica alla UI, al ciclo di selezione o archiviazione, ai record storici, al numero di chiamate LLM o ai worker. Le intuizioni già salvate non vengono riscritte.
+- Snapshot sorgente: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f`.
+- Refetch GitHub finale dei tre file e controlli testuali mirati: da completare.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La qualità delle nuove formulazioni va osservata nei prossimi cicli con Gemma4 locale.
 
 ## Passaggio 110 — desideri più articolati e meno telegrafici (23-12-2026)
 
