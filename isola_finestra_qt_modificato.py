@@ -3061,7 +3061,7 @@ class FinestraQt(QMainWindow):
             titolo = righe.pop(0).lstrip()[2:].strip() or titolo
             originale = "\n".join(righe).lstrip("\n")
 
-        parti = re.split(r"(?m)^##\\s+(.+?)\\s*$", originale)
+        parti = re.split(r"(?m)^##\s+(.+?)\s*$", originale)
         voci = []
         if len(parti) > 1:
             if parti[0].strip():
@@ -3074,14 +3074,14 @@ class FinestraQt(QMainWindow):
             voci.append(("Annotazioni", originale.strip()))
 
         def _corpo_html(corpo: str) -> str:
-            blocchi = re.split(r"\\n\\s*\\n", corpo)
+            blocchi = re.split(r"\n\s*\n", corpo)
             resi = []
             for blocco in blocchi:
                 if not blocco.strip():
                     continue
                 sicuro = _html.escape(blocco.strip())
-                sicuro = re.sub(r"\\*\\*(.+?)\\*\\*", r"<strong>\\1</strong>", sicuro, flags=re.DOTALL)
-                sicuro = re.sub(r"(?<!\\*)\\*([^*]+?)\\*(?!\\*)", r"<em>\\1</em>", sicuro)
+                sicuro = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", sicuro, flags=re.DOTALL)
+                sicuro = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<em>\1</em>", sicuro)
                 resi.append(
                     '<div style="margin:0 0 12px 0; white-space:pre-wrap;">'
                     + sicuro + "</div>"
@@ -3093,7 +3093,7 @@ class FinestraQt(QMainWindow):
             data = ""
             categoria = intestazione
             corrispondenza = re.match(
-                r"^(\\d{4}-\\d{2}-\\d{2}T[^·]+?)\\s*·\\s*(.*)$",
+                r"^(\d{4}-\d{2}-\d{2}T[^·]+?)\s*·\s*(.*)$",
                 intestazione,
             )
             if corrispondenza:
