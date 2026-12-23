@@ -27,7 +27,7 @@ PASSAGGIO 146 — PULIZIA SNAPSHOT E INTEGRITÀ DEI COLLEGAMENTI DELLA SCALETTA 
 - `isola_giardino.py` 1.41.0: il controllo preliminare dello snapshot in `applica_revisione_manoscritto()` tratta come non verificabile anche uno snapshot mancante, illeggibile o diverso dal manoscritto, e tenta di eliminare snapshot e nota. Se uno dei tentativi di pulizia fallisce, l'errore viene reso esplicito e la revisione non prosegue.
 - `applica_passaggio_racconto()` conserva i riferimenti di sezione validi in ordine storico, ma scarta duplicati e intervalli sovrapposti; gli intervalli contigui non sono considerati sovrapposti. La validità continua a richiedere offset interi non booleani, limiti corretti, ID e SHA-256 corrispondente.
 - `isola_finestra_qt_modificato.py` 1.8.47: la firma della cache Scaletta comprende `blocchi_sezione_invalidati`, per aggiornare anche il caso in cui cambi soltanto quel flag.
-- Snapshot sorgenti: commit `4511d1d9797b061f685e17f09f9db0692da1f4cb`. Blob Giardino `4511d1d9797b061f685e17f09f9db0692da1f4cb`; Qt `95b9391f0cee6a25e254f5ede94b9a161861fd2b`.
+- Snapshot sorgenti: commit `4511d1d9797b061f685e17f09f9db0692da1f4cb`. Blob Giardino `72d71af2c53c01536f0724d537f4e812296fe7f3`; Qt `95b9391f0cee6a25e254f5ede94b9a161861fd2b`.
 - I controlli documentali e testuali sono riportati in VERIFICA.md. I test Python, fault-injection, UI Qt e runtime Windows non vanno considerati eseguiti se non svolti separatamente.
 
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
