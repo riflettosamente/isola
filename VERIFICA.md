@@ -1,16 +1,16 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `ae17757755677327ab7062357b8ea973c25d7103` (sorgenti Passaggio 96).
-**Ultimo passaggio:** Passaggio 96, sintesi stabile delle intuizioni nel Motore Cognitivo e visualizzazione diretta in Qt.
+**Snapshot codice verificato:** `592bd2a4aedaf0c1382294d14ff8ab65b0919162` (sorgenti Passaggio 96).
+**Ultimo passaggio:** Passaggio 97, visualizzazione completa della decisione AFK nel TAB Azione e conservazione della frase nel Pianificatore.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
-| `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
+| `isola_pianificatore.py` | 0.18.3 | `0cfacebbc885cd9ee7ed38fa19e46769911a658e` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.36 | `2074a3b427628707bf1aa73cb25129446a51469a` |
-| `isola_finestra_qt_modificato.py` | 1.8.26 | `5733595537243922d804034474ea864e71853f82` |
+| `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
 | `isola_customtkinter.pyw` | 1.8.37 | `5b26b0bdf9fbf717022561240de250a4a77a8149` |
@@ -3235,3 +3235,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - `isola_customtkinter.pyw` 1.8.37 passa `episode_id` all'Archivio e non registra più una seconda attività separata.
 - Rimangono invariati l'hash SHA-256 del manoscritto, i sei controlli editoriali obbligatori, l'esito negativo in REVISIONE e la certificazione di COMPLETATO.
 - Refetch GitHub: modifiche sorgenti e chiamata del worker controllate. Non eseguiti `py_compile`, test automatici, test runtime Windows, test LM Studio o test concorrenti reali.
+
+
+## PASSAGGIO 97 — FRASE AFK COMPLETA NEL TAB AZIONE
+
+- `isola_finestra_qt_modificato.py` 1.8.27, blob `2653cdef7bac15a6908c7453b6288a6bac1ae2f4`: la voce **Isola** nel ramo AFK non usa più `_riga_memoria()`. Una scheda dedicata usa una sola QLabel a capo, stile `scheda_testo`, senza colonna numerica e senza `QSizePolicy.Ignored` nei layout annidati. La QLabel usa politiche Preferred orizzontale e verticale per mantenere il calcolo height-for-width.
+- `isola_pianificatore.py` 0.18.3, blob `0cfacebbc885cd9ee7ed38fa19e46769911a658e`: `sanitize_afk()` non limita più la frase a 400 caratteri. Il nuovo `_clip_frase_afk()` conserva fino a 1200 caratteri; se il testo eccede, preferisce un confine di frase sufficientemente vicino al limite e altrimenti un confine di parola, aggiungendo un'ellissi solo nel secondo caso.
+- Il limite di 160 caratteri per `attivita` e gli altri limiti del Pianificatore restano invariati. La normalizzazione generale `_clip()` non è stata modificata.
+
+**Controlli effettuati:** refetch GitHub dei due sorgenti e verifica mirata di versioni, ramo AFK, nuova scheda, politica di dimensionamento, nuovo limite e percorso di normalizzazione.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La resa completa del testo deve essere verificata nella GUI locale con una frase AFK lunga.
