@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `a4f945da587216381e7e62dbfdd094255f03b903`.
-**Ultimo passaggio:** Passaggio 135, leggibilità e copia delle attività del Giardino.
+**Snapshot codice verificato:** `20ffdbd620fc1e67f1f86465a01189b2b816afc7`.
+**Ultimo passaggio:** Passaggio 136, valutazione autonoma e non bloccante delle Note di Emi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.56 | `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0` |
-| `isola_finestra_qt_modificato.py` | 1.8.40 | `a570d63dc108cc182b54370cc332154c3853763c` |
-| `isola_giardino.py` | 1.37.1 | `6a5d577b3dd45fdc4dc3311d9c5de2d2884e9718` |
+| `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
+| `isola_finestra_qt_modificato.py` | 1.8.41 | `1afec992e27f9441bf3e719b616a8c836f60e0f9` |
+| `isola_giardino.py` | 1.37.2 | `e6baa4d3b08f53439f0e91b3580384739f681f5c` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
-| `isola_customtkinter.pyw` | 1.8.54 | `8fd859d2d3aaf11f1c5a8b8cc0f05dfedf018482` |
+| `isola_customtkinter.pyw` | 1.8.55 | `c4807fd83e5ebdf5eff666f404c3788393067a57` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
@@ -3708,3 +3708,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - `isola_finestra_qt_modificato.py` 1.8.40: il pannello dettagli ha più spazio verticale, dimensioni minime e testo con ritorno a capo; lo stato corrente è selezionabile; aggiunti comandi per copiare negli appunti lo stato completo e i dettagli completi della voce selezionata.
 - Nessuna modifica al registro, al backend o ai contenuti archiviati.
 - Verifiche previste: refetch e controlli testuali. Test Python e prova grafica/runtime non eseguiti.
+
+
+## Passaggio 136 — note di Emi autonome e non bloccanti (23-12-2026)
+
+- `isola_giardino.py` 1.37.2: una nota ricevuta soddisfa l'eventuale richiesta precedente di un contributo di Emi. La decisione `discuti_con_emi` non imposta più `chiedi_contributo_emi`; l'eventuale confronto resta facoltativo. Aggiunta una normalizzazione conservativa per i racconti già bloccati dalla vecchia logica: aggiorna soltanto `prossimo_intervento_autoriale`, senza modificare testo, stato o decisione delle note.
+- `isola_cognitive_engine.py` 0.9.57: il prompt chiarisce che `discuti_con_emi` esprime il desiderio di un confronto quando possibile, ma non richiede di attendere Emi; anche `mantieni_in_sospeso` riguarda la nota, non la pausa del racconto. Le note non accolte restano escluse dai prompt autoriali.
+- `isola_customtkinter.pyw` 1.8.55: rimosso il gate che interrompeva il racconto in presenza di note `DISCUTI_CON_EMI`. Dopo una valutazione riuscita Isola ricarica il contesto e prosegue nella stessa consultazione. Se la valutazione non è disponibile, la nota resta non accolta e non viene usata come istruzione, ma la scrittura possibile continua. Le richieste autonome di contributo di Emi restano valide finché non arriva una nota.
+- `isola_finestra_qt_modificato.py` 1.8.41: la UI indica che il confronto è facoltativo e non blocca il lavoro. Il comando di registrazione del confronto aggiorna soltanto lo stato della nota; non viene più presentato come condizione per riprendere la scrittura.
+- Nessuna nota, decisione autoriale, manoscritto o archivio è stata cancellata. Non è stata modificata la regola per cui soltanto le note esplicitamente accolte entrano nei prompt autoriali.
+- Snapshot sorgenti: commit `20ffdbd620fc1e67f1f86465a01189b2b816afc7`. Blob: Giardino `e6baa4d3b08f53439f0e91b3580384739f681f5c`; Motore Cognitivo `75a7e292435dda2b3a0733afc1717f092681ec69`; Shell `c4807fd83e5ebdf5eff666f404c3788393067a57`; Qt `1afec992e27f9441bf3e719b616a8c836f60e0f9`.
+- Verifiche previste: refetch GitHub finale e controlli testuali dei quattro sorgenti e dei documenti. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
