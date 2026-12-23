@@ -1,12 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.43
+version: 0.9.44
 
-0.9.43 — DESIDERI PIÙ CHIARI E COMPRENSIBILI
-  La sintesi dei desideri ammette 10-18 parole e massimo 140 caratteri.
-  Il prompt richiede una formulazione in prima persona che chiarisca
-  cosa Isola desidera e, solo se emerge dal pensiero, perché.
+0.9.44 — DESIDERI PIÙ ARTICOLATI E MENO TELEGRAFICI
+  La sintesi dei desideri ammette 18-30 parole e massimo 220 caratteri.
+  Il prompt richiede una frase completa che sviluppi cosa Isola desidera
+  e, solo se emerge dal pensiero, il significato o il motivo del desiderio.
+  Anche lo stato interiore conserva il testo fino a 220 caratteri.
 
 0.9.42 — INTUIZIONI PIÙ CHIARE E MENO TELEGRAFICHE
   La sintesi delle intuizioni ammette 7-14 parole e massimo 120 caratteri.
@@ -1183,7 +1184,7 @@ class IsolaCognitiveEngine:
             )
             lines = []
             for record in open_traces[:3]:
-                text = " ".join(str(record.get("intuition_desire") or "").split())[:140]
+                text = " ".join(str(record.get("intuition_desire") or "").split())[:220]
                 if not text:
                     continue
                 tipo = self._trace_type(record)
@@ -3555,12 +3556,12 @@ class IsolaCognitiveEngine:
 
     @staticmethod
     def _is_micro_desire(text: str) -> bool:
-        """Una sintesi di desiderio chiara: 10-18 parole, massimo 140 caratteri."""
+        """Una sintesi articolata: 18-30 parole, massimo 220 caratteri."""
         value = " ".join(str(text or "").split())
         words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
         return (
-            len(value) <= 140
-            and 10 <= len(words) <= 18
+            len(value) <= 220
+            and 18 <= len(words) <= 30
             and IsolaCognitiveEngine._is_meaningful_intuition(value)
             and not value.endswith(("…", "..."))
         )
@@ -4832,7 +4833,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "tema": "di cosa parla, breve e concreto",\n'
             ' "sintesi": "se ha_intuizione=true: frase breve e chiara di 7-14 parole, massimo 120 caratteri; altrimenti stringa vuota",\n'
             ' "ha_desiderio": false,\n'
-            ' "desiderio": "se ha_desiderio=true: frase chiara in prima persona di 10-18 parole, massimo 140 caratteri; altrimenti stringa vuota",\n'
+            ' "desiderio": "se ha_desiderio=true: frase completa in prima persona di 18-30 parole, massimo 220 caratteri; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -4863,12 +4864,14 @@ class Cognizione(IsolaCognitiveEngine):
             "desidera realmente vivere, fare o esplorare. Non basta nominare "
             "un oggetto, descrivere un'emozione o riportare il desiderio di "
             "un'altra persona. Formula il desiderio in prima persona, in "
-            "una frase chiara di 10-18 parole e massimo 140 caratteri. Deve far "
-            "capire che cosa desideri e, soltanto se il pensiero lo esprime, "
-            "perché lo desideri. Non aggiungere motivazioni, bisogni o "
-            "intenzioni che non emergono dal pensiero. Evita slogan, "
-            "etichette astratte e frammenti telegrafici. Se non emerge una "
-            "volontà autentica, usa false e stringa vuota.\n"
+            "una frase completa di 18-30 parole e massimo 220 caratteri. Spiega con "
+            "naturalezza che cosa desideri e sviluppa il significato, il legame "
+            "o il motivo del desiderio soltanto quando emerge dal pensiero "
+            "originale. Conserva i particolari che rendono riconoscibile ciò "
+            "che vuoi; non ridurre tutto a uno slogan o a un'etichetta. Non "
+            "aggiungere motivazioni, bisogni o intenzioni che non emergono dal "
+            "pensiero e non allungare artificialmente la frase. Se non emerge "
+            "una volontà autentica, usa false e stringa vuota.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
