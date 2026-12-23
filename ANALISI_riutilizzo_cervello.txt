@@ -1,6 +1,6 @@
-version: 4.32.1
+version: 4.33.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.32.1 — 23-12-2026
+Versione: 4.33.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `c7e0f14f1a3680a548352563d3afe28638cd9d1d` su `main`.
+- Snapshot del codice analizzato: commit `59360a9df7f3077e49dad89cabecd7fabd8dac72` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 
@@ -4400,3 +4400,13 @@ Le riscritture integrali invalidano gli intervalli precedenti: una nuova prosa n
 File e versioni: isola_giardino.py 1.40.0; isola_finestra_qt_modificato.py 1.8.45. Snapshot sorgenti: commit d895b8a0905f49e89b7d56421f4d56494c1317e6.
 
 Verifica statica testuale tramite refetch GitHub: 14 controlli su 14 superati su sorgenti e documenti aggiornati. Non sono stati eseguiti py_compile, ast.parse, test automatici, test UI o runtime Windows/LM Studio.
+
+
+PASSAGGIO 145 — INTEGRITÀ DEI COLLEGAMENTI E NORMALIZZAZIONE DEI TESTI (23-12-2026)
+
+- isola_giardino.py 1.40.0: i testi in ingresso da salvataggio, scrittura di un nuovo passaggio e revisione integrale normalizzano CRLF e CR isolati in LF prima del calcolo di offset e SHA-256. Questo evita divergenze tra il contenuto scritto su disco e quello restituito dalla lettura testuale.
+- I blocchi già registrati vengono riutilizzati solo se gli offset sono interi non booleani, terminano entro il testo base effettivamente conservato e l'hash del segmento corrisponde. I riferimenti incoerenti non vengono propagati al nuovo manoscritto.
+- Il rollback della revisione integrale ora tratta simmetricamente manoscritto, diario e snapshot: ripristina i file preesistenti, elimina il diario creato ex novo e rimuove snapshot e nota associata se la transazione fallisce. La costante VERSIONE è allineata all'intestazione 1.40.0.
+- isola_finestra_qt_modificato.py 1.8.46: validazione degli offset senza bool, messaggio specifico quando i collegamenti sono stati invalidati e gestione di UnicodeEncodeError durante la navigazione.
+- Snapshot codice: commit 59360a9df7f3077e49dad89cabecd7fabd8dac72. Blob Giardino c1f1013ad13976df0ab3af18ef5ff5b4d792e301; Qt 60582a60fa4d0e4ad8379dabc0bc683085be9935.
+- Refetch GitHub e controlli statici testuali documentati in VERIFICA.md. Non eseguiti py_compile, ast.parse, test automatici, fault-injection, UI o runtime Windows/LM Studio.
