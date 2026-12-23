@@ -1910,6 +1910,10 @@ class CicloPonte:
             causa_tecnica = str(esito.get("causa_tecnica") or "").strip()
             if esito.get("azione_originale") is True and not attivita and not causa_tecnica:
                 causa_tecnica = "attivita_vuota"
+            if (esito.get("azione_originale") is True
+                    and stato_corporeo_corrente.get("attiva")
+                    and decisione != "condivisa" and not causa_tecnica):
+                causa_tecnica = "attivita_corporea_gia_attiva"
             # Se il contatto è già attivo e Gemma sceglie di mantenerlo,
             # registriamo la decisione senza creare un episodio artificiale.
             if stato_corporeo_corrente.get("attiva") and decisione == "condivisa":
@@ -1989,6 +1993,7 @@ class CicloPonte:
                         decisione, attivita, frase,
                         avviata=avviata, motivo=motivo,
                         motivazione=motivazione, causa_tecnica=causa_tecnica,
+                        azione_richiesta=bool(esito.get("azione_originale")),
                         mantenuta=bool(stato_corporeo_corrente.get("attiva")
                                        and decisione == "condivisa"),
                         episode_id=(
@@ -2011,6 +2016,12 @@ class CicloPonte:
                         "AFK: il motore ha rifiutato l'avvio "
                         "(decisione=%s; motivo=%s; motivazione=%s)",
                         decisione, motivo or "non specificato",
+                        motivazione or "non fornita",
+                    )
+                elif (stato_corporeo_corrente.get("attiva")
+                      and decisione == "condivisa"):
+                    LOGGER.info(
+                        "AFK: attività condivisa mantenuta (motivazione=%s)",
                         motivazione or "non fornita",
                     )
                 elif esito.get("azione") is False:
