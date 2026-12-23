@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `8c72724415262d7716f57de04b5524abc6ec0791` (sorgenti Passaggio 100).
-**Ultimo passaggio:** Passaggio 100, robustezza JSON, budget token e sincronizzazione degli archivi.
+**Snapshot codice verificato:** `fcd6699f7ae04ce9c2749d28ce317a0fede3fa50` (sorgenti Passaggio 101).
+**Ultimo passaggio:** Passaggio 101, selezione delle micro-intuizioni e migrazione conservativa dei record storici.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.38 | `7428efc3ebd5f8aeb00b42c73a82905c9aa907cc` |
+| `isola_cognitive_engine.py` | 0.9.39 | `fa01c9cd6cdf68615e1c10d44c499c1ec105306a` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
@@ -19,6 +19,23 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 101 — selezione delle micro-intuizioni (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.39, blob `fa01c9cd6cdf68615e1c10d44c499c1ec105306a`.
+- Commit sorgente finale: `fcd6699f7ae04ce9c2749d28ce317a0fede3fa50`.
+
+**Correzioni:**
+- L'interprete semantico deve restituire `ha_intuizione` come booleano. `false` è un esito valido per pensieri descrittivi, sensoriali, cronachistici o privi di un collegamento/dubbio significativo; in quel caso spinta e sintesi non vengono salvate.
+- Una nuova scheda richiede `ha_intuizione is True` e una micro-sintesi valida: 4-9 parole, massimo 80 caratteri. Le frasi fuori limite vengono rifiutate, non tagliate.
+- Il prompt chiede un lampo autonomo (domanda, dubbio, ipotesi o collegamento non ovvio), non un riassunto del pensiero.
+- All'avvio `_migrate_legacy_intuitions()` archivia in stato `ARCHIVED` le vecchie schede attive oltre 80 caratteri o 9 parole. Conserva integralmente `intuition_desire`, assegna `archived_at` e `archive_reason=legacy_long_intuition`; non elimina né riscrive il testo. La migrazione è idempotente: le schede già archiviate non vengono modificate.
+- La UI Qt non è stata modificata: le vecchie voci restano consultabili nel gruppo Archiviate, normalmente chiuso. Il motore già esclude i record ARCHIVED dalla selezione delle intuizioni attive.
+
+**Controlli effettuati:** refetch del sorgente prima e dopo le modifiche; verifica mirata di versione, schema booleano, gate di archiviazione, limiti 4-9 parole/80 caratteri, assenza del troncamento e migrazione conservativa. Le espressioni regolari per il conteggio parole sono state ricontrollate dopo la prima pubblicazione.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test di migrazione su un archivio reale, test UI o runtime Windows/LM Studio. La qualità della selezione semantica deve essere osservata con Gemma4 locale; la migrazione va verificata sul JSONL effettivo prima di considerarla confermata sul runtime.
 
 ## Passaggio 100 — robustezza JSON, budget token e archivi (23-12-2026)
 
