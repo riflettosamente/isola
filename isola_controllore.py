@@ -2164,14 +2164,9 @@ class Controllore:
             "non dire di aver svolto un'attività."
         )
         with self._mx_report:
-            registrati = self.__dict__.setdefault(
-                "_report_riposo_afk_registrati", set()
-            )
-            if (chiave in registrati
-                    or chiave in self._report_tempo_libero_pendenti
+            if (chiave in self._report_tempo_libero_pendenti
                     or chiave in self._report_tempo_libero_in_corso):
                 return False
-            registrati.add(chiave)
             self._report_tempo_libero_pendenti[chiave] = "\n".join(parti)
         self._aggiorna_stato_afk_report(chiave, "report in attesa")
         LOGGER.info("report riposo AFK accodato: %s", chiave[-16:])
