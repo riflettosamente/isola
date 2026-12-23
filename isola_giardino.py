@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.40.0
+Ogni passaggio scritto registra intervalli verificabili collegati all'ID della parte narrativa;
+le revisioni integrali invalidano gli intervalli precedenti senza alterare la scaletta.
+
 Versione 1.39.0
 La scrittura conserva una scaletta narrativa strutturata nei metadati, con
 stati e sintesi delle parti sviluppate; il salvataggio è compensabile.
@@ -1055,7 +1059,14 @@ class ArchivioGiardino:
                 raise ErroreGiardino(
                     "Salvataggio rifiutato: il manoscritto è cambiato dopo la lettura."
                 )
-        _scrivi_atomico(percorso, str(contenuto or ""))
+        nuovo_contenuto = str(contenuto or "")
+        _scrivi_atomico(percorso, nuovo_contenuto)
+        if nuovo_contenuto != precedente:
+            metadati["blocchi_sezione_manoscritto"] = []
+            metadati["blocchi_sezione_impronta_manoscritto"] = hashlib.sha256(
+                nuovo_contenuto.encode("utf-8")
+            ).hexdigest()
+            metadati["blocchi_sezione_invalidati"] = True
         metadati["aggiornato_il"] = _ora_iso()
         try:
             _scrivi_json(percorso_meta, metadati)
@@ -1253,7 +1264,33 @@ class ArchivioGiardino:
             percorso_nota_snapshot = percorso_snapshot.with_name(
                 percorso_snapshot.stem + ".nota.md"
             )
-            nuovo = corrente.rstrip() + "\n\n" + passaggio + "\n"
+            base_testo = corrente.rstrip()
+            inizio_passaggio = len(base_testo) + 2
+            fine_passaggio = inizio_passaggio + len(passaggio)
+            nuovo = base_testo + "\n\n" + passaggio + "\n"
+            impronta_corrente = hashlib.sha256(corrente.encode("utf-8")).hexdigest()
+            blocchi_precedenti = metadati.get("blocchi_sezione_manoscritto")
+            if (
+                not isinstance(blocchi_precedenti, list)
+                or metadati.get("blocchi_sezione_impronta_manoscritto") != impronta_corrente
+            ):
+                blocchi_precedenti = []
+            blocchi_sezione = [
+                dict(x) for x in blocchi_precedenti
+                if isinstance(x, dict)
+                and isinstance(x.get("inizio"), int)
+                and isinstance(x.get("fine"), int)
+                and 0 <= x["inizio"] < x["fine"] <= len(corrente)
+                and str(x.get("id") or "").strip()
+            ]
+            blocchi_sezione.append({
+                "id": sezione_id,
+                "titolo": sezione,
+                "inizio": inizio_passaggio,
+                "fine": fine_passaggio,
+                "impronta": hashlib.sha256(passaggio.encode("utf-8")).hexdigest(),
+                "progressivo": len(blocchi_sezione) + 1,
+            })
             diario_esisteva = diario.is_file()
             diario_corrente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
             metadati_precedenti = percorso_meta.read_text(encoding="utf-8")
@@ -1273,6 +1310,11 @@ class ArchivioGiardino:
             metadati["scaletta_narrativa"] = scaletta
             metadati["scaletta_versione"] = 1
             metadati["scaletta_aggiornata_il"] = timestamp
+            metadati["blocchi_sezione_manoscritto"] = blocchi_sezione
+            metadati["blocchi_sezione_impronta_manoscritto"] = hashlib.sha256(
+                nuovo.encode("utf-8")
+            ).hexdigest()
+            metadati["blocchi_sezione_invalidati"] = False
             metadati["ultima_versione"] = versione["numero"]
             metadati["aggiornato_il"] = timestamp
             try:
@@ -1726,6 +1768,11 @@ class ArchivioGiardino:
                 "stato": "IN_ATTESA_DI_RILETTURA_COMPARATIVA",
             }
             metadati["ultima_versione"] = versione["numero"]
+            metadati["blocchi_sezione_manoscritto"] = []
+            metadati["blocchi_sezione_impronta_manoscritto"] = hashlib.sha256(
+                (nuovo.rstrip() + "\n").encode("utf-8")
+            ).hexdigest()
+            metadati["blocchi_sezione_invalidati"] = True
             metadati["aggiornato_il"] = timestamp
             try:
                 _scrivi_atomico(percorso_testo, nuovo.rstrip() + "\n")
