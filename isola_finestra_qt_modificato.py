@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.45
+version: 1.8.46
+
+1.8.46 — INTEGRITÀ DEI COLLEGAMENTI DELLA SCALETTA
+  I riferimenti rifiutano offset booleani e la scheda distingue i collegamenti invalidati;
+  la navigazione gestisce anche errori di codifica Unicode.
 
 1.8.45 — COLLEGAMENTI TRA SCALETTA E MANOSCRITTO
   Ogni passaggio salvato è raggiungibile dalla relativa parte della scaletta;
