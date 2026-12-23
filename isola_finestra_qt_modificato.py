@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.47
+version: 1.8.48
+
+1.8.48 — INIZIALIZZAZIONE PRECOCE DELLE CACHE GIARDINO
+  Gli attributi usati durante il primo refresh della pagina vengono inizializzati
+  prima della costruzione dell'interfaccia, evitando l'AttributeError all'avvio.
 
 1.8.47 — CACHE SCALETTA E COLLEGAMENTI VERIFICATI
   I riferimenti rifiutano offset booleani e la scheda distingue i collegamenti invalidati;
@@ -1160,6 +1164,11 @@ class FinestraQt(QMainWindow):
         self._anim_timer.setInterval(ANIM_VEL_MS)
         self._anim_colore = QT_TESTO
 
+        self._firma_attivita_isola_giardino = None
+        self._firma_note_emi_giardino = None
+        self._firma_scaletta_giardino = None
+        self._blocchi_scaletta_giardino = []
+        self._manoscritto_giardino_testo = ""
         self._costruisci()
         self._aggiorna_afk()
 
@@ -1168,11 +1177,6 @@ class FinestraQt(QMainWindow):
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
-        self._firma_attivita_isola_giardino = None
-        self._firma_note_emi_giardino = None
-        self._firma_scaletta_giardino = None
-        self._blocchi_scaletta_giardino = []
-        self._manoscritto_giardino_testo = ""
         self._timer_attivita_giardino = QTimer(self)
         self._timer_attivita_giardino.setInterval(500)
         self._timer_attivita_giardino.timeout.connect(
