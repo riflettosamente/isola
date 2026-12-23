@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.54
+version: 0.9.55
+
+0.9.55 — CICLO NARRATIVO STRUTTURATO E NOTE EMI FILTRATE
+  L'ideazione precede la scrittura in una consultazione separata; ogni passaggio
+  segue la struttura progettata e registra la parte sviluppata. Rilettura,
+  revisione e validazione confrontano il manoscritto con il dossier. Le note
+  di Emi non accolte non entrano nei prompt autoriali.
 
 0.9.54 — GATE AFK COERENTE PER LE OPERAZIONI NARRATIVE SECONDARIE
   Rielaborazioni, riletture, revisioni, riflessioni e valutazioni del Giardino
@@ -2466,7 +2472,11 @@ class IsolaCognitiveEngine:
             "e la responsabilità autoriale appartengono a Isola. Sviluppa il dossier di innesco "
             "senza tradirne il nucleo. Progetta logline, tema e domanda narrativa, trama, "
             "personaggi con desideri e conflitti, ambientazione, punto di vista, voce, tono, "
-            "stile e struttura in parti o capitoli. Indica anche le questioni ancora aperte: "
+            "stile e una struttura narrativa concreta articolata in introduzione, sviluppo, "
+            "snodi o svolte, climax e conclusione, eventualmente suddivisa in capitoli. "
+            "Per ogni parte indica funzione narrativa, eventi essenziali, cambiamento dei "
+            "personaggi e collegamento con la parte successiva. La conclusione deve risolvere "
+            "la domanda narrativa e i conflitti principali. Indica anche le questioni ancora aperte: "
             "non fingere che ogni scelta sia definitiva. Non scrivere scene, dialoghi o capitoli, "
             "non modificare il manoscritto e non attribuire a Emi ricordi non espressi. "
             "Restituisci solo JSON con logline, tema, trama, personaggi (array di oggetti con "
@@ -2476,7 +2486,7 @@ class IsolaCognitiveEngine:
         user_content = (
             f"Titolo provvisorio: {titolo}\nFase: {fase}\n\nDOSSIER DI INNESCO:\n{innesco[:5000]}"
             f"\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-1800:]}"
-            f"\n\nNOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1600:]}"
+            f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
             f"\n\nMATERIALI INTERIORI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente.'}"
         )
         payload = {
@@ -2573,7 +2583,8 @@ class IsolaCognitiveEngine:
         fase = str(metadati.get("fase") or "").strip().upper()
         manoscritto = str(contesto.get("manoscritto") or "").strip()
         prossima_azione = str(metadati.get("prossimo_intervento_autoriale") or "continua_scrittura")
-        if not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"} or not manoscritto:
+        if (not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
+                or not manoscritto or len(manoscritto) > 20000):
             return None
         if prossima_azione not in {"continua_scrittura", "approfondisci"}:
             return None
@@ -2598,8 +2609,13 @@ class IsolaCognitiveEngine:
             "Sei Isola e stai scrivendo un tuo racconto nel Giardino delle Possibilità. "
             "Il servizio linguistico ti aiuta a formulare il testo, ma il progetto, la "
             "direzione narrativa e la responsabilità autoriale appartengono a Isola. "
-            "Scrivi UN SOLO nuovo passaggio da aggiungere in coda al manoscritto, non "
+            "Scrivi UN SOLO segmento narrativo coerente con la struttura complessiva, non "
             "riscrivere il testo già esistente e non restituire l'intero manoscritto. "
+            "Prima individua quale parte della struttura stai sviluppando (introduzione, "
+            "sviluppo, svolta/climax o conclusione) e la sua funzione nella trama. "
+            "Non saltare direttamente alla conclusione e non aggiungere un paragrafo "
+            "privo di avanzamento narrativo. Se la parte prevista è già completa, scegli "
+            "un'altra parte ancora necessaria oppure indica che la scrittura deve fermarsi. "
             + ("La tua scelta precedente è APPROFONDISCI: sviluppa in modo concreto il nodo o la questione ancora aperta indicata dalla tua ultima riflessione, senza divagare. "
                if prossima_azione == "approfondisci" else
                "La tua scelta precedente è CONTINUA SCRITTURA: prosegui con coerenza dal punto di ripresa. ")
@@ -2612,12 +2628,14 @@ class IsolaCognitiveEngine:
             "proseguire. Restituisci solo JSON con i campi: "
             '{"testo":"solo il nuovo passaggio in Markdown, senza titolo generale",'
             '"motivazione":"perché questo passaggio è coerente con il racconto",'
-            '"punto_ripresa":"cosa resta aperto per la prossima sessione"}. '
+            '"punto_ripresa":"cosa resta aperto per la prossima sessione",'
+            '"sezione_in_sviluppo":"parte della struttura sviluppata e sua funzione narrativa"}. '
             "Non dire che il testo è stato salvato o validato."
         )
         user_content = (
-            f"Titolo: {titolo}\nFase: {fase}\n\nMANOSCRITTO ATTUALE:\n"
-            f"{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
+            f"Titolo: {titolo}\nFase: {fase}\n\nSTRUTTURA COMPLESSIVA DA RISPETTARE:\n"
+            f"{ideazione or 'Struttura non disponibile: mantieni una progressione narrativa coerente.'}\n\n"
+            f"MANOSCRITTO ATTUALE:\n{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
             f"{testo_riflessione_precedente}\n"
             f"Punto di ripresa scelto: {str(metadati.get('punto_ripresa') or '')}\n"
             f"Prossima azione: {prossima_azione}\n\nDIARIO DI LAVORO:\n"
@@ -2652,7 +2670,8 @@ class IsolaCognitiveEngine:
         testo = str(dati.get("testo") or "").strip()
         motivazione = str(dati.get("motivazione") or "").strip()[:1200]
         punto = str(dati.get("punto_ripresa") or "").strip()[:500]
-        if not testo or len(testo) > 6000 or not motivazione or not punto:
+        sezione = str(dati.get("sezione_in_sviluppo") or "").strip()[:500]
+        if not testo or len(testo) > 6000 or not motivazione or not punto or not sezione:
             LOGGER_COGNIZIONE.warning(
                 "Passaggio narrativo incompleto o oltre i limiti: testo=%s, caratteri=%d, motivazione=%s, punto_ripresa=%s",
                 bool(testo), len(testo), bool(motivazione), bool(punto),
@@ -2661,6 +2680,7 @@ class IsolaCognitiveEngine:
         return {
             "id": identificativo, "titolo": titolo, "testo": testo,
             "motivazione": motivazione, "punto_ripresa": punto,
+            "sezione_in_sviluppo": sezione,
             "stato": "PASSAGGIO_NON_SALVATO",
             "richiede_salvataggio_esplicito": True,
         }
@@ -2705,9 +2725,9 @@ class IsolaCognitiveEngine:
             '"intervento_proposto":"prossimo intervento concreto oppure stringa vuota"}.'
         )
         user_content = (
-            f"Titolo: {titolo}\nFase: {fase}\n\nMANOSCRITTO COMPLETO:\n{manoscritto[-10500:]}"
-            f"\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}"
-            f"\n\nNOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}"
+            f"Titolo: {titolo}\nFase: {fase}\n\nDOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
+            f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}"
+            f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -2811,7 +2831,7 @@ class IsolaCognitiveEngine:
             f"IDEAZIONE:\n{str(contesto.get('ideazione') or '')[:6000]}\n\n"
             f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\n"
             f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
-            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-2000:]}"
+            f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -2917,7 +2937,7 @@ class IsolaCognitiveEngine:
             f"\n\nDOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-2200:]}"
             f"\n\nMANOSCRITTO:\n{manoscritto[-6500:]}"
             f"\n\nDIARIO:\n{str(contesto.get('diario') or '')[-2200:]}"
-            f"\n\nNOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1200:]}"
+            f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -3092,7 +3112,7 @@ class IsolaCognitiveEngine:
             f"\nIntervento proposto: {str(valutazione.get('intervento_proposto') or '')[:1200]}\n\n"
             f"MANOSCRITTO COMPLETO DA REVISIONARE:\n{manoscritto}\n\n"
             f"DIARIO EVOLUTIVO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
-            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1800:]}"
+            f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -3232,7 +3252,7 @@ class IsolaCognitiveEngine:
             f"VERSIONE PRECEDENTE COMPLETA:\n{precedente}\n\n"
             f"NUOVA VERSIONE COMPLETA:\n{corrente}\n\n"
             f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}\n\n"
-            f"NOTE DI EMI:\n{str(contesto.get('note_emi') or '')[-1500:]}"
+            f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
