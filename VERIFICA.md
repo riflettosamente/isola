@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e31f7e872c1ac48f33f3e10f34f01b8d1ada56f2`.
-**Ultimo passaggio:** Passaggio 131, ideazione separata dalla scrittura, struttura narrativa esplicita e note Emi filtrate.
+**Snapshot codice verificato:** `096a416a34b513b7cab16bbb87259b7f4315c753`.
+**Ultimo passaggio:** Passaggio 132, diagnostica dei limiti narrativi e tracciabilità della sezione sviluppata.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.55 | `230acaf8be9c5f9b64ba66ff8b091547b62ca21f` |
+| `isola_cognitive_engine.py` | 0.9.56 | `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0` |
 | `isola_finestra_qt_modificato.py` | 1.8.36 | `c9bd4783a3533a9bd6ae302a0c1d175ff00bc1df` |
 | `isola_giardino.py` | 1.37.1 | `6a5d577b3dd45fdc4dc3311d9c5de2d2884e9718` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
-| `isola_customtkinter.pyw` | 1.8.53 | `6d5db428ece6fc43dca05eb46ae3d87d5ea74219` |
+| `isola_customtkinter.pyw` | 1.8.54 | `fcfa7235cb56d85d5cdb728a28d01032910dde55` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
@@ -3673,3 +3673,12 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Commit sorgenti: Motore Cognitivo `db1d38e6fad69c2b95a41cc9772e91a6b88f6c9d` e successivo allineamento `e31f7e872c1ac48f33f3e10f34f01b8d1ada56f2`; Shell `8c2e644024dfc131f6156e4f22041a735713318a` (correzione successiva `bc4d8b57245847a057a5db8d05dbc7b018328b08)); Archivio `3bee25a9082675c01c970183e0a01e8829432358`.
 - Controlli testuali GitHub: da completare dopo il refetch finale dei sorgenti e dei documenti.
 - Non eseguiti: `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio. La progressione effettiva del modello e l'applicazione delle note richiedono verifica con un racconto reale nell'app locale.
+
+
+## Passaggio 132 - diagnostica e tracciabilita della sezione narrativa (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.56: se il manoscritto supera 20000 caratteri, scrittura e rilettura critica terminano come prima, ma registrano un warning con identificativo e lunghezza effettiva. Il warning per una proposta incompleta include anche la presenza di `sezione_in_sviluppo`.
+- `isola_customtkinter.pyw` 1.8.54: la sezione narrativa e inclusa nei dettagli dell'attivita `SCRITTURA_RACCONTO`, nel payload `SCRITTURA_SALVATA` e nel testo dell'operazione mostrato dal pannello Giardino.
+- Snapshot sorgenti Passaggio 132: `096a416a34b513b7cab16bbb87259b7f4315c753`.
+- Blob: Motore Cognitivo `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0`; Shell `fcfa7235cb56d85d5cdb728a28d01032910dde55`.
+- Non eseguiti: `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio.
