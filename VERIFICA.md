@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `20ffdbd620fc1e67f1f86465a01189b2b816afc7`.
-**Ultimo passaggio:** Passaggio 136, valutazione autonoma e non bloccante delle Note di Emi.
+**Snapshot codice verificato:** `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe`.
+**Ultimo passaggio:** Passaggio 137, correzione scroll e selezione nella scheda Attività di Isola.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
-| `isola_finestra_qt_modificato.py` | 1.8.41 | `1afec992e27f9441bf3e719b616a8c836f60e0f9` |
+| `isola_finestra_qt_modificato.py` | 1.8.42 | `560a1eff439d31043cd979aa43e2d6cbcf2ed0c5` |
 | `isola_giardino.py` | 1.37.2 | `e6baa4d3b08f53439f0e91b3580384739f681f5c` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.55 | `c4807fd83e5ebdf5eff666f404c3788393067a57` |
@@ -3720,3 +3720,12 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Snapshot sorgenti: commit `20ffdbd620fc1e67f1f86465a01189b2b816afc7`. Blob: Giardino `e6baa4d3b08f53439f0e91b3580384739f681f5c`; Motore Cognitivo `75a7e292435dda2b3a0733afc1717f092681ec69`; Shell `c4807fd83e5ebdf5eff666f404c3788393067a57`; Qt `1afec992e27f9441bf3e719b616a8c836f60e0f9`.
 - Controlli effettuati: refetch GitHub finale dei sei file coinvolti e 13/13 controlli testuali superati su versioni, normalizzazione delle vecchie attese, assenza del gate `ATTESA_CONFRONTO_EMI`, prosecuzione dopo valutazione riuscita/non disponibile, prompt e messaggi UI, allineamento documentale.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+
+
+## Passaggio 137 — scroll e selezione della scheda Attività di Isola (23-12-2026)
+
+- `isola_finestra_qt_modificato.py` 1.8.42: il timer di aggiornamento della scheda passa da 150 a 500 ms. La cronologia non viene più svuotata e ricreata a ogni tick: la lista viene aggiornata soltanto quando cambia la firma dei record.
+- Quando il registro cambia, la UI conserva la riga selezionata se il record è ancora presente e ripristina la posizione della barra verticale. La selezione singola e il focus tastiera sono espliciti; il segnale `itemClicked` richiama direttamente il caricamento dei dettagli.
+- La card dello stato operativo continua ad aggiornarsi periodicamente, indipendentemente dalla ricostruzione della cronologia.
+- Snapshot sorgente: commit `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe`; blob Qt `560a1eff439d31043cd979aa43e2d6cbcf2ed0c5`.
+- Verifiche previste: refetch GitHub e controlli testuali. Non eseguiti `py_compile`, `ast.parse`, test UI o runtime Windows.
