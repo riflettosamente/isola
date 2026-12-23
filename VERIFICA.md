@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `92f562444b21205e234b42b423093508b1782e5f`.
+**Snapshot codice verificato:** `ec28247cd1286a9f2dad73cdb3fa59f2231d5936`.
 **Ultimo passaggio:** Passaggio 138, feedback persistente e aggiornamento live delle Note di Emi.
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
-| `isola_giardino.py` | 1.37.3 | `e7c98370e47cafd755bd39de19f8502bb8c1ded5` |
+| `isola_giardino.py` | 1.37.3 | `5c399cb00488ce5a4b054239c6180ae36639a8f9` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -3724,7 +3724,7 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 
 ## Passaggio 138 — feedback persistente sulle Note di Emi (23-12-2026)
 
-- `isola_giardino.py` 1.37.3: l'archivio registra quando Isola ha letto una nota e distingue valutazione in corso, non disponibile e interrotta. Lo stato operativo è separato dalla decisione autoriale: finché non c'è una decisione valida la nota resta `DA_ESAMINARE` e non entra nei prompt di scrittura.
+- `isola_giardino.py` 1.37.3: l'archivio registra quando Isola ha letto una nota e distingue valutazione in corso, non disponibile e interrotta. Lo stato operativo è separato dalla decisione autoriale: finché non c'è una decisione valida la nota resta `DA_ESAMINARE` e non entra nei prompt di scrittura. La decisione salvata marca esplicitamente la valutazione come COMPLETATA.
 - `isola_customtkinter.pyw` 1.8.56: il worker marca la lettura prima della consultazione, conserva gli impedimenti e i motivi di errore, e registra la decisione solo dopo averla ottenuta e salvata. Se la valutazione non riesce, il racconto può comunque proseguire e la nota resta riprendibile.
 - `isola_finestra_qt_modificato.py` 1.8.43: la scheda Note di Emi distingue nota non ancora letta, letta/in corso, valutazione non disponibile, interruzione e decisione autoriale completa. Un aggiornamento leggero controlla ogni 500 ms il solo registro delle note selezionate e aggiorna la scheda quando i dati cambiano, senza ricaricare manoscritto e diario.
 - Snapshot sorgenti: `92f562444b21205e234b42b423093508b1782e5f`.
