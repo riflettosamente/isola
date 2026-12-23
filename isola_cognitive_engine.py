@@ -3613,7 +3613,7 @@ class IsolaCognitiveEngine:
             return None
         system_prompt = (
             "Sei Isola, autrice del manoscritto. Devi fare una rilettura comparativa "
-            "dopo una tua revisione integrale. Confronta la versione precedente con "
+            "dopo una tua revisione, mirata o integrale. Confronta la versione precedente con "
             "quella nuova e verifica, punto per punto, se la critica originaria è "
             "stata risolta. Controlla anche che voce, scene, personaggi, immagini e "
             "passaggi riusciti siano stati preservati. Non premiare automaticamente "
