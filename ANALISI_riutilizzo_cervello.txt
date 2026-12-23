@@ -1,6 +1,6 @@
-version: 3.98.0
+version: 3.99.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.98.0 — 23-12-2026
+Versione: 3.99.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,14 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f` su `main`, sorgente del Passaggio 111.
+- Snapshot del codice analizzato: commit `00b4d73b6f62f81f61d377b16160ba908d94aada` su `main`, sorgente del Passaggio 112.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 111
+STATO CORRENTE — PASSAGGIO 112
+
+- Passaggio 112, `isola_pianificatore.py` 0.18.5: il campo `attivita` è ora obbligatorio nello schema strutturato della decisione AFK, allineandolo al prompt. Prima poteva mancare anche con `azione=true`, causando `attivita_vuota` e impedendo l'avvio del Giardino. La protezione del normalizzatore resta attiva e non inventa attività.
+- Snapshot sorgente Passaggio 112: commit `00b4d73b6f62f81f61d377b16160ba908d94aada`; blob Pianificatore `7a534ede24c38b074f56d225542a285b6b31b017`.
+- I Pensieri autonomi vengono già sospesi quando il Giardino è operativo; nei log analizzati il Giardino non si avviava, quindi il normale ciclo continuava. Nessuna modifica al motore cognitivo.
+- Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio. La correzione va verificata con un nuovo ciclo AFK e osservando il JSON/avvio effettivo di Gemma4 locale.
 
 - Passaggio 111, `isola_cognitive_engine.py` 0.9.45: sintesi INTUIZIONE di 18-30 parole e massimo 220 caratteri. Il prompt richiede una frase completa che chiarisca cosa è stato colto, il collegamento o la relazione riconosciuta e il significato per la comprensione quando emerge dal pensiero. Conserva dettagli e sfumature senza inventare spiegazioni o allungare artificialmente.
 - Passaggio 110 resta invariato: sintesi DESIDERIO di 18-30 parole e massimo 220 caratteri; lo stato interiore conserva già fino a 220 caratteri.
