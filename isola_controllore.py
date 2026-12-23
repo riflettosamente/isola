@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.3
+version: 1.8.4
+
+1.8.4 — MOTIVAZIONE E CAUSA DELLE DECISIONI AFK
+  La memoria breve AFK conserva la motivazione di Gemma e l'eventuale
+  causa tecnica che ha impedito l'avvio, senza registrare un'azione eseguita.
 
 1.8.3 — SERIALIZZAZIONE DELLE SCRITTURE DEL GIARDINO CON LA CHAT
   Il ritorno di Emi e le singole operazioni documentali AFK condividono
@@ -1689,7 +1693,9 @@ class Controllore:
     # ------------------------------------------------------------------
     def registra_decisione_afk(self, decisione: str, attivita: str,
                                frase: str, avviata: bool = False,
-                               motivo: str = "", mantenuta: bool = False,
+                               motivo: str = "", motivazione: str = "",
+                               causa_tecnica: str = "",
+                               mantenuta: bool = False,
                                episode_id: str = "") -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
 
@@ -1717,8 +1723,11 @@ class Controllore:
             f"Decisione AFK: {etichetta}",
             f"Attivita': {str(attivita or 'nessuna').strip()}",
             f"Isola: {str(frase or '').strip()}",
+            f"Motivazione: {str(motivazione or 'non fornita').strip()}",
             f"Avvio: {riga_avvio}",
         ]
+        if causa_tecnica:
+            righe_decisione.append(f"Causa tecnica: {str(causa_tecnica)[:100]}")
         if episode_id:
             righe_decisione.insert(0, f"ID episodio: {episode_id}")
         testo = "\n".join(righe_decisione)
@@ -1739,6 +1748,8 @@ class Controllore:
             "decisione": str(decisione or "tempo_libero"),
             "attivita": str(attivita or ""),
             "frase": str(frase or ""),
+            "motivazione": str(motivazione or ""),
+            "causa_tecnica": str(causa_tecnica or ""),
             "stato": stato,
             "quando": ts,
             "episode_id": str(episode_id or ""),
