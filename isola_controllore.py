@@ -2063,7 +2063,7 @@ class Controllore:
                 LOGGER.exception("Pubblicazione report Tempo Libero fallita")
 
     def _pubblica_report_tempo_libero(self, episodio: dict) -> None:
-        """Accoda un resoconto AFK basato sui metadati e sull'esito reale."""
+        """Accoda una sintesi della decisione del TAB AZIONE e dell'esito reale."""
         if not isinstance(episodio, dict):
             return
         if (str(episodio.get("type") or "").upper() != "AFK"
@@ -2102,22 +2102,6 @@ class Controllore:
             or ("condivisa" if episodio.get("condivisa") else "tempo_libero")
         )
         esito = "completata" if stato == "COMPLETATO" else "interrotta"
-        inizio = str(episodio.get("created_at") or "")
-        fine = str(episodio.get("finished_at") or "")
-        durata = None
-        ora_inizio, ora_fine = inizio, fine
-        try:
-            dt_inizio = datetime.fromisoformat(inizio.replace("Z", "+00:00"))
-            dt_fine = datetime.fromisoformat(fine.replace("Z", "+00:00"))
-            if dt_inizio.tzinfo is None:
-                dt_inizio = dt_inizio.replace(tzinfo=timezone.utc)
-            if dt_fine.tzinfo is None:
-                dt_fine = dt_fine.replace(tzinfo=timezone.utc)
-            durata = max(0.0, (dt_fine - dt_inizio).total_seconds())
-            ora_inizio = dt_inizio.astimezone().strftime("%H:%M:%S")
-            ora_fine = dt_fine.astimezone().strftime("%H:%M:%S")
-        except (TypeError, ValueError, OverflowError):
-            pass
         parti = [
             "[Decisione autonoma già registrata e mostrata nel TAB AZIONE]",
             "Tipo di decisione: "
