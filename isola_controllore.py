@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.13
+version: 1.8.14
+
+1.8.14 — OFF EFFETTIVO DEI PENSIERI NEL GIARDINO
+  L'ingresso nel Giardino sospende il ciclo e aggiorna lo stato effettivo;
+  all'uscita lo riattiva soltanto se la preferenza manuale è ON.
 
 1.8.13 — REPORT DELLA CREAZIONE DI NUOVE SUGGESTIONI
   Il report distingue una suggestione realmente salvata da un materiale letto
@@ -939,6 +943,10 @@ class Controllore:
         # Non governa iniziative H24, azioni, chat o strumenti.
         self._pensieri_abilitati = threading.Event()
         self._pensieri_abilitati.set()
+        # Preferenza manuale separata dallo stato effettivo: il Giardino
+        # può sospendere i Pensieri senza perdere la scelta di Emi.
+        self._pensieri_richiesti = threading.Event()
+        self._pensieri_richiesti.set()
         # Contesto logico esplicito per le future attività narrative del
         # Giardino, indipendente dagli episodi AFK del motore delle azioni.
         # Resta impostato anche quando il racconto viene messo in pausa.
@@ -3009,6 +3017,7 @@ class Controllore:
             if self._chiuso.is_set():
                 return False
             self._contesto_giardino.set()
+            self._pensieri_abilitati.clear()
             return True
 
     def aggiorna_attivita_giardino(
@@ -3043,6 +3052,7 @@ class Controllore:
                 return None
             self._attivita_giardino = record
             self._contesto_giardino.set()
+            self._pensieri_abilitati.clear()
             return dict(record)
 
     def concludi_attivita_giardino(self) -> None:
@@ -3054,12 +3064,28 @@ class Controllore:
                     "%Y-%m-%d %H:%M:%S"
                 )
             self._contesto_giardino.clear()
+            self._riattiva_pensieri_se_consentito()
 
     def esci_giardino(self) -> None:
         """Dichiara conclusa la presenza operativa nel Giardino."""
         with self._mx_attivita_giardino:
             self._contesto_giardino.clear()
             self._attivita_giardino = None
+            self._riattiva_pensieri_se_consentito()
+
+    def _riattiva_pensieri_se_consentito(self) -> None:
+        """Ripristina i Pensieri solo fuori dal Giardino e se Emi li vuole."""
+        if (
+            self._chiuso.is_set()
+            or not self._pensieri_richiesti.is_set()
+            or self._nel_giardino_operativo()
+        ):
+            self._pensieri_abilitati.clear()
+            return
+        if not self._pensieri_abilitati.is_set():
+            self._pensieri_abilitati.set()
+            pausa = self._rand.randint(self._pausa[0], self._pausa[1])
+            self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
 
     @property
     def attivita_giardino(self) -> Optional[dict[str, str]]:
@@ -3091,28 +3117,26 @@ class Controllore:
         )
 
     def imposta_pensieri_abilitati(self, abilitati: bool) -> None:
-        """Attiva o sospende solo la generazione dei pensieri autonomi."""
+        """Imposta la preferenza manuale e aggiorna lo stato effettivo."""
         if self._chiuso.is_set():
+            self._pensieri_richiesti.clear()
             self._pensieri_abilitati.clear()
             return
         if not abilitati:
+            self._pensieri_richiesti.clear()
             self._pensieri_abilitati.clear()
-            # Scarta eventuali pensieri pronti ma non ancora mostrati.
+            # La sospensione manuale conserva il comportamento storico:
+            # elimina i pensieri pronti che non sono ancora stati mostrati.
             while True:
                 try:
                     self._coda_pensieri.get_nowait()
                 except queue.Empty:
                     break
             return
-        if not self._pensieri_abilitati.is_set():
-            self._pensieri_abilitati.set()
-            # La chiusura può iniziare tra il primo controllo e il set.
-            # Il secondo controllo impedisce una riattivazione tardiva.
-            if self._chiuso.is_set():
-                self._pensieri_abilitati.clear()
-                return
-            pausa = self._rand.randint(self._pausa[0], self._pausa[1])
-            self._prossimo_pensiero = time.monotonic() + pausa / 1000.0
+        self._pensieri_richiesti.set()
+        # Se il Giardino è operativo, la preferenza ON viene memorizzata
+        # ma l'interruttore effettivo resta OFF fino all'uscita.
+        self._riattiva_pensieri_se_consentito()
 
     def _annulla(self) -> bool:
         return (
@@ -4187,6 +4211,8 @@ class Controllore:
             "chat_attiva": self.chat_attiva,
             "pensiero_in_corso": self.pensiero_in_corso,
             "pensieri_abilitati": self._pensieri_abilitati.is_set(),
+            "pensieri_richiesti": self._pensieri_richiesti.is_set(),
+            "giardino_operativo": self._nel_giardino_operativo(),
             "in_coda": self._coda_pensieri.qsize(),
             "attesa_riposo_s": round(self._attesa_riposo, 1),
             "pausa_pensiero_ms": list(self._pausa),
