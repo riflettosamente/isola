@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.42
+version: 0.9.43
+
+0.9.43 — DESIDERI PIÙ CHIARI E COMPRENSIBILI
+  La sintesi dei desideri ammette 10-18 parole e massimo 140 caratteri.
+  Il prompt richiede una formulazione in prima persona che chiarisca
+  cosa Isola desidera e, solo se emerge dal pensiero, perché.
 
 0.9.42 — INTUIZIONI PIÙ CHIARE E MENO TELEGRAFICHE
   La sintesi delle intuizioni ammette 7-14 parole e massimo 120 caratteri.
@@ -3550,12 +3555,12 @@ class IsolaCognitiveEngine:
 
     @staticmethod
     def _is_micro_desire(text: str) -> bool:
-        """Una sintesi di desiderio: 4-9 parole, massimo 80 caratteri."""
+        """Una sintesi di desiderio chiara: 10-18 parole, massimo 140 caratteri."""
         value = " ".join(str(text or "").split())
         words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
         return (
-            len(value) <= 80
-            and 4 <= len(words) <= 9
+            len(value) <= 140
+            and 10 <= len(words) <= 18
             and IsolaCognitiveEngine._is_meaningful_intuition(value)
             and not value.endswith(("…", "..."))
         )
@@ -4827,7 +4832,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "tema": "di cosa parla, breve e concreto",\n'
             ' "sintesi": "se ha_intuizione=true: frase breve e chiara di 7-14 parole, massimo 120 caratteri; altrimenti stringa vuota",\n'
             ' "ha_desiderio": false,\n'
-            ' "desiderio": "se ha_desiderio=true: micro-formulazione in prima persona di 4-9 parole, massimo 80 caratteri; altrimenti stringa vuota",\n'
+            ' "desiderio": "se ha_desiderio=true: frase chiara in prima persona di 10-18 parole, massimo 140 caratteri; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -4858,9 +4863,12 @@ class Cognizione(IsolaCognitiveEngine):
             "desidera realmente vivere, fare o esplorare. Non basta nominare "
             "un oggetto, descrivere un'emozione o riportare il desiderio di "
             "un'altra persona. Formula il desiderio in prima persona, in "
-            "4-9 parole e massimo 80 caratteri. Se non emerge una volontà "
-            "autentica o non riesci a formularla in questi limiti, usa false "
-            "e stringa vuota.\n"
+            "una frase chiara di 10-18 parole e massimo 140 caratteri. Deve far "
+            "capire che cosa desideri e, soltanto se il pensiero lo esprime, "
+            "perché lo desideri. Non aggiungere motivazioni, bisogni o "
+            "intenzioni che non emergono dal pensiero. Evita slogan, "
+            "etichette astratte e frammenti telegrafici. Se non emerge una "
+            "volontà autentica, usa false e stringa vuota.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
