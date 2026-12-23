@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.25
+version: 1.8.26
+
+1.8.26 — VISUALIZZAZIONE DIRETTA DELLE INTUIZIONI
+  Il TAB Intuizioni mostra la sintesi già prodotta dal Motore Cognitivo,
+  senza una seconda sintesi o un taglio basato sulla punteggiatura.
 
 1.8.25 — CORREZIONE SEPARATORI VALIDAZIONE
   I dettagli delle operazioni usano newline effettivi nel pannello Attività.
@@ -300,7 +304,6 @@ AVVIO
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -367,55 +370,6 @@ ICONA_AGGIORNATA = "↻"
 ICONA_DETTA = "♪"
 STATI_INTUIZIONE = ("AVAILABLE", "RESTING", "EXPLORED", "ARCHIVED")
 GEOMETRIA = "1480x940"
-
-# --- sintesi delle intuizioni ---
-SINTESI_INTUIZIONE_MAX = 200
-_SINTESI_INTUIZIONI = {}
-
-
-def _frasi_complete(testo: str) -> list:
-    """Battute con il delimitatore finale (mai un taglio a meta')."""
-    parti, buf = [], ""
-    for ch in testo:
-        buf += ch
-        if ch in ".!?…":
-            if buf.strip():
-                parti.append(buf.strip())
-            buf = ""
-    if buf.strip():
-        parti.append(buf.strip())
-    return parti
-
-
-def sintesi_intuizione(tid: str, testo: str) -> str:
-    """Sintesi breve e fedele: calcolata UNA volta, poi in cache."""
-    chiave = str(tid or "")
-    originale = " ".join((testo or "").split())
-    firma = hashlib.sha256(originale.encode("utf-8")).hexdigest()
-    chiave_cache = (chiave, firma)
-    if chiave and chiave_cache in _SINTESI_INTUIZIONI:
-        return _SINTESI_INTUIZIONI[chiave_cache]
-    if not originale:
-        return ""
-    if len(originale) <= SINTESI_INTUIZIONE_MAX:
-        sintesi = originale
-    else:
-        scelti, tot = [], 0
-        for battuta in _frasi_complete(originale):
-            if tot + len(battuta) + 1 > SINTESI_INTUIZIONE_MAX:
-                break
-            scelti.append(battuta)
-            tot += len(battuta) + 1
-        sintesi = " ".join(scelti) if scelti else originale
-    if chiave:
-        _SINTESI_INTUIZIONI[chiave_cache] = sintesi
-        if len(_SINTESI_INTUIZIONI) > 512:
-            _SINTESI_INTUIZIONI.pop(next(iter(_SINTESI_INTUIZIONI)))
-    return sintesi
-
-
-SINTESI_INTUIZIONE = sintesi_intuizione
-
 
 def _data_leggibile(valore: Any) -> str:
     """ISO -> 'GG-MM-AAAA HH:MM'; mancante -> '—' (mai inventato)."""
@@ -4099,7 +4053,7 @@ class FinestraQt(QMainWindow):
                 tid = str(r.get("id") or "")
                 originale = " ".join(
                     str(r.get("intuition_desire") or "").split())
-                testo = SINTESI_INTUIZIONE(tid, originale) or originale
+                testo = originale
                 categoria = str(r.get("category") or "INTUIZIONE").strip()
                 categoria_libera = str(r.get("category_free") or "").strip()
                 if categoria_libera and categoria_libera.casefold() != categoria.casefold():
