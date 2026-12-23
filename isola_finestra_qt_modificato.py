@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.28
+version: 1.8.29
+
+1.8.29 — MARKDOWN DURANTE LO STREAMING CHAT
+  Il fumetto provvisorio rielabora il markup a ogni batch già previsto,
+  mostrando grassetto e corsivo appena i delimitatori sono completi.
+  Il ritmo di aggiornamento resta invariato; la finalizzazione conferma
+  comunque il testo definitivo ricevuto dalla Conversazione.
 
 1.8.28 — SEPARAZIONE VISIVA DI INTUIZIONI E DESIDERI
   Il TAB Intuizioni e il TAB Desideri usano trace_type esplicito;
@@ -1323,9 +1329,22 @@ class FinestraQt(QMainWindow):
             self._fumetti.append(f)
             self._fumetto_stream = f
         self._stream_testo += testo
-        f._testo_pieno = self._stream_testo
-        f._testo_visibile = self._stream_testo
-        f.setText(self._stream_testo)
+
+        # Interpreta progressivamente il Markdown sul testo accumulato.
+        # I delimitatori incompleti restano testo semplice fino alla chiusura:
+        # quando arriva il token finale, il segmento passa al tag b/i.
+        blocchi = _blocchi_markup(self._stream_testo)
+        segmenti = [
+            (pezzo, tag) for blocco in blocchi for pezzo, tag in blocco
+        ]
+        f._testo_pieno = "".join(pezzo for pezzo, _ in segmenti)
+        f._testo_visibile = f._testo_pieno or self._stream_testo
+        f._segmenti_visibili = segmenti or [(self._stream_testo, None)]
+        f._usa_html = any(tag is not None for _, tag in segmenti)
+        f.setTextFormat(
+            Qt.TextFormat.RichText if f._usa_html
+            else Qt.TextFormat.PlainText)
+        self._aggiorna_testo_fumetto(f)
         self._dimensiona_fumetto(f)
         self._lay_chat.activate()
         self._scorri_in_fondo()
