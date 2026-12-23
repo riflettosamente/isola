@@ -1,6 +1,6 @@
-version: 4.00.0
+version: 4.01.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.00.0 — 23-12-2026
+Versione: 4.01.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `e405bbee9a2eda63e94654aa867c48bc65832eb9` su `main`, sorgente del Passaggio 113.
+- Snapshot del codice analizzato: commit `0a30a66de27ee81343dcb427182972733b9290d7` su `main`, sorgente del Passaggio 114.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 113
+STATO CORRENTE — PASSAGGIO 114
+
+- Passaggio 114, `isola_controllore.py` 1.8.7: il report AFK delle attività autonome non ricostruisce più la scelta dai soli metadati dell'episodio. Quando registra la decisione, il Controllore congela nello stesso episodio i dati già usati dal TAB AZIONE: tipo di decisione, attività, frase di Isola, motivazione e stato di avvio. Il dispatcher usa questo snapshot come fonte primaria, con fallback per gli episodi storici.
+- Il messaggio in chat è una sintesi colloquiale in prima persona di quei dati. L'unica informazione aggiunta è l'esito effettivo dell'episodio (completato/interrotto), necessario per non confondere intenzione e risultato. Sono stati esclusi dal report i dettagli separati di consultazione Giardino, durata e orari, così il testo resta aderente alla decisione mostrata nel TAB AZIONE. Il report di riposo usa frase e motivazione registrate e porta il limite della motivazione da 400 a 1200 caratteri.
+- `isola_conversazione.py` 0.5.41: il contesto dei turni `solo_isola=True` con `origine=report_afk` può arrivare a 6000 caratteri; il limite generico di 1600 resta invariato per ogni altro turno.
+- Commit sorgente Passaggio 114: `0a30a66de27ee81343dcb427182972733b9290d7`; blob Controllore `e6b85535dd52e0838e27bc46348c5658629f3238`; blob Conversazione `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e`.
+- Documentazione `VERIFICA.md` aggiornata al Passaggio 114. Refetch e controlli testuali GitHub da completare dopo l'aggiornamento. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 - Passaggio 113, `isola_azioni.py` 0.12.5: allineate l'intestazione descrittiva e la dichiarazione `version:`, rimaste erroneamente a 0.12.4. Il codice della 0.12.5 era già presente: `start_afk()` accetta `attivita_tipo` e registra nell'episodio `giardino` o `generica`. La correzione non cambia il comportamento.
 - Coerenza verificata su GitHub: `isola_customtkinter.pyw` 1.8.41 passa `attivita_tipo`; `isola_controllore.py` 1.8.6 inoltra la callback senza alterare gli argomenti.
