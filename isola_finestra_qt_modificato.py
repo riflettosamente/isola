@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.26
+version: 1.8.27
+
+1.8.27 — SCHEDA ESTESA DELLA DECISIONE AFK
+  La voce Isola nel TAB Azione usa una scheda dedicata con testo a capo,
+  senza colonna numerica e senza QSizePolicy.Ignored nei layout annidati.
 
 1.8.26 — VISUALIZZAZIONE DIRETTA DELLE INTUIZIONI
   Il TAB Intuizioni mostra la sintesi già prodotta dal Motore Cognitivo,
@@ -3867,9 +3871,8 @@ class FinestraQt(QMainWindow):
                     "Attività scelta", attivita_afk,
                     str(afk.get("quando") or ""), QT_OFF,
                     selezionabile=True))
-                lay.addWidget(self._riga_memoria(
-                    "Isola", frase_afk or "—", "", QT_ACCENTO,
-                    selezionabile=True))
+                lay.addWidget(self._scheda_frase_afk(
+                    frase_afk or "—", QT_ACCENTO))
                 if corporeo.get("attiva"):
                     descrizione_corporea = str(corporeo.get("descrizione") or "Attività corporea in corso")
                     partecipanti = ", ".join(corporeo.get("partecipanti") or [])
@@ -4266,6 +4269,42 @@ class FinestraQt(QMainWindow):
                 Qt.TextInteractionFlag.TextSelectableByMouse)
         h.addWidget(num)
         return f
+
+    def _scheda_frase_afk(
+        self, testo: str, striscia: str = QT_ACCENTO
+    ) -> QFrame:
+        """Scheda estesa per la frase di Isola nel pannello Azione AFK.
+
+        La QLabel occupa direttamente la riga, senza colonna numerica o
+        layout verticale annidato. Preferred orizzontale mantiene attivo
+        il calcolo height-for-width del testo a capo nella QScrollArea.
+        """
+        frame = QFrame()
+        frame.setObjectName("scheda")
+        frame.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum
+        )
+        layout = QHBoxLayout(frame)
+        layout.setContentsMargins(0, 8, 12, 8)
+        layout.setSpacing(10)
+        banda = QFrame()
+        banda.setFixedWidth(3)
+        banda.setStyleSheet(
+            f"background: {striscia}; border-radius: 2px;"
+        )
+        layout.addWidget(banda)
+        etichetta = QLabel(str(testo))
+        etichetta.setObjectName("scheda_testo")
+        etichetta.setWordWrap(True)
+        etichetta.setMinimumWidth(0)
+        etichetta.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
+        )
+        etichetta.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        layout.addWidget(etichetta, 1)
+        return frame
 
     def _aggiorna_memoria(
         self, intuizioni: Optional[list[dict]] = None, forza: bool = False
