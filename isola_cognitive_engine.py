@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.35
+version: 0.9.36
+
+0.9.36 — SINTESI DELLE INTUIZIONI IN PRIMA PERSONA
+  Una sola frase breve, limite rispettato senza tagli a metà parola;
+  il consolidamento conserva la formulazione già presente.
 
 0.9.35 — HASH INTEGRALE DELLA RIFLESSIONE
   La riflessione confronta la critica con l'hash del manoscritto originale, inclusi i newline finali.
@@ -3185,9 +3189,15 @@ class IsolaCognitiveEngine:
                 records = self._read_jsonl(self.intuitions_file, strict=True)
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
-            testo_traccia = str(summary or "").strip()[:360]
+            testo_traccia = " ".join(str(summary or "").split())
             if not testo_traccia:
-                testo_traccia = str(thought or "").strip()[:600]
+                testo_traccia = " ".join(str(thought or "").split())
+            if len(testo_traccia) > 180:
+                limite = testo_traccia.rfind(" ", 0, 180)
+                if limite > 0:
+                    testo_traccia = testo_traccia[:limite].rstrip(" ,;:") + "…"
+                else:
+                    testo_traccia = testo_traccia[:180]
             tema_traccia = str(theme or "").strip()[:80]
 
             for record in records:
@@ -3219,7 +3229,10 @@ class IsolaCognitiveEngine:
                 ) + 1
                 record["last_reinforced_at"] = now_iso
                 record["updated_at"] = now_iso
-                record["intuition_desire"] = testo_traccia
+                # Il consolidamento rinforza la traccia, ma non ne riscrive
+                # la formulazione originaria a ogni nuovo pensiero.
+                if not old_text.strip():
+                    record["intuition_desire"] = testo_traccia
                 if tema_traccia:
                     record["theme"] = tema_traccia
                 record["emotion"] = emotion
@@ -4602,7 +4615,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta": "la spinta che lo ha generato, anche nuova",\n'
             ' "spinta_vicina": "la piu vicina tra le note",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
-            ' "sintesi": "riassunto fedele in una o due frasi, senza aggiungere dettagli",\n'
+            ' "sintesi": "UNA SOLA frase breve e fedele in prima persona, massimo 180 caratteri, che esprima il nucleo dell’intuizione senza aggiungere dettagli",\n'
             ' "corpo": "si" | "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -4709,7 +4722,13 @@ class Cognizione(IsolaCognitiveEngine):
         tonalita_free = str(raw.get("tonalita") or "").strip()[:40]
         spinta_free = str(raw.get("spinta") or "").strip()[:40]
         tema = str(raw.get("tema") or "").strip()[:80]
-        sintesi = str(raw.get("sintesi") or "").strip()[:360]
+        sintesi = " ".join(str(raw.get("sintesi") or "").split())
+        if len(sintesi) > 180:
+            limite = sintesi.rfind(" ", 0, 180)
+            if limite > 0:
+                sintesi = sintesi[:limite].rstrip(" ,;:") + "…"
+            else:
+                sintesi = sintesi[:180]
         canon_emotion = (
             self._nearest_known_emotion(str(raw.get("tonalita_vicina") or ""))
             or self._nearest_known_emotion(tonalita_free)
