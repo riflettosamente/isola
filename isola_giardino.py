@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.37.2
+Le note di Emi non sospendono il lavoro: anche un confronto desiderato resta facoltativo.
+Le note già valutate con la vecchia attesa vengono normalizzate senza alterarne decisione o testo.
+
 Versione 1.37.1
 La scrittura dei racconti registra la parte della struttura narrativa sviluppata.
 
@@ -94,7 +98,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.37.0"
+VERSIONE = "1.37.2"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -649,6 +653,11 @@ class ArchivioGiardino:
                 "id": nota_id, "timestamp": timestamp, "testo": nota,
                 "impronta": impronta, "stato": "DA_ESAMINARE",
             })
+            # Una nota ricevuta soddisfa l'eventuale richiesta precedente
+            # di un contributo di Emi: il lavoro può proseguire mentre Isola
+            # valuta autonomamente il contenuto.
+            if metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+                metadati["prossimo_intervento_autoriale"] = "approfondisci"
             try:
                 _scrivi_atomico(percorso, precedente.rstrip() + "\n\n" + blocco)
                 metadati["note_emi"] = registro
@@ -669,6 +678,23 @@ class ArchivioGiardino:
         if solo_pendenti:
             note = [x for x in note if x.get("stato") == "DA_ESAMINARE"]
         return note
+
+    def normalizza_attesa_contributo_dopo_note(self, identificativo: str) -> bool:
+        """Rimuove una vecchia attesa di Emi quando il contributo è già arrivato."""
+        with self._lock_suggestioni:
+            percorso = self._cartella_racconto(identificativo) / "metadati.json"
+            metadati = _leggi_json(percorso)
+            registro = metadati.get("note_emi")
+            if (
+                metadati.get("prossimo_intervento_autoriale") != "chiedi_contributo_emi"
+                or not isinstance(registro, list)
+                or not any(isinstance(x, dict) and x.get("id") for x in registro)
+            ):
+                return False
+            metadati["prossimo_intervento_autoriale"] = "approfondisci"
+            metadati["aggiornato_il"] = _ora_iso()
+            _scrivi_json(percorso, metadati)
+            return True
 
     def applica_valutazione_nota_emi(
         self, identificativo: str, proposta: dict[str, Any],
@@ -699,11 +725,17 @@ class ArchivioGiardino:
                 "stato": decisione.upper(), "decisione": decisione,
                 "motivazione": motivazione, "valutata_il": timestamp,
             })
-            if decisione == "accogli" and metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+            intervento_corrente = metadati.get("prossimo_intervento_autoriale")
+            if decisione == "accogli" and intervento_corrente == "chiedi_contributo_emi":
                 metadati["prossimo_intervento_autoriale"] = "approfondisci"
-            elif decisione == "discuti_con_emi":
-                metadati["prossimo_intervento_autoriale"] = "chiedi_contributo_emi"
-            elif decisione == "mantieni_in_sospeso" and metadati.get("prossimo_intervento_autoriale") == "chiedi_contributo_emi":
+            elif decisione == "discuti_con_emi" and intervento_corrente in {
+                "chiedi_contributo_emi", "approfondisci"
+            }:
+                # Il confronto è una possibilità relazionale, non un gate di scrittura.
+                metadati["prossimo_intervento_autoriale"] = "approfondisci"
+            elif decisione == "mantieni_in_sospeso" and intervento_corrente in {
+                "chiedi_contributo_emi", "approfondisci"
+            }:
                 metadati["prossimo_intervento_autoriale"] = "continua_scrittura"
             diario = cartella / "diario_lavoro.md"
             diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
