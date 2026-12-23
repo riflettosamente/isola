@@ -1542,7 +1542,7 @@ class IsolaCognitiveEngine:
                     if status in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
                         continue
                     text = " ".join(str(record.get("intuition_desire") or "").split())
-                    words = re.findall(r"\\b\\w+\\b", text, flags=re.UNICODE)
+                    words = re.findall(r"\b\w+\b", text, flags=re.UNICODE)
                     if len(text) <= max_chars and len(words) <= max_words:
                         continue
                     record["status"] = "ARCHIVED"
@@ -3504,7 +3504,7 @@ class IsolaCognitiveEngine:
     def _is_micro_intuition(text: str) -> bool:
         """Una micro-intuizione: nucleo autonomo, 4-9 parole, massimo 80 caratteri."""
         value = " ".join(str(text or "").split())
-        words = re.findall(r"\\b\\w+\\b", value, flags=re.UNICODE)
+        words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
         return (
             len(value) <= 80
             and 4 <= len(words) <= 9
@@ -4727,7 +4727,7 @@ class Cognizione(IsolaCognitiveEngine):
             "Sei l'interprete del pensiero di Isola. Ti do un suo pensiero e tu "
             "lo COMPRENDI per senso, non cercando parole chiave. Rispondi solo "
             "con un JSON di questa forma:\n"
-            '{"ha_intuizione": true | false,\n'
+            '{"ha_intuizione": false,\n'
             ' "tonalita": "come la chiameresti tu, anche nuova",\n'
             ' "tonalita_vicina": "la piu vicina tra le note",\n'
             ' "spinta": "solo se ha_intuizione=true; altrimenti stringa vuota",\n'
