@@ -3599,3 +3599,16 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Refetch GitHub finale dei tre file e 13 controlli testuali mirati su 13 superati; confermati versione, parser progressivo, passaggio a RichText, batching invariato e allineamento dei documenti.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test GUI o runtime Windows/LM Studio. La resa visiva e la fluidità vanno confermate nella chat locale.
+
+
+## PASSAGGIO 126 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI (23-12-2026)
+
+- `isola_pianificatore.py` 0.18.9: aggiunto l'intento AFK `annota_sensazione`, distinto da `crea_suggestione` e `consulta`. Il prompt chiarisce che l'appunto può restare autonomo e non deve diventare una suggestione o un racconto.
+- `isola_cognitive_engine.py` 0.9.51: aggiunto `elabora_appunto_sensazione()`, che usa il dossier personale in sola lettura e l'interprete già esistente. Può proporre una nuova scheda o un'aggiunta a una sensazione esistente; l'ID di aggiornamento è verificato rispetto all'elenco disponibile.
+- `isola_customtkinter.pyw` 1.8.49: il worker AFK instrada l'intento verso il Registro delle Sensazioni, conserva il contenuto precedente quando aggiorna una scheda e registra l'operazione.
+- `isola_giardino.py` 1.36.1: il registro Attività ammette creazione e aggiornamento delle sensazioni.
+- `isola_finestra_qt_modificato.py` 1.8.34: il pannello Attività distingue annotazione in corso, appunto salvato e indisponibilità.
+- Gli appunti restano materiali autonomi. Non vengono convertiti automaticamente in suggestioni o manoscritti.
+
+**Verifiche:** refetch GitHub finale e controlli statici testuali da completare.
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
