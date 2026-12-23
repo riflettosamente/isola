@@ -1167,12 +1167,17 @@ class CicloPonte:
                         f"Motivazione: {str(proposta.get('motivazione') or '').strip()}\n"
                         f"Direzione possibile: {str(proposta.get('direzione') or '').strip()}"
                     )[:2000]
-                    archivio.registra_attivita_isola(
-                        operazione="CREAZIONE_SUGGESTIONE", materiale="SUGGESTIONE",
-                        identificativo=str(creata.get("id") or ""), titolo=titolo_creato,
-                        esito="Suggestione creata e salvata", dettagli=lavoro,
-                        episode_id=episode_id,
-                    )
+                    try:
+                        archivio.registra_attivita_isola(
+                            operazione="CREAZIONE_SUGGESTIONE", materiale="SUGGESTIONE",
+                            identificativo=str(creata.get("id") or ""), titolo=titolo_creato,
+                            esito="Suggestione creata e salvata", dettagli=lavoro,
+                            episode_id=episode_id,
+                        )
+                    except Exception:
+                        LOGGER.exception(
+                            "Suggestione salvata, ma registro Attività non aggiornato"
+                        )
                     episodio = getattr(self.azioni, "episode", None)
                     if episodio_corrente() and isinstance(episodio, dict):
                         episodio["risultato_giardino"] = {
