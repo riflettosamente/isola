@@ -30,7 +30,7 @@ PASSAGGIO 148 — REVISIONE MIRATA DEI MANOSCRITTI (23-12-2026)
 - Lo snapshot precedente e il successivo confronto dell'intero manoscritto riutilizzano il sistema esistente. Una revisione integrale resta disponibile quando la criticità non è circoscritta a un solo blocco.
 - Il salvataggio della valutazione critica compensa diario e metadati insieme. La rilettura comparativa successiva confronta l'intero manoscritto ed è applicabile sia alla revisione mirata sia a quella integrale. Nessun modulo o archivio parallelo; temperature e regole delle Note di Emi invariate.
 - Sorgenti: `isola_giardino.py` 1.43.0, `isola_cognitive_engine.py` 0.9.61, `isola_customtkinter.pyw` 1.8.57. Snapshot sorgenti: `35cc2f1273d70f953ff37a878fc240ffaec15574`.
-- I controlli Python, i test di concorrenza/fault-injection, UI e runtime Windows/LM Studio restano da eseguire.
+- Refetch GitHub finale e 14 controlli statici testuali mirati superati (14/14). `py_compile`, `ast.parse`, test automatici, concorrenza/fault-injection, UI e runtime Windows/LM Studio restano da eseguire.
 
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 147 — PULIZIA DEGLI ARTEFATTI INCOMPLETI E DIAGNOSTICA DEGLI SNAPSHOT (23-12-2026)
