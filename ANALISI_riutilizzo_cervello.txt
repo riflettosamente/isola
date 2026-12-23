@@ -1,6 +1,6 @@
-version: 4.25.0
+version: 4.26.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.25.0 — 23-12-2026
+Versione: 4.26.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe` su `main`.
+- Snapshot del codice analizzato: commit `92f562444b21205e234b42b423093508b1782e5f` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+PASSAGGIO 138 — FEEDBACK PERSISTENTE SULLE NOTE DI EMI (23-12-2026)
+
+- isola_giardino.py 1.37.3 conserva separatamente l'avvenuta lettura e lo stato operativo della valutazione. Gli stati IN_CORSO, NON_DISPONIBILE e INTERROTTA non sostituiscono la decisione autoriale: la nota resta DA_ESAMINARE finché Isola non produce e salva una decisione valida.
+- isola_customtkinter.pyw 1.8.56 registra l'avvio della lettura, gli esiti non disponibili e le interruzioni. Una valutazione mancante o non salvabile non diventa un'accettazione implicita e non blocca il lavoro sul racconto.
+- isola_finestra_qt_modificato.py 1.8.43 rende esplicito il feedback per Emi e aggiorna periodicamente la sola scheda delle note quando cambia il registro, senza ricaricare il manoscritto o il diario.
+- Snapshot sorgenti: 92f562444b21205e234b42b423093508b1782e5f.
+
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
 - isola_customtkinter.pyw 1.8.47: quando la decisione AFK e la frase di Isola indicano esplicitamente la creazione di una nuova suggestione, il worker non tenta prima una consultazione casuale di materiale esistente. Raccoglie un dossier, formula una proposta e la salva tramite l'Archivio. La normale consultazione di racconti, suggestioni e sensazioni resta il percorso per le altre decisioni Giardino.
