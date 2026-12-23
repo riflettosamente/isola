@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.53
+version: 1.8.54
+
+1.8.54 — TRACCIABILITÀ DELLA SEZIONE NARRATIVA
+  Registro Attività e pannello del Giardino mostrano la sezione sviluppata
+  sia nella scrittura proposta sia dopo il salvataggio del passaggio.
 
 1.8.53 — FASI NARRATIVE SEPARATE
   Dopo il salvataggio del dossier di ideazione il worker termina la consultazione;
@@ -2208,7 +2212,10 @@ class CicloPonte:
                                     + " conservata."
                                 ),
                                 dettagli=(
-                                    str(proposta_scrittura.get("motivazione") or "")
+                                    "Sezione in sviluppo: "
+                                    + str(proposta_scrittura.get("sezione_in_sviluppo") or "non indicata")
+                                    + "\n"
+                                    + str(proposta_scrittura.get("motivazione") or "")
                                     + "\nPunto di ripresa: "
                                     + str(proposta_scrittura.get("punto_ripresa") or "")
                                 ),
@@ -2220,7 +2227,13 @@ class CicloPonte:
                                 fase=salvataggio_scrittura.get("fase", ""),
                                 motivazione=proposta_scrittura.get("motivazione", ""),
                                 punto_ripresa=proposta_scrittura.get("punto_ripresa", ""),
-                                operazione="Passaggio scritto e salvato nel manoscritto; versione precedente conservata.",
+                                sezione_in_sviluppo=proposta_scrittura.get("sezione_in_sviluppo", ""),
+                                operazione=(
+                                    "Passaggio scritto e salvato nel manoscritto; "
+                                    "sezione: "
+                                    + str(proposta_scrittura.get("sezione_in_sviluppo") or "non indicata")
+                                    + "; versione precedente conservata."
+                                ),
                             )
 
                             # La rilettura avviene sul manoscritto appena salvato,
