@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.37.3
+Le note registrano quando Isola le ha lette, la valutazione in corso e gli eventuali impedimenti.
+Il feedback resta visibile anche se la valutazione non viene completata.
+
 Versione 1.37.2
 Le note di Emi non sospendono il lavoro: anche un confronto desiderato resta facoltativo.
 Le note già valutate con la vecchia attesa vengono normalizzate senza alterarne decisione o testo.
@@ -695,6 +699,43 @@ class ArchivioGiardino:
             metadati["aggiornato_il"] = _ora_iso()
             _scrivi_json(percorso, metadati)
             return True
+
+    def aggiorna_stato_valutazione_nota_emi(
+        self, identificativo: str, nota_id: str, *,
+        stato: str, dettaglio: str = "",
+    ) -> dict[str, Any]:
+        """Registra lettura e stato operativo senza decidere l'esito autoriale."""
+        stato = str(stato or "").strip().upper()
+        ammessi = {"IN_CORSO", "NON_DISPONIBILE", "INTERROTTA"}
+        if stato not in ammessi:
+            raise ValueError("Stato della valutazione non valido.")
+        with self._lock_suggestioni:
+            percorso = self._cartella_racconto(identificativo) / "metadati.json"
+            metadati = _leggi_json(percorso)
+            registro = metadati.get("note_emi")
+            if not isinstance(registro, list):
+                raise ErroreGiardino("Registro delle note di Emi non disponibile.")
+            voce = next(
+                (x for x in registro if isinstance(x, dict) and x.get("id") == nota_id),
+                None,
+            )
+            if not voce or voce.get("stato") != "DA_ESAMINARE":
+                raise ErroreGiardino("La nota non è più in attesa di valutazione.")
+            timestamp = _ora_iso()
+            voce["letta_il"] = voce.get("letta_il") or timestamp
+            voce["valutazione_stato"] = stato
+            voce["valutazione_aggiornata_il"] = timestamp
+            if stato == "IN_CORSO":
+                voce.pop("dettaglio_valutazione", None)
+            else:
+                voce["dettaglio_valutazione"] = str(dettaglio or "").strip()[:1000]
+            metadati["note_emi"] = registro
+            metadati["aggiornato_il"] = timestamp
+            _scrivi_json(percorso, metadati)
+            return {
+                "nota_id": nota_id, "stato": stato,
+                "letta_il": voce["letta_il"], "timestamp": timestamp,
+            }
 
     def applica_valutazione_nota_emi(
         self, identificativo: str, proposta: dict[str, Any],
