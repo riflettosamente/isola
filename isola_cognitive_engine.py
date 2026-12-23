@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.48
+version: 0.9.49
+
+0.9.49 — GATE TEMPORALE ESPLICITO PER IL GIARDINO AFK
+  Le operazioni narrative AFK possono superare la soglia generale dei
+  Pensieri solo con un cancel_check attivo; il ritorno di Emi continua
+  ad annullare il lavoro. I fallimenti narrativi espongono cause nel log.
 
 0.9.47 — VALUTAZIONE ROBUSTA DELLE SUGGESTIONI AFK
   La valutazione usa JSON Schema, un budget più ampio e un retry
@@ -2184,10 +2189,36 @@ class IsolaCognitiveEngine:
             "richiede_salvataggio_esplicito": True,
         }
 
+    def _blocco_operazione_narrativa(
+        self,
+        *,
+        operazione: str,
+        cancel_check: Optional[Callable[[], bool]],
+        afk_giardino: bool,
+    ) -> bool:
+        """Applica il gate corretto senza confondere AFK Giardino e Pensieri."""
+        if afk_giardino and not callable(cancel_check):
+            LOGGER_COGNIZIONE.warning(
+                "%s bloccata: AFK Giardino senza controllo di annullamento",
+                operazione,
+            )
+            return True
+        if callable(cancel_check) and cancel_check():
+            LOGGER_COGNIZIONE.info("%s interrotta: episodio AFK annullato", operazione)
+            return True
+        if not afk_giardino and self.is_locked_by_webui():
+            LOGGER_COGNIZIONE.info(
+                "%s sospesa: soglia generale dei Pensieri non ancora superata",
+                operazione,
+            )
+            return True
+        return False
+
     def idea_progetto_racconto(
         self, contesto: dict[str, Any],
         dossier: Optional[dict[str, Any]] = None,
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Formula il dossier di ideazione senza scrivere il manoscritto."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2201,7 +2232,11 @@ class IsolaCognitiveEngine:
         innesco = str(contesto.get("innesco") or "").strip()
         if not identificativo or not titolo or fase not in {"INNESCO", "IDEAZIONE"} or not innesco:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Ideazione del racconto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         materiali = ""
         if isinstance(dossier, dict) and dossier.get("sola_lettura") is True:
@@ -2232,7 +2267,14 @@ class IsolaCognitiveEngine:
             "temperature": 0.35, "max_tokens": 1500, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito:
+            LOGGER_COGNIZIONE.warning("Ideazione del racconto senza risposta dal servizio LLM")
+            return None
+        if self._blocco_operazione_narrativa(
+            operazione="Ideazione del racconto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -2247,6 +2289,12 @@ class IsolaCognitiveEngine:
         questioni = dati.get("questioni_aperte")
         if (not all(campi.values()) or not isinstance(personaggi, list) or not personaggi
                 or not isinstance(questioni, list)):
+            mancanti = [nome for nome, valore in campi.items() if not valore]
+            LOGGER_COGNIZIONE.warning(
+                "Ideazione del racconto incompleta: campi_mancanti=%s, personaggi_validi=%s, questioni_valide=%s",
+                mancanti, bool(isinstance(personaggi, list) and personaggi),
+                isinstance(questioni, list),
+            )
             return None
         blocchi = [f"# Ideazione: {titolo}", "## Logline", campi["logline"],
                    "## Tema e domanda narrativa", campi["tema"], "## Trama",
@@ -2293,6 +2341,7 @@ class IsolaCognitiveEngine:
         self, contesto: dict[str, Any],
         dossier: Optional[dict[str, Any]] = None,
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Propone un singolo passaggio narrativo senza modificare il manoscritto."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2309,7 +2358,11 @@ class IsolaCognitiveEngine:
             return None
         if prossima_azione not in {"continua_scrittura", "approfondisci"}:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Scrittura del passaggio narrativo",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         materiali = ""
         if isinstance(dossier, dict) and dossier.get("sola_lettura") is True:
@@ -2363,7 +2416,14 @@ class IsolaCognitiveEngine:
             "temperature": 0.2, "max_tokens": 2200, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito:
+            LOGGER_COGNIZIONE.warning("Passaggio narrativo senza risposta dal servizio LLM")
+            return None
+        if self._blocco_operazione_narrativa(
+            operazione="Scrittura del passaggio narrativo",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -2374,7 +2434,10 @@ class IsolaCognitiveEngine:
         motivazione = str(dati.get("motivazione") or "").strip()[:1200]
         punto = str(dati.get("punto_ripresa") or "").strip()[:500]
         if not testo or len(testo) > 6000 or not motivazione or not punto:
-            LOGGER_COGNIZIONE.info("Passaggio narrativo incompleto o oltre i limiti")
+            LOGGER_COGNIZIONE.warning(
+                "Passaggio narrativo incompleto o oltre i limiti: testo=%s, caratteri=%d, motivazione=%s, punto_ripresa=%s",
+                bool(testo), len(testo), bool(motivazione), bool(punto),
+            )
             return None
         return {
             "id": identificativo, "titolo": titolo, "testo": testo,
@@ -3031,6 +3094,7 @@ class IsolaCognitiveEngine:
         self,
         contesto: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Rilegge e valuta una suggestione senza modificarne l'archivio.
 
@@ -3048,7 +3112,11 @@ class IsolaCognitiveEngine:
         evoluzione = str(contesto.get("evoluzione") or "").strip()
         if not identificativo or not titolo or not contenuto:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Valutazione della suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
 
         fonti = metadati.get("fonti")
@@ -3121,7 +3189,11 @@ class IsolaCognitiveEngine:
         }
         dati = None
         for tentativo, budget in enumerate((1000, 1600), start=1):
-            if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            if self._blocco_operazione_narrativa(
+                operazione="Valutazione della suggestione",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
                 return None
             payload = {
                 "model": self._active_model_name(),
@@ -3135,7 +3207,14 @@ class IsolaCognitiveEngine:
                 "stream": False,
             }
             esito = self.llm.interprete(payload, cancel_check=cancel_check)
-            if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+            if not esito:
+                LOGGER_COGNIZIONE.warning("Valutazione suggestione senza risposta dal servizio LLM")
+                return None
+            if self._blocco_operazione_narrativa(
+                operazione="Valutazione della suggestione",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
                 return None
             risposta = self._coerce_message_content(
                 (esito.get("message") or {}).get("content")
