@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.58
+version: 0.9.59
+
+0.9.59 — JSON STRUTTURATO E RETRY PER IDEAZIONE E SCRITTURA
+  Ideazione e passaggi narrativi usano JSON Schema strict e ripetono
+  una sola volta la richiesta, con budget maggiore, solo se LM Studio
+  segnala finish_reason=length. Le cancellazioni AFK restano rispettate.
 
 0.9.58 — RIMOZIONE DELLA DOPPIA IDEAZIONE NEL PROMPT NARRATIVO
   scrivi_passaggio_racconto() passa il dossier di ideazione una sola volta,
@@ -2502,26 +2507,95 @@ class IsolaCognitiveEngine:
             f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
             f"\n\nMATERIALI INTERIORI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente.'}"
         )
-        payload = {
-            "model": self._active_model_name(),
-            "messages": [{"role": "system", "content": system_prompt},
-                         {"role": "user", "content": user_content}],
-            "temperature": 0.35, "max_tokens": 1500, "stream": False,
+        response_schema = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "ideazione_racconto",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "logline": {"type": "string"},
+                        "tema": {"type": "string"},
+                        "trama": {"type": "string"},
+                        "personaggi": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "nome": {"type": "string"},
+                                    "ruolo": {"type": "string"},
+                                    "desiderio": {"type": "string"},
+                                    "conflitto": {"type": "string"},
+                                },
+                                "required": ["nome", "ruolo", "desiderio", "conflitto"],
+                                "additionalProperties": False,
+                            },
+                        },
+                        "ambientazione": {"type": "string"},
+                        "punto_di_vista": {"type": "string"},
+                        "voce_stile": {"type": "string"},
+                        "struttura": {"type": "string"},
+                        "questioni_aperte": {"type": "array", "items": {"type": "string"}},
+                        "motivazione": {"type": "string"},
+                        "prossimo_passaggio": {"type": "string"},
+                    },
+                    "required": [
+                        "logline", "tema", "trama", "personaggi", "ambientazione",
+                        "punto_di_vista", "voce_stile", "struttura",
+                        "questioni_aperte", "motivazione", "prossimo_passaggio",
+                    ],
+                    "additionalProperties": False,
+                },
+            },
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito:
-            LOGGER_COGNIZIONE.warning("Ideazione del racconto senza risposta dal servizio LLM")
-            return None
-        if self._blocco_operazione_narrativa(
-            operazione="Ideazione del racconto",
-            cancel_check=cancel_check,
-            afk_giardino=afk_giardino,
-        ):
-            return None
-        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
-        dati = self._extract_json_object(fix_mojibake(risposta))
+        dati = None
+        for tentativo, budget in enumerate((1500, 2400), start=1):
+            if self._blocco_operazione_narrativa(
+                operazione="Ideazione del racconto",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            payload = {
+                "model": self._active_model_name(),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.35,
+                "max_tokens": budget,
+                "response_format": response_schema,
+                "stream": False,
+            }
+            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            if not esito:
+                LOGGER_COGNIZIONE.warning("Ideazione del racconto senza risposta dal servizio LLM")
+                return None
+            if self._blocco_operazione_narrativa(
+                operazione="Ideazione del racconto",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            risposta = self._coerce_message_content(
+                (esito.get("message") or {}).get("content")
+            )
+            dati = self._extract_json_object(fix_mojibake(risposta))
+            if isinstance(dati, dict):
+                break
+            finish_reason = str(esito.get("finish_reason") or "").casefold()
+            if finish_reason != "length" or tentativo == 2:
+                LOGGER_COGNIZIONE.info(
+                    "Ideazione del racconto non valida (tentativo %d, finish_reason=%s)",
+                    tentativo, finish_reason or "non disponibile",
+                )
+                return None
+            LOGGER_COGNIZIONE.warning(
+                "Ideazione del racconto troncata; riprovo con %d token", 2400
+            )
         if not isinstance(dati, dict):
-            LOGGER_COGNIZIONE.info("Ideazione del racconto priva di JSON valido")
+            LOGGER_COGNIZIONE.info("Ideazione del racconto priva di JSON strutturato")
             return None
         campi = {k: str(dati.get(k) or "").strip() for k in (
             "logline", "tema", "trama", "ambientazione", "punto_di_vista",
@@ -2664,28 +2738,74 @@ class IsolaCognitiveEngine:
             f"NOTE DI EMI ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}\n\n"
             f"MATERIALI INTERIORI E DOCUMENTI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente disponibile.'}"
         )
-        payload = {
-            "model": self._active_model_name(),
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": 0.2, "max_tokens": 2200, "stream": False,
+        response_schema = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "passaggio_narrativo",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "testo": {"type": "string"},
+                        "motivazione": {"type": "string"},
+                        "punto_ripresa": {"type": "string"},
+                        "sezione_in_sviluppo": {"type": "string"},
+                    },
+                    "required": [
+                        "testo", "motivazione", "punto_ripresa",
+                        "sezione_in_sviluppo",
+                    ],
+                    "additionalProperties": False,
+                },
+            },
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito:
-            LOGGER_COGNIZIONE.warning("Passaggio narrativo senza risposta dal servizio LLM")
-            return None
-        if self._blocco_operazione_narrativa(
-            operazione="Scrittura del passaggio narrativo",
-            cancel_check=cancel_check,
-            afk_giardino=afk_giardino,
-        ):
-            return None
-        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
-        dati = self._extract_json_object(fix_mojibake(risposta))
+        dati = None
+        for tentativo, budget in enumerate((2200, 3200), start=1):
+            if self._blocco_operazione_narrativa(
+                operazione="Scrittura del passaggio narrativo",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            payload = {
+                "model": self._active_model_name(),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.2,
+                "max_tokens": budget,
+                "response_format": response_schema,
+                "stream": False,
+            }
+            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            if not esito:
+                LOGGER_COGNIZIONE.warning("Passaggio narrativo senza risposta dal servizio LLM")
+                return None
+            if self._blocco_operazione_narrativa(
+                operazione="Scrittura del passaggio narrativo",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            risposta = self._coerce_message_content(
+                (esito.get("message") or {}).get("content")
+            )
+            dati = self._extract_json_object(fix_mojibake(risposta))
+            if isinstance(dati, dict):
+                break
+            finish_reason = str(esito.get("finish_reason") or "").casefold()
+            if finish_reason != "length" or tentativo == 2:
+                LOGGER_COGNIZIONE.info(
+                    "Passaggio narrativo non valido (tentativo %d, finish_reason=%s)",
+                    tentativo, finish_reason or "non disponibile",
+                )
+                return None
+            LOGGER_COGNIZIONE.warning(
+                "Passaggio narrativo troncato; riprovo con %d token", 3200
+            )
         if not isinstance(dati, dict):
-            LOGGER_COGNIZIONE.info("Passaggio narrativo privo di JSON valido")
+            LOGGER_COGNIZIONE.info("Passaggio narrativo privo di JSON strutturato")
             return None
         testo = str(dati.get("testo") or "").strip()
         motivazione = str(dati.get("motivazione") or "").strip()[:1200]
