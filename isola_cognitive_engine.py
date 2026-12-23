@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.49
+version: 0.9.50
+
+0.9.50 — CREAZIONE DI SUGGESTIONI NEL GIARDINO AFK
+  L'elaborazione di una nuova suggestione usa il gate AFK dedicato,
+  con controllo di annullamento prima e dopo la chiamata al servizio LLM.
 
 0.9.49 — GATE TEMPORALE ESPLICITO PER IL GIARDINO AFK
   Le operazioni narrative AFK possono superare la soglia generale dei
@@ -1979,6 +1983,7 @@ class IsolaCognitiveEngine:
         self,
         dossier: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Elabora una proposta narrativa senza salvarla né iniziare un racconto.
 
@@ -1992,7 +1997,11 @@ class IsolaCognitiveEngine:
         fonti = dossier.get("fonti")
         if not tema or not contesto or not isinstance(fonti, list) or not fonti:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Elaborazione di una nuova suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
 
         riferimenti = []
@@ -2047,7 +2056,11 @@ class IsolaCognitiveEngine:
             "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Elaborazione di una nuova suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         contenuto = self._coerce_message_content(
             (esito.get("message") or {}).get("content")
