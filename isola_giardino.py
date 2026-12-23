@@ -187,7 +187,6 @@ def _lock_condiviso_archivio(radice: Path) -> threading.RLock:
 def _sincronizzato(metodo):
     """Serializza letture e scritture di un archivio, consentendo chiamate annidate."""
     @wraps(metodo)
-    @_sincronizzato
     def esegui(self, *args, **kwargs):
         with self._lock_archivio:
             return metodo(self, *args, **kwargs)
