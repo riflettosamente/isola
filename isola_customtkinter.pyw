@@ -2193,7 +2193,10 @@ class CicloPonte:
                             "SCRITTURA_PROPOSTA", materiale, titolo,
                             motivazione=proposta_scrittura.get("motivazione", ""),
                             punto_ripresa=proposta_scrittura.get("punto_ripresa", ""),
-                            operazione="Nuovo passaggio pronto; Isola verifica che il manoscritto sia ancora quello letto.",
+                            sezione_in_sviluppo=proposta_scrittura.get("sezione_in_sviluppo", ""),
+                            operazione="Nuovo passaggio pronto; sezione: "
+                            + str(proposta_scrittura.get("sezione_in_sviluppo") or "non indicata")
+                            + ". Isola verifica che il manoscritto sia ancora quello letto.",
                         )
                         if not annullata():
                             pubblica(
