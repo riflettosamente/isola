@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `a016af014b1bbceaacdc2ee9ebd9445641f62f13`.
+**Snapshot codice verificato:** `a4f945da587216381e7e62dbfdd094255f03b903`.
 **Ultimo passaggio:** Passaggio 135, leggibilità e copia delle attività del Giardino.
 
 | File | Versione | Blob SHA |
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.56 | `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0` |
-| `isola_finestra_qt_modificato.py` | 1.8.39 | `483e7716cfcb82b6c4bc944d067b82e86287b1af` |
+| `isola_finestra_qt_modificato.py` | 1.8.40 | `a570d63dc108cc182b54370cc332154c3853763c` |
 | `isola_giardino.py` | 1.37.1 | `6a5d577b3dd45fdc4dc3311d9c5de2d2884e9718` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.54 | `8fd859d2d3aaf11f1c5a8b8cc0f05dfedf018482` |
