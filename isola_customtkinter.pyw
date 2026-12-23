@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.56
+version: 1.8.57
+
+1.8.57 — REVISIONE MIRATA DEI RACCONTI
+  Il worker applica la sostituzione locale quando Isola ha scelto un blocco verificato;
+  la rilettura comparativa successiva continua a riguardare l'intero manoscritto.
 
 1.8.56 — FEEDBACK PERSISTENTE SULLE NOTE DI EMI
   La lettura, la valutazione in corso e gli impedimenti sono registrati nell'archivio;
@@ -2019,8 +2023,14 @@ class CicloPonte:
                                     "SALVATAGGIO_REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
                                     operazione="Isola conserva la versione precedente e applica la revisione.",
                                 )
-                                salvataggio_revisione = esegui_operazione_giardino(archivio.applica_revisione_manoscritto, 
-                                    contesto_revisione, proposta_revisione
+                                if proposta_revisione.get("stato") == "REVISIONE_MIRATA_NON_SALVATA":
+                                    applicatore = getattr(archivio, "applica_revisione_mirata_manoscritto", None)
+                                    if not callable(applicatore):
+                                        raise RuntimeError("Applicatore della revisione mirata non disponibile.")
+                                else:
+                                    applicatore = archivio.applica_revisione_manoscritto
+                                salvataggio_revisione = esegui_operazione_giardino(
+                                    applicatore, contesto_revisione, proposta_revisione
                                 )
                                 esegui_operazione_giardino(archivio.registra_attivita_isola, 
                                     operazione="REVISIONE_RACCONTO", materiale="RACCONTO",
@@ -2042,7 +2052,12 @@ class CicloPonte:
                                     versione_precedente=salvataggio_revisione.get("versione_precedente", ""),
                                     motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
                                     elementi_preservati=proposta_revisione.get("elementi_preservati", []),
-                                    operazione="Revisione salvata. La versione precedente è conservata; il manoscritto attende la rilettura comparativa.",
+                                    operazione=(
+                                        "Revisione mirata salvata: il resto del manoscritto è stato preservato. "
+                                        "La versione precedente è conservata; attende la rilettura comparativa."
+                                        if proposta_revisione.get("stato") == "REVISIONE_MIRATA_NON_SALVATA"
+                                        else "Revisione integrale salvata. La versione precedente è conservata; il manoscritto attende la rilettura comparativa."
+                                    ),
                                 )
                         elif not annullata():
                             pubblica(
