@@ -1009,7 +1009,7 @@ class Conversazione:
                             f"{percorso.stem}_*.jsonl"
                         )
                         if re.fullmatch(
-                            rf"{re.escape(percorso.stem)}_\\d{{8}}_\\d{{6}}(?:_\\d+)?\\.jsonl",
+                            rf"{re.escape(percorso.stem)}_\d{{8}}_\d{{6}}(?:_\d+)?\.jsonl",
                             candidato.name,
                         )
                     ),
