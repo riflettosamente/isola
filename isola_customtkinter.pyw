@@ -2038,6 +2038,7 @@ class CicloPonte:
                       str(getattr(event, "reason", "") or "")
                       if event is not None else "")
             ctrl = getattr(self, "_controllore", None)
+            decisione_registrata = False
             if ctrl is not None and hasattr(ctrl, "registra_decisione_afk"):
                 try:
                     ctrl.registra_decisione_afk(
@@ -2051,6 +2052,7 @@ class CicloPonte:
                             str(getattr(event, "episode_id", "") or "")
                             if avviata else ""
                         ))
+                    decisione_registrata = True
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
@@ -2058,7 +2060,8 @@ class CicloPonte:
             # condivisa già in corso: riusa la coda delle voci AFK e
             # comunica a Emi la decisione già visibile nel TAB AZIONE.
             riposo_autonomo = (
-                decisione == "tempo_libero"
+                decisione_registrata
+                and decisione == "tempo_libero"
                 and esito.get("azione") is False
                 and esito.get("azione_originale") is False
                 and not causa_tecnica
