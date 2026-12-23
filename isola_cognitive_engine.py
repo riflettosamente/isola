@@ -7,6 +7,8 @@ version: 0.9.39
   L'interprete può dichiarare esplicitamente che un pensiero non contiene
   intuizioni; le vere tracce diventano micro-formulazioni di 4-9 parole.
   Le vecchie voci lunghe vengono archiviate senza cancellarne il testo.
+
+0.9.38 — ROBUSTEZZA JSON, BUDGET E ARCHIVI
   Aumentati i budget narrativi; validazione finale con schema esplicito,
   normalizzazione accentata e limiti di contesto prudenti. Sincronizzati
   gli archivi JSONL e corretti edge case di ID, file e prompt.
