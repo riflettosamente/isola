@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `2fd030c7f824105e6a6a993a86f8fe43e9584b2e` (report AFK Giardino completo, snapshot sincronizzato e frase obbligatoria, Passaggio 115).
-**Ultimo passaggio:** Passaggio 115, report AFK completo e sincronizzato con il TAB AZIONE e il risultato del Giardino.
+**Snapshot codice verificato:** `90dc75b3aefb1ab2dfd5f6b60cfd1094552b9498`.
+**Ultimo passaggio:** Passaggio 116, fallback del report Giardino, retry vincolato all'identità dell'episodio e conservazione degli a capo nell'estratto.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -12,13 +12,23 @@
 | `isola_cognitive_engine.py` | 0.9.45 | `3e8b1428da70979866155973ff6d3e4d75a9d58d` |
 | `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
-| `isola_controllore.py` | 1.8.8 | `0428798b3dede1a5205e405251faf01414d8a861` |
-| `isola_customtkinter.pyw` | 1.8.42 | `5da20be0f2b318249e6cf104bb241475f249b3d6` |
+| `isola_controllore.py` | 1.8.9 | `2acacd4f605f45681842972f97e51681dfec12e8` |
+| `isola_customtkinter.pyw` | 1.8.43 | `e09b28e0c72bb41a4fea0c9afe27bc2957316d33` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 116 — resilienza del report Giardino e fedeltà dell'estratto (23-12-2026)
+
+- `isola_controllore.py` 1.8.9: il report Giardino non richiede più obbligatoriamente lo snapshot `report_afk_decisione`. Se la registrazione della decisione non è riuscita, usa i dati effettivi ancora presenti nell'episodio (obiettivo, frase, piano ed esito) come fallback; non inventa una consultazione e include il materiale soltanto se `risultato_giardino.completata` è vero.
+- Aggiunto `_clip_testo_multilinea()`, dedicato agli estratti: normalizza gli spazi all'interno di ciascuna riga ma conserva i ritorni a capo. Il clipping compatto generale resta invariato.
+- Il prompt del report chiede esplicitamente di menzionare tipo, titolo e contenuto del materiale effettivamente letto, mantenendoli distinti dalla decisione iniziale.
+- `isola_customtkinter.pyw` 1.8.43: il retry non dipende più dal successo di `registra_decisione_afk()`. Prima di pubblicare confronta l'ID dell'evento con quello dell'episodio ancora corrente; se non coincidono, non pubblica e registra un warning.
+- I limiti delle intuizioni/desideri e il budget di 80 token della seconda sintesi restano invariati.
+- Refetch GitHub e controlli statici testuali da completare dopo il commit documentale.
+- Non eseguiti `py_compile`, test automatici, test GUI, test concorrenti o runtime Windows/LM Studio.
 
 ## Passaggio 115 — report Giardino completo, snapshot sincronizzato e frase AFK obbligatoria (23-12-2026)
 
