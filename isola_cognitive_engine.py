@@ -2582,9 +2582,9 @@ class IsolaCognitiveEngine:
                 (esito.get("message") or {}).get("content")
             )
             dati = self._extract_json_object(fix_mojibake(risposta))
-            if isinstance(dati, dict):
-                break
             finish_reason = str(esito.get("finish_reason") or "").casefold()
+            if isinstance(dati, dict) and finish_reason != "length":
+                break
             if finish_reason != "length" or tentativo == 2:
                 LOGGER_COGNIZIONE.info(
                     "Ideazione del racconto non valida (tentativo %d, finish_reason=%s)",
@@ -2792,9 +2792,9 @@ class IsolaCognitiveEngine:
                 (esito.get("message") or {}).get("content")
             )
             dati = self._extract_json_object(fix_mojibake(risposta))
-            if isinstance(dati, dict):
-                break
             finish_reason = str(esito.get("finish_reason") or "").casefold()
+            if isinstance(dati, dict) and finish_reason != "length":
+                break
             if finish_reason != "length" or tentativo == 2:
                 LOGGER_COGNIZIONE.info(
                     "Passaggio narrativo non valido (tentativo %d, finish_reason=%s)",
