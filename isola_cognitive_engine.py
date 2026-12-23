@@ -83,7 +83,7 @@ version: 0.9.51
 
 0.9.26 — CONTESTO NARRATIVO E DOSSIER DI INNESCO
   Le riletture di un racconto in pausa ricevono anche il dossier innesco;
-  i separatori testuali sono newline effettivi, non sequenze letterali \\n.
+  i separatori testuali sono newline effettivi, non sequenze letterali \n.
 
 0.9.25 — SCELTA AUTORIALE DI SVILUPPARE UNA SUGGESTIONE
   La valutazione può scegliere di avviare un progetto narrativo in fase INNESCO.
@@ -2034,11 +2034,11 @@ class IsolaCognitiveEngine:
             '"categoria":"categoria facoltativa","fonti_utilizzate":["riferimento esatto"]}.'
         )
         user_content = (
-            f"Tema o intenzione di partenza: {tema[:240]}\\n\\n"
-            "Fonti disponibili:\\n" + "\\n".join(f"- {x}" for x in riferimenti)
-            + "\\n\\nSensazioni già disponibili (usa soltanto un ID esatto):\\n"
-            + ("\\n".join(f"- {x['id']} | {x['titolo']}" for x in esistenti) or "- Nessuna")
-            + "\\n\\nMateriali personali raccolti da Isola:\\n" + contesto[:9000]
+            f"Tema o intenzione di partenza: {tema[:240]}\n\n"
+            "Fonti disponibili:\n" + "\n".join(f"- {x}" for x in riferimenti)
+            + "\n\nSensazioni già disponibili (usa soltanto un ID esatto):\n"
+            + ("\n".join(f"- {x['id']} | {x['titolo']}" for x in esistenti) or "- Nessuna")
+            + "\n\nMateriali personali raccolti da Isola:\n" + contesto[:9000]
         )
         payload = {
             "model": self._active_model_name(),
