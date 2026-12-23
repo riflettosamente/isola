@@ -2,6 +2,10 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.8.40
 
+1.8.40 — RETENTION DEGLI ARCHIVI EVENTO
+  La shell conserva solo le ultime 500 righe dei log posizione e rifiuti,
+  leggendo la coda del file senza caricare tutto lo storico.
+
 1.8.38 — MOTIVAZIONE DELLE DECISIONI AFK
   Conserva la motivazione di Gemma nella memoria AFK e distingue nel log
   il riposo scelto, l'attività incompleta e il rifiuto del motore.
@@ -327,7 +331,7 @@ from isola_cognitive_engine import (
 )
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
-from isola_memoria import Memoria, leggi_jsonl
+from isola_memoria import Memoria
 from isola_controllore import Controllore, avvia_worker_condiviso
 
 
@@ -397,6 +401,7 @@ def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
             return [riga.decode("utf-8") for riga in righe[-massimo:]]
     except FileNotFoundError:
         return []
+
 
 class CicloPonte:
     """Polling del ponte chat -> azioni. NESSUN widget, NESSUN Tkinter.
@@ -618,16 +623,6 @@ class CicloPonte:
             self._append_jsonl_limitato(percorso, record)
         except OSError:
             LOGGER.exception("Registrazione del rifiuto fallita")
-
-    @staticmethod
-    def _scrivi_jsonl(percorso: Path, records: list) -> None:
-        testo = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
-        tmp = percorso.with_suffix(percorso.suffix + ".tmp")
-        try:
-            tmp.write_text(testo, encoding="utf-8")
-            tmp.replace(percorso)
-        except OSError:
-            LOGGER.exception("Scrittura dei rifiuti fallita")
 
     # ------------------------------------------------------------------
     # FASE 3 — PERCEZIONE E MOVIMENTO VERSO IL RUMORE
