@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.4
+version: 1.8.5
+
+1.8.5 — SEPARAZIONE DELLE TRACCE INTERIORI
+  Il Controllore distingue desideri e intuizioni tramite trace_type,
+  mantenendo la lettura compatibile con i record storici senza tipo.
 
 1.8.4 — MOTIVAZIONE E CAUSA DELLE DECISIONI AFK
   La memoria breve AFK conserva la motivazione di Gemma e l'eventuale
@@ -1437,13 +1441,18 @@ class Controllore:
         except OSError:
             return []
 
-    def desideri(self, intuizioni: Optional[list[dict]] = None) -> list[dict]:
-        """Desideri e impulsi: tracce con categoria DESIDERIO.
+    @staticmethod
+    def _e_desiderio(record: dict) -> bool:
+        """Il tipo esplicito prevale; le categorie restano fallback legacy."""
+        tipo = str(record.get("trace_type") or "").strip().upper()
+        if tipo in ("INTUIZIONE", "DESIDERIO"):
+            return tipo == "DESIDERIO"
+        categoria = str(record.get("category") or "").strip().upper()
+        libero = str(record.get("category_free") or "").strip().upper()
+        return categoria == "DESIDERIO" or libero == "DESIDERIO"
 
-        Le lette da isola_stato_interiore.txt sono gia' pronte; qui si
-        integrano con le tracce archiviate di categoria DESIDERIO, che
-        sono la fonte completa.
-        """
+    def desideri(self, intuizioni: Optional[list[dict]] = None) -> list[dict]:
+        """Desideri attivi, distinti dalle intuizioni anche nell'archivio condiviso."""
         fuori = []
         archivio = self.intuizioni() if intuizioni is None else intuizioni
         if archivio is None:
@@ -1454,9 +1463,7 @@ class Controllore:
             stato = str(record.get("status") or "AVAILABLE").upper()
             if stato in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
                 continue
-            categoria = str(record.get("category") or "")
-            libero = str(record.get("category_free") or "")
-            if categoria == "DESIDERIO" or libero.upper() == "DESIDERIO":
+            if self._e_desiderio(record):
                 fuori.append(record)
 
         # La cache contiene solo sintesi di desideri: elimina le voci e i
@@ -1489,14 +1496,15 @@ class Controllore:
             pensieri = conta_jsonl(Path(self.cognizione.thoughts_file))
         archivio = self.intuizioni() if intuizioni is None else intuizioni
         archivio = archivio or []
+        sole_intuizioni = [r for r in archivio if not self._e_desiderio(r)]
         per_stato = {s: 0 for s in STATI_INTUIZIONE}
-        for record in archivio:
+        for record in sole_intuizioni:
             stato = str(record.get("status") or "AVAILABLE")
             per_stato[stato] = per_stato.get(stato, 0) + 1
         return {
             "messaggi": int(messaggi.get("totale", 0)),
             "pensieri": pensieri,
-            "intuizioni": len(archivio),
+            "intuizioni": len(sole_intuizioni),
             "per_stato": per_stato,
             "desideri": len(self.desideri(archivio)),
             "tracce_aperte": len(self.stato_interiore()),
