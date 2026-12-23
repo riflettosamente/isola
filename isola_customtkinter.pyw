@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.37
+version: 1.8.38
+
+1.8.38 — MOTIVAZIONE DELLE DECISIONI AFK
+  Conserva la motivazione di Gemma nella memoria AFK e distingue nel log
+  il riposo scelto, l'attività incompleta e il rifiuto del motore.
 
 1.8.37 — VALIDAZIONE FINALE ATOMICA
   Archivio registra esito e attività insieme, propagando episode_id; rimossa la seconda scrittura dal worker.
@@ -1902,6 +1906,10 @@ class CicloPonte:
             attivita_tipo = str(esito.get("attivita_tipo") or "generica")
             attivita = str(esito.get("attivita") or "").strip()
             frase = str(esito.get("frase") or "").strip() or attivita
+            motivazione = str(esito.get("motivazione") or "").strip()
+            causa_tecnica = str(esito.get("causa_tecnica") or "").strip()
+            if esito.get("azione_originale") is True and not attivita and not causa_tecnica:
+                causa_tecnica = "attivita_vuota"
             # Se il contatto è già attivo e Gemma sceglie di mantenerlo,
             # registriamo la decisione senza creare un episodio artificiale.
             if stato_corporeo_corrente.get("attiva") and decisione == "condivisa":
@@ -1980,6 +1988,7 @@ class CicloPonte:
                     ctrl.registra_decisione_afk(
                         decisione, attivita, frase,
                         avviata=avviata, motivo=motivo,
+                        motivazione=motivazione, causa_tecnica=causa_tecnica,
                         mantenuta=bool(stato_corporeo_corrente.get("attiva")
                                        and decisione == "condivisa"),
                         episode_id=(
@@ -1990,8 +1999,32 @@ class CicloPonte:
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
             if not avviata:
-                LOGGER.info("AFK: attività non avviata (%s%s)",
-                            decisione, f", {motivo}" if motivo else "")
+                if causa_tecnica:
+                    LOGGER.warning(
+                        "AFK: avvio non eseguito (causa_tecnica=%s; "
+                        "azione_originale=%s; motivazione=%s)",
+                        causa_tecnica, esito.get("azione_originale"),
+                        motivazione or "non fornita",
+                    )
+                elif event is not None and not event.ok:
+                    LOGGER.warning(
+                        "AFK: il motore ha rifiutato l'avvio "
+                        "(decisione=%s; motivo=%s; motivazione=%s)",
+                        decisione, motivo or "non specificato",
+                        motivazione or "non fornita",
+                    )
+                elif esito.get("azione") is False:
+                    LOGGER.info(
+                        "AFK: scelta autonoma di non avviare "
+                        "(decisione=%s; motivazione=%s)",
+                        decisione, motivazione or "non fornita",
+                    )
+                else:
+                    LOGGER.info(
+                        "AFK: attività non avviata per condizione operativa "
+                        "(decisione=%s; motivazione=%s)",
+                        decisione, motivazione or "non fornita",
+                    )
                 return
             # NESSUN self._mostra(...): l'attività autonoma non entra
             # nella chat di Emi. La mostra il TAB AZIONE.
