@@ -1,6 +1,10 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.7
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.8
 # =====================================================================
+# 0.18.8 — INTENTO STRUTTURATO DELLE ATTIVITÀ NEL GIARDINO
+#   La decisione AFK dichiara se Isola vuole creare una nuova suggestione
+#   oppure consultare i materiali esistenti; il worker non deduce più
+#   l'intenzione da parole presenti nella frase.
 # 0.18.7 — CONTESTO NARRATIVO DEL GIARDINO NELLA DECISIONE AFK
 #   decidi_afk() riceve un riepilogo dei materiali creativi attivi.
 #   Il prompt distingue il luogo fisico Studio dall'attività Giardino.
@@ -164,7 +168,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.18.7"
+PLANNER_VERSION = "v0.18.8"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -430,6 +434,11 @@ Valuta prima lo STATO CORPOREO VERIFICATO:
 
 GIARDINO E LAVORO CREATIVO
 Il riepilogo del Giardino mostra suggestioni che puoi sviluppare e racconti che puoi proseguire. Consideralo una possibilità concreta, non una semplice informazione decorativa. Se trovi un'idea che ti interessa o un progetto che attende un tuo intervento, valuta liberamente se dedicarci questo tempo AFK. Non ignorare automaticamente il lavoro narrativo in favore di una piccola attività domestica, ma non sentirti obbligata a scrivere: puoi scegliere un'altra attività o il riposo se è davvero ciò che preferisci. Se scegli di lavorare a un racconto, un'ideazione o una suggestione, imposta sempre "attivita_tipo": "giardino".
+Quando l'attività è nel Giardino, scegli anche "giardino_intento":
+- "crea_suggestione" soltanto se intendi formulare e conservare una nuova idea autonoma, non ancora presente nell'archivio. Puoi farlo anche partendo da un'esplorazione interiore, un'associazione o una ricerca di una parola/immagine, se il tuo intento è davvero trasformarne il risultato in una nuova suggestione.
+- "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti. La consultazione può già portare a una rielaborazione o allo sviluppo di un racconto.
+Per tutte le attività non appartenenti al Giardino usa "consulta": il campo non produce effetti fuori dal Giardino.
+Non scegliere "crea_suggestione" soltanto perché l'attività è creativa o introspettiva: deve esserci l'intenzione di conservare una nuova idea nel Giardino. Se non è chiaro, scegli "consulta".
 
 MOVIMENTO E POSIZIONE
 Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, oppure lavorare a un progetto narrativo già aperto, imposta "attivita_tipo": "giardino". Lo Studio è il luogo fisico in cui puoi lavorare: se decidi di andare nello Studio per ideare, proseguire o scrivere un racconto, l'attività resta "giardino", anche se il luogo fisico è "studio". Per ogni altra attività imposta "attivita_tipo": "generica". Non classificare come Giardino una normale attività domestica solo perché nomini lo Studio o il tab.
@@ -440,6 +449,7 @@ Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
  "attivita_tipo": "giardino" | "generica",
+ "giardino_intento": "crea_suggestione" | "consulta",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
  "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
@@ -493,11 +503,17 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     attivita_tipo = _clip(raw.get("attivita_tipo"), 24).lower()
     if attivita_tipo not in ("giardino", "generica"):
         attivita_tipo = "generica"
+    giardino_intento = _clip(raw.get("giardino_intento"), 32).lower()
+    if giardino_intento not in ("crea_suggestione", "consulta"):
+        giardino_intento = "consulta"
+    if attivita_tipo != "giardino":
+        giardino_intento = "consulta"
     return {
         "azione": azione,
         "decisione": decisione,
         "attivita": attivita,
         "attivita_tipo": attivita_tipo,
+        "giardino_intento": giardino_intento,
         "frase": frase,
         "motivazione": motivazione,
         "azione_originale": azione_originale,
@@ -638,10 +654,11 @@ AFK_RESPONSE_SCHEMA = {
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
+        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "consulta"]},
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"}
     },
-    "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "motivazione"]
+    "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
