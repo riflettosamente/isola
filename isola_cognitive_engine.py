@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.36
+version: 0.9.37
+
+0.9.37 — INTUIZIONI BREVI E NON INFERITE
+  La sintesi è limitata a 110 caratteri e il prompt chiede un nucleo
+  intuitivo in 8-18 parole. Una sintesi assente o non valida non viene
+  sostituita con il pensiero esteso: la traccia non viene archiviata.
+  Le intuizioni già presenti non vengono riscritte dal consolidamento.
 
 0.9.36 — SINTESI DELLE INTUIZIONI IN PRIMA PERSONA
   Una sola frase breve, limite rispettato senza tagli a metà parola;
@@ -3190,14 +3196,15 @@ class IsolaCognitiveEngine:
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
             testo_traccia = " ".join(str(summary or "").split())
-            if not testo_traccia:
-                testo_traccia = " ".join(str(thought or "").split())
-            if len(testo_traccia) > 180:
-                limite = testo_traccia.rfind(" ", 0, 180)
-                if limite > 0:
-                    testo_traccia = testo_traccia[:limite].rstrip(" ,;:") + "…"
-                else:
-                    testo_traccia = testo_traccia[:180]
+            # Un'intuizione deve avere una propria sintesi: non trasformare
+            # il pensiero esteso in una traccia quando Gemma non la produce.
+            if not self._is_meaningful_intuition(testo_traccia):
+                return False
+            if len(testo_traccia) > 110:
+                limite = testo_traccia.rfind(" ", 0, 110)
+                if limite < 1:
+                    return False
+                testo_traccia = testo_traccia[:limite].rstrip(" ,;:") + "…"
             tema_traccia = str(theme or "").strip()[:80]
 
             for record in records:
@@ -4092,9 +4099,13 @@ class IsolaCognitiveEngine:
             spinta_canonica = intuition_type or ""
             spinta_libera = (interpretation or {}).get("category_free", "") or ""
             decisione_giardino = (interpretation or {}).get("giardino_esito")
+            sintesi_intuitiva = str(
+                (interpretation or {}).get("summary") or ""
+            ).strip()
             salva_traccia = bool(
                 (spinta_canonica or spinta_libera)
                 and self._is_meaningful_intuition(thought_text)
+                and self._is_meaningful_intuition(sintesi_intuitiva)
                 and (not valuta_giardino or decisione_giardino == "conserva")
             )
             intuition_records = None
@@ -4615,7 +4626,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta": "la spinta che lo ha generato, anche nuova",\n'
             ' "spinta_vicina": "la piu vicina tra le note",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
-            ' "sintesi": "UNA SOLA frase breve e fedele in prima persona, massimo 180 caratteri, che esprima il nucleo dell’intuizione senza aggiungere dettagli",\n'
+            ' "sintesi": "UNA SOLA frase intuitiva in prima persona, 8-18 parole e massimo 110 caratteri. Esprimi soltanto il nucleo colto, senza premesse, spiegazioni, esempi o conclusioni. Non aggiungere dettagli assenti dal pensiero.",\n'
             ' "corpo": "si" | "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -4723,12 +4734,14 @@ class Cognizione(IsolaCognitiveEngine):
         spinta_free = str(raw.get("spinta") or "").strip()[:40]
         tema = str(raw.get("tema") or "").strip()[:80]
         sintesi = " ".join(str(raw.get("sintesi") or "").split())
-        if len(sintesi) > 180:
-            limite = sintesi.rfind(" ", 0, 180)
-            if limite > 0:
-                sintesi = sintesi[:limite].rstrip(" ,;:") + "…"
-            else:
-                sintesi = sintesi[:180]
+        if len(sintesi) > 110:
+            limite = sintesi.rfind(" ", 0, 110)
+            sintesi = (
+                sintesi[:limite].rstrip(" ,;:") + "…"
+                if limite > 0 else ""
+            )
+        if not self._is_meaningful_intuition(sintesi):
+            sintesi = ""
         canon_emotion = (
             self._nearest_known_emotion(str(raw.get("tonalita_vicina") or ""))
             or self._nearest_known_emotion(tonalita_free)
