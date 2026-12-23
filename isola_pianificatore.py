@@ -4,6 +4,9 @@
 # 0.19.0 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO
 #   Il riepilogo AFK espone le immagini attive e il planner può scegliere
 #   l'intento osserva_immagine, distinto dalla consultazione testuale.
+# 0.18.9 — INTENTO DI ANNOTAZIONE DELLE SENSAZIONI
+#   Il planner distingue la conservazione di un appunto personale dalla
+#   creazione di una suggestione e dalla semplice consultazione.
 # 0.18.8 — INTENTO STRUTTURATO DELLE ATTIVITÀ NEL GIARDINO
 #   La decisione AFK dichiara se Isola vuole creare una nuova suggestione
 #   oppure consultare i materiali esistenti; il worker non deduce più

@@ -7,8 +7,6 @@ version: 1.8.51
   il Motore Cognitivo formula separatamente l'impressione personale.
   Scheda immagine e registro Attività vengono salvati sotto il gate AFK.
 
-1.8.50
-
 1.8.50 — AGGIORNAMENTO INFORMATO DEGLI APPUNTI
   Prima di aggiungere un frammento, Isola riceve anche il contenuto
   delle schede esistenti, non soltanto i loro titoli.
@@ -1310,14 +1308,23 @@ class CicloPonte:
                         contesto_personale = str(dossier_personale.get("contesto") or "")
                 except Exception:
                     LOGGER.info("Contesto interiore non disponibile per l'impressione dell'immagine")
-                impressione = elabora_impressione(
-                    titolo=titolo_corrente,
-                    osservazione=osservazione,
-                    contesto_personale=contesto_personale,
-                    impressione_precedente=str(meta.get("impressione") or ""),
-                    cancel_check=annullata,
-                    afk_giardino=True,
-                )
+                try:
+                    impressione = elabora_impressione(
+                        titolo=titolo_corrente,
+                        osservazione=osservazione,
+                        contesto_personale=contesto_personale,
+                        impressione_precedente=str(meta.get("impressione") or ""),
+                        cancel_check=annullata,
+                        afk_giardino=True,
+                    )
+                except Exception as errore:
+                    if not annullata():
+                        LOGGER.exception("Impressione personale dell'immagine non riuscita")
+                        pubblica(
+                            "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                            dettaglio=f"Gemma ha osservato l'immagine, ma l'impressione personale non è stata formulata ({type(errore).__name__}).",
+                        )
+                    return
                 if not impressione or annullata():
                     if not annullata():
                         pubblica(

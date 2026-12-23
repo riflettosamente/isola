@@ -8,7 +8,8 @@ version: 0.9.53
   l'impressione in prima persona usando il contesto interiore disponibile.
   Non delega al VLM la voce personale e non crea suggestioni o racconti.
 
-0.9.52
+0.9.52 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI
+  Il Motore Cognitivo formula appunti personali separati da suggestioni e racconti.
 
 0.9.50 — CREAZIONE DI SUGGESTIONI NEL GIARDINO AFK
   L'elaborazione di una nuova suggestione usa il gate AFK dedicato,

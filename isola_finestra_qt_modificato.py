@@ -7,8 +7,6 @@ version: 1.8.35
   l'impressione personale di Isola e le note aggiuntive di Emi.
   Il pannello Attività espone gli esiti dell'osservazione autonoma.
 
-1.8.34
-
 1.8.34 — ANNOTAZIONI NEL REGISTRO DELLE SENSAZIONI
   Il pannello Attività distingue annotazione in corso, appunto conservato
   e indisponibilità del percorso.

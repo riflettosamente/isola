@@ -515,7 +515,7 @@ class ArchivioGiardino:
         return risultati
 
     def contesto_iniziativa_afk(self, limite: int = 1000) -> str:
-        """Riepilogo compatto del materiale narrativo effettivamente lavorabile."""
+        """Riepilogo compatto dei materiali creativi e visivi attivi."""
         stati_suggestione = {"NUOVA", "IN_MATURAZIONE", "RIELABORATA", "COLLEGATA"}
         suggestioni = [
             voce for voce in self.elenca_suggestioni(includi_archivio=False)
@@ -2568,6 +2568,8 @@ class ArchivioGiardino:
                 "id": identificativo,
                 "titolo": nome,
                 "descrizione": str(descrizione or "").strip(),
+                "osservazione": "",
+                "impressione": "",
                 "file": destinazione.name,
                 "nome_originale": sorgente.name,
                 "stato": "DISPONIBILE",
