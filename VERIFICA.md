@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `52ee78788e2ab0b33f77a36cf886eec5124a7f16`.
-**Ultimo passaggio:** Passaggio 134, nuova presentazione delle Note di Emi nel Giardino.
+**Snapshot codice verificato:** `a016af014b1bbceaacdc2ee9ebd9445641f62f13`.
+**Ultimo passaggio:** Passaggio 135, leggibilità e copia delle attività del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -3702,3 +3702,9 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Snapshot codice: `52ee78788e2ab0b33f77a36cf886eec5124a7f16`.
 - Blob Qt: `483e7716cfcb82b6c4bc944d067b82e86287b1af`.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.
+ 
+## Passaggio 135 — leggibilità e copia delle attività del Giardino
+
+- `isola_finestra_qt_modificato.py` 1.8.40: il pannello dettagli ha più spazio verticale, dimensioni minime e testo con ritorno a capo; lo stato corrente è selezionabile; aggiunti comandi per copiare negli appunti lo stato completo e i dettagli completi della voce selezionata.
+- Nessuna modifica al registro, al backend o ai contenuti archiviati.
+- Verifiche previste: refetch e controlli testuali. Test Python e prova grafica/runtime non eseguiti.
