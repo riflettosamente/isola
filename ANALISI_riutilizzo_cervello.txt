@@ -1,6 +1,6 @@
-version: 3.89.0
+version: 3.90.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.89.0 — 23-12-2026
+Versione: 3.90.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,17 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `d94cd2d63751c2cdeb3bbaa76cd386a12775a1f0` su `main`, sorgenti del Passaggio 102.
+- Snapshot del codice analizzato: commit `1938a77acd2cdec2634c60c5e05c7a70caaa888e` su `main`, sorgenti del Passaggio 103.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+STATO CORRENTE — PASSAGGIO 103
+
+- `isola_giardino.py` 1.35.0: `attivita_isola.jsonl` conserva al massimo 500 righe. La scrittura mantiene la sola coda necessaria e aggiunge il nuovo record tramite `_scrivi_atomico`; la lettura a ritroso usa blocchi binari e memoria proporzionale alla coda, non all'intero storico. Il lock è condiviso tra le istanze di `ArchivioGiardino` nello stesso processo.
+- `isola_customtkinter.pyw` 1.8.40: `isola_posizione_log.jsonl` e `isola_rifiuti.jsonl` conservano al massimo 500 righe. `_ultime_righe_file()` legge dal fondo del file; l'append limitato non carica più l'intero archivio. Rimossa la vecchia funzione di riscrittura JSONL dei rifiuti, ormai inutilizzata.
+- `isola_conversazione.py` 0.5.40: `isola_tool_audit.jsonl` mantiene il limite attivo di 5 MiB e conserva al massimo cinque archivi ruotati. La pulizia riconosce soltanto i nomi con timestamp previsti e avviene sotto `_AUDIT_LOCK`.
+- Gli archivi storici eccedenti vengono ridotti/eliminati al successivo evento scritto, non tramite una pulizia automatica immediata all'avvio. Gli archivi ruotati preesistenti oltre il limite vengono potati al successivo evento audit.
+- Restano già limitati `isola_thoughts.jsonl` (100), `isola_intuizioni.jsonl` (50) e `isola_web_searches.jsonl` (100). `isola_actions.jsonl` e `isola_world_events.jsonl` sono legacy/non scritti.
+- Verifica GitHub: sorgenti e documenti refetchati e confrontati con blob aggiornati. Non eseguiti test Python, test filesystem concorrenti, test di rotazione, GUI o runtime Windows/LM Studio.
+
 STATO CORRENTE — PASSAGGIO 102
 
 - `isola_customtkinter.pyw` 1.8.39: gli archivi evento `isola_posizione_log.jsonl` e `isola_rifiuti.jsonl` hanno una retention massima di 500 righe ciascuno.
