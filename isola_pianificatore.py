@@ -450,7 +450,7 @@ Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
  "attivita_tipo": "giardino" | "generica",
- "giardino_intento": "crea_suggestione" | "consulta",
+ "giardino_intento": "crea_suggestione" | "annota_sensazione" | "consulta",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
  "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
