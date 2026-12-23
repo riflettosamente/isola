@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `ec28247cd1286a9f2dad73cdb3fa59f2231d5936`.
-**Ultimo passaggio:** Passaggio 138, feedback persistente e aggiornamento live delle Note di Emi.
+**Snapshot codice verificato:** `94a079570b395ee18b69e2d2beb7096356becfb1`.
+**Ultimo passaggio:** Passaggio 139, consolidamento della persistenza e sincronizzazione del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
-| `isola_giardino.py` | 1.37.3 | `5c399cb00488ce5a4b054239c6180ae36639a8f9` |
+| `isola_giardino.py` | 1.38.0 | `8722b00ecdf7bd96a6645cc45032c19d47b559e3` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -19,6 +19,17 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 139 — consolidamento della persistenza del Giardino (23-12-2026)
+
+- `isola_giardino.py` 1.38.0: le istanze di `ArchivioGiardino` con la stessa radice risolta condividono un unico `threading.RLock` di modulo. Il lock protegge letture e scritture dei metodi dell'archivio; gli alias interni per attività, suggestioni e immagini puntano allo stesso lock. Le chiamate annidate restano possibili grazie alla rientranza. Radici diverse mantengono lock distinti. La garanzia è intra-processo, non inter-processo.
+- `_cartella_racconto()` ignora e registra con warning i singoli metadati illeggibili e continua la ricerca; anche un errore di accesso a una cartella base viene registrato senza interrompere l'altra scansione.
+- `salva_racconto()` è protetto dal lock condiviso, legge metadati e manoscritto prima della scrittura e ripristina il testo precedente se l'aggiornamento dei metadati fallisce. Accetta l'argomento opzionale `impronta_attesa` (SHA-256) per rifiutare una proposta basata su una versione superata; `leggi_racconto()` espone `impronta_manoscritto` per consentire al chiamante di passare il valore letto. I chiamanti precedenti restano compatibili, ma ottengono il controllo ottimistico solo se passano l'impronta.
+- La docstring del registro chiarisce che `attivita_isola.jsonl` è una coda limitata alle ultime 500 operazioni, non uno storico append-only completo. Nessuna rotazione mensile introdotta.
+- Non è stato introdotto un helper transazionale generico: i rollback specifici già presenti restano distinti.
+- Commit sorgenti: `94a079570b395ee18b69e2d2beb7096356becfb1`. Blob `isola_giardino.py`: `8722b00ecdf7bd96a6645cc45032c19d47b559e3`.
+- Verifiche statiche GitHub: refetch del sorgente, controllo della versione, presenza del lock condiviso e dei decoratori sui metodi, gestione dei metadati corrotti, rollback, impronta opzionale e docstring del registro.
+- Non eseguiti: `py_compile`, `ast.parse`, test automatici, test concorrenti reali, test di fault-injection, filesystem Windows o runtime dell'applicazione. In particolare, il controllo ottimistico va collegato dai futuri chiamanti che dispongono dell'impronta letta.
 
 ## Passaggio 125 — filtri della sezione Suggestioni a pulsante (23-12-2026)
 
