@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `cebf6f469e2b20adb43c2c6bbe99688b0fe611c1` (sintesi delle intuizioni più chiare, Passaggio 107).
-**Ultimo passaggio:** Passaggio 107, ampliamento controllato delle sintesi nel TAB Intuizioni.
+**Snapshot codice verificato:** `730ae0eaf86ef6a55a3df7f47b9644d2f990042f` (sintesi dei desideri più chiare, Passaggio 108).
+**Ultimo passaggio:** Passaggio 108, ampliamento controllato delle sintesi nel TAB Desideri.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.42 | `316462201c35cbaa101f702cff553bf03d01647c` |
+| `isola_cognitive_engine.py` | 0.9.43 | `713ee4ba20d9878254890b9e93d064717803e7a6` |
 | `isola_finestra_qt_modificato.py` | 1.8.28 | `165fa0b667197ea261e5224ec7ee58b9218c67eb` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
@@ -19,6 +19,15 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 108 — sintesi dei desideri più chiare (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.43: la sintesi dei DESIDERI passa da 4-9 parole e 80 caratteri a 10-18 parole e 140 caratteri.
+- Il prompt richiede una frase in prima persona che renda comprensibile cosa Isola desidera e, soltanto quando il pensiero lo esprime, perché. Vieta di aggiungere motivazioni o intenzioni non presenti nel pensiero e scoraggia slogan e frammenti telegrafici.
+- Il validatore `_is_micro_desire()` applica i nuovi limiti. Il validatore delle INTUIZIONI resta invariato a 7-14 parole e 120 caratteri.
+- Il tab Desideri continua a mostrare direttamente il testo persistito. Non vengono riscritte le tracce storiche e non sono aggiunti passaggi LLM o worker.
+- Snapshot sorgente: commit `730ae0eaf86ef6a55a3df7f47b9644d2f990042f`; blob engine `713ee4ba20d9878254890b9e93d064717803e7a6`.
+- Verificato tramite refetch GitHub e controlli testuali mirati. Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio. La qualità delle nuove formulazioni deve essere osservata con Gemma4 locale.
 
 ## Passaggio 107 — sintesi delle intuizioni più chiare (23-12-2026)
 
