@@ -1107,6 +1107,110 @@ class CicloPonte:
         materiale_corrente = "ATTIVITA"
         titolo_corrente = "Consultazione del Giardino"
         try:
+
+            if str(giardino_intento or "").strip().casefold() == "annota_sensazione":
+                titolo_corrente = "Annotazione nel Registro delle Sensazioni"
+                pubblica(
+                    "ANNOTAZIONE_SENSAZIONE_IN_CORSO", "SENSAZIONE", titolo_corrente,
+                    operazione="Isola sta raccogliendo un'impressione personale da conservare nel proprio taccuino.",
+                )
+                prepara_dossier = getattr(self.cognizione, "prepara_materiali_narrativi", None)
+                elabora_appunto = getattr(self.cognizione, "elabora_appunto_sensazione", None)
+                if not callable(prepara_dossier) or not callable(elabora_appunto):
+                    pubblica(
+                        "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE", "SENSAZIONE", titolo_corrente,
+                        dettaglio="Il percorso cognitivo per preparare o formulare l'appunto non è disponibile.",
+                    )
+                    return
+                tema_dossier = " ".join(
+                    str(x or "").strip() for x in (attivita, frase, motivazione)
+                    if str(x or "").strip()
+                )
+                dossier = prepara_dossier(tema_dossier, fallback_ampio=True)
+                if annullata():
+                    return
+                if not isinstance(dossier, dict) or not dossier.get("contesto") or not dossier.get("fonti"):
+                    pubblica(
+                        "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE", "SENSAZIONE", titolo_corrente,
+                        dettaglio="Non sono emersi materiali personali da cui formulare un appunto fedele.",
+                    )
+                    return
+                esistenti = archivio.elenca_sensazioni(includi_archivio=False)
+                proposta = elabora_appunto(
+                    dossier, sensazioni_esistenti=esistenti,
+                    cancel_check=annullata, afk_giardino=True,
+                )
+                if not proposta or annullata():
+                    if not annullata():
+                        pubblica(
+                            "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE", "SENSAZIONE", titolo_corrente,
+                            dettaglio="Il Motore Cognitivo non ha prodotto un appunto completo; nessuna modifica è stata salvata.",
+                        )
+                    return
+
+                def salva_appunto():
+                    modalita = str(proposta.get("modalita") or "crea")
+                    if modalita == "aggiorna":
+                        sid = str(proposta.get("sensazione_id") or "")
+                        precedente = archivio.leggi_sensazione(sid)
+                        testo_precedente = str(precedente.get("contenuto") or "").strip()
+                        aggiunta = str(proposta.get("contenuto") or "").strip()
+                        if not testo_precedente or not aggiunta:
+                            raise ValueError("Impossibile aggiornare la sensazione: contenuto precedente o nuovo appunto vuoto.")
+                        contenuto_finale = testo_precedente.rstrip() + "\\n\\n---\\n\\n" + aggiunta
+                        meta = precedente.get("metadati") or {}
+                        archivio.aggiorna_sensazione(
+                            sid, contenuto=contenuto_finale,
+                            fonti=list(dict.fromkeys(
+                                list(meta.get("fonti") or []) + list(proposta.get("fonti_utilizzate") or [])
+                            )),
+                        )
+                        titolo_salvato = str(meta.get("titolo") or proposta.get("titolo") or "Sensazione")
+                        operazione = "AGGIORNAMENTO_SENSAZIONE"
+                    else:
+                        creata = archivio.crea_sensazione(
+                            str(proposta.get("titolo") or "Appunto di Isola"),
+                            str(proposta.get("contenuto") or ""),
+                            categoria=str(proposta.get("categoria") or ""),
+                            fonti=proposta.get("fonti_utilizzate") or [],
+                        )
+                        sid = str(creata.get("id") or "")
+                        titolo_salvato = str(creata.get("titolo") or "Appunto di Isola")
+                        operazione = "CREAZIONE_SENSAZIONE"
+                    dettagli = str(proposta.get("contenuto") or "").strip()[:1500]
+                    try:
+                        archivio.registra_attivita_isola(
+                            operazione=operazione, materiale="SENSAZIONE",
+                            identificativo=sid, titolo=titolo_salvato,
+                            esito="Appunto personale conservato nel Registro delle Sensazioni",
+                            dettagli=dettagli, episode_id=episode_id,
+                        )
+                    except Exception:
+                        LOGGER.exception("Appunto salvato, ma registro Attività non aggiornato")
+                    lavoro = (
+                        f"Appunto personale {'aggiunto a' if operazione == 'AGGIORNAMENTO_SENSAZIONE' else 'creato nel'} "
+                        f"Registro delle Sensazioni: {titolo_salvato}.\\n{dettagli}"
+                    )[:2000]
+                    episodio = getattr(self.azioni, "episode", None)
+                    if episodio_corrente() and isinstance(episodio, dict):
+                        episodio["risultato_giardino"] = {
+                            "completata": True, "tipo_risultato": operazione,
+                            "materiale": "SENSAZIONE", "id": sid,
+                            "titolo": titolo_salvato, "dettagli": "Appunto salvato.",
+                            "lavoro_narrativo": lavoro,
+                        }
+                    return {"id": sid, "titolo": titolo_salvato, "operazione": operazione}
+
+                salvato = esegui_operazione_giardino(salva_appunto)
+                titolo_corrente = str(salvato.get("titolo") or titolo_corrente)
+                pubblica(
+                    "SENSAZIONE_ANNOTATA", "SENSAZIONE", titolo_corrente,
+                    identificativo=salvato.get("id", ""),
+                    operazione="Appunto personale conservato. Non è stata creata una suggestione né avviato un racconto.",
+                )
+                LOGGER.info("Appunto di Isola conservato nel Registro delle Sensazioni: %s", titolo_corrente)
+                return
+
             crea_nuova_suggestione = (
                 str(giardino_intento or "").strip().casefold()
                 == "crea_suggestione"
