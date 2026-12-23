@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.7
+version: 1.8.8
+
+1.8.8 — REPORT GIARDINO COMPLETO E SNAPSHOT SINCRONIZZATO
+  Il report mantiene la decisione del TAB AZIONE e aggiunge il materiale
+  realmente consultato nel Giardino. Lo snapshot dell'episodio è scritto
+  sotto _mx_avanzamento; il report di riposo non presume la presenza di Emi.
 
 1.8.7 — REPORT AFK FEDELE ALLA DECISIONE DEL TAB AZIONE
   Il report dell'attività autonoma usa uno snapshot dei dati registrati
@@ -1757,40 +1762,42 @@ class Controllore:
                                   origine=ORIGINE_AFK, riga=None)
         except Exception:  # noqa: BLE001 — la memoria non blocca H24
             LOGGER.exception("Decisione AFK non salvata")
-        # Stato corrente per il TAB AZIONI: ogni decisione SOSTITUISCE
-        # la precedente (nessun accumulo).
-        episodio_corrente = getattr(getattr(self, "azioni", None), "episode", None)
-        precedente_id = ""
-        if (not episode_id and isinstance(episodio_corrente, dict)
-                and str(episodio_corrente.get("status") or "")
-                in ("COMPLETATO", "ANNULLATO")):
-            precedente_id = str(episodio_corrente.get("id") or "")
-        self.afk = {
-            "decisione": str(decisione or "tempo_libero"),
-            "attivita": str(attivita or ""),
-            "frase": str(frase or ""),
-            "motivazione": str(motivazione or ""),
-            "causa_tecnica": str(causa_tecnica or ""),
-            "stato": stato,
-            "quando": ts,
-            "episode_id": str(episode_id or ""),
-            "precedente_episode_id": precedente_id,
-        }
-        # Congela sullo stesso episodio i dati della decisione mostrata
-        # nel TAB AZIONE: un report successivo non deve rileggere una
-        # decisione AFK eventualmente già sostituita da quella seguente.
-        if episode_id:
-            episodio_report = getattr(
+        # Stato corrente per il TAB AZIONI e snapshot dell'episodio:
+        # lettura e scrittura condividono il lock con il tick Qt.
+        with self._mx_avanzamento:
+            episodio_corrente = getattr(
                 getattr(self, "azioni", None), "episode", None
             )
-            if (isinstance(episodio_report, dict)
-                    and str(episodio_report.get("id") or "") == str(episode_id)):
-                episodio_report["report_afk_decisione"] = str(decisione or "")
-                episodio_report["report_afk_attivita"] = str(attivita or "")
-                episodio_report["report_afk_frase"] = str(frase or "")
-                episodio_report["report_afk_motivazione"] = str(motivazione or "")
-                episodio_report["report_afk_stato_avvio"] = stato
-                episodio_report["report_afk_causa_tecnica"] = str(causa_tecnica or "")
+            precedente_id = ""
+            if (not episode_id and isinstance(episodio_corrente, dict)
+                    and str(episodio_corrente.get("status") or "")
+                    in ("COMPLETATO", "ANNULLATO")):
+                precedente_id = str(episodio_corrente.get("id") or "")
+            self.afk = {
+                "decisione": str(decisione or "tempo_libero"),
+                "attivita": str(attivita or ""),
+                "frase": str(frase or ""),
+                "motivazione": str(motivazione or ""),
+                "causa_tecnica": str(causa_tecnica or ""),
+                "stato": stato,
+                "quando": ts,
+                "episode_id": str(episode_id or ""),
+                "precedente_episode_id": precedente_id,
+            }
+            # Congela i dati mostrati nel TAB AZIONE sullo stesso episodio.
+            # Il report non potrà leggere una decisione AFK successiva.
+            if episode_id:
+                episodio_report = getattr(
+                    getattr(self, "azioni", None), "episode", None
+                )
+                if (isinstance(episodio_report, dict)
+                        and str(episodio_report.get("id") or "") == str(episode_id)):
+                    episodio_report["report_afk_decisione"] = str(decisione or "")
+                    episodio_report["report_afk_attivita"] = str(attivita or "")
+                    episodio_report["report_afk_frase"] = str(frase or "")
+                    episodio_report["report_afk_motivazione"] = str(motivazione or "")
+                    episodio_report["report_afk_stato_avvio"] = stato
+                    episodio_report["report_afk_causa_tecnica"] = str(causa_tecnica or "")
 
     def _risposte(self) -> set:
         """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
@@ -2115,6 +2122,27 @@ class Controllore:
         if motivazione:
             parti.append("Motivazione registrata per la decisione: " + motivazione)
         parti.append(f"Esito effettivo dell'episodio: {esito}.")
+        # La consultazione è un risultato reale distinto dalla decisione:
+        # includerla solo quando il worker ha restituito una lettura completa.
+        consultazione = episodio.get("risultato_giardino")
+        if (isinstance(consultazione, dict)
+                and consultazione.get("completata") is True):
+            tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
+            titolo_materiale = _clip_testo(consultazione.get("titolo"), 240)
+            estratto = _clip_testo(
+                consultazione.get("dettagli") or consultazione.get("contenuto"), 1600
+            )
+            if tipo_materiale or titolo_materiale or estratto:
+                parti.append(
+                    "Materiale effettivamente letto nel Giardino: "
+                    + (tipo_materiale or "materiale testuale")
+                    + (f" — {titolo_materiale}" if titolo_materiale else "")
+                    + "."
+                )
+                if estratto:
+                    parti.append(
+                        "Estratto del contenuto realmente consultato:\n" + estratto
+                    )
         parti.append(
             "Scrivi a Emi una sintesi colloquiale in prima persona di questa "
             "decisione, come un breve messaggio di chat. La sintesi deve "
@@ -2152,8 +2180,8 @@ class Controllore:
         quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
         chiave = "riposo-afk-" + quando.replace(":", "").replace(" ", "-")
         parti = [
-            "[Scelta autonoma di riposo AFK da raccontare a Emi]",
-            "Hai deciso autonomamente di non iniziare un'attività e di restare con Emi.",
+            "[Decisione AFK di non avviare un'attività, già registrata nel TAB AZIONE]",
+            "Hai scelto autonomamente di non avviare un'altra attività in questo momento.",
         ]
         frase = _clip_testo(frase, 1200)
         motivazione = _clip_testo(motivazione, 1200)
@@ -2164,9 +2192,10 @@ class Controllore:
         parti.append(
             "Scrivi a Emi una breve sintesi colloquiale in prima persona, "
             "come una normale battuta di chat. Riassumi fedelmente la scelta "
-            "di restare con lui, la frase e la motivazione già registrate nel "
-            "TAB AZIONE. Non formulare una nuova valutazione e non aggiungere "
-            "motivazioni, sensazioni o dettagli non presenti. Non usare "
+            "di non avviare un'attività e la frase e la motivazione già "
+            "registrate nel TAB AZIONE. Non presumere dove si trovi Emi o "
+            "che sia presente. Non formulare una nuova valutazione e non "
+            "aggiungere motivazioni, sensazioni o dettagli non presenti. Non usare "
             "etichette tecniche, non parlare di AFK o di report e non dire "
             "di aver svolto un'attività."
         )
