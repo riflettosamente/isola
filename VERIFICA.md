@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe`.
-**Ultimo passaggio:** Passaggio 137, correzione scroll e selezione nella scheda Attività di Isola.
+**Snapshot codice verificato:** `92f562444b21205e234b42b423093508b1782e5f`.
+**Ultimo passaggio:** Passaggio 138, feedback persistente e aggiornamento live delle Note di Emi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,10 +10,10 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
-| `isola_finestra_qt_modificato.py` | 1.8.42 | `560a1eff439d31043cd979aa43e2d6cbcf2ed0c5` |
-| `isola_giardino.py` | 1.37.2 | `e6baa4d3b08f53439f0e91b3580384739f681f5c` |
+| `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
+| `isola_giardino.py` | 1.37.3 | `e7c98370e47cafd755bd39de19f8502bb8c1ded5` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
-| `isola_customtkinter.pyw` | 1.8.55 | `c4807fd83e5ebdf5eff666f404c3788393067a57` |
+| `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
@@ -3721,6 +3721,17 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Controlli effettuati: refetch GitHub finale dei sei file coinvolti e 13/13 controlli testuali superati su versioni, normalizzazione delle vecchie attese, assenza del gate `ATTESA_CONFRONTO_EMI`, prosecuzione dopo valutazione riuscita/non disponibile, prompt e messaggi UI, allineamento documentale.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
 
+
+## Passaggio 138 — feedback persistente sulle Note di Emi (23-12-2026)
+
+- `isola_giardino.py` 1.37.3: l'archivio registra quando Isola ha letto una nota e distingue valutazione in corso, non disponibile e interrotta. Lo stato operativo è separato dalla decisione autoriale: finché non c'è una decisione valida la nota resta `DA_ESAMINARE` e non entra nei prompt di scrittura.
+- `isola_customtkinter.pyw` 1.8.56: il worker marca la lettura prima della consultazione, conserva gli impedimenti e i motivi di errore, e registra la decisione solo dopo averla ottenuta e salvata. Se la valutazione non riesce, il racconto può comunque proseguire e la nota resta riprendibile.
+- `isola_finestra_qt_modificato.py` 1.8.43: la scheda Note di Emi distingue nota non ancora letta, letta/in corso, valutazione non disponibile, interruzione e decisione autoriale completa. Un aggiornamento leggero controlla ogni 500 ms il solo registro delle note selezionate e aggiorna la scheda quando i dati cambiano, senza ricaricare manoscritto e diario.
+- Snapshot sorgenti: `92f562444b21205e234b42b423093508b1782e5f`.
+
+**Controlli effettuati:** refetch GitHub dei tre sorgenti; verifica testuale di versioni, nuovi metodi di persistenza, gestione dei tre stati incompleti, rendering dei feedback e aggiornamento periodico della sola scheda Note di Emi. Aggiornamento e refetch dei documenti di verifica e analisi.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/PySide6. La verifica del comportamento effettivo della rotella e dell'aggiornamento in finestra resta da fare nell'ambiente locale.
 
 ## Passaggio 137 — scroll e selezione della scheda Attività di Isola (23-12-2026)
 
