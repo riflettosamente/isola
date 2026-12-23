@@ -1,6 +1,6 @@
-version: 4.02.0
+version: 4.03.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.02.0 — 23-12-2026
+Versione: 4.03.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,14 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `2fd030c7f824105e6a6a993a86f8fe43e9584b2e` su `main`, sorgente del Passaggio 115.
+- Snapshot del codice analizzato: commit `90dc75b3aefb1ab2dfd5f6b60cfd1094552b9498` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 115
+STATO CORRENTE — PASSAGGIO 116
+
+- Passaggio 116, `isola_controllore.py` 1.8.9: il report Giardino usa un fallback dai campi dell'episodio se manca lo snapshot della decisione, senza bloccare la consegna per il solo errore di registrazione in memoria. Il materiale viene aggiunto solo con `risultato_giardino.completata`; tipo/titolo/contenuto sono esplicitamente richiesti nel prompt come informazione distinta dalla scelta iniziale. Il nuovo helper per gli estratti conserva gli a capo e non cambia `_clip_testo()`.
+- `isola_customtkinter.pyw` 1.8.43: il retry è indipendente dall'esito di `registra_decisione_afk()`, ma viene eseguito soltanto se l'ID dell'episodio corrente coincide con quello dell'evento avviato.
+- I limiti di 18–30 parole / 220 caratteri e `SINTESI_MAX_TOKEN=80` restano invariati.
+- Refetch GitHub finale e controlli testuali mirati completati; nessun test Python, automatico, GUI o runtime dichiarato in questa fase.
 
 - Passaggio 115, `isola_controllore.py` 1.8.8: il report AFK continua a usare lo snapshot della decisione registrata nel TAB AZIONE, ma recupera anche il risultato reale della consultazione del Giardino da `risultato_giardino`. Tipo, titolo ed estratto vengono aggiunti soltanto se la lettura risulta completata. Decisione e materiale letto restano due informazioni distinte: la seconda non viene presentata come parte dell'intenzione iniziale.
 - Il report di un episodio Giardino attende che il contesto operativo sia uscito e che lo snapshot della decisione sia disponibile. `isola_customtkinter.pyw` 1.8.42 riprova la pubblicazione dopo la consultazione e la registrazione della decisione, coprendo il caso in cui il passo Qt sia già terminato mentre il worker continua a leggere/valutare il materiale.
