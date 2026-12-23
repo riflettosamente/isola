@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice verificato:** `0b083f375a7882993d3190ecfe6217cc7b3f6e8d`.
-**Ultimo passaggio:** Passaggio 139, consolidamento della persistenza e sincronizzazione del Giardino (correzione decoratore).
+**Ultimo passaggio:** Passaggio 139, consolidamento della persistenza e sincronizzazione del Giardino (correzione decoratore, refetch finale).
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -29,7 +29,8 @@
 - Non è stato introdotto un helper transazionale generico: i rollback specifici già presenti restano distinti.
 - Commit sorgenti: `94a079570b395ee18b69e2d2beb7096356becfb1`. Blob `isola_giardino.py`: `8722b00ecdf7bd96a6645cc45032c19d47b559e3`.
 - Verifiche statiche GitHub: refetch del sorgente, controllo della versione, presenza del lock condiviso e dei decoratori sui metodi, gestione dei metadati corrotti, rollback, impronta opzionale e docstring del registro.
-- Non eseguiti: `py_compile`, `ast.parse`, test automatici, test concorrenti reali, test di fault-injection, filesystem Windows o runtime dell'applicazione. In particolare, il controllo ottimistico va collegato dai futuri chiamanti che dispongono dell'impronta letta.
+- Non eseguiti: `py_compile`, `ast.parse`, test automatici, test concorrenti reali, test di fault-injection, filesystem Windows o runtime dell'applicazione.
+- Controllo aggiuntivo: il primo audit del decoratore aveva rilevato un'applicazione ricorsiva alla funzione interna; corretta nel commit `0b083f375a7882993d3190ecfe6217cc7b3f6e8d`. Il refetch successivo conferma che `_sincronizzato()` non decora più `esegui()`. In particolare, il controllo ottimistico va collegato dai futuri chiamanti che dispongono dell'impronta letta.
 
 ## Passaggio 125 — filtri della sezione Suggestioni a pulsante (23-12-2026)
 
