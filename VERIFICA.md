@@ -9,11 +9,11 @@
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.18.9 | `e2d75a1258b706f30fd80cba52158ffa7294b962` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.51 | `d7cb968cb39a8db03e889072a3e4fb99c2f4c45a` |
+| `isola_cognitive_engine.py` | 0.9.52 | `e9fa6fae962dcc76aca8268dcb1e564cbdc28a89` |
 | `isola_finestra_qt_modificato.py` | 1.8.34 | `f073bfe40a69ef1af1627e59411d630441459036` |
 | `isola_giardino.py` | 1.36.1 | `4b17ec4850080cb0594ca64e386a2824cc160c9b` |
 | `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
-| `isola_customtkinter.pyw` | 1.8.49 | `0084e908454cd94691e329152bd0989a8ded730f` |
+| `isola_customtkinter.pyw` | 1.8.50 | `3022fb3935fa364637363e26358615d9a1962efc` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
