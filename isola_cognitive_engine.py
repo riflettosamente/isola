@@ -1,9 +1,9 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.39
+version: 0.9.40
 
-0.9.39 — SELEZIONE DELLE MICRO-INTUIZIONI
+0.9.40 — CORREZIONE SINTASSI PROMPT VALIDAZIONE RACCONTO
   L'interprete può dichiarare esplicitamente che un pensiero non contiene
   intuizioni; le vere tracce diventano micro-formulazioni di 4-9 parole.
   Le vecchie voci lunghe vengono archiviate senza cancellarne il testo.
@@ -2460,7 +2460,7 @@ class IsolaCognitiveEngine:
             '"controlli":["struttura: esito concreto", "continuità: esito concreto", '
             '"coerenza: esito concreto", "personaggi: esito concreto", '
             '"voce: esito concreto", "conclusione: esito concreto"],'
-            '"criticita":[]}. Usa sempre un array per controlli e criticita."
+            '"criticita":[]}. Usa sempre un array per controlli e criticita."'
         )
         # La validazione deve leggere il manoscritto per intero. Se supera
         # il limite prudenziale, non inviamo un estratto che potrebbe essere
