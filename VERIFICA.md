@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `1938a77acd2cdec2634c60c5e05c7a70caaa888e` (sorgenti Passaggio 103).
-**Ultimo passaggio:** Passaggio 103, retention completa degli archivi JSONL evento.
+**Snapshot codice verificato:** `c1509393d56c46c98bd3d5d627fc08356a502f3f` (correzione Passaggio 104).
+**Ultimo passaggio:** Passaggio 104, correzione SyntaxError nel prompt di validazione racconto.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.39 | `304a31e2ba43d000fcb1bc1691ed36a9dce912a1` |
+| `isola_cognitive_engine.py` | 0.9.40 | `978de3e51e682c34614c56b11f620454f383646e` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
@@ -19,6 +19,20 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 104 — correzione SyntaxError nel prompt di validazione racconto (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.40, blob `978de3e51e682c34614c56b11f620454f383646e`.
+- Commit sorgente: `c1509393d56c46c98bd3d5d627fc08356a502f3f`.
+
+**Correzione:**
+- Chiusa correttamente la stringa Python che completa lo schema JSON del prompt in `valida_racconto`. La riga terminava con una virgoletta doppia senza la virgoletta singola di chiusura, causando `SyntaxError: unterminated string literal` durante l'importazione del modulo.
+- Il testo del prompt, lo schema JSON richiesto e il comportamento della validazione restano invariati; la modifica è soltanto sintattica.
+
+**Controlli effettuati:** refetch GitHub del sorgente prima della modifica; sostituzione mirata della riga; refetch successivo del sorgente e verifica della versione 0.9.40 e della chiusura della stringa. Documentazione riallineata al commit sorgente.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Dopo l'aggiornamento, l'avvio locale deve confermare che l'importazione prosegue oltre questo punto.
 
 ## Passaggio 103 — retention completa degli archivi JSONL evento (23-12-2026)
 
