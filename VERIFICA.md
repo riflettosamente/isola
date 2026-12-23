@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `f85e49d6a780fbae6a2c07b35aa8f514f73738c0`.
+**Snapshot codice verificato:** `afb23449d03ba512e8697d4371eff4a1c2af2e7d`.
 **Ultimo passaggio:** Passaggio 122, creazione autonoma di nuove suggestioni nel Giardino AFK e report dell'esito reale.
 
 | File | Versione | Blob SHA |
@@ -13,7 +13,7 @@
 | `isola_finestra_qt_modificato.py` | 1.8.32 | `d9dcaad13cc4da6ba668a75bdcfcd301719634cc` |
 | `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
 | `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
-| `isola_customtkinter.pyw` | 1.8.47 | `8a14e2fd9409d7b282ba5b9fbee2a1d1a61ba178` |
+| `isola_customtkinter.pyw` | 1.8.47 | `4ee652e3037f19bd1d1cd4458acb265f54ccd126` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
@@ -27,8 +27,8 @@
 - `isola_controllore.py` 1.8.13, blob `d9d4182c033a79f0f7615ddbf667d66895f0c717`: il report distingue una nuova suggestione creata e salvata dalla lettura di un materiale esistente. Se la creazione o la consultazione non è riuscita, non descrive il lavoro nel Giardino come completato e riporta il motivo registrato.
 - `isola_finestra_qt_modificato.py` 1.8.32, blob `d9dcaad13cc4da6ba668a75bdcfcd301719634cc`: il pannello Attività mostra preparazione, salvataggio e indisponibilità della creazione della nuova suggestione.
 - La creazione avviene soltanto quando la decisione di Isola indica esplicitamente una nuova suggestione; la consultazione ordinaria dei materiali esistenti resta invariata. Non viene avviato automaticamente un racconto.
-- Snapshot codice: commit `f85e49d6a780fbae6a2c07b35aa8f514f73738c0`.
-- Refetch GitHub finale e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Snapshot codice: commit `afb23449d03ba512e8697d4371eff4a1c2af2e7d`.
+- Refetch GitHub finale dei quattro sorgenti e dei due documenti: completato; 18/18 controlli testuali mirati superati.
 - Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 121 — gate temporale del Giardino AFK e diagnostica narrativa (23-12-2026)
