@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `3557156ffc2836cbd6649d2e5403c08631a64833` su `main`.
+- Snapshot del codice analizzato: commit `d48b2b8abd5e910360355cac2262c92e26714b2d` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4210,3 +4210,10 @@ PASSAGGIO 126 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI
 Il Giardino usa il Pianificatore già esistente per distinguere tre intenzioni: creare una suggestione, annotare una sensazione o consultare materiali. L'annotazione riutilizza `prepara_materiali_narrativi()` per raccogliere fonti interiori e `elabora_appunto_sensazione()` nel Motore Cognitivo per formulare un appunto in prima persona. Il worker salva attraverso `ArchivioGiardino.crea_sensazione()` oppure `aggiorna_sensazione()`, preservando il contenuto precedente e la provenienza. Il registro Attività viene aggiornato dopo il salvataggio, entro il gate del Giardino. Nessun nuovo motore o worker.
 
 Versione documento: 4.13.0 (23-12-2026).
+
+
+PASSAGGIO 126 — AFFINAMENTO DELLA RIPRESA DEGLI APPUNTI
+
+Prima di proporre l'aggiornamento di una sensazione esistente, il worker legge le schede attive e passa al Motore Cognitivo anche il loro contenuto, non soltanto titolo e identificativo. Isola può così valutare la continuità dell'appunto prima di aggiungere un nuovo frammento. Il testo precedente resta conservato.
+
+Versione documento: 4.14.0 (23-12-2026).
