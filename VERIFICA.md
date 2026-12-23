@@ -28,7 +28,7 @@
 - `isola_cognitive_engine.py` 0.9.48, blob `39fe883ddf4f16fd611646799999b094a0d18b14`: rimossi dal prompt i quattro riferimenti al limite di 220 caratteri per intuizioni e desideri. Restano invariati i criteri di 18–30 parole e i controlli dei validatori del Passaggio 117.
 - Non sono stati modificati `SINTESI_MAX_TOKEN=80` né lo schema JSON strict della valutazione delle suggestioni. Compatibilità con LM Studio/Gemma4 e comportamento delle seconde sintesi restano verifiche runtime da eseguire localmente.
 - Snapshot codice: commit `36a31627784a2163d084f3261dd0ef0100c77091`.
-- Refetch GitHub finale dei cinque sorgenti e dei due documenti e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Refetch GitHub finale dei quattro sorgenti e dei due documenti; 17 controlli testuali mirati su 17 superati.
 - Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 118 — percorso AFK del Giardino e avvio narrativo nella stessa consultazione (23-12-2026)
