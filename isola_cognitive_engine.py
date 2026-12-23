@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.60
+version: 0.9.61
+
+0.9.61 — REVISIONE MIRATA DEI BLOCCHI NARRATIVI
+  Isola sceglie se intervenire su un blocco collegato alla scaletta o sull'intero manoscritto.
 
 0.9.60 — SCALETTA NARRATIVA E MEMORIA DELLE PARTI SVILUPPATE
   Ogni passaggio aggiorna una scaletta persistente con stato e sintesi delle
@@ -2959,10 +2962,35 @@ class IsolaCognitiveEngine:
             '{"decisione":"valida" oppure "richiede_revisione",'
             '"punti_riusciti":["..."],"criticita":["..."],'
             '"motivazione":"valutazione complessiva",'
-            '"intervento_proposto":"prossimo intervento concreto oppure stringa vuota"}.'
+            '"intervento_proposto":"prossimo intervento concreto oppure stringa vuota",'
+            '"ambito_intervento":"mirata oppure integrale",'
+            '"sezione_id":"ID del blocco mirato oppure stringa vuota"}.'
         )
+        blocchi_prompt = []
+        blocchi_meta = metadati.get("blocchi_sezione_manoscritto")
+        if isinstance(blocchi_meta, list) and metadati.get("blocchi_sezione_invalidati") is not True:
+            for blocco in blocchi_meta:
+                if not isinstance(blocco, dict):
+                    continue
+                a, b = blocco.get("inizio"), blocco.get("fine")
+                if (
+                    type(a) is int and type(b) is int and 0 <= a < b <= len(manoscritto)
+                    and hashlib.sha256(manoscritto[a:b].encode("utf-8")).hexdigest() == str(blocco.get("impronta") or "")
+                ):
+                    blocchi_prompt.append({
+                        "id": str(blocco.get("id") or ""),
+                        "titolo": str(blocco.get("titolo") or ""),
+                        "testo": manoscritto[a:b],
+                    })
+        elenco_blocchi = "\\n".join(
+            f"ID: {b['id']} | Parte: {b['titolo']} | Testo: {b['testo'][:1800]}"
+            for b in blocchi_prompt
+        ) or "Nessun blocco collegato alla scaletta è verificabile."
         user_content = (
-            f"Titolo: {titolo}\nFase: {fase}\n\nDOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
+            f"Titolo: {titolo}\\nFase: {fase}\\n\\nBLOCCHI VERIFICATI COLLEGATI ALLA SCALETTA:\\n{elenco_blocchi}\\n\\n"
+            "Scegli revisione mirata soltanto se una singola parte verificata contiene la criticità e basta intervenire lì. "
+            "In ogni altro caso scegli revisione integrale. Non inventare ID: usa esclusivamente quelli elencati.\\n\\n"
+            f"DOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
             f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}"
             f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
         )
@@ -2991,6 +3019,16 @@ class IsolaCognitiveEngine:
         riusciti = dati.get("punti_riusciti")
         criticita = dati.get("criticita")
         intervento = str(dati.get("intervento_proposto") or "").strip()[:1200]
+        ambito_intervento = str(dati.get("ambito_intervento") or "integrale").strip().casefold()
+        sezione_id = str(dati.get("sezione_id") or "").strip()
+        ids_blocchi = {str(b.get("id") or "").strip() for b in blocchi_prompt}
+        if decisione == "richiede_revisione":
+            if ambito_intervento not in {"mirata", "integrale"}:
+                return None
+            if ambito_intervento == "mirata" and (not sezione_id or sezione_id not in ids_blocchi):
+                return None
+            if ambito_intervento == "integrale":
+                sezione_id = ""
         if decisione not in {"valida", "richiede_revisione"} or not motivazione:
             return None
         if not isinstance(riusciti, list) or not isinstance(criticita, list):
@@ -3003,6 +3041,8 @@ class IsolaCognitiveEngine:
             "id": identificativo, "titolo": titolo, "decisione": decisione,
             "punti_riusciti": riusciti, "criticita": criticita,
             "motivazione": motivazione, "intervento_proposto": intervento,
+            "ambito_intervento": ambito_intervento if decisione == "richiede_revisione" else "",
+            "sezione_id": sezione_id,
             "impronta_manoscritto": hashlib.sha256(str(contesto.get("manoscritto") or "").encode("utf-8")).hexdigest(),
             "stato": "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA",
             "richiede_applicazione_esplicita": True,
@@ -3294,6 +3334,100 @@ class IsolaCognitiveEngine:
             "richiede_salvataggio_esplicito": True,
         }
 
+    def _revisiona_blocco_manoscritto(
+        self, contesto: dict[str, Any], valutazione: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Prepara una sostituzione locale per un unico blocco scaletta verificato."""
+        manoscritto = str(contesto.get("manoscritto") or "")
+        metadati = contesto.get("metadati") or {}
+        sezione_id = str(valutazione.get("sezione_id") or "").strip()
+        blocchi = metadati.get("blocchi_sezione_manoscritto")
+        if not sezione_id or not isinstance(blocchi, list) or metadati.get("blocchi_sezione_invalidati") is True:
+            return None
+        bersagli = [b for b in blocchi if isinstance(b, dict) and str(b.get("id") or "").strip() == sezione_id]
+        if len(bersagli) != 1:
+            return None
+        blocco = bersagli[0]
+        inizio, fine = blocco.get("inizio"), blocco.get("fine")
+        segmento = manoscritto[inizio:fine] if type(inizio) is int and type(fine) is int and 0 <= inizio < fine <= len(manoscritto) else ""
+        impronta_segmento = hashlib.sha256(segmento.encode("utf-8")).hexdigest() if segmento else ""
+        if not segmento or impronta_segmento != str(blocco.get("impronta") or ""):
+            return None
+        if self._blocco_operazione_narrativa(
+            operazione="Revisione mirata del manoscritto",
+            cancel_check=cancel_check, afk_giardino=afk_giardino,
+        ):
+            return None
+        contesto_prima = manoscritto[max(0, inizio - 1200):inizio]
+        contesto_dopo = manoscritto[fine:min(len(manoscritto), fine + 1200)]
+        system_prompt = (
+            "Sei Isola, autrice del manoscritto. Devi revisionare soltanto il blocco indicato. "
+            "Restituisci il testo sostitutivo completo del blocco, senza titolo del racconto, "
+            "senza duplicare il contesto e senza riscrivere le parti esterne. Risolvi la critica "
+            "conservando voce, continuità, immagini e passaggi riusciti. Il contesto circostante "
+            "serve solo a mantenere coerenza e non deve essere ripetuto. Rispondi solo JSON con "
+            "testo_sostitutivo, motivazione_revisione ed elementi_preservati."
+        )
+        user_content = (
+            f"Titolo: {metadati.get('titolo','')}\nParte: {blocco.get('titolo','')}\nID: {sezione_id}\n\n"
+            f"CRITICA DI ISOLA:\n{valutazione.get('motivazione','')}\n"
+            + "\n".join(f"- {x}" for x in valutazione.get("criticita", [])[:5])
+            + f"\nIntervento: {valutazione.get('intervento_proposto','')}\n\n"
+            f"CONTESTO PRECEDENTE (sola lettura):\n{contesto_prima}\n\n"
+            f"BLOCCO DA REVISIONARE:\n{segmento}\n\n"
+            f"CONTESTO SUCCESSIVO (sola lettura):\n{contesto_dopo}\n\n"
+            f"DOSSIER:\n{str(contesto.get('ideazione') or '')[-3500:]}\n"
+            f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
+        )
+        payload = {
+            "model": self._active_model_name(),
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.2, "max_tokens": 3200, "stream": False,
+        }
+        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Revisione mirata del manoscritto",
+            cancel_check=cancel_check, afk_giardino=afk_giardino,
+        ):
+            return None
+        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+        dati = self._extract_json_object(fix_mojibake(risposta))
+        if not isinstance(dati, dict):
+            return None
+        sostitutivo = str(dati.get("testo_sostitutivo") or "").replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        motivazione = str(dati.get("motivazione_revisione") or "").strip()[:1400]
+        preservati = dati.get("elementi_preservati")
+        if not isinstance(preservati, list):
+            return None
+        preservati = [str(x).strip()[:350] for x in preservati if str(x).strip()][:8]
+        if (
+            not sostitutivo.strip() or len(sostitutivo) > 6000 or not motivazione or not preservati
+            or sostitutivo.strip() == segmento.strip()
+            or self._blocco_operazione_narrativa(
+                operazione="Revisione mirata del manoscritto",
+                cancel_check=cancel_check, afk_giardino=afk_giardino,
+            )
+        ):
+            return None
+        impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        impronta_valutazione = hashlib.sha256(json.dumps(
+            valutazione, ensure_ascii=False, sort_keys=True
+        ).encode("utf-8")).hexdigest()
+        return {
+            "id": str(metadati.get("id") or ""), "titolo": str(metadati.get("titolo") or ""),
+            "sezione_id": sezione_id, "impronta_segmento": impronta_segmento,
+            "testo_sostitutivo": sostitutivo, "motivazione_revisione": motivazione,
+            "elementi_preservati": preservati, "impronta_manoscritto": impronta,
+            "impronta_valutazione": impronta_valutazione,
+            "stato": "REVISIONE_MIRATA_NON_SALVATA",
+        }
+
+
     def revisiona_manoscritto_racconto(
         self, contesto: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
@@ -3321,6 +3455,11 @@ class IsolaCognitiveEngine:
         riusciti = valutazione.get("punti_riusciti")
         if not isinstance(criticita, list) or not criticita:
             return None
+        if valutazione.get("ambito_intervento") == "mirata":
+            return self._revisiona_blocco_manoscritto(
+                contesto, valutazione, cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            )
         if self._blocco_operazione_narrativa(
             operazione="Revisione del manoscritto",
             cancel_check=cancel_check,
