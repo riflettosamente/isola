@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.5
+version: 1.8.6
+
+1.8.6 — REPORT DELLA SCELTA AUTONOMA DI RIPOSO AFK
+  Accoda nella coda vocale AFK la decisione di restare con Emi,
+  riutilizzando frase e motivazione già registrate e mostrate nel TAB AZIONE.
 
 1.8.5 — SEPARAZIONE DELLE TRACCE INTERIORI
   Il Controllore distingue desideri e intuizioni tramite trace_type,
@@ -2123,6 +2127,60 @@ class Controllore:
         if self._invia_report_tempo_libero_pendenti():
             episodio["_report_tempo_libero_avviato"] = True
 
+    def registra_report_riposo_afk(
+        self, *, frase: str = "", motivazione: str = ""
+    ) -> bool:
+        """Accoda il racconto colloquiale di una scelta autonoma di riposo.
+
+        Riutilizza la voce e la coda dei report AFK. Non decide nuovamente
+        cosa fare: trasmette soltanto a Emi la decisione già registrata nel
+        TAB AZIONE. La chiave temporale rende l'accodamento idempotente.
+        """
+        decisione = getattr(self, "afk", None)
+        if (not isinstance(decisione, dict)
+                or decisione.get("decisione") != "tempo_libero"
+                or decisione.get("stato") != "riposo scelto"):
+            return False
+        quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
+        chiave = "riposo-afk-" + quando.replace(":", "").replace(" ", "-")
+        parti = [
+            "[Scelta autonoma di riposo AFK da raccontare a Emi]",
+            "Hai deciso autonomamente di non iniziare un'attività e di restare con Emi.",
+        ]
+        frase = _clip_testo(frase, 1200)
+        motivazione = _clip_testo(motivazione, 400)
+        if frase:
+            parti.append("Decisione già mostrata nel TAB AZIONE: " + frase)
+        if motivazione:
+            parti.append("Motivazione già mostrata nel TAB AZIONE: " + motivazione)
+        parti.append(
+            "Scrivi a Emi un breve messaggio colloquiale in prima persona, "
+            "con naturalezza, come una normale battuta di chat. Comunica che "
+            "per ora hai scelto di restare con lui senza iniziare un'altra "
+            "attività. Usa la decisione e la motivazione già fornite, senza "
+            "formulare una nuova valutazione e senza aggiungere motivazioni, "
+            "sensazioni o dettagli che non compaiono in quelle informazioni. "
+            "Non usare etichette tecniche, non parlare di AFK o di report e "
+            "non dire di aver svolto un'attività."
+        )
+        with self._mx_report:
+            registrati = self.__dict__.setdefault(
+                "_report_riposo_afk_registrati", set()
+            )
+            if (chiave in registrati
+                    or chiave in self._report_tempo_libero_pendenti
+                    or chiave in self._report_tempo_libero_in_corso):
+                return False
+            registrati.add(chiave)
+            self._report_tempo_libero_pendenti[chiave] = "\n".join(parti)
+        self._aggiorna_stato_afk_report(chiave, "report in attesa")
+        LOGGER.info("report riposo AFK accodato: %s", chiave[-16:])
+        try:
+            self._invia_report_tempo_libero_pendenti()
+        except Exception:  # noqa: BLE001 — resta pendente per il tick
+            LOGGER.exception("Invio report riposo AFK fallito")
+        return True
+
     def _aggiorna_stato_afk_report(self, episode_id: str, stato: str) -> None:
         """Aggiorna la scheda AFK solo se riguarda ancora la stessa decisione."""
         decisione = getattr(self, "afk", None)
@@ -2136,6 +2194,7 @@ class Controllore:
             chiavi_contatto = {
                 "contatto-afk-" + suffisso,
                 "contatto-afk-fine-" + suffisso,
+                "riposo-afk-" + suffisso,
             }
         if str(episode_id) == id_episodio or str(episode_id) in chiavi_contatto:
             decisione["stato"] = str(stato)
