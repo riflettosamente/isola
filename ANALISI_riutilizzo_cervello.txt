@@ -1,6 +1,6 @@
-version: 4.29.0
+version: 4.30.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.29.0 — 23-12-2026
+Versione: 4.30.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `94a0ccdb47c9df9872b3086e79990fd56fb9217e` su `main`.
+- Snapshot del codice analizzato: commit `97fa3f7ba64f473b2d2f502f9f36e8b6fef45373` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 
@@ -4359,3 +4359,18 @@ PASSAGGIO 141 — JSON STRUTTURATO E RETRY CONTROLLATO PER IDEAZIONE E SCRITTURA
 Il retry è limitato a un solo tentativo aggiuntivo e si attiva esclusivamente quando la risposta segnala `finish_reason=length`, anche se il contenuto parziale sembra già un oggetto JSON estraibile. I budget passano da 1500 a 2400 token per l'ideazione e da 2200 a 3200 per la scrittura. Un JSON malformato senza segnale di troncamento non provoca un secondo giro. Il controllo di annullamento AFK viene verificato prima e dopo ciascuna chiamata. Le proposte restano non salvate fino al normale percorso esplicito di applicazione.
 
 `isola_llm.py` non cambia: il trasporto non-streaming già conserva `finish_reason` e il progetto già usa JSON Schema in una valutazione del Giardino. La compatibilità effettiva con la build locale di LM Studio e Gemma4 resta da provare in runtime. Snapshot sorgente `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`; blob `isola_cognitive_engine.py` `53697254bec2a8879aceb2f9da62ecb0db62e1c1`. Verifica statica testuale tramite refetch; nessun test Python o runtime eseguito.
+
+
+PASSAGGIO 142 — SCALETTA NARRATIVA PERSISTENTE E MEMORIA DELLE PARTI SVILUPPATE (23-12-2026)
+
+Il ciclo di scrittura usa ora una scaletta narrativa strutturata e persistente nei metadati del racconto. Ogni parte ha un ID stabile, un titolo, uno stato tra DA_SCRIVERE, BOZZA, RIVISTA e COMPLETATA e una sintesi di 2-3 frasi quando è già stata sviluppata. La scaletta non è un vincolo immutabile: Isola può riorganizzare la progressione quando la storia lo richiede, mantenendo però la memoria delle parti già scritte.
+
+Prima di generare un nuovo segmento, il Motore Cognitivo riceve la scaletta corrente, il dossier di ideazione, la riflessione autoriale e gli ultimi 6500 caratteri del manoscritto. Per racconti già esistenti senza scaletta, il primo passaggio la ricava dal dossier e dal testo disponibile, senza richiedere migrazioni o nuovi file.
+
+La risposta JSON strict include la scaletta aggiornata e l'ID della parte sviluppata. La validazione applicativa controlla identificativi univoci, stati ammessi, limiti e presenza delle sintesi; gli ID delle parti già sviluppate devono restare presenti nella nuova versione. L'Archivio confronta anche la scaletta letta con quella corrente prima di applicare il passaggio, così una proposta obsoleta non può sovrascrivere modifiche successive.
+
+Il salvataggio aggiorna manoscritto, diario e metadati con rollback compensativo. Lo snapshot della versione precedente viene eliminato se l'operazione fallisce. Non sono stati aggiunti worker, motori o file narrativi paralleli.
+
+File e versioni: isola_cognitive_engine.py 0.9.60; isola_giardino.py 1.39.0. Snapshot codice: commit 97fa3f7ba64f473b2d2f502f9f36e8b6fef45373. Blob Motore Cognitivo c15365db3de18d67827d6e4fec5a023b30a70816; Giardino a0e8d243978e2d6b0e8bf881f99a47fb5c223501.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile, ast.parse, test automatici, prove LM Studio/Gemma4, UI o runtime Windows.
