@@ -2616,15 +2616,16 @@ class ArchivioGiardino:
 
     def leggi_immagine(self, identificativo: str) -> dict[str, Any]:
         """Restituisce metadati e percorso del file originale conservato."""
-        cartella = self._cartella_immagine(identificativo)
-        meta = _leggi_json(cartella / "metadati.json")
-        nome_file = str(meta.get("file") or "")
-        if Path(nome_file).name != nome_file:
-            raise ErroreGiardino("Nome del file immagine non valido.")
-        percorso = cartella / nome_file
-        if not percorso.is_file():
-            raise FileNotFoundError(f"File immagine mancante: {nome_file}")
-        return {"metadati": meta, "percorso": str(percorso)}
+        with self._lock_immagini:
+            cartella = self._cartella_immagine(identificativo)
+            meta = _leggi_json(cartella / "metadati.json")
+            nome_file = str(meta.get("file") or "")
+            if Path(nome_file).name != nome_file:
+                raise ErroreGiardino("Nome del file immagine non valido.")
+            percorso = cartella / nome_file
+            if not percorso.is_file():
+                raise FileNotFoundError(f"File immagine mancante: {nome_file}")
+            return {"metadati": meta, "percorso": str(percorso)}
 
     def aggiorna_immagine(
         self, identificativo: str, *, titolo: Optional[str] = None,
@@ -2671,9 +2672,11 @@ class ArchivioGiardino:
         impressione = str(impressione or "").strip()
         if not osservazione or not impressione:
             raise ValueError("Osservazione visiva e impressione personale sono entrambe obbligatorie.")
-        cartella = self._cartella_immagine(identificativo)
-        percorso_meta = cartella / "metadati.json"
         with self._lock_immagini:
+            cartella = self._cartella_immagine(identificativo)
+            if cartella.parent != self.immagini:
+                raise ErroreGiardino("Isola può annotare soltanto immagini attive del Giardino.")
+            percorso_meta = cartella / "metadati.json"
             originale = _leggi_json(percorso_meta)
             titolo = str(originale.get("titolo") or "Immagine")
             dettagli = (
@@ -2702,17 +2705,18 @@ class ArchivioGiardino:
 
     def archivia_immagine(self, identificativo: str) -> str:
         """Sposta un'immagine nell'archivio senza modificarne l'originale."""
-        sorgente = self._cartella_immagine(identificativo)
-        if sorgente.parent == self.archivio_immagini:
-            return str(sorgente)
-        meta = _leggi_json(sorgente / "metadati.json")
-        meta["stato"] = "ARCHIVIATA"
-        meta["aggiornato_il"] = _ora_iso()
-        _scrivi_json(sorgente / "metadati.json", meta)
-        self.archivio_immagini.mkdir(parents=True, exist_ok=True)
-        destinazione = self.archivio_immagini / sorgente.name
-        shutil.move(str(sorgente), str(destinazione))
-        return str(destinazione)
+        with self._lock_immagini:
+            sorgente = self._cartella_immagine(identificativo)
+            if sorgente.parent == self.archivio_immagini:
+                return str(sorgente)
+            meta = _leggi_json(sorgente / "metadati.json")
+            meta["stato"] = "ARCHIVIATA"
+            meta["aggiornato_il"] = _ora_iso()
+            _scrivi_json(sorgente / "metadati.json", meta)
+            self.archivio_immagini.mkdir(parents=True, exist_ok=True)
+            destinazione = self.archivio_immagini / sorgente.name
+            shutil.move(str(sorgente), str(destinazione))
+            return str(destinazione)
 
     def _cartella_sensazione(self, identificativo: str) -> Path:
         chiave = str(identificativo or "").strip()

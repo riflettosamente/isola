@@ -1276,6 +1276,11 @@ class CicloPonte:
                 lettura = archivio.leggi_immagine(identificativo)
                 meta = lettura.get("metadati") or {}
                 titolo_corrente = str(meta.get("titolo") or "Immagine del Giardino")
+                pubblica(
+                    "OSSERVAZIONE_IMMAGINE_IN_CORSO", "IMMAGINE", titolo_corrente,
+                    identificativo=identificativo,
+                    operazione="Gemma sta descrivendo i pixel dell'immagine selezionata.",
+                )
                 analizzatore = getattr(self.cognizione, "analizzatore_visivo", None)
                 osserva = getattr(analizzatore, "osserva_immagine_giardino", None)
                 elabora_impressione = getattr(
