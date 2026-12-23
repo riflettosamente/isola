@@ -1102,7 +1102,10 @@ class CicloPonte:
         materiale_corrente = "ATTIVITA"
         titolo_corrente = "Consultazione del Giardino"
         try:
-            testo_decisione = str(attivita or "").casefold()
+            testo_decisione = " ".join(
+                str(x or "").strip() for x in (attivita, frase)
+                if str(x or "").strip()
+            ).casefold()
             crea_nuova_suggestione = (
                 "suggestion" in testo_decisione
                 and any(parola in testo_decisione for parola in (
@@ -1130,7 +1133,7 @@ class CicloPonte:
                     str(x or "").strip() for x in (attivita, frase, motivazione)
                     if str(x or "").strip()
                 )
-                dossier = prepara_dossier(tema_dossier)
+                dossier = prepara_dossier(tema_dossier, fallback_ampio=True)
                 if annullata():
                     return
                 fonti_dossier = dossier.get("fonti") if isinstance(dossier, dict) else None
