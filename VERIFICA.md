@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `4511d1d9797b061f685e17f09f9db0692da1f4cb`.
-**Ultimo passaggio:** Passaggio 146, pulizia degli snapshot non coerenti e integrità dei collegamenti della scaletta.
+**Snapshot codice verificato:** `43320e3d98d83ce03ac21a8cbda60204d54365af`.
+**Ultimo passaggio:** Passaggio 147, pulizia degli artefatti incompleti e diagnostica completa degli errori di snapshot.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
 | `isola_finestra_qt_modificato.py` | 1.8.47 | `95b9391f0cee6a25e254f5ede94b9a161861fd2b` |
-| `isola_giardino.py` | 1.41.0 | `72d71af2c53c01536f0724d537f4e812296fe7f3` |
+| `isola_giardino.py` | 1.42.0 | `cdcb7f4fe8b31ceb5ef8535f62405e70f788cd50` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -21,6 +21,15 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 147 — pulizia degli artefatti incompleti e diagnostica degli snapshot (23-12-2026)
+
+- `isola_giardino.py` 1.42.0: in `crea_versione_racconto()`, se la scrittura della nota associata allo snapshot fallisce, il metodo tenta di rimuovere sia la nota sia il file della versione appena creati. Un eventuale errore durante la pulizia viene registrato senza sostituire l'eccezione originale, che viene rilanciata.
+- In `applica_revisione_manoscritto()`, gli errori di rimozione dello snapshot e della relativa nota vengono accumulati. Se falliscono entrambi i tentativi, il messaggio di `ErroreGiardino` riporta entrambi i nomi e i rispettivi errori; la prima eccezione resta la causa concatenata.
+- Non cambiano il formato delle versioni, il percorso normale di creazione dello snapshot, il controllo di coerenza né le condizioni che autorizzano la revisione.
+- Commit sorgente: `43320e3d98d83ce03ac21a8cbda60204d54365af`. Blob `isola_giardino.py`: `cdcb7f4fe8b31ceb5ef8535f62405e70f788cd50`.
+- Refetch GitHub finale e 9 controlli testuali mirati superati: versione/intestazione, protezione della scrittura nota, pulizia della coppia, logging senza mascherare l'errore originale, accumulo e diagnostica di entrambi gli errori di pulizia.
+- Non eseguiti `py_compile`, `ast.parse`, fault-injection, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 146 — pulizia degli snapshot e integrità dei collegamenti della scaletta (23-12-2026)
 
