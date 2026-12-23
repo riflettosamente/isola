@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.34.0
+La validazione finale registra metadati e attività in un'unica operazione compensabile.
+
 Versione 1.33.1
 La riflessione ricontrolla sotto lock la critica corrente e conserva il confronto sull'hash integrale.
 
@@ -75,7 +78,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.33.1"
+VERSIONE = "1.34.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -1021,7 +1024,8 @@ class ArchivioGiardino:
             }
 
     def registra_validazione_finale_racconto(
-        self, contesto: dict[str, Any], valutazione: dict[str, Any],
+        self, contesto: dict[str, Any], valutazione: dict[str, Any], *,
+        episode_id: str = "",
     ) -> dict[str, Any]:
         """Registra l'esito finale solo in VALIDAZIONE e sul testo corrente."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -1115,7 +1119,38 @@ class ArchivioGiardino:
                 metadati["revisione_richiesta"] = False
                 metadati["revisione_da_valutare"] = False
             metadati["aggiornato_il"] = timestamp
-            _scrivi_json(percorso_meta, metadati)
+            percorso_attivita = self.registro_attivita_isola
+            record_attivita = {
+                "timestamp": timestamp,
+                "operazione": "VALIDAZIONE_FINALE",
+                "materiale": "RACCONTO",
+                "id_materiale": identificativo[:80],
+                "titolo": titolo[:240],
+                "esito": decisione,
+                "dettagli": (
+                    motivazione + "\nControlli: "
+                    + "; ".join(str(x).strip() for x in controlli[:12])
+                    + "\nCriticità: "
+                    + "; ".join(str(x).strip() for x in criticita[:8])
+                )[:1600],
+                "episode_id": str(episode_id or "").strip()[:80],
+            }
+            linea_attivita = json.dumps(
+                record_attivita, ensure_ascii=False, sort_keys=True
+            ) + "\n"
+            metadati_precedenti = percorso_meta.read_text(encoding="utf-8")
+            with self._lock_attivita:
+                attivita_precedenti = (
+                    percorso_attivita.read_text(encoding="utf-8")
+                    if percorso_attivita.is_file() else ""
+                )
+                try:
+                    _scrivi_json(percorso_meta, metadati)
+                    _scrivi_atomico(percorso_attivita, attivita_precedenti + linea_attivita)
+                except Exception:
+                    _scrivi_atomico(percorso_meta, metadati_precedenti)
+                    _scrivi_atomico(percorso_attivita, attivita_precedenti)
+                    raise
             return {"id": identificativo, "decisione": decisione,
                     "impronta_manoscritto": impronta, "timestamp": timestamp}
 
