@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `7568940a7e09a2bdec11f99016c7a279137f51c1` (sorgenti Passaggio 98).
-**Ultimo passaggio:** Passaggio 98, motivazione e diagnosi delle decisioni AFK.
+**Snapshot codice verificato:** `5b487d0270eb3fbadbe8e446a861d796eb902a7b` (sorgenti Passaggio 99).
+**Ultimo passaggio:** Passaggio 99, sintesi brevi e fedeli delle intuizioni.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.36 | `2074a3b427628707bf1aa73cb25129446a51469a` |
+| `isola_cognitive_engine.py` | 0.9.37 | `d3380b903b1bd09e5801d7baae7745c80e4ef79f` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
@@ -3258,3 +3258,15 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 **Controlli effettuati:** refetch GitHub dei due sorgenti e verifica mirata di versioni, ramo AFK, nuova scheda, politica di dimensionamento, nuovo limite e percorso di normalizzazione.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La resa completa del testo deve essere verificata nella GUI locale con una frase AFK lunga.
+
+
+## PASSAGGIO 99 — INTUIZIONI BREVI E NON INFERITE
+
+- `isola_cognitive_engine.py` 0.9.37: il prompt chiede una sola frase intuitiva in prima persona, idealmente 8-18 parole e comunque entro 110 caratteri. La sintesi viene normalizzata e validata; se è assente o troppo incompleta, non viene sostituita con il pensiero esteso.
+- `_finalize_thought_traces()` archivia una nuova intuizione soltanto quando esiste anche una sintesi valida. `_save_or_consolidate_intuition()` rifiuta una sintesi mancante e non usa più il pensiero originale come fallback. Le sintesi oltre 110 caratteri vengono limitate sul confine di parola.
+- Il consolidamento continua a non riscrivere le intuizioni già esistenti. Nessuna migrazione o modifica retroattiva del JSONL; il tab Qt continua a visualizzare direttamente il testo persistito.
+- Non sono stati modificati il ciclo dei pensieri, le categorie, la selezione delle intuizioni o il comportamento della UI.
+
+**Controlli effettuati:** refetch GitHub del sorgente e verifica mirata di versione, prompt, limite di 110 caratteri, gate di archiviazione e rimozione del fallback sul pensiero esteso.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI, test LM Studio o runtime Windows. La qualità delle nuove sintesi deve essere osservata con Gemma4 locale.
