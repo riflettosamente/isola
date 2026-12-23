@@ -1,17 +1,17 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `94a0ccdb47c9df9872b3086e79990fd56fb9217e`.
-**Ultimo passaggio:** Passaggio 141, JSON strutturato e retry controllato per ideazione e scrittura.
+**Snapshot codice verificato:** `97fa3f7ba64f473b2d2f502f9f36e8b6fef45373`.
+**Ultimo passaggio:** Passaggio 142, scaletta narrativa persistente e memoria delle parti sviluppate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.59 | `53697254bec2a8879aceb2f9da62ecb0db62e1c1` |
+| `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
-| `isola_giardino.py` | 1.38.0 | `2f16eec7a1fd7463807af1cc2359fcecf0043f0d` |
+| `isola_giardino.py` | 1.39.0 | `a0e8d243978e2d6b0e8bf881f99a47fb5c223501` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -3770,3 +3770,12 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Il trasporto `isola_llm.py` non è stato modificato: restituisce già `finish_reason` dalla risposta OpenAI-compatible e il progetto usa già JSON Schema in un'altra valutazione del Giardino.
 - Snapshot sorgente: commit `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`. Blob `isola_cognitive_engine.py`: `c78e188ad7d351494681c6e20cb34d6cbdd9844c`.
 - Verifica statica testuale tramite refetch GitHub. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4 o runtime Windows; il supporto effettivo del modello va confermato con una prova locale.
+
+
+## Passaggio 142 — scaletta narrativa persistente e memoria delle parti sviluppate (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.60: `scrivi_passaggio_racconto()` riceve la scaletta persistente e la coda degli ultimi 6500 caratteri del manoscritto. Se il racconto non ha ancora una scaletta, Isola la ricava dal dossier di ideazione e dal testo già scritto. Ogni risposta propone la scaletta aggiornata con ID stabile, titolo, stato (`DA_SCRIVERE`, `BOZZA`, `RIVISTA`, `COMPLETATA`) e sintesi di 2-3 frasi per le parti sviluppate. La validazione controlla ID univoci, limiti, stato, sintesi e continuità degli ID già sviluppati.
+- `isola_giardino.py` 1.39.0: `applica_passaggio_racconto()` verifica che manoscritto e scaletta non siano cambiati dopo la lettura; conserva la scaletta nei metadati del racconto e registra l'ID della parte sviluppata. Le vecchie storie senza scaletta restano compatibili e la prima scrittura può inizializzarla. Il salvataggio di manoscritto, diario e metadati usa rollback compensativo; in caso di errore viene rimosso anche lo snapshot appena creato.
+- Nessun file narrativo aggiuntivo, worker, motore o chiamata LLM è stato introdotto. La scaletta può evolvere, ma gli ID delle parti già sviluppate non vengono eliminati silenziosamente.
+- Snapshot codice: commit `97fa3f7ba64f473b2d2f502f9f36e8b6fef45373`. Blob: Motore Cognitivo `c15365db3de18d67827d6e4fec5a023b30a70816`; Giardino `a0e8d243978e2d6b0e8bf881f99a47fb5c223501`.
+- Verifiche: refetch GitHub dei due sorgenti e controlli testuali su versioni, schema JSON, prompt, validazione della scaletta, confronto ottimistico e rollback. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows; la generazione della scaletta e la sua resa qualitativa vanno provate su un racconto reale.
