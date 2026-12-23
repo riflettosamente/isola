@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `72d71af2c53c01536f0724d537f4e812296fe7f3`.
+**Snapshot codice verificato:** `4511d1d9797b061f685e17f09f9db0692da1f4cb`.
 **Ultimo passaggio:** Passaggio 146, pulizia degli snapshot non coerenti e integrità dei collegamenti della scaletta.
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
 | `isola_finestra_qt_modificato.py` | 1.8.47 | `95b9391f0cee6a25e254f5ede94b9a161861fd2b` |
-| `isola_giardino.py` | 1.41.0 | `72d71af2c53c01536f0724d537f4e812296fe7f3` |
+| `isola_giardino.py` | 1.41.0 | `4511d1d9797b061f685e17f09f9db0692da1f4cb` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -27,7 +27,7 @@
 - `isola_giardino.py` 1.41.0: se lo snapshot creato prima di una revisione integrale manca, è illeggibile o non coincide con il manoscritto verificato, il metodo tenta di rimuovere sia il file snapshot sia la relativa nota prima di sollevare l'errore. Se la pulizia incontra un errore, lo segnala esplicitamente come pulizia incompleta senza proseguire con la revisione.
 - In `applica_passaggio_racconto()`, i riferimenti di sezione precedenti vengono prima validati per tipo degli offset, intervallo, ID e SHA-256; fra quelli validi viene mantenuto il primo in ordine storico e vengono scartati gli intervalli duplicati o sovrapposti. Gli intervalli adiacenti restano validi.
 - `isola_finestra_qt_modificato.py` 1.8.47: la firma della cache della scheda Scaletta include anche `blocchi_sezione_invalidati`, così un cambiamento del solo flag provoca il ridisegno del messaggio.
-- Snapshot codice: commit `72d71af2c53c01536f0724d537f4e812296fe7f3`. Blob Giardino `72d71af2c53c01536f0724d537f4e812296fe7f3`; blob Qt `95b9391f0cee6a25e254f5ede94b9a161861fd2b`.
+- Snapshot codice: commit `4511d1d9797b061f685e17f09f9db0692da1f4cb`. Blob Giardino `4511d1d9797b061f685e17f09f9db0692da1f4cb`; blob Qt `95b9391f0cee6a25e254f5ede94b9a161861fd2b`.
 - Verifiche previste dopo refetch: controlli testuali su pulizia dei due residui, gestione dell'errore di pulizia, validazione SHA, deduplicazione/sovrapposizione, intervalli adiacenti, firma UI, versioni e documenti.
 - Non dichiarare eseguiti test Python, fault-injection, test UI o runtime Windows/Qt finché non vengono effettivamente svolti.
 
