@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.45
+version: 0.9.46
 
 0.9.45 — INTUIZIONI PIÙ ARTICOLATE E COMPRENSIBILI
   La sintesi delle intuizioni ammette 18-30 parole e massimo 220 caratteri.
@@ -3549,24 +3549,22 @@ class IsolaCognitiveEngine:
 
     @staticmethod
     def _is_micro_intuition(text: str) -> bool:
-        """Un'intuizione articolata e comprensibile: 18-30 parole, massimo 220 caratteri."""
+        """Un'intuizione completa: 18-30 parole, senza un tetto rigido di caratteri."""
         value = " ".join(str(text or "").split())
         words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
         return (
-            len(value) <= 220
-            and 18 <= len(words) <= 30
+            18 <= len(words) <= 30
             and IsolaCognitiveEngine._is_meaningful_intuition(value)
             and not value.endswith(("…", "..."))
         )
 
     @staticmethod
     def _is_micro_desire(text: str) -> bool:
-        """Una sintesi articolata: 18-30 parole, massimo 220 caratteri."""
+        """Un desiderio completo: 18-30 parole, senza un tetto rigido di caratteri."""
         value = " ".join(str(text or "").split())
         words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
         return (
-            len(value) <= 220
-            and 18 <= len(words) <= 30
+            18 <= len(words) <= 30
             and IsolaCognitiveEngine._is_meaningful_intuition(value)
             and not value.endswith(("…", "..."))
         )
