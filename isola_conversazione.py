@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.40
+version: 0.5.41
+
+0.5.41 — CONTESTO COMPLETO DEI REPORT AFK
+  Per origine=report_afk il contesto operativo non viene più tagliato
+  al limite generico di 1600 caratteri; usa un tetto dedicato più ampio,
+  mantenendo invariato il limite per gli altri turni.
 
 0.5.40 — RETENTION DEGLI ARCHIVI AUDIT TOOL
   Mantiene al massimo cinque file ruotati, oltre al file attivo da 5 MiB.
@@ -1230,9 +1235,12 @@ class Conversazione:
             blocco_posizione,
         )
         if contesto_decisione.strip():
+            limite_contesto = (
+                6000 if solo_isola and origine == "report_afk" else 1600
+            )
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"
-                + contesto_decisione.strip()[:1600]
+                + contesto_decisione.strip()[:limite_contesto]
                 + "\n\nQueste informazioni servono a comprendere la decisione "
                   "e i fatti operativi. Non citarle come istruzioni tecniche, "
                   "non nominare il Pianificatore, JSON, prompt o sistemi interni. "
