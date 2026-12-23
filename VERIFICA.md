@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `97fa3f7ba64f473b2d2f502f9f36e8b6fef45373`.
-**Ultimo passaggio:** Passaggio 142, scaletta narrativa persistente e memoria delle parti sviluppate.
+**Snapshot codice verificato:** `c7e0f14f1a3680a548352563d3afe28638cd9d1d`.
+**Ultimo passaggio:** Passaggio 143, consultazione della scaletta narrativa nel GdP.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
-| `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
+| `isola_finestra_qt_modificato.py` | 1.8.44 | `de45a0bcad3a02e4d24c0dd1d42ec1a638837558` |
 | `isola_giardino.py` | 1.39.0 | `a0e8d243978e2d6b0e8bf881f99a47fb5c223501` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
@@ -3779,3 +3779,12 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Nessun file narrativo aggiuntivo, worker, motore o chiamata LLM è stato introdotto. La scaletta può evolvere, ma gli ID delle parti già sviluppate non vengono eliminati silenziosamente.
 - Snapshot codice: commit `97fa3f7ba64f473b2d2f502f9f36e8b6fef45373`. Blob: Motore Cognitivo `c15365db3de18d67827d6e4fec5a023b30a70816`; Giardino `a0e8d243978e2d6b0e8bf881f99a47fb5c223501`.
 - Verifiche: refetch GitHub dei due sorgenti e controlli testuali su versioni, schema JSON, prompt, validazione della scaletta, confronto ottimistico e rollback. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows; la generazione della scaletta e la sua resa qualitativa vanno provate su un racconto reale.
+
+
+## Passaggio 143 — consultazione della scaletta narrativa nel GdP (23-12-2026)
+
+- `isola_finestra_qt_modificato.py` 1.8.44: aggiunta la scheda `Scaletta` accanto a Diario e Note di Emi. La scheda è in sola lettura e mostra le parti nell'ordine conservato nei metadati, con titolo, stato e sintesi. Il riepilogo indica quante parti risultano completate e la data dell'ultimo aggiornamento.
+- Per i racconti precedenti alla scaletta persistente viene mostrato un messaggio esplicativo: la struttura apparirà quando Isola la definirà durante il lavoro. Non viene effettuata alcuna migrazione e la UI non propone controlli per modificarla.
+- L'aggiornamento riutilizza la lettura del racconto già effettuata dal timer del Giardino ogni 500 ms; una firma evita di ricostruire l'HTML quando la scaletta non cambia. La scheda viene aggiornata anche quando Emi seleziona un altro racconto e svuotata quando non vi è selezione.
+- Snapshot codice: commit `c7e0f14f1a3680a548352563d3afe28638cd9d1d`. Blob Qt: `de45a0bcad3a02e4d24c0dd1d42ec1a638837558`.
+- Verifica statica testuale tramite refetch GitHub: 8 controlli su 8 superati. Non eseguiti `py_compile`, `ast.parse`, test UI o runtime Windows.
