@@ -3432,6 +3432,6 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - I delimitatori non ancora completi restano temporaneamente testo semplice; appena arriva la chiusura, il parser riconosce il segmento e applica il formato. La finalizzazione `_su_chat()` continua a ricostruire il fumetto dal testo finale ricevuto.
 - `STREAM_BATCH_MS` resta 24 ms: nessun aumento della frequenza degli aggiornamenti GUI. Non cambiano modello, prompt, worker, trasporto LM Studio o parametri di generazione.
 - Snapshot sorgente: commit `6fe06a953c75b2b73d3a4464ae595ebb355fc117`.
-- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento della documentazione.
+- Refetch GitHub finale dei tre file e 13 controlli testuali mirati su 13 superati; confermati versione, parser progressivo, passaggio a RichText, batching invariato e allineamento dei documenti.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test GUI o runtime Windows/LM Studio. La resa visiva e la fluidità vanno confermate nella chat locale.
