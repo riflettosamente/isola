@@ -1,6 +1,10 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.3
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.4
 # =====================================================================
+# 0.18.4 — MOTIVAZIONE E DIAGNOSTICA DELLA DECISIONE AFK
+#   La risposta AFK include una motivazione breve. Se Gemma chiede un
+#   avvio senza indicare l'attività, sanitize_afk conserva la causa tecnica
+#   invece di confonderla con una scelta autonoma di riposo.
 # 0.18.3 — FRASE AFK COMPLETA NEL PANNELLO AZIONE
 #   La frase viene conservata fino a 1200 caratteri; se eccede il limite,
 #   il taglio rispetta prima il confine di frase e poi quello di parola.
@@ -150,7 +154,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.18.3"
+PLANNER_VERSION = "v0.18.4"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -423,12 +427,15 @@ Rispondi SOLO con questo JSON:
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
  "attivita_tipo": "giardino" | "generica",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
+ "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
  "azione": true | false}
 
 Regole:
 - "frase" è formulata DA TE: un intero periodo naturale, non un'etichetta, non un elenco, non un template. È la frase che finirà nel pannello delle azioni.
 - "azione" è true SOLO se davvero avvii un'attività concreta; se decidi di restare a riposo, false e la frase lo dice con le tue parole.
+- "motivazione" è una breve spiegazione in prima persona del motivo concreto della scelta. Se scegli il riposo, spiega perché in modo semplice e sincero; non inventare impedimenti. Se scegli un'attività, indica cosa ti attrae o perché la scegli. Non usare formule generiche come "perché lo desidero".
+- Distingui una scelta libera di riposo da un impedimento concreto o dalla mancanza di informazioni. Non trasformare un problema tecnico in una preferenza personale.
 - Non dichiarare compiuto ciò che non hai compiuto. Non nominare JSON, prompt, fasi o etichette tecniche dentro la frase.
 - Parti dalle battute che hai ricevuto: non inventare conversazioni.
 - Se c'è un'attività condivisa aperta e le battute la riguardano, "decisione" è "condivisa"."""
@@ -458,11 +465,17 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         return None
     attivita = _clip(raw.get("attivita"), 160)
     frase = _clip_frase_afk(raw.get("frase")) or attivita
+    motivazione = _clip_frase_afk(raw.get("motivazione"), 400)
+    if not motivazione:
+        motivazione = "Gemma non ha fornito una motivazione esplicita."
+    azione_originale = azione
+    causa_tecnica = ""
     luogo = _clip(raw.get("luogo"), 60).replace("’", "'").replace("‘", "'").lower()
     if luogo and luogo not in AFK_ALLOWED_ROOMS:
         return None
-    if not attivita:
+    if azione and not attivita:
         azione = False
+        causa_tecnica = "attivita_vuota"
     attivita_tipo = _clip(raw.get("attivita_tipo"), 24).lower()
     if attivita_tipo not in ("giardino", "generica"):
         attivita_tipo = "generica"
@@ -472,6 +485,9 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "attivita": attivita,
         "attivita_tipo": attivita_tipo,
         "frase": frase,
+        "motivazione": motivazione,
+        "azione_originale": azione_originale,
+        "causa_tecnica": causa_tecnica,
         "luogo": luogo,
     }
 
@@ -608,9 +624,10 @@ AFK_RESPONSE_SCHEMA = {
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
+        "motivazione": {"type": "string"},
         "luogo": {"type": "string"}
     },
-    "required": ["azione", "decisione", "luogo", "attivita_tipo"]
+    "required": ["azione", "decisione", "luogo", "attivita_tipo", "motivazione"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
@@ -918,7 +935,7 @@ class IsolaPlanner:
         Riceve TUTTO il contesto necessario in un colpo solo: ultime
         battute reali (cronologia), eventuale attivita' condivisa aperta,
         orario e fascia, spunti cognitivi. Restituisce
-        {"azione", "decisione", "attivita", "frase"}: nessuna seconda
+        {"azione", "decisione", "attivita", "frase", "motivazione"}: nessuna seconda
         chiamata per trasformare la decisione in una frase, nessun
         template. La frase e' interamente formulata dal modello.
         """
