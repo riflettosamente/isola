@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `43320e3d98d83ce03ac21a8cbda60204d54365af`.
-**Ultimo passaggio:** Passaggio 147, pulizia degli artefatti incompleti e diagnostica completa degli errori di snapshot.
+**Snapshot codice verificato:** `faf52ee26f4d1fdbd4b30556298089c7ce3ae7b0`.
+**Ultimo passaggio:** Passaggio 148, revisione mirata dei manoscritti con preservazione dei blocchi non interessati.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
+| `isola_cognitive_engine.py` | 0.9.61 | `7e0bfac38775b60f1e95c556b31b619eaefb576a` |
 | `isola_finestra_qt_modificato.py` | 1.8.47 | `95b9391f0cee6a25e254f5ede94b9a161861fd2b` |
-| `isola_giardino.py` | 1.42.0 | `cdcb7f4fe8b31ceb5ef8535f62405e70f788cd50` |
+| `isola_giardino.py` | 1.43.0 | `7bca6ee3f265a983564d1d02b1b9dde2561487e1` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
-| `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
+| `isola_customtkinter.pyw` | 1.8.57 | `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
@@ -21,6 +21,16 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 148 — revisione mirata dei manoscritti (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.61: la rilettura critica di Isola sceglie esplicitamente tra revisione mirata e integrale. La scelta mirata può riferirsi soltanto a un blocco della scaletta il cui offset e SHA-256 corrispondono al manoscritto letto. Poiché una stessa parte narrativa può contenere più blocchi, la selezione usa anche il progressivo univoco. Gemma4 riceve il blocco selezionato e il contesto circostante, ma restituisce soltanto il testo sostitutivo, la motivazione e gli elementi preservati.
+- `isola_giardino.py` 1.43.0: `applica_revisione_mirata_manoscritto()` ricontrolla manoscritto, valutazione, progressivo, offset e impronta del segmento. Sostituisce il solo intervallo con slice Python, mantenendo invariati prefisso e suffisso originali. Aggiorna il riferimento interessato, trasla gli offset successivi e conserva gli altri riferimenti solo se verificabili. Snapshot, manoscritto, diario e metadati sono gestiti con rollback compensativo.
+- La registrazione della rilettura critica ora compensa insieme diario e metadati in caso di errore, preservando anche l'eventuale assenza iniziale del diario.
+- `isola_customtkinter.pyw` 1.8.57: il worker sceglie l'applicatore mirato o integrale in base alla proposta autoriale. Il successivo confronto comparativo riutilizza il flusso esistente e rilegge l'intero manoscritto; non parte una seconda riscrittura automatica.
+- Nessun nuovo modulo, archivio parallelo, modifica alle temperature o cambiamento alle regole delle Note di Emi.
+- Commit snapshot sorgenti: `faf52ee26f4d1fdbd4b30556298089c7ce3ae7b0`. Blob: cognitive engine `7e0bfac38775b60f1e95c556b31b619eaefb576a`; Giardino `7bca6ee3f265a983564d1d02b1b9dde2561487e1`; shell `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8`.
+- Verifiche: refetch GitHub e controlli statici testuali mirati da completare sullo snapshot finale. Non sono ancora eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 147 — pulizia degli artefatti incompleti e diagnostica degli snapshot (23-12-2026)
 
