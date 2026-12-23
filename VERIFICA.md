@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `7bb8e2b5b3169ebba14ef3314e330bdab21e7b9c` (sorgenti Passaggio 101).
-**Ultimo passaggio:** Passaggio 101, selezione delle micro-intuizioni e migrazione conservativa dei record storici.
+**Snapshot codice verificato:** `d94cd2d63751c2cdeb3bbaa76cd386a12775a1f0` (sorgenti Passaggio 102).
+**Ultimo passaggio:** Passaggio 102, retention limitata degli archivi evento.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -13,12 +13,29 @@
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
-| `isola_customtkinter.pyw` | 1.8.38 | `b387ea64b9736e1fc0f22b99ab5992757d14039e` |
+| `isola_customtkinter.pyw` | 1.8.39 | `cf6c0a5401d142c5ba97e678506526113451ef81` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 102 — retention degli archivi evento (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_customtkinter.pyw` 1.8.39, blob `cf6c0a5401d142c5ba97e678506526113451ef81`.
+- Commit sorgente: `d94cd2d63751c2cdeb3bbaa76cd386a12775a1f0`.
+
+**Correzioni:**
+- Introdotto il limite condiviso `LIMITE_RIGHE_ARCHIVI_EVENTI = 500`.
+- `isola_posizione_log.jsonl` conserva al massimo le ultime 500 righe. La retention viene applicata quando cambia la firma dell'audit, non a ogni tick.
+- `isola_rifiuti.jsonl` usa lo stesso percorso di scrittura limitata e conserva al massimo le ultime 500 righe.
+- Il read-modify-write dei due archivi è serializzato da un lock del CicloPonte; la sostituzione avviene tramite file temporaneo.
+- Le righe storiche sono conservate come testo, senza reinterpretare o riscrivere i record JSON preesistenti. Gli errori di I/O vengono registrati e non devono causare la sostituzione volontaria dello storico con un archivio vuoto.
+
+**Controlli effettuati:** refetch GitHub dei sorgenti prima della modifica; sostituzioni vincolate a occorrenze univoche; pubblicazione del sorgente e aggiornamento della tabella versioni/blob.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test concorrenti, test su archivi JSONL reali, UI o runtime Windows/LM Studio. La retention effettiva va verificata sul runtime dopo l'aggiornamento.
 
 ## Passaggio 101 — selezione delle micro-intuizioni (23-12-2026)
 
