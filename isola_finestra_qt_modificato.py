@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.36
+version: 1.8.37
+
+1.8.37 — SEZIONE NARRATIVA NEL PANNELLO ATTIVITÀ
+  La proposta e il passaggio salvato mostrano la sezione della struttura
+  narrativa che Isola sta sviluppando.
 
 1.8.36 — STATO OFF DEI PENSIERI DURANTE IL GIARDINO
   L'interruttore mostra la sospensione automatica durante il lavoro nel GdP
@@ -2429,7 +2433,8 @@ class FinestraQt(QMainWindow):
                 )
             elif stato_consultazione == "SCRITTURA_PROPOSTA":
                 dettaglio_consultazione = (
-                    f"\n\nNuovo passaggio elaborato.\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\n\nNuovo passaggio elaborato.\nSezione in sviluppo: {consultazione.get('sezione_in_sviluppo', 'non indicata')}"
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
                     f"\nPunto di ripresa: {consultazione.get('punto_ripresa', '')}"
                 )
             elif stato_consultazione == "SALVATAGGIO_SCRITTURA_IN_CORSO":
@@ -2437,7 +2442,8 @@ class FinestraQt(QMainWindow):
             elif stato_consultazione == "SCRITTURA_SALVATA":
                 dettaglio_consultazione = (
                     f"\n\nPassaggio aggiunto al manoscritto. Versione precedente: {consultazione.get('versione_precedente', '')}."
-                    f"\nFase: {consultazione.get('fase', '')}.\nMotivazione: {consultazione.get('motivazione', '')}"
+                    f"\nFase: {consultazione.get('fase', '')}.\nSezione in sviluppo: {consultazione.get('sezione_in_sviluppo', 'non indicata')}"
+                    f"\nMotivazione: {consultazione.get('motivazione', '')}"
                     f"\nPunto di ripresa: {consultazione.get('punto_ripresa', '')}"
                 )
             elif stato_consultazione == "SCRITTURA_NON_PRONTA":
