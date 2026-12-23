@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `94a079570b395ee18b69e2d2beb7096356becfb1`.
+**Snapshot codice verificato:** `6053d85f2c31cf28dfbaddbdd15fb556393a0825`.
 **Ultimo passaggio:** Passaggio 139, consolidamento della persistenza e sincronizzazione del Giardino.
 
 | File | Versione | Blob SHA |
@@ -11,7 +11,7 @@
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
-| `isola_giardino.py` | 1.38.0 | `8722b00ecdf7bd96a6645cc45032c19d47b559e3` |
+| `isola_giardino.py` | 1.38.0 | `4d078178b3c1d3f645d01e545ee47b502535862d` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
