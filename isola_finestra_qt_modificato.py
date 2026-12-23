@@ -3279,7 +3279,7 @@ class FinestraQt(QMainWindow):
                 inizio, fine = voce.get("inizio"), voce.get("fine")
                 testo_blocco = (
                     manoscritto[inizio:fine]
-                    if isinstance(inizio, int) and isinstance(fine, int)
+                    if type(inizio) is int and type(fine) is int
                     and 0 <= inizio < fine <= len(manoscritto) else ""
                 )
                 impronta_blocco = str(voce.get("impronta") or "")
@@ -3292,13 +3292,23 @@ class FinestraQt(QMainWindow):
                     blocchi_validi.append(dict(voce))
         self._blocchi_scaletta_giardino = blocchi_validi
         if not blocchi_validi:
+            if metadati.get("blocchi_sezione_invalidati") is True:
+                testo_avviso = (
+                    "I collegamenti precedenti sono stati invalidati perché il manoscritto "
+                    "è stato modificato o revisionato integralmente. I nuovi collegamenti "
+                    "verranno creati con i prossimi passaggi salvati."
+                )
+            else:
+                testo_avviso = (
+                    "I collegamenti si creano per i passaggi salvati da questa versione in poi. "
+                    "Le parti già presenti nel manoscritto restano consultabili, ma non vengono "
+                    "associate a una posizione se non esiste un riferimento verificabile."
+                )
             avviso_collegamenti = (
                 '<div style="background:#19232c; border-left:3px solid #e0a84e; '
                 'border-radius:5px; padding:10px 12px; margin:0 0 13px 0; '
                 'color:#aab5c0; font-size:11px; line-height:1.5;">'
-                'I collegamenti si creano per i passaggi salvati da questa versione in poi. '
-                'Le parti già presenti nel manoscritto restano consultabili, ma non vengono '
-                'associate a una posizione se non esiste un riferimento verificabile.</div>'
+                + _html.escape(testo_avviso) + '</div>'
             )
         else:
             avviso_collegamenti = (
@@ -3449,7 +3459,7 @@ class FinestraQt(QMainWindow):
             self.manoscritto_giardino.setTextCursor(cursore)
             self.manoscritto_giardino.ensureCursorVisible()
             self.manoscritto_giardino.setFocus()
-        except (KeyError, TypeError, ValueError, IndexError):
+        except (KeyError, TypeError, ValueError, IndexError, UnicodeEncodeError):
             LOGGER.exception("Apertura del passaggio dalla scaletta non riuscita")
 
     def _html_note_emi_giardino(self, testo: str, registro: list) -> str:
