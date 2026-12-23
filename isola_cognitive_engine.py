@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.46
+version: 0.9.47
+
+0.9.47 — VALUTAZIONE ROBUSTA DELLE SUGGESTIONI AFK
+  La valutazione usa JSON Schema, un budget più ampio e un retry
+  soltanto quando LM Studio segnala una risposta troncata.
 
 0.9.45 — INTUIZIONI PIÙ ARTICOLATE E COMPRENSIBILI
   La sintesi delle intuizioni ammette 18-30 parole e massimo 220 caratteri.
@@ -3087,23 +3091,65 @@ class IsolaCognitiveEngine:
             f"IDEA DA RILEGGERE:\n{contenuto[:7000]}\n\n"
             f"DIARIO EVOLUTIVO:\n{evoluzione[-5000:] or 'Nessuna annotazione precedente.'}"
         )
-        payload = {
-            "model": self._active_model_name(),
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": 0.2,
-            "max_tokens": 600,
-            "stream": False,
+        response_schema = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "valutazione_suggestione_narrativa",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "decisione": {
+                            "type": "string",
+                            "enum": ["mantieni", "rielabora", "metti_in_disparte", "sviluppa"],
+                        },
+                        "motivazione": {"type": "string"},
+                        "aspetto_da_ripensare": {"type": "string"},
+                        "prossimo_passaggio": {"type": "string"},
+                    },
+                    "required": [
+                        "decisione", "motivazione",
+                        "aspetto_da_ripensare", "prossimo_passaggio",
+                    ],
+                    "additionalProperties": False,
+                },
+            },
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
-            return None
-        risposta = self._coerce_message_content(
-            (esito.get("message") or {}).get("content")
-        )
-        dati = self._extract_json_object(fix_mojibake(risposta))
+        dati = None
+        for tentativo, budget in enumerate((1000, 1600), start=1):
+            if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+                return None
+            payload = {
+                "model": self._active_model_name(),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.2,
+                "max_tokens": budget,
+                "response_format": response_schema,
+                "stream": False,
+            }
+            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+                return None
+            risposta = self._coerce_message_content(
+                (esito.get("message") or {}).get("content")
+            )
+            dati = self._extract_json_object(fix_mojibake(risposta))
+            if isinstance(dati, dict):
+                break
+            finish_reason = str(esito.get("finish_reason") or "").casefold()
+            if finish_reason != "length" or tentativo == 2:
+                LOGGER_COGNIZIONE.info(
+                    "Valutazione suggestione non valida (tentativo %d, finish_reason=%s)",
+                    tentativo, finish_reason or "non disponibile",
+                )
+                return None
+            LOGGER_COGNIZIONE.warning(
+                "Valutazione suggestione troncata; riprovo con %d token",
+                1600,
+            )
         if not isinstance(dati, dict):
             LOGGER_COGNIZIONE.info(
                 "Valutazione suggestione non valida: risposta priva di JSON strutturato"
