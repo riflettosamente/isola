@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.41
+version: 1.8.42
+
+1.8.42 — CONSEGNA REPORT DOPO LA CONSULTAZIONE DEL GIARDINO
+  Dopo la registrazione dello snapshot AFK, riprova il report se il
+  passo Qt era già terminato mentre il worker Giardino era ancora attivo.
 
 1.8.41 — REPORT IN CHAT DEL RIPOSO AUTONOMO AFK
   Quando Isola sceglie davvero di non iniziare un'attività nel tempo libero,
@@ -2055,6 +2059,18 @@ class CicloPonte:
                     decisione_registrata = True
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
+
+            # Il passo Qt può essere terminato mentre il worker del Giardino
+            # sta ancora consultando il materiale. Dopo l'uscita dal contesto
+            # e la registrazione dello snapshot, riprova la consegna: il
+            # Controllore la accoda solo se l'episodio è davvero terminale.
+            if avviata and attivita_tipo == "giardino" and decisione_registrata:
+                try:
+                    episodio_report = getattr(self.azioni, "episode", None)
+                    if isinstance(episodio_report, dict):
+                        ctrl._pubblica_report_tempo_libero(episodio_report)
+                except Exception:  # noqa: BLE001 — il report non blocca AFK
+                    LOGGER.exception("Report Giardino post-consultazione non accodato")
 
             # Una vera scelta di riposo non è un errore né un'attività
             # condivisa già in corso: riusa la coda delle voci AFK e
