@@ -28,7 +28,7 @@ STATO CORRENTE — PASSAGGIO 111
 - Passaggio 110 resta invariato: sintesi DESIDERIO di 18-30 parole e massimo 220 caratteri; lo stato interiore conserva già fino a 220 caratteri.
 - Le intuizioni e i desideri storici non vengono riscritti. Nessuna modifica alla UI, al ciclo di selezione/archiviazione, alle chiamate LLM o ai worker.
 - Snapshot sorgente Passaggio 111: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f`; blob engine `3e8b1428da70979866155973ff6d3e4d75a9d58d`.
-- Refetch GitHub finale dei tre file e controlli testuali mirati: da completare. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
+- Refetch GitHub finale dei tre file: blob verificati. Controlli testuali mirati: 9/9 superati. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
 
 - `isola_customtkinter.pyw` 1.8.41: dopo la registrazione riuscita di una decisione AFK `tempo_libero` con `azione=false`, senza causa tecnica, senza tentativo di avvio e senza attività corporea già attiva, inoltra la scelta autonoma di riposo al Controllore.
 - `isola_controllore.py` 1.8.6: `registra_report_riposo_afk()` accoda un messaggio colloquiale alla coda dei report AFK già esistente. Riutilizza la frase e la motivazione già mostrate nel TAB AZIONE; non formula una seconda decisione e non introduce un nuovo worker o una nuova coda.
@@ -63,7 +63,7 @@ PASSAGGIO 111 — INTUIZIONI PIÙ ARTICOLATE E COMPRENSIBILI (23-12-2026)
 - I DESIDERI restano a 18-30 parole e 220 caratteri. Lo stato interiore era già allineato a 220 nel Passaggio 110.
 - Nessuna riscrittura dei record storici, modifica UI, chiamata LLM aggiuntiva o worker nuovo.
 - Snapshot sorgente: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f`; blob engine `3e8b1428da70979866155973ff6d3e4d75a9d58d`.
-- Refetch GitHub finale e controlli testuali mirati: da completare. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
+- Refetch GitHub finale dei tre file e 9 controlli testuali mirati su 9 superati. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 
 STORICO — PASSAGGIO 104
