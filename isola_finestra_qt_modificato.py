@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.42
+version: 1.8.43
+
+1.8.43 — FEEDBACK VIVO DELLE NOTE DI EMI
+  La scheda aggiorna lo stato di lettura e valutazione senza ricaricare il manoscritto;
+  gli esiti non disponibili e le interruzioni restano spiegati accanto alla nota.
 
 1.8.42 — ATTIVITÀ DEL GIARDINO: SCORRIMENTO E SELEZIONE
   La cronologia non viene più ricostruita a ogni tick: si aggiorna solo se i record cambiano,
@@ -1152,6 +1156,7 @@ class FinestraQt(QMainWindow):
         self._timer.start()
 
         self._firma_attivita_isola_giardino = None
+        self._firma_note_emi_giardino = None
         self._timer_attivita_giardino = QTimer(self)
         self._timer_attivita_giardino.setInterval(500)
         self._timer_attivita_giardino.timeout.connect(
@@ -2113,6 +2118,7 @@ class FinestraQt(QMainWindow):
         lista = getattr(self, "lista_attivita_isola_giardino", None)
         if lista is None:
             return
+        self._aggiorna_note_emi_giardino()
         try:
             record = self._archivio_giardino.elenca_attivita_isola(100)
         except (OSError, ValueError, TypeError, ErroreGiardino):
@@ -3299,9 +3305,31 @@ class FinestraQt(QMainWindow):
                         + _testo_html(motivazione) + "</div></div>"
                     )
                 else:
+                    stato_valutazione = str(nota.get("valutazione_stato") or "").upper()
+                    letta_il = _data_leggibile(nota.get("letta_il"))
+                    dettaglio = _testo_html(str(nota.get("dettaglio_valutazione") or ""))
+                    if stato_valutazione == "IN_CORSO":
+                        messaggio = "Isola ha letto la nota e la sta valutando rispetto al racconto."
+                        colore_stato = QT_ACCENTO
+                    elif stato_valutazione == "NON_DISPONIBILE":
+                        messaggio = "Isola ha letto la nota, ma non è riuscita a completare la valutazione. La nota resta in attesa e non viene usata come istruzione."
+                        colore_stato = "#e0a84e"
+                    elif stato_valutazione == "INTERROTTA":
+                        messaggio = "Isola aveva iniziato a leggere la nota, ma la consultazione è stata interrotta. Potrà riprendere la valutazione."
+                        colore_stato = "#e0a84e"
+                    elif letta_il != "—":
+                        messaggio = "Isola ha letto la nota. La valutazione autoriale non è ancora stata completata."
+                        colore_stato = QT_MUTED
+                    else:
+                        messaggio = "Isola non ha ancora letto questa nota. La esaminerà quando riprenderà il lavoro sul racconto."
+                        colore_stato = QT_MUTED
                     valutazione = (
-                        '<div style="color:#8792a0; font-size:11px; font-style:italic; '
-                        'margin-top:12px;">Isola non ha ancora valutato questa nota.</div>'
+                        f'<div style="color:{colore_stato}; font-size:11px; '
+                        'font-style:italic; margin-top:12px;">'
+                        + _html.escape(messaggio)
+                        + (f'<div style="color:{QT_MUTED}; font-size:10px; margin-top:5px;">Lettura: {_html.escape(letta_il)}</div>' if letta_il != "—" else "")
+                        + (f'<div style="color:#dce4eb; font-size:11px; margin-top:6px;">{dettaglio}</div>' if str(nota.get("dettaglio_valutazione") or "").strip() else "")
+                        + "</div>"
                     )
                 schede.append(
                     '<table width="100%" cellspacing="0" cellpadding="0" '
@@ -3356,6 +3384,31 @@ class FinestraQt(QMainWindow):
             + "</body></html>"
         )
 
+    def _aggiorna_note_emi_giardino(self) -> None:
+        """Aggiorna solo le note selezionate quando cambia il registro persistente."""
+        rid = getattr(self, "_racconto_corrente", None)
+        widget = getattr(self, "note_giardino", None)
+        archivio = getattr(self, "_archivio_giardino", None)
+        if not rid or widget is None or archivio is None:
+            return
+        try:
+            racconto = archivio.leggi_racconto(rid)
+            meta = racconto.get("metadati") or {}
+            registro = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
+            testo = str(racconto.get("note_emi") or "")
+            firma = repr((testo, registro))
+            if firma == getattr(self, "_firma_note_emi_giardino", None):
+                return
+            widget.setHtml(self._html_note_emi_giardino(testo, registro))
+            self._firma_note_emi_giardino = firma
+            confronto_aperto = any(
+                isinstance(x, dict) and x.get("stato") == "DISCUTI_CON_EMI"
+                for x in registro
+            )
+            self.concludi_confronto_note_btn.setVisible(confronto_aperto)
+        except (OSError, ValueError, TypeError, ErroreGiardino):
+            LOGGER.exception("Aggiornamento delle note di Emi non riuscito")
+
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
             self.titolo_racconto_giardino.setText("TELA BIANCA")
@@ -3378,11 +3431,11 @@ class FinestraQt(QMainWindow):
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
             self.diario_giardino.setHtml(self._html_diario_giardino(racconto["diario"]))
             registro_note = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
+            testo_note = str(racconto.get("note_emi") or "")
             self.note_giardino.setHtml(
-                self._html_note_emi_giardino(
-                    str(racconto.get("note_emi") or ""), registro_note
-                )
+                self._html_note_emi_giardino(testo_note, registro_note)
             )
+            self._firma_note_emi_giardino = repr((testo_note, registro_note))
             confronto_aperto = any(
                 isinstance(x, dict) and x.get("stato") == "DISCUTI_CON_EMI"
                 for x in registro_note
