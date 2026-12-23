@@ -1,16 +1,16 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `6cd7f661e0ebe10bb3b2a296dcaff5ab6b835cba` (sorgenti Passaggio 95).
-**Ultimo passaggio:** Passaggio 95, registrazione atomica della validazione finale.
+**Snapshot codice verificato:** `ae17757755677327ab7062357b8ea973c25d7103` (sorgenti Passaggio 96).
+**Ultimo passaggio:** Passaggio 96, sintesi stabile delle intuizioni nel Motore Cognitivo e visualizzazione diretta in Qt.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.2 | `c44bbe7ddeb581b49b55d0649f5085b21aecf73f` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.35 | `a11bebc1543ea0001e3e22ab681b18157bc94a79` |
-| `isola_finestra_qt_modificato.py` | 1.8.25 | `3e61dc15de3ae300ef449644ec201a846e024aef` |
+| `isola_cognitive_engine.py` | 0.9.36 | `2074a3b427628707bf1aa73cb25129446a51469a` |
+| `isola_finestra_qt_modificato.py` | 1.8.26 | `5733595537243922d804034474ea864e71853f82` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.3 | `a369a1e9de0a9a8ff74a95d05bd8141544e6a21f` |
 | `isola_customtkinter.pyw` | 1.8.37 | `5b26b0bdf9fbf717022561240de250a4a77a8149` |
@@ -19,6 +19,23 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 96 — sintesi stabile delle intuizioni
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.36, blob `2074a3b427628707bf1aa73cb25129446a51469a`.
+- `isola_finestra_qt_modificato.py` 1.8.26, blob `5733595537243922d804034474ea864e71853f82`.
+- Snapshot sorgenti: `ae17757755677327ab7062357b8ea973c25d7103`.
+
+**Correzioni:**
+- Il prompt dell'interprete richiede una sola frase breve in prima persona, fedele al nucleo dell'intuizione e con limite di 180 caratteri.
+- La sintesi viene normalizzata e limitata nel Motore Cognitivo su confine di parola, con ellissi quando serve. Anche il fallback dal pensiero grezzo rispetta lo stesso limite.
+- Il consolidamento aggiorna rinforzi, tema ed emozione senza sovrascrivere una formulazione già presente nella scheda; la formulazione viene inizializzata soltanto se mancante.
+- Il TAB Intuizioni mostra direttamente `intuition_desire`: rimossi la seconda sintesi Qt, il taglio basato sulla punteggiatura e la cache dedicata.
+
+**Controlli effettuati:** refetch GitHub dei due sorgenti e verifica mirata di versioni, prompt, limite, preservazione del testo consolidato, rimozione del sintetizzatore Qt e aggiornamento della tabella documentale.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Il comportamento effettivo della formulazione in prima persona va verificato con il modello locale.
 
 
 
