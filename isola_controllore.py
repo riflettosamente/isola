@@ -2176,6 +2176,15 @@ class Controllore:
             or ("condivisa" if episodio.get("condivisa") else "tempo_libero")
         )
         esito = "completata" if stato == "COMPLETATO" else "interrotta"
+        stato_giardino_iniziale = episodio.get("consultazione_giardino")
+        stato_giardino_iniziale = (
+            str(stato_giardino_iniziale.get("stato") or "").upper()
+            if isinstance(stato_giardino_iniziale, dict) else ""
+        )
+        lavoro_giardino_fallito = stato_giardino_iniziale in {
+            "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE",
+            "CONSULTAZIONE_NON_DISPONIBILE",
+        }
         parti = [
             "[Decisione autonoma già registrata e mostrata nel TAB AZIONE]",
             "Tipo di decisione: "
@@ -2188,7 +2197,12 @@ class Controllore:
             parti.append("Frase di Isola mostrata nel TAB AZIONE: " + frase)
         if motivazione:
             parti.append("Motivazione registrata per la decisione: " + motivazione)
-        parti.append(f"Esito effettivo dell'episodio: {esito}.")
+        if lavoro_giardino_fallito:
+            parti.append(
+                "Il passo operativo è terminato, ma il lavoro nel Giardino non è stato completato."
+            )
+        else:
+            parti.append(f"Esito effettivo dell'episodio: {esito}.")
         # Il risultato del worker distingue una nuova suggestione salvata
         # dalla lettura di un materiale già presente nell'archivio.
         consultazione = episodio.get("risultato_giardino")
