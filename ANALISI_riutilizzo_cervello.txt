@@ -1,6 +1,6 @@
-version: 3.95.0
+version: 3.96.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.95.0 — 23-12-2026
+Versione: 3.96.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `730ae0eaf86ef6a55a3df7f47b9644d2f990042f` su `main`, sorgente del Passaggio 108.
+- Snapshot del codice analizzato: commit `6fe06a953c75b2b73d3a4464ae595ebb355fc117` su `main`, sorgente del Passaggio 109.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 108
+STATO CORRENTE — PASSAGGIO 109
 
 - `isola_customtkinter.pyw` 1.8.41: dopo la registrazione riuscita di una decisione AFK `tempo_libero` con `azione=false`, senza causa tecnica, senza tentativo di avvio e senza attività corporea già attiva, inoltra la scelta autonoma di riposo al Controllore.
 - `isola_controllore.py` 1.8.6: `registra_report_riposo_afk()` accoda un messaggio colloquiale alla coda dei report AFK già esistente. Riutilizza la frase e la motivazione già mostrate nel TAB AZIONE; non formula una seconda decisione e non introduce un nuovo worker o una nuova coda.
@@ -30,6 +30,10 @@ STATO CORRENTE — PASSAGGIO 108
 - I casi di errore tecnico/operativo, il rifiuto del motore, le risposte malformate e le attività condivise già attive restano esclusi dal report di riposo.
 - Snapshot sorgente: commit `9d458c3ea41853b6e4819e0f532010e9651b8e59`. Blob: Controllore `acb70198c37ef4738b6422656bd1496211d1f036`, shell `c1ac61d377777377349b2ca85f4289310aff9da6`.
 - Refetch GitHub e controlli testuali mirati eseguiti. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
+
+- `isola_finestra_qt_modificato.py` 1.8.29: il fumetto provvisorio della chat interpreta il Markdown a ogni batch di streaming. Grassetto e corsivo vengono applicati non appena i rispettivi delimitatori sono completi; quelli ancora aperti restano testo semplice fino alla chiusura. Il batching resta a 24 ms e la finalizzazione usa ancora il testo definitivo. Nessuna modifica a Gemma4, prompt, worker o generazione.
+- Snapshot sorgente Passaggio 109: commit `6fe06a953c75b2b73d3a4464ae595ebb355fc117`; blob UI `287b329a9fa758c1579ade6cf7d1714f9b965f09`.
+- Refetch GitHub e controlli testuali mirati eseguiti dopo la pubblicazione. Non eseguiti test Python, automatici, GUI o runtime Windows/LM Studio.
 
 - `isola_cognitive_engine.py` 0.9.43: le sintesi dei DESIDERI diventano frasi di 10-18 parole e massimo 140 caratteri. Il prompt richiede di chiarire cosa Isola desidera e, soltanto se emerge dal pensiero, perché; vieta motivazioni inventate. Le INTUIZIONI mantengono il formato 7-14 parole e 120 caratteri introdotto al Passaggio 107.
 - Le tracce storiche non vengono riscritte automaticamente: il nuovo formato si applica ai desideri creati dai cicli successivi; il consolidamento conserva la formulazione già presente.
