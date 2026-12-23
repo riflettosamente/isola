@@ -1,6 +1,6 @@
-version: 4.01.0
+version: 4.02.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.01.0 — 23-12-2026
+Versione: 4.02.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,18 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `0a30a66de27ee81343dcb427182972733b9290d7` su `main`, sorgente del Passaggio 114.
+- Snapshot del codice analizzato: commit `2fd030c7f824105e6a6a993a86f8fe43e9584b2e` su `main`, sorgente del Passaggio 115.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 114
+STATO CORRENTE — PASSAGGIO 115
+
+- Passaggio 115, `isola_controllore.py` 1.8.8: il report AFK continua a usare lo snapshot della decisione registrata nel TAB AZIONE, ma recupera anche il risultato reale della consultazione del Giardino da `risultato_giardino`. Tipo, titolo ed estratto vengono aggiunti soltanto se la lettura risulta completata. Decisione e materiale letto restano due informazioni distinte: la seconda non viene presentata come parte dell'intenzione iniziale.
+- Il report di un episodio Giardino attende che il contesto operativo sia uscito e che lo snapshot della decisione sia disponibile. `isola_customtkinter.pyw` 1.8.42 riprova la pubblicazione dopo la consultazione e la registrazione della decisione, coprendo il caso in cui il passo Qt sia già terminato mentre il worker continua a leggere/valutare il materiale.
+- La scrittura dello snapshot AFK in `azioni.episode` è ora protetta da `_mx_avanzamento`, lo stesso lock usato dal tick Qt per modificare l'episodio.
+- Il report di riposo non presume più che Emi sia presente né che la decisione significhi restare con lui: riferisce la scelta di non avviare un'attività e sintetizza frase e motivazione già registrate.
+- `isola_pianificatore.py` 0.18.6: il campo `frase`, già presente nelle proprietà di `AFK_RESPONSE_SCHEMA`, è stato aggiunto ai campi `required`.
+- Nessuna modifica ai limiti 18–30 parole / 220 caratteri delle intuizioni e dei desideri né al budget `SINTESI_MAX_TOKEN=80`: questi parametri restano invariati e non sono stati oggetto di questo passaggio.
+- Commit sorgente Passaggio 115: `2fd030c7f824105e6a6a993a86f8fe43e9584b2e`; blob Controllore `0428798b3dede1a5205e405251faf01414d8a861`; blob Shell `5da20be0f2b318249e6cf104bb241475f249b3d6`; blob Pianificatore `cf05328c1961eb22737452749cc34d08fd5e55d6`.
+- `VERIFICA.md` aggiornato al Passaggio 115. Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento documentale. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 - Passaggio 114, `isola_controllore.py` 1.8.7: il report AFK delle attività autonome non ricostruisce più la scelta dai soli metadati dell'episodio. Quando registra la decisione, il Controllore congela nello stesso episodio i dati già usati dal TAB AZIONE: tipo di decisione, attività, frase di Isola, motivazione e stato di avvio. Il dispatcher usa questo snapshot come fonte primaria, con fallback per gli episodi storici.
 - Il messaggio in chat è una sintesi colloquiale in prima persona di quei dati. L'unica informazione aggiunta è l'esito effettivo dell'episodio (completato/interrotto), necessario per non confondere intenzione e risultato. Sono stati esclusi dal report i dettagli separati di consultazione Giardino, durata e orari, così il testo resta aderente alla decisione mostrata nel TAB AZIONE. Il report di riposo usa frase e motivazione registrate e porta il limite della motivazione da 400 a 1200 caratteri.
