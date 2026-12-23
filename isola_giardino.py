@@ -1963,7 +1963,17 @@ class ArchivioGiardino:
             snapshot = Path(versione["percorso"])
             nota_snapshot = snapshot.with_name(snapshot.stem + ".nota.md")
             if not snapshot.is_file() or snapshot.read_text(encoding="utf-8") != corrente:
-                raise ErroreGiardino("Lo snapshot non coincide con il manoscritto; revisione mirata annullata.")
+                errori_pulizia = []
+                for residuo in (snapshot, nota_snapshot):
+                    try:
+                        residuo.unlink(missing_ok=True)
+                    except OSError as exc:
+                        errori_pulizia.append(f"{residuo.name}: {exc}")
+                dettaglio = "; ".join(errori_pulizia)
+                raise ErroreGiardino(
+                    "Lo snapshot non coincide con il manoscritto; revisione mirata annullata."
+                    + (f" Pulizia incompleta: {dettaglio}" if dettaglio else "")
+                )
             timestamp = _ora_iso()
             delta = len(sostitutivo) - (fine - inizio)
             blocchi_aggiornati = []
