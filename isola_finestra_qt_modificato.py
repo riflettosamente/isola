@@ -3349,13 +3349,13 @@ class FinestraQt(QMainWindow):
                 for indice_blocco, blocco in enumerate(blocchi_validi):
                     if str(blocco.get("id") or "") != voce_id:
                         continue
-                    progressivo = int(blocco.get("progressivo") or indice_blocco + 1)
+                    progressivo = str(blocco.get("progressivo") or indice_blocco + 1)
                     collegamenti.append(
                         '<a href="sezione:' + str(indice_blocco) + '" '
                         'style="display:inline-block; color:#e0a84e; background:#19232c; '
                         'border:1px solid #5b482b; border-radius:5px; padding:5px 8px; '
                         'margin:9px 6px 0 0; text-decoration:none; font-size:11px;">'
-                        'Apri nel manoscritto · passaggio ' + str(progressivo) + '</a>'
+                        'Apri nel manoscritto · passaggio ' + progressivo + '</a>'
                     )
                 link_html = "".join(collegamenti)
                 if not link_html and stato != "DA_SCRIVERE":
