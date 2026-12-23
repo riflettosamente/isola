@@ -1,6 +1,6 @@
-version: 4.04.0
+version: 4.05.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.04.0 — 23-12-2026
+Versione: 4.05.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `a5041607f5cf42eda707d1628081c80f3064b0e2` su `main`.
+- Snapshot del codice analizzato: commit `c4893c41fcd0c646f4969dab14841aa01bdf8a30` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+PASSAGGIO 118 — PERCORSO AFK DEL GIARDINO E PRIMO PASSAGGIO NARRATIVO (23-12-2026)
+
+- `isola_giardino.py` 1.36.0: `contesto_iniziativa_afk()` rende visibili al Pianificatore quantità e titoli di suggestioni sviluppabili e racconti ancora attivi. Le liste escludono gli archivi. La consultazione casuale considera solo suggestioni in stati lavorabili e senza racconto già collegato, e racconti con fase operativa o revisione pendente. Sensazioni soltanto come ripiego quando non esistono materiali narrativi attivi. Le revisioni pendenti non vengono anteposte sistematicamente.
+- `isola_pianificatore.py` 0.18.7: `decidi_afk()` riceve il riepilogo del Giardino separatamente dagli spunti cognitivi. Il prompt distingue il luogo fisico Studio dall'attività narrativa: ideazione e scrittura nello Studio sono attività Giardino.
+- `isola_customtkinter.pyw` 1.8.44: la decisione AFK riceve il riepilogo dall'Archivio. Se Isola sceglie SVILUPPA, il worker prosegue nella stessa consultazione sul racconto appena creato, senza attendere un nuovo sorteggio.
+- `isola_customtkinter.pyw` 1.8.44: dopo l'ideazione di un progetto INNESCO/IDEAZIONE, il worker prepara e salva anche il primo passaggio narrativo nella stessa consultazione. Le scritture passano dalle API dell'Archivio e conservano il controllo di fase, identità, contenuto originale e snapshot precedente. Se l'ideazione o la scrittura non riescono, la fase salvata resta disponibile e il pannello mostra un esito distinto.
+- `isola_cognitive_engine.py` 0.9.47: la valutazione delle suggestioni usa JSON Schema, temperatura 0.35 e budget 1000/1600 token. Il retry avviene solo se LM Studio segnala `finish_reason=length`. Il prompt non richiede una spinta eccezionale per sviluppare un'idea concreta e praticabile.
+- Limite noto: il primo passaggio viene scritto nella stessa consultazione, mentre rilettura critica e riflessione autoriale completa restano un intervento successivo. Non vengono saltati i controlli di integrità dell'Archivio.
+- Snapshot codice: `c4893c41fcd0c646f4969dab14841aa01bdf8a30`.
+- Refetch GitHub finale e controlli testuali mirati da completare dopo l'aggiornamento documentale. Nessun test Python, automatico, filesystem, GUI o runtime dichiarato in questa fase.
+
 PASSAGGIO 117 — MICRO-TRACCE E RETRY DELLE SINTESI DESIDERIO (23-12-2026)
 
 - `isola_cognitive_engine.py` 0.9.46: eliminato il tetto rigido di 220 caratteri dalle validazioni di intuizione e desiderio. Restano 18–30 parole, significatività e controllo delle frasi palesemente sospese; nessuna modifica ai record storici.
@@ -30,12 +41,11 @@ PASSAGGIO 117 — MICRO-TRACCE E RETRY DELLE SINTESI DESIDERIO (23-12-2026)
 - Snapshot codice: `a5041607f5cf42eda707d1628081c80f3064b0e2`.
 - Refetch GitHub e 9 controlli testuali mirati su 9 superati. Non eseguiti test Python, automatici, UI o runtime.
 
-STATO CORRENTE — PASSAGGIO 117
+STATO CORRENTE — PASSAGGIO 118
 
-- Passaggio 116, `isola_controllore.py` 1.8.9: il report Giardino usa un fallback dai campi dell'episodio se manca lo snapshot della decisione, senza bloccare la consegna per il solo errore di registrazione in memoria. L'obiettivo può provenire anche dal primo passo descrittivo del piano; se non esistono né obiettivo né passi descrittivi, registra un warning esplicito invece di fallire in silenzio. Il materiale viene aggiunto solo con `risultato_giardino.completata`; tipo/titolo/contenuto sono esplicitamente richiesti nel prompt come informazione distinta dalla scelta iniziale. Il nuovo helper per gli estratti conserva gli a capo e non cambia `_clip_testo()`.
-- `isola_customtkinter.pyw` 1.8.43: il retry è indipendente dall'esito di `registra_decisione_afk()`, ma viene eseguito soltanto se l'ID dell'episodio corrente coincide con quello dell'evento avviato.
-- Passaggio 117: `isola_cognitive_engine.py` 0.9.46 rimuove il tetto rigido di 220 caratteri, mantenendo 18–30 parole e i controlli di significatività e completezza. `isola_controllore.py` 1.8.10 associa i tentativi alla firma della sorgente e rende interrogabile lo stato di fallimento; `isola_finestra_qt_modificato.py` 1.8.30 mostra separatamente le sintesi in elaborazione e quelle non riuscite. Il budget resta 80 token.
-- Refetch GitHub finale e controlli testuali mirati completati; nessun test Python, automatico, GUI o runtime dichiarato in questa fase.
+- Passaggio 118: `isola_giardino.py` 1.36.0 espone il materiale narrativo attivo alla decisione AFK e impedisce che archivi, suggestioni terminali e sensazioni competano alla pari con i progetti lavorabili. `isola_pianificatore.py` 0.18.7 riceve il riepilogo e distingue Studio fisico da attività Giardino. `isola_customtkinter.pyw` 1.8.44 passa il contesto alla decisione e, dopo una scelta SVILUPPA, prosegue senza un nuovo sorteggio: ideazione e primo passaggio possono essere salvati nella stessa consultazione. Le API dell'Archivio continuano a verificare fase, identità e contenuto originale. La rilettura critica e la riflessione autoriale completa restano successive al primo passaggio.
+- `isola_cognitive_engine.py` 0.9.47 struttura la valutazione delle suggestioni con JSON Schema, 1000/1600 token e retry solo su troncamento segnalato. La temperatura passa a 0.35 e il prompt non pretende una spinta eccezionale per scegliere di sviluppare un'idea matura.
+- Snapshot codice: `c4893c41fcd0c646f4969dab14841aa01bdf8a30`. Refetch GitHub finale e controlli testuali da completare dopo la documentazione. Nessun test Python, automatico, GUI o runtime dichiarato.
 
 - Passaggio 115, `isola_controllore.py` 1.8.8: il report AFK continua a usare lo snapshot della decisione registrata nel TAB AZIONE, ma recupera anche il risultato reale della consultazione del Giardino da `risultato_giardino`. Tipo, titolo ed estratto vengono aggiunti soltanto se la lettura risulta completata. Decisione e materiale letto restano due informazioni distinte: la seconda non viene presentata come parte dell'intenzione iniziale.
 - Il report di un episodio Giardino attende che il contesto operativo sia uscito e che lo snapshot della decisione sia disponibile. `isola_customtkinter.pyw` 1.8.42 riprova la pubblicazione dopo la consultazione e la registrazione della decisione, coprendo il caso in cui il passo Qt sia già terminato mentre il worker continua a leggere/valutare il materiale.
