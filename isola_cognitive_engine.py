@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.40
+version: 0.9.41
+
+0.9.41 — RICONOSCIMENTO DISTINTO DI DESIDERI E INTUIZIONI
+  L'interprete restituisce due segnali indipendenti e due sintesi autonome.
+  Il motore conserva record distinti, tipizzati INTUIZIONE o DESIDERIO,
+  anche quando entrambe le dimensioni emergono dallo stesso pensiero.
+  Le letture cognitive distinguono i due tipi senza perdere i record legacy.
 
 0.9.40 — CORREZIONE SINTASSI PROMPT VALIDAZIONE RACCONTO
   L'interprete può dichiarare esplicitamente che un pensiero non contiene
@@ -1170,7 +1176,11 @@ class IsolaCognitiveEngine:
                 text = " ".join(str(record.get("intuition_desire") or "").split())[:140]
                 if not text:
                     continue
-                category = str(record.get("category") or "SCONOSCIUTA")
+                tipo = self._trace_type(record)
+                category = (
+                    "DESIDERIO" if tipo == "DESIDERIO"
+                    else str(record.get("category") or "SCONOSCIUTA")
+                )
                 lines.append(f"[{category}] {text}")
             content = "\n".join(lines)
             try:
@@ -1724,6 +1734,8 @@ class IsolaCognitiveEngine:
         last_used_timestamp = -1.0
 
         for record in records:
+            if self._trace_type(record) != "INTUIZIONE":
+                continue
             if (
                 str(record.get("status") or "").upper() in ("ARCHIVED", "EXPLORED")
                 or str(record.get("archived_at") or "").strip()
@@ -1870,16 +1882,19 @@ class IsolaCognitiveEngine:
                     candidati_tracce.append((score, self._record_timestamp(record), record))
         candidati_tracce.sort(key=lambda x: (x[0], x[1]), reverse=True)
         for score, _ts, record in candidati_tracce[:limite_intuizioni]:
+            tipo_traccia = self._trace_type(record)
+            etichetta_traccia = "Desiderio" if tipo_traccia == "DESIDERIO" else "Intuizione"
             voce = {
                 "id": str(self._intuition_id(record) or ""),
                 "timestamp": str(record.get("timestamp") or ""),
+                "tipo": tipo_traccia,
                 "categoria": str(record.get("category_free") or record.get("category") or ""),
                 "stato": str(record.get("status") or ""),
                 "testo": str(record.get("intuition_desire") or "").strip(),
                 "pertinenza": score,
             }
             blocco = (
-                f"[Intuizione {voce['id'] or 'senza id'} | {voce['timestamp']} | "
+                f"[{etichetta_traccia} {voce['id'] or 'senza id'} | {voce['timestamp']} | "
                 f"{voce['categoria']} | stato: {voce['stato']}]\n{voce['testo']}"
             )
             if len(blocco) > residuo:
@@ -1887,7 +1902,10 @@ class IsolaCognitiveEngine:
             tracce.append(voce)
             sezioni.append(blocco)
             residuo -= len(blocco) + 2
-            fonti.append({"tipo": "intuizione", "id": voce["id"]})
+            fonti.append({
+                "tipo": "desiderio" if tipo_traccia == "DESIDERIO" else "intuizione",
+                "id": voce["id"],
+            })
 
         # Documenti .md: si leggono solo file già presenti in discussione,
         # selezionati per corrispondenza letterale con il tema.
@@ -3277,6 +3295,7 @@ class IsolaCognitiveEngine:
         persist: bool = True,
         summary: str = "",
         theme: str = "",
+        trace_type: str = "INTUIZIONE",
     ) -> bool:
         try:
             owns_records = records is None
@@ -3286,18 +3305,26 @@ class IsolaCognitiveEngine:
                     return self._save_or_consolidate_intuition(
                         thought, emotion, source, category, max_records,
                         category_free, records=records, persist=persist,
-                        summary=summary, theme=theme,
+                        summary=summary, theme=theme, trace_type=trace_type,
                     )
+            tipo_traccia = str(trace_type or "INTUIZIONE").strip().upper()
+            if tipo_traccia not in ("INTUIZIONE", "DESIDERIO"):
+                return False
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
             testo_traccia = " ".join(str(summary or "").split())
-            # Non troncare mai una frase lunga per farla sembrare un'intuizione:
-            # se non è già una micro-formulazione, non viene archiviata.
-            if not self._is_micro_intuition(testo_traccia):
+            validatore = (
+                self._is_micro_desire
+                if tipo_traccia == "DESIDERIO"
+                else self._is_micro_intuition
+            )
+            if not validatore(testo_traccia):
                 return False
             tema_traccia = str(theme or "").strip()[:80]
 
             for record in records:
+                if self._trace_type(record) != tipo_traccia:
+                    continue
                 stato = str(record.get("status") or "AVAILABLE").upper()
                 if stato in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
                     continue
@@ -3321,6 +3348,7 @@ class IsolaCognitiveEngine:
                     continue
 
                 record.setdefault("id", uuid.uuid4().hex)
+                record["trace_type"] = tipo_traccia
                 record["reinforcement_count"] = int(
                     record.get("reinforcement_count", 0)
                 ) + 1
@@ -3362,6 +3390,7 @@ class IsolaCognitiveEngine:
                 "timestamp": now_iso,
                 "updated_at": now_iso,
                 "source": source,
+                "trace_type": tipo_traccia,
                 "category": category or "SCONOSCIUTA",
                 "category_free": (category_free or "").strip(),
                 "theme": tema_traccia,
@@ -3513,6 +3542,28 @@ class IsolaCognitiveEngine:
             and IsolaCognitiveEngine._is_meaningful_intuition(value)
             and not value.endswith(("…", "..."))
         )
+
+    @staticmethod
+    def _is_micro_desire(text: str) -> bool:
+        """Una sintesi di desiderio: 4-9 parole, massimo 80 caratteri."""
+        value = " ".join(str(text or "").split())
+        words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
+        return (
+            len(value) <= 80
+            and 4 <= len(words) <= 9
+            and IsolaCognitiveEngine._is_meaningful_intuition(value)
+            and not value.endswith(("…", "..."))
+        )
+
+    @staticmethod
+    def _trace_type(record: dict) -> str:
+        """Tipo esplicito della traccia; riconosce i record storici senza tipo."""
+        tipo = str(record.get("trace_type") or "").strip().upper()
+        if tipo in ("INTUIZIONE", "DESIDERIO"):
+            return tipo
+        categoria = str(record.get("category") or "").strip().upper()
+        libera = str(record.get("category_free") or "").strip().upper()
+        return "DESIDERIO" if categoria == "DESIDERIO" or libera == "DESIDERIO" else "INTUIZIONE"
 
     @staticmethod
     def _is_meaningful_intuition(text: str) -> bool:
@@ -3736,9 +3787,12 @@ class IsolaCognitiveEngine:
                     if len(aperte_recenti) == 3:
                         break
             for r in reversed(aperte_recenti):
-                categoria = str(r.get("category") or r.get("category_free") or "").strip()
-                etichetta = ("Desiderio aperto" if categoria.upper() == "DESIDERIO"
-                             else "Intuizione aperta")
+                tipo = self._trace_type(r)
+                categoria = (
+                    "DESIDERIO" if tipo == "DESIDERIO"
+                    else str(r.get("category") or r.get("category_free") or "").strip()
+                )
+                etichetta = "Desiderio aperto" if tipo == "DESIDERIO" else "Intuizione aperta"
                 testo = primo([r])
                 if categoria and testo:
                     testo = f"{categoria}: {testo}"
@@ -4204,15 +4258,24 @@ class IsolaCognitiveEngine:
                 (interpretation or {}).get("summary") or ""
             ).strip()
             ha_intuizione = (interpretation or {}).get("has_intuition") is True
+            ha_desiderio = (interpretation or {}).get("has_desire") is True
+            sintesi_desiderio = str(
+                (interpretation or {}).get("desire_summary") or ""
+            ).strip()
             salva_traccia = bool(
                 ha_intuizione
                 and self._is_meaningful_intuition(thought_text)
                 and self._is_micro_intuition(sintesi_intuitiva)
                 and (not valuta_giardino or decisione_giardino == "conserva")
             )
+            salva_desiderio = bool(
+                ha_desiderio
+                and self._is_meaningful_intuition(thought_text)
+                and self._is_micro_desire(sintesi_desiderio)
+            )
             intuition_records = None
             intuition_changed = False
-            if intuition_id or salva_traccia:
+            if intuition_id or salva_traccia or salva_desiderio:
                 intuition_records = self._read_jsonl(
                     self.intuitions_file, strict=True
                 )
@@ -4246,6 +4309,7 @@ class IsolaCognitiveEngine:
                     persist=False,
                     summary=(interpretation or {}).get("summary", ""),
                     theme=(interpretation or {}).get("theme", ""),
+                    trace_type="INTUIZIONE",
                 )
             elif valuta_giardino:
                 LOGGER.info(
@@ -4264,6 +4328,25 @@ class IsolaCognitiveEngine:
                 LOGGER.info(
                     "Pensiero non archiviato come intuizione: nessun nucleo intuitivo "
                     "riconosciuto (%s)",
+                    thought_text[:80],
+                )
+
+            if salva_desiderio:
+                intuition_changed |= self._save_or_consolidate_intuition(
+                    thought_text,
+                    emotion,
+                    trigger_source,
+                    spinta_canonica or "SCONOSCIUTA",
+                    category_free="DESIDERIO",
+                    records=intuition_records,
+                    persist=False,
+                    summary=sintesi_desiderio,
+                    theme=(interpretation or {}).get("theme", ""),
+                    trace_type="DESIDERIO",
+                )
+            elif ha_desiderio:
+                LOGGER.info(
+                    "Desiderio non archiviato: sintesi assente o fuori dai limiti (%s)",
                     thought_text[:80],
                 )
 
@@ -4736,6 +4819,8 @@ class Cognizione(IsolaCognitiveEngine):
             ' "spinta_vicina": "la piu vicina tra le note oppure stringa vuota",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
             ' "sintesi": "se ha_intuizione=true: micro-intuizione di 4-9 parole, massimo 80 caratteri; altrimenti stringa vuota",\n'
+            ' "ha_desiderio": false,\n'
+            ' "desiderio": "se ha_desiderio=true: micro-formulazione in prima persona di 4-9 parole, massimo 80 caratteri; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -4744,6 +4829,10 @@ class Cognizione(IsolaCognitiveEngine):
             + "\n"
             f"Tonalita note: {emozioni}.\n"
             f"Spinte note: {spinte}.\n"
+            "I due riconoscimenti sono INDIPENDENTI: ha_intuizione e "
+            "ha_desiderio possono essere entrambi true, uno solo oppure "
+            "entrambi false. Non dedurre un desiderio dalla spinta o dalla "
+            "categoria e non dedurre un'intuizione dalla presenza di un desiderio.\n"
             "Dichiara ha_intuizione=false se il pensiero è soltanto una "
             "percezione, una descrizione della stanza, un fatto sensoriale, "
             "una cronaca o una riformulazione di ciò che è già noto. Non "
@@ -4754,6 +4843,14 @@ class Cognizione(IsolaCognitiveEngine):
             "deve essere un lampo autonomo, 4-9 parole e massimo 80 caratteri. "
             "Può essere una domanda secca o un collegamento breve. Se non "
             "riesci a formularla in questi limiti, usa false e stringa vuota.\n"
+            "Dichiara ha_desiderio=true soltanto quando il pensiero esprime "
+            "una volontà, un bisogno, un'intenzione o qualcosa che Isola "
+            "desidera realmente vivere, fare o esplorare. Non basta nominare "
+            "un oggetto, descrivere un'emozione o riportare il desiderio di "
+            "un'altra persona. Formula il desiderio in prima persona, in "
+            "4-9 parole e massimo 80 caratteri. Se non emerge una volontà "
+            "autentica o non riesci a formularla in questi limiti, usa false "
+            "e stringa vuota.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
@@ -4864,13 +4961,28 @@ class Cognizione(IsolaCognitiveEngine):
             sintesi = ""
             ha_intuizione = False
             spinta_free = ""
+        ha_desiderio = raw.get("ha_desiderio") is True
+        sintesi_desiderio = (
+            " ".join(str(raw.get("desiderio") or "").split())
+            if ha_desiderio else ""
+        )
+        if not self._is_micro_desire(sintesi_desiderio):
+            if ha_desiderio:
+                LOGGER_COGNIZIONE.info(
+                    "Desiderio semantico scartato: sintesi assente o fuori dai limiti"
+                )
+            sintesi_desiderio = ""
+            ha_desiderio = False
         canon_emotion = (
             self._nearest_known_emotion(str(raw.get("tonalita_vicina") or ""))
             or self._nearest_known_emotion(tonalita_free)
         )
         canon_category = (
-            self._nearest_known_category(str(raw.get("spinta_vicina") or ""))
-            or self._nearest_known_category(spinta_free)
+            (
+                self._nearest_known_category(str(raw.get("spinta_vicina") or ""))
+                or self._nearest_known_category(spinta_free)
+            )
+            if ha_intuizione else None
         )
         # Il JSON puo' essere formalmente valido ma incompleto. Non
         # sostituiamo etichette canoniche: completiamo soltanto i tre campi
@@ -4889,6 +5001,8 @@ class Cognizione(IsolaCognitiveEngine):
 
         result = {
             "has_intuition": ha_intuizione,
+            "has_desire": ha_desiderio,
+            "desire_summary": sintesi_desiderio,
             "emotion": canon_emotion,          # canonica: non viene sovrascritta
             "category": canon_category,        # canonica: non viene sovrascritta
             "emotion_free": tonalita_free or (canon_emotion or ""),
