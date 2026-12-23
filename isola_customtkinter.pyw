@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.49
+version: 1.8.50
+
+1.8.50 — AGGIORNAMENTO INFORMATO DEGLI APPUNTI
+  Prima di aggiungere un frammento, Isola riceve anche il contenuto
+  delle schede esistenti, non soltanto i loro titoli.
 
 1.8.49 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI
   Il worker instrada annotazione, creazione e aggiornamento di appunti
@@ -1139,7 +1143,20 @@ class CicloPonte:
                         dettaglio="Non sono emersi materiali personali da cui formulare un appunto fedele.",
                     )
                     return
-                esistenti = archivio.elenca_sensazioni(includi_archivio=False)
+                esistenti = []
+                for voce in archivio.elenca_sensazioni(includi_archivio=False)[:30]:
+                    sid = str(voce.get("id") or "").strip()
+                    if not sid:
+                        continue
+                    try:
+                        lettura = archivio.leggi_sensazione(sid)
+                    except (OSError, ValueError, KeyError):
+                        LOGGER.info("Sensazione non leggibile durante la preparazione degli appunti: %s", sid)
+                        continue
+                    esistenti.append({
+                        **voce,
+                        "contenuto": str(lettura.get("contenuto") or ""),
+                    })
                 proposta = elabora_appunto(
                     dossier, sensazioni_esistenti=esistenti,
                     cancel_check=annullata, afk_giardino=True,
