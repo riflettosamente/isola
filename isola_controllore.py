@@ -2108,7 +2108,10 @@ class Controllore:
         # TAB AZIONE, non una ricostruzione indipendente dai soli metadati
         # dell'episodio. I fallback mantengono leggibili gli episodi storici.
         obiettivo = _clip_testo(
-            episodio.get("report_afk_attivita") or episodio.get("goal"), 1200
+            episodio.get("report_afk_attivita")
+            or episodio.get("goal")
+            or primo_passo.get("display"),
+            1200,
         )
         frase = _clip_testo(
             episodio.get("report_afk_frase")
@@ -2122,6 +2125,12 @@ class Controllore:
             episodio.get("report_afk_stato_avvio") or "attività avviata", 160
         )
         if not obiettivo:
+            if str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino":
+                LOGGER.warning(
+                    "Report Giardino non accodato: episodio %s privo di obiettivo "
+                    "e di passi descrittivi",
+                    episode_id[:12],
+                )
             return
         decisione = str(
             episodio.get("report_afk_decisione")
