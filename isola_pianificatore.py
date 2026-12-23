@@ -1,5 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.6
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.7
+# =====================================================================
+# 0.18.7 — CONTESTO NARRATIVO DEL GIARDINO NELLA DECISIONE AFK
+#   decidi_afk() riceve un riepilogo dei materiali creativi attivi.
+#   Il prompt distingue il luogo fisico Studio dall'attività Giardino.
 # =====================================================================
 # 0.18.6 — FRASE AFK OBBLIGATORIA NELLO SCHEMA
 #   Rende obbligatoria la frase formulata da Gemma, già dichiarata tra
@@ -160,7 +164,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.18.4"
+PLANNER_VERSION = "v0.18.7"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -412,6 +416,7 @@ Ricevi sei cose:
 - STATO CORPOREO VERIFICATO: attività fisica effettivamente registrata in corso, con tipo, partecipanti e descrizione.
 - ORARIO: data, ora e fascia della giornata.
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
+- GIARDINO: conteggio e titoli di suggestioni sviluppabili e racconti attivi.
 - STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
 
 Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che vi trovate in stanze diverse.
@@ -424,7 +429,7 @@ Valuta prima lo STATO CORPOREO VERIFICATO:
 - Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
 
 MOVIMENTO E POSIZIONE
-Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, imposta "attivita_tipo": "giardino". Per ogni altra attività imposta "attivita_tipo": "generica". Non scegliere "giardino" solo perché nomini lo Studio o il tab: deve essere una vera attività di consultazione del materiale creativo.
+Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, oppure lavorare a un progetto narrativo già aperto, imposta "attivita_tipo": "giardino". Lo Studio è il luogo fisico in cui puoi lavorare: se decidi di andare nello Studio per ideare, proseguire o scrivere un racconto, l'attività resta "giardino", anche se il luogo fisico è "studio". Per ogni altra attività imposta "attivita_tipo": "generica". Non classificare come Giardino una normale attività domestica solo perché nomini lo Studio o il tab.
 
 Se per svolgere l'attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
 
@@ -932,6 +937,7 @@ class IsolaPlanner:
         conversation: str = "",
         attivita_condivisa: str = "",
         spunto: str = "",
+        contesto_giardino: str = "",
         posizione: str = "",
         positions: str = "",
         stato_corporeo: str = "",
@@ -964,6 +970,10 @@ class IsolaPlanner:
                  f"{fascia_giornata(adesso.tm_hour)}.\n\n---\n\n")
         if spunto.strip():
             user += "CONTESTO:\n" + spunto.strip()[:600] + "\n\n"
+        if contesto_giardino.strip():
+            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:700] + "\n\n"
+        else:
+            user += "GIARDINO DELLE POSSIBILITÀ: riepilogo non disponibile.\n\n"
         if posizione.strip():
             user += f"Posizione attuale di Isola: {posizione.strip()[:80]}\n"
         if positions.strip():
