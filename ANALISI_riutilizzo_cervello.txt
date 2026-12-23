@@ -26,7 +26,7 @@ STATO CORRENTE — PASSAGGIO 110
 
 - Passaggio 110, `isola_cognitive_engine.py` 0.9.44: sintesi DESIDERIO di 18-30 parole e massimo 220 caratteri; prompt più articolato, conservazione dei dettagli significativi e nessuna motivazione inventata. Il limite dello stato interiore è stato allineato a 220 caratteri. Le intuizioni non cambiano e i record storici non vengono riscritti.
 - Snapshot sorgente Passaggio 110: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7`; blob engine `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab`.
-- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento della documentazione. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
+- Refetch GitHub finale dei tre file e 14 controlli testuali mirati su 14 superati. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
 
 - `isola_customtkinter.pyw` 1.8.41: dopo la registrazione riuscita di una decisione AFK `tempo_libero` con `azione=false`, senza causa tecnica, senza tentativo di avvio e senza attività corporea già attiva, inoltra la scelta autonoma di riposo al Controllore.
 - `isola_controllore.py` 1.8.6: `registra_report_riposo_afk()` accoda un messaggio colloquiale alla coda dei report AFK già esistente. Riutilizza la frase e la motivazione già mostrate nel TAB AZIONE; non formula una seconda decisione e non introduce un nuovo worker o una nuova coda.
