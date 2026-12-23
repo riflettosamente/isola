@@ -1,6 +1,6 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.4
-version: 0.12.4
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.5
+version: 0.12.5
 
 0.12.5 — TIPO STRUTTURATO DELLE ATTIVITÀ AFK
   Conserva nell’episodio il tipo di attività deciso dal Pianificatore.
