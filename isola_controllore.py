@@ -1,8 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.11
+version: 1.8.12
 
-1.8.9 — REPORT GIARDINO RESILIENTE E CONTENUTO MULTILINEA
+1.8.12 — CONSERVA GLI A CAPO NEL LAVORO NARRATIVO
+  La sintesi del lavoro narrativo usa il clipping multilinea già adottato
+  per l'estratto, mantenendo la struttura del testo entro 2000 caratteri.
+
+1.8.11 — REPORT DEL LAVORO NARRATIVO COMPLETO
   Il report Giardino usa un fallback dai dati dell'episodio se manca
   lo snapshot della decisione; il retry verifica l'identità dell'episodio.
   Il prompt include esplicitamente il materiale letto e l'estratto
@@ -2202,7 +2206,7 @@ class Controllore:
                     parti.append(
                         "Estratto del contenuto realmente consultato:\n" + estratto
                     )
-            lavoro_narrativo = _clip_testo(
+            lavoro_narrativo = _clip_testo_multilinea(
                 consultazione.get("lavoro_narrativo"), 2000
             )
             if lavoro_narrativo:
