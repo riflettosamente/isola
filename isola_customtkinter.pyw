@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.38
+version: 1.8.39
 
 1.8.38 — MOTIVAZIONE DELLE DECISIONI AFK
   Conserva la motivazione di Gemma nella memoria AFK e distingue nel log
@@ -372,6 +372,9 @@ RIPROVA_RUMORE_S = 60.0
 # arrivare a un tentativo ogni tick.
 RINNOVO_TENTATIVO_S = 15.0
 
+# Retention degli archivi evento append-only gestiti dal CicloPonte.
+LIMITE_RIGHE_ARCHIVI_EVENTI = 500
+
 
 class CicloPonte:
     """Polling del ponte chat -> azioni. NESSUN widget, NESSUN Tkinter.
@@ -420,6 +423,8 @@ class CicloPonte:
         # istante (monotono) prima del quale non si riprova.
         self._rumore_percepito = ""
         self._rumore_ripresa_da = 0.0
+        # Serializza il read-modify-write dei due archivi evento.
+        self._lock_archivi_eventi = threading.Lock()
 
     def _avvia_worker(
         self, target: Callable, *, args: tuple = (), name: str
@@ -442,6 +447,36 @@ class CicloPonte:
         with self._lock_pianificatore:
             self._pianificatore_occupato = False
 
+    def _append_jsonl_limitato(self, percorso: Path, record: dict) -> None:
+        """Aggiunge un evento conservando al massimo le ultime 500 righe.
+
+        Il lock protegge il read-modify-write tra i worker del CicloPonte;
+        il file temporaneo evita di lasciare un archivio scritto a metà.
+        Le righe storiche vengono conservate come testo, anche se una riga
+        JSON fosse malformata: la retention non riscrive il loro contenuto.
+        """
+        limite = LIMITE_RIGHE_ARCHIVI_EVENTI
+        if limite < 1:
+            return
+        nuova_riga = json.dumps(record, ensure_ascii=False)
+        with self._lock_archivi_eventi:
+            try:
+                righe = percorso.read_text(encoding="utf-8").splitlines()
+            except FileNotFoundError:
+                righe = []
+            righe = righe[-(limite - 1):] if limite > 1 else []
+            righe.append(nuova_riga)
+            testo = "\n".join(righe) + "\n"
+            tmp = percorso.with_suffix(percorso.suffix + ".tmp")
+            try:
+                tmp.write_text(testo, encoding="utf-8")
+                tmp.replace(percorso)
+            except OSError:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
     def _audit_posizione(self) -> None:
         """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
 
@@ -517,8 +552,7 @@ class CicloPonte:
             if motivi and risposta:
                 riga["motivo"] = ", ".join(motivi)
             percorso = uploads / "isola_posizione_log.jsonl"
-            with open(percorso, "a", encoding="utf-8") as handle:
-                handle.write(json.dumps(riga, ensure_ascii=False) + "\n")
+            self._append_jsonl_limitato(percorso, riga)
         except Exception:  # noqa: BLE001 — l'audit non deve fermare il ponte
             LOGGER.exception("Audit di posizione fallito")
 
@@ -562,9 +596,7 @@ class CicloPonte:
             "conditions": list(kwargs.get("conditions") or []),
         }
         try:
-            records = leggi_jsonl(percorso)
-            records.append(record)
-            self._scrivi_jsonl(percorso, records)
+            self._append_jsonl_limitato(percorso, record)
         except OSError:
             LOGGER.exception("Registrazione del rifiuto fallita")
 
