@@ -1,6 +1,6 @@
-version: 4.09.0
+version: 4.10.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.09.0 — 23-12-2026
+Versione: 4.10.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `afb23449d03ba512e8697d4371eff4a1c2af2e7d` su `main`.
+- Snapshot del codice analizzato: commit `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4180,3 +4180,12 @@ PASSAGGIO 101 — SELEZIONE DELLE MICRO-INTUIZIONI (23-12-2026)
 - Migrazione idempotente e protetta da LOCK_INTUIZIONI; in caso di errore viene registrata l'eccezione senza compromettere l'avvio.
 - La UI non è stata modificata: riusa il gruppo ARCHIVED già presente e collassato.
 - Refetch GitHub del sorgente e verifica testuale dei nuovi campi, gate, limiti, regex e migrazione. Non eseguiti test Python, automatici, di migrazione su JSONL reale, UI o runtime Windows/LM Studio.
+
+
+PASSAGGIO 123 — INTENTO STRUTTURATO DEL GIARDINO AFK (23-12-2026)
+
+- isola_pianificatore.py 0.18.8: la decisione AFK dichiara `giardino_intento` (`crea_suggestione` oppure `consulta`). La scelta dipende dall'intenzione espressa da Isola, non da parole chiave cercate nella frase. Il prompt riserva la creazione alla volontà di formulare e conservare una nuova idea autonoma; lettura, esplorazione, valutazione e rielaborazione di materiali esistenti restano consultazione.
+- isola_customtkinter.pyw 1.8.48: il worker passa l'intento strutturato al percorso del Giardino e avvia la creazione soltanto per `crea_suggestione`. Il valore assente o non valido viene normalizzato a `consulta`; fuori dal Giardino non produce effetti. La consultazione e il ciclo cognitivo già esistenti non cambiano.
+- Non sono stati aggiunti worker, chiamate LLM o nuovi sistemi decisionali. Il campo è prodotto nella stessa decisione AFK già esistente.
+- Snapshot sorgenti: commit `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f`. Blob: planner `72b8647301044a38a6c96e55704069f08b76bba8`; shell `a3a5b9bdf39a825f54eb9964e246e94b7323fb9d`.
+- Verificato tramite refetch GitHub: schema e prompt, normalizzazione, instradamento del worker e assenza della precedente euristica testuale. Nessun test Python o runtime eseguito.
