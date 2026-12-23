@@ -1697,11 +1697,9 @@ class ArchivioGiardino:
                 "impronta_manoscritto": impronta,
                 "valutato_il": timestamp,
             }
-            record["ambito_intervento"] = (
-                str(valutazione.get("ambito_intervento") or "integrale").strip().casefold()
-            )
-            record["sezione_id"] = str(valutazione.get("sezione_id") or "").strip()
-            record["blocco_progressivo"] = valutazione.get("blocco_progressivo")
+            record["ambito_intervento"] = ambito_intervento
+            record["sezione_id"] = sezione_id
+            record["blocco_progressivo"] = blocco_progressivo
             metadati["ultima_autovalutazione"] = record
             metadati["revisione_richiesta"] = decisione == "richiede_revisione"
             if decisione == "richiede_revisione":
