@@ -2932,7 +2932,7 @@ class IsolaCognitiveEngine:
         identificativo = str(metadati.get("id") or "").strip()
         titolo = str(metadati.get("titolo") or "").strip()
         fase = str(metadati.get("fase") or "").strip().upper()
-        manoscritto = str(contesto.get("manoscritto") or "").strip()
+        manoscritto = str(contesto.get("manoscritto") or "")
         if len(manoscritto) > 20000:
             LOGGER_COGNIZIONE.warning(
                 "Rilettura critica sospesa: manoscritto oltre il limite "
@@ -2964,7 +2964,8 @@ class IsolaCognitiveEngine:
             '"motivazione":"valutazione complessiva",'
             '"intervento_proposto":"prossimo intervento concreto oppure stringa vuota",'
             '"ambito_intervento":"mirata oppure integrale",'
-            '"sezione_id":"ID del blocco mirato oppure stringa vuota"}.'
+            '"sezione_id":"ID della parte",'
+            '"blocco_progressivo":numero progressivo del blocco oppure null}.'
         )
         blocchi_prompt = []
         blocchi_meta = metadati.get("blocchi_sezione_manoscritto")
@@ -2980,10 +2981,11 @@ class IsolaCognitiveEngine:
                     blocchi_prompt.append({
                         "id": str(blocco.get("id") or ""),
                         "titolo": str(blocco.get("titolo") or ""),
+                        "progressivo": blocco.get("progressivo"),
                         "testo": manoscritto[a:b],
                     })
         elenco_blocchi = "\\n".join(
-            f"ID: {b['id']} | Parte: {b['titolo']} | Testo: {b['testo'][:1800]}"
+            f"ID: {b['id']} | Blocco: {b['progressivo']} | Parte: {b['titolo']} | Testo: {b['testo'][:1800]}"
             for b in blocchi_prompt
         ) or "Nessun blocco collegato alla scaletta è verificabile."
         user_content = (
@@ -3021,14 +3023,22 @@ class IsolaCognitiveEngine:
         intervento = str(dati.get("intervento_proposto") or "").strip()[:1200]
         ambito_intervento = str(dati.get("ambito_intervento") or "integrale").strip().casefold()
         sezione_id = str(dati.get("sezione_id") or "").strip()
-        ids_blocchi = {str(b.get("id") or "").strip() for b in blocchi_prompt}
+        blocco_progressivo = dati.get("blocco_progressivo")
+        blocchi_validi = {
+            (str(b.get("id") or "").strip(), b.get("progressivo"))
+            for b in blocchi_prompt
+        }
         if decisione == "richiede_revisione":
             if ambito_intervento not in {"mirata", "integrale"}:
                 return None
-            if ambito_intervento == "mirata" and (not sezione_id or sezione_id not in ids_blocchi):
+            if ambito_intervento == "mirata" and (
+                not sezione_id or type(blocco_progressivo) is not int
+                or (sezione_id, blocco_progressivo) not in blocchi_validi
+            ):
                 return None
             if ambito_intervento == "integrale":
                 sezione_id = ""
+                blocco_progressivo = None
         if decisione not in {"valida", "richiede_revisione"} or not motivazione:
             return None
         if not isinstance(riusciti, list) or not isinstance(criticita, list):
@@ -3042,7 +3052,7 @@ class IsolaCognitiveEngine:
             "punti_riusciti": riusciti, "criticita": criticita,
             "motivazione": motivazione, "intervento_proposto": intervento,
             "ambito_intervento": ambito_intervento if decisione == "richiede_revisione" else "",
-            "sezione_id": sezione_id,
+            "sezione_id": sezione_id, "blocco_progressivo": blocco_progressivo,
             "impronta_manoscritto": hashlib.sha256(str(contesto.get("manoscritto") or "").encode("utf-8")).hexdigest(),
             "stato": "VALUTAZIONE_MANOSCRITTO_NON_APPLICATA",
             "richiede_applicazione_esplicita": True,
@@ -3346,7 +3356,12 @@ class IsolaCognitiveEngine:
         blocchi = metadati.get("blocchi_sezione_manoscritto")
         if not sezione_id or not isinstance(blocchi, list) or metadati.get("blocchi_sezione_invalidati") is True:
             return None
-        bersagli = [b for b in blocchi if isinstance(b, dict) and str(b.get("id") or "").strip() == sezione_id]
+        blocco_progressivo = valutazione.get("blocco_progressivo")
+        bersagli = [
+            b for b in blocchi if isinstance(b, dict)
+            and str(b.get("id") or "").strip() == sezione_id
+            and b.get("progressivo") == blocco_progressivo
+        ]
         if len(bersagli) != 1:
             return None
         blocco = bersagli[0]
@@ -3371,7 +3386,7 @@ class IsolaCognitiveEngine:
             "testo_sostitutivo, motivazione_revisione ed elementi_preservati."
         )
         user_content = (
-            f"Titolo: {metadati.get('titolo','')}\nParte: {blocco.get('titolo','')}\nID: {sezione_id}\n\n"
+            f"Titolo: {metadati.get('titolo','')}\nParte: {blocco.get('titolo','')}\nID: {sezione_id}\nBlocco: {blocco_progressivo}\n\n"
             f"CRITICA DI ISOLA:\n{valutazione.get('motivazione','')}\n"
             + "\n".join(f"- {x}" for x in valutazione.get("criticita", [])[:5])
             + f"\nIntervento: {valutazione.get('intervento_proposto','')}\n\n"
@@ -3399,7 +3414,7 @@ class IsolaCognitiveEngine:
         dati = self._extract_json_object(fix_mojibake(risposta))
         if not isinstance(dati, dict):
             return None
-        sostitutivo = str(dati.get("testo_sostitutivo") or "").replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        sostitutivo = str(dati.get("testo_sostitutivo") or "").replace("\r\n", "\n").replace("\r", "\n")
         motivazione = str(dati.get("motivazione_revisione") or "").strip()[:1400]
         preservati = dati.get("elementi_preservati")
         if not isinstance(preservati, list):
@@ -3420,7 +3435,8 @@ class IsolaCognitiveEngine:
         ).encode("utf-8")).hexdigest()
         return {
             "id": str(metadati.get("id") or ""), "titolo": str(metadati.get("titolo") or ""),
-            "sezione_id": sezione_id, "impronta_segmento": impronta_segmento,
+            "sezione_id": sezione_id, "blocco_progressivo": blocco_progressivo,
+            "impronta_segmento": impronta_segmento,
             "testo_sostitutivo": sostitutivo, "motivazione_revisione": motivazione,
             "elementi_preservati": preservati, "impronta_manoscritto": impronta,
             "impronta_valutazione": impronta_valutazione,
