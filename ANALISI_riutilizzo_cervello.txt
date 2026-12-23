@@ -1,6 +1,6 @@
-version: 3.94.0
+version: 3.95.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.94.0 — 23-12-2026
+Versione: 3.95.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,9 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `cebf6f469e2b20adb43c2c6bbe99688b0fe611c1` su `main`, sorgente del Passaggio 107.
+- Snapshot del codice analizzato: commit `730ae0eaf86ef6a55a3df7f47b9644d2f990042f` su `main`, sorgente del Passaggio 108.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 107
+STATO CORRENTE — PASSAGGIO 108
 
 - `isola_customtkinter.pyw` 1.8.41: dopo la registrazione riuscita di una decisione AFK `tempo_libero` con `azione=false`, senza causa tecnica, senza tentativo di avvio e senza attività corporea già attiva, inoltra la scelta autonoma di riposo al Controllore.
 - `isola_controllore.py` 1.8.6: `registra_report_riposo_afk()` accoda un messaggio colloquiale alla coda dei report AFK già esistente. Riutilizza la frase e la motivazione già mostrate nel TAB AZIONE; non formula una seconda decisione e non introduce un nuovo worker o una nuova coda.
@@ -31,9 +31,9 @@ STATO CORRENTE — PASSAGGIO 107
 - Snapshot sorgente: commit `9d458c3ea41853b6e4819e0f532010e9651b8e59`. Blob: Controllore `acb70198c37ef4738b6422656bd1496211d1f036`, shell `c1ac61d377777377349b2ca85f4289310aff9da6`.
 - Refetch GitHub e controlli testuali mirati eseguiti. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
-- `isola_cognitive_engine.py` 0.9.42: le sintesi delle INTUIZIONI sono ora frasi brevi ma comprensibili di 7-14 parole e massimo 120 caratteri. Il prompt richiede di esplicitare ciò che Isola ha colto e il collegamento/significato riconosciuto, evitando slogan e frammenti telegrafici. Il limite dei DESIDERI resta invariato a 4-9 parole e 80 caratteri.
-- Le tracce storiche non vengono riscritte automaticamente: il nuovo formato si applica alle intuizioni create dai cicli successivi.
-- Snapshot sorgente Passaggio 107: commit `cebf6f469e2b20adb43c2c6bbe99688b0fe611c1`; blob engine `316462201c35cbaa101f702cff553bf03d01647c`.
+- `isola_cognitive_engine.py` 0.9.43: le sintesi dei DESIDERI diventano frasi di 10-18 parole e massimo 140 caratteri. Il prompt richiede di chiarire cosa Isola desidera e, soltanto se emerge dal pensiero, perché; vieta motivazioni inventate. Le INTUIZIONI mantengono il formato 7-14 parole e 120 caratteri introdotto al Passaggio 107.
+- Le tracce storiche non vengono riscritte automaticamente: il nuovo formato si applica ai desideri creati dai cicli successivi; il consolidamento conserva la formulazione già presente.
+- Snapshot sorgente Passaggio 108: commit `730ae0eaf86ef6a55a3df7f47b9644d2f990042f`; blob engine `713ee4ba20d9878254890b9e93d064717803e7a6`.
 - Refetch GitHub e controlli testuali mirati eseguiti. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 - `isola_cognitive_engine.py` 0.9.41: l'interprete semantico riconosce separatamente `ha_intuizione` e `ha_desiderio`. I due segnali sono indipendenti e possono essere entrambi veri; ciascuno richiede una propria micro-sintesi in prima persona di 4-9 parole e massimo 80 caratteri. La validazione di una dimensione non annulla l'altra.
