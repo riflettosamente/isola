@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.44
+version: 1.8.45
+
+1.8.45 — COLLEGAMENTI TRA SCALETTA E MANOSCRITTO
+  Ogni passaggio salvato è raggiungibile dalla relativa parte della scaletta;
+  i riferimenti sono verificati sul testo corrente e le revisioni non riutilizzano ancore obsolete.
 
 1.8.44 — CONSULTAZIONE DELLA SCALETTA NARRATIVA
   Il GdP mostra parti, stati e sintesi della scaletta persistente in sola lettura;
@@ -371,6 +375,7 @@ AVVIO
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -388,7 +393,7 @@ from PySide6.QtWidgets import (
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
-    QComboBox, QFileDialog,
+    QComboBox, QFileDialog, QTextBrowser,
 )
 
 from isola_giardino import ArchivioGiardino, ErroreGiardino
@@ -1162,6 +1167,8 @@ class FinestraQt(QMainWindow):
         self._firma_attivita_isola_giardino = None
         self._firma_note_emi_giardino = None
         self._firma_scaletta_giardino = None
+        self._blocchi_scaletta_giardino = []
+        self._manoscritto_giardino_testo = ""
         self._timer_attivita_giardino = QTimer(self)
         self._timer_attivita_giardino.setInterval(500)
         self._timer_attivita_giardino.timeout.connect(
@@ -1977,8 +1984,9 @@ class FinestraQt(QMainWindow):
         self.tabs_giardino = QTabWidget()
         self.diario_giardino = QTextEdit()
         self.diario_giardino.setReadOnly(True)
-        self.scaletta_giardino = QTextEdit()
-        self.scaletta_giardino.setReadOnly(True)
+        self.scaletta_giardino = QTextBrowser()
+        self.scaletta_giardino.setOpenLinks(False)
+        self.scaletta_giardino.anchorClicked.connect(self._apri_blocco_scaletta_giardino)
         self.scaletta_giardino.setPlaceholderText(
             "La scaletta narrativa di Isola apparirà qui quando sarà stata definita."
         )
@@ -3256,8 +3264,47 @@ class FinestraQt(QMainWindow):
         )
 
     def _html_scaletta_giardino(self, metadati: dict) -> str:
-        """Mostra la scaletta autoriale conservata nei metadati, senza modificarla."""
+        """Mostra la scaletta e collegamenti verificati ai passaggi del manoscritto."""
         import html as _html
+
+        manoscritto = str(getattr(self, "_manoscritto_giardino_testo", "") or "")
+        impronta_attesa = str(metadati.get("blocchi_sezione_impronta_manoscritto") or "")
+        impronta_corrente = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
+        grezzi = metadati.get("blocchi_sezione_manoscritto")
+        blocchi_validi = []
+        if impronta_attesa == impronta_corrente and isinstance(grezzi, list):
+            for voce in grezzi:
+                if not isinstance(voce, dict):
+                    continue
+                inizio, fine = voce.get("inizio"), voce.get("fine")
+                testo_blocco = (
+                    manoscritto[inizio:fine]
+                    if isinstance(inizio, int) and isinstance(fine, int)
+                    and 0 <= inizio < fine <= len(manoscritto) else ""
+                )
+                impronta_blocco = str(voce.get("impronta") or "")
+                if (
+                    testo_blocco
+                    and impronta_blocco
+                    and hashlib.sha256(testo_blocco.encode("utf-8")).hexdigest() == impronta_blocco
+                    and str(voce.get("id") or "").strip()
+                ):
+                    blocchi_validi.append(dict(voce))
+        self._blocchi_scaletta_giardino = blocchi_validi
+        if not blocchi_validi:
+            avviso_collegamenti = (
+                '<div style="background:#19232c; border-left:3px solid #e0a84e; '
+                'border-radius:5px; padding:10px 12px; margin:0 0 13px 0; '
+                'color:#aab5c0; font-size:11px; line-height:1.5;">'
+                'I collegamenti si creano per i passaggi salvati da questa versione in poi. '
+                'Le parti già presenti nel manoscritto restano consultabili, ma non vengono '
+                'associate a una posizione se non esiste un riferimento verificabile.</div>'
+            )
+        else:
+            avviso_collegamenti = (
+                '<div style="color:#aab5c0; font-size:11px; margin:0 2px 13px 2px;">'
+                'Seleziona «Apri nel manoscritto» per raggiungere un passaggio salvato.</div>'
+            )
 
         scaletta = metadati.get("scaletta_narrativa")
         if not isinstance(scaletta, list) or not scaletta:
@@ -3287,6 +3334,7 @@ class FinestraQt(QMainWindow):
                 )
                 if stato == "COMPLETATA":
                     completate += 1
+                voce_id = str(voce.get("id") or "")
                 titolo = _html.escape(str(voce.get("titolo") or f"Parte {indice}"))
                 sintesi = str(voce.get("sintesi") or "").strip()
                 sintesi_html = (
@@ -3297,6 +3345,25 @@ class FinestraQt(QMainWindow):
                     '<div style="color:#8792a0; font-size:11px; font-style:italic; margin-top:8px;">'
                     "Non ancora sviluppata.</div>"
                 )
+                collegamenti = []
+                for indice_blocco, blocco in enumerate(blocchi_validi):
+                    if str(blocco.get("id") or "") != voce_id:
+                        continue
+                    progressivo = int(blocco.get("progressivo") or indice_blocco + 1)
+                    collegamenti.append(
+                        '<a href="sezione:' + str(indice_blocco) + '" '
+                        'style="display:inline-block; color:#e0a84e; background:#19232c; '
+                        'border:1px solid #5b482b; border-radius:5px; padding:5px 8px; '
+                        'margin:9px 6px 0 0; text-decoration:none; font-size:11px;">'
+                        'Apri nel manoscritto · passaggio ' + str(progressivo) + '</a>'
+                    )
+                link_html = "".join(collegamenti)
+                if not link_html and stato != "DA_SCRIVERE":
+                    link_html = (
+                        '<div style="color:#8792a0; font-size:10px; font-style:italic; '
+                        'margin-top:9px;">Posizione non ancora collegata o riferimenti '
+                        'invalidati da una revisione integrale.</div>'
+                    )
                 schede.append(
                     '<table width="100%" cellspacing="0" cellpadding="0" '
                     'style="background:#202a34; border:1px solid #34414d; '
@@ -3308,7 +3375,7 @@ class FinestraQt(QMainWindow):
                     + "; color:" + colore
                     + '; border-radius:5px; padding:4px 7px; font-size:10px; font-weight:700;">'
                     + _html.escape(etichetta) + "</span></td></tr></table>"
-                    + sintesi_html + "</td></tr></table>"
+                    + sintesi_html + link_html + "</td></tr></table>"
                 )
             totale = len(voci)
             contenuto = "".join(schede) or (
@@ -3330,20 +3397,60 @@ class FinestraQt(QMainWindow):
             f'<div style="color:#aab5c0; font-size:11px; margin:0 2px 15px 2px;">'
             f'{_html.escape(riepilogo)}'
             + (f" · Aggiornata: {aggiornamento}" if aggiornamento != "—" else "")
-            + "</div>" + contenuto + "</body></html>"
+            + "</div>" + avviso_collegamenti + contenuto + "</body></html>"
         )
 
-    def _aggiorna_scaletta_giardino(self, metadati: dict) -> None:
-        """Aggiorna la scheda solo quando cambia la scaletta persistente."""
+    def _aggiorna_scaletta_giardino(self, metadati: dict, manoscritto: str = "") -> None:
+        """Aggiorna testo e collegamenti solo quando cambia la sorgente persistente."""
         widget = getattr(self, "scaletta_giardino", None)
         if widget is None:
             return
+        testo = str(manoscritto or "")
+        if testo != getattr(self, "_manoscritto_giardino_testo", ""):
+            self._manoscritto_giardino_testo = testo
+            self.manoscritto_giardino.setPlainText(testo)
         scaletta = metadati.get("scaletta_narrativa")
-        firma = repr((scaletta, metadati.get("scaletta_aggiornata_il")))
+        firma = repr((
+            scaletta, metadati.get("scaletta_aggiornata_il"),
+            metadati.get("blocchi_sezione_manoscritto"),
+            metadati.get("blocchi_sezione_impronta_manoscritto"),
+            hashlib.sha256(testo.encode("utf-8")).hexdigest(),
+        ))
         if firma == getattr(self, "_firma_scaletta_giardino", None):
             return
         widget.setHtml(self._html_scaletta_giardino(metadati))
         self._firma_scaletta_giardino = firma
+
+    def _apri_blocco_scaletta_giardino(self, url) -> None:
+        """Porta il cursore al passaggio verificato selezionato nella scaletta."""
+        try:
+            indirizzo = url.toString() if hasattr(url, "toString") else str(url)
+            if not indirizzo.startswith("sezione:"):
+                return
+            indice = int(indirizzo.split(":", 1)[1])
+            blocchi = getattr(self, "_blocchi_scaletta_giardino", [])
+            if not 0 <= indice < len(blocchi):
+                return
+            blocco = blocchi[indice]
+            testo = str(getattr(self, "_manoscritto_giardino_testo", "") or "")
+            inizio, fine = int(blocco["inizio"]), int(blocco["fine"])
+            segmento = testo[inizio:fine]
+            if (
+                not segmento
+                or hashlib.sha256(segmento.encode("utf-8")).hexdigest()
+                != str(blocco.get("impronta") or "")
+            ):
+                return
+            inizio_qt = len(testo[:inizio].encode("utf-16-le")) // 2
+            fine_qt = len(testo[:fine].encode("utf-16-le")) // 2
+            cursore = QTextCursor(self.manoscritto_giardino.document())
+            cursore.setPosition(inizio_qt)
+            cursore.setPosition(fine_qt, QTextCursor.MoveMode.KeepAnchor)
+            self.manoscritto_giardino.setTextCursor(cursore)
+            self.manoscritto_giardino.ensureCursorVisible()
+            self.manoscritto_giardino.setFocus()
+        except (KeyError, TypeError, ValueError, IndexError):
+            LOGGER.exception("Apertura del passaggio dalla scaletta non riuscita")
 
     def _html_note_emi_giardino(self, testo: str, registro: list) -> str:
         """Mostra note originali e valutazioni di Isola senza alterare i dati."""
@@ -3495,7 +3602,7 @@ class FinestraQt(QMainWindow):
         try:
             racconto = archivio.leggi_racconto(rid)
             meta = racconto.get("metadati") or {}
-            self._aggiorna_scaletta_giardino(meta)
+            self._aggiorna_scaletta_giardino(meta, racconto.get("manoscritto", ""))
             registro = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
             testo = str(racconto.get("note_emi") or "")
             firma = repr((testo, registro))
@@ -3522,6 +3629,8 @@ class FinestraQt(QMainWindow):
             ):
                 w.clear()
             self._firma_scaletta_giardino = None
+            self._blocchi_scaletta_giardino = []
+            self._manoscritto_giardino_testo = ""
             self.concludi_confronto_note_btn.setVisible(False)
             self._aggiorna_controlli_lavoro_racconto()
             return
@@ -3534,10 +3643,10 @@ class FinestraQt(QMainWindow):
             self.descrizione_racconto_giardino.setText(
                 str(meta.get("descrizione") or "").strip()
             )
-            self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
-            self.diario_giardino.setHtml(self._html_diario_giardino(racconto["diario"]))
+            self._manoscritto_giardino_testo = ""
             self._firma_scaletta_giardino = None
-            self._aggiorna_scaletta_giardino(meta)
+            self._aggiorna_scaletta_giardino(meta, racconto["manoscritto"])
+            self.diario_giardino.setHtml(self._html_diario_giardino(racconto["diario"]))
             registro_note = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
             testo_note = str(racconto.get("note_emi") or "")
             self.note_giardino.setHtml(
