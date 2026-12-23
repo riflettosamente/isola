@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.37
+version: 0.9.38
+
+0.9.38 — ROBUSTEZZA JSON, BUDGET E ARCHIVI
+  Aumentati i budget narrativi; validazione finale con schema esplicito,
+  normalizzazione accentata e limiti di contesto prudenti. Sincronizzati
+  gli archivi JSONL e corretti edge case di ID, file e prompt.
 
 0.9.37 — INTUIZIONI BREVI E NON INFERITE
   La sintesi è limitata a 110 caratteri e il prompt chiede un nucleo
@@ -866,7 +871,7 @@ class IsolaCognitiveEngine:
         with self._giardino_context_lock:
             # FIFO limitata: piu' consultazioni restano in attesa senza
             # sovrascriversi mentre il ciclo cognitivo e' occupato o sospeso.
-            if any(voce.get("id") == identificativo for voce in self._giardino_context_queue):
+            if any(voce.get("id") == contesto["id"] for voce in self._giardino_context_queue):
                 return True
             if len(self._giardino_context_queue) >= 10:
                 LOGGER.warning("Coda dei materiali del Giardino piena")
@@ -941,6 +946,7 @@ class IsolaCognitiveEngine:
         # protegge l'elaborazione cognitiva né le copie restituite.
         self._jsonl_cache = {}
         self._jsonl_cache_lock = threading.RLock()
+        self._web_search_lock = threading.RLock()
         self.last_focus_label = ""
         self.latest_thought = ""
         # Un materiale del Giardino resta pendente finche' un pensiero che
@@ -1462,12 +1468,13 @@ class IsolaCognitiveEngine:
             "injected_context": f"[Ancoraggio Web]: {' | '.join(snippets)}",
         }
         try:
-            records = self._read_jsonl(self.web_searches_file, strict=False)
-            records.append(record)
-            if len(records) > max_records:
-                records.sort(key=self._record_timestamp)
-                records = records[-max_records:]
-            self._atomic_write_jsonl(self.web_searches_file, records)
+            with self._web_search_lock:
+                records = self._read_jsonl(self.web_searches_file, strict=True)
+                records.append(record)
+                if len(records) > max_records:
+                    records.sort(key=self._record_timestamp)
+                    records = records[-max_records:]
+                self._atomic_write_jsonl(self.web_searches_file, records)
         except OSError:
             LOGGER.exception("Impossibile salvare o limitare il log della ricerca web")
 
@@ -1560,6 +1567,13 @@ class IsolaCognitiveEngine:
                 if strict:
                     raise
                 return []
+
+    @staticmethod
+    def _safe_mtime(path: Path) -> float:
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0.0
 
     @staticmethod
     def _record_timestamp(record: dict) -> float:
@@ -1658,14 +1672,18 @@ class IsolaCognitiveEngine:
             # direttiva quando non c'e' una traccia attiva.
             self.latest_thought_emotion = str(chosen_thought.get("emotion") or "").strip()
 
-        records = self._read_jsonl(self.intuitions_file, copy_records=False)
+        with LOCK_INTUIZIONI:
+            records = self._read_jsonl(self.intuitions_file, copy_records=True)
         now = time.time()
         candidates = []
         last_used_id = None
         last_used_timestamp = -1.0
 
         for record in records:
-            if str(record.get("status") or "").upper() in ("ARCHIVED", "EXPLORED"):
+            if (
+                str(record.get("status") or "").upper() in ("ARCHIVED", "EXPLORED")
+                or str(record.get("archived_at") or "").strip()
+            ):
                 continue
 
             record_id = self._intuition_id(record)
@@ -1715,7 +1733,7 @@ class IsolaCognitiveEngine:
                 else:
                     return last_thought, "", None
 
-        category = chosen.get("category", "INTUIZIONE")
+        category = chosen.get("category") or "INTUIZIONE"
         return last_thought, f"[{category} SOSPESO]: {text}", chosen_id
 
     def prepara_materiali_narrativi(
@@ -1842,7 +1860,7 @@ class IsolaCognitiveEngine:
             if testo and score:
                 candidati_documenti.append((score, percorso, testo))
         candidati_documenti.sort(
-            key=lambda x: (x[0], x[1].stat().st_mtime if x[1].exists() else 0),
+            key=lambda x: (x[0], self._safe_mtime(x[1])),
             reverse=True,
         )
         for score, percorso, testo in candidati_documenti[:limite_documenti]:
@@ -2049,7 +2067,7 @@ class IsolaCognitiveEngine:
                 {"role": "user", "content": user_content},
             ],
             "temperature": 0.2,
-            "max_tokens": 600,
+            "max_tokens": 2000,
             "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
@@ -2260,7 +2278,7 @@ class IsolaCognitiveEngine:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
             ],
-            "temperature": 0.2, "max_tokens": 600, "stream": False,
+            "temperature": 0.2, "max_tokens": 2200, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
         if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
@@ -2662,7 +2680,7 @@ class IsolaCognitiveEngine:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content},
             ],
-            "temperature": 0.2, "max_tokens": 5000, "stream": False,
+            "temperature": 0.2, "max_tokens": 8000, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
         if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
@@ -3543,7 +3561,6 @@ class IsolaCognitiveEngine:
             parti.append(stato.group(1).strip())
         return " ".join(parti)
 
-    @staticmethod
     # =================================================================
     # H24 FASE 3, PASSO 6 — SPUNTO PER L'INIZIATIVA AUTONOMA
     # =================================================================
