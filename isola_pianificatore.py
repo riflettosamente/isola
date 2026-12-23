@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.4
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.18.5
 # =====================================================================
+# 0.18.5 — ATTIVITÀ AFK OBBLIGATORIA NELLO SCHEMA
+#   Lo schema JSON strutturato rende "attivita" obbligatoria, come già
+#   richiesto dal prompt. Evita decisioni positive senza contenuto operativo.
 # 0.18.4 — MOTIVAZIONE E DIAGNOSTICA DELLA DECISIONE AFK
 #   La risposta AFK include una motivazione breve. Se Gemma chiede un
 #   avvio senza indicare l'attività, sanitize_afk conserva la causa tecnica
@@ -627,7 +630,7 @@ AFK_RESPONSE_SCHEMA = {
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"}
     },
-    "required": ["azione", "decisione", "luogo", "attivita_tipo", "motivazione"]
+    "required": ["azione", "decisione", "attivita", "luogo", "attivita_tipo", "motivazione"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
