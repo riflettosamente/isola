@@ -1,6 +1,6 @@
-version: 4.23.0
+version: 4.24.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.23.0 — 23-12-2026
+Versione: 4.24.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `52ee78788e2ab0b33f77a36cf886eec5124a7f16` su `main`.
+- Snapshot del codice analizzato: commit `20ffdbd620fc1e67f1f86465a01189b2b816afc7` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4305,3 +4305,15 @@ La modifica è solo di presentazione: la UI legge il registro già esistente in 
 File e versione: `isola_finestra_qt_modificato.py` 1.8.39. Snapshot codice: `52ee78788e2ab0b33f77a36cf886eec5124a7f16`. Blob Qt: `483e7716cfcb82b6c4bc944d067b82e86287b1af`.
 
 Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica richiede conferma nell'app locale.\n\nPASSAGGIO 135 — LEGGIBILITÀ E COPIA DELLE ATTIVITÀ DEL GIARDINO (23-12-2026)\n\nNel tab «Attività di Isola» il pannello dei dettagli riceve più spazio verticale rispetto all'elenco, dimensioni minime adeguate e ritorno a capo. I testi dello stato corrente sono selezionabili. Due comandi copiano negli appunti l'intero stato corrente oppure tutti i dettagli della voce selezionata. Nessuna modifica al registro o ai dati delle attività.\n\nFile: isola_finestra_qt_modificato.py 1.8.40.\n
+
+PASSAGGIO 136 — NOTE DI EMI VALUTATE IN AUTONOMIA, SENZA BLOCCARE IL RACCONTO (23-12-2026)
+
+Il contributo di Emi resta un input facoltativo e immutabile. Isola lo esamina rispetto alla propria intenzione narrativa e decide autonomamente se accoglierlo, conservarlo in sospeso o desiderare un confronto. La decisione `discuti_con_emi` non equivale a una richiesta obbligatoria di intervento e non sospende la scrittura. Anche `mantieni_in_sospeso` riguarda esclusivamente la nota, non il progetto narrativo.
+
+L'Archivio non trasforma più la decisione di discutere in `prossimo_intervento_autoriale=chiedi_contributo_emi`. Quando Emi aggiunge una nota, un'eventuale richiesta precedente di contributo viene considerata soddisfatta. È presente una normalizzazione conservativa per i racconti già salvati con la vecchia attesa: viene aggiornato soltanto il prossimo intervento autoriale, senza riscrivere o cancellare note, decisioni, manoscritti o archivi.
+
+Il worker non interrompe più il racconto quando trova note in stato `DISCUTI_CON_EMI`. Dopo una valutazione riuscita ricarica il contesto e può proseguire nella stessa consultazione. Se la valutazione non è disponibile, la nota resta da esaminare, non entra nei prompt autoriali e non impedisce la scrittura già possibile. Soltanto le note esplicitamente accolte continuano a essere incluse nei prompt autoriali.
+
+La UI dichiara che il confronto è facoltativo. Il comando per segnare il confronto come concluso aggiorna la sola condizione della nota e non è più descritto come requisito per riprendere il lavoro. Le richieste autonome con cui Isola domanda un contributo a Emi restano distinte: possono attendere una nota finché Emi non la lascia.
+
+File e versioni: `isola_giardino.py` 1.37.2; `isola_cognitive_engine.py` 0.9.57; `isola_customtkinter.pyw` 1.8.55; `isola_finestra_qt_modificato.py` 1.8.41. Snapshot sorgenti: commit `20ffdbd620fc1e67f1f86465a01189b2b816afc7`.
