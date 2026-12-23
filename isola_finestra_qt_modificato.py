@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.27
+version: 1.8.28
+
+1.8.28 — SEPARAZIONE VISIVA DI INTUIZIONI E DESIDERI
+  Il TAB Intuizioni e il TAB Desideri usano trace_type esplicito;
+  i record storici senza tipo mantengono il riconoscimento precedente.
 
 1.8.27 — SCHEDA ESTESA DELLA DECISIONE AFK
   La voce Isola nel TAB Azione usa una scheda dedicata con testo a capo,
@@ -3972,6 +3976,9 @@ class FinestraQt(QMainWindow):
 
     @staticmethod
     def _e_desiderio(record: dict) -> bool:
+        tipo = str(record.get("trace_type") or "").strip().upper()
+        if tipo in ("INTUIZIONE", "DESIDERIO"):
+            return tipo == "DESIDERIO"
         categoria = str(record.get("category") or "").strip().upper()
         libero = str(record.get("category_free") or "").strip().upper()
         return categoria == "DESIDERIO" or libero == "DESIDERIO"
