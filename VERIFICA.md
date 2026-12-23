@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `d4cc5e2947bf03a2781c9f2182fb9e32ca53f300`.
-**Ultimo passaggio:** Passaggio 132, diagnostica dei limiti narrativi e tracciabilità della sezione sviluppata.
+**Snapshot codice verificato:** `e7dfc61e0af9c160f1a74028238f53e8b0904b06`.
+**Ultimo passaggio:** Passaggio 133, nuova presentazione cronologica del Diario del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.56 | `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0` |
-| `isola_finestra_qt_modificato.py` | 1.8.37 | `9227487ba6b5694a7474d123d7844546583b6d98` |
+| `isola_finestra_qt_modificato.py` | 1.8.38 | `12b6511b5064646a0adf6340d0cf3402128691dc` |
 | `isola_giardino.py` | 1.37.1 | `6a5d577b3dd45fdc4dc3311d9c5de2d2884e9718` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.54 | `8fd859d2d3aaf11f1c5a8b8cc0f05dfedf018482` |
@@ -3682,3 +3682,12 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Snapshot sorgenti Passaggio 132: `096a416a34b513b7cab16bbb87259b7f4315c753`.
 - Blob: Motore Cognitivo `b45e14ad1ae082ed4fc8bda3ab1ce33e531b90d0`; Shell `8fd859d2d3aaf11f1c5a8b8cc0f05dfedf018482`; Finestra Qt `9227487ba6b5694a7474d123d7844546583b6d98`.
 - Non eseguiti: `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio.
+
+
+## Passaggio 133 - nuova presentazione del Diario del Giardino (23-12-2026)
+
+- `isola_finestra_qt_modificato.py` 1.8.38: il Diario non viene piu mostrato come testo piatto. La UI converte localmente le intestazioni Markdown `## timestamp · categoria` in schede cronologiche, con categoria evidenziata, data leggibile, margini e separazione dei paragrafi. Il titolo iniziale del diario resta visibile; grassetto e corsivo Markdown sono presentati come formattazione.
+- Il renderer lavora soltanto sulla stringa letta dall'Archivio e non modifica `diario_lavoro.md`, l'ordine delle annotazioni o il contenuto testuale. Nessuna nuova API, tabella o dipendenza.
+- Snapshot codice Passaggio 133: `e7dfc61e0af9c160f1a74028238f53e8b0904b06`.
+- Blob verificato: Finestra Qt `12b6511b5064646a0adf6340d0cf3402128691dc`.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La resa grafica va confermata nell'app locale.
