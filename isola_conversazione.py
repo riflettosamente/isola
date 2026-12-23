@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.41
+version: 0.5.42
+
+0.5.42 — MARGINE DEL CONTESTO DEI REPORT AFK
+  Il contesto dedicato ai report AFK passa da 6000 a 9000 caratteri,
+  con margine per i campi completi senza modificare gli altri turni.
 
 0.5.41 — CONTESTO COMPLETO DEI REPORT AFK
   Per origine=report_afk il contesto operativo non viene più tagliato
@@ -1236,7 +1240,7 @@ class Conversazione:
         )
         if contesto_decisione.strip():
             limite_contesto = (
-                6000 if solo_isola and origine == "report_afk" else 1600
+                9000 if solo_isola and origine == "report_afk" else 1600
             )
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"
