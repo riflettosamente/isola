@@ -1,6 +1,6 @@
-version: 4.07.0
+version: 4.08.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.07.0 — 23-12-2026
+Versione: 4.08.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,16 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `4d8eb863248e4e6b216089b1a6ff6f1c72c6b869` su `main`.
+- Snapshot del codice analizzato: commit `28063de4f850d8b6a350d9039e2c07e383e4c8b0` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+PASSAGGIO 121 — GATE TEMPORALE DEL GIARDINO AFK E DIAGNOSTICA NARRATIVA (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.49: le operazioni narrative AFK possono superare la soglia generale dei Pensieri soltanto tramite il parametro circoscritto `afk_giardino=True`, che richiede obbligatoriamente un `cancel_check` callable. Il controllo dell'annullamento resta attivo prima e dopo le chiamate LLM e durante il retry della valutazione. Le altre operazioni cognitive continuano a usare `is_locked_by_webui()`; la soglia generale resta 90 secondi.
+- La diagnostica distingue annullamento, blocco temporale, assenza di risposta LLM e risposte narrative incomplete. Per l'ideazione registra i campi obbligatori mancanti; per la scrittura indica quali componenti del passaggio non sono presenti o superano i limiti.
+- `isola_customtkinter.pyw` 1.8.46: il worker passa l'autorizzazione esplicita a valutazione, ideazione, primo passaggio e scrittura successiva. Le fasi che falliscono senza annullamento pubblicano uno stato di non disponibilità nel pannello Attività. Il gate atomico dell'Archivio e l'annullamento al ritorno di Emi restano invariati.
+- Nessuna modifica ai timer 30/60/90 secondi, al cooldown 240 secondi, allo schema JSON strict o ai budget token. Compatibilità dello schema con LM Studio e recupero delle risposte incomplete sono rinviati al passaggio successivo.
+- Snapshot codice: `28063de4f850d8b6a350d9039e2c07e383e4c8b0`.
+
 PASSAGGIO 120 — MARGINE DEL CONTESTO AFK E TESTO NARRATIVO MULTILINEA (23-12-2026)
 
 - `isola_conversazione.py` 0.5.42: il contesto operativo dedicato a `origine=report_afk` passa da 6000 a 9000 caratteri. Il margine supera la dimensione massima stimata dei campi completi e riduce il rischio che il clipping elimini le istruzioni finali. Il limite generico di 1600 caratteri resta invariato per gli altri turni.
@@ -59,7 +67,12 @@ PASSAGGIO 117 — MICRO-TRACCE E RETRY DELLE SINTESI DESIDERIO (23-12-2026)
 - Snapshot codice: `a5041607f5cf42eda707d1628081c80f3064b0e2`.
 - Refetch GitHub e 9 controlli testuali mirati su 9 superati. Non eseguiti test Python, automatici, UI o runtime.
 
-STATO CORRENTE — PASSAGGIO 120
+STATO CORRENTE — PASSAGGIO 121
+
+- Passaggio 121: il Giardino AFK dispone di un gate temporale dedicato e circoscritto alle operazioni narrative. La soglia generale dei Pensieri resta 90 secondi; il gate AFK richiede sempre il controllo di annullamento dell'episodio. Valutazione, ideazione e scrittura pubblicano esiti non disponibili e cause diagnostiche quando falliscono. Restano da verificare schema strict e recupero delle risposte incomplete.
+- Passaggio 120: contesto report AFK a 9000 caratteri e conservazione degli a capo nel lavoro narrativo.
+
+STATO STORICO — PASSAGGIO 120
 
 - Passaggio 120: `isola_conversazione.py` 0.5.42 assegna 9000 caratteri al contesto dei report AFK, lasciando a 1600 il limite degli altri turni. `isola_controllore.py` 1.8.12 conserva gli a capo nel campo `lavoro_narrativo` con il limite di 2000 caratteri.
 - Passaggio 119: `isola_customtkinter.pyw` 1.8.45 aggiorna il risultato dell'episodio dopo ogni avanzamento narrativo effettivamente salvato e tratta il ritorno di Emi durante l'avvio come annullamento pulito. `isola_controllore.py` 1.8.11 riporta separatamente materiale letto e lavoro narrativo prodotto. `isola_finestra_qt_modificato.py` 1.8.31 mostra gli esiti del primo passaggio; `isola_cognitive_engine.py` 0.9.48 non chiede più il limite di 220 caratteri per intuizioni e desideri.
