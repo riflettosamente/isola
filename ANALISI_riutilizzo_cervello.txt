@@ -1,6 +1,6 @@
-version: 4.30.0
+version: 4.31.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.30.0 — 23-12-2026
+Versione: 4.31.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `97fa3f7ba64f473b2d2f502f9f36e8b6fef45373` su `main`.
+- Snapshot del codice analizzato: commit `c7e0f14f1a3680a548352563d3afe28638cd9d1d` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 
@@ -4374,3 +4374,16 @@ Il salvataggio aggiorna manoscritto, diario e metadati con rollback compensativo
 File e versioni: isola_cognitive_engine.py 0.9.60; isola_giardino.py 1.39.0. Snapshot codice: commit 97fa3f7ba64f473b2d2f502f9f36e8b6fef45373. Blob Motore Cognitivo c15365db3de18d67827d6e4fec5a023b30a70816; Giardino a0e8d243978e2d6b0e8bf881f99a47fb5c223501.
 
 Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile, ast.parse, test automatici, prove LM Studio/Gemma4, UI o runtime Windows.
+
+
+PASSAGGIO 143 — CONSULTAZIONE DELLA SCALETTA NARRATIVA NEL GdP (23-12-2026)
+
+La pagina Qt del Giardino delle Possibilità espone ora una scheda "Scaletta", collocata accanto a Diario e Note di Emi. È una vista documentale in sola lettura: mostra le parti nell'ordine della scaletta persistente, il titolo, lo stato (DA_SCRIVERE, BOZZA, RIVISTA, COMPLETATA) e la sintesi conservata da Isola. In testa mostra il conteggio delle parti completate e la data di aggiornamento.
+
+Per i racconti creati prima dell'introduzione della scaletta, la scheda spiega che Isola non l'ha ancora definita e che potrà ricavarla quando riprenderà la scrittura. Non vengono create migrazioni, non si modifica il manoscritto e Emi non riceve comandi per intervenire sulla struttura autoriale.
+
+Il refresh usa la lettura del racconto già svolta dal timer Giardino a intervalli di 500 ms; una firma impedisce di rigenerare l'HTML se i dati della scaletta sono invariati. Al cambio racconto la scheda segue i nuovi metadati; senza selezione viene svuotata.
+
+File e versione: isola_finestra_qt_modificato.py 1.8.44. Snapshot codice: commit c7e0f14f1a3680a548352563d3afe28638cd9d1d; blob Qt de45a0bcad3a02e4d24c0dd1d42ec1a638837558.
+
+Verifica statica testuale tramite refetch GitHub, 8 controlli su 8 superati. Non eseguiti py_compile, ast.parse, test UI o runtime Windows.
