@@ -1,12 +1,12 @@
-version: 3.81.0
+version: 3.82.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.81.0 — 22-12-2026
+Versione: 3.82.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
 Questa apertura descrive lo stato operativo verificato sul branch main
-al 22-12-2026. Le sezioni successive, a partire dall'archivio delle
+al 23-12-2026. Le sezioni successive, a partire dall'archivio delle
 fotografie precedenti, sono materiale storico: conservate per ricostruire
 decisioni e modifiche, ma NON devono essere interpretate come descrizione
 del codice corrente quando riportano versioni o flussi precedenti.
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `9ffe6ae418fd636fb9b90d6997f801076f7210f6` su `main`, snapshot del Passaggio 94 e correzione integrità.
+- Snapshot del codice analizzato: commit `6cd7f661e0ebe10bb3b2a296dcaff5ab6b835cba` su `main`, sorgenti del Passaggio 95.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 - Il Passaggio 49 collega le iniziative AFK alla consultazione effettiva di materiali testuali del Giardino. Il Passaggio 53 consegna tali materiali al normale ciclo dei Pensieri; la conservazione persistente della coda e una scelta esplicita di archiviazione restano da progettare.
 - I moduli legacy isola_cognizione.py e isola_webui.py restano rimossi. webui.db resta separato da isola.db e viene aperto solo su richiesta in sola lettura.
@@ -3918,3 +3918,12 @@ Non eseguiti: `py_compile`, test automatici, test filesystem, test GUI o runtime
 - isola_giardino.py 1.33.1: la riflessione verifica sotto lock che la valutazione critica persistita sia ancora quella presente nel contesto letto e che riporti l'impronta del manoscritto corrente.
 - isola_cognitive_engine.py 0.9.35: il controllo della riflessione calcola l'impronta sul testo originale non normalizzato, mantenendo gli eventuali newline finali; il testo può continuare a essere ripulito solo per il prompt.
 - Documentazione riallineata alla correzione. Nessun test runtime eseguito.
+
+
+PASSAGGIO 95 — VALIDAZIONE FINALE ATOMICA (23-12-2026)
+
+- `isola_giardino.py` 1.34.0: `registra_validazione_finale_racconto()` riceve `episode_id` e registra direttamente la voce `VALIDAZIONE_FINALE` insieme ai metadati dell'esito. Il lock del registro attività copre lettura, append atomico e rollback compensativo; in caso di errore vengono ripristinati sia i metadati sia il contenuto precedente del registro.
+- `isola_customtkinter.pyw` 1.8.37: il worker propaga `episode_id` all'Archivio ed elimina la registrazione separata, evitando doppie attività.
+- I criteri editoriali, il controllo SHA-256 del manoscritto, la transizione negativa a REVISIONE e il successivo gate di certificazione COMPLETATO restano invariati.
+- Non sono stati aggiunti worker o chiamate LLM.
+- Verifica eseguita: controllo mirato delle modifiche sorgenti e dei blocchi chiamanti tramite refetch GitHub. Non eseguiti `py_compile`, test automatici, test runtime o test concorrenti su Windows.
