@@ -2082,6 +2082,15 @@ class Controllore:
         episode_id = str(episodio.get("id") or "")
         if not episode_id or episodio.get("_report_tempo_libero_avviato"):
             return
+        # Un episodio Giardino può terminare il passo Qt prima che il
+        # worker abbia finito la lettura. Non accodare il report finché
+        # il contesto è aperto o la decisione non è stata congelata.
+        if str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino":
+            contesto_giardino = getattr(self, "_contesto_giardino", None)
+            if contesto_giardino is not None and contesto_giardino.is_set():
+                return
+            if not episodio.get("report_afk_decisione"):
+                return
         piano = episodio.get("plan") or []
         primo_passo = piano[0] if piano and isinstance(piano[0], dict) else {}
         # La fonte primaria è lo snapshot della decisione già mostrata nel
