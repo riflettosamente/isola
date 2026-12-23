@@ -1,9 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.38
+version: 0.9.39
 
-0.9.38 — ROBUSTEZZA JSON, BUDGET E ARCHIVI
+0.9.39 — SELEZIONE DELLE MICRO-INTUIZIONI
+  L'interprete può dichiarare esplicitamente che un pensiero non contiene
+  intuizioni; le vere tracce diventano micro-formulazioni di 4-9 parole.
+  Le vecchie voci lunghe vengono archiviate senza cancellarne il testo.
   Aumentati i budget narrativi; validazione finale con schema esplicito,
   normalizzazione accentata e limiti di contesto prudenti. Sincronizzati
   gli archivi JSONL e corretti edge case di ID, file e prompt.
@@ -972,6 +975,9 @@ class IsolaCognitiveEngine:
         # Migrazione retroattiva della retention: il limite di 100 record
         # vale anche per gli archivi creati prima della versione 0.9.7.
         self._enforce_thought_retention()
+        # Le vecchie sintesi estese restano consultabili, ma non occupano
+        # il gruppo delle intuizioni attive né vengono ripescate dal motore.
+        self._migrate_legacy_intuitions()
         # Stato interiore all'avvio (se ci sono tracce gia' aperte).
         self.write_interior_state()
 
@@ -1519,6 +1525,38 @@ class IsolaCognitiveEngine:
                 )
         except Exception:  # noqa: BLE001 — un archivio non leggibile non va sovrascritto
             LOGGER.exception("Impossibile applicare la retention iniziale dei pensieri")
+
+    def _migrate_legacy_intuitions(self, max_chars: int = 80, max_words: int = 9) -> None:
+        """Archivia una tantum le vecchie schede troppo estese, senza perderle."""
+        try:
+            with LOCK_INTUIZIONI:
+                records = self._read_jsonl(
+                    self.intuitions_file, strict=True, copy_records=True
+                )
+                changed = False
+                archived_at = datetime.now().isoformat()
+                for record in records:
+                    if not isinstance(record, dict):
+                        continue
+                    status = str(record.get("status") or "AVAILABLE").upper()
+                    if status in ("ARCHIVED", "EXPLORED") or record.get("archived_at"):
+                        continue
+                    text = " ".join(str(record.get("intuition_desire") or "").split())
+                    words = re.findall(r"\\b\\w+\\b", text, flags=re.UNICODE)
+                    if len(text) <= max_chars and len(words) <= max_words:
+                        continue
+                    record["status"] = "ARCHIVED"
+                    record["archived_at"] = archived_at
+                    record["archive_reason"] = "legacy_long_intuition"
+                    changed = True
+                if changed:
+                    self._atomic_write_jsonl(self.intuitions_file, records)
+                    LOGGER.info(
+                        "Migrazione intuizioni storiche: archiviate le schede oltre %s caratteri o %s parole",
+                        max_chars, max_words,
+                    )
+        except Exception:  # noqa: BLE001 — non compromettere l'avvio né sovrascrivere uno storico illeggibile
+            LOGGER.exception("Migrazione delle vecchie intuizioni non riuscita")
 
     def _read_thoughts(self, strict: bool = False, copy_records: bool = True):
         """Legge i pensieri sotto il lock condiviso dell'archivio."""
@@ -3251,15 +3289,10 @@ class IsolaCognitiveEngine:
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
             testo_traccia = " ".join(str(summary or "").split())
-            # Un'intuizione deve avere una propria sintesi: non trasformare
-            # il pensiero esteso in una traccia quando Gemma non la produce.
-            if not self._is_meaningful_intuition(testo_traccia):
+            # Non troncare mai una frase lunga per farla sembrare un'intuizione:
+            # se non è già una micro-formulazione, non viene archiviata.
+            if not self._is_micro_intuition(testo_traccia):
                 return False
-            if len(testo_traccia) > 110:
-                limite = testo_traccia.rfind(" ", 0, 110)
-                if limite < 1:
-                    return False
-                testo_traccia = testo_traccia[:limite].rstrip(" ,;:") + "…"
             tema_traccia = str(theme or "").strip()[:80]
 
             for record in records:
@@ -3466,6 +3499,18 @@ class IsolaCognitiveEngine:
             return None
 
         return best[1]
+
+    @staticmethod
+    def _is_micro_intuition(text: str) -> bool:
+        """Una micro-intuizione: nucleo autonomo, 4-9 parole, massimo 80 caratteri."""
+        value = " ".join(str(text or "").split())
+        words = re.findall(r"\\b\\w+\\b", value, flags=re.UNICODE)
+        return (
+            len(value) <= 80
+            and 4 <= len(words) <= 9
+            and IsolaCognitiveEngine._is_meaningful_intuition(value)
+            and not value.endswith(("…", "..."))
+        )
 
     @staticmethod
     def _is_meaningful_intuition(text: str) -> bool:
@@ -4156,10 +4201,11 @@ class IsolaCognitiveEngine:
             sintesi_intuitiva = str(
                 (interpretation or {}).get("summary") or ""
             ).strip()
+            ha_intuizione = (interpretation or {}).get("has_intuition") is True
             salva_traccia = bool(
-                (spinta_canonica or spinta_libera)
+                ha_intuizione
                 and self._is_meaningful_intuition(thought_text)
-                and self._is_meaningful_intuition(sintesi_intuitiva)
+                and self._is_micro_intuition(sintesi_intuitiva)
                 and (not valuta_giardino or decisione_giardino == "conserva")
             )
             intuition_records = None
@@ -4206,10 +4252,16 @@ class IsolaCognitiveEngine:
                     decisione_giardino or "non_valutato",
                     (interpretation or {}).get("giardino_motivo", "")[:160],
                 )
-            elif spinta_canonica or spinta_libera:
+            elif ha_intuizione:
                 LOGGER.info(
-                    "Traccia interiore non archiviata: pensiero troppo breve "
-                    "o incompleto (%s)",
+                    "Intuizione non archiviata: micro-sintesi assente o fuori dai limiti "
+                    "(%s)",
+                    thought_text[:80],
+                )
+            else:
+                LOGGER.info(
+                    "Pensiero non archiviato come intuizione: nessun nucleo intuitivo "
+                    "riconosciuto (%s)",
                     thought_text[:80],
                 )
 
@@ -4675,18 +4727,29 @@ class Cognizione(IsolaCognitiveEngine):
             "Sei l'interprete del pensiero di Isola. Ti do un suo pensiero e tu "
             "lo COMPRENDI per senso, non cercando parole chiave. Rispondi solo "
             "con un JSON di questa forma:\n"
-            '{"tonalita": "come la chiameresti tu, anche nuova",\n'
+            '{"ha_intuizione": true | false,\n'
+            ' "tonalita": "come la chiameresti tu, anche nuova",\n'
             ' "tonalita_vicina": "la piu vicina tra le note",\n'
-            ' "spinta": "la spinta che lo ha generato, anche nuova",\n'
-            ' "spinta_vicina": "la piu vicina tra le note",\n'
+            ' "spinta": "solo se ha_intuizione=true; altrimenti stringa vuota",\n'
+            ' "spinta_vicina": "la piu vicina tra le note oppure stringa vuota",\n'
             ' "tema": "di cosa parla, breve e concreto",\n'
-            ' "sintesi": "UNA SOLA frase intuitiva in prima persona, 8-18 parole e massimo 110 caratteri. Esprimi soltanto il nucleo colto, senza premesse, spiegazioni, esempi o conclusioni. Non aggiungere dettagli assenti dal pensiero.",\n'
+            ' "sintesi": "se ha_intuizione=true: micro-intuizione di 4-9 parole, massimo 80 caratteri; altrimenti stringa vuota",\n'
             ' "corpo": "si" | "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
             'stringa vuota se no"\n'
             f"Tonalita note: {emozioni}.\n"
             f"Spinte note: {spinte}.\n"
+            "Dichiara ha_intuizione=false se il pensiero è soltanto una "
+            "percezione, una descrizione della stanza, un fatto sensoriale, "
+            "una cronaca o una riformulazione di ciò che è già noto. Non "
+            "inventare una spinta per riempire il campo.\n"
+            "Dichiara ha_intuizione=true soltanto se emerge un collegamento "
+            "non ovvio, un dubbio autentico, un'ipotesi o una domanda che "
+            "apre una comprensione. La sintesi NON deve riassumere il pensiero: "
+            "deve essere un lampo autonomo, 4-9 parole e massimo 80 caratteri. "
+            "Può essere una domanda secca o un collegamento breve. Se non "
+            "riesci a formularla in questi limiti, usa false e stringa vuota.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
@@ -4785,17 +4848,14 @@ class Cognizione(IsolaCognitiveEngine):
             return None
 
         tonalita_free = str(raw.get("tonalita") or "").strip()[:40]
-        spinta_free = str(raw.get("spinta") or "").strip()[:40]
+        ha_intuizione = raw.get("ha_intuizione") is True
+        spinta_free = str(raw.get("spinta") or "").strip()[:40] if ha_intuizione else ""
         tema = str(raw.get("tema") or "").strip()[:80]
-        sintesi = " ".join(str(raw.get("sintesi") or "").split())
-        if len(sintesi) > 110:
-            limite = sintesi.rfind(" ", 0, 110)
-            sintesi = (
-                sintesi[:limite].rstrip(" ,;:") + "…"
-                if limite > 0 else ""
-            )
-        if not self._is_meaningful_intuition(sintesi):
+        sintesi = " ".join(str(raw.get("sintesi") or "").split()) if ha_intuizione else ""
+        if not self._is_micro_intuition(sintesi):
             sintesi = ""
+            ha_intuizione = False
+            spinta_free = ""
         canon_emotion = (
             self._nearest_known_emotion(str(raw.get("tonalita_vicina") or ""))
             or self._nearest_known_emotion(tonalita_free)
@@ -4820,6 +4880,7 @@ class Cognizione(IsolaCognitiveEngine):
             tema = self._fallback_thought_theme(text, focus_effettivo)
 
         result = {
+            "has_intuition": ha_intuizione,
             "emotion": canon_emotion,          # canonica: non viene sovrascritta
             "category": canon_category,        # canonica: non viene sovrascritta
             "emotion_free": tonalita_free or (canon_emotion or ""),
