@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `35cc2f1273d70f953ff37a878fc240ffaec15574`.
+**Snapshot codice verificato:** `f4e63cb0e659831186ce69f7d6ba5b10c97cb554`.
 **Ultimo passaggio:** Passaggio 149, inizializzazione anticipata delle cache del Giardino.
 
 | File | Versione | Blob SHA |
