@@ -1,19 +1,19 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `fbf43b3204b9310332331633b4c1381e72e17c1b`.
-**Ultimo passaggio:** Passaggio 130, gate AFK delle operazioni narrative, report di appunti/immagini e sincronizzazione dei Pensieri.
+**Snapshot codice verificato:** `e31f7e872c1ac48f33f3e10f34f01b8d1ada56f2`.
+**Ultimo passaggio:** Passaggio 131, ideazione separata dalla scrittura, struttura narrativa esplicita e note Emi filtrate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.54 | `495fb4ec9223481d6cd0bd2a650767e057bb8bff` |
+| `isola_cognitive_engine.py` | 0.9.55 | `230acaf8be9c5f9b64ba66ff8b091547b62ca21f` |
 | `isola_finestra_qt_modificato.py` | 1.8.36 | `c9bd4783a3533a9bd6ae302a0c1d175ff00bc1df` |
-| `isola_giardino.py` | 1.37.0 | `06a0a539c2caed145d9bb668634c1b0435d162a2` |
+| `isola_giardino.py` | 1.37.1 | `6a5d577b3dd45fdc4dc3311d9c5de2d2884e9718` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
-| `isola_customtkinter.pyw` | 1.8.52 | `2b6cd8f40a78cc1be9980c28418bd8c11f3e6e25` |
+| `isola_customtkinter.pyw` | 1.8.53 | `6d5db428ece6fc43dca05eb46ae3d87d5ea74219` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
@@ -3662,3 +3662,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - Commit sorgenti: `2940a7d96f147be7bce98b7e3f8da522e8ff3bb6`.
 - Controlli effettuati: refetch GitHub dei quattro sorgenti; verificati versioni, gate AFK e flag nei chiamanti, stati di errore, classificazione dei tre risultati, lock condiviso e limite contesto.
 - Non eseguiti: `py_compile`, `ast.parse`, `symtable`, test automatici, test concorrenti reali, UI o runtime Windows/LM Studio. La race condition e la qualità del report richiedono conferma nell'app locale.
+
+
+## Passaggio 131 — ciclo narrativo strutturato e note di Emi (23-12-2026)
+
+- `isola_customtkinter.pyw` 1.8.53: il worker salva il dossier di ideazione e termina quella consultazione senza scrivere il primo passaggio. La fase BOZZETTO viene ripresa in una successiva consultazione del Giardino; ideazione e stesura diventano momenti distinti e osservabili.
+- `isola_cognitive_engine.py` 0.9.55: il prompt di ideazione richiede una struttura complessiva con introduzione, sviluppo, snodi/climax e conclusione, con funzione narrativa e collegamenti tra le parti. La scrittura riceve il dossier e l'ultima parte sviluppata, deve indicare la sezione che sta sviluppando e non può restituire una proposta priva di tale indicazione. La rilettura critica valuta il manoscritto integrale fino a 20000 caratteri insieme al dossier; oltre tale soglia si ferma senza giudicare un estratto. Revisione e confronto comparativo ricevono il dossier.
+- Le note di Emi passano ai prompt autoriali soltanto dopo una decisione esplicita di Isola `accogli`. Le note da esaminare, discusse o sospese restano archiviate ma non sono presentate come indicazioni già accolte per ideazione, scrittura, rilettura, revisione, riflessione e validazione.
+- `isola_giardino.py` 1.37.1: la sezione sviluppata viene salvata nei metadati del racconto e nel diario di lavoro, così la consultazione successiva può riprendere la progressione progettata.
+- Commit sorgenti: Motore Cognitivo `db1d38e6fad69c2b95a41cc9772e91a6b88f6c9d` e successivo allineamento `e31f7e872c1ac48f33f3e10f34f01b8d1ada56f2`; Shell `8c2e644024dfc131f6156e4f22041a735713318a` (correzione successiva `bc4d8b57245847a057a5db8d05dbc7b018328b08)); Archivio `3bee25a9082675c01c970183e0a01e8829432358`.
+- Controlli testuali GitHub: da completare dopo il refetch finale dei sorgenti e dei documenti.
+- Non eseguiti: `py_compile`, `ast.parse`, `symtable`, test automatici, UI o runtime Windows/LM Studio. La progressione effettiva del modello e l'applicazione delle note richiedono verifica con un racconto reale nell'app locale.
