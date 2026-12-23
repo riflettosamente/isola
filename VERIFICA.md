@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `5b487d0270eb3fbadbe8e446a861d796eb902a7b` (sorgenti Passaggio 99).
-**Ultimo passaggio:** Passaggio 99, sintesi brevi e fedeli delle intuizioni.
+**Snapshot codice verificato:** `1c357118c94e2880b34a001bc7fb109845889485` (sorgenti Passaggio 100).
+**Ultimo passaggio:** Passaggio 100, robustezza JSON, budget token e sincronizzazione degli archivi.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.39 | `804bde8d6ed2a20056c62da1196cfffe428f2e26` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.37 | `d3380b903b1bd09e5801d7baae7745c80e4ef79f` |
+| `isola_cognitive_engine.py` | 0.9.38 | `18a4b5480a780b946ee42ed5e7733a7fcedb26c5` |
 | `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
 | `isola_giardino.py` | 1.34.0 | `5879e24d2984ac5d619a53c715e3fb3b2219dad9` |
 | `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
@@ -19,6 +19,26 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 100 — robustezza JSON, budget token e archivi (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.38, blob `18a4b5480a780b946ee42ed5e7733a7fcedb26c5`.
+- Commit sorgente: `1c357118c94e2880b34a001bc7fb109845889485`.
+
+**Correzioni:**
+- Aumentati i budget di generazione: rielaborazione suggestione 600 → 2000 token; scrittura passaggio 600 → 2200; revisione integrale 5000 → 8000.
+- La validazione finale dichiara uno schema JSON esplicito, accetta anche `controlli` come oggetto equivalente, normalizza gli accenti prima del controllo delle sei voci.
+- Validazione finale: il manoscritto resta integrale; oltre 40000 caratteri la richiesta si ferma con diagnostica, senza certificare un estratto. Dossier, diario e note hanno limiti espliciti.
+- Confronto delle revisioni: le due versioni sono mantenute integrali, ma se superano il budget prudenziale complessivo la richiesta viene sospesa invece di inviare contenuti parziali.
+- I tre metodi di aggiornamento intuizioni acquisiscono `LOCK_INTUIZIONI` anche quando ricevono `records=None`; la memoria interna legge sotto lo stesso lock e ignora anche `archived_at`.
+- Il log web usa un lock dedicato e lettura strict: un errore I/O non viene trasformato in archivio vuoto da sovrascrivere.
+- Corretti confronto ID troncato nella coda Giardino, fallback della categoria vuota, race sullo stat dei documenti, doppio `@staticmethod` e formattazione dei blocchi opzionali del prompt semantico.
+- La dipendenza di `IsolaCognitiveEngine` dai metodi di `Cognizione` è intenzionale: il runtime istanzia la sottoclasse `Cognizione`; non è stata introdotta una seconda implementazione autonoma.
+
+**Controlli effettuati:** refetch del sorgente prima della modifica; sostituzioni vincolate a occorrenze univoche o al metodo interessato; controlli testuali interni su versione, budget, lock, schema e helper. Da completare il refetch finale di tutti i file e i controlli statici Python.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test concorrenti reali, test filesystem, GUI o runtime Windows/LM Studio. I nuovi budget e la resa JSON devono essere verificati con Gemma4 locale.
 
 ## Passaggio 96 — sintesi stabile delle intuizioni
 
