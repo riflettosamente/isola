@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `03f67253eea95be762e7ba80cf0b3c1d7ddb99d9`.
-**Ultimo passaggio:** Passaggio 128, sospensione effettiva dei Pensieri durante il lavoro nel Giardino.
+**Snapshot codice verificato:** `fbf43b3204b9310332331633b4c1381e72e17c1b`.
+**Ultimo passaggio:** Passaggio 129, sospensione delle iniziative autonome ordinarie nel Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -12,7 +12,7 @@
 | `isola_cognitive_engine.py` | 0.9.53 | `6fcf4664ba606e22290f16f697141dfd0ceb88a9` |
 | `isola_finestra_qt_modificato.py` | 1.8.36 | `c9bd4783a3533a9bd6ae302a0c1d175ff00bc1df` |
 | `isola_giardino.py` | 1.37.0 | `06a0a539c2caed145d9bb668634c1b0435d162a2` |
-| `isola_controllore.py` | 1.8.14 | `6ffa15d862fd001c93234438ee66a7bb82ca0184` |
+| `isola_controllore.py` | 1.8.15 | `876622bf87ebb854923671a2ccb1c35789cdb3cc` |
 | `isola_customtkinter.pyw` | 1.8.51 | `a9dd98650d191a614ccd8c22ddf8736371890d25` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
@@ -3639,3 +3639,15 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 **Controlli effettuati:** refetch GitHub dei due sorgenti e dei documenti; verifica testuale di ingresso/uscita, preferenza manuale, stato effettivo, cancellazione della generazione in corso, conservazione della pausa, ripristino condizionato e sincronizzazione UI.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La transizione completa va confermata nell'app locale.
+
+
+## PASSAGGIO 129 — SOSPENSIONE DELLE AZIONI AUTONOME ORDINARIE NEL GIARDINO (23-12-2026)
+
+- `isola_controllore.py` 1.8.15: `_iniziativa_autonoma()` non richiede nuove iniziative AFK quando `_nel_giardino_operativo()` è vero. La guardia è nel metodo stesso, quindi protegge anche eventuali chiamate dirette.
+- `_valuta_ripresa_autonoma()` rinvia la valutazione delle azioni autonome sospese mentre il Giardino è operativo. `_applica_esito_ripresa()` ricontrolla il contesto: se una valutazione era già partita prima dell'ingresso nel Giardino, il suo esito non può riattivare o annullare un'azione ordinaria durante il lavoro creativo; la ripresa sarà rivalutata dopo l'uscita.
+- `_avanza_azioni()` resta attivo: il Motore Azioni continua a far avanzare l'episodio AFK classificato `attivita_tipo=giardino` e a supportare il worker del Giardino. Non viene spento il motore né bloccata la registrazione delle attività.
+- Nessuna modifica al Pianificatore, al Motore Azioni, al worker narrativo, ai timer AFK o alla chat. Le richieste esplicite di Emi restano distinte dalle iniziative autonome ordinarie.
+
+**Controlli effettuati:** refetch GitHub del Controllore e dei documenti; verifica testuale delle guardie su nuove iniziative, valutazione e applicazione della ripresa, nonché dell'assenza di una guardia in `_avanza_azioni()` che blocchi il Giardino.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Un'eventuale valutazione già avviata prima dell'ingresso nel Giardino non viene interrotta a metà chiamata LLM; il suo esito viene però rinviato e non applicato finché il Giardino resta operativo.
