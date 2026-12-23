@@ -2414,6 +2414,17 @@ class FinestraQt(QMainWindow):
                 dettaglio_consultazione = (
                     f"\n\nRielaborazione non disponibile: {consultazione.get('dettaglio', '')}"
                 )
+            elif stato_consultazione == "ANNOTAZIONE_SENSAZIONE_IN_CORSO":
+                dettaglio_consultazione = "\\n\\nIsola sta preparando un appunto personale per il Registro delle Sensazioni."
+            elif stato_consultazione == "SENSAZIONE_ANNOTATA":
+                dettaglio_consultazione = (
+                    f"\\n\\nAppunto personale conservato nel Registro delle Sensazioni: {consultazione.get('titolo', '')}. "
+                    "Non è stata avviata una suggestione o un racconto."
+                )
+            elif stato_consultazione == "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\\n\\nAppunto non salvato: {consultazione.get('dettaglio', '')}"
+                )
             elif stato_consultazione == "CREAZIONE_SUGGESTIONE_IN_CORSO":
                 dettaglio_consultazione = "\n\nIsola sta raccogliendo il proprio dossier per formulare una nuova suggestione."
             elif stato_consultazione == "SUGGESTIONE_CREATA":
