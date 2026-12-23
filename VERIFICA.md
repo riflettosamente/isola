@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `0b083f375a7882993d3190ecfe6217cc7b3f6e8d`.
-**Ultimo passaggio:** Passaggio 139, consolidamento della persistenza e sincronizzazione del Giardino (correzione decoratore, refetch finale).
+**Snapshot codice verificato:** `5f29b9a6a75a12eb7f528f20c82337ff1be9e7f2`.
+**Ultimo passaggio:** Passaggio 140, rimozione della doppia ideazione dal prompt narrativo.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.57 | `75a7e292435dda2b3a0733afc1717f092681ec69` |
+| `isola_cognitive_engine.py` | 0.9.58 | `2891460133452f0f553c682f62c1b7a4d54674eb` |
 | `isola_finestra_qt_modificato.py` | 1.8.43 | `a0728a9d5b9b290fe7fa336c68de1d8f976d3557` |
 | `isola_giardino.py` | 1.38.0 | `2f16eec7a1fd7463807af1cc2359fcecf0043f0d` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
@@ -3752,3 +3752,11 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - La card dello stato operativo continua ad aggiornarsi periodicamente, indipendentemente dalla ricostruzione della cronologia.
 - Snapshot sorgente: commit `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe`; blob Qt `560a1eff439d31043cd979aa43e2d6cbcf2ed0c5`.
 - Verifiche previste: refetch GitHub e controlli testuali. Non eseguiti `py_compile`, `ast.parse`, test UI o runtime Windows.
+
+
+## Passaggio 140 — rimozione della doppia ideazione dal prompt narrativo (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.58: `scrivi_passaggio_racconto()` usa il dossier di ideazione una sola volta, nel blocco `STRUTTURA COMPLESSIVA DA RISPETTARE`. Rimosso il secondo inserimento `DOSSIER DI IDEAZIONE`, senza modificare materiali interiori, manoscritto, diario, note di Emi o schema JSON della risposta.
+- La modifica riduce il contesto duplicato e lascia invariata la direzione narrativa richiesta al modello.
+- Snapshot sorgente: commit `5f29b9a6a75a12eb7f528f20c82337ff1be9e7f2`. Blob `isola_cognitive_engine.py`: `2891460133452f0f553c682f62c1b7a4d54674eb`.
+- Verifica statica testuale tramite refetch GitHub: confermati versione, blocco rimosso e singola inclusione del dossier nella funzione. Non eseguiti `py_compile`, `ast.parse`, test automatici, test con LM Studio o runtime Windows.
