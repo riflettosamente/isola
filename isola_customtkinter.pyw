@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.47
+version: 1.8.48
+
+1.8.48 — INTENTO DEL GIARDINO DICHIARATO DAL PIANIFICATORE
+  Il worker instrada la creazione di una nuova suggestione usando il campo
+  strutturato giardino_intento, senza cercare parole nella frase AFK.
+  La consultazione e il ciclo di rielaborazione esistenti restano invariati.
 
 1.8.47 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI
   Le iniziative AFK esplicitamente orientate a creare una suggestione
@@ -1003,7 +1008,7 @@ class CicloPonte:
 
     def _consulta_giardino_afk(
         self, episode_id: str, *, attivita: str = "", frase: str = "",
-        motivazione: str = "",
+        motivazione: str = "", giardino_intento: str = "consulta",
     ) -> None:
         """Esegue la consultazione o la creazione esplicitamente scelta nel Giardino."""
         archivio = getattr(self, "archivio_giardino", None)
@@ -1102,15 +1107,9 @@ class CicloPonte:
         materiale_corrente = "ATTIVITA"
         titolo_corrente = "Consultazione del Giardino"
         try:
-            testo_decisione = " ".join(
-                str(x or "").strip() for x in (attivita, frase)
-                if str(x or "").strip()
-            ).casefold()
             crea_nuova_suggestione = (
-                "suggestion" in testo_decisione
-                and any(parola in testo_decisione for parola in (
-                    "nuov", "creazion", "crear", "idear", "elaborar", "proporr"
-                ))
+                str(giardino_intento or "").strip().casefold()
+                == "crea_suggestione"
             )
             if crea_nuova_suggestione:
                 titolo_corrente = "Creazione di una nuova suggestione"
@@ -2247,6 +2246,7 @@ class CicloPonte:
 
             decisione = str(esito.get("decisione"))
             attivita_tipo = str(esito.get("attivita_tipo") or "generica")
+            giardino_intento = str(esito.get("giardino_intento") or "consulta")
             attivita = str(esito.get("attivita") or "").strip()
             frase = str(esito.get("frase") or "").strip() or attivita
             motivazione = str(esito.get("motivazione") or "").strip()
@@ -2328,6 +2328,7 @@ class CicloPonte:
                 self._consulta_giardino_afk(
                     str(getattr(event, "episode_id", "") or ""),
                     attivita=attivita, frase=frase, motivazione=motivazione,
+                    giardino_intento=giardino_intento,
                 )
             motivo = ("" if avviata else
                       str(getattr(event, "reason", "") or "")
