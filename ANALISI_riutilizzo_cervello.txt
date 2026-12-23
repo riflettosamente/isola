@@ -1,6 +1,6 @@
-version: 4.15.0
+version: 4.16.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.15.0 — 23-12-2026
+Versione: 4.16.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -4228,3 +4228,12 @@ La scheda immagine conserva i due livelli in campi distinti: `osservazione` e `i
 Non sono stati introdotti nuovi worker o motori. Il flusso usa il Pianificatore, il worker AFK, il VLM già presente, il Motore Cognitivo e il gate del Giardino.
 
 Versione documento: 4.15.0 (23-12-2026).
+
+
+PASSAGGIO 128 — SOSPENSIONE EFFETTIVA DEI PENSIERI NEL GIARDINO
+
+Il Controllore mantiene separati la preferenza manuale di Emi e lo stato effettivo del ciclo dei Pensieri. Quando Isola entra nel Giardino, il ciclo viene portato a OFF e l'eventuale generazione in corso riceve il segnale di annullamento già previsto. Il contesto resta attivo durante la pausa e per tutta la durata del worker/consultazione.
+
+All'uscita dal Giardino i Pensieri tornano ON soltanto se la preferenza manuale è ON e non resta attivo un episodio Giardino. Se Emi aveva scelto OFF prima dell'ingresso, tale scelta viene conservata. Un'eventuale richiesta ON durante il lavoro viene memorizzata ma non riattiva il ciclo finché Isola non è uscita.
+
+La UI mostra OFF e disabilita temporaneamente l'interruttore durante il Giardino. Lo stato del Controllore espone distintamente preferenza manuale, stato effettivo e presenza operativa. Chat, memoria, ricordi e iniziative non vengono sospesi. Nessun nuovo worker, motore o passaggio LLM.
