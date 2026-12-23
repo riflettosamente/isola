@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.48
+version: 1.8.49
+
+1.8.49 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI
+  Il worker instrada annotazione, creazione e aggiornamento di appunti
+  nel taccuino di Isola, senza convertirli in suggestioni o racconti.
 
 1.8.48 — INTENTO DEL GIARDINO DICHIARATO DAL PIANIFICATORE
   Il worker instrada la creazione di una nuova suggestione usando il campo
@@ -1157,7 +1161,7 @@ class CicloPonte:
                         aggiunta = str(proposta.get("contenuto") or "").strip()
                         if not testo_precedente or not aggiunta:
                             raise ValueError("Impossibile aggiornare la sensazione: contenuto precedente o nuovo appunto vuoto.")
-                        contenuto_finale = testo_precedente.rstrip() + "\\n\\n---\\n\\n" + aggiunta
+                        contenuto_finale = testo_precedente.rstrip() + "\n\n---\n\n" + aggiunta
                         meta = precedente.get("metadati") or {}
                         archivio.aggiorna_sensazione(
                             sid, contenuto=contenuto_finale,
@@ -1189,7 +1193,7 @@ class CicloPonte:
                         LOGGER.exception("Appunto salvato, ma registro Attività non aggiornato")
                     lavoro = (
                         f"Appunto personale {'aggiunto a' if operazione == 'AGGIORNAMENTO_SENSAZIONE' else 'creato nel'} "
-                        f"Registro delle Sensazioni: {titolo_salvato}.\\n{dettagli}"
+                        f"Registro delle Sensazioni: {titolo_salvato}.\n{dettagli}"
                     )[:2000]
                     episodio = getattr(self.azioni, "episode", None)
                     if episodio_corrente() and isinstance(episodio, dict):
