@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.9  
-**Aggiornata:** 22-12-2026 (riallineamento al codice su main fino al Passaggio 28)  
+**Versione:** 1.0.10  
+**Aggiornata:** 23-12-2026 (riallineamento al codice su main fino al Passaggio 28)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
@@ -405,3 +405,40 @@ La verifica del codice attuale distingue i seguenti casi:
 - [ ] Definire in fase di progetto il layout degli ambienti, le coordinate dei percorsi, le porte, le scale o gli eventuali dislivelli, prima di implementare animazioni e coni di visione.
 
 **Criterio di completamento:** Emi e Isola sono rappresentati contemporaneamente nella casa; possono muoversi tra gli ambienti con animazioni continue lungo percorsi plausibili; ciascuno ha un orientamento visivo indipendente; quando si fermano vicini e si guardano, i coni di visione si fronteggiano. La mappa riflette sempre le posizioni e gli eventi effettivamente registrati dal runtime.
+
+
+## 14. Volto di Isola nella chat
+
+**Stato: idea concordata in fase di progettazione. Non implementata.**
+
+Obiettivo: mostrare un ritratto illustrato ravvicinato del volto di Isola accanto a ogni suo messaggio nella chat, rendendo visibile l'espressione associata al singolo blob.
+
+### Regole di visualizzazione
+
+- [ ] Ogni blob scritto da Isola mostra a sinistra un'immagine del suo volto.
+- [ ] I blob scritti da Emi rimangono senza immagine.
+- [ ] Ogni messaggio di Isola conserva la propria immagine e la propria espressione; i messaggi precedenti non cambiano quando cambia lo stato successivo di Isola.
+- [ ] Nessuna animazione o transizione: l'immagine del blob viene composta/selezionata direttamente.
+- [ ] Il ritratto deve essere illustrato, ravvicinato e focalizzato sul volto.
+- [ ] Mantenere riconoscibili e coerenti identità, lineamenti, occhi, naso, capelli e stile del personaggio.
+
+### Componenti visive indipendenti
+
+- [ ] Espressione del singolo messaggio: sorriso, tenerezza, curiosità, perplessità, tristezza, irritazione, sorpresa, concentrazione, neutralità e ulteriori stati da definire.
+- [ ] Posizione della testa per singolo messaggio: dritta, inclinata a sinistra o inclinata a destra.
+- [ ] Direzione dello sguardo e configurazione degli occhi indipendenti dall'espressione e dalla posizione della testa.
+- [ ] Aspetto dei capelli determinato dallo stato fisico persistente di Isola: ad esempio arruffati dopo il risveglio, bagnati dopo il bagno, umidi durante l'asciugatura e ordinati dopo che Isola decide di sistemarli.
+- [ ] Gli stati dei capelli e gli altri aspetti fisici persistono finché un evento o un'azione coerente non li modifica; non vengono scelti casualmente per il singolo messaggio.
+- [ ] Naso e lineamenti di base restano coerenti con il volto di riferimento e seguono l'orientamento della testa.
+
+### Interpretazione e composizione
+
+- [ ] Ricavare l'espressione dal contenuto semantico della singola risposta di Isola, senza dipendere da indicazioni esplicite tra parentesi come «(sorrido)».
+- [ ] Non dedurre automaticamente che Isola provi un'emozione soltanto perché descrive un evento che normalmente la susciterebbe: distinguere il contenuto raccontato dallo stato espresso da Isola.
+- [ ] Comporre ogni ritratto combinando lo stato fisico persistente, l'espressione del messaggio e la posizione della testa/dello sguardo.
+- [ ] Riutilizzare esclusivamente risorse grafiche preparate in anticipo e disponibili localmente: nessuna generazione di immagini durante la conversazione, nessun servizio esterno e nessuna chiamata aggiuntiva a Gemma per produrre il ritratto.
+- [ ] Valutare un compositore grafico a livelli con elementi riutilizzabili, evitando di preparare un'immagine completa per ogni combinazione possibile.
+- [ ] Definire in fase di progetto il catalogo delle espressioni, delle posizioni, degli sguardi e delle varianti dei capelli, nonché il formato e la strategia di composizione.
+- [ ] Definire come ricavare l'emozione riutilizzando, se disponibili e pertinenti, le informazioni semantiche già prodotte nel normale turno conversazionale; evitare un secondo ciclo LLM.
+
+**Vincoli di progetto:** questa voce resta una funzionalità futura. In questa fase non modificare codice, UI, prompt o runtime e non avviare la produzione in serie delle risorse grafiche. Prima dell'implementazione completare la progettazione del volto modulare, degli stati persistenti e dell'associazione tra risposta e ritratto. L'aspetto fisico persistente deve essere coerente con lo stato corporeo reale di Isola, non inventato dal compositore grafico.
