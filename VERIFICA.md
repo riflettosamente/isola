@@ -1,24 +1,35 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `28063de4f850d8b6a350d9039e2c07e383e4c8b0`.
-**Ultimo passaggio:** Passaggio 121, gate temporale circoscritto al Giardino AFK e diagnostica delle interruzioni narrative.
+**Snapshot codice verificato:** `f85e49d6a780fbae6a2c07b35aa8f514f73738c0`.
+**Ultimo passaggio:** Passaggio 122, creazione autonoma di nuove suggestioni nel Giardino AFK e report dell'esito reale.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.18.7 | `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.49 | `9a901cb4cb39f0f52d2aed27854fd2bad0a0afd2` |
-| `isola_finestra_qt_modificato.py` | 1.8.31 | `b93addd4f20d5929653fb29a600e34f40a9fb27c` |
+| `isola_cognitive_engine.py` | 0.9.50 | `466d28257f5063dffc7ed33b4abeac4be2dedaa6` |
+| `isola_finestra_qt_modificato.py` | 1.8.32 | `d9dcaad13cc4da6ba668a75bdcfcd301719634cc` |
 | `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
-| `isola_controllore.py` | 1.8.12 | `4679edd41c5343d64c143ebf7279b8f7b0d88119` |
-| `isola_customtkinter.pyw` | 1.8.46 | `2deeaa1ee733e074cbaa67c630210509bcda57df` |
+| `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
+| `isola_customtkinter.pyw` | 1.8.47 | `8a14e2fd9409d7b282ba5b9fbee2a1d1a61ba178` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 122 — creazione autonoma di nuove suggestioni nel Giardino AFK (23-12-2026)
+
+- `isola_customtkinter.pyw` 1.8.47, blob `8a14e2fd9409d7b282ba5b9fbee2a1d1a61ba178`: il worker distingue una scelta AFK esplicitamente orientata a creare una nuova suggestione dalla normale consultazione di materiali esistenti. Usa attività e frase registrate nel TAB AZIONE per riconoscere l'intento; raccoglie quindi un dossier, elabora la proposta e la salva tramite `salva_proposta_narrativa()`. La scrittura, il registro Attività e lo snapshot del risultato sono protetti dal gate atomico del Controllore. Se dossier, proposta o servizi necessari mancano, pubblica uno stato di non disponibilità e non registra una creazione.
+- `isola_cognitive_engine.py` 0.9.50, blob `466d28257f5063dffc7ed33b4abeac4be2dedaa6`: `prepara_materiali_narrativi()` supporta il fallback ampio per includere pensieri e intuizioni recenti anche quando il tema non trova corrispondenze letterali. I documenti Markdown restano selezionati per pertinenza effettiva. `elabora_suggestione_narrativa()` riceve `afk_giardino=True` e usa il gate narrativo AFK, obbligatoriamente accompagnato da `cancel_check`, senza applicare la soglia generale dei Pensieri.
+- `isola_controllore.py` 1.8.13, blob `d9d4182c033a79f0f7615ddbf667d66895f0c717`: il report distingue una nuova suggestione creata e salvata dalla lettura di un materiale esistente. Se la creazione o la consultazione non è riuscita, non descrive il lavoro nel Giardino come completato e riporta il motivo registrato.
+- `isola_finestra_qt_modificato.py` 1.8.32, blob `d9dcaad13cc4da6ba668a75bdcfcd301719634cc`: il pannello Attività mostra preparazione, salvataggio e indisponibilità della creazione della nuova suggestione.
+- La creazione avviene soltanto quando la decisione di Isola indica esplicitamente una nuova suggestione; la consultazione ordinaria dei materiali esistenti resta invariata. Non viene avviato automaticamente un racconto.
+- Snapshot codice: commit `f85e49d6a780fbae6a2c07b35aa8f514f73738c0`.
+- Refetch GitHub finale e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 121 — gate temporale del Giardino AFK e diagnostica narrativa (23-12-2026)
 
