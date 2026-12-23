@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.41
+version: 1.8.42
+
+1.8.42 — ATTIVITÀ DEL GIARDINO: SCORRIMENTO E SELEZIONE
+  La cronologia non viene più ricostruita a ogni tick: si aggiorna solo se i record cambiano,
+  preservando selezione e posizione di scorrimento. Il click seleziona direttamente la riga.
 
 1.8.41 — NOTE DI EMI: CONFRONTO FACOLTATIVO
   La UI chiarisce che una nota da discutere non sospende la scrittura;
@@ -1147,8 +1151,9 @@ class FinestraQt(QMainWindow):
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
+        self._firma_attivita_isola_giardino = None
         self._timer_attivita_giardino = QTimer(self)
-        self._timer_attivita_giardino.setInterval(150)
+        self._timer_attivita_giardino.setInterval(500)
         self._timer_attivita_giardino.timeout.connect(
             self._aggiorna_attivita_isola_giardino
         )
@@ -2053,6 +2058,10 @@ class FinestraQt(QMainWindow):
 
         self.lista_attivita_isola_giardino = QListWidget()
         self.lista_attivita_isola_giardino.setMinimumHeight(120)
+        self.lista_attivita_isola_giardino.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.lista_attivita_isola_giardino.setSelectionMode(
+            QListWidget.SelectionMode.SingleSelection
+        )
         self.dettaglio_attivita_isola_giardino = QTextEdit()
         self.dettaglio_attivita_isola_giardino.setReadOnly(True)
         self.dettaglio_attivita_isola_giardino.setMinimumHeight(190)
@@ -2086,6 +2095,9 @@ class FinestraQt(QMainWindow):
         splitter.setSizes([180, 420])
         layout.addWidget(splitter, 1)
         self.lista_attivita_isola_giardino.currentItemChanged.connect(
+            self._seleziona_attivita_isola_giardino
+        )
+        self.lista_attivita_isola_giardino.itemClicked.connect(
             self._seleziona_attivita_isola_giardino
         )
         self.tabs_giardino.addTab(pagina, "Attività di Isola")
@@ -2579,20 +2591,49 @@ class FinestraQt(QMainWindow):
                 "Le operazioni concluse restano consultabili nella cronologia."
             )
 
+        # Il timer aggiorna lo stato operativo, ma la cronologia va ricostruita
+        # soltanto quando il registro cambia. Svuotarla a ogni tick (prima ogni
+        # 150 ms) annullava click, selezione e posizione della rotella del mouse.
+        firma_record = repr(record)
+        if firma_record == self._firma_attivita_isola_giardino:
+            return
+
+        def chiave_voce(voce):
+            return (
+                str(voce.get("timestamp") or ""),
+                str(voce.get("operazione") or ""),
+                str(voce.get("materiale") or ""),
+                str(voce.get("id_materiale") or ""),
+                str(voce.get("titolo") or ""),
+            )
+
+        corrente = lista.currentItem()
+        chiave_selezionata = (
+            chiave_voce(corrente.data(Qt.ItemDataRole.UserRole) or {})
+            if corrente is not None else None
+        )
+        posizione_scroll = lista.verticalScrollBar().value()
         lista.blockSignals(True)
         lista.clear()
-        for voce in record:
+        riga_selezionata = -1
+        for indice, voce in enumerate(record):
             timestamp = str(voce.get("timestamp") or "")
             operazione = str(voce.get("operazione") or "").replace("_", " ")
             titolo = str(voce.get("titolo") or voce.get("id_materiale") or "Materiale")
             item = QListWidgetItem(f"{timestamp} · {operazione} · {titolo}")
             item.setData(Qt.ItemDataRole.UserRole, voce)
             lista.addItem(item)
+            if chiave_selezionata is not None and chiave_voce(voce) == chiave_selezionata:
+                riga_selezionata = indice
         lista.blockSignals(False)
-        if lista.count():
+        self._firma_attivita_isola_giardino = firma_record
+        if riga_selezionata >= 0:
+            lista.setCurrentRow(riga_selezionata)
+        elif lista.count():
             lista.setCurrentRow(0)
         else:
             self.dettaglio_attivita_isola_giardino.clear()
+        lista.verticalScrollBar().setValue(posizione_scroll)
 
     def _seleziona_attivita_isola_giardino(self, corrente, precedente=None) -> None:
         if corrente is None:
