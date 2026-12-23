@@ -2976,6 +2976,8 @@ class IsolaCognitiveEngine:
                 a, b = blocco.get("inizio"), blocco.get("fine")
                 if (
                     type(a) is int and type(b) is int and 0 <= a < b <= len(manoscritto)
+                    and str(blocco.get("id") or "").strip()
+                    and type(blocco.get("progressivo")) is int and blocco.get("progressivo") > 0
                     and hashlib.sha256(manoscritto[a:b].encode("utf-8")).hexdigest() == str(blocco.get("impronta") or "")
                 ):
                     blocchi_prompt.append({
