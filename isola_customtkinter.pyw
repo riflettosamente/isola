@@ -2016,7 +2016,11 @@ class CicloPonte:
                                 "REVISIONE_MANOSCRITTO_PROPOSTA", materiale, titolo,
                                 motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
                                 elementi_preservati=proposta_revisione.get("elementi_preservati", []),
-                                operazione="Nuova stesura completa pronta; Isola verifica manoscritto e valutazione prima del salvataggio.",
+                                operazione=(
+                                    "Proposta di revisione mirata pronta; Isola verifica il blocco e il manoscritto prima del salvataggio."
+                                    if proposta_revisione.get("stato") == "REVISIONE_MIRATA_NON_SALVATA"
+                                    else "Nuova stesura completa pronta; Isola verifica manoscritto e valutazione prima del salvataggio."
+                                ),
                             )
                             if not annullata():
                                 pubblica(
