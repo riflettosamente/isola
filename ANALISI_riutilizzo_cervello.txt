@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `f85e49d6a780fbae6a2c07b35aa8f514f73738c0` su `main`.
+- Snapshot del codice analizzato: commit `afb23449d03ba512e8697d4371eff4a1c2af2e7d` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -29,7 +29,7 @@ PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-1
 - La proposta non diventa un racconto: viene conservata come nuova suggestione provvisoria, con motivazione, direzione e riferimenti alle fonti disponibili/utilizzate. Non viene avviata automaticamente la scrittura di un manoscritto.
 - La creazione e la registrazione dell'attività, insieme allo snapshot del risultato per il report, passano dal gate atomico del Controllore. Se non esistono fonti utilizzabili, se il modello non produce una proposta valida o se il servizio non è disponibile, l'attività viene dichiarata non completata e non viene registrata una suggestione.
 - isola_controllore.py 1.8.13 distingue nel report una nuova suggestione salvata da un materiale letto e non presenta come completato il lavoro nel Giardino quando la creazione o la consultazione fallisce. isola_finestra_qt_modificato.py 1.8.32 rende visibili preparazione, salvataggio e indisponibilità nel pannello Attività.
-- Snapshot codice: f85e49d6a780fbae6a2c07b35aa8f514f73738c0.
+- Snapshot codice: afb23449d03ba512e8697d4371eff4a1c2af2e7d.
 
 PASSAGGIO 121 — GATE TEMPORALE DEL GIARDINO AFK E DIAGNOSTICA NARRATIVA (23-12-2026)
 
