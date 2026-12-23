@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.54
+version: 1.8.55
+
+1.8.55 — NOTE DI EMI NON BLOCCANTI
+  Isola valuta le note e prosegue il lavoro senza attendere un eventuale confronto;
+  anche le valutazioni non disponibili non fermano la scrittura già possibile.
 
 1.8.54 — TRACCIABILITÀ DELLA SEZIONE NARRATIVA
   Registro Attività e pannello del Giardino mostrano la sezione sviluppata
@@ -1807,14 +1811,19 @@ class CicloPonte:
                 # Prima di ogni ideazione o scrittura, Isola esamina al massimo
                 # una nuova nota. La ricezione non equivale all'accoglimento.
                 note_registrate = archivio.elenca_note_emi(identificativo)
-                confronto_aperto = [x for x in note_registrate if x.get("stato") == "DISCUTI_CON_EMI"]
-                if confronto_aperto:
-                    pubblica(
-                        "ATTESA_CONFRONTO_EMI", materiale, titolo,
-                        note_in_attesa=len(confronto_aperto),
-                        operazione="Isola attende che Emi affronti il confronto richiesto prima di proseguire il racconto.",
+                # Compatibilità con i racconti già bloccati dalle vecchie note
+                # DISCUTI_CON_EMI: il contributo è già arrivato, quindi l'eventuale
+                # richiesta di Emi non deve più impedire a Isola di proseguire.
+                if note_registrate:
+                    normalizza_attesa = getattr(
+                        archivio, "normalizza_attesa_contributo_dopo_note", None
                     )
-                    return
+                    if callable(normalizza_attesa):
+                        esegui_operazione_giardino(normalizza_attesa, identificativo)
+                        contesto_racconto = archivio.leggi_racconto(identificativo)
+                        contesto_racconto["sola_lettura"] = True
+                        metadati_racconto = contesto_racconto.get("metadati") or {}
+                        fase_racconto = str(metadati_racconto.get("fase") or "").upper()
                 note_pendenti = archivio.elenca_note_emi(identificativo, solo_pendenti=True)
                 if note_pendenti and not annullata():
                     nota = note_pendenti[0]
@@ -1828,36 +1837,41 @@ class CicloPonte:
                         valutatore_nota(contesto_racconto, nota, cancel_check=annullata, afk_giardino=True)
                         if callable(valutatore_nota) and not annullata() else None
                     )
-                    if not proposta_nota or annullata():
-                        if not annullata():
-                            pubblica(
-                                "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE", materiale, titolo,
-                                nota_id=nota.get("id"),
-                                dettaglio="La nota resta DA_ESAMINARE; Isola non avvia scrittura o ideazione.",
-                            )
+                    if annullata():
                         return
-                    esito_nota = esegui_operazione_giardino(archivio.applica_valutazione_nota_emi, identificativo, proposta_nota)
-                    esegui_operazione_giardino(archivio.registra_attivita_isola, 
-                        operazione="VALUTAZIONE_NOTA_EMI", materiale="RACCONTO",
-                        identificativo=identificativo, titolo=titolo,
-                        esito=esito_nota.get("decisione", ""),
-                        dettagli=str(proposta_nota.get("motivazione") or ""),
-                        episode_id=episode_id,
-                    )
-                    pubblica(
-                        "VALUTAZIONE_NOTA_EMI_SALVATA", materiale, titolo,
-                        nota_id=esito_nota.get("nota_id"),
-                        decisione=esito_nota.get("decisione"),
-                        motivazione=proposta_nota.get("motivazione", ""),
-                        operazione=(
-                            "Valutazione conservata. Il manoscritto non è stato modificato."
-                            if esito_nota.get("decisione") != "discuti_con_emi"
-                            else "Isola chiede un confronto con Emi prima di riprendere il lavoro."
-                        ),
-                    )
-                    return
-                # Ricarica i metadati: l'accoglimento può aver sbloccato
-                # il prossimo intervento autoriale dopo la richiesta di Emi.
+                    if not proposta_nota:
+                        pubblica(
+                            "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE", materiale, titolo,
+                            nota_id=nota.get("id"),
+                            dettaglio=(
+                                "La valutazione non è disponibile. La nota resta da esaminare "
+                                "e non viene usata come istruzione; Isola può comunque proseguire."
+                            ),
+                        )
+                    else:
+                        esito_nota = esegui_operazione_giardino(
+                            archivio.applica_valutazione_nota_emi, identificativo, proposta_nota
+                        )
+                        esegui_operazione_giardino(archivio.registra_attivita_isola,
+                            operazione="VALUTAZIONE_NOTA_EMI", materiale="RACCONTO",
+                            identificativo=identificativo, titolo=titolo,
+                            esito=esito_nota.get("decisione", ""),
+                            dettagli=str(proposta_nota.get("motivazione") or ""),
+                            episode_id=episode_id,
+                        )
+                        pubblica(
+                            "VALUTAZIONE_NOTA_EMI_SALVATA", materiale, titolo,
+                            nota_id=esito_nota.get("nota_id"),
+                            decisione=esito_nota.get("decisione"),
+                            motivazione=proposta_nota.get("motivazione", ""),
+                            operazione=(
+                                "Valutazione conservata. Isola prosegue il proprio lavoro."
+                                if esito_nota.get("decisione") != "discuti_con_emi"
+                                else "Isola desidera eventualmente parlarne con Emi, ma non attende il confronto per continuare."
+                            ),
+                        )
+                # La valutazione della nota non interrompe la consultazione:
+                # Isola ricarica il contesto e prosegue con la propria decisione.
                 contesto_racconto = archivio.leggi_racconto(identificativo)
                 contesto_racconto["sola_lettura"] = True
                 metadati_racconto = contesto_racconto.get("metadati") or {}
