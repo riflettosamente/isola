@@ -1,6 +1,6 @@
-version: 4.24.0
+version: 4.25.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.24.0 — 23-12-2026
+Versione: 4.25.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `20ffdbd620fc1e67f1f86465a01189b2b816afc7` su `main`.
+- Snapshot del codice analizzato: commit `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 122 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI NEL GIARDINO AFK (23-12-2026)
 
@@ -4317,3 +4317,12 @@ Il worker non interrompe più il racconto quando trova note in stato `DISCUTI_CO
 La UI dichiara che il confronto è facoltativo. Il comando per segnare il confronto come concluso aggiorna la sola condizione della nota e non è più descritto come requisito per riprendere il lavoro. Le richieste autonome con cui Isola domanda un contributo a Emi restano distinte: possono attendere una nota finché Emi non la lascia.
 
 File e versioni: `isola_giardino.py` 1.37.2; `isola_cognitive_engine.py` 0.9.57; `isola_customtkinter.pyw` 1.8.55; `isola_finestra_qt_modificato.py` 1.8.41. Snapshot sorgenti: commit `20ffdbd620fc1e67f1f86465a01189b2b816afc7`.
+
+
+PASSAGGIO 137 — CORREZIONE DELLA SCHEDA ATTIVITÀ DI ISOLA (23-12-2026)
+
+La causa del mancato funzionamento di rotella e click era il timer GUI: ogni 150 ms `_aggiorna_attivita_isola_giardino` svuotava e ricostruiva completamente la QListWidget. Questo annullava continuamente la selezione, il focus e la posizione di scorrimento. Il problema non era un difetto del mouse o dei segnali di selezione.
+
+La correzione porta il timer a 500 ms e separa l'aggiornamento della card di stato dalla ricostruzione della cronologia. La lista viene ricostruita soltanto quando cambia la firma dei record. Durante un aggiornamento necessario, viene conservata la selezione tramite una chiave composta dai dati del record e ripristinata la posizione della scrollbar. La selezione singola e il focus tastiera sono espliciti; il segnale `itemClicked` richiama direttamente il caricamento dei dettagli.
+
+File: `isola_finestra_qt_modificato.py` 1.8.42. Snapshot sorgente: commit `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe`, blob `560a1eff439d31043cd979aa43e2d6cbcf2ed0c5`. Modifica limitata alla UI; nessuna modifica al registro dati o al worker del Giardino.
