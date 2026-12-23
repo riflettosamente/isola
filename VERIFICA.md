@@ -1,24 +1,34 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `980a8b0198399c81fbd9a575f39022b86138840c`.
-**Ultimo passaggio:** Passaggio 116, fallback del report Giardino, retry vincolato all'identità dell'episodio e conservazione degli a capo nell'estratto.
+**Snapshot codice verificato:** `a5041607f5cf42eda707d1628081c80f3064b0e2`.
+**Ultimo passaggio:** Passaggio 117, validazione delle micro-tracce senza tetto rigido di caratteri e stato esplicito delle sintesi desiderio fallite.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.41 | `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e` |
 | `isola_pianificatore.py` | 0.18.6 | `cf05328c1961eb22737452749cc34d08fd5e55d6` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.45 | `3e8b1428da70979866155973ff6d3e4d75a9d58d` |
-| `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
+| `isola_cognitive_engine.py` | 0.9.46 | `b1ff29950f173a798eadb7fca4d3148ada070455` |
+| `isola_finestra_qt_modificato.py` | 1.8.30 | `6dd4a9003178730fe18e6233d6fddf54e77719cf` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
-| `isola_controllore.py` | 1.8.9 | `7870499569f5074001f7b23a1eb39cdf907ed714` |
+| `isola_controllore.py` | 1.8.10 | `12e1d7d713e4c08087c8d8c579d1a819373b7978` |
 | `isola_customtkinter.pyw` | 1.8.43 | `e09b28e0c72bb41a4fea0c9afe27bc2957316d33` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 117 — micro-tracce senza tetto rigido e stato dei retry desiderio (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.46: rimosso il limite rigido di 220 caratteri da `_is_micro_intuition()` e `_is_micro_desire()`. Restano il requisito di 18–30 parole, il controllo di significatività e il rifiuto delle frasi palesemente sospese. Nessuna riscrittura o migrazione dei record storici.
+- `isola_controllore.py` 1.8.10: i tentativi della seconda sintesi sono associati all'impronta SHA-256 del testo sorgente. Un testo modificato riparte da zero, mentre i tentativi esauriti per il testo corrente non vengono accodati nuovamente a ogni refresh. Aggiunto `sintesi_fallita()` per esporre lo stato terminale alla UI. Il budget resta `SINTESI_MAX_TOKEN = 80`; non è stato aumentato senza evidenza di troncamenti frequenti.
+- `isola_finestra_qt_modificato.py` 1.8.30: il tab Desideri distingue le sintesi ancora in elaborazione da quelle non riuscite dopo i tentativi disponibili. Il desiderio sorgente resta nell'archivio e non viene sostituito o cancellato dal fallimento della sintesi.
+- Snapshot codice: commit `a5041607f5cf42eda707d1628081c80f3064b0e2`.
+- Blob verificati: cognitive engine `b1ff29950f173a798eadb7fca4d3148ada070455`; controllore `12e1d7d713e4c08087c8d8c579d1a819373b7978`; UI Qt `6dd4a9003178730fe18e6233d6fddf54e77719cf`.
+- Refetch GitHub e 9 controlli testuali mirati su 9 superati.
+- Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Va verificata localmente la resa di intuizioni/desideri oltre 220 caratteri e la visualizzazione del fallimento dopo tre sintesi troncate o non riuscite.
 
 ## Passaggio 116 — resilienza del report Giardino e fedeltà dell'estratto (23-12-2026)
 
