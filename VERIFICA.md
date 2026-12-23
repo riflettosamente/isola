@@ -1,24 +1,33 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e405bbee9a2eda63e94654aa867c48bc65832eb9` (intestazione `isola_azioni.py` allineata alla 0.12.5, Passaggio 113).
-**Ultimo passaggio:** Passaggio 113, intestazione di `isola_azioni.py` allineata alla versione 0.12.5.
+**Snapshot codice verificato:** `0a30a66de27ee81343dcb427182972733b9290d7` (report AFK sintetizzato dai dati registrati nel TAB AZIONE, Passaggio 114).
+**Ultimo passaggio:** Passaggio 114, report AFK fedele alla decisione registrata nel TAB AZIONE.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
+| `isola_conversazione.py` | 0.5.41 | `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e` |
 | `isola_pianificatore.py` | 0.18.5 | `7a534ede24c38b074f56d225542a285b6b31b017` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.45 | `3e8b1428da70979866155973ff6d3e4d75a9d58d` |
 | `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
-| `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
+| `isola_controllore.py` | 1.8.7 | `e6b85535dd52e0838e27bc46348c5658629f3238` |
 | `isola_customtkinter.pyw` | 1.8.41 | `c1ac61d377777377349b2ca85f4289310aff9da6` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 114 — report AFK come sintesi del TAB AZIONE (23-12-2026)
+
+- `isola_controllore.py` 1.8.7: al momento della registrazione della decisione AFK, congela nell'episodio lo snapshot di decisione, attività, frase, motivazione e stato di avvio già mostrati nel TAB AZIONE. Il report usa questi dati come fonte primaria, evitando di ricostruire la scelta dai soli metadati dell'episodio o da una decisione AFK successiva.
+- Il report in chat è una sintesi colloquiale in prima persona della scelta registrata. Aggiunge soltanto l'esito effettivo dell'episodio; non inserisce durata, orari o dettagli separati della consultazione del Giardino, né inventa motivazioni o sensazioni. Gli episodi storici senza snapshot mantengono un fallback sui metadati precedenti.
+- La motivazione del report di riposo autonomo non viene più tagliata a 400 caratteri: il limite è allineato a 1200, come per la frase.
+- `isola_conversazione.py` 0.5.41: per `solo_isola=True` e `origine=report_afk`, il contesto operativo ha un tetto dedicato di 6000 caratteri invece del limite generico di 1600. Gli altri turni non cambiano.
+- Commit sorgente: `0a30a66de27ee81343dcb427182972733b9290d7`; blob Controllore `e6b85535dd52e0838e27bc46348c5658629f3238`; blob Conversazione `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e`.
+- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento documentale. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 113 — allineamento intestazione del motore azioni (23-12-2026)
 
