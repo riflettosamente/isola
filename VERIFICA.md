@@ -1,24 +1,37 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `a5041607f5cf42eda707d1628081c80f3064b0e2`.
-**Ultimo passaggio:** Passaggio 117, validazione delle micro-tracce senza tetto rigido di caratteri e stato esplicito delle sintesi desiderio fallite.
+**Snapshot codice verificato:** `c4893c41fcd0c646f4969dab14841aa01bdf8a30`.
+**Ultimo passaggio:** Passaggio 118, contesto AFK del Giardino, selezione del materiale attivo e avvio del primo passaggio narrativo nella stessa consultazione.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.41 | `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e` |
-| `isola_pianificatore.py` | 0.18.6 | `cf05328c1961eb22737452749cc34d08fd5e55d6` |
+| `isola_pianificatore.py` | 0.18.7 | `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.46 | `b1ff29950f173a798eadb7fca4d3148ada070455` |
+| `isola_cognitive_engine.py` | 0.9.47 | `3a26579217e6ef8c9dbd0b64fa37bbb9357ba0f8` |
 | `isola_finestra_qt_modificato.py` | 1.8.30 | `6dd4a9003178730fe18e6233d6fddf54e77719cf` |
-| `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
+| `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
 | `isola_controllore.py` | 1.8.10 | `12e1d7d713e4c08087c8d8c579d1a819373b7978` |
-| `isola_customtkinter.pyw` | 1.8.43 | `e09b28e0c72bb41a4fea0c9afe27bc2957316d33` |
+| `isola_customtkinter.pyw` | 1.8.44 | `2cf253f7e89a1ab53f444f42531b1ec7bad27585` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 118 — percorso AFK del Giardino e avvio narrativo nella stessa consultazione (23-12-2026)
+
+- `isola_giardino.py` 1.36.0: aggiunto `contesto_iniziativa_afk()`, che fornisce al Pianificatore conteggi e titoli di suggestioni sviluppabili e racconti attivi, escludendo archivi e stati terminali. `consulta_materiale_testuale()` non pesca più dagli archivi; esclude suggestioni SVILUPPATE/IN_DISPARTE/CONCLUSE, racconti completati o in pausa e revisioni senza intervento pendente. Le sensazioni restano consultabili come ripiego solo quando non esistono materiali narrativi attivi. Le revisioni pendenti non monopolizzano più la prima posizione del sorteggio.
+- `isola_pianificatore.py` 0.18.7: `decidi_afk()` riceve il riepilogo del Giardino in un campo separato dal contesto cognitivo. Il prompt chiarisce che lo Studio è una destinazione fisica e che un'attività di ideazione/scrittura svolta lì resta classificata come Giardino.
+- `isola_customtkinter.pyw` 1.8.44: la shell passa il riepilogo dell'Archivio alla decisione AFK. Quando Isola sceglie SVILUPPA, il worker prosegue direttamente nel ramo del racconto creato, senza attendere una nuova estrazione casuale.
+- `isola_customtkinter.pyw` 1.8.44: per i racconti in INNESCO/IDEAZIONE, dopo il salvataggio del dossier ideativo prepara e propone il primo passaggio nella stessa consultazione. Il manoscritto viene salvato tramite `applica_passaggio_racconto()`, che ricontrolla fase, identità e testo originale e conserva la versione precedente. Se l'ideazione o la scrittura non riescono, il progetto resta nella fase persistita e il pannello pubblica uno stato esplicito.
+- `isola_cognitive_engine.py` 0.9.47: `valuta_suggestione_narrativa()` usa JSON Schema, temperatura 0.35 e budget 1000/1600 token. Ripete la richiesta soltanto quando `finish_reason` segnala troncamento; le risposte non valide per altre cause non generano retry ciechi. Il prompt non richiede più una spinta eccezionale per scegliere SVILUPPA, ma lascia la decisione a Isola.
+- Limite noto: il primo passaggio viene salvato nella stessa consultazione, ma la rilettura critica e la riflessione autoriale completa restano un intervento successivo. Non vengono saltati i controlli di integrità dell'Archivio sul dossier e sul manoscritto.
+- Snapshot codice: commit `c4893c41fcd0c646f4969dab14841aa01bdf8a30`.
+- Blob verificati: Giardino `f44cae7ae2d285e275a787b62b23f8395a925c6b`; Pianificatore `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893`; Motore Cognitivo `3a26579217e6ef8c9dbd0b64fa37bbb9357ba0f8`; Shell `2cf253f7e89a1ab53f444f42531b1ec7bad27585`.
+- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test filesystem, test GUI o runtime Windows/LM Studio.
 
 ## Passaggio 117 — micro-tracce senza tetto rigido e stato dei retry desiderio (23-12-2026)
 
