@@ -1,12 +1,12 @@
-version: 4.36.0
+version: 4.37.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.36.0 — 23-12-2026
+Versione: 4.37.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
 Questa apertura descrive lo stato operativo verificato sul branch main
-al 23-12-2026. Le sezioni successive, a partire dall'archivio delle
+al 24-12-2026. Le sezioni successive, a partire dall'archivio delle
 fotografie precedenti, sono materiale storico: conservate per ricostruire
 decisioni e modifiche, ma NON devono essere interpretate come descrizione
 del codice corrente quando riportano versioni o flussi precedenti.
@@ -20,7 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `35cc2f1273d70f953ff37a878fc240ffaec15574` su `main`.
+- Snapshot del codice analizzato: commit `f4e63cb0e659831186ce69f7d6ba5b10c97cb554` su `main`.
+
+PASSAGGIO 149 — INIZIALIZZAZIONE ANTICIPATA DELLE CACHE DEL GIARDINO (24-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.48: le cache usate dal primo aggiornamento della pagina Giardino vengono inizializzate prima di `self._costruisci()`. La costruzione della pagina richiama infatti `_aggiorna_giardino()`, che aggiorna anche la cronologia delle attività e legge `_firma_attivita_isola_giardino`. Prima della correzione, la firma veniva creata soltanto dopo la costruzione dell'interfaccia, causando un `AttributeError` all'avvio.
+
+Sono stati anticipati soltanto i cinque attributi di stato/cache. La creazione e l'attivazione del timer delle attività restano dopo la costruzione della UI; non cambiano archivio, worker, flusso AFK o logica autoriale.
+
+Commit sorgente: `f4e63cb0e659831186ce69f7d6ba5b10c97cb554`. Blob Qt: `78fa013efcc2f5dfe54895aa8769b30abb52d59c`. Verifica testuale dell'ordine di inizializzazione e dell'unicità degli attributi. Non eseguiti `py_compile`, `ast.parse`, test UI o runtime Windows/Qt.
 
 PASSAGGIO 148 — REVISIONE MIRATA DEI MANOSCRITTI (23-12-2026)
 
