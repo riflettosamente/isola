@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `00b4d73b6f62f81f61d377b16160ba908d94aada` (attività AFK obbligatoria nello schema, Passaggio 112).
-**Ultimo passaggio:** Passaggio 112, campo attività AFK obbligatorio nello schema strutturato.
+**Snapshot codice verificato:** `e405bbee9a2eda63e94654aa867c48bc65832eb9` (intestazione `isola_azioni.py` allineata alla 0.12.5, Passaggio 113).
+**Ultimo passaggio:** Passaggio 113, intestazione di `isola_azioni.py` allineata alla versione 0.12.5.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -17,8 +17,16 @@
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
-| `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
+| `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 113 — allineamento intestazione del motore azioni (23-12-2026)
+
+- `isola_azioni.py` 0.12.5: corrette le due dichiarazioni iniziali di versione, prima rimaste a 0.12.4 nonostante il codice contenesse già la modifica 0.12.5 per il tipo strutturato delle attività AFK.
+- Nessuna modifica alla logica di `start_afk()`: la firma continua ad accettare `attivita_tipo` e l'episodio conserva `"giardino"` oppure `"generica"`.
+- Commit sorgente: `e405bbee9a2eda63e94654aa867c48bc65832eb9`; blob aggiornato: `9926383f71e55dae65811d801a03a3fbfe04b64b`.
+- Verificata la coerenza con `isola_customtkinter.pyw` 1.8.41, che passa `attivita_tipo`, e con `isola_controllore.py` 1.8.6, che inoltra la callback senza modificarne gli argomenti.
+- Refetch GitHub del sorgente e dei documenti. Nessun test Python, automatico, UI o runtime Windows/LM Studio eseguito.
 
 ## Passaggio 112 — attività AFK obbligatoria nello schema strutturato (23-12-2026)
 
