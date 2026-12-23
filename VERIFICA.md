@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `cc8b69c7998ea0847fc78a9eedbad99503cb318d`.
-**Ultimo passaggio:** Passaggio 127, osservazione autonoma e annotazione personale delle immagini del Giardino.
+**Snapshot codice verificato:** `03f67253eea95be762e7ba80cf0b3c1d7ddb99d9`.
+**Ultimo passaggio:** Passaggio 128, sospensione effettiva dei Pensieri durante il lavoro nel Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,9 +10,9 @@
 | `isola_pianificatore.py` | 0.19.0 | `76b7c51a53373564df857650c1b9ac3c8edc96b9` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.53 | `6fcf4664ba606e22290f16f697141dfd0ceb88a9` |
-| `isola_finestra_qt_modificato.py` | 1.8.35 | `20964b267da316259833887701f2dc98c1558b75` |
+| `isola_finestra_qt_modificato.py` | 1.8.36 | `c9bd4783a3533a9bd6ae302a0c1d175ff00bc1df` |
 | `isola_giardino.py` | 1.37.0 | `06a0a539c2caed145d9bb668634c1b0435d162a2` |
-| `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
+| `isola_controllore.py` | 1.8.14 | `6ffa15d862fd001c93234438ee66a7bb82ca0184` |
 | `isola_customtkinter.pyw` | 1.8.51 | `a9dd98650d191a614ccd8c22ddf8736371890d25` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
@@ -3626,3 +3626,16 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 
 **Verifiche:** refetch GitHub finale dei sei sorgenti e controlli testuali su enum/schema/prompt, collegamento VLM, annullamento, separazione osservazione/impressione, conservazione delle annotazioni precedenti, gate AFK, rollback del registro Attività e stati UI. Nessun workflow GitHub è stato eseguito per il commit.
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
+
+
+## PASSAGGIO 128 — SOSPENSIONE EFFETTIVA DEI PENSIERI NEL GIARDINO (23-12-2026)
+
+- `isola_controllore.py` 1.8.14: separata la preferenza manuale di Emi dallo stato effettivo del ciclo Pensieri. `entra_giardino()` e `aggiorna_attivita_giardino()` portano immediatamente i Pensieri a OFF; la generazione in corso riceve il segnale di annullamento già previsto. L'uscita li riattiva soltanto se la preferenza manuale è ON e non resta attivo un episodio Giardino.
+- La pausa mantiene il contesto e quindi lo stato OFF. Le richieste manuali ON durante il Giardino vengono memorizzate come preferenza, ma non riaccendono il ciclo prima dell'uscita. Una preferenza manuale OFF resta rispettata dopo l'uscita.
+- `stato()` espone separatamente stato effettivo, preferenza manuale e presenza nel Giardino.
+- `isola_finestra_qt_modificato.py` 1.8.36: l'interruttore mostra OFF durante il Giardino ed è disabilitato finché il contesto operativo è attivo; al termine riflette lo stato effettivo ripristinato dal Controllore.
+- Non sono stati aggiunti worker, chiamate LLM o motori. Chat, memoria, ricordi e iniziative restano indipendenti dall'interruttore Pensieri.
+
+**Controlli effettuati:** refetch GitHub dei due sorgenti e dei documenti; verifica testuale di ingresso/uscita, preferenza manuale, stato effettivo, cancellazione della generazione in corso, conservazione della pausa, ripristino condizionato e sincronizzazione UI.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La transizione completa va confermata nell'app locale.
