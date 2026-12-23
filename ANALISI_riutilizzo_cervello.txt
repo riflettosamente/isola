@@ -1,6 +1,6 @@
-version: 4.03.0
+version: 4.04.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.03.0 — 23-12-2026
+Versione: 4.04.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,13 +20,21 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `980a8b0198399c81fbd9a575f39022b86138840c` su `main`.
+- Snapshot del codice analizzato: commit `a5041607f5cf42eda707d1628081c80f3064b0e2` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 116
+PASSAGGIO 117 — MICRO-TRACCE E RETRY DELLE SINTESI DESIDERIO (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.46: eliminato il tetto rigido di 220 caratteri dalle validazioni di intuizione e desiderio. Restano 18–30 parole, significatività e controllo delle frasi palesemente sospese; nessuna modifica ai record storici.
+- `isola_controllore.py` 1.8.10: i tentativi sono legati alla firma SHA-256 del testo sorgente. Se la sorgente cambia, il conteggio riparte; se tre tentativi falliscono per la sorgente corrente, la UI può riconoscere lo stato definitivo. Il limite di 80 token resta invariato perché non è stata dimostrata una frequenza significativa di troncamenti.
+- `isola_finestra_qt_modificato.py` 1.8.30: il tab Desideri non confonde più i retry esauriti con una sintesi ancora in corso. Il contenuto sorgente resta conservato.
+- Snapshot codice: `a5041607f5cf42eda707d1628081c80f3064b0e2`.
+- Refetch GitHub e 9 controlli testuali mirati su 9 superati. Non eseguiti test Python, automatici, UI o runtime.
+
+STATO CORRENTE — PASSAGGIO 117
 
 - Passaggio 116, `isola_controllore.py` 1.8.9: il report Giardino usa un fallback dai campi dell'episodio se manca lo snapshot della decisione, senza bloccare la consegna per il solo errore di registrazione in memoria. L'obiettivo può provenire anche dal primo passo descrittivo del piano; se non esistono né obiettivo né passi descrittivi, registra un warning esplicito invece di fallire in silenzio. Il materiale viene aggiunto solo con `risultato_giardino.completata`; tipo/titolo/contenuto sono esplicitamente richiesti nel prompt come informazione distinta dalla scelta iniziale. Il nuovo helper per gli estratti conserva gli a capo e non cambia `_clip_testo()`.
 - `isola_customtkinter.pyw` 1.8.43: il retry è indipendente dall'esito di `registra_decisione_afk()`, ma viene eseguito soltanto se l'ID dell'episodio corrente coincide con quello dell'evento avviato.
-- I limiti di 18–30 parole / 220 caratteri e `SINTESI_MAX_TOKEN=80` restano invariati.
+- Passaggio 117: `isola_cognitive_engine.py` 0.9.46 rimuove il tetto rigido di 220 caratteri, mantenendo 18–30 parole e i controlli di significatività e completezza. `isola_controllore.py` 1.8.10 associa i tentativi alla firma della sorgente e rende interrogabile lo stato di fallimento; `isola_finestra_qt_modificato.py` 1.8.30 mostra separatamente le sintesi in elaborazione e quelle non riuscite. Il budget resta 80 token.
 - Refetch GitHub finale e controlli testuali mirati completati; nessun test Python, automatico, GUI o runtime dichiarato in questa fase.
 
 - Passaggio 115, `isola_controllore.py` 1.8.8: il report AFK continua a usare lo snapshot della decisione registrata nel TAB AZIONE, ma recupera anche il risultato reale della consultazione del Giardino da `risultato_giardino`. Tipo, titolo ed estratto vengono aggiunti soltanto se la lettura risulta completata. Decisione e materiale letto restano due informazioni distinte: la seconda non viene presentata come parte dell'intenzione iniziale.
