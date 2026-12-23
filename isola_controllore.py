@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.6
+version: 1.8.7
+
+1.8.7 — REPORT AFK FEDELE ALLA DECISIONE DEL TAB AZIONE
+  Il report dell'attività autonoma usa uno snapshot dei dati registrati
+  per la decisione mostrata nel TAB AZIONE: scelta, attività, frase,
+  motivazione e stato di avvio. Il resoconto sintetizza questi dati e
+  aggiunge soltanto l'esito effettivo dell'episodio.
 
 1.8.6 — REPORT DELLA SCELTA AUTONOMA DI RIPOSO AFK
   Accoda nella coda vocale AFK la decisione di restare con Emi,
@@ -1770,6 +1776,21 @@ class Controllore:
             "episode_id": str(episode_id or ""),
             "precedente_episode_id": precedente_id,
         }
+        # Congela sullo stesso episodio i dati della decisione mostrata
+        # nel TAB AZIONE: un report successivo non deve rileggere una
+        # decisione AFK eventualmente già sostituita da quella seguente.
+        if episode_id:
+            episodio_report = getattr(
+                getattr(self, "azioni", None), "episode", None
+            )
+            if (isinstance(episodio_report, dict)
+                    and str(episodio_report.get("id") or "") == str(episode_id)):
+                episodio_report["report_afk_decisione"] = str(decisione or "")
+                episodio_report["report_afk_attivita"] = str(attivita or "")
+                episodio_report["report_afk_frase"] = str(frase or "")
+                episodio_report["report_afk_motivazione"] = str(motivazione or "")
+                episodio_report["report_afk_stato_avvio"] = stato
+                episodio_report["report_afk_causa_tecnica"] = str(causa_tecnica or "")
 
     def _risposte(self) -> set:
         """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
@@ -2054,16 +2075,30 @@ class Controllore:
         episode_id = str(episodio.get("id") or "")
         if not episode_id or episodio.get("_report_tempo_libero_avviato"):
             return
-        obiettivo = _clip_testo(episodio.get("goal"), 240)
         piano = episodio.get("plan") or []
         primo_passo = piano[0] if piano and isinstance(piano[0], dict) else {}
+        # La fonte primaria è lo snapshot della decisione già mostrata nel
+        # TAB AZIONE, non una ricostruzione indipendente dai soli metadati
+        # dell'episodio. I fallback mantengono leggibili gli episodi storici.
+        obiettivo = _clip_testo(
+            episodio.get("report_afk_attivita") or episodio.get("goal"), 1200
+        )
         frase = _clip_testo(
-            episodio.get("frase_afk") or primo_passo.get("display") or "", 300
+            episodio.get("report_afk_frase")
+            or episodio.get("frase_afk") or primo_passo.get("display") or "",
+            1200,
+        )
+        motivazione = _clip_testo(
+            episodio.get("report_afk_motivazione") or "", 1200
+        )
+        stato_avvio = _clip_testo(
+            episodio.get("report_afk_stato_avvio") or "attività avviata", 160
         )
         if not obiettivo:
             return
         decisione = str(
-            episodio.get("decisione_afk")
+            episodio.get("report_afk_decisione")
+            or episodio.get("decisione_afk")
             or ("condivisa" if episodio.get("condivisa") else "tempo_libero")
         )
         esito = "completata" if stato == "COMPLETATO" else "interrotta"
@@ -2084,27 +2119,27 @@ class Controllore:
         except (TypeError, ValueError, OverflowError):
             pass
         parti = [
-            "[Esperienza autonoma di Isola da raccontare a Emi]",
-            f"Attività scelta: {obiettivo}.",
+            "[Decisione autonoma già registrata e mostrata nel TAB AZIONE]",
             "Tipo di decisione: "
             + ("attività condivisa" if decisione == "condivisa"
                else "tempo libero") + ".",
+            "Attività scelta: " + obiettivo + ".",
+            "Stato di avvio mostrato nel TAB AZIONE: " + stato_avvio + ".",
         ]
         if frase:
-            parti.append("Come avevi descritto l'attività: " + frase + ".")
-        if ora_inizio and ora_fine:
-            parti.append(f"Orario registrato: dalle {ora_inizio} alle {ora_fine}.")
-        if durata is not None:
-            parti.append(f"Durata reale dell'episodio: circa {durata:.1f} secondi.")
-        parti.append(f"Esito del motore: {esito}.")
+            parti.append("Frase di Isola mostrata nel TAB AZIONE: " + frase)
+        if motivazione:
+            parti.append("Motivazione registrata per la decisione: " + motivazione)
+        parti.append(f"Esito effettivo dell'episodio: {esito}.")
         parti.append(
-            "L'episodio è un avanzamento narrativo simulato. Il completamento "
-            "non certifica un movimento fisico, un cambio di stanza o un "
-            "contatto corporeo: riferisci soltanto ciò che è registrato. "
-            "La frase descriveva la scelta/intenzione, non un secondo elenco "
-            "di azioni già svolte. Racconta a Emi in prima persona, in modo "
-            "naturale e conciso, distinguendo la scelta dall'esito. Non "
-            "inventare luoghi, gesti, sensazioni o motivazioni."
+            "Scrivi a Emi una sintesi colloquiale in prima persona di questa "
+            "decisione, come un breve messaggio di chat. La sintesi deve "
+            "rispecchiare scelta, attività, frase e motivazione già registrate; "
+            "non formulare una nuova decisione e non aggiungere fatti, "
+            "motivazioni, emozioni o dettagli assenti. Distingui lo stato "
+            "di avvio dall'esito finale. L'episodio è un avanzamento narrativo "
+            "simulato: non presentarlo come prova di movimento fisico, cambio "
+            "di stanza o contatto corporeo."
         )
         consultazione = episodio.get("risultato_giardino")
         if isinstance(consultazione, dict) and consultazione.get("completata"):
@@ -2148,20 +2183,19 @@ class Controllore:
             "Hai deciso autonomamente di non iniziare un'attività e di restare con Emi.",
         ]
         frase = _clip_testo(frase, 1200)
-        motivazione = _clip_testo(motivazione, 400)
+        motivazione = _clip_testo(motivazione, 1200)
         if frase:
             parti.append("Decisione già mostrata nel TAB AZIONE: " + frase)
         if motivazione:
             parti.append("Motivazione già mostrata nel TAB AZIONE: " + motivazione)
         parti.append(
-            "Scrivi a Emi un breve messaggio colloquiale in prima persona, "
-            "con naturalezza, come una normale battuta di chat. Comunica che "
-            "per ora hai scelto di restare con lui senza iniziare un'altra "
-            "attività. Usa la decisione e la motivazione già fornite, senza "
-            "formulare una nuova valutazione e senza aggiungere motivazioni, "
-            "sensazioni o dettagli che non compaiono in quelle informazioni. "
-            "Non usare etichette tecniche, non parlare di AFK o di report e "
-            "non dire di aver svolto un'attività."
+            "Scrivi a Emi una breve sintesi colloquiale in prima persona, "
+            "come una normale battuta di chat. Riassumi fedelmente la scelta "
+            "di restare con lui, la frase e la motivazione già registrate nel "
+            "TAB AZIONE. Non formulare una nuova valutazione e non aggiungere "
+            "motivazioni, sensazioni o dettagli non presenti. Non usare "
+            "etichette tecniche, non parlare di AFK o di report e non dire "
+            "di aver svolto un'attività."
         )
         with self._mx_report:
             if (chiave in self._report_tempo_libero_pendenti
