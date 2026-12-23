@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.12
+version: 1.8.13
+
+1.8.13 — REPORT DELLA CREAZIONE DI NUOVE SUGGESTIONI
+  Il report distingue una suggestione realmente salvata da un materiale letto
+  e rende esplicito quando il lavoro nel Giardino non è stato completato.
 
 1.8.12 — CONSERVA GLI A CAPO NEL LAVORO NARRATIVO
   La sintesi del lavoro narrativo usa il clipping multilinea già adottato
@@ -2185,42 +2189,71 @@ class Controllore:
         if motivazione:
             parti.append("Motivazione registrata per la decisione: " + motivazione)
         parti.append(f"Esito effettivo dell'episodio: {esito}.")
-        # La consultazione è un risultato reale distinto dalla decisione:
-        # includerla solo quando il worker ha restituito una lettura completa.
+        # Il risultato del worker distingue una nuova suggestione salvata
+        # dalla lettura di un materiale già presente nell'archivio.
         consultazione = episodio.get("risultato_giardino")
         if (isinstance(consultazione, dict)
                 and consultazione.get("completata") is True):
-            tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
+            tipo_risultato = str(consultazione.get("tipo_risultato") or "").upper()
             titolo_materiale = _clip_testo(consultazione.get("titolo"), 240)
-            estratto = _clip_testo_multilinea(
-                consultazione.get("dettagli") or consultazione.get("contenuto"), 1600
-            )
-            if tipo_materiale or titolo_materiale or estratto:
+            if tipo_risultato == "SUGGESTIONE_CREATA":
                 parti.append(
-                    "Materiale effettivamente letto nel Giardino: "
-                    + (tipo_materiale or "materiale testuale")
-                    + (f" — {titolo_materiale}" if titolo_materiale else "")
+                    "Nuova suggestione effettivamente creata e salvata nel Giardino"
+                    + (f": {titolo_materiale}" if titolo_materiale else "")
                     + "."
                 )
-                if estratto:
+            else:
+                tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
+                estratto = _clip_testo_multilinea(
+                    consultazione.get("dettagli") or consultazione.get("contenuto"), 1600
+                )
+                if tipo_materiale or titolo_materiale or estratto:
                     parti.append(
-                        "Estratto del contenuto realmente consultato:\n" + estratto
+                        "Materiale effettivamente letto nel Giardino: "
+                        + (tipo_materiale or "materiale testuale")
+                        + (f" — {titolo_materiale}" if titolo_materiale else "")
+                        + "."
                     )
+                    if estratto:
+                        parti.append(
+                            "Estratto del contenuto realmente consultato:\n" + estratto
+                        )
             lavoro_narrativo = _clip_testo_multilinea(
                 consultazione.get("lavoro_narrativo"), 2000
             )
             if lavoro_narrativo:
                 parti.append(
-                    "Lavoro narrativo effettivamente svolto dopo la consultazione, "
+                    "Lavoro narrativo effettivamente svolto nel Giardino, "
                     "distinto dal materiale letto e dalla decisione iniziale:\n"
                     + lavoro_narrativo
                 )
+        else:
+            stato_giardino = episodio.get("consultazione_giardino")
+            if isinstance(stato_giardino, dict):
+                stato_consultazione = str(stato_giardino.get("stato") or "").upper()
+                if stato_consultazione in {
+                    "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE",
+                    "CONSULTAZIONE_NON_DISPONIBILE",
+                    "VALUTAZIONE_NON_DISPONIBILE",
+                }:
+                    dettaglio_giardino = _clip_testo(
+                        stato_giardino.get("dettaglio"), 700
+                    )
+                    parti.append(
+                        "Esito del lavoro nel Giardino: non completato; "
+                        "nessuna nuova suggestione è stata salvata."
+                        if stato_consultazione == "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE"
+                        else "Esito della consultazione nel Giardino: non completata."
+                    )
+                    if dettaglio_giardino:
+                        parti.append("Motivo registrato: " + dettaglio_giardino)
         parti.append(
             "Scrivi a Emi una sintesi colloquiale in prima persona di questa "
             "decisione, come un breve messaggio di chat. La sintesi deve "
             "rispecchiare la scelta, l'attività, la frase e la motivazione "
             "registrate nel TAB AZIONE. Se è presente il materiale del Giardino, "
-            "menziona anche il tipo, il titolo e il contenuto effettivamente letto, "
+            "menziona anche il tipo, il titolo e il contenuto effettivamente letto; "
+            "se invece è stata creata una nuova suggestione, riferisci che è stata salvata, "
             "senza confonderli con la decisione iniziale e senza attribuire a Isola "
             "contenuti non presenti nell'estratto. Se è presente un lavoro narrativo "
             "effettivamente svolto, riferisci anche progetto creato, ideazione salvata "
