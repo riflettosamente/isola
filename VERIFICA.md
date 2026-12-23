@@ -35,7 +35,7 @@
 - Le attività condivise già in corso, gli avvii rifiutati, le risposte malformate e i blocchi tecnici/operativi non vengono classificati come riposo autonomo e non generano questo report.
 - La scheda AFK può mostrare gli stati `report in attesa` e `report consegnato`, usando la stessa sincronizzazione già impiegata dagli altri resoconti.
 
-**Controlli effettuati:** refetch GitHub dei due sorgenti e verifica mirata dei gate, della propagazione della decisione registrata, del riuso della coda AFK, della deduplicazione e dell'aggiornamento dello stato.
+**Controlli effettuati:** refetch GitHub finale dei due sorgenti e dei documenti; 12/12 controlli testuali mirati superati su gate, propagazione della decisione registrata, riuso della coda AFK, deduplicazione, aggiornamento dello stato, versioni, blob e snapshot.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. Il comportamento della voce e la qualità colloquiale del messaggio devono essere provati con Gemma4 locale.
 
