@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.36.1
+Il registro Attività riconosce la creazione e il salvataggio di nuove suggestioni AFK.
+
 Versione 1.36.0
 Il riepilogo AFK espone solo suggestioni e racconti narrativi ancora lavorabili.
 La consultazione casuale esclude archivi, stati terminali e materiali non sviluppabili.
@@ -222,7 +225,7 @@ class ArchivioGiardino:
             "CONSULTAZIONE_IMMAGINE", "OSSERVAZIONE_IMMAGINE",
             "ANNOTAZIONE_IMMAGINE", "PAUSA", "RIPRESA",
             "VALUTAZIONE_SUGGESTIONE", "APPLICAZIONE_DECISIONE",
-            "RIELABORAZIONE_SUGGESTIONE",
+            "CREAZIONE_SUGGESTIONE", "RIELABORAZIONE_SUGGESTIONE",
             "SCRITTURA_RACCONTO",
             "RILETTURA_RACCONTO", "RILETTURA_COMPARATIVA_RACCONTO",
             "REVISIONE_RACCONTO", "AVVIO_RACCONTO", "IDEAZIONE_RACCONTO",
