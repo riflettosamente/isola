@@ -2068,11 +2068,6 @@ class CicloPonte:
                             # L'ideazione è una fase autonoma: il manoscritto resta intatto.
                             # La scrittura inizierà in una successiva consultazione del Giardino.
                     elif not annullata():
-                                    pubblica(
-                                        "PRIMO_PASSAGGIO_NON_DISPONIBILE", materiale, titolo,
-                                        dettaglio="L'ideazione è stata salvata, ma il primo passaggio non è stato completato. Il progetto resta in BOZZETTO.",
-                                    )
-                    elif not annullata():
                         pubblica(
                             "IDEAZIONE_RACCONTO_NON_DISPONIBILE", materiale, titolo,
                             dettaglio="L'ideazione non è stata completata; il progetto resta nella fase attuale e il manoscritto non è stato modificato.",
