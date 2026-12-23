@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.36.0
+Il riepilogo AFK espone solo suggestioni e racconti narrativi ancora lavorabili.
+La consultazione casuale esclude archivi, stati terminali e materiali non sviluppabili.
+
 Versione 1.35.0
 Il registro attività mantiene le ultime 500 righe con append atomico a coda limitata.
 
@@ -81,7 +85,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.35.0"
+VERSIONE = "1.36.0"
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -263,37 +267,46 @@ class ArchivioGiardino:
             return None
 
         candidati: list[tuple[str, dict[str, Any]]] = []
-        revisioni_pendenti: list[tuple[str, dict[str, Any]]] = []
-        for voce in self.elenca_suggestioni(includi_archivio=True):
-            if voce.get("id"):
+        suggestioni_attive = {"NUOVA", "IN_MATURAZIONE", "RIELABORATA", "COLLEGATA"}
+        for voce in self.elenca_suggestioni(includi_archivio=False):
+            stato = str(voce.get("stato") or "NUOVA").upper()
+            # Le suggestioni già sviluppate hanno un racconto collegato:
+            # da questo momento si consulta il progetto, non l'idea d'origine.
+            if (
+                voce.get("id")
+                and stato in suggestioni_attive
+                and not str(voce.get("racconto_collegato") or "").strip()
+            ):
                 candidati.append(("SUGGESTIONE", voce))
-        for voce in self.elenca_sensazioni(includi_archivio=True):
-            if voce.get("id"):
-                candidati.append(("SENSAZIONE", voce))
-        for voce in self.elenca_racconti(includi_archivio=True):
+
+        fasi_racconto_attive = {"INNESCO", "IDEAZIONE", "BOZZETTO", "SCRITTURA", "VALIDAZIONE"}
+        for voce in self.elenca_racconti(includi_archivio=False):
             if not voce.get("id"):
                 continue
-            if (
-                str(voce.get("fase") or "").upper() == "REVISIONE"
+            fase = str(voce.get("fase") or voce.get("stato") or "").upper()
+            revisione_pendente = (
+                fase == "REVISIONE"
                 and (
                     voce.get("revisione_richiesta") is True
                     or voce.get("revisione_da_valutare") is True
                 )
-            ):
-                revisioni_pendenti.append(("RACCONTO", voce))
-            else:
+            )
+            if fase in fasi_racconto_attive or revisione_pendente:
                 candidati.append(("RACCONTO", voce))
 
-        if not candidati and not revisioni_pendenti:
+        # Le sensazioni restano consultabili, ma solo quando non ci sono
+        # suggestioni o racconti che possono ricevere un intervento narrativo.
+        if not candidati:
+            for voce in self.elenca_sensazioni(includi_archivio=False):
+                if voce.get("id"):
+                    candidati.append(("SENSAZIONE", voce))
+
+        if not candidati:
             return None
 
-        # Una revisione critica o una rilettura comparativa pendente ha
-        # precedenza sulle consultazioni casuali del Giardino.
-        if revisioni_pendenti:
-            random.shuffle(revisioni_pendenti)
-            candidati = revisioni_pendenti + candidati
-        else:
-            random.shuffle(candidati)
+        # Nessuna revisione viene anteposta sistematicamente: i materiali
+        # narrativi attivi condividono la selezione casuale, senza archivi.
+        random.shuffle(candidati)
         for tipo, scelta in candidati:
             identificativo = str(scelta.get("id") or "")
             titolo = str(scelta.get("titolo") or tipo.title())
@@ -492,6 +505,45 @@ class ArchivioGiardino:
             reverse=True,
         )
         return risultati
+
+    def contesto_iniziativa_afk(self, limite: int = 700) -> str:
+        """Riepilogo compatto del materiale narrativo effettivamente lavorabile."""
+        stati_suggestione = {"NUOVA", "IN_MATURAZIONE", "RIELABORATA", "COLLEGATA"}
+        suggestioni = [
+            voce for voce in self.elenca_suggestioni(includi_archivio=False)
+            if str(voce.get("stato") or "NUOVA").upper() in stati_suggestione
+            and not str(voce.get("racconto_collegato") or "").strip()
+        ]
+        fasi_attive = {"INNESCO", "IDEAZIONE", "BOZZETTO", "SCRITTURA", "VALIDAZIONE"}
+        racconti = []
+        for voce in self.elenca_racconti(includi_archivio=False):
+            fase = str(voce.get("fase") or voce.get("stato") or "").upper()
+            revisione_pendente = (
+                fase == "REVISIONE"
+                and (
+                    voce.get("revisione_richiesta") is True
+                    or voce.get("revisione_da_valutare") is True
+                )
+            )
+            if fase in fasi_attive or revisione_pendente:
+                racconti.append(voce)
+
+        righe = [
+            "MATERIALE NARRATIVO DISPONIBILE NEL GIARDINO (solo progetti attivi, non archiviati):",
+            f"- Suggestioni sviluppabili: {len(suggestioni)}"
+        ]
+        for voce in suggestioni[:3]:
+            titolo = str(voce.get("titolo") or "Suggestione senza titolo").strip()
+            stato = str(voce.get("stato") or "NUOVA").upper()
+            righe.append(f"  • {titolo[:90]} [{stato}]")
+        righe.append(f"- Racconti da proseguire: {len(racconti)}")
+        for voce in racconti[:4]:
+            titolo = str(voce.get("titolo") or "Racconto senza titolo").strip()
+            fase = str(voce.get("fase") or voce.get("stato") or "").upper()
+            righe.append(f"  • {titolo[:90]} [{fase}]")
+        if not suggestioni and not racconti:
+            righe.append("- Nessuna suggestione o progetto narrativo attivo.")
+        return "\n".join(righe)[:max(120, int(limite))]
 
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
         """Legge metadati, dossier di innesco e ideazione, manoscritto, diario e appunti di Emi."""
