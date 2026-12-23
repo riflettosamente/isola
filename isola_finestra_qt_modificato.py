@@ -1,8 +1,8 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.46
+version: 1.8.47
 
-1.8.46 — INTEGRITÀ DEI COLLEGAMENTI DELLA SCALETTA
+1.8.47 — CACHE SCALETTA E COLLEGAMENTI VERIFICATI
   I riferimenti rifiutano offset booleani e la scheda distingue i collegamenti invalidati;
   la navigazione gestisce anche errori di codifica Unicode.
 
@@ -3428,6 +3428,7 @@ class FinestraQt(QMainWindow):
             scaletta, metadati.get("scaletta_aggiornata_il"),
             metadati.get("blocchi_sezione_manoscritto"),
             metadati.get("blocchi_sezione_impronta_manoscritto"),
+            metadati.get("blocchi_sezione_invalidati"),
             hashlib.sha256(testo.encode("utf-8")).hexdigest(),
         ))
         if firma == getattr(self, "_firma_scaletta_giardino", None):
