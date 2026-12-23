@@ -1,24 +1,35 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `c4893c41fcd0c646f4969dab14841aa01bdf8a30`.
-**Ultimo passaggio:** Passaggio 118, contesto AFK del Giardino, selezione del materiale attivo e avvio del primo passaggio narrativo nella stessa consultazione.
+**Snapshot codice verificato:** `36a31627784a2163d084f3261dd0ef0100c77091`.
+**Ultimo passaggio:** Passaggio 119, annullamento pulito, report del lavoro narrativo completo e stati UI del primo passaggio.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.41 | `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e` |
 | `isola_pianificatore.py` | 0.18.7 | `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.47 | `3a26579217e6ef8c9dbd0b64fa37bbb9357ba0f8` |
-| `isola_finestra_qt_modificato.py` | 1.8.30 | `6dd4a9003178730fe18e6233d6fddf54e77719cf` |
+| `isola_cognitive_engine.py` | 0.9.48 | `39fe883ddf4f16fd611646799999b094a0d18b14` |
+| `isola_finestra_qt_modificato.py` | 1.8.31 | `b93addd4f20d5929653fb29a600e34f40a9fb27c` |
 | `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
-| `isola_controllore.py` | 1.8.10 | `12e1d7d713e4c08087c8d8c579d1a819373b7978` |
-| `isola_customtkinter.pyw` | 1.8.44 | `2cf253f7e89a1ab53f444f42531b1ec7bad27585` |
+| `isola_controllore.py` | 1.8.11 | `1138d9c020b4f902eae26bd19a51559b7eb1a702` |
+| `isola_customtkinter.pyw` | 1.8.45 | `ad84387d7a4dcb119a60c18bc61e67bc2e540f0a` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 119 — annullamento pulito e report narrativo completo (23-12-2026)
+
+- `isola_customtkinter.pyw` 1.8.45, blob `ad84387d7a4dcb119a60c18bc61e67bc2e540f0a`: prima di creare il racconto da una suggestione, il worker ricontrolla l'annullamento. Se Emi rientra tra il controllo e l'operazione protetta, il RuntimeError viene riconosciuto come interruzione dell'episodio e non registrato come errore di avvio. Il risultato AFK viene aggiornato, sotto il gate del Controllore, dopo la creazione del progetto, il salvataggio dell'ideazione e il salvataggio del primo passaggio. Gli avanzamenti sono aggiunti solo dopo le rispettive operazioni riuscite.
+- `isola_controllore.py` 1.8.11, blob `1138d9c020b4f902eae26bd19a51559b7eb1a702`: il report finale mantiene separati decisione del TAB AZIONE, materiale effettivamente letto e lavoro narrativo svolto dopo la lettura. Il prompt può riferire soltanto gli avanzamenti presenti nel risultato AFK: progetto creato, ideazione salvata e/o primo passaggio scritto.
+- `isola_finestra_qt_modificato.py` 1.8.31, blob `b93addd4f20d5929653fb29a600e34f40a9fb27c`: aggiunti stati dedicati per `PRIMO_PASSAGGIO_SCRITTO` e `PRIMO_PASSAGGIO_NON_DISPONIBILE`, con fase, motivazione e punto di ripresa quando disponibili.
+- `isola_cognitive_engine.py` 0.9.48, blob `39fe883ddf4f16fd611646799999b094a0d18b14`: rimossi dal prompt i quattro riferimenti al limite di 220 caratteri per intuizioni e desideri. Restano invariati i criteri di 18–30 parole e i controlli dei validatori del Passaggio 117.
+- Non sono stati modificati `SINTESI_MAX_TOKEN=80` né lo schema JSON strict della valutazione delle suggestioni. Compatibilità con LM Studio/Gemma4 e comportamento delle seconde sintesi restano verifiche runtime da eseguire localmente.
+- Snapshot codice: commit `36a31627784a2163d084f3261dd0ef0100c77091`.
+- Refetch GitHub finale dei cinque sorgenti e dei due documenti e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 118 — percorso AFK del Giardino e avvio narrativo nella stessa consultazione (23-12-2026)
 
