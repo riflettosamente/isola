@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.57
+version: 0.9.58
+
+0.9.58 — RIMOZIONE DELLA DOPPIA IDEAZIONE NEL PROMPT NARRATIVO
+  scrivi_passaggio_racconto() passa il dossier di ideazione una sola volta,
+  come struttura complessiva da rispettare, evitando di duplicarlo nel prompt.
 
 0.9.57 — NOTE DI EMI NON BLOCCANTI
   La decisione di discutere una nota non sospende la scrittura; il confronto
@@ -2658,7 +2662,6 @@ class IsolaCognitiveEngine:
             f"Prossima azione: {prossima_azione}\n\nDIARIO DI LAVORO:\n"
             f"{str(contesto.get('diario') or '')[-1800:]}\n\n"
             f"NOTE DI EMI ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}\n\n"
-            f"DOSSIER DI IDEAZIONE:\n{ideazione or 'Nessun dossier di ideazione disponibile.'}\n\n"
             f"MATERIALI INTERIORI E DOCUMENTI PERTINENTI:\n{materiali or 'Nessun materiale aggiuntivo pertinente disponibile.'}"
         )
         payload = {
