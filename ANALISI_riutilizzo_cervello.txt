@@ -1,6 +1,6 @@
-version: 3.96.0
+version: 3.97.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.96.0 — 23-12-2026
+Versione: 3.97.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,9 +20,13 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `6fe06a953c75b2b73d3a4464ae595ebb355fc117` su `main`, sorgente del Passaggio 109.
+- Snapshot del codice analizzato: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7` su `main`, sorgente del Passaggio 110.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
-STATO CORRENTE — PASSAGGIO 109
+STATO CORRENTE — PASSAGGIO 110
+
+- Passaggio 110, `isola_cognitive_engine.py` 0.9.44: sintesi DESIDERIO di 18-30 parole e massimo 220 caratteri; prompt più articolato, conservazione dei dettagli significativi e nessuna motivazione inventata. Il limite dello stato interiore è stato allineato a 220 caratteri. Le intuizioni non cambiano e i record storici non vengono riscritti.
+- Snapshot sorgente Passaggio 110: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7`; blob engine `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab`.
+- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento della documentazione. Nessun test Python, automatico, UI o runtime Windows/LM Studio.
 
 - `isola_customtkinter.pyw` 1.8.41: dopo la registrazione riuscita di una decisione AFK `tempo_libero` con `azione=false`, senza causa tecnica, senza tentativo di avvio e senza attività corporea già attiva, inoltra la scelta autonoma di riposo al Controllore.
 - `isola_controllore.py` 1.8.6: `registra_report_riposo_afk()` accoda un messaggio colloquiale alla coda dei report AFK già esistente. Riutilizza la frase e la motivazione già mostrate nel TAB AZIONE; non formula una seconda decisione e non introduce un nuovo worker o una nuova coda.
@@ -35,9 +39,9 @@ STATO CORRENTE — PASSAGGIO 109
 - Snapshot sorgente Passaggio 109: commit `6fe06a953c75b2b73d3a4464ae595ebb355fc117`; blob UI `287b329a9fa758c1579ade6cf7d1714f9b965f09`.
 - Refetch GitHub e controlli testuali mirati eseguiti dopo la pubblicazione. Non eseguiti test Python, automatici, GUI o runtime Windows/LM Studio.
 
-- `isola_cognitive_engine.py` 0.9.43: le sintesi dei DESIDERI diventano frasi di 10-18 parole e massimo 140 caratteri. Il prompt richiede di chiarire cosa Isola desidera e, soltanto se emerge dal pensiero, perché; vieta motivazioni inventate. Le INTUIZIONI mantengono il formato 7-14 parole e 120 caratteri introdotto al Passaggio 107.
+- `isola_cognitive_engine.py` 0.9.44: le sintesi dei DESIDERI diventano frasi complete di 18-30 parole e massimo 220 caratteri. Il prompt chiede di chiarire cosa Isola desidera e sviluppare il significato, il legame o il motivo soltanto quando emerge dal pensiero originale. Conserva i particolari riconoscibili, senza motivazioni inventate o allungamenti artificiali. Anche lo stato interiore conserva il testo fino a 220 caratteri. Le INTUIZIONI restano a 7-14 parole e 120 caratteri.
 - Le tracce storiche non vengono riscritte automaticamente: il nuovo formato si applica ai desideri creati dai cicli successivi; il consolidamento conserva la formulazione già presente.
-- Snapshot sorgente Passaggio 108: commit `730ae0eaf86ef6a55a3df7f47b9644d2f990042f`; blob engine `713ee4ba20d9878254890b9e93d064717803e7a6`.
+- Snapshot sorgente Passaggio 110: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7`; blob engine `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab`.
 - Refetch GitHub e controlli testuali mirati eseguiti. Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 - `isola_cognitive_engine.py` 0.9.41: l'interprete semantico riconosce separatamente `ha_intuizione` e `ha_desiderio`. I due segnali sono indipendenti e possono essere entrambi veri; ciascuno richiede una propria micro-sintesi in prima persona di 4-9 parole e massimo 80 caratteri. La validazione di una dimensione non annulla l'altra.
