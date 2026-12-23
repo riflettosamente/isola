@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `1c357118c94e2880b34a001bc7fb109845889485` su `main`, sorgenti del Passaggio 100.
+- Snapshot del codice analizzato: commit `8c72724415262d7716f57de04b5524abc6ec0791` su `main`, sorgenti del Passaggio 100.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 STATO CORRENTE — PASSAGGIO 100
 
@@ -3995,7 +3995,9 @@ PASSAGGIO 99 — INTUIZIONI BREVI E NON INFERITE (23-12-2026)
 
 PASSAGGIO 100 — ROBUSTEZZA JSON, BUDGET TOKEN E ARCHIVI (23-12-2026)
 
-- Sorgente `isola_cognitive_engine.py` 0.9.38, commit `1c357118c94e2880b34a001bc7fb109845889485`.
+- Correzione finale del prompt semantico: lo schema JSON base resta aperto quando vengono aggiunti i campi opzionali di Giardino, Racconto o Traccia; la chiusura dell'oggetto viene richiesta una sola volta in fondo. Sorgente finale: blob `7428efc3ebd5f8aeb00b42c73a82905c9aa907cc`.
+
+- Sorgente `isola_cognitive_engine.py` 0.9.38, commit `8c72724415262d7716f57de04b5524abc6ec0791`.
 - Budget aumentati senza cambiare il numero di chiamate LLM: 2000 token per rielaborare una suggestione, 2200 per scrivere un passaggio, 8000 per revisionare un manoscritto integrale.
 - Validazione finale: schema JSON mostrato al modello, controlli accettati come lista o oggetto, confronto delle voci senza sensibilità agli accenti. Il manoscritto non viene tagliato: oltre 40000 caratteri la valutazione si ferma. Dossier, ideazione, diario e note hanno limiti espliciti.
 - Rilettura comparativa: mantiene entrambe le versioni complete; se superano 40000 caratteri complessivi, non invia una versione troncata.
