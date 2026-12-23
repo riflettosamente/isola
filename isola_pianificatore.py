@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.0
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.1
 # =====================================================================
+# 0.19.1 — CONSERVAZIONE DEL CONTESTO COMPLETO DEL GIARDINO
+#   Il planner usa l'intero riepilogo da 1000 caratteri prodotto dall'Archivio,
+#   evitando di tagliare l'ultima voce, spesso una delle immagini disponibili.
 # 0.19.0 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO
 #   Il riepilogo AFK espone le immagini attive e il planner può scegliere
 #   l'intento osserva_immagine, distinto dalla consultazione testuale.
@@ -999,7 +1002,7 @@ class IsolaPlanner:
         if spunto.strip():
             user += "CONTESTO:\n" + spunto.strip()[:600] + "\n\n"
         if contesto_giardino.strip():
-            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:950] + "\n\n"
+            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:1000] + "\n\n"
         else:
             user += "GIARDINO DELLE POSSIBILITÀ: riepilogo non disponibile.\n\n"
         if posizione.strip():

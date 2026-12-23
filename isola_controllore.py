@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.15
+version: 1.8.16
+
+1.8.16 — REPORT DISTINTO PER APPUNTI E IMMAGINI DEL GIARDINO
+  Il report riconosce appunti personali e immagini annotate come risultati
+  conservati, non come materiali letti; include i fallimenti specifici.
+  L'interruttore Pensieri e l'ingresso/uscita dal Giardino condividono
+  lo stesso lock per impedire riattivazioni concorrenti.
 
 1.8.15 — SOSPENSIONE DELLE INIZIATIVE AUTONOME NEL GIARDINO
   Il Giardino sospende nuove iniziative AFK e valutazioni di ripresa
@@ -2197,6 +2203,9 @@ class Controllore:
         lavoro_giardino_fallito = stato_giardino_iniziale in {
             "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE",
             "CONSULTAZIONE_NON_DISPONIBILE",
+            "VALUTAZIONE_NON_DISPONIBILE",
+            "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE",
+            "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE",
         }
         parti = [
             "[Decisione autonoma già registrata e mostrata nel TAB AZIONE]",
@@ -2226,6 +2235,23 @@ class Controllore:
             if tipo_risultato == "SUGGESTIONE_CREATA":
                 parti.append(
                     "Nuova suggestione effettivamente creata e salvata nel Giardino"
+                    + (f": {titolo_materiale}" if titolo_materiale else "")
+                    + "."
+                )
+            elif tipo_risultato in {"CREAZIONE_SENSAZIONE", "AGGIORNAMENTO_SENSAZIONE"}:
+                azione_appunto = (
+                    "aggiornato" if tipo_risultato == "AGGIORNAMENTO_SENSAZIONE"
+                    else "creato"
+                )
+                parti.append(
+                    f"Appunto personale {azione_appunto} e conservato nel Registro delle Sensazioni"
+                    + (f": {titolo_materiale}" if titolo_materiale else "")
+                    + "."
+                )
+            elif tipo_risultato == "IMMAGINE_ANNOTATA":
+                parti.append(
+                    "Immagine osservata e annotata; descrizione visiva e impressione personale"
+                    " sono state conservate"
                     + (f": {titolo_materiale}" if titolo_materiale else "")
                     + "."
                 )
@@ -2262,16 +2288,25 @@ class Controllore:
                     "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE",
                     "CONSULTAZIONE_NON_DISPONIBILE",
                     "VALUTAZIONE_NON_DISPONIBILE",
+                    "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE",
+                    "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE",
                 }:
                     dettaglio_giardino = _clip_testo(
                         stato_giardino.get("dettaglio"), 700
                     )
-                    parti.append(
-                        "Esito del lavoro nel Giardino: non completato; "
-                        "nessuna nuova suggestione è stata salvata."
-                        if stato_consultazione == "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE"
-                        else "Esito della consultazione nel Giardino: non completata."
-                    )
+                    messaggi_fallimento = {
+                        "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE":
+                            "La creazione della nuova suggestione nel Giardino non è stata completata.",
+                        "CONSULTAZIONE_NON_DISPONIBILE":
+                            "La consultazione del materiale nel Giardino non è stata completata.",
+                        "VALUTAZIONE_NON_DISPONIBILE":
+                            "La valutazione del materiale nel Giardino non è stata completata.",
+                        "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE":
+                            "L'annotazione nel Registro delle Sensazioni non è stata completata.",
+                        "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE":
+                            "L'osservazione dell'immagine nel Giardino non è stata completata.",
+                    }
+                    parti.append(messaggi_fallimento[stato_consultazione])
                     if dettaglio_giardino:
                         parti.append("Motivo registrato: " + dettaglio_giardino)
         parti.append(
@@ -2279,10 +2314,12 @@ class Controllore:
             "decisione, come un breve messaggio di chat. La sintesi deve "
             "rispecchiare la scelta, l'attività, la frase e la motivazione "
             "registrate nel TAB AZIONE. Se è presente il materiale del Giardino, "
-            "menziona anche il tipo, il titolo e il contenuto effettivamente letto; "
-            "se invece è stata creata una nuova suggestione, riferisci che è stata salvata, "
-            "senza confonderli con la decisione iniziale e senza attribuire a Isola "
-            "contenuti non presenti nell'estratto. Se è presente un lavoro narrativo "
+            "menziona il tipo, il titolo e il contenuto effettivamente letto soltanto "
+            "quando è stato davvero consultato; se è stato conservato un appunto personale "
+            "o annotata un'immagine, riferisci quel risultato come lavoro svolto, non come "
+            "materiale letto. Se invece è stata creata una nuova suggestione, riferisci "
+            "che è stata salvata, senza confonderla con la decisione iniziale e senza "
+            "attribuire a Isola contenuti non presenti nei dati registrati. Se è presente un lavoro narrativo "
             "effettivamente svolto, riferisci anche progetto creato, ideazione salvata "
             "e primo passaggio scritto soltanto quando risultano registrati. "
             "Mantieni distinto il lavoro svolto dal materiale letto. Non formulare una nuova decisione "
@@ -3134,25 +3171,28 @@ class Controllore:
 
     def imposta_pensieri_abilitati(self, abilitati: bool) -> None:
         """Imposta la preferenza manuale e aggiorna lo stato effettivo."""
-        if self._chiuso.is_set():
-            self._pensieri_richiesti.clear()
-            self._pensieri_abilitati.clear()
-            return
-        if not abilitati:
-            self._pensieri_richiesti.clear()
-            self._pensieri_abilitati.clear()
-            # La sospensione manuale conserva il comportamento storico:
-            # elimina i pensieri pronti che non sono ancora stati mostrati.
-            while True:
-                try:
-                    self._coda_pensieri.get_nowait()
-                except queue.Empty:
-                    break
-            return
-        self._pensieri_richiesti.set()
-        # Se il Giardino è operativo, la preferenza ON viene memorizzata
-        # ma l'interruttore effettivo resta OFF fino all'uscita.
-        self._riattiva_pensieri_se_consentito()
+        # La stessa sezione critica protegge ON/OFF manuale e le transizioni
+        # del Giardino: una richiesta ON non può inserirsi fra ingresso e OFF.
+        with self._mx_attivita_giardino:
+            if self._chiuso.is_set():
+                self._pensieri_richiesti.clear()
+                self._pensieri_abilitati.clear()
+                return
+            if not abilitati:
+                self._pensieri_richiesti.clear()
+                self._pensieri_abilitati.clear()
+                # La sospensione manuale conserva il comportamento storico:
+                # elimina i pensieri pronti che non sono ancora stati mostrati.
+                while True:
+                    try:
+                        self._coda_pensieri.get_nowait()
+                    except queue.Empty:
+                        break
+                return
+            self._pensieri_richiesti.set()
+            # Se il Giardino è operativo, la preferenza ON viene memorizzata
+            # ma l'interruttore effettivo resta OFF fino all'uscita.
+            self._riattiva_pensieri_se_consentito()
 
     def _annulla(self) -> bool:
         return (

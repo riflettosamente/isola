@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.51
+version: 1.8.52
+
+1.8.52 — REPORT E GATE DELLE OPERAZIONI DEL GIARDINO
+  Il worker dichiara gli esiti non disponibili per appunti e immagini;
+  le operazioni narrative secondarie ricevono il gate AFK dedicato.
 
 1.8.51 — OSSERVAZIONE AUTONOMA DELLE IMMAGINI DEL GIARDINO
   Il worker usa il VLM già collegato a IsolaLLM per descrivere i pixel;
@@ -1303,6 +1307,11 @@ class CicloPonte:
                         )
                     return
                 if not osservazione or annullata():
+                    if not annullata():
+                        pubblica(
+                            "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE", "IMMAGINE", titolo_corrente,
+                            dettaglio="Gemma non ha restituito una descrizione utilizzabile dell'immagine; la scheda è rimasta invariata.",
+                        )
                     return
                 contesto_personale = ""
                 try:
@@ -1669,7 +1678,7 @@ class CicloPonte:
                             decisione=decisione,
                             operazione="Isola sta rielaborando soltanto l'aspetto individuato, preservando il nucleo dell'idea.",
                         )
-                        proposta = rielaboratore(contesto, valutazione, cancel_check=annullata)
+                        proposta = rielaboratore(contesto, valutazione, cancel_check=annullata, afk_giardino=True)
                         if proposta and not annullata():
                             pubblica(
                                 "RIELABORAZIONE_COMPLETATA", materiale, titolo,
@@ -1724,7 +1733,8 @@ class CicloPonte:
                                                 operazione="Isola confronta la nuova stesura con la versione precedente.",
                                             )
                                             autovalutazione = auto_valutatore(
-                                                contesto_riletto, precedente, cancel_check=annullata
+                                                contesto_riletto, precedente, cancel_check=annullata,
+                                                afk_giardino=True,
                                             )
                                             if autovalutazione and not annullata():
                                                 applicazione_auto = esegui_operazione_giardino(archivio.applica_autovalutazione_rielaborazione, 
@@ -1807,7 +1817,7 @@ class CicloPonte:
                     )
                     valutatore_nota = getattr(self.cognizione, "valuta_nota_emi_racconto", None)
                     proposta_nota = (
-                        valutatore_nota(contesto_racconto, nota, cancel_check=annullata)
+                        valutatore_nota(contesto_racconto, nota, cancel_check=annullata, afk_giardino=True)
                         if callable(valutatore_nota) and not annullata() else None
                     )
                     if not proposta_nota or annullata():
@@ -1862,6 +1872,7 @@ class CicloPonte:
                             comparatore(
                                 contesto_comparativo, versione_precedente,
                                 cancel_check=annullata,
+                                afk_giardino=True,
                             )
                             if callable(comparatore) and versione_precedente and not annullata()
                             else None
@@ -1928,7 +1939,7 @@ class CicloPonte:
                         contesto_revisione["sola_lettura"] = True
                         revisore = getattr(self.cognizione, "revisiona_manoscritto_racconto", None)
                         proposta_revisione = (
-                            revisore(contesto_revisione, cancel_check=annullata)
+                            revisore(contesto_revisione, cancel_check=annullata, afk_giardino=True)
                             if callable(revisore) and not annullata() else None
                         )
                         if proposta_revisione and not annullata():
@@ -2138,7 +2149,7 @@ class CicloPonte:
                     )
                     try:
                         valutazione_finale = (
-                            valutatore_finale(contesto_racconto, cancel_check=annullata)
+                            valutatore_finale(contesto_racconto, cancel_check=annullata, afk_giardino=True)
                             if callable(valutatore_finale) and not annullata() else None
                         )
                         if valutazione_finale and not annullata():
@@ -2292,7 +2303,7 @@ class CicloPonte:
                                         self.cognizione, "valuta_manoscritto_racconto", None
                                     )
                                     valutazione = (
-                                        valutatore(contesto_rilettura, cancel_check=annullata)
+                                        valutatore(contesto_rilettura, cancel_check=annullata, afk_giardino=True)
                                         if callable(valutatore) and not annullata() else None
                                     )
                                     if valutazione and not annullata():
@@ -2342,7 +2353,7 @@ class CicloPonte:
                                                     self.cognizione, "rifletti_sul_lavoro_racconto", None
                                                 )
                                                 proposta_riflessione = (
-                                                    riflettore(contesto_riflessione, cancel_check=annullata)
+                                                    riflettore(contesto_riflessione, cancel_check=annullata, afk_giardino=True)
                                                     if callable(riflettore) and not annullata() else None
                                                 )
                                                 if proposta_riflessione and not annullata():

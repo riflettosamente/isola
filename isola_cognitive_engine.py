@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.53
+version: 0.9.54
+
+0.9.54 — GATE AFK COERENTE PER LE OPERAZIONI NARRATIVE SECONDARIE
+  Rielaborazioni, riletture, revisioni, riflessioni e valutazioni del Giardino
+  usano il gate dedicato con cancel_check, senza essere fermate dalla soglia
+  temporale ordinaria dei Pensieri.
 
 0.9.53 — IMPRESSIONE PERSONALE DELLE IMMAGINI DEL GIARDINO
   Il Motore Cognitivo riceve l'osservazione visiva separata e formula
@@ -2298,6 +2303,7 @@ class IsolaCognitiveEngine:
         contesto: dict[str, Any],
         valutazione: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Prepara una nuova stesura della suggestione senza salvarla."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2319,7 +2325,11 @@ class IsolaCognitiveEngine:
             or str(valutazione.get("titolo") or "").strip() != titolo
         ):
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Rielaborazione della suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
 
         system_prompt = (
@@ -2363,7 +2373,11 @@ class IsolaCognitiveEngine:
             "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Rielaborazione della suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content(
             (esito.get("message") or {}).get("content")
@@ -2655,6 +2669,7 @@ class IsolaCognitiveEngine:
     def valuta_manoscritto_racconto(
         self, contesto: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Rilegge criticamente un manoscritto senza modificarlo."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2668,7 +2683,11 @@ class IsolaCognitiveEngine:
         manoscritto = str(contesto.get("manoscritto") or "").strip()
         if not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"} or not manoscritto:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Rilettura critica del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         system_prompt = (
             "Sei Isola e stai rileggendo criticamente un tuo manoscritto appena aggiornato. "
@@ -2699,7 +2718,11 @@ class IsolaCognitiveEngine:
             "temperature": 0.2, "max_tokens": 600, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Rilettura critica del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -2732,6 +2755,7 @@ class IsolaCognitiveEngine:
     def valuta_validazione_finale_racconto(
         self, contesto: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Valuta l'opera completa in fase VALIDAZIONE, senza modificarla."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2745,7 +2769,11 @@ class IsolaCognitiveEngine:
         manoscritto = str(contesto.get("manoscritto") or "")
         if not identificativo or not titolo or fase != "VALIDAZIONE" or not manoscritto.strip():
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Validazione finale del racconto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         system_prompt = (
             "Sei Isola, autrice e revisora finale del racconto. Valuta l'opera "
@@ -2794,7 +2822,11 @@ class IsolaCognitiveEngine:
             "temperature": 0.1, "max_tokens": 1200, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Validazione finale del racconto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -2833,6 +2865,7 @@ class IsolaCognitiveEngine:
     def rifletti_sul_lavoro_racconto(
         self, contesto: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Riflette sul manoscritto appena riletto e propone il prossimo intervento."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2847,7 +2880,11 @@ class IsolaCognitiveEngine:
         manoscritto = manoscritto_originale.strip()
         if not identificativo or not titolo or fase not in {"SCRITTURA", "REVISIONE"} or not manoscritto:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Riflessione autoriale sul racconto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         valutazione = metadati.get("ultima_autovalutazione")
         if not isinstance(valutazione, dict):
@@ -2889,7 +2926,11 @@ class IsolaCognitiveEngine:
             "temperature": 0.25, "max_tokens": 550, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Riflessione autoriale sul racconto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -2920,6 +2961,7 @@ class IsolaCognitiveEngine:
     def valuta_nota_emi_racconto(
         self, contesto: dict[str, Any], nota: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Isola valuta un singolo contributo di Emi senza riscrivere il manoscritto."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -2937,7 +2979,11 @@ class IsolaCognitiveEngine:
             or not str(metadati.get("id") or "").strip()
         ):
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Valutazione della nota di Emi",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         system_prompt = (
             "Sei Isola, autrice del racconto. Emi ti ha lasciato un contributo. "
@@ -2967,7 +3013,11 @@ class IsolaCognitiveEngine:
             "temperature": 0.2, "max_tokens": 350, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Valutazione della nota di Emi",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -2988,6 +3038,7 @@ class IsolaCognitiveEngine:
     def revisiona_manoscritto_racconto(
         self, contesto: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Prepara una revisione integrale non salvata di un manoscritto."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -3011,7 +3062,11 @@ class IsolaCognitiveEngine:
         riusciti = valutazione.get("punti_riusciti")
         if not isinstance(criticita, list) or not criticita:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Revisione del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         system_prompt = (
             "Sei Isola, autrice del manoscritto. Devi revisionare l'intero testo "
@@ -3048,7 +3103,11 @@ class IsolaCognitiveEngine:
             "temperature": 0.2, "max_tokens": 8000, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Revisione del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -3067,7 +3126,11 @@ class IsolaCognitiveEngine:
             or len(nuovo) < min(500, int(len(manoscritto.strip()) * 0.55))
             or len(nuovo) < 120
             or not preservati
-            or (cancel_check and cancel_check())
+            or self._blocco_operazione_narrativa(
+            operazione="Revisione del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        )
         ):
             return None
         impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
@@ -3091,6 +3154,7 @@ class IsolaCognitiveEngine:
         contesto: dict[str, Any],
         versione_precedente: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Confronta la revisione con il testo precedente e con la critica originaria."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -3119,7 +3183,11 @@ class IsolaCognitiveEngine:
             return None
         if (
             len(corrente) > 20000 or len(precedente) > 20000
-            or (cancel_check and cancel_check()) or self.is_locked_by_webui()
+            or self._blocco_operazione_narrativa(
+            operazione="Confronto della revisione del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        )
         ):
             return None
         criticita = critica.get("criticita")
@@ -3175,7 +3243,11 @@ class IsolaCognitiveEngine:
             "temperature": 0.2, "max_tokens": 700, "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Confronto della revisione del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
         dati = self._extract_json_object(fix_mojibake(risposta))
@@ -3190,7 +3262,11 @@ class IsolaCognitiveEngine:
             decisione not in {"valida", "richiede_ulteriore_revisione"}
             or not motivazione or not miglioramenti
             or (decisione == "richiede_ulteriore_revisione" and not criticita_residue)
-            or (cancel_check and cancel_check())
+            or self._blocco_operazione_narrativa(
+            operazione="Confronto della revisione del manoscritto",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        )
         ):
             return None
         return {
@@ -3215,6 +3291,7 @@ class IsolaCognitiveEngine:
         contesto: dict[str, Any],
         versione_precedente: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
     ) -> Optional[dict[str, Any]]:
         """Confronta la revisione con la versione precedente e propone l'esito."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
@@ -3233,7 +3310,11 @@ class IsolaCognitiveEngine:
             return None
         if str(versione_precedente.get("id") or "").strip() != identificativo:
             return None
-        if (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if self._blocco_operazione_narrativa(
+            operazione="Valutazione della rielaborazione della suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
 
         system_prompt = (
@@ -3267,7 +3348,11 @@ class IsolaCognitiveEngine:
             "stream": False,
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or (cancel_check and cancel_check()) or self.is_locked_by_webui():
+        if not esito or self._blocco_operazione_narrativa(
+            operazione="Valutazione della rielaborazione della suggestione",
+            cancel_check=cancel_check,
+            afk_giardino=afk_giardino,
+        ):
             return None
         risposta = self._coerce_message_content(
             (esito.get("message") or {}).get("content")
