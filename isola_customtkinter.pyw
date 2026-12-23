@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.42
+version: 1.8.43
+
+1.8.43 — RETRY REPORT GIARDINO CON IDENTITÀ EPISODIO
+  Il retry non dipende dal successo della registrazione in memoria:
+  usa il fallback del Controllore e verifica che l'episodio corrente
+  abbia ancora lo stesso ID restituito dall'avvio AFK.
 
 1.8.42 — CONSEGNA REPORT DOPO LA CONSULTAZIONE DEL GIARDINO
   Dopo la registrazione dello snapshot AFK, riprova il report se il
@@ -2064,11 +2069,22 @@ class CicloPonte:
             # sta ancora consultando il materiale. Dopo l'uscita dal contesto
             # e la registrazione dello snapshot, riprova la consegna: il
             # Controllore la accoda solo se l'episodio è davvero terminale.
-            if avviata and attivita_tipo == "giardino" and decisione_registrata:
+            if avviata and attivita_tipo == "giardino" and ctrl is not None:
                 try:
+                    episode_id_report = str(getattr(event, "episode_id", "") or "")
                     episodio_report = getattr(self.azioni, "episode", None)
-                    if isinstance(episodio_report, dict):
+                    if (episode_id_report
+                            and isinstance(episodio_report, dict)
+                            and str(episodio_report.get("id") or "") == episode_id_report):
                         ctrl._pubblica_report_tempo_libero(episodio_report)
+                    else:
+                        LOGGER.warning(
+                            "Retry report Giardino ignorato: episodio corrente diverso "
+                            "(atteso=%s; corrente=%s)",
+                            episode_id_report[:12],
+                            str(episodio_report.get("id") or "")[:12]
+                            if isinstance(episodio_report, dict) else "assente",
+                        )
                 except Exception:  # noqa: BLE001 — il report non blocca AFK
                     LOGGER.exception("Report Giardino post-consultazione non accodato")
 
