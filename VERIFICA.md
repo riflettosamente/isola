@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `3557156ffc2836cbd6649d2e5403c08631a64833`.
+**Snapshot codice verificato:** `d48b2b8abd5e910360355cac2262c92e26714b2d`.
 **Ultimo passaggio:** Passaggio 126, annotazione autonoma nel Registro delle Sensazioni.
 
 | File | Versione | Blob SHA |
@@ -3604,8 +3604,8 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 ## PASSAGGIO 126 — APPUNTI AUTONOMI NEL REGISTRO DELLE SENSAZIONI (23-12-2026)
 
 - `isola_pianificatore.py` 0.18.9: aggiunto l'intento AFK `annota_sensazione`, distinto da `crea_suggestione` e `consulta`. Il prompt chiarisce che l'appunto può restare autonomo e non deve diventare una suggestione o un racconto.
-- `isola_cognitive_engine.py` 0.9.51: aggiunto `elabora_appunto_sensazione()`, che usa il dossier personale in sola lettura e l'interprete già esistente. Può proporre una nuova scheda o un'aggiunta a una sensazione esistente; l'ID di aggiornamento è verificato rispetto all'elenco disponibile.
-- `isola_customtkinter.pyw` 1.8.49: il worker AFK instrada l'intento verso il Registro delle Sensazioni, conserva il contenuto precedente quando aggiorna una scheda e registra l'operazione.
+- `isola_cognitive_engine.py` 0.9.52: aggiunto `elabora_appunto_sensazione()`, che usa il dossier personale in sola lettura e l'interprete già esistente. Prima di scegliere se aggiornare una scheda, Isola riceve titolo e contenuto degli appunti attivi; l'ID di aggiornamento è verificato rispetto all'elenco disponibile.
+- `isola_customtkinter.pyw` 1.8.50: il worker AFK instrada l'intento verso il Registro delle Sensazioni, legge il contenuto delle schede attive per consentire aggiornamenti pertinenti, conserva il testo precedente e registra l'operazione.
 - `isola_giardino.py` 1.36.1: il registro Attività ammette creazione e aggiornamento delle sensazioni.
 - `isola_finestra_qt_modificato.py` 1.8.34: il pannello Attività distingue annotazione in corso, appunto salvato e indisponibilità.
 - Gli appunti restano materiali autonomi. Non vengono convertiti automaticamente in suggestioni o manoscritti.
