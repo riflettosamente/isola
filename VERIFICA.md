@@ -30,7 +30,8 @@
 - `isola_customtkinter.pyw` 1.8.57: il worker sceglie l'applicatore mirato o integrale in base alla proposta autoriale. Il successivo confronto comparativo riutilizza il flusso esistente e rilegge l'intero manoscritto; non parte una seconda riscrittura automatica.
 - Nessun nuovo modulo, archivio parallelo, modifica alle temperature o cambiamento alle regole delle Note di Emi.
 - Commit snapshot sorgenti: `35cc2f1273d70f953ff37a878fc240ffaec15574`. Blob: cognitive engine `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36`; Giardino `7bca6ee3f265a983564d1d02b1b9dde2561487e1`; shell `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8`.
-- Verifiche: refetch GitHub e controlli statici testuali mirati da completare sullo snapshot finale. Non sono ancora eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio.
+- Refetch GitHub finale dei cinque file interessati e 14 controlli statici testuali mirati superati (14/14): versioni, riferimenti SHA, scelta autoriale, progressivo univoco, verifica degli offset e degli hash, sostituzione per slice, conservazione/traslazione dei riferimenti, rollback, dispatch del worker, confronto integrale e allineamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 147 — pulizia degli artefatti incompleti e diagnostica degli snapshot (23-12-2026)
 
