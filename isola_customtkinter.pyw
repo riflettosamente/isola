@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.52
+version: 1.8.53
+
+1.8.53 — FASI NARRATIVE SEPARATE
+  Dopo il salvataggio del dossier di ideazione il worker termina la consultazione;
+  la scrittura del manoscritto avviene in una successiva attività del Giardino.
 
 1.8.52 — REPORT E GATE DELLE OPERAZIONI DEL GIARDINO
   Il worker dichiara gli esiti non disponibili per appunti e immagini;
@@ -2059,76 +2063,11 @@ class CicloPonte:
                                 "IDEAZIONE_RACCONTO_SALVATA", materiale, titolo,
                                 fase=applicazione_ideazione.get("fase", "BOZZETTO"),
                                 gia_applicata=bool(applicazione_ideazione.get("gia_applicata")),
-                                operazione="Dossier ideativo conservato in ideazione.md. Isola può ora iniziare il manoscritto nella stessa consultazione.",
+                                operazione="Dossier ideativo conservato in ideazione.md. La scrittura inizierà in una successiva consultazione, dopo una nuova rilettura del progetto.",
                             )
-                            # Primo passaggio immediato: la fase BOZZETTO è
-                            # stata salvata e riletta dall'Archivio; il gate
-                            # SHA dell'applicazione protegge il manoscritto.
-                            if not annullata():
-                                contesto_prima_scrittura = archivio.leggi_racconto(identificativo)
-                                contesto_prima_scrittura["sola_lettura"] = True
-                                dossier_prima_scrittura = None
-                                if callable(prepara_materiali) and not annullata():
-                                    try:
-                                        dossier_prima_scrittura = prepara_materiali(titolo)
-                                    except Exception:
-                                        LOGGER.exception("Materiali interiori per il primo passaggio non disponibili")
-                                scrittore_iniziale = getattr(self.cognizione, "scrivi_passaggio_racconto", None)
-                                proposta_iniziale = (
-                                    scrittore_iniziale(
-                                        contesto_prima_scrittura,
-                                        dossier_prima_scrittura,
-                                        cancel_check=annullata,
-                                        afk_giardino=True,
-                                    )
-                                    if callable(scrittore_iniziale) and not annullata() else None
-                                )
-                                if not proposta_iniziale and not annullata():
-                                    LOGGER.warning("Primo passaggio narrativo non disponibile: %s", titolo)
-                                    pubblica(
-                                        "PRIMO_PASSAGGIO_NON_DISPONIBILE", materiale, titolo,
-                                        dettaglio="Il primo passaggio non ha prodotto un testo valido; controllare il log per la causa.",
-                                    )
-                                if proposta_iniziale and not annullata():
-                                    salvataggio_iniziale = esegui_operazione_giardino(
-                                        archivio.applica_passaggio_racconto,
-                                        contesto_prima_scrittura,
-                                        proposta_iniziale,
-                                    )
-                                    esegui_operazione_giardino(
-                                        archivio.registra_attivita_isola,
-                                        operazione="SCRITTURA_RACCONTO",
-                                        materiale="RACCONTO",
-                                        identificativo=identificativo,
-                                        titolo=titolo,
-                                        esito=(
-                                            "Primo passaggio aggiunto al manoscritto; versione precedente "
-                                            + str(salvataggio_iniziale.get("versione_precedente") or "")
-                                            + " conservata."
-                                        ),
-                                        dettagli=(
-                                            str(proposta_iniziale.get("motivazione") or "")
-                                            + "\nPunto di ripresa: "
-                                            + str(proposta_iniziale.get("punto_ripresa") or "")
-                                        ),
-                                        episode_id=episode_id,
-                                    )
-                                    aggiorna_risultato_giardino(
-                                        "Primo passaggio scritto e salvato nel manoscritto di "
-                                        + titolo
-                                        + " (fase "
-                                        + str(salvataggio_iniziale.get("fase") or "SCRITTURA")
-                                        + ")."
-                                    )
-                                    pubblica(
-                                        "PRIMO_PASSAGGIO_SCRITTO", materiale, titolo,
-                                        versione_precedente=salvataggio_iniziale.get("versione_precedente", ""),
-                                        fase=salvataggio_iniziale.get("fase", "SCRITTURA"),
-                                        motivazione=proposta_iniziale.get("motivazione", ""),
-                                        punto_ripresa=proposta_iniziale.get("punto_ripresa", ""),
-                                        operazione="Il primo passaggio è stato scritto e salvato nel manoscritto. La rilettura critica resta un intervento successivo.",
-                                    )
-                                elif not annullata():
+                            # L'ideazione è una fase autonoma: il manoscritto resta intatto.
+                            # La scrittura inizierà in una successiva consultazione del Giardino.
+                    elif not annullata():
                                     pubblica(
                                         "PRIMO_PASSAGGIO_NON_DISPONIBILE", materiale, titolo,
                                         dettaglio="L'ideazione è stata salvata, ma il primo passaggio non è stato completato. Il progetto resta in BOZZETTO.",
