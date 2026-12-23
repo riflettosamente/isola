@@ -4684,7 +4684,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "corpo": "si" | "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
-            'stringa vuota se no"}\n'
+            'stringa vuota se no"\n'
             f"Tonalita note: {emozioni}.\n"
             f"Spinte note: {spinte}.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
@@ -4731,7 +4731,7 @@ class Cognizione(IsolaCognitiveEngine):
                 "stata dichiarata irrisolvibile; margine = ha sfiorato il "
                 "tema senza muoverlo; nessuno = non l'ha toccata."
             )
-        system_prompt += "\nSolo JSON, senza spiegazioni, senza markdown."
+        system_prompt += "\nChiudi l'oggetto JSON con } dopo tutti i campi richiesti. Solo JSON, senza spiegazioni, senza markdown."
         user_content = f"Pensiero di Isola:\n{text[:800]}"
         if story_context:
             user_content += (
