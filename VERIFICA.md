@@ -1,15 +1,15 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `6fe06a953c75b2b73d3a4464ae595ebb355fc117` (Markdown durante lo streaming chat, Passaggio 109).
-**Ultimo passaggio:** Passaggio 109, formattazione Markdown progressiva durante lo streaming chat.
+**Snapshot codice verificato:** `3f71e5eada5656c4930525c22b2565e3c3d16af7` (sintesi dei desideri più articolate, Passaggio 110).
+**Ultimo passaggio:** Passaggio 110, sintesi dei desideri più articolate.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.43 | `713ee4ba20d9878254890b9e93d064717803e7a6` |
+| `isola_cognitive_engine.py` | 0.9.44 | `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab` |
 | `isola_finestra_qt_modificato.py` | 1.8.29 | `287b329a9fa758c1579ade6cf7d1714f9b965f09` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
 | `isola_controllore.py` | 1.8.6 | `acb70198c37ef4738b6422656bd1496211d1f036` |
@@ -19,6 +19,18 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 110 — desideri più articolati e meno telegrafici (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.44, blob `7e9534fe1b78ac3cb95a8f2d7451790a9d10dcab`: il validatore `_is_micro_desire()` ammette ora 18-30 parole e massimo 220 caratteri.
+- Lo schema JSON e le istruzioni dell'interprete chiedono una frase completa in prima persona: deve chiarire che cosa Isola desidera e sviluppare il significato, il legame o il motivo soltanto quando emerge dal pensiero originale. Devono restare i particolari riconoscibili, senza aggiungere motivazioni o allungare artificialmente la frase.
+- Il testo nello stato interiore non viene più tagliato a 140 caratteri: il limite è portato a 220, coerente con la nuova lunghezza massima.
+- Le INTUIZIONI restano invariate a 7-14 parole e massimo 120 caratteri. Non vengono riscritte le tracce DESIDERIO già presenti; il nuovo formato si applica ai desideri generati dai cicli successivi.
+- Nessuna nuova chiamata LLM, nessun worker e nessuna modifica alla UI.
+- Snapshot sorgente: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7`.
+- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento della documentazione.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La qualità delle nuove formulazioni va verificata osservando i prossimi desideri prodotti da Gemma4 locale.
 
 ## Passaggio 108 — sintesi dei desideri più chiare (23-12-2026)
 
