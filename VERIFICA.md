@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `59360a9df7f3077e49dad89cabecd7fabd8dac72`.
-**Ultimo passaggio:** Passaggio 145, integrità dei collegamenti, normalizzazione dei fine riga e rollback della revisione.
+**Snapshot codice verificato:** `ae4039af8ff7c3a90114d0192a678ab6ed665f31`.
+**Ultimo passaggio:** Passaggio 146, pulizia degli snapshot non coerenti e integrità dei collegamenti della scaletta.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
-| `isola_finestra_qt_modificato.py` | 1.8.46 | `60582a60fa4d0e4ad8379dabc0bc683085be9935` |
-| `isola_giardino.py` | 1.40.0 | `c1f1013ad13976df0ab3af18ef5ff5b4d792e301` |
+| `isola_finestra_qt_modificato.py` | 1.8.47 | `95b9391f0cee6a25e254f5ede94b9a161861fd2b` |
+| `isola_giardino.py` | 1.41.0 | `04015df71ee3422c3efcbd4380197383baf5e75a` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -19,6 +19,17 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+
+
+## Passaggio 146 — pulizia degli snapshot e integrità dei collegamenti della scaletta (23-12-2026)
+
+- `isola_giardino.py` 1.41.0: se lo snapshot creato prima di una revisione integrale manca o non coincide con il manoscritto verificato, il metodo tenta di rimuovere sia il file snapshot sia la relativa nota prima di sollevare l'errore. Se la pulizia incontra un errore, lo segnala esplicitamente come pulizia incompleta senza proseguire con la revisione.
+- In `applica_passaggio_racconto()`, i riferimenti di sezione precedenti vengono prima validati per tipo degli offset, intervallo, ID e SHA-256; fra quelli validi viene mantenuto il primo in ordine storico e vengono scartati gli intervalli duplicati o sovrapposti. Gli intervalli adiacenti restano validi.
+- `isola_finestra_qt_modificato.py` 1.8.47: la firma della cache della scheda Scaletta include anche `blocchi_sezione_invalidati`, così un cambiamento del solo flag provoca il ridisegno del messaggio.
+- Snapshot codice: commit `ae4039af8ff7c3a90114d0192a678ab6ed665f31`. Blob Giardino `04015df71ee3422c3efcbd4380197383baf5e75a`; blob Qt `95b9391f0cee6a25e254f5ede94b9a161861fd2b`.
+- Verifiche previste dopo refetch: controlli testuali su pulizia dei due residui, gestione dell'errore di pulizia, validazione SHA, deduplicazione/sovrapposizione, intervalli adiacenti, firma UI, versioni e documenti.
+- Non dichiarare eseguiti test Python, fault-injection, test UI o runtime Windows/Qt finché non vengono effettivamente svolti.
 
 ## Passaggio 139 — consolidamento della persistenza del Giardino (23-12-2026)
 
