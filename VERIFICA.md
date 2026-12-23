@@ -1,24 +1,44 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `c1509393d56c46c98bd3d5d627fc08356a502f3f` (correzione Passaggio 104).
-**Ultimo passaggio:** Passaggio 104, correzione SyntaxError nel prompt di validazione racconto.
+**Snapshot codice verificato:** `eebc64f3cee945d71780cfe343fcc87a22771c15` (separazione semantica Passaggio 105).
+**Ultimo passaggio:** Passaggio 105, riconoscimento e archiviazione distinti di desideri e intuizioni.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.40 | `296d250013f6cfc7ae4d2d8cd43936a982214517` |
 | `isola_pianificatore.py` | 0.18.4 | `86171cd9833929d4437a5de1cdb1ae7c35f733af` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.40 | `978de3e51e682c34614c56b11f620454f383646e` |
-| `isola_finestra_qt_modificato.py` | 1.8.27 | `2653cdef7bac15a6908c7453b6288a6bac1ae2f4` |
+| `isola_cognitive_engine.py` | 0.9.41 | `614e154354cad2f5526e0338188947b44ff94311` |
+| `isola_finestra_qt_modificato.py` | 1.8.28 | `165fa0b667197ea261e5224ec7ee58b9218c67eb` |
 | `isola_giardino.py` | 1.35.0 | `d77168218e117b48b440715185074d3c4bc10219` |
-| `isola_controllore.py` | 1.8.4 | `b563c1853a152896843dccacd7079a3dc66035b7` |
+| `isola_controllore.py` | 1.8.5 | `4dea20d23edbbb0d899d7b18a5909d1811071770` |
 | `isola_customtkinter.pyw` | 1.8.40 | `9940551d3129ed5cef6cec93bba3320c015e62b8` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `97cec7ba9b707ff4048fcf7a4136ff0c8a9edbac` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 105 — separazione semantica di desideri e intuizioni (23-12-2026)
+
+**Codice aggiornato:**
+- `isola_cognitive_engine.py` 0.9.41, blob `614e154354cad2f5526e0338188947b44ff94311`.
+- `isola_controllore.py` 1.8.5, blob `4dea20d23edbbb0d899d7b18a5909d1811071770`.
+- `isola_finestra_qt_modificato.py` 1.8.28, blob `165fa0b667197ea261e5224ec7ee58b9218c67eb`.
+- Snapshot del codice: `eebc64f3cee945d71780cfe343fcc87a22771c15`.
+
+**Comportamento:**
+- L'interprete semantico restituisce due booleani indipendenti: `ha_intuizione` e `ha_desiderio`. Entrambi possono essere veri nello stesso pensiero.
+- Ogni dimensione ha una propria sintesi breve in prima persona (4-9 parole, massimo 80 caratteri); una sintesi non valida annulla soltanto la relativa traccia.
+- Il Motore Cognitivo salva record distinti nello stesso JSONL storico, con `trace_type=INTUIZIONE` oppure `trace_type=DESIDERIO`. Il consolidamento confronta soltanto record dello stesso tipo.
+- `category_free` non decide più da solo il tipo dei record nuovi. Il tipo esplicito prevale; i record storici senza `trace_type` mantengono il riconoscimento legacy basato su `category`/`category_free`.
+- Il TAB Intuizioni e il TAB Desideri, il Controllore e le statistiche distinguono i due tipi. Il recupero della traccia interna usata come intuizione seleziona soltanto record INTUIZIONE; stato interiore e materiali narrativi mantengono entrambi con etichette corrette.
+- Nessuna seconda chiamata LLM, nessun worker aggiuntivo e nessuna migrazione automatica dei record storici ambigui.
+
+**Controlli effettuati:** refetch GitHub dei tre sorgenti e dei documenti; controlli testuali mirati su prompt, parsing, validazione, doppio salvataggio, separazione del consolidamento, compatibilità legacy, filtri UI/Controllore e versioni/blob.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test su JSONL reale, UI o runtime Windows/LM Studio. I record storici ambigui non vengono riclassificati automaticamente perché le sole etichette legacy non consentono di stabilire con certezza se fossero desideri o intuizioni.
 
 ## Passaggio 104 — correzione SyntaxError nel prompt di validazione racconto (23-12-2026)
 
