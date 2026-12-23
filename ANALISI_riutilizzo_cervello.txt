@@ -1,6 +1,6 @@
-version: 3.85.0
+version: 3.86.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.85.0 — 23-12-2026
+Versione: 3.86.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -3974,3 +3974,14 @@ visualizzazione diretta e documentazione.
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici,
 test UI o runtime Windows/LM Studio. La qualità della prima persona e la
 resa delle schede devono essere verificate con Gemma4 locale.
+
+
+PASSAGGIO 99 — INTUIZIONI BREVI E NON INFERITE (23-12-2026)
+
+- `isola_cognitive_engine.py` 0.9.37: l'interprete deve condensare il pensiero in una sola frase intuitiva in prima persona, idealmente 8-18 parole e massimo 110 caratteri. Il testo viene validato e limitato sul confine di parola.
+- Una sintesi assente o non valida non viene sostituita dal pensiero originale: in quel caso non nasce una nuova intuizione. Il salvataggio richiede una sintesi valida anche prima di entrare nel consolidamento.
+- Le intuizioni già archiviate restano inalterate; il consolidamento conserva la formulazione esistente. Nessuna migrazione retroattiva del file JSONL.
+- Il tab Intuizioni non cambia: mostra il testo persistito. Non sono stati aggiunti passaggi LLM o nuovi worker.
+- Snapshot sorgente: commit `5b487d0270eb3fbadbe8e446a861d796eb902a7b`.
+- Verificato tramite refetch GitHub: prompt, limite 110, validazione, gate di archiviazione e assenza del fallback sul pensiero esteso.
+- Non eseguiti test Python, automatici, UI, LM Studio o runtime Windows.
