@@ -1695,6 +1695,7 @@ class Controllore:
                                frase: str, avviata: bool = False,
                                motivo: str = "", motivazione: str = "",
                                causa_tecnica: str = "",
+                               azione_richiesta: bool = False,
                                mantenuta: bool = False,
                                episode_id: str = "") -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
@@ -1717,8 +1718,10 @@ class Controllore:
         elif motivo:
             stato, riga_avvio = ("attività non partita",
                                  f"non partita ({str(motivo)[:60]})")
+        elif not azione_richiesta:
+            stato, riga_avvio = "riposo scelto", "non avviata (scelta autonoma)"
         else:
-            stato, riga_avvio = "nessuna attività", "nessuna attivita"
+            stato, riga_avvio = "attività non partita", "non partita (condizione operativa)"
         righe_decisione = [
             f"Decisione AFK: {etichetta}",
             f"Attivita': {str(attivita or 'nessuna').strip()}",
