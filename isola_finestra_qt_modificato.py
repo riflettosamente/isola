@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.43
+version: 1.8.44
+
+1.8.44 — CONSULTAZIONE DELLA SCALETTA NARRATIVA
+  Il GdP mostra parti, stati e sintesi della scaletta persistente in sola lettura;
+  l'aggiornamento segue il racconto selezionato senza intervenire sulle scelte autoriali.
 
 1.8.43 — FEEDBACK VIVO DELLE NOTE DI EMI
   La scheda aggiorna lo stato di lettura e valutazione senza ricaricare il manoscritto;
@@ -1157,6 +1161,7 @@ class FinestraQt(QMainWindow):
 
         self._firma_attivita_isola_giardino = None
         self._firma_note_emi_giardino = None
+        self._firma_scaletta_giardino = None
         self._timer_attivita_giardino = QTimer(self)
         self._timer_attivita_giardino.setInterval(500)
         self._timer_attivita_giardino.timeout.connect(
@@ -1972,9 +1977,15 @@ class FinestraQt(QMainWindow):
         self.tabs_giardino = QTabWidget()
         self.diario_giardino = QTextEdit()
         self.diario_giardino.setReadOnly(True)
+        self.scaletta_giardino = QTextEdit()
+        self.scaletta_giardino.setReadOnly(True)
+        self.scaletta_giardino.setPlaceholderText(
+            "La scaletta narrativa di Isola apparirà qui quando sarà stata definita."
+        )
         self.note_giardino = QTextEdit()
         self.note_giardino.setReadOnly(True)
         self.tabs_giardino.addTab(self.diario_giardino, "Diario")
+        self.tabs_giardino.addTab(self.scaletta_giardino, "Scaletta")
         self.tabs_giardino.addTab(self.note_giardino, "Note di Emi")
         self.concludi_confronto_note_btn = QPushButton("Segna confronto come concluso (facoltativo)")
         self.concludi_confronto_note_btn.clicked.connect(self._concludi_confronto_note_giardino)
@@ -3244,6 +3255,96 @@ class FinestraQt(QMainWindow):
             + "</body></html>"
         )
 
+    def _html_scaletta_giardino(self, metadati: dict) -> str:
+        """Mostra la scaletta autoriale conservata nei metadati, senza modificarla."""
+        import html as _html
+
+        scaletta = metadati.get("scaletta_narrativa")
+        if not isinstance(scaletta, list) or not scaletta:
+            contenuto = (
+                '<div style="background:#202a34; border:1px solid #34414d; '
+                'border-radius:9px; padding:16px; color:#aab5c0; line-height:1.55;">'
+                "Isola non ha ancora definito una scaletta persistente per questo racconto. "
+                "Potrà ricavarla dal dossier di ideazione e dal manoscritto quando riprenderà "
+                "la scrittura. La struttura resta una sua scelta autoriale.</div>"
+            )
+            totale = 0
+            completate = 0
+        else:
+            colori = {
+                "DA_SCRIVERE": ("DA SCRIVERE", "#9aa8b8", "#2a323c"),
+                "BOZZA": ("BOZZA", "#e0a84e", "#3a2e1a"),
+                "RIVISTA": ("RIVISTA", "#83b9e8", "#203447"),
+                "COMPLETATA": ("COMPLETATA", "#7cd4a0", "#20382e"),
+            }
+            schede = []
+            completate = 0
+            voci = [x for x in scaletta if isinstance(x, dict)]
+            for indice, voce in enumerate(voci, 1):
+                stato = str(voce.get("stato") or "DA_SCRIVERE").upper()
+                etichetta, colore, sfondo = colori.get(
+                    stato, (stato.replace("_", " "), QT_MUTED, QT_AREA)
+                )
+                if stato == "COMPLETATA":
+                    completate += 1
+                titolo = _html.escape(str(voce.get("titolo") or f"Parte {indice}"))
+                sintesi = str(voce.get("sintesi") or "").strip()
+                sintesi_html = (
+                    '<div style="color:#dce4eb; font-size:12px; line-height:1.55; '
+                    'margin-top:9px; white-space:pre-wrap;">'
+                    + _html.escape(sintesi) + "</div>"
+                    if sintesi else
+                    '<div style="color:#8792a0; font-size:11px; font-style:italic; margin-top:8px;">'
+                    "Non ancora sviluppata.</div>"
+                )
+                schede.append(
+                    '<table width="100%" cellspacing="0" cellpadding="0" '
+                    'style="background:#202a34; border:1px solid #34414d; '
+                    'border-radius:9px; margin:0 0 10px 0;"><tr><td style="padding:13px 14px;">'
+                    '<table width="100%" cellspacing="0" cellpadding="0"><tr>'
+                    '<td style="color:#e9eef3; font-size:13px; font-weight:700;">'
+                    + titolo + "</td>"
+                    '<td align="right"><span style="background:' + sfondo
+                    + "; color:" + colore
+                    + '; border-radius:5px; padding:4px 7px; font-size:10px; font-weight:700;">'
+                    + _html.escape(etichetta) + "</span></td></tr></table>"
+                    + sintesi_html + "</td></tr></table>"
+                )
+            totale = len(voci)
+            contenuto = "".join(schede) or (
+                '<div style="color:#8792a0;">La scaletta non contiene ancora parti leggibili.</div>'
+            )
+        aggiornamento = _html.escape(
+            _data_leggibile(metadati.get("scaletta_aggiornata_il"))
+        )
+        riepilogo = (
+            f"{completate} di {totale} parti completate"
+            if totale else "In attesa della prima scaletta"
+        )
+        return (
+            '<html><head><meta charset="utf-8"></head>'
+            '<body style="background:#161b21; color:#e9eef3; '
+            'font-family:Segoe UI, Noto Sans, sans-serif; margin:0; padding:14px;">'
+            f'<div style="color:{QT_ACCENTO}; font-size:17px; font-weight:700; '
+            'margin:2px 2px 5px 2px;">Struttura del racconto</div>'
+            f'<div style="color:#aab5c0; font-size:11px; margin:0 2px 15px 2px;">'
+            f'{_html.escape(riepilogo)}'
+            + (f" · Aggiornata: {aggiornamento}" if aggiornamento != "—" else "")
+            + "</div>" + contenuto + "</body></html>"
+        )
+
+    def _aggiorna_scaletta_giardino(self, metadati: dict) -> None:
+        """Aggiorna la scheda solo quando cambia la scaletta persistente."""
+        widget = getattr(self, "scaletta_giardino", None)
+        if widget is None:
+            return
+        scaletta = metadati.get("scaletta_narrativa")
+        firma = repr((scaletta, metadati.get("scaletta_aggiornata_il")))
+        if firma == getattr(self, "_firma_scaletta_giardino", None):
+            return
+        widget.setHtml(self._html_scaletta_giardino(metadati))
+        self._firma_scaletta_giardino = firma
+
     def _html_note_emi_giardino(self, testo: str, registro: list) -> str:
         """Mostra note originali e valutazioni di Isola senza alterare i dati."""
         import html as _html
@@ -3394,6 +3495,7 @@ class FinestraQt(QMainWindow):
         try:
             racconto = archivio.leggi_racconto(rid)
             meta = racconto.get("metadati") or {}
+            self._aggiorna_scaletta_giardino(meta)
             registro = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
             testo = str(racconto.get("note_emi") or "")
             firma = repr((testo, registro))
@@ -3414,8 +3516,12 @@ class FinestraQt(QMainWindow):
             self.titolo_racconto_giardino.setText("TELA BIANCA")
             self.fase_racconto_giardino.setText("Nessun manoscritto selezionato")
             self.descrizione_racconto_giardino.clear()
-            for w in (self.manoscritto_giardino, self.diario_giardino, self.note_giardino):
+            for w in (
+                self.manoscritto_giardino, self.diario_giardino,
+                self.scaletta_giardino, self.note_giardino,
+            ):
                 w.clear()
+            self._firma_scaletta_giardino = None
             self.concludi_confronto_note_btn.setVisible(False)
             self._aggiorna_controlli_lavoro_racconto()
             return
@@ -3430,6 +3536,8 @@ class FinestraQt(QMainWindow):
             )
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
             self.diario_giardino.setHtml(self._html_diario_giardino(racconto["diario"]))
+            self._firma_scaletta_giardino = None
+            self._aggiorna_scaletta_giardino(meta)
             registro_note = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
             testo_note = str(racconto.get("note_emi") or "")
             self.note_giardino.setHtml(
