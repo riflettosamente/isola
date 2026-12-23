@@ -1,6 +1,6 @@
-version: 4.27.0
+version: 4.28.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.27.0 — 23-12-2026
+Versione: 4.28.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `0b083f375a7882993d3190ecfe6217cc7b3f6e8d` su `main`.
+- Snapshot del codice analizzato: commit `5f29b9a6a75a12eb7f528f20c82337ff1be9e7f2` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 
@@ -4343,3 +4343,10 @@ La causa del mancato funzionamento di rotella e click era il timer GUI: ogni 150
 La correzione porta il timer a 500 ms e separa l'aggiornamento della card di stato dalla ricostruzione della cronologia. La lista viene ricostruita soltanto quando cambia la firma dei record. Durante un aggiornamento necessario, viene conservata la selezione tramite una chiave composta dai dati del record e ripristinata la posizione della scrollbar. La selezione singola e il focus tastiera sono espliciti; il segnale `itemClicked` richiama direttamente il caricamento dei dettagli.
 
 File: `isola_finestra_qt_modificato.py` 1.8.42. Snapshot sorgente: commit `b3e9823fa2de48cf7c111a6bde1a16ffbea5c3fe`, blob `560a1eff439d31043cd979aa43e2d6cbcf2ed0c5`. Modifica limitata alla UI; nessuna modifica al registro dati o al worker del Giardino.
+
+
+PASSAGGIO 140 — RIMOZIONE DELLA DOPPIA IDEAZIONE DAL PROMPT NARRATIVO (23-12-2026)
+
+`isola_cognitive_engine.py` 0.9.58: `scrivi_passaggio_racconto()` riceve il dossier di ideazione una sola volta, nel blocco `STRUTTURA COMPLESSIVA DA RISPETTARE`. È stato eliminato il secondo blocco `DOSSIER DI IDEAZIONE`, che ripeteva integralmente lo stesso contenuto. Restano invariati manoscritto recente, riflessione autoriale, diario, note di Emi accolte, materiali interiori, istruzioni narrative e contratto JSON. L'intervento è limitato alla costruzione del prompt e non introduce nuove chiamate, worker o dipendenze.
+
+Snapshot sorgente: commit `5f29b9a6a75a12eb7f528f20c82337ff1be9e7f2`; blob `isola_cognitive_engine.py` `2891460133452f0f553c682f62c1b7a4d54674eb`. Verifica statica testuale tramite refetch GitHub; non eseguiti test Python, automatici, LM Studio o runtime Windows.
