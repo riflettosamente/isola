@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `f4e63cb0e659831186ce69f7d6ba5b10c97cb554`.
-**Ultimo passaggio:** Passaggio 149, inizializzazione anticipata delle cache del Giardino.
+**Snapshot codice verificato:** `2e3843d03f391dddf6e49c98c4d00e69f8ee6f60`.
+**Ultimo passaggio:** Passaggio 150, inizializzazione delle cache del Giardino all'inizio del costruttore.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,7 +10,7 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.61 | `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36` |
-| `isola_finestra_qt_modificato.py` | 1.8.48 | `78fa013efcc2f5dfe54895aa8769b30abb52d59c` |
+| `isola_finestra_qt_modificato.py` | 1.8.49 | `56aee86c703d6c08b1c5120747d7417ed31f9c7d` |
 | `isola_giardino.py` | 1.43.0 | `7bca6ee3f265a983564d1d02b1b9dde2561487e1` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.57 | `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8` |
@@ -21,6 +21,14 @@
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 
+
+## Passaggio 150 — inizializzazione delle cache del Giardino all'inizio del costruttore (24-12-2026)
+
+- isola_finestra_qt_modificato.py versione 1.8.49: le cinque cache del Giardino vengono inizializzate immediatamente dopo super().__init__(), prima della registrazione dei callback e della costruzione dell'interfaccia. In questo modo ogni percorso di costruzione o refresh trova gli attributi già disponibili.
+- I timer GUI restano avviati dopo self._costruisci(): non cambia la loro frequenza né il comportamento degli aggiornamenti periodici.
+- La modifica rende più forte e meno dipendente dall'ordine dei passaggi intermedi la correzione del Passaggio 149; non aggiunge worker, servizi o logica al Giardino.
+- Commit sorgente: 2e3843d03f391dddf6e49c98c4d00e69f8ee6f60. Blob Qt: 56aee86c703d6c08b1c5120747d7417ed31f9c7d.
+- Verifiche statiche testuali da refetch: versione, presenza unica delle cinque inizializzazioni, posizione prima dei callback e di self._costruisci(), timer ancora dopo la costruzione. Non eseguiti py_compile, ast.parse, test UI o runtime Windows/Qt.
 
 ## Passaggio 149 — inizializzazione delle cache del Giardino prima della UI (24-12-2026)
 
