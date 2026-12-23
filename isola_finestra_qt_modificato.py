@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.31
+version: 1.8.32
+
+1.8.32 — CREAZIONE DI NUOVE SUGGESTIONI AFK
+  Il pannello Attività mostra preparazione, salvataggio e indisponibilità
+  della creazione di una nuova suggestione autonoma.
 
 1.8.29 — MARKDOWN DURANTE LO STREAMING CHAT
   Il fumetto provvisorio rielabora il markup a ogni batch già previsto,
@@ -2405,6 +2409,17 @@ class FinestraQt(QMainWindow):
             elif stato_consultazione == "RIELABORAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
                     f"\n\nRielaborazione non disponibile: {consultazione.get('dettaglio', '')}"
+                )
+            elif stato_consultazione == "CREAZIONE_SUGGESTIONE_IN_CORSO":
+                dettaglio_consultazione = "\n\nIsola sta raccogliendo il proprio dossier per formulare una nuova suggestione."
+            elif stato_consultazione == "SUGGESTIONE_CREATA":
+                dettaglio_consultazione = (
+                    f"\n\nNuova suggestione salvata nel Giardino: {consultazione.get('titolo', '')}."
+                    " Il racconto non è stato avviato."
+                )
+            elif stato_consultazione == "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE":
+                dettaglio_consultazione = (
+                    f"\n\nNuova suggestione non creata: {consultazione.get('dettaglio', '')}"
                 )
             elif stato_consultazione == "VALUTAZIONE_NON_DISPONIBILE":
                 dettaglio_consultazione = (
