@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `b1b87d9ceed9dd090ce912fef3c89966cc8e7180` su `main`.
+- Snapshot del codice analizzato: commit `94a0ccdb47c9df9872b3086e79990fd56fb9217e` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 
@@ -4356,6 +4356,6 @@ PASSAGGIO 141 — JSON STRUTTURATO E RETRY CONTROLLATO PER IDEAZIONE E SCRITTURA
 
 `isola_cognitive_engine.py` 0.9.59: ideazione e scrittura narrativa usano ora `response_format` con JSON Schema strict. L'ideazione richiede i campi del dossier, inclusi personaggi come oggetti strutturati e questioni aperte come array; la scrittura richiede testo, motivazione, punto di ripresa e sezione sviluppata. Entrambi gli schemi rifiutano proprietà aggiuntive.
 
-Il retry è limitato a un solo tentativo aggiuntivo e si attiva esclusivamente quando la risposta segnala `finish_reason=length`. I budget passano da 1500 a 2400 token per l'ideazione e da 2200 a 3200 per la scrittura. Un JSON malformato senza segnale di troncamento non provoca un secondo giro. Il controllo di annullamento AFK viene verificato prima e dopo ciascuna chiamata. Le proposte restano non salvate fino al normale percorso esplicito di applicazione.
+Il retry è limitato a un solo tentativo aggiuntivo e si attiva esclusivamente quando la risposta segnala `finish_reason=length`, anche se il contenuto parziale sembra già un oggetto JSON estraibile. I budget passano da 1500 a 2400 token per l'ideazione e da 2200 a 3200 per la scrittura. Un JSON malformato senza segnale di troncamento non provoca un secondo giro. Il controllo di annullamento AFK viene verificato prima e dopo ciascuna chiamata. Le proposte restano non salvate fino al normale percorso esplicito di applicazione.
 
-`isola_llm.py` non cambia: il trasporto non-streaming già conserva `finish_reason` e il progetto già usa JSON Schema in una valutazione del Giardino. La compatibilità effettiva con la build locale di LM Studio e Gemma4 resta da provare in runtime. Snapshot sorgente `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`; blob `isola_cognitive_engine.py` `c78e188ad7d351494681c6e20cb34d6cbdd9844c`. Verifica statica testuale tramite refetch; nessun test Python o runtime eseguito.
+`isola_llm.py` non cambia: il trasporto non-streaming già conserva `finish_reason` e il progetto già usa JSON Schema in una valutazione del Giardino. La compatibilità effettiva con la build locale di LM Studio e Gemma4 resta da provare in runtime. Snapshot sorgente `b1b87d9ceed9dd090ce912fef3c89966cc8e7180`; blob `isola_cognitive_engine.py` `53697254bec2a8879aceb2f9da62ecb0db62e1c1`. Verifica statica testuale tramite refetch; nessun test Python o runtime eseguito.
