@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.9
+version: 1.8.10
 
 1.8.9 — REPORT GIARDINO RESILIENTE E CONTENUTO MULTILINEA
   Il report Giardino usa un fallback dai dati dell'episodio se manca
@@ -1030,7 +1030,7 @@ class Controllore:
         self._sintesi_fila: list[tuple[str, str, str]] = []  # [(id, testo, firma)]
         self._sintesi_in_corso: set[str] = set()      # prenotazioni per ID
         self._thread_sintesi: Optional[threading.Thread] = None
-        self._tentativi: dict[str, int] = {}     # id -> prove fatte (max3)
+        self._tentativi: dict[str, tuple[str, int]] = {}  # id -> (firma sorgente, prove)
 
     def _avvia_worker(
         self, target: Callable, *, args: tuple = (), name: str
@@ -1117,6 +1117,35 @@ class Controllore:
                     return False
             return bool(voce.get("nessuno"))
 
+    def sintesi_fallita(
+        self, traccia_id: str, testo_sorgente: str
+    ) -> bool:
+        """True quando i tentativi della sintesi corrente sono esauriti."""
+        tid = str(traccia_id or "")
+        firma = self._firma_sorgente_sintesi(testo_sorgente)
+        with self._mx_sintesi:
+            tentativo = self._tentativi.get(tid)
+            return bool(
+                isinstance(tentativo, tuple)
+                and len(tentativo) == 2
+                and tentativo[0] == firma
+                and tentativo[1] >= SINTESI_TENTATIVI
+            )
+
+    def _registra_tentativo_sintesi_locked(self, tid: str, firma: str) -> int:
+        """Incrementa i tentativi soltanto per la versione sorgente corrente."""
+        precedente = self._tentativi.get(tid)
+        conteggio = (
+            precedente[1]
+            if isinstance(precedente, tuple)
+            and len(precedente) == 2
+            and precedente[0] == firma
+            else 0
+        )
+        conteggio += 1
+        self._tentativi[tid] = (firma, conteggio)
+        return conteggio
+
     def _salva_sintesi_locked(self) -> None:
         """Scrive la cache. Il chiamante deve possedere _mx_sintesi."""
         tmp: Optional[Path] = None
@@ -1157,9 +1186,11 @@ class Controllore:
                     continue
                 if tid in cache:
                     cache.pop(tid, None)
-                    self._tentativi.pop(tid, None)
                     self._salva_sintesi_locked()
-                if self._tentativi.get(tid, 0) >= SINTESI_TENTATIVI:
+                tentativo = self._tentativi.get(tid)
+                if isinstance(tentativo, tuple) and tentativo[0] != firma:
+                    self._tentativi.pop(tid, None)
+                if self._tentativi.get(tid, ("", 0))[1] >= SINTESI_TENTATIVI:
                     continue
                 in_fila.add(tid)
                 self._sintesi_fila.append((tid, testo, firma))
@@ -1216,8 +1247,7 @@ class Controllore:
                     # Il successivo aggiornamento UI potrà ritentare,
                     # rispettando SINTESI_TENTATIVI.
                     with self._mx_sintesi:
-                        self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
-                        tentativo = self._tentativi[tid]
+                        tentativo = self._registra_tentativo_sintesi_locked(tid, firma)
                     LOGGER.warning(
                         "Sintesi desiderio %s troncata (finish_reason=length), "
                         "tentativo %d/%d",
@@ -1230,7 +1260,7 @@ class Controllore:
                 ).strip()
                 if not contenuto:
                     with self._mx_sintesi:
-                        self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                        self._registra_tentativo_sintesi_locked(tid, firma)
                     continue
                 risposta = " ".join(contenuto.split())
                 with self._mx_sintesi:
@@ -1241,7 +1271,7 @@ class Controllore:
                             "firma_sorgente": firma,
                             "data": time.strftime("%Y-%m-%d %H:%M:%S"),
                         }
-                        self._tentativi[tid] = SINTESI_TENTATIVI
+                        self._tentativi[tid] = (firma, SINTESI_TENTATIVI)
                         self._salva_sintesi_locked()
                         LOGGER.info("Desiderio %s: NESSUN DESIDERIO dichiarato",
                                     tid[:12])
@@ -1259,7 +1289,7 @@ class Controllore:
                                     risposta[:70])
             except Exception:      # noqa: BLE001 — il ciclo non muore
                 with self._mx_sintesi:
-                    self._tentativi[tid] = self._tentativi.get(tid, 0) + 1
+                    self._registra_tentativo_sintesi_locked(tid, firma)
                 LOGGER.exception("Sintesi desiderio %s fallita", tid[:12])
             finally:
                 with self._mx_sintesi:
