@@ -28,7 +28,7 @@
 - I DESIDERI restano invariati a 18-30 parole e massimo 220 caratteri. Lo stato interiore era già dimensionato a 220 caratteri nel Passaggio 110.
 - Nessuna modifica alla UI, al ciclo di selezione o archiviazione, ai record storici, al numero di chiamate LLM o ai worker. Le intuizioni già salvate non vengono riscritte.
 - Snapshot sorgente: commit `3785e916e44427cb4e4e0e1eba92f0cf1d525a5f`.
-- Refetch GitHub finale dei tre file e controlli testuali mirati: da completare.
+- Refetch GitHub finale dei tre file: blob verificati. Controlli testuali mirati: 9/9 superati.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La qualità delle nuove formulazioni va osservata nei prossimi cicli con Gemma4 locale.
 
