@@ -1,24 +1,33 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `36a31627784a2163d084f3261dd0ef0100c77091`.
-**Ultimo passaggio:** Passaggio 119, annullamento pulito, report del lavoro narrativo completo e stati UI del primo passaggio.
+**Snapshot codice verificato:** `4d8eb863248e4e6b216089b1a6ff6f1c72c6b869`.
+**Ultimo passaggio:** Passaggio 120, margine del contesto report AFK e conservazione degli a capo nel lavoro narrativo.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.41 | `ae4a24dcb0bfc13085db015eb6937db0b0b3f39e` |
+| `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.18.7 | `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.48 | `39fe883ddf4f16fd611646799999b094a0d18b14` |
 | `isola_finestra_qt_modificato.py` | 1.8.31 | `b93addd4f20d5929653fb29a600e34f40a9fb27c` |
 | `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
-| `isola_controllore.py` | 1.8.11 | `1138d9c020b4f902eae26bd19a51559b7eb1a702` |
+| `isola_controllore.py` | 1.8.12 | `4679edd41c5343d64c143ebf7279b8f7b0d88119` |
 | `isola_customtkinter.pyw` | 1.8.45 | `ad84387d7a4dcb119a60c18bc61e67bc2e540f0a` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 120 — margine del contesto AFK e testo narrativo multilinea (23-12-2026)
+
+- `isola_conversazione.py` 0.5.42, blob `e32a5457a1f650571e57ffa84c99b79d6aae2f39`: il contesto operativo dei turni `solo_isola=True` con `origine=report_afk` passa da 6000 a 9000 caratteri. Il limite generico di 1600 resta invariato per ogni altro turno.
+- `isola_controllore.py` 1.8.12, blob `4679edd41c5343d64c143ebf7279b8f7b0d88119`: `lavoro_narrativo` usa `_clip_testo_multilinea()` con il limite già previsto di 2000 caratteri, conservando i ritorni a capo come avviene per l'estratto del materiale consultato.
+- Non cambiano i contenuti sorgente, la sequenza del report, i limiti degli altri campi o il comportamento AFK.
+- Snapshot codice: commit `4d8eb863248e4e6b216089b1a6ff6f1c72c6b869`.
+- Refetch GitHub finale dei quattro file modificati e controlli testuali mirati da completare dopo l'aggiornamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 119 — annullamento pulito e report narrativo completo (23-12-2026)
 
