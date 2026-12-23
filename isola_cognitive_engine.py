@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.59
+version: 0.9.60
+
+0.9.60 — SCALETTA NARRATIVA E MEMORIA DELLE PARTI SVILUPPATE
+  Ogni passaggio aggiorna una scaletta persistente con stato e sintesi delle
+  parti; la scrittura successiva la usa insieme alla coda del manoscritto.
 
 0.9.59 — JSON STRUTTURATO E RETRY PER IDEAZIONE E SCRITTURA
   Ideazione e passaggi narrativi usano JSON Schema strict e ripetono
@@ -2692,6 +2696,17 @@ class IsolaCognitiveEngine:
         if isinstance(dossier, dict) and dossier.get("sola_lettura") is True:
             materiali = str(dossier.get("contesto") or "").strip()[:4500]
         ideazione = str(contesto.get("ideazione") or "").strip()[:4500]
+        scaletta_precedente = metadati.get("scaletta_narrativa")
+        if not isinstance(scaletta_precedente, list):
+            scaletta_precedente = []
+        scaletta_precedente = [
+            x for x in scaletta_precedente if isinstance(x, dict)
+        ][:16]
+        testo_scaletta_precedente = (
+            json.dumps(scaletta_precedente, ensure_ascii=False, indent=2)
+            if scaletta_precedente
+            else "Nessuna scaletta persistente: ricavala dal dossier di ideazione e dal manoscritto già scritto."
+        )
         riflessione_precedente = metadati.get("ultima_riflessione_autoriale")
         if not isinstance(riflessione_precedente, dict):
             riflessione_precedente = {}
@@ -2719,18 +2734,31 @@ class IsolaCognitiveEngine:
             "fatti da copiare né informazioni da attribuire a Emi. Non inventare ricordi "
             "reali o dichiarare come accaduti eventi immaginari. Il passaggio deve avere "
             "un'evoluzione narrativa riconoscibile e lasciare un punto naturale da cui "
-            "proseguire. Restituisci solo JSON con i campi: "
+            "proseguire. Aggiorna la scaletta narrativa dopo aver scritto: conserva gli ID "
+            "delle parti già sviluppate, salvo una vera necessità narrativa di riorganizzazione; "
+            "non perdere la loro memoria. Usa DA_SCRIVERE per le parti non ancora affrontate, "
+            "BOZZA per quelle in corso, RIVISTA per quelle rielaborate e COMPLETATA solo "
+            "quando la parte ha davvero esaurito la propria funzione. Per ogni parte già "
+            "sviluppata scrivi una sintesi concreta di 2-3 frasi, utile a ricordarne eventi, "
+            "decisioni, personaggi e fili ancora aperti. La scaletta può evolvere, non è un "
+            "vincolo rigido: se la storia cambia, adattala senza cancellare arbitrariamente "
+            "la memoria del testo già scritto. Restituisci solo JSON con i campi: "
             '{"testo":"solo il nuovo passaggio in Markdown, senza titolo generale",'
             '"motivazione":"perché questo passaggio è coerente con il racconto",'
             '"punto_ripresa":"cosa resta aperto per la prossima sessione",'
-            '"sezione_in_sviluppo":"parte della struttura sviluppata e sua funzione narrativa"}. '
+            '"sezione_in_sviluppo":"titolo e funzione della parte sviluppata",'
+            '"sezione_id":"ID stabile della parte sviluppata",'
+            '"scaletta_narrativa":[{"id":"parte-01","titolo":"titolo parte",'
+            '"stato":"DA_SCRIVERE|BOZZA|RIVISTA|COMPLETATA",'
+            '"sintesi":"2-3 frasi per le parti già sviluppate"}]}. '
             "Non dire che il testo è stato salvato o validato."
         )
         user_content = (
             f"Titolo: {titolo}\nFase: {fase}\n\nSTRUTTURA COMPLESSIVA DA RISPETTARE:\n"
             f"{ideazione or 'Struttura non disponibile: mantieni una progressione narrativa coerente.'}\n\n"
-            f"ULTIMA PARTE DELLA STRUTTURA SVILUPPATA: {str(metadati.get('ultima_sezione_sviluppata') or 'Nessuna parte ancora registrata.')}\n"
-            f"MANOSCRITTO ATTUALE:\n{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
+            f"SCALETTA NARRATIVA PERSISTENTE (memoria delle parti precedenti):\n{testo_scaletta_precedente}\n\n"
+            f"ULTIMA PARTE SVILUPPATA: {str(metadati.get('ultima_sezione_sviluppata') or 'Nessuna parte ancora registrata.')}\n"
+            f"MANOSCRITTO, ULTIMI 6500 CARATTERI:\n{manoscritto[-6500:]}\n\nULTIMA RIFLESSIONE AUTORIALE:\n"
             f"{testo_riflessione_precedente}\n"
             f"Punto di ripresa scelto: {str(metadati.get('punto_ripresa') or '')}\n"
             f"Prossima azione: {prossima_azione}\n\nDIARIO DI LAVORO:\n"
@@ -2750,10 +2778,30 @@ class IsolaCognitiveEngine:
                         "motivazione": {"type": "string"},
                         "punto_ripresa": {"type": "string"},
                         "sezione_in_sviluppo": {"type": "string"},
+                        "sezione_id": {"type": "string"},
+                        "scaletta_narrativa": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {"type": "string"},
+                                    "titolo": {"type": "string"},
+                                    "stato": {
+                                        "type": "string",
+                                        "enum": ["DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA"],
+                                    },
+                                    "sintesi": {"type": "string"},
+                                },
+                                "required": ["id", "titolo", "stato", "sintesi"],
+                                "additionalProperties": False,
+                            },
+                        },
                     },
                     "required": [
                         "testo", "motivazione", "punto_ripresa",
-                        "sezione_in_sviluppo",
+                        "sezione_in_sviluppo", "sezione_id", "scaletta_narrativa",
                     ],
                     "additionalProperties": False,
                 },
@@ -2811,16 +2859,57 @@ class IsolaCognitiveEngine:
         motivazione = str(dati.get("motivazione") or "").strip()[:1200]
         punto = str(dati.get("punto_ripresa") or "").strip()[:500]
         sezione = str(dati.get("sezione_in_sviluppo") or "").strip()[:500]
-        if not testo or len(testo) > 6000 or not motivazione or not punto or not sezione:
+        sezione_id = str(dati.get("sezione_id") or "").strip()
+        scaletta_raw = dati.get("scaletta_narrativa")
+        scaletta = []
+        ids_scaletta = set()
+        stati_scaletta = {"DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA"}
+        scaletta_valida = isinstance(scaletta_raw, list) and 1 <= len(scaletta_raw) <= 16
+        if scaletta_valida:
+            for voce in scaletta_raw:
+                if not isinstance(voce, dict):
+                    scaletta_valida = False
+                    break
+                voce_id = str(voce.get("id") or "").strip()
+                voce_titolo = str(voce.get("titolo") or "").strip()
+                stato = str(voce.get("stato") or "").strip().upper()
+                sintesi = str(voce.get("sintesi") or "").strip()
+                if (
+                    not voce_id or len(voce_id) > 40
+                    or not all(c.isalnum() or c in "_-" for c in voce_id)
+                    or voce_id in ids_scaletta or not voce_titolo or len(voce_titolo) > 140
+                    or stato not in stati_scaletta or len(sintesi) > 700
+                    or (stato != "DA_SCRIVERE" and len(sintesi) < 40)
+                ):
+                    scaletta_valida = False
+                    break
+                ids_scaletta.add(voce_id)
+                scaletta.append({
+                    "id": voce_id, "titolo": voce_titolo[:140],
+                    "stato": stato, "sintesi": sintesi[:700],
+                })
+        parte_corrente = next((x for x in scaletta if x["id"] == sezione_id), None)
+        precedenti_sviluppate = {
+            str(x.get("id") or "") for x in scaletta_precedente
+            if str(x.get("id") or "").strip()
+            and str(x.get("stato") or "").upper() != "DA_SCRIVERE"
+        }
+        if (
+            not testo or len(testo) > 6000 or not motivazione or not punto or not sezione
+            or not sezione_id or not scaletta_valida or parte_corrente is None
+            or parte_corrente["stato"] == "DA_SCRIVERE"
+            or not precedenti_sviluppate.issubset(ids_scaletta)
+        ):
             LOGGER_COGNIZIONE.warning(
-                "Passaggio narrativo incompleto o oltre i limiti: testo=%s, caratteri=%d, motivazione=%s, punto_ripresa=%s, sezione_in_sviluppo=%s",
-                bool(testo), len(testo), bool(motivazione), bool(punto), bool(sezione),
+                "Passaggio narrativo incompleto o oltre i limiti: testo=%s, caratteri=%d, motivazione=%s, punto_ripresa=%s, sezione_in_sviluppo=%s, scaletta_valida=%s",
+                bool(testo), len(testo), bool(motivazione), bool(punto), bool(sezione), scaletta_valida,
             )
             return None
         return {
             "id": identificativo, "titolo": titolo, "testo": testo,
             "motivazione": motivazione, "punto_ripresa": punto,
-            "sezione_in_sviluppo": sezione,
+            "sezione_in_sviluppo": sezione, "sezione_id": sezione_id,
+            "scaletta_narrativa": scaletta,
             "stato": "PASSAGGIO_NON_SALVATO",
             "richiede_salvataggio_esplicito": True,
         }
