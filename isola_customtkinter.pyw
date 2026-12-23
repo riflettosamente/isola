@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.39
+version: 1.8.40
 
 1.8.38 — MOTIVAZIONE DELLE DECISIONI AFK
   Conserva la motivazione di Gemma nella memoria AFK e distingue nel log
@@ -376,6 +376,28 @@ RINNOVO_TENTATIVO_S = 15.0
 LIMITE_RIGHE_ARCHIVI_EVENTI = 500
 
 
+def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
+    """Legge solo le ultime righe, procedendo all'indietro nel file."""
+    massimo = max(0, int(limite))
+    if massimo == 0:
+        return []
+    try:
+        with percorso.open("rb") as file:
+            posizione = file.seek(0, 2)
+            buffer = b""
+            righe = []
+            while posizione > 0 and len(righe) <= massimo:
+                blocco = min(8192, posizione)
+                posizione -= blocco
+                file.seek(posizione)
+                buffer = file.read(blocco) + buffer
+                righe = buffer.splitlines()
+            if posizione > 0 and righe:
+                righe = righe[1:]
+            return [riga.decode("utf-8") for riga in righe[-massimo:]]
+    except FileNotFoundError:
+        return []
+
 class CicloPonte:
     """Polling del ponte chat -> azioni. NESSUN widget, NESSUN Tkinter.
 
@@ -460,10 +482,7 @@ class CicloPonte:
             return
         nuova_riga = json.dumps(record, ensure_ascii=False)
         with self._lock_archivi_eventi:
-            try:
-                righe = percorso.read_text(encoding="utf-8").splitlines()
-            except FileNotFoundError:
-                righe = []
+            righe = _ultime_righe_file(percorso, limite - 1)
             righe = righe[-(limite - 1):] if limite > 1 else []
             righe.append(nuova_riga)
             testo = "\n".join(righe) + "\n"
