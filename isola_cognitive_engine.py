@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.55
+version: 0.9.56
+
+0.9.56 — DIAGNOSTICA DEL CICLO NARRATIVO
+  I limiti di lunghezza del manoscritto producono warning espliciti;
+  i log dei passaggi incompleti includono anche la sezione narrativa.
 
 0.9.55 — CICLO NARRATIVO STRUTTURATO E NOTE EMI FILTRATE
   L'ideazione precede la scrittura in una consultazione separata; ogni passaggio
@@ -2583,8 +2587,15 @@ class IsolaCognitiveEngine:
         fase = str(metadati.get("fase") or "").strip().upper()
         manoscritto = str(contesto.get("manoscritto") or "").strip()
         prossima_azione = str(metadati.get("prossimo_intervento_autoriale") or "continua_scrittura")
+        if len(manoscritto) > 20000:
+            LOGGER_COGNIZIONE.warning(
+                "Scrittura del racconto sospesa: manoscritto oltre il limite "
+                "(id=%s, caratteri=%d, massimo=20000)",
+                identificativo or "assente", len(manoscritto),
+            )
+            return None
         if (not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
-                or not manoscritto or len(manoscritto) > 20000):
+                or not manoscritto):
             return None
         if prossima_azione not in {"continua_scrittura", "approfondisci"}:
             return None
@@ -2674,8 +2685,8 @@ class IsolaCognitiveEngine:
         sezione = str(dati.get("sezione_in_sviluppo") or "").strip()[:500]
         if not testo or len(testo) > 6000 or not motivazione or not punto or not sezione:
             LOGGER_COGNIZIONE.warning(
-                "Passaggio narrativo incompleto o oltre i limiti: testo=%s, caratteri=%d, motivazione=%s, punto_ripresa=%s",
-                bool(testo), len(testo), bool(motivazione), bool(punto),
+                "Passaggio narrativo incompleto o oltre i limiti: testo=%s, caratteri=%d, motivazione=%s, punto_ripresa=%s, sezione_in_sviluppo=%s",
+                bool(testo), len(testo), bool(motivazione), bool(punto), bool(sezione),
             )
             return None
         return {
@@ -2702,8 +2713,15 @@ class IsolaCognitiveEngine:
         titolo = str(metadati.get("titolo") or "").strip()
         fase = str(metadati.get("fase") or "").strip().upper()
         manoscritto = str(contesto.get("manoscritto") or "").strip()
+        if len(manoscritto) > 20000:
+            LOGGER_COGNIZIONE.warning(
+                "Rilettura critica sospesa: manoscritto oltre il limite "
+                "(id=%s, caratteri=%d, massimo=20000)",
+                identificativo or "assente", len(manoscritto),
+            )
+            return None
         if (not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
-                or not manoscritto or len(manoscritto) > 20000):
+                or not manoscritto):
             return None
         if self._blocco_operazione_narrativa(
             operazione="Rilettura critica del manoscritto",
