@@ -2208,7 +2208,7 @@ class Controllore:
             if lavoro_narrativo:
                 parti.append(
                     "Lavoro narrativo effettivamente svolto dopo la consultazione, "
-                    "distinto dal materiale letto e dalla decisione iniziale:\\n"
+                    "distinto dal materiale letto e dalla decisione iniziale:\n"
                     + lavoro_narrativo
                 )
         parti.append(
@@ -2218,7 +2218,10 @@ class Controllore:
             "registrate nel TAB AZIONE. Se è presente il materiale del Giardino, "
             "menziona anche il tipo, il titolo e il contenuto effettivamente letto, "
             "senza confonderli con la decisione iniziale e senza attribuire a Isola "
-            "contenuti non presenti nell'estratto. Non formulare una nuova decisione "
+            "contenuti non presenti nell'estratto. Se è presente un lavoro narrativo "
+            "effettivamente svolto, riferisci anche progetto creato, ideazione salvata "
+            "e primo passaggio scritto soltanto quando risultano registrati. "
+            "Mantieni distinto il lavoro svolto dal materiale letto. Non formulare una nuova decisione "
             "e non aggiungere fatti, motivazioni, emozioni o dettagli assenti. "
             "Distingui lo stato di avvio dall'esito finale. L'episodio è un avanzamento narrativo "
             "simulato: non presentarlo come prova di movimento fisico, cambio "
