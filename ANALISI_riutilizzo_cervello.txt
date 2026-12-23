@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `fcd6699f7ae04ce9c2749d28ce317a0fede3fa50` su `main`, sorgenti del Passaggio 101.
+- Snapshot del codice analizzato: commit `7bb8e2b5b3169ebba14ef3314e330bdab21e7b9c` su `main`, sorgenti del Passaggio 101.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 STATO CORRENTE — PASSAGGIO 101
 
@@ -4016,10 +4016,11 @@ PASSAGGIO 100 — ROBUSTEZZA JSON, BUDGET TOKEN E ARCHIVI (23-12-2026)
 
 PASSAGGIO 101 — SELEZIONE DELLE MICRO-INTUIZIONI (23-12-2026)
 
-- Sorgente `isola_cognitive_engine.py` 0.9.39, commit `fcd6699f7ae04ce9c2749d28ce317a0fede3fa50`.
+- Sorgente `isola_cognitive_engine.py` 0.9.39, commit `7bb8e2b5b3169ebba14ef3314e330bdab21e7b9c`.
 - Il prompt semantico aggiunge il booleano esplicito `ha_intuizione`. Se false, la spinta e la sintesi vengono ignorate; il pensiero resta nello storico ordinario, senza creare o rinforzare una scheda.
 - La sintesi richiesta è una micro-intuizione di 4-9 parole e massimo 80 caratteri. Il parser non tronca: una sintesi non valida annulla anche l'esito positivo dichiarato dal modello.
 - Il prompt distingue percezione/descrizione/cronaca da dubbio, ipotesi, domanda o collegamento non ovvio. Il testo deve essere un lampo autonomo, non il riassunto del pensiero.
+- Prompt JSON finale: i campi opzionali di Giardino, Racconto e Traccia sono separati con virgole condizionali; la chiusura dell'oggetto non lascia virgole finali e usa newline effettivi. Blob sorgente aggiornato `304a31e2ba43d000fcb1bc1691ed36a9dce912a1`.
 - Migrazione conservativa all'avvio: i record attivi oltre 80 caratteri o 9 parole vengono marcati ARCHIVED. Il contenuto originale non viene modificato o eliminato; resta consultabile nel gruppo Archiviate. Nessuna riscrittura semantica o generazione retroattiva di nuove frasi.
 - Migrazione idempotente e protetta da LOCK_INTUIZIONI; in caso di errore viene registrata l'eccezione senza compromettere l'avvio.
 - La UI non è stata modificata: riusa il gruppo ARCHIVED già presente e collassato.
