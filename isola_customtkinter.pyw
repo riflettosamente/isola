@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.55
+version: 1.8.56
+
+1.8.56 — FEEDBACK PERSISTENTE SULLE NOTE DI EMI
+  La lettura, la valutazione in corso e gli impedimenti sono registrati nell'archivio;
+  un esito non disponibile resta spiegato e può essere ripreso senza bloccare il racconto.
 
 1.8.55 — NOTE DI EMI NON BLOCCANTI
   Isola valuta le note e prosegue il lavoro senza attendere un eventuale confronto;
@@ -1827,49 +1831,88 @@ class CicloPonte:
                 note_pendenti = archivio.elenca_note_emi(identificativo, solo_pendenti=True)
                 if note_pendenti and not annullata():
                     nota = note_pendenti[0]
+                    nota_id = str(nota.get("id") or "")
                     pubblica(
                         "VALUTAZIONE_NOTA_EMI_IN_CORSO", materiale, titolo,
-                        nota_id=nota.get("id"),
-                        operazione="Isola legge il contributo di Emi e lo confronta con la direzione del racconto.",
+                        nota_id=nota_id,
+                        operazione="Isola ha letto il contributo di Emi e lo sta confrontando con la direzione del racconto.",
+                    )
+                    esegui_operazione_giardino(
+                        archivio.aggiorna_stato_valutazione_nota_emi,
+                        identificativo, nota_id, stato="IN_CORSO",
                     )
                     valutatore_nota = getattr(self.cognizione, "valuta_nota_emi_racconto", None)
-                    proposta_nota = (
-                        valutatore_nota(contesto_racconto, nota, cancel_check=annullata, afk_giardino=True)
-                        if callable(valutatore_nota) and not annullata() else None
-                    )
+                    try:
+                        proposta_nota = (
+                            valutatore_nota(contesto_racconto, nota, cancel_check=annullata, afk_giardino=True)
+                            if callable(valutatore_nota) and not annullata() else None
+                        )
+                    except Exception as errore:
+                        LOGGER.exception("Valutazione della nota di Emi fallita")
+                        proposta_nota = None
+                        dettaglio_valutazione = f"Errore durante la valutazione: {errore}"
+                    else:
+                        dettaglio_valutazione = (
+                            "Il Motore Cognitivo non ha restituito una decisione valida."
+                            if not proposta_nota else ""
+                        )
                     if annullata():
+                        esegui_operazione_giardino(
+                            archivio.aggiorna_stato_valutazione_nota_emi,
+                            identificativo, nota_id, stato="INTERROTTA",
+                            dettaglio="La consultazione è stata interrotta prima del completamento. Isola potrà riprendere la valutazione.",
+                        )
                         return
                     if not proposta_nota:
+                        esegui_operazione_giardino(
+                            archivio.aggiorna_stato_valutazione_nota_emi,
+                            identificativo, nota_id, stato="NON_DISPONIBILE",
+                            dettaglio=dettaglio_valutazione,
+                        )
                         pubblica(
                             "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE", materiale, titolo,
-                            nota_id=nota.get("id"),
+                            nota_id=nota_id,
                             dettaglio=(
-                                "La valutazione non è disponibile. La nota resta da esaminare "
-                                "e non viene usata come istruzione; Isola può comunque proseguire."
+                                dettaglio_valutazione + " La nota resta in attesa, non viene usata "
+                                "come istruzione e Isola può comunque proseguire."
                             ),
                         )
                     else:
-                        esito_nota = esegui_operazione_giardino(
-                            archivio.applica_valutazione_nota_emi, identificativo, proposta_nota
-                        )
-                        esegui_operazione_giardino(archivio.registra_attivita_isola,
-                            operazione="VALUTAZIONE_NOTA_EMI", materiale="RACCONTO",
-                            identificativo=identificativo, titolo=titolo,
-                            esito=esito_nota.get("decisione", ""),
-                            dettagli=str(proposta_nota.get("motivazione") or ""),
-                            episode_id=episode_id,
-                        )
-                        pubblica(
-                            "VALUTAZIONE_NOTA_EMI_SALVATA", materiale, titolo,
-                            nota_id=esito_nota.get("nota_id"),
-                            decisione=esito_nota.get("decisione"),
-                            motivazione=proposta_nota.get("motivazione", ""),
-                            operazione=(
-                                "Valutazione conservata. Isola prosegue il proprio lavoro."
-                                if esito_nota.get("decisione") != "discuti_con_emi"
-                                else "Isola desidera eventualmente parlarne con Emi, ma non attende il confronto per continuare."
-                            ),
-                        )
+                        try:
+                            esito_nota = esegui_operazione_giardino(
+                                archivio.applica_valutazione_nota_emi, identificativo, proposta_nota
+                            )
+                        except Exception as errore:
+                            LOGGER.exception("Salvataggio della valutazione della nota di Emi fallito")
+                            dettaglio_valutazione = f"La decisione è stata formulata, ma non è stato possibile salvarla: {errore}"
+                            esegui_operazione_giardino(
+                                archivio.aggiorna_stato_valutazione_nota_emi,
+                                identificativo, nota_id, stato="NON_DISPONIBILE",
+                                dettaglio=dettaglio_valutazione,
+                            )
+                            pubblica(
+                                "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE", materiale, titolo,
+                                nota_id=nota_id, dettaglio=dettaglio_valutazione,
+                            )
+                        else:
+                            esegui_operazione_giardino(archivio.registra_attivita_isola,
+                                operazione="VALUTAZIONE_NOTA_EMI", materiale="RACCONTO",
+                                identificativo=identificativo, titolo=titolo,
+                                esito=esito_nota.get("decisione", ""),
+                                dettagli=str(proposta_nota.get("motivazione") or ""),
+                                episode_id=episode_id,
+                            )
+                            pubblica(
+                                "VALUTAZIONE_NOTA_EMI_SALVATA", materiale, titolo,
+                                nota_id=esito_nota.get("nota_id"),
+                                decisione=esito_nota.get("decisione"),
+                                motivazione=proposta_nota.get("motivazione", ""),
+                                operazione=(
+                                    "Valutazione conservata. Isola prosegue il proprio lavoro."
+                                    if esito_nota.get("decisione") != "discuti_con_emi"
+                                    else "Isola desidera eventualmente parlarne con Emi, ma non attende il confronto per continuare."
+                                ),
+                            )
                 # La valutazione della nota non interrompe la consultazione:
                 # Isola ricarica il contesto e prosegue con la propria decisione.
                 contesto_racconto = archivio.leggi_racconto(identificativo)
