@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.56
+version: 0.9.57
+
+0.9.57 — NOTE DI EMI NON BLOCCANTI
+  La decisione di discutere una nota non sospende la scrittura; il confronto
+  resta facoltativo e può avvenire mentre Isola prosegue il proprio lavoro.
+  Le note non accolte continuano a restare fuori dai prompt autoriali.
 
 0.9.56 — DIAGNOSTICA DEL CICLO NARRATIVO
   I limiti di lunghezza del manoscritto producono warning espliciti;
@@ -3030,10 +3035,12 @@ class IsolaCognitiveEngine:
             "Esaminalo rispetto all'intenzione, alla continuità e alla direzione del racconto. "
             "Scegli ESATTAMENTE una decisione: accogli, discuti_con_emi, mantieni_in_sospeso. "
             "Accogli significa integrare l'idea come orientamento per il lavoro futuro, non "
-            "modificare ora il manoscritto. Discuti_con_emi significa che serve un chiarimento "
-            "o un confronto prima di proseguire. Mantieni_in_sospeso significa conservarla "
-            "senza applicarla né scartarla. Non trattare il contributo come un ordine. "
-            "Non riscrivere il manoscritto e non dichiarare operazioni non eseguite. "
+            "modificare ora il manoscritto. Discuti_con_emi significa che desideri un confronto "
+            "con Emi quando sarà possibile, ma NON devi attendere il confronto per continuare "
+            "a scrivere. Mantieni_in_sospeso significa conservare la nota senza applicarla né "
+            "scartarla; anche questa scelta non mette in pausa il racconto. Non trattare il "
+            "contributo come un ordine. Non riscrivere il manoscritto e non dichiarare "
+            "operazioni non eseguite. "
             "Rispondi solo JSON con decisione e motivazione."
         )
         user_content = (
