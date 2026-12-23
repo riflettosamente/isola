@@ -141,6 +141,8 @@ def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
 
 
 _LOCK_ATTIVITA_ISOLA = threading.Lock()
+
+
 def _scrivi_atomico(percorso: Path, contenuto: str) -> None:
     percorso.parent.mkdir(parents=True, exist_ok=True)
     fd, temporaneo = tempfile.mkstemp(
