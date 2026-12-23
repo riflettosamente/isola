@@ -2020,27 +2020,74 @@ class FinestraQt(QMainWindow):
         card_layout = QVBoxLayout(card_stato)
         card_layout.setContentsMargins(14, 12, 14, 12)
         card_layout.setSpacing(6)
+        self.stato_attivita_isola_giardino.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.dettaglio_stato_attivita_isola_giardino.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         card_layout.addWidget(self.stato_attivita_isola_giardino)
         card_layout.addWidget(self.dettaglio_stato_attivita_isola_giardino)
+        barra_copia_stato = QHBoxLayout()
+        barra_copia_stato.addStretch()
+        copia_stato = QPushButton("Copia attività corrente")
+        copia_stato.setToolTip("Copia tutto il testo dello stato e dei dettagli correnti.")
+        copia_stato.clicked.connect(
+            lambda: self._copia_testo_giardino(
+                self.stato_attivita_isola_giardino.text()
+                + "\\n\\n"
+                + self.dettaglio_stato_attivita_isola_giardino.text()
+            )
+        )
+        barra_copia_stato.addWidget(copia_stato)
+        card_layout.addLayout(barra_copia_stato)
         layout.addWidget(card_stato)
 
         self.lista_attivita_isola_giardino = QListWidget()
+        self.lista_attivita_isola_giardino.setMinimumHeight(120)
         self.dettaglio_attivita_isola_giardino = QTextEdit()
         self.dettaglio_attivita_isola_giardino.setReadOnly(True)
-        self.dettaglio_attivita_isola_giardino.setPlaceholderText(
-            "Quando Isola completerà una consultazione, qui comparirà "
-            "il materiale effettivamente letto o osservato."
+        self.dettaglio_attivita_isola_giardino.setMinimumHeight(190)
+        self.dettaglio_attivita_isola_giardino.setLineWrapMode(
+            QTextEdit.LineWrapMode.WidgetWidth
         )
+        self.dettaglio_attivita_isola_giardino.setPlaceholderText(
+            "Seleziona un'attività per leggerne tutti i dettagli. "
+            "Il testo può essere selezionato e copiato."
+        )
+        barra_dettaglio = QHBoxLayout()
+        barra_dettaglio.addStretch()
+        copia_dettaglio = QPushButton("Copia dettagli")
+        copia_dettaglio.setToolTip("Copia l'intero contenuto dell'attività selezionata.")
+        copia_dettaglio.clicked.connect(
+            lambda: self._copia_testo_giardino(
+                self.dettaglio_attivita_isola_giardino.toPlainText()
+            )
+        )
+        barra_dettaglio.addWidget(copia_dettaglio)
+        pannello_dettaglio = QWidget()
+        layout_dettaglio = QVBoxLayout(pannello_dettaglio)
+        layout_dettaglio.setContentsMargins(0, 0, 0, 0)
+        layout_dettaglio.addWidget(self.dettaglio_attivita_isola_giardino, 1)
+        layout_dettaglio.addLayout(barra_dettaglio)
         splitter = QSplitter(Qt.Orientation.Vertical)
         splitter.addWidget(self.lista_attivita_isola_giardino)
-        splitter.addWidget(self.dettaglio_attivita_isola_giardino)
-        splitter.setStretchFactor(0, 2)
-        splitter.setStretchFactor(1, 1)
+        splitter.addWidget(pannello_dettaglio)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 3)
+        splitter.setSizes([180, 420])
         layout.addWidget(splitter, 1)
         self.lista_attivita_isola_giardino.currentItemChanged.connect(
             self._seleziona_attivita_isola_giardino
         )
         self.tabs_giardino.addTab(pagina, "Attività di Isola")
+
+    def _copia_testo_giardino(self, testo: str) -> None:
+        """Copia negli appunti il testo completo mostrato nel pannello."""
+        contenuto = str(testo or "")
+        if not contenuto.strip():
+            return
+        QApplication.clipboard().setText(contenuto)
 
     def _aggiorna_attivita_isola_giardino(self) -> None:
         lista = getattr(self, "lista_attivita_isola_giardino", None)
