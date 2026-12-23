@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `faf52ee26f4d1fdbd4b30556298089c7ce3ae7b0` su `main`.
+- Snapshot del codice analizzato: commit `35cc2f1273d70f953ff37a878fc240ffaec15574` su `main`.
 
 PASSAGGIO 148 — REVISIONE MIRATA DEI MANOSCRITTI (23-12-2026)
 
@@ -28,8 +28,8 @@ PASSAGGIO 148 — REVISIONE MIRATA DEI MANOSCRITTI (23-12-2026)
 - Gemma4 riceve il segmento esatto e il contesto narrativo circostante; restituisce esclusivamente il testo sostitutivo, la motivazione e gli elementi preservati. La proposta resta non salvata finché il livello archivistico non verifica nuovamente manoscritto, valutazione, offset e SHA-256.
 - La sostituzione usa slice sul testo originale: prefisso e suffisso non vengono ripuliti né normalizzati. Il riferimento della parte revisionata viene aggiornato; i riferimenti successivi traslano del delta di lunghezza e gli altri sono mantenuti solo se ancora verificabili.
 - Lo snapshot precedente e il successivo confronto dell'intero manoscritto riutilizzano il sistema esistente. Una revisione integrale resta disponibile quando la criticità non è circoscritta a un solo blocco.
-- Il salvataggio della valutazione critica compensa diario e metadati insieme. Nessun modulo o archivio parallelo; temperature e regole delle Note di Emi invariate.
-- Sorgenti: `isola_giardino.py` 1.43.0, `isola_cognitive_engine.py` 0.9.61, `isola_customtkinter.pyw` 1.8.57. Snapshot sorgenti: `faf52ee26f4d1fdbd4b30556298089c7ce3ae7b0`.
+- Il salvataggio della valutazione critica compensa diario e metadati insieme. La rilettura comparativa successiva confronta l'intero manoscritto ed è applicabile sia alla revisione mirata sia a quella integrale. Nessun modulo o archivio parallelo; temperature e regole delle Note di Emi invariate.
+- Sorgenti: `isola_giardino.py` 1.43.0, `isola_cognitive_engine.py` 0.9.61, `isola_customtkinter.pyw` 1.8.57. Snapshot sorgenti: `35cc2f1273d70f953ff37a878fc240ffaec15574`.
 - I controlli Python, i test di concorrenza/fault-injection, UI e runtime Windows/LM Studio restano da eseguire.
 
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
