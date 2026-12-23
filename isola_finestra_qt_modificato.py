@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.38
+version: 1.8.39
+
+1.8.39 — NOTE DI EMI IN SCHEDE DISTINTE
+  Le note originali e le valutazioni autoriali sono mostrate in sezioni separate,
+  con data e stato leggibili. La visualizzazione non modifica l'archivio.
 
 1.8.38 — DIARIO DEL GIARDINO CON CRONOLOGIA VISIVA
   Le annotazioni sono presentate in schede cronologiche con data, categoria,
@@ -1963,10 +1967,14 @@ class FinestraQt(QMainWindow):
         self._costruisci_tab_sensazioni_giardino()
         self._costruisci_tab_immagini_giardino()
         dl.addWidget(self.tabs_giardino, 1)
+        etichetta_nota = QLabel("LASCIA UN MESSAGGIO A ISOLA")
+        etichetta_nota.setObjectName("titolo_card")
+        dl.addWidget(etichetta_nota)
         self.nuova_nota_giardino = QTextEdit()
-        self.nuova_nota_giardino.setMaximumHeight(100)
+        self.nuova_nota_giardino.setMinimumHeight(76)
+        self.nuova_nota_giardino.setMaximumHeight(110)
         self.nuova_nota_giardino.setPlaceholderText(
-            "Lascia una nota per Isola. La leggerà quando riprenderà il lavoro.")
+            "Scrivi un pensiero o un suggerimento. Isola lo leggerà quando riprenderà il lavoro.")
         dl.addWidget(self.nuova_nota_giardino)
         salva = QPushButton("Lascia nota")
         salva.clicked.connect(self._salva_nota_giardino)
@@ -3134,6 +3142,124 @@ class FinestraQt(QMainWindow):
             + "</body></html>"
         )
 
+    def _html_note_emi_giardino(self, testo: str, registro: list) -> str:
+        """Mostra note originali e valutazioni di Isola senza alterare i dati."""
+        import html as _html
+
+        def _testo_html(valore: str) -> str:
+            blocchi = re.split(r"\n\s*\n", str(valore or "").strip())
+            resi = []
+            for blocco in blocchi:
+                if not blocco.strip():
+                    continue
+                sicuro = _html.escape(blocco.strip())
+                sicuro = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", sicuro, flags=re.DOTALL)
+                sicuro = re.sub(r"(?<!\*)\*([^*]+?)\*(?!\*)", r"<em>\1</em>", sicuro)
+                resi.append(
+                    '<div style="margin:0 0 9px 0; white-space:pre-wrap;">'
+                    + sicuro + "</div>"
+                )
+            return "".join(resi) or '<span style="color:#8792a0;">Nessun testo disponibile.</span>'
+
+        stati = {
+            "DA_ESAMINARE": ("DA ESAMINARE", "#e0a84e", "#3a2e1a"),
+            "ACCOGLI": ("ACCOLTA DA ISOLA", "#7cd4a0", "#20382e"),
+            "DISCUTI_CON_EMI": ("DA DISCUTERE INSIEME", "#e0a84e", "#3a2e1a"),
+            "MANTIENI_IN_SOSPESO": ("MANTENUTA IN SOSPESO", "#9aa8b8", "#2a323c"),
+            "CONFRONTO_COMPLETATO": ("CONFRONTO CONCLUSO", "#7cd4a0", "#20382e"),
+        }
+        schede = []
+        note = [x for x in registro if isinstance(x, dict)] if isinstance(registro, list) else []
+        if note:
+            for indice, nota in enumerate(note, 1):
+                stato = str(nota.get("stato") or "DA_ESAMINARE").upper()
+                etichetta, colore, sfondo = stati.get(
+                    stato, (stato.replace("_", " "), QT_MUTED, QT_AREA)
+                )
+                timestamp = _html.escape(_data_leggibile(nota.get("timestamp")))
+                originale = _testo_html(str(nota.get("testo") or ""))
+                motivazione = str(nota.get("motivazione") or "").strip()
+                valutata_il = _data_leggibile(nota.get("valutata_il"))
+                valutazione = ""
+                if motivazione:
+                    decisione = str(nota.get("decisione") or "").replace("_", " ").strip()
+                    intestazione = (
+                        f'<div style="color:{QT_ACCENTO}; font-size:11px; '
+                        'font-weight:700; letter-spacing:0.7px; margin-bottom:7px;">'
+                        'VALUTAZIONE DI ISOLA'
+                        + (f' · {_html.escape(decisione.upper())}' if decisione else "")
+                        + "</div>"
+                    )
+                    data_valutazione = (
+                        f'<div style="color:{QT_MUTED}; font-size:10px; margin-bottom:8px;">'
+                        f'{_html.escape(valutata_il)}</div>'
+                        if valutata_il != "—" else ""
+                    )
+                    valutazione = (
+                        '<div style="background:#19232c; border-left:3px solid '
+                        f'{QT_ACCENTO}; border-radius:5px; padding:11px 12px; margin-top:12px;">'
+                        + intestazione + data_valutazione
+                        + '<div style="color:#dce4eb; font-size:12px; line-height:1.5;">'
+                        + _testo_html(motivazione) + "</div></div>"
+                    )
+                else:
+                    valutazione = (
+                        '<div style="color:#8792a0; font-size:11px; font-style:italic; '
+                        'margin-top:12px;">Isola non ha ancora valutato questa nota.</div>'
+                    )
+                schede.append(
+                    '<table width="100%" cellspacing="0" cellpadding="0" '
+                    'style="background:#202a34; border:1px solid #34414d; '
+                    'border-radius:9px; margin:0 0 13px 0;"><tr><td style="padding:14px;">'
+                    '<div style="margin-bottom:10px;">'
+                    '<span style="color:#e9eef3; font-size:13px; font-weight:700;">'
+                    f'NOTA DI EMI · {indice}</span>'
+                    f'<span style="color:{QT_MUTED}; font-size:10px; margin-left:9px;">{timestamp}</span>'
+                    '</div>'
+                    f'<div style="display:inline-block; background:{sfondo}; color:{colore}; '
+                    'font-size:10px; font-weight:700; padding:4px 7px; '
+                    'border-radius:4px; margin-bottom:11px;">'
+                    + _html.escape(etichetta) + "</div>"
+                    '<div style="color:#e9eef3; font-size:13px; line-height:1.55;">'
+                    + originale + "</div>" + valutazione
+                    + "</td></tr></table>"
+                )
+        else:
+            archivio = str(testo or "").strip()
+            archivio = re.sub(r"^#\s*Appunti di Emi[^\n]*\n?", "", archivio).strip()
+            if archivio:
+                schede.append(
+                    '<table width="100%" cellspacing="0" cellpadding="0" '
+                    'style="background:#202a34; border:1px solid #34414d; '
+                    'border-radius:9px; margin:0 0 13px 0;"><tr><td style="padding:14px;">'
+                    '<div style="color:#e0a84e; font-size:12px; font-weight:700; '
+                    'margin-bottom:10px;">APPUNTI PRECEDENTI</div>'
+                    '<div style="color:#e9eef3; font-size:13px; line-height:1.55;">'
+                    + _testo_html(archivio) + "</div></td></tr></table>"
+                )
+
+        contenuto = "".join(schede)
+        if not contenuto:
+            contenuto = (
+                '<div style="background:#202a34; border:1px dashed #47515d; '
+                'border-radius:9px; color:#8792a0; padding:22px; text-align:center;">'
+                '<div style="color:#e0a84e; font-size:13px; font-weight:700; '
+                'margin-bottom:7px;">NESSUNA NOTA PER QUESTO RACCONTO</div>'
+                'Quando lascerai un messaggio, apparirà qui insieme alla valutazione di Isola.'
+                '</div>'
+            )
+        return (
+            '<html><head><meta charset="utf-8"></head>'
+            '<body style="background:#161b21; color:#e9eef3; '
+            'font-family:Segoe UI, Noto Sans, sans-serif; margin:0; padding:14px;">'
+            f'<div style="color:{QT_ACCENTO}; font-size:17px; font-weight:700; '
+            'margin:2px 2px 5px 2px;">Le note di Emi</div>'
+            '<div style="color:#8792a0; font-size:11px; margin:0 2px 15px 2px;">'
+            'I tuoi appunti e le decisioni autoriali di Isola, conservati separatamente.</div>'
+            + contenuto
+            + "</body></html>"
+        )
+
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
             self.titolo_racconto_giardino.setText("TELA BIANCA")
@@ -3156,19 +3282,11 @@ class FinestraQt(QMainWindow):
             self.manoscritto_giardino.setPlainText(racconto["manoscritto"])
             self.diario_giardino.setHtml(self._html_diario_giardino(racconto["diario"]))
             registro_note = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
-            sezioni_note = [str(racconto.get("note_emi") or "").strip()]
-            for nota in registro_note:
-                if not isinstance(nota, dict):
-                    continue
-                decisione = str(nota.get("decisione") or "da esaminare").replace("_", " ").upper()
-                motivazione = str(nota.get("motivazione") or "").strip()
-                stato = str(nota.get("stato") or "DA_ESAMINARE")
-                sezioni_note.append(
-                    f"\n\n---\nSTATO DELLA NOTA: {decisione} ({stato})\n"
-                    f"Data: {nota.get('timestamp', '—')}\n"
-                    + (f"Motivazione di Isola: {motivazione}" if motivazione else "Isola non l'ha ancora valutata.")
+            self.note_giardino.setHtml(
+                self._html_note_emi_giardino(
+                    str(racconto.get("note_emi") or ""), registro_note
                 )
-            self.note_giardino.setPlainText("\n".join(x for x in sezioni_note if x))
+            )
             confronto_aperto = any(
                 isinstance(x, dict) and x.get("stato") == "DISCUTI_CON_EMI"
                 for x in registro_note
