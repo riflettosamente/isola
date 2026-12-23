@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `c7e0f14f1a3680a548352563d3afe28638cd9d1d`.
-**Ultimo passaggio:** Passaggio 143, consultazione della scaletta narrativa nel GdP.
+**Snapshot codice verificato:** `d895b8a0905f49e89b7d56421f4d56494c1317e6`.
+**Ultimo passaggio:** Passaggio 144, collegamenti verificabili tra scaletta e manoscritto.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,8 +10,8 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.60 | `c15365db3de18d67827d6e4fec5a023b30a70816` |
-| `isola_finestra_qt_modificato.py` | 1.8.44 | `de45a0bcad3a02e4d24c0dd1d42ec1a638837558` |
-| `isola_giardino.py` | 1.39.0 | `a0e8d243978e2d6b0e8bf881f99a47fb5c223501` |
+| `isola_finestra_qt_modificato.py` | 1.8.45 | `9461296c11a3d6ae4d00889a7a6f418c94f9178e` |
+| `isola_giardino.py` | 1.40.0 | `2b5305194f8e0eb47004f432d809175b59e14b25` |
 | `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
 | `isola_customtkinter.pyw` | 1.8.56 | `644c914381beff3ed7448aa7eff82273ee16ef8d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -3788,3 +3788,14 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - L'aggiornamento riutilizza la lettura del racconto già effettuata dal timer del Giardino ogni 500 ms; una firma evita di ricostruire l'HTML quando la scaletta non cambia. La scheda viene aggiornata anche quando Emi seleziona un altro racconto e svuotata quando non vi è selezione.
 - Snapshot codice: commit `c7e0f14f1a3680a548352563d3afe28638cd9d1d`. Blob Qt: `de45a0bcad3a02e4d24c0dd1d42ec1a638837558`.
 - Verifica statica testuale tramite refetch GitHub: 8 controlli su 8 superati. Non eseguiti `py_compile`, `ast.parse`, test UI o runtime Windows.
+
+
+## Passaggio 144 — collegamenti tra scaletta e manoscritto (23-12-2026)
+
+- `isola_giardino.py` 1.40.0: ogni nuovo passaggio narrativo salva nei metadati il proprio ID di sezione, il titolo, gli offset iniziale/finale nel manoscritto, l'impronta SHA-256 del segmento e un progressivo. La registrazione avviene nella stessa transazione compensabile che aggiorna manoscritto, diario e scaletta. Gli intervalli precedenti vengono riutilizzati soltanto se l'impronta del manoscritto letto coincide con quella conservata; in caso contrario vengono scartati.
+- `applica_revisione_manoscritto()` e `salva_racconto()` invalidano i riferimenti precedenti quando il testo viene riscritto. La revisione integrale non tenta di indovinare dove siano finite le parti nella nuova stesura.
+- `isola_finestra_qt_modificato.py` 1.8.45: la scheda Scaletta diventa un QTextBrowser in sola lettura. Ogni parte mostra un collegamento per ciascun passaggio tracciato; il click seleziona il segmento nel manoscritto centrale e lo porta a vista. Prima della navigazione vengono verificati intervallo e hash del segmento. Gli offset Python vengono convertiti in posizioni UTF-16 per QTextCursor.
+- Il timer già usato per le Note di Emi riutilizza la lettura del racconto e aggiorna anche il manoscritto centrale quando cambia, così i collegamenti non puntano a una versione rimasta in memoria nella UI.
+- Compatibilità: i racconti precedenti non vengono migrati né ricostruiti per supposizione. Le parti già presenti senza riferimenti restano leggibili; i collegamenti vengono creati per i passaggi salvati da questa versione in poi. Dopo una revisione integrale i riferimenti precedenti risultano non disponibili fino ai nuovi passaggi.
+- Snapshot codice: commit `d895b8a0905f49e89b7d56421f4d56494c1317e6`. Blob Qt `9461296c11a3d6ae4d00889a7a6f418c94f9178e`; blob Giardino `2b5305194f8e0eb47004f432d809175b59e14b25`.
+- Verifiche statiche testuali tramite refetch GitHub da completare dopo l'aggiornamento dei documenti. Non ancora eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/LM Studio.
