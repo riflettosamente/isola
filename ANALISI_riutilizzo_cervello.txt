@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `6053d85f2c31cf28dfbaddbdd15fb556393a0825` su `main`.
+- Snapshot del codice analizzato: commit `0b083f375a7882993d3190ecfe6217cc7b3f6e8d` su `main`.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
 PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 
@@ -28,7 +28,7 @@ PASSAGGIO 139 — CONSOLIDAMENTO DELLA PERSISTENZA DEL GIARDINO (23-12-2026)
 - La ricerca dei racconti ignora e segnala con warning i singoli metadati corrotti o non accessibili, continuando a cercare nelle altre cartelle e nell'altra radice di archivio.
 - salva_racconto() usa il lock condiviso e ripristina il manoscritto se la scrittura dei metadati fallisce. Il parametro opzionale impronta_attesa consente un controllo SHA-256 ottimistico; leggi_racconto() restituisce impronta_manoscritto. I chiamanti legacy restano compatibili, ma devono passare l'impronta per attivare il rifiuto delle modifiche superate.
 - Il registro Attività è descritto correttamente come coda limitata alle ultime 500 righe. Nessuna rotazione mensile e nessun helper transazionale generico sono stati introdotti.
-- Snapshot sorgente: 94a079570b395ee18b69e2d2beb7096356becfb1. Blob: isola_giardino.py 4d078178b3c1d3f645d01e545ee47b502535862d.
+- Snapshot sorgente: 94a079570b395ee18b69e2d2beb7096356becfb1. Blob: isola_giardino.py 2f16eec7a1fd7463807af1cc2359fcecf0043f0d.
 - Controlli statici e refetch GitHub documentati in VERIFICA.md. Non eseguiti test Python, automatici, di concorrenza, fault-injection, filesystem Windows o runtime.
 
 PASSAGGIO 138 — FEEDBACK PERSISTENTE SULLE NOTE DI EMI (23-12-2026)
