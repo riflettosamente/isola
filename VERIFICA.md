@@ -1,24 +1,35 @@
 # VERIFICA — Stato aggiornato (23-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `afb23449d03ba512e8697d4371eff4a1c2af2e7d`.
-**Ultimo passaggio:** Passaggio 122, creazione autonoma di nuove suggestioni nel Giardino AFK e report dell'esito reale.
+**Snapshot codice verificato:** `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f`.
+**Ultimo passaggio:** Passaggio 123, intento del Giardino dichiarato dal Pianificatore e instradamento senza euristiche testuali.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
-| `isola_pianificatore.py` | 0.18.7 | `fceafa9c5ef9e0dde9b88b87ec24c4a9fc67a893` |
+| `isola_pianificatore.py` | 0.18.8 | `72b8647301044a38a6c96e55704069f08b76bba8` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.50 | `466d28257f5063dffc7ed33b4abeac4be2dedaa6` |
 | `isola_finestra_qt_modificato.py` | 1.8.32 | `d9dcaad13cc4da6ba668a75bdcfcd301719634cc` |
 | `isola_giardino.py` | 1.36.0 | `f44cae7ae2d285e275a787b62b23f8395a925c6b` |
 | `isola_controllore.py` | 1.8.13 | `d9d4182c033a79f0f7615ddbf667d66895f0c717` |
-| `isola_customtkinter.pyw` | 1.8.47 | `4ee652e3037f19bd1d1cd4458acb265f54ccd126` |
+| `isola_customtkinter.pyw` | 1.8.48 | `a3a5b9bdf39a825f54eb9964e246e94b7323fb9d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.7 | `e16a1bf60b1e7bec86641b02b6de75c7987ca46a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 123 — intento strutturato del Giardino AFK (23-12-2026)
+
+- Snapshot sorgenti: commit `809bc94cb2d55fbd41e6ed8cf2fd653b8646454f`.
+- `isola_pianificatore.py` 0.18.8, blob `72b8647301044a38a6c96e55704069f08b76bba8`: la risposta AFK include il campo `giardino_intento`, con valori `crea_suggestione` e `consulta`. Il prompt distingue la formulazione di una nuova idea da lettura, esplorazione, valutazione e rielaborazione dei materiali esistenti. La normalizzazione usa `consulta` come fallback e forza tale valore per attività non classificate come Giardino.
+- `isola_customtkinter.pyw` 1.8.48, blob `a3a5b9bdf39a825f54eb9964e246e94b7323fb9d`: il worker riceve il campo e instrada la creazione soltanto quando `giardino_intento == "crea_suggestione"`. Rimosso il riconoscimento basato sulla presenza di parole nella frase o nell'attività. Il percorso `consulta`, compresa la valutazione e la rielaborazione già esistenti, resta invariato.
+- Nessuna nuova chiamata LLM, nessun worker aggiuntivo e nessuna modifica al motore delle azioni, al Controllore, all'Archivio o al Motore Cognitivo.
+
+**Controlli effettuati:** refetch GitHub dei due sorgenti aggiornati; controllo di intestazioni/versioni, schema JSON e campi obbligatori, prompt, normalizzazione, passaggio del campo al worker e rimozione dell'euristica testuale. Refetch finale dei documenti e confronto dei blob da completare dopo l'aggiornamento documentale.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test LM Studio, test filesystem, test UI o runtime Windows.
 
 ## Passaggio 122 — creazione autonoma di nuove suggestioni nel Giardino AFK (23-12-2026)
 
