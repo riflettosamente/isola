@@ -28,7 +28,7 @@
 - Le INTUIZIONI restano invariate a 7-14 parole e massimo 120 caratteri. Non vengono riscritte le tracce DESIDERIO già presenti; il nuovo formato si applica ai desideri generati dai cicli successivi.
 - Nessuna nuova chiamata LLM, nessun worker e nessuna modifica alla UI.
 - Snapshot sorgente: commit `3f71e5eada5656c4930525c22b2565e3c3d16af7`.
-- Refetch GitHub e controlli testuali mirati da completare dopo l'aggiornamento della documentazione.
+- Refetch GitHub finale dei tre file e 14 controlli testuali mirati su 14 superati; confermati prompt, limiti, stato interiore e allineamento documentale.
 
 **Non eseguiti:** `py_compile`, `ast.parse`, `symtable`, test automatici, test UI o runtime Windows/LM Studio. La qualità delle nuove formulazioni va verificata osservando i prossimi desideri prodotti da Gemma4 locale.
 
