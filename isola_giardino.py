@@ -643,11 +643,15 @@ class ArchivioGiardino:
             percorso = cartella / nome
             return percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
 
+        manoscritto = leggi_opzionale("racconto.md")
         return {
             "metadati": _leggi_json(cartella / "metadati.json"),
             "innesco": leggi_opzionale("innesco.md"),
             "ideazione": leggi_opzionale("ideazione.md"),
-            "manoscritto": leggi_opzionale("racconto.md"),
+            "manoscritto": manoscritto,
+            "impronta_manoscritto": hashlib.sha256(
+                manoscritto.encode("utf-8")
+            ).hexdigest(),
             "diario": leggi_opzionale("diario_lavoro.md"),
             "note_emi": leggi_opzionale("appunti_Emi.md"),
         }
