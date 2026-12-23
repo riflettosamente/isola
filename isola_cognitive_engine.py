@@ -2984,14 +2984,14 @@ class IsolaCognitiveEngine:
                         "progressivo": blocco.get("progressivo"),
                         "testo": manoscritto[a:b],
                     })
-        elenco_blocchi = "\\n".join(
+        elenco_blocchi = "\n".join(
             f"ID: {b['id']} | Blocco: {b['progressivo']} | Parte: {b['titolo']} | Testo: {b['testo'][:1800]}"
             for b in blocchi_prompt
         ) or "Nessun blocco collegato alla scaletta è verificabile."
         user_content = (
-            f"Titolo: {titolo}\\nFase: {fase}\\n\\nBLOCCHI VERIFICATI COLLEGATI ALLA SCALETTA:\\n{elenco_blocchi}\\n\\n"
+            f"Titolo: {titolo}\nFase: {fase}\n\nBLOCCHI VERIFICATI COLLEGATI ALLA SCALETTA:\n{elenco_blocchi}\n\n"
             "Scegli revisione mirata soltanto se una singola parte verificata contiene la criticità e basta intervenire lì. "
-            "In ogni altro caso scegli revisione integrale. Non inventare ID: usa esclusivamente quelli elencati.\\n\\n"
+            "In ogni altro caso scegli revisione integrale. Non inventare ID: usa esclusivamente quelli elencati.\n\n"
             f"DOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
             f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}"
             f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
