@@ -1,6 +1,6 @@
-version: 3.88.0
+version: 3.89.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 3.88.0 — 23-12-2026
+Versione: 3.89.0 — 23-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,16 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `7bb8e2b5b3169ebba14ef3314e330bdab21e7b9c` su `main`, sorgenti del Passaggio 101.
+- Snapshot del codice analizzato: commit `d94cd2d63751c2cdeb3bbaa76cd386a12775a1f0` su `main`, sorgenti del Passaggio 102.
 - Passaggio 57 sospende il flusso autonomo dei Pensieri per tutta la durata di un episodio AFK di Isola classificato come Giardino. Passaggio 58 aggiunge al Controllore il contratto esplicito entra_giardino()/esci_giardino() per il futuro worker narrativo: la presenza logica resta attiva durante le pause. La sospensione comprende entrambe le forme di presenza; i pensieri già in coda vengono conservati e mostrati soltanto dopo l'uscita.
+STATO CORRENTE — PASSAGGIO 102
+
+- `isola_customtkinter.pyw` 1.8.39: gli archivi evento `isola_posizione_log.jsonl` e `isola_rifiuti.jsonl` hanno una retention massima di 500 righe ciascuno.
+- Il CicloPonte applica la retention in scrittura, serializzando il read-modify-write con un lock condiviso e sostituendo il file tramite temporaneo. Per il log posizione la riscrittura limitata avviene soltanto quando cambia la firma dell'audit, non a ogni tick.
+- Le righe precedenti vengono mantenute come testo senza riscrittura semantica dei record; gli errori di I/O vengono segnalati e non devono causare la sostituzione volontaria dello storico con un file vuoto.
+- Non è stata introdotta rotazione per data né una cartella logs: il limite è deterministico e applicato ai due archivi già esistenti.
+- Verifica GitHub: sorgente aggiornato e documenti riallineati. Non eseguiti test Python, test concorrenti su filesystem, GUI o runtime Windows/LM Studio.
+
 STATO CORRENTE — PASSAGGIO 101
 
 - `isola_cognitive_engine.py` 0.9.39: l'interprete dichiara esplicitamente `has_intuition` true/false. Un pensiero solo descrittivo o sensoriale può essere riconosciuto come privo di intuizione e non produce una scheda.
