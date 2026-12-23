@@ -1640,6 +1640,37 @@ class ArchivioGiardino:
         impronta = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
         if str(valutazione.get("impronta_manoscritto") or "") != impronta:
             raise ValueError("La valutazione non è riferita al manoscritto effettivamente letto.")
+        ambito_intervento = str(valutazione.get("ambito_intervento") or "").strip().casefold()
+        sezione_id = str(valutazione.get("sezione_id") or "").strip()
+        blocco_progressivo = valutazione.get("blocco_progressivo")
+        if decisione == "richiede_revisione":
+            if ambito_intervento not in {"mirata", "integrale"}:
+                raise ValueError("La revisione richiesta non specifica un ambito autoriale valido.")
+            if ambito_intervento == "mirata":
+                blocchi = meta_ctx.get("blocchi_sezione_manoscritto")
+                bersagli = [
+                    b for b in (blocchi if isinstance(blocchi, list) else [])
+                    if isinstance(b, dict)
+                    and str(b.get("id") or "").strip() == sezione_id
+                    and b.get("progressivo") == blocco_progressivo
+                    and type(b.get("inizio")) is int and type(b.get("fine")) is int
+                    and 0 <= b["inizio"] < b["fine"] <= len(manoscritto)
+                    and hashlib.sha256(manoscritto[b["inizio"]:b["fine"]].encode("utf-8")).hexdigest()
+                    == str(b.get("impronta") or "")
+                ]
+                if (
+                    not sezione_id or type(blocco_progressivo) is not int
+                    or meta_ctx.get("blocchi_sezione_invalidati") is True
+                    or len(bersagli) != 1
+                ):
+                    raise ValueError("Il blocco scelto da Isola non è univocamente verificabile.")
+            else:
+                sezione_id = ""
+                blocco_progressivo = None
+        else:
+            ambito_intervento = ""
+            sezione_id = ""
+            blocco_progressivo = None
         with self._lock_suggestioni:
             cartella = self._cartella_racconto(identificativo)
             percorso_meta = cartella / "metadati.json"
