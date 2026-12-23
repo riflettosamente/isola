@@ -1,6 +1,6 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.10
+version: 1.8.11
 
 1.8.9 — REPORT GIARDINO RESILIENTE E CONTENUTO MULTILINEA
   Il report Giardino usa un fallback dai dati dell'episodio se manca
@@ -2202,6 +2202,15 @@ class Controllore:
                     parti.append(
                         "Estratto del contenuto realmente consultato:\n" + estratto
                     )
+            lavoro_narrativo = _clip_testo(
+                consultazione.get("lavoro_narrativo"), 2000
+            )
+            if lavoro_narrativo:
+                parti.append(
+                    "Lavoro narrativo effettivamente svolto dopo la consultazione, "
+                    "distinto dal materiale letto e dalla decisione iniziale:\\n"
+                    + lavoro_narrativo
+                )
         parti.append(
             "Scrivi a Emi una sintesi colloquiale in prima persona di questa "
             "decisione, come un breve messaggio di chat. La sintesi deve "
