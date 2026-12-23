@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.38.0
-Le istanze sulla stessa radice condividono un lock rientrante; ricerca e
-salvataggio dei racconti gestiscono metadati illeggibili e rollback.
+Versione 1.39.0
+La scrittura conserva una scaletta narrativa strutturata nei metadati, con
+stati e sintesi delle parti sviluppate; il salvataggio è compensabile.
 
 Versione 1.37.3
 Le note registrano quando Isola le ha lette, la valutazione in corso e gli eventuali impedimenti.
@@ -108,7 +108,10 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.38.0"
+VERSIONE = "1.39.0"
+STATI_SCALLETTA_RACCONTO = frozenset({
+    "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
+})
 FASI_RACCONTO = frozenset({
     "INNESCO",
     "IDEAZIONE",
@@ -1149,7 +1152,7 @@ class ArchivioGiardino:
     def applica_passaggio_racconto(
         self, contesto: dict[str, Any], proposta: dict[str, Any],
     ) -> dict[str, Any]:
-        """Aggiunge un passaggio narrativo solo se il manoscritto non è cambiato."""
+        """Aggiunge un passaggio e aggiorna la scaletta solo sul contesto letto."""
         if not isinstance(contesto, dict) or contesto.get("sola_lettura") is not True:
             raise ValueError("Serve il manoscritto letto in sola lettura.")
         if not isinstance(proposta, dict) or proposta.get("stato") != "PASSAGGIO_NON_SALVATO":
@@ -1165,53 +1168,140 @@ class ArchivioGiardino:
         motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
         punto = str(proposta.get("punto_ripresa") or "").strip()[:500]
         sezione = str(proposta.get("sezione_in_sviluppo") or "").strip()[:500]
+        sezione_id = str(proposta.get("sezione_id") or "").strip()
+        scaletta_raw = proposta.get("scaletta_narrativa")
         if (
             not identificativo or not titolo or fase not in {"BOZZETTO", "SCRITTURA"}
             or str(proposta.get("id") or "").strip() != identificativo
             or str(proposta.get("titolo") or "").strip() != titolo
             or not originale.strip() or not passaggio or len(passaggio) > 6000
-            or not motivazione or not punto or not sezione
+            or not motivazione or not punto or not sezione or not sezione_id
+            or not isinstance(scaletta_raw, list)
+            or not 1 <= len(scaletta_raw) <= 16
         ):
-            raise ValueError("Passaggio incompleto o racconto non in una fase di scrittura.")
+            raise ValueError("Passaggio o scaletta narrativa incompleti.")
+        scaletta: list[dict[str, str]] = []
+        ids_scaletta: set[str] = set()
+        for voce in scaletta_raw:
+            if not isinstance(voce, dict):
+                raise ValueError("Una voce della scaletta narrativa non è valida.")
+            voce_id = str(voce.get("id") or "").strip()
+            voce_titolo = str(voce.get("titolo") or "").strip()[:140]
+            stato = str(voce.get("stato") or "").strip().upper()
+            sintesi = str(voce.get("sintesi") or "").strip()[:700]
+            if (
+                not voce_id or len(voce_id) > 40
+                or not all(c.isalnum() or c in "_-" for c in voce_id)
+                or voce_id in ids_scaletta or not voce_titolo
+                or stato not in STATI_SCALLETTA_RACCONTO
+                or (stato != "DA_SCRIVERE" and len(sintesi) < 40)
+            ):
+                raise ValueError("La scaletta contiene una parte incompleta o non valida.")
+            ids_scaletta.add(voce_id)
+            scaletta.append({
+                "id": voce_id, "titolo": voce_titolo,
+                "stato": stato, "sintesi": sintesi,
+            })
+        parte_corrente = next((x for x in scaletta if x["id"] == sezione_id), None)
+        if parte_corrente is None or parte_corrente["stato"] == "DA_SCRIVERE":
+            raise ValueError("La parte sviluppata non è identificata nella scaletta aggiornata.")
+        scaletta_precedente = meta_ctx.get("scaletta_narrativa")
+        if isinstance(scaletta_precedente, list):
+            sviluppate_precedenti = {
+                str(x.get("id") or "") for x in scaletta_precedente
+                if isinstance(x, dict)
+                and str(x.get("stato") or "").upper() != "DA_SCRIVERE"
+                and str(x.get("id") or "").strip()
+            }
+            if not sviluppate_precedenti.issubset(ids_scaletta):
+                raise ValueError("La nuova scaletta non conserva la memoria delle parti già sviluppate.")
         if passaggio in originale:
             raise ErroreGiardino("Il passaggio proposto è già presente nel manoscritto.")
         with self._lock_suggestioni:
             cartella = self._cartella_racconto(identificativo)
             percorso_meta = cartella / "metadati.json"
+            percorso_testo = cartella / "racconto.md"
+            diario = cartella / "diario_lavoro.md"
             metadati = _leggi_json(percorso_meta)
-            corrente = (cartella / "racconto.md").read_text(encoding="utf-8")
+            corrente = percorso_testo.read_text(encoding="utf-8")
             fase_corrente = str(metadati.get("fase") or "").upper()
+            scaletta_corrente = metadati.get("scaletta_narrativa")
+            if not isinstance(scaletta_corrente, list):
+                scaletta_corrente = []
+            scaletta_contesto = meta_ctx.get("scaletta_narrativa")
+            if not isinstance(scaletta_contesto, list):
+                scaletta_contesto = []
+            impronta_scaletta_corrente = hashlib.sha256(json.dumps(
+                scaletta_corrente, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")).hexdigest()
+            impronta_scaletta_contesto = hashlib.sha256(json.dumps(
+                scaletta_contesto, ensure_ascii=False, sort_keys=True
+            ).encode("utf-8")).hexdigest()
             if (
                 str(metadati.get("titolo") or "").strip() != titolo
                 or fase_corrente not in {"BOZZETTO", "SCRITTURA"}
                 or corrente != originale
+                or impronta_scaletta_corrente != impronta_scaletta_contesto
             ):
-                raise ErroreGiardino("Il racconto è cambiato dopo la lettura; il passaggio non è stato applicato.")
+                raise ErroreGiardino(
+                    "Il racconto o la scaletta sono cambiati dopo la lettura; il passaggio non è stato applicato."
+                )
             versione = self.crea_versione_racconto(
                 identificativo, nota="Manoscritto precedente alla nuova stesura di Isola."
             )
+            percorso_snapshot = Path(versione["percorso"])
+            percorso_nota_snapshot = percorso_snapshot.with_name(
+                percorso_snapshot.stem + ".nota.md"
+            )
             nuovo = corrente.rstrip() + "\n\n" + passaggio + "\n"
-            _scrivi_atomico(cartella / "racconto.md", nuovo)
+            diario_esisteva = diario.is_file()
+            diario_corrente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
+            metadati_precedenti = percorso_meta.read_text(encoding="utf-8")
             timestamp = _ora_iso()
-            diario = cartella / "diario_lavoro.md"
-            diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
             annotazione = (
                 f"## {timestamp} · Scrittura\n\n"
                 f"Isola ha aggiunto un nuovo passaggio al manoscritto. Versione precedente conservata: {versione['numero']}.\n\n"
-                f"Parte sviluppata: {sezione}\n\nMotivazione autoriale: {motivazione}\n\nPunto di ripresa: {punto}\n"
+                f"Parte sviluppata: {sezione} (ID: {sezione_id})\n\n"
+                f"Motivazione autoriale: {motivazione}\n\nPunto di ripresa: {punto}\n\n"
+                f"Scaletta narrativa aggiornata: {len(scaletta)} parti.\n"
             )
-            _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + annotazione)
             metadati["fase"] = "SCRITTURA"
             metadati["stato"] = "SCRITTURA"
             metadati["punto_ripresa"] = punto
             metadati["ultima_sezione_sviluppata"] = sezione
+            metadati["ultima_sezione_id_sviluppata"] = sezione_id
+            metadati["scaletta_narrativa"] = scaletta
+            metadati["scaletta_versione"] = 1
+            metadati["scaletta_aggiornata_il"] = timestamp
             metadati["ultima_versione"] = versione["numero"]
             metadati["aggiornato_il"] = timestamp
-            _scrivi_json(percorso_meta, metadati)
+            try:
+                _scrivi_atomico(percorso_testo, nuovo)
+                _scrivi_atomico(
+                    diario, diario_corrente.rstrip() + "\n\n" + annotazione
+                )
+                _scrivi_json(percorso_meta, metadati)
+            except Exception:
+                try:
+                    _scrivi_atomico(percorso_testo, corrente)
+                    if diario_esisteva:
+                        _scrivi_atomico(diario, diario_corrente)
+                    elif diario.exists():
+                        diario.unlink()
+                    _scrivi_atomico(percorso_meta, metadati_precedenti)
+                    percorso_snapshot.unlink(missing_ok=True)
+                    percorso_nota_snapshot.unlink(missing_ok=True)
+                except Exception as rollback:
+                    raise ErroreGiardino(
+                        "Aggiornamento della scaletta fallito e rollback incompleto."
+                    ) from rollback
+                raise
             return {
                 "id": identificativo, "titolo": titolo,
                 "versione_precedente": versione["numero"],
                 "fase": "SCRITTURA", "punto_ripresa": punto,
+                "sezione_id": sezione_id,
+                "parti_scaletta": len(scaletta),
                 "caratteri_aggiunti": str(len(passaggio)),
             }
 
