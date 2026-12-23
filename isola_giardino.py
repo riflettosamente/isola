@@ -1765,7 +1765,17 @@ class ArchivioGiardino:
             percorso_nota_snapshot = percorso_snapshot.with_name(
                 percorso_snapshot.stem + ".nota.md"
             )
-            if not percorso_snapshot.is_file() or percorso_snapshot.read_text(encoding="utf-8") != corrente:
+            snapshot_coerente = False
+            try:
+                snapshot_coerente = (
+                    percorso_snapshot.is_file()
+                    and percorso_snapshot.read_text(encoding="utf-8") == corrente
+                )
+            except (OSError, UnicodeError):
+                # Anche uno snapshot illeggibile è un residuo non verificabile:
+                # va rimosso insieme alla nota, senza avviare la revisione.
+                snapshot_coerente = False
+            if not snapshot_coerente:
                 errore_pulizia_snapshot = None
                 for residuo in (percorso_snapshot, percorso_nota_snapshot):
                     try:
