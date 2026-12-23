@@ -1,6 +1,9 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.39
+version: 0.5.40
+
+0.5.40 — RETENTION DEGLI ARCHIVI AUDIT TOOL
+  Mantiene al massimo cinque file ruotati, oltre al file attivo da 5 MiB.
 
 0.5.39 — ISTRUZIONI STANDALONE DISTINTE PER ORIGINE
   Il compito di resoconto e il relativo vincolo sugli eventi autonomi
@@ -232,6 +235,7 @@ _AUDIT_SENSIBILI = ("key", "token", "password", "secret", "authorization",
                     "base64", "content", "prompt", "system")
 _AUDIT_FILE = "isola_tool_audit.jsonl"
 _AUDIT_MAX_BYTES = 5 * 1024 * 1024
+_AUDIT_MAX_ARCHIVES = 5
 _TIMEOUT_STRUMENTO_ASYNC_S = 60
 _AUDIT_LOCK = threading.Lock()
 
@@ -999,6 +1003,27 @@ class Conversazione:
                     percorso.replace(archivio)
                 with open(percorso, "a", encoding="utf-8") as handle:
                     handle.write(contenuto)
+                archivi = sorted(
+                    (
+                        candidato for candidato in percorso.parent.glob(
+                            f"{percorso.stem}_*.jsonl"
+                        )
+                        if re.fullmatch(
+                            rf"{re.escape(percorso.stem)}_\\d{{8}}_\\d{{6}}(?:_\\d+)?\\.jsonl",
+                            candidato.name,
+                        )
+                    ),
+                    key=lambda candidato: candidato.name,
+                )
+                for obsoleto in archivi[:-_AUDIT_MAX_ARCHIVES]:
+                    try:
+                        obsoleto.unlink()
+                    except OSError:
+                        LOGGER.debug(
+                            "archivio audit obsoleto non eliminato: %s",
+                            obsoleto.name,
+                            exc_info=True,
+                        )
         except Exception:  # noqa: BLE001 — l'audit non interrompe il turno
             LOGGER.debug("audit strumenti non scritto", exc_info=True)
 
