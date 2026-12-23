@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.46
+version: 1.8.47
+
+1.8.47 — CREAZIONE AUTONOMA DI NUOVE SUGGESTIONI
+  Le iniziative AFK esplicitamente orientate a creare una suggestione
+  raccolgono un dossier, formulano una proposta e la salvano nel Giardino.
+  L'assenza di fonti o di una proposta valida resta un esito non completato.
 
 1.8.46 — AUTORIZZAZIONE TEMPORALE DEL LAVORO NARRATIVO AFK
   Il worker passa al Motore Cognitivo un'autorizzazione circoscritta al
@@ -996,8 +1001,11 @@ class CicloPonte:
             parti.append("Natura dell'attività: " + ", ".join(intenti))
         return "\n".join(parti)
 
-    def _consulta_giardino_afk(self, episode_id: str) -> None:
-        """Consulta un materiale e, per le suggestioni, valuta/applica la decisione."""
+    def _consulta_giardino_afk(
+        self, episode_id: str, *, attivita: str = "", frase: str = "",
+        motivazione: str = "",
+    ) -> None:
+        """Esegue la consultazione o la creazione esplicitamente scelta nel Giardino."""
         archivio = getattr(self, "archivio_giardino", None)
         if archivio is None:
             LOGGER.warning("Esplorazione Giardino non eseguita: archivio assente")
@@ -1094,6 +1102,97 @@ class CicloPonte:
         materiale_corrente = "ATTIVITA"
         titolo_corrente = "Consultazione del Giardino"
         try:
+            testo_decisione = str(attivita or "").casefold()
+            crea_nuova_suggestione = (
+                "suggestion" in testo_decisione
+                and any(parola in testo_decisione for parola in (
+                    "nuov", "creazion", "crear", "idear", "elaborar", "proporr"
+                ))
+            )
+            if crea_nuova_suggestione:
+                titolo_corrente = "Creazione di una nuova suggestione"
+                pubblica(
+                    "CREAZIONE_SUGGESTIONE_IN_CORSO", "SUGGESTIONE", titolo_corrente,
+                    operazione="Isola raccoglie i propri pensieri, intuizioni e documenti pertinenti per formulare una nuova suggestione.",
+                )
+                prepara_dossier = getattr(self.cognizione, "prepara_materiali_narrativi", None)
+                elabora_proposta = getattr(self.cognizione, "elabora_suggestione_narrativa", None)
+                salva_proposta = getattr(archivio, "salva_proposta_narrativa", None)
+                if not callable(prepara_dossier) or not callable(elabora_proposta) or not callable(salva_proposta):
+                    if not annullata():
+                        pubblica(
+                            "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE", "SUGGESTIONE", titolo_corrente,
+                            dettaglio="Il percorso di preparazione, elaborazione o salvataggio della nuova suggestione non è disponibile.",
+                        )
+                    return
+
+                tema_dossier = " ".join(
+                    str(x or "").strip() for x in (attivita, frase, motivazione)
+                    if str(x or "").strip()
+                )
+                dossier = prepara_dossier(tema_dossier)
+                if annullata():
+                    return
+                fonti_dossier = dossier.get("fonti") if isinstance(dossier, dict) else None
+                contesto_dossier = str(dossier.get("contesto") or "").strip() if isinstance(dossier, dict) else ""
+                if not contesto_dossier or not isinstance(fonti_dossier, list) or not fonti_dossier:
+                    pubblica(
+                        "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE", "SUGGESTIONE", titolo_corrente,
+                        dettaglio="Non sono emersi pensieri, intuizioni o documenti pertinenti sufficienti per formulare una nuova suggestione.",
+                    )
+                    LOGGER.info("Creazione suggestione non completata: dossier privo di fonti pertinenti")
+                    return
+
+                proposta = elabora_proposta(
+                    dossier, cancel_check=annullata, afk_giardino=True
+                )
+                if not proposta or annullata():
+                    if not annullata():
+                        pubblica(
+                            "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE", "SUGGESTIONE", titolo_corrente,
+                            dettaglio="Il Motore Cognitivo non ha prodotto una proposta narrativa completa; nessuna suggestione è stata salvata.",
+                        )
+                        LOGGER.warning("Creazione suggestione non completata: proposta assente o incompleta")
+                    return
+
+                def salva_e_registra_proposta():
+                    creata = salva_proposta(proposta)
+                    titolo_creato = str(creata.get("titolo") or proposta.get("titolo") or "Nuova suggestione")
+                    lavoro = (
+                        f"Nuova suggestione «{titolo_creato}» creata e salvata nel Giardino.\n"
+                        f"Idea: {str(proposta.get('idea') or '').strip()}\n"
+                        f"Motivazione: {str(proposta.get('motivazione') or '').strip()}\n"
+                        f"Direzione possibile: {str(proposta.get('direzione') or '').strip()}"
+                    )[:2000]
+                    archivio.registra_attivita_isola(
+                        operazione="CREAZIONE_SUGGESTIONE", materiale="SUGGESTIONE",
+                        identificativo=str(creata.get("id") or ""), titolo=titolo_creato,
+                        esito="Suggestione creata e salvata", dettagli=lavoro,
+                        episode_id=episode_id,
+                    )
+                    episodio = getattr(self.azioni, "episode", None)
+                    if episodio_corrente() and isinstance(episodio, dict):
+                        episodio["risultato_giardino"] = {
+                            "completata": True,
+                            "tipo_risultato": "SUGGESTIONE_CREATA",
+                            "materiale": "SUGGESTIONE",
+                            "id": str(creata.get("id") or ""),
+                            "titolo": titolo_creato,
+                            "dettagli": "Nuova suggestione salvata nel Giardino.",
+                            "lavoro_narrativo": lavoro,
+                        }
+                    return creata
+
+                creata = esegui_operazione_giardino(salva_e_registra_proposta)
+                titolo_corrente = str(creata.get("titolo") or proposta.get("titolo") or titolo_corrente)
+                pubblica(
+                    "SUGGESTIONE_CREATA", "SUGGESTIONE", titolo_corrente,
+                    identificativo=creata.get("id", ""),
+                    operazione="La nuova suggestione è stata elaborata e salvata nel Giardino; non è stato avviato un racconto.",
+                )
+                LOGGER.info("Nuova suggestione creata nel Giardino: %s (%s)", titolo_corrente, str(creata.get("id") or "")[:12])
+                return
+
             risultato = archivio.consulta_materiale_testuale(
                 episode_id=episode_id, cancel_check=annullata,
                 stato_callback=aggiorna_stato,
@@ -2218,7 +2317,10 @@ class CicloPonte:
             #    mai registrare "avviata" prima della conferma del motore.
             avviata = bool(event is not None and event.ok)
             if avviata and attivita_tipo == "giardino":
-                self._consulta_giardino_afk(str(getattr(event, "episode_id", "") or ""))
+                self._consulta_giardino_afk(
+                    str(getattr(event, "episode_id", "") or ""),
+                    attivita=attivita, frase=frase, motivazione=motivazione,
+                )
             motivo = ("" if avviata else
                       str(getattr(event, "reason", "") or "")
                       if event is not None else "")
