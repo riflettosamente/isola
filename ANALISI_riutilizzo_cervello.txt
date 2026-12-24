@@ -1,6 +1,6 @@
-version: 4.44.0
+version: 4.45.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.44.0 — 24-12-2026
+Versione: 4.45.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `1cc04f64ed5358775c71514e422acd89a6fc02f0` su `main`.
+- Snapshot del codice analizzato: commit `1634b5c306de07f6495c01b70f196b1e174479dc` su `main`.
 
 PASSAGGIO 156 — DEDUPLICAZIONE DELLA CONSEGNA DEI REPORT AFK (24-12-2026)
 
@@ -4525,3 +4525,16 @@ PASSAGGIO 145 — INTEGRITÀ DEI COLLEGAMENTI E NORMALIZZAZIONE DEI TESTI (23-12
 - isola_finestra_qt_modificato.py 1.8.46: validazione degli offset senza bool, messaggio specifico quando i collegamenti sono stati invalidati e gestione di UnicodeEncodeError durante la navigazione.
 - Snapshot codice: commit 59360a9df7f3077e49dad89cabecd7fabd8dac72. Blob Giardino c1f1013ad13976df0ab3af18ef5ff5b4d792e301; Qt 60582a60fa4d0e4ad8379dabc0bc683085be9935.
 - Refetch GitHub e 13 controlli statici testuali (13/13 superati), documentati in VERIFICA.md. Non eseguiti py_compile, ast.parse, test automatici, fault-injection, UI o runtime Windows/LM Studio.
+
+
+PASSAGGIO 157 — CACHE RAM PER ARCHIVI, DIARI MARKDOWN E PROMPT (24-12-2026)
+
+La memoria di Isola mantiene gli archivi permanenti su disco e usa la RAM come livello di accesso rapido, senza duplicare integralmente i database in oggetti Python. `isola.db` conserva la connessione già condivisa e configura la cache SQLite a 8 MiB, mmap fino a 16 MiB e memoria temporanea. `webui.db` dispone ora di una connessione persistente condivisa e serializzata, aperta esclusivamente con `mode=ro` e `query_only=ON`, con gli stessi parametri di cache. La connessione storica viene chiusa con il ciclo di vita di `Memoria` e ricreata se il file viene sostituito. Nessuna scrittura, migrazione o modifica di schema.
+
+I prompt .txt della cartella `prompts` vengono caricati in una cache RAM condivisa tra Conversazione e Motore Cognitivo. La firma basata su nome, mtime_ns e dimensione rileva aggiunte, rimozioni e modifiche; il caricamento iniziale avviene durante la costruzione dell'app e il reload esplicito resta disponibile.
+
+I diari `discussione/discussione_*.md` vengono precaricati all'avvio dopo il riallineamento del percorso uploads. Lettura integrale e ricerca per parola chiave usano il contenuto e le righe conservati in RAM. Gli append interni invalidano la voce aggiornata; le modifiche esterne vengono rilevate dalla firma del file. La cartella è piccola e viene mantenuta interamente in cache.
+
+File e versioni: `isola_memoria.py` 0.3.7; `isola_conversazione.py` 0.5.43; `isola_strumento_memoria_cognitiva.py` 0.3.9; `isola_customtkinter.pyw` 1.8.61. Snapshot sorgenti: commit `1634b5c306de07f6495c01b70f196b1e174479dc`.
+
+La cache è volatile: non modifica il formato né la persistenza dei dati. Non sono stati eseguiti `py_compile`, `ast.parse`, test automatici o di concorrenza, misurazioni prestazionali, prove UI o runtime Windows/LM Studio. La verifica Gemini dovrà controllare soprattutto accesso concorrente alla connessione WebUI, invalidazione delle cache e chiusura delle risorse.

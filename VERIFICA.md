@@ -1,21 +1,21 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `1cc04f64ed5358775c71514e422acd89a6fc02f0`.
-**Ultimo passaggio:** Passaggio 156, deduplicazione della consegna dei report AFK.
+**Snapshot codice verificato:** `1634b5c306de07f6495c01b70f196b1e174479dc`.
+**Ultimo passaggio:** Passaggio 157, cache RAM per archivi, diari Markdown e prompt.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
-| `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
+| `isola_conversazione.py` | 0.5.43 | `4ec321fa9368e24a260deaa677ff1f7697b77006` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.63 | `f9eefb5f76230ae74d2cf172e8ff3bf395c6c444` |
 | `isola_finestra_qt_modificato.py` | 1.8.50 | `90ab58223b71eefb9b42d4f74bdf818772635ae6` |
 | `isola_giardino.py` | 1.46.0 | `0f295354da60dfba568413569deb89b01e09f394` |
 | `isola_controllore.py` | 1.8.19 | `214bcf1fadc68292d0e9423969ea14964e88ce6e` |
-| `isola_customtkinter.pyw` | 1.8.60 | `89c6b861e125239392bc040db267f50c0c139a0b` |
-| `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
+| `isola_customtkinter.pyw` | 1.8.61 | `e75c1f9362bc6533d115fca50919fb54c3f4c93b` |
+| `isola_memoria.py` | 0.3.7 | `088c7ae2f43942776e4fd352b7745ee3310e8e2c` |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.9 | `d7d474bca2f0be5e7462180fec4d9c53ed1f5346` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
@@ -3916,3 +3916,15 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - `isola_finestra_qt_modificato.py` 1.8.46: i controlli degli offset escludono i booleani; la scheda Scaletta distingue i collegamenti invalidati dalle ancore non ancora create; la navigazione intercetta anche `UnicodeEncodeError`.
 - Snapshot codice: commit `59360a9df7f3077e49dad89cabecd7fabd8dac72`. Blob Giardino `c1f1013ad13976df0ab3af18ef5ff5b4d792e301`; blob Qt `60582a60fa4d0e4ad8379dabc0bc683085be9935`.
 - Verifiche eseguite: refetch GitHub dei due sorgenti e 13 controlli statici testuali su normalizzazione, integrità SHA-256, validazione degli offset, rollback, messaggio UI, versioni e documentazione: 13/13 superati. Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio. La compilazione Python eseguita da Gemini si riferisce allo snapshot precedente alle modifiche del Passaggio 145.
+
+
+## Passaggio 157 — cache RAM per archivi, diari Markdown e prompt (24-12-2026)
+
+- `isola_memoria.py` 0.3.7: la connessione persistente di `isola.db` usa cache SQLite da 8 MiB, mmap fino a 16 MiB e memoria temporanea. Non viene caricata una seconda copia integrale del database in oggetti Python. La connessione è mantenuta nel normale ciclo di vita della memoria.
+- `webui.db`: `ricordi_webui()` riutilizza una connessione condivisa e serializzata, aperta con `mode=ro` e `PRAGMA query_only=ON`. Anche qui cache SQLite da 8 MiB e mmap fino a 16 MiB. La connessione viene chiusa con `Memoria.chiudi()` e riaperta se il file viene sostituito (identità dispositivo/inode). Nessuna scrittura, importazione o modifica dello schema.
+- `isola_conversazione.py` 0.5.43: il loader dei prompt mantiene una cache RAM condivisa tra chat e Motore Cognitivo. La firma rileva file .txt aggiunti, rimossi o modificati tramite nome, mtime_ns e dimensione; `forza=True` permette il reload esplicito. La cartella viene precaricata all'avvio.
+- `isola_strumento_memoria_cognitiva.py` 0.3.9: i file `discussione/discussione_*.md` vengono precaricati all'avvio dopo l'impostazione del percorso effettivo. Lettura integrale e ricerca per parola chiave riutilizzano testo e righe in RAM; le modifiche esterne sono rilevate da mtime_ns/dimensione e gli append interni invalidano la voce interessata.
+- `isola_customtkinter.pyw` 1.8.61: collega il precaricamento dei diari e dei prompt durante la costruzione dell'applicazione. Un errore nel precaricamento dei diari viene registrato senza impedire l'avvio della chat.
+- Nessuna migrazione, nessun cambio di schema, nessuna duplicazione dei dati persistenti. Gli archivi originali restano su disco; la RAM è un livello volatile di accesso rapido.
+- Snapshot sorgenti: commit `1634b5c306de07f6495c01b70f196b1e174479dc`.
+- Verifiche svolte: controlli statici testuali sui contratti introdotti e refetch dei sorgenti dal commit. Non eseguiti `py_compile`, `ast.parse`, test automatici, test concorrenti, misurazioni prestazionali, UI o runtime Windows/LM Studio. Gemini deve verificare in particolare compatibilità della connessione WebUI in sola lettura, invalidazione cache su modifica esterna e lifecycle di chiusura.
