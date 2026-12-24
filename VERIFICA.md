@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `2137871b3d5218ef1c85abb4470cfdb88b2a8c85`.
-**Ultimo passaggio:** Passaggio 155, consegna del report AFK dopo l'uscita dal Giardino.
+**Snapshot codice verificato:** `1cc04f64ed5358775c71514e422acd89a6fc02f0`.
+**Ultimo passaggio:** Passaggio 156, deduplicazione della consegna dei report AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -19,6 +19,14 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 156 — deduplicazione della consegna dei report AFK (24-12-2026)
+
+- `isola_controllore.py` 1.8.20: aggiunto il registro in memoria `_report_tempo_libero_consegnati`, protetto da `_mx_report`. La consegna riuscita tramite voce autonoma e quella incorporata in una risposta chat registrano l'ID prima di rimuoverlo dalla coda. `_pubblica_report_tempo_libero()` e il dispatcher escludono gli ID già consegnati, impedendo che un retry successivo ripubblichi lo stesso report.
+- Il dispatcher restituisce l'ID effettivamente prenotato/avviato; il flag `_report_tempo_libero_avviato` viene impostato soltanto quando quell'ID coincide con l'episodio che ha richiesto la pubblicazione. Gli altri chiamanti continuano a usare il risultato come valore booleano (ID oppure `None`).
+- `esci_giardino()` fotografa l'identità dell'episodio prima del rilascio del contesto, verifica che l'episodio corrente sia ancora lo stesso e non avvia il retry se il Controllore è in chiusura. Non vengono aggiunti worker, canali di consegna o persistenza su disco.
+- Snapshot sorgente: `1cc04f64ed5358775c71514e422acd89a6fc02f0`. Blob Controllore: `5de21560ea98d4daaeb0a96a4aba8592da0666ba`.
+- Verifiche statiche testuali e refetch GitHub da completare dopo l'aggiornamento documentale. Non eseguiti `py_compile`, `ast.parse`, test automatici, test di concorrenza, UI o runtime Windows/PySide6/LM Studio.
 
 ## Passaggio 155 — consegna del report AFK dopo l'uscita dal Giardino (24-12-2026)
 
