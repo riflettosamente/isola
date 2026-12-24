@@ -1,6 +1,10 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.7
+version: 0.3.8
+
+0.3.8 — APERTURA ROBUSTA DELL'ARCHIVIO WEBUI
+  Codifica correttamente l'URI del percorso e gestisce gli errori
+  I/O concorrenti alla verifica/apertura dell'archivio storico.
 
 0.3.7 — CACHE SQLITE IN RAM
   isola.db mantiene la connessione già condivisa e usa cache pagine,
@@ -417,7 +421,7 @@ def _webui_connessione_cache(percorso: Path | str) -> sqlite3.Connection:
     # una seconda protezione. check_same_thread=False è sicuro perché
     # ogni query passa sotto _WEBUI_CACHE_LOCK.
     con = sqlite3.connect(
-        f"file:{path.as_posix()}?mode=ro",
+        f"{path.as_uri()}?mode=ro",
         uri=True,
         timeout=15.0,
         check_same_thread=False,
@@ -497,7 +501,7 @@ def ricordi_webui(
         with _WEBUI_CACHE_LOCK:
             con = _webui_connessione_cache(percorso)
             righe = con.execute(sql, param).fetchall()
-    except sqlite3.Error as e:
+    except (sqlite3.Error, OSError) as e:
         return f"Interrogazione fallita (webui.db in sola lettura): {e}"
 
     if not righe:
