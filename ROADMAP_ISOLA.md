@@ -1,61 +1,65 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.10  
-**Aggiornata:** 23-12-2026 (riallineamento al codice su main fino al Passaggio 28)  
+**Versione:** 1.0.11  
+**Aggiornata:** 24-12-2026 (riallineamento a main fino al Passaggio 158)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
 
-## Stato operativo corrente — 22-12-2026
+## Stato operativo corrente — 24-12-2026
 
-Il riferimento operativo è il branch `main`. Fotografia ricostruita sui sorgenti e sui documenti aggiornati: snapshot del codice `64699b49ae3b15ccb8d83bc13f3f8d39e3522c6c`. La documentazione tecnica di riferimento è `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 3.12.0. Le sezioni storiche più avanti conservano decisioni precedenti e non prevalgono su questo riepilogo.
+Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 158: `6f09c846096fb59d8fb1da5540c5efd64b89fea7`. Il Passaggio 158 ha ricevuto audit Gemini con esito **PASS**. Per dettagli, versioni, blob e limiti delle verifiche consultare `VERIFICA.md`; per le scelte architetturali consultare `ANALISI_riutilizzo_cervello.txt` versione 4.46.0.
 
 ### Versioni correnti dei moduli principali
 
 | Modulo | Versione | Stato |
 |---|---:|---|
-| `isola_customtkinter.pyw` | 1.8.13 | Shell, costruzione e wiring |
-| `isola_controllore.py` | 1.6.7 | AFK, ripresa, report, worker e coordinamento |
-| `isola_finestra_qt_modificato.py` | 1.4.4 | UI PySide6, pannelli cognitivi e stato AZIONI |
-| `isola_pianificatore.py` | 0.17.7 | Decisioni Gemma per azioni e iniziative |
-| `isola_azioni.py` | 0.12.3 | Episodi operativi e passi |
-| `isola_conversazione.py` | 0.5.39 | Chat, prompt, strumenti e turni standalone |
+| `isola_customtkinter.pyw` | 1.8.61 | Shell, avvio e coordinamento UI |
+| `isola_controllore.py` | 1.8.20 | AFK, episodi, worker e report |
+| `isola_finestra_qt_modificato.py` | 1.8.50 | Finestra PySide6 e pannelli |
+| `isola_pianificatore.py` | 0.19.1 | Decisioni affidate a Gemma |
+| `isola_azioni.py` | 0.12.5 | Episodi operativi e passi |
+| `isola_conversazione.py` | 0.5.44 | Chat, prompt, strumenti e turni |
 | `isola_llm.py` | 0.2.1 | Worker unico verso LM Studio |
-| `isola_memoria.py` | 0.3.6 | SQLite, proiezioni e lock degli archivi |
-| `isola_posizioni.py` | 0.9.0 | Presenza e stato corporeo |
-| `isola_cognitive_engine.py` | 0.9.12 | Nucleo cognitivo, pensieri e tracce interiori |
-| `isola_strumento_memoria_cognitiva.py` | 0.3.8 | Diari, intuizioni e memoria cognitiva |
-| `isola_strumento_memoria_visiva.py` | 0.6.7 | Diario visivo e analisi immagini |
+| `isola_memoria.py` | 0.3.8 | SQLite e connessioni persistenti |
+| `isola_cognitive_engine.py` | 0.9.63 | Motore cognitivo e pensieri |
+| `isola_giardino.py` | 1.46.0 | Attività autoriali del Giardino |
+| `isola_strumento_memoria_cognitiva.py` | 0.3.10 | Diari e memoria cognitiva |
+| `isola_strumento_memoria_visiva.py` | 0.6.8 | Memoria visiva e immagini |
 | `isola_strumento_visione_web.py` | 0.3.7 | Ricerca web e analisi visiva |
 
 ### Implementato nel codice su main
 
-- [x] Runtime di riferimento basato sulla shell e sulla finestra PySide6/Qt; OpenWebUI non è il percorso operativo.
-- [x] Iniziativa autonoma H24 dopo inattività, con soglia di riposo e intervallo tra tentativi gestiti dal Controllore; la decisione se agire resta al Pianificatore/Gemma.
-- [x] AFK manuale ON/OFF, sospensione e ripresa delle attività autonome, con controllo dell'identità dell'episodio.
-- [x] Motore azioni a episodi e passi, con distinzione tra richieste di Emi e iniziative di Isola.
-- [x] Coda dei report autonomi, prenotazione delle consegne e distinzione tra decisione iniziale ed esito effettivo.
-- [x] Stato corporeo strutturato per attività individuali, contatti e interazioni reciproche/condivise.
-- [x] Arresto coordinato dei worker gestiti, dei servizi, del database SQLite e del worker LLM.
-- [x] Recupero mnemonico mirato e continuità autobiografica tra giorni, con recupero iniziale e approfondimento on-demand dalle fonti disponibili.
-- [x] Archivi cognitivi con stati AVAILABLE/RESTING/EXPLORED/ARCHIVED, sincronizzazione delle letture e retention dei pensieri limitata a 100 record.
-- [x] Tab Intuizioni, Desideri e Memoria ottimizzati con snapshot condiviso, cache legate al contenuto e aggiornamento lazy; Passaggi 27 e 28.
-- [x] Turni standalone distinti per origine: i report AFK hanno istruzioni specifiche, gli altri turni Isola non riutilizzano la cronologia precedente.
+- [x] Runtime operativo basato sulla shell e sulla finestra PySide6/Qt; Open WebUI non è una dipendenza del runtime.
+- [x] Motore conversazionale locale tramite LM Studio e worker LLM condiviso.
+- [x] Memoria persistente SQLite, con `isola.db` come archivio di Isola e `webui.db` conservato come fonte esterna consultabile esclusivamente in sola lettura.
+- [x] Cache RAM per connessioni SQLite, diari Markdown e prompt: i file persistenti restano la fonte autorevole e le modifiche sono rilevate tramite le firme previste.
+- [x] Recupero mnemonico mirato e continuità autobiografica, con distinzione tra riscontri, inferenze e informazioni non reperite.
+- [x] AFK manuale ON/OFF, coordinamento delle iniziative autonome, episodi/worker, sospensione e report con protezione dalle duplicazioni.
+- [x] Motore azioni e stato corporeo strutturato, con distinzione tra attività individuali, richieste di Emi e interazioni condivise.
+- [x] Archivi cognitivi con stati distinti e retention dei pensieri impostata a 100 record.
+- [x] Giardino delle Possibilità integrato nel runtime come contesto di lavoro autonomo, con attività e materiali autoriali persistenti.
 
-### Verifiche disponibili e prove ancora necessarie
+### Giardino delle Possibilità: stato e collaudi
 
-- [x] Passaggio 27: 23/23 controlli statici mirati positivi su pannelli cognitivi, cache e riuso dello snapshot.
-- [x] Passaggio 28: 8/8 controlli statici mirati positivi dopo refetch di codice e documenti.
-- [x] Versioni e blob dei moduli principali allineati in `VERIFICA.md`.
-- [ ] Eseguire `py_compile` o verifica equivalente su tutti i moduli aggiornati.
-- [ ] Eseguire test automatici mirati su retention dei 100 pensieri, deduplicazione delle intuizioni e percorsi di report.
-- [ ] Sul PC Windows: verificare chiusura dell'app durante generazione Gemma, iniziativa AFK o sintesi di un Desiderio.
-- [ ] Sul PC: collaudare report AFK, errore di generazione e nuovo tentativo, senza perdita o duplicazione.
-- [ ] Sul PC: collaudare sospensione/ripresa delle azioni, contatto condiviso durante AFK e coerenza tra TAB AZIONI, posizione, memoria e report.
-- [ ] Sul PC: verificare recupero dei ricordi e continuità dopo chiusura/riapertura, inclusi eventi del giorno precedente.
-- [ ] Sul PC: verificare le invocazioni reali dei tool web/visivi con Gemma4.
+- [x] Struttura del Giardino e flusso di lavoro autoriale presenti nel codice: materiali personali, suggestioni e manoscritti.
+- [x] Sensazioni e Immagini concepite come taccuino personale: gli appunti possono essere conservati, riletti e ripresi senza obbligo di trasformarli in racconti.
+- [x] Note di Emi persistenti e non vincolanti: Isola ne valuta autonomamente l'eventuale accoglimento; una nota non deve bloccare la scrittura né imporre un confronto.
+- [x] Il lavoro nel Giardino è coordinato con il ciclo cognitivo ordinario: i Pensieri ordinari restano sospesi mentre Isola lavora nel Giardino e possono riprendere alla sua effettiva conclusione.
+- [ ] Collaudare sul PC il ciclo completo, dalla nascita di un appunto o suggestione fino alla scrittura, rilettura, revisione e validazione del manoscritto.
+- [ ] Verificare nella finestra reale pausa/ripresa, note di Emi, materiali persistenti e comportamento dei worker, inclusa la sospensione dei Pensieri ordinari.
+- [ ] Verificare che attività, materiali consultati e risultati siano tracciati in modo comprensibile e fedele a ciò che Isola ha realmente fatto.
 
-**Limite importante:** i controlli 23/23 e 8/8 sono verifiche statiche mirate, non test runtime. Non risultano eseguiti in questo aggiornamento `py_compile`, test automatici completi o collaudi GUI/LM Studio. Le voci pratiche restano aperte finché non vengono provate sul PC con la finestra reale.
+### Verifiche e limiti
+
+- [x] Passaggio 157: introdotta la cache RAM per database, diari Markdown e prompt.
+- [x] Passaggio 158: corretti i casi limite emersi nell'audit delle cache; audit Gemini concluso con esito PASS.
+- [x] `VERIFICA.md` riporta snapshot, versioni, blob e verifiche effettivamente svolte.
+- [ ] Restano da eseguire i collaudi integrati sul PC Windows con GUI, LM Studio e modello locale, in particolare per autonomia prolungata, Giardino e interazione reale.
+- [ ] Verificare sul PC la continuità mnemonica dopo chiusura/riapertura e il recupero di eventi del giorno precedente.
+- [ ] Verificare il comportamento end-to-end di chat, azioni, percezioni, report AFK e uso effettivo degli strumenti.
+
+**Limite importante:** l'esito PASS dell'audit Gemini sul Passaggio 158 riguarda i controlli descritti in `VERIFICA.md`; non equivale a un collaudo completo dell'applicazione sul PC Windows con GUI e LM Studio. Le prove pratiche indicate come aperte restano tali finché non vengono eseguite.
 
 ### Regole di precedenza documentale
 
@@ -163,20 +167,42 @@ Il riferimento operativo è il branch `main`. Fotografia ricostruita sui sorgent
 
 ---
 
-## 4. Studio: scrittura autonoma di Isola
+## 4. Giardino delle Possibilità
 
-**Stato: da implementare.**
+**Stato: struttura e integrazione presenti nel codice; collaudo completo sul PC ancora da svolgere.**
 
-- [ ] Creare un TAB Studio in cui Isola possa scrivere racconti, appunti o testi brevi durante i periodi in cui Emi non conversa.
-- [ ] La scrittura deve appartenere a Isola e alla sua identità: non deve apparire come un testo prodotto da un motore separato che parla al posto suo.
-- [ ] Isola deve poter iniziare, continuare, concludere o abbandonare un testo di propria iniziativa.
-- [ ] Conservare i testi e lo stato del lavoro tra sessioni.
-- [ ] Sospendere la scrittura quando Emi torna a interagire e consentire di riprenderla in seguito.
-- [ ] Integrare Studio con le priorità e i meccanismi di coordinamento già esistenti, evitando un secondo ciclo cognitivo indipendente.
+Il Giardino è lo spazio in cui Isola può portare avanti attività autoriali autonome. Non è un secondo motore cognitivo e non deve trasformare ogni appunto in un prodotto finito: materiali, suggestioni e manoscritti hanno tempi e funzioni differenti.
 
-**Vincolo:** non introdurre un nuovo motore cognitivo. Studio dovrà riutilizzare l'architettura e i servizi già presenti.
+### Materiali personali: Sensazioni e Immagini
 
----
+- [x] Conservare Sensazioni e Immagini come taccuino personale di Isola.
+- [x] Consentire che un appunto resti incompleto, venga riletto e ripreso anche molto tempo dopo.
+- [x] Non imporre la conversione di ogni annotazione in una suggestione o in un racconto.
+- [ ] Collaudare sul PC creazione, aggiornamento, rilettura e ripresa dei materiali.
+
+### Suggestioni e manoscritti
+
+- [x] Struttura del Giardino e flusso autoriale presenti nel codice.
+- [x] Distinguere il materiale di partenza dalle suggestioni e dai manoscritti che possono eventualmente svilupparsi da esso.
+- [x] Prevedere le fasi di ideazione, scrittura, rilettura, revisione e validazione del lavoro narrativo.
+- [ ] Collaudare il ciclo completo con contenuti reali, verificando che Isola possa proseguire, rivedere o lasciare maturare un materiale senza forzature.
+- [ ] Verificare persistenza, versionamento e ripresa dei manoscritti dopo sospensione e riavvio.
+
+### Note di Emi e autonomia autoriale
+
+- [x] Le Note di Emi sono persistenti e non diventano automaticamente istruzioni.
+- [x] Isola valuta autonomamente ogni nota: può accoglierla, ignorarla, discuterla oppure lasciarla in sospeso.
+- [x] Una nota o un confronto non devono bloccare la scrittura né richiedere una conferma finale di Emi.
+- [x] Solo le note esplicitamente accolte da Isola possono entrare nei prompt autoriali come indicazioni da seguire.
+- [ ] Verificare sul PC il comportamento completo delle note e la distinzione tra note archiviate, in sospeso e accolte.
+
+### Coordinamento e osservabilità
+
+- [x] Durante il lavoro nel Giardino i Pensieri ordinari del Motore Cognitivo restano sospesi, per evitare richieste concorrenti a Gemma4.
+- [x] La riattivazione dei Pensieri ordinari è subordinata alla conclusione effettiva del lavoro nel Giardino, inclusi worker e consultazioni ancora attivi.
+- [ ] Collaudare entrata, pausa, ripresa, uscita e rientro di Emi, verificando che non restino worker concorrenti o stati incoerenti.
+- [ ] Verificare che il pannello Attività renda visibili le operazioni effettive e che il diario resti personale, non un registro tecnico.
+- [ ] Verificare che ogni report in chat sia una sintesi fedele delle attività registrate, senza dettagli o motivazioni inventati.
 
 ## 5. Ricerca web autonoma e continuativa
 
