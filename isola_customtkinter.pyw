@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.57
+version: 1.8.58
+
+1.8.58 — TRANSIZIONI AFK DEL GIARDINO
+  Registra la decisione dopo l'avvio confermato, libera il pianificatore
+  prima della consultazione lunga e conserva l'interruzione del worker.
 
 1.8.57 — REVISIONE MIRATA DEI RACCONTI
   Il worker applica la sostituzione locale quando Isola ha scelto un blocco verificato;
@@ -715,6 +719,9 @@ class CicloPonte:
     def _percezione_e_movimento(self) -> None:
         if not (self.pianificatore and self.azioni and self.cognizione):
             return
+        ctrl = self._controllore
+        if ctrl is not None and bool(getattr(ctrl, "giardino_operativo", False)):
+            return
         try:
             from isola_posizioni import (
                 percezione_sonora, ultimo_evento_ambientale,
@@ -823,11 +830,24 @@ class CicloPonte:
                 return
 
             # Un episodio già partito nel frattempo ha la precedenza.
-            if self._episodio_attivo():
-                consuma_evento_ambientale(evento)
-                return
-
-            event = self.azioni.start_generated(outcome, requester="isola")
+            ctrl = self._controllore
+            lock_avanzamento = getattr(ctrl, "_mx_avanzamento", None)
+            if lock_avanzamento is None:
+                if (ctrl is not None
+                        and bool(getattr(ctrl, "giardino_operativo", False))):
+                    consuma_evento_ambientale(evento)
+                    return
+                if self._episodio_attivo():
+                    consuma_evento_ambientale(evento)
+                    return
+                event = self.azioni.start_generated(outcome, requester="isola")
+            else:
+                with lock_avanzamento:
+                    if (bool(getattr(ctrl, "giardino_operativo", False))
+                            or self._episodio_attivo()):
+                        consuma_evento_ambientale(evento)
+                        return
+                    event = self.azioni.start_generated(outcome, requester="isola")
             consuma_evento_ambientale(evento)
             if not event.ok:
                 LOGGER.info("rumore: azione non avviata (%s): %s",
@@ -2487,6 +2507,7 @@ class CicloPonte:
         TAB AZIONI è formulata da Gemma: nessuna seconda chiamata,
         nessun template. Nessuna pianificazione progressiva.
         """
+        planner_rilasciato = False
         try:
             ctrl = getattr(self, "_controllore", None)
             if ctrl is None or not ctrl.afk_abilitato():
@@ -2649,15 +2670,10 @@ class CicloPonte:
                         getattr(event, "episode_id", "") or ""
                     )
 
-            # 2) POI la memoria, con lo stato COERENTE con event.ok:
-            #    mai registrare "avviata" prima della conferma del motore.
+            # 2) Registra la decisione soltanto dopo la conferma del motore.
+            # Per il Giardino la registrazione precede il worker lungo:
+            # TAB AZIONI, memoria e report partono dallo stesso snapshot.
             avviata = bool(event is not None and event.ok)
-            if avviata and attivita_tipo == "giardino":
-                self._consulta_giardino_afk(
-                    str(getattr(event, "episode_id", "") or ""),
-                    attivita=attivita, frase=frase, motivazione=motivazione,
-                    giardino_intento=giardino_intento,
-                )
             motivo = ("" if avviata else
                       str(getattr(event, "reason", "") or "")
                       if event is not None else "")
@@ -2679,6 +2695,19 @@ class CicloPonte:
                     decisione_registrata = True
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
+
+            if avviata and attivita_tipo == "giardino":
+                # La decisione è ormai registrata e start_afk è confermato:
+                # il worker narrativo non usa il pianificatore. Lo liberiamo
+                # senza cedere la prenotazione dell'iniziativa autonoma.
+                with self._lock_pianificatore:
+                    self._pianificatore_occupato = False
+                    planner_rilasciato = True
+                self._consulta_giardino_afk(
+                    str(getattr(event, "episode_id", "") or ""),
+                    attivita=attivita, frase=frase, motivazione=motivazione,
+                    giardino_intento=giardino_intento,
+                )
 
             # Il passo Qt può essere terminato mentre il worker del Giardino
             # sta ancora consultando il materiale. Dopo l'uscita dal contesto
@@ -2763,9 +2792,11 @@ class CicloPonte:
         except Exception:  # noqa: BLE001
             LOGGER.exception("Gestione dell'iniziativa autonoma fallita")
         finally:
-            # Il planner resta occupato fino all'esito di start_generated.
+            # Se il worker ha già ceduto il planner al lavoro del Giardino,
+            # non deve liberare una prenotazione successiva (per esempio chat).
             with self._lock_pianificatore:
-                self._pianificatore_occupato = False
+                if not planner_rilasciato:
+                    self._pianificatore_occupato = False
                 self._iniziativa_in_corso = False
 
     def avvia(self) -> None:
