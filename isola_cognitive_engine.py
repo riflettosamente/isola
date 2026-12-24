@@ -3370,9 +3370,12 @@ class IsolaCognitiveEngine:
         if not sezione_id or not isinstance(blocchi, list) or metadati.get("blocchi_sezione_invalidati") is True:
             return None
         blocco_progressivo = valutazione.get("blocco_progressivo")
+        if type(blocco_progressivo) is not int or blocco_progressivo <= 0:
+            return None
         bersagli = [
             b for b in blocchi if isinstance(b, dict)
             and str(b.get("id") or "").strip() == sezione_id
+            and type(b.get("progressivo")) is int
             and b.get("progressivo") == blocco_progressivo
         ]
         if len(bersagli) != 1:
