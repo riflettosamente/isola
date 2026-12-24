@@ -1,8 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.58
+version: 1.8.59
 
-1.8.58 — TRANSIZIONI AFK DEL GIARDINO
+1.8.59 — REVISIONE MIRATA E FEEDBACK COERENTE
+  Il messaggio operativo distingue la revisione mirata dalla revisione integrale.
   Registra la decisione dopo l'avvio confermato, libera il pianificatore
   prima della consultazione lunga e conserva l'interruzione del worker.
 
@@ -2018,9 +2019,18 @@ class CicloPonte:
                             )
                 elif fase_racconto == "REVISIONE" and metadati_racconto.get("revisione_richiesta") is True:
 
+                    valutazione_corrente = metadati_racconto.get("ultima_autovalutazione")
+                    ambito_corrente = (
+                        str(valutazione_corrente.get("ambito_intervento") or "").casefold()
+                        if isinstance(valutazione_corrente, dict) else ""
+                    )
                     pubblica(
                         "REVISIONE_MANOSCRITTO_IN_CORSO", materiale, titolo,
-                        operazione="Isola rilegge la propria valutazione critica e prepara una revisione integrale.",
+                        operazione=(
+                            "Isola rilegge la propria valutazione critica e prepara una revisione mirata."
+                            if ambito_corrente == "mirata"
+                            else "Isola rilegge la propria valutazione critica e prepara una revisione integrale."
+                        ),
                     )
                     salvataggio_revisione = None
                     try:
