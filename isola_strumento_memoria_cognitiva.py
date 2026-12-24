@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.9
+version: 0.3.10
+
+0.3.10 — FIRMA STABILE E RIGHE ISOLATE NELLA CACHE
+  La seconda lettura viene verificata prima della memorizzazione;
+  le liste restituite non espongono la struttura interna della cache.
 
 0.3.9 — CACHE RAM DEI DIARI MARKDOWN
   I diari vengono precaricati all'avvio e riutilizzati nelle ricerche;
@@ -170,21 +174,26 @@ class Tools:
             firma = (int(stat.st_mtime_ns), int(stat.st_size))
             cached = self._discussioni_cache.get(chiave)
             if cached is not None and cached[:2] == firma:
-                return cached[2], cached[3]
+                return cached[2], list(cached[3])
 
             contenuto = file_path.read_text(encoding="utf-8")
             stat_finale = file_path.stat()
             firma_finale = (int(stat_finale.st_mtime_ns), int(stat_finale.st_size))
             if firma_finale != firma:
-                # Un aggiornamento esterno è avvenuto durante la lettura.
+                # Un aggiornamento esterno è avvenuto durante la prima lettura.
+                firma_pre_seconda_lettura = firma_finale
                 contenuto = file_path.read_text(encoding="utf-8")
                 stat_finale = file_path.stat()
                 firma_finale = (int(stat_finale.st_mtime_ns), int(stat_finale.st_size))
+                if firma_finale != firma_pre_seconda_lettura:
+                    # Il file è cambiato ancora: restituisci il testo letto,
+                    # ma non associarlo a una firma che potrebbe essere instabile.
+                    return contenuto, contenuto.splitlines()
             righe = contenuto.splitlines()
             self._discussioni_cache[chiave] = (
                 firma_finale[0], firma_finale[1], contenuto, righe
             )
-            return contenuto, righe
+            return contenuto, list(righe)
 
     def precarica_discussioni(self) -> int:
         """Precarica in RAM i diari Markdown presenti nella cartella discussione."""
