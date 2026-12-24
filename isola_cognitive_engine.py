@@ -1,9 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.61
+version: 0.9.62
 
-0.9.61 — REVISIONE MIRATA DEI BLOCCHI NARRATIVI
+0.9.62 — REVISIONE MIRATA ROBUSTA E RIPIEGAMENTO INTEGRALE
+  Conserva la valutazione critica se il blocco mirato non è verificabile;
+  in quel caso Isola può proseguire con una revisione integrale.
   Isola sceglie se intervenire su un blocco collegato alla scaletta o sull'intero manoscritto.
 
 0.9.60 — SCALETTA NARRATIVA E MEMORIA DELLE PARTI SVILUPPATE
@@ -3037,7 +3039,14 @@ class IsolaCognitiveEngine:
                 not sezione_id or type(blocco_progressivo) is not int
                 or (sezione_id, blocco_progressivo) not in blocchi_validi
             ):
-                return None
+                LOGGER_COGNIZIONE.warning(
+                    "Revisione mirata senza blocco verificabile; ripiego su revisione integrale "
+                    "(id=%s, sezione=%s, blocco=%s)",
+                    identificativo, sezione_id or "assente", blocco_progressivo,
+                )
+                ambito_intervento = "integrale"
+                sezione_id = ""
+                blocco_progressivo = None
             if ambito_intervento == "integrale":
                 sezione_id = ""
                 blocco_progressivo = None
