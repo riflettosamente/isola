@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884`.
-**Ultimo passaggio:** Passaggio 153, deduplicazione e integrità dei riferimenti della revisione mirata.
+**Snapshot codice verificato:** `323edbfe1ebbd8f455c4fe1d6a2165bbbf18bf56`.
+**Ultimo passaggio:** Passaggio 154, coerenza dei commit narrativi e delle transizioni AFK.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -10,15 +10,25 @@
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
 | `isola_cognitive_engine.py` | 0.9.63 | `f9eefb5f76230ae74d2cf172e8ff3bf395c6c444` |
-| `isola_finestra_qt_modificato.py` | 1.8.49 | `56aee86c703d6c08b1c5120747d7417ed31f9c7d` |
-| `isola_giardino.py` | 1.45.0 | `08b7c96595598e13352f1c7d53dc4b0e41ec1a69` |
-| `isola_controllore.py` | 1.8.17 | `b419d5e2129a3853c2ecb2823b84dee33fa432d5` |
-| `isola_customtkinter.pyw` | 1.8.59 | `cee8152f6734b642fafedd67e1cd83a62eacfc5a` |
+| `isola_finestra_qt_modificato.py` | 1.8.50 | `90ab58223b71eefb9b42d4f74bdf818772635ae6` |
+| `isola_giardino.py` | 1.46.0 | `0f295354da60dfba568413569deb89b01e09f394` |
+| `isola_controllore.py` | 1.8.18 | `5ef3a14298cf109949d442e47b9e90ae654496ff` |
+| `isola_customtkinter.pyw` | 1.8.60 | `89c6b861e125239392bc040db267f50c0c139a0b` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 154 — coerenza dei commit narrativi e delle transizioni AFK (24-12-2026)
+
+- `isola_controllore.py` 1.8.18: un annullamento esplicito dalla chat marca la consultazione del Giardino come interrotta e aggiorna lo stato AFK; il report resta escluso se non esiste un risultato persistito. Se manoscritto o revisione sono già stati salvati, il report può invece riferire fedelmente il lavoro conservato. Gli esiti narrativi non disponibili e la scrittura non validata vengono riconosciuti come fallimenti.
+- `isola_customtkinter.pyw` 1.8.60: salvataggio del manoscritto/revisione e registrazione dell'attività avvengono dentro un'unica operazione AFK autorizzata. Il risultato persistito viene annotato nell'episodio prima che un successivo annullamento possa intervenire; un errore secondario del registro non trasforma un salvataggio riuscito in un falso fallimento.
+- `isola_giardino.py` 1.46.0: i blocchi storici richiedono progressivi interi positivi e univoci per coppia ID/progressivo; il nuovo progressivo è `max + 1`, non il conteggio dei blocchi superstiti. La revisione mirata rimuove spazi, tab e newline finali dal testo sostitutivo, mantenendo coerenti gli offset del blocco.
+- `isola_finestra_qt_modificato.py` 1.8.50: i messaggi Qt di revisione in corso e proposta usano la descrizione effettiva inviata dal worker, distinguendo la revisione mirata da quella integrale.
+- Nessun refactoring del ciclo GdP, nuovo worker o nuovo percorso LLM. La cancellazione della richiesta HTTP non-streaming in volo resta fuori da questo passaggio.
+- Snapshot sorgenti: `323edbfe1ebbd8f455c4fe1d6a2165bbbf18bf56`. Blob: Controllore `5ef3a14298cf109949d442e47b9e90ae654496ff`; Shell `89c6b861e125239392bc040db267f50c0c139a0b`; Giardino `0f295354da60dfba568413569deb89b01e09f394`; Qt `90ab58223b71eefb9b42d4f74bdf818772635ae6`.
+- Refetch GitHub finale e controlli statici testuali mirati documentati dopo la scrittura. Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test di concorrenza, UI o runtime Windows/PySide6/LM Studio.
 
 ## Passaggio 153 — deduplicazione e integrità dei riferimenti della revisione mirata (24-12-2026)
 
