@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.59
+version: 1.8.60
+
+1.8.60 — COMMIT NARRATIVI E TRACCE POST-SALVATAGGIO
+  Salvataggio del manoscritto e registrazione dell'attività condividono
+  un'unica operazione AFK autorizzata; il risultato persistito resta
+  tracciato anche se Emi interrompe subito dopo.
 
 1.8.59 — REVISIONE MIRATA E FEEDBACK COERENTE
   Il messaggio operativo distingue la revisione mirata dalla revisione integrale.
@@ -1095,6 +1100,63 @@ class CicloPonte:
                 )
             return risultato_operazione
 
+        def esegui_commit_narrativo(
+            funzione, *args, operazione: str, esito: str, dettagli: str,
+            stato: str, lavoro: str,
+        ) -> dict:
+            """Autorizza insieme il salvataggio narrativo e la sua contabilità."""
+            def commit():
+                salvato = funzione(*args)
+                registro_ok = True
+                try:
+                    archivio.registra_attivita_isola(
+                        operazione=operazione, materiale="RACCONTO",
+                        identificativo=identificativo, titolo=titolo,
+                        esito=esito(salvato) if callable(esito) else esito,
+                        dettagli=dettagli(salvato) if callable(dettagli) else dettagli,
+                        episode_id=episode_id,
+                    )
+                except Exception:
+                    registro_ok = False
+                    LOGGER.exception(
+                        "Manoscritto salvato, ma registro Attività non aggiornato"
+                    )
+                episodio = getattr(self.azioni, "episode", None)
+                if (
+                    isinstance(episodio, dict)
+                    and str(episodio.get("id") or "") == str(episode_id)
+                ):
+                    episodio["consultazione_giardino"] = {
+                        "stato": stato, "materiale": "RACCONTO",
+                        "titolo": titolo, "operazione": lavoro,
+                        "registro_attivita_non_aggiornato": not registro_ok,
+                    }
+                    risultato = episodio.get("risultato_giardino")
+                    if not isinstance(risultato, dict):
+                        risultato = {}
+                    precedente = str(risultato.get("lavoro_narrativo") or "").strip()
+                    risultato.update({
+                        "completata": True,
+                        "tipo_risultato": "LAVORO_NARRATIVO",
+                        "titolo": titolo,
+                        "lavoro_narrativo": "\n".join(
+                            parte for parte in (precedente, lavoro) if parte
+                        )[:2000],
+                    })
+                    if not registro_ok:
+                        risultato["registro_attivita_non_aggiornato"] = True
+                    episodio["risultato_giardino"] = risultato
+                return {"salvataggio": salvato, "registro_ok": registro_ok}
+
+            autorizzata, risultato = ctrl.esegui_operazione_giardino_afk(
+                episode_id, commit
+            )
+            if not autorizzata:
+                raise RuntimeError(
+                    "Operazione del Giardino interrotta prima del commit narrativo."
+                )
+            return risultato
+
         def episodio_corrente() -> bool:
             episodio = getattr(self.azioni, "episode", None)
             return (
@@ -2063,15 +2125,12 @@ class CicloPonte:
                                         raise RuntimeError("Applicatore della revisione mirata non disponibile.")
                                 else:
                                     applicatore = archivio.applica_revisione_manoscritto
-                                salvataggio_revisione = esegui_operazione_giardino(
-                                    applicatore, contesto_revisione, proposta_revisione
-                                )
-                                esegui_operazione_giardino(archivio.registra_attivita_isola, 
-                                    operazione="REVISIONE_RACCONTO", materiale="RACCONTO",
-                                    identificativo=identificativo, titolo=titolo,
-                                    esito=(
+                                commit_revisione = esegui_commit_narrativo(
+                                    applicatore, contesto_revisione, proposta_revisione,
+                                    operazione="REVISIONE_RACCONTO",
+                                    esito=lambda salvato: (
                                         "Revisione salvata; versione precedente "
-                                        + str(salvataggio_revisione.get("versione_precedente") or "")
+                                        + str(salvato.get("versione_precedente") or "")
                                         + " conservata; rilettura comparativa in attesa."
                                     ),
                                     dettagli=(
@@ -2079,13 +2138,20 @@ class CicloPonte:
                                         + "\nElementi preservati: "
                                         + "; ".join(proposta_revisione.get("elementi_preservati") or [])
                                     ),
-                                    episode_id=episode_id,
+                                    stato="REVISIONE_MANOSCRITTO_SALVATA",
+                                    lavoro=(
+                                        "Revisione mirata salvata: il resto del manoscritto è stato preservato."
+                                        if proposta_revisione.get("stato") == "REVISIONE_MIRATA_NON_SALVATA"
+                                        else "Revisione integrale salvata nel manoscritto."
+                                    ),
                                 )
+                                salvataggio_revisione = commit_revisione["salvataggio"]
                                 pubblica(
                                     "REVISIONE_MANOSCRITTO_SALVATA", materiale, titolo,
                                     versione_precedente=salvataggio_revisione.get("versione_precedente", ""),
                                     motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
                                     elementi_preservati=proposta_revisione.get("elementi_preservati", []),
+                                    registro_attivita_non_aggiornato=not commit_revisione["registro_ok"],
                                     operazione=(
                                         "Revisione mirata salvata: il resto del manoscritto è stato preservato. "
                                         "La versione precedente è conservata; attende la rilettura comparativa."
@@ -2106,6 +2172,7 @@ class CicloPonte:
                                 versione_precedente=salvataggio_revisione.get("versione_precedente", ""),
                                 motivazione_revisione=proposta_revisione.get("motivazione_revisione", ""),
                                 elementi_preservati=proposta_revisione.get("elementi_preservati", []),
+                                registro_attivita_non_aggiornato=not commit_revisione["registro_ok"],
                                 operazione="Revisione salvata e versione precedente conservata; un aggiornamento secondario dell'attività non è riuscito.",
                             )
                         elif not annullata():
@@ -2309,15 +2376,13 @@ class CicloPonte:
                                 "SALVATAGGIO_SCRITTURA_IN_CORSO", materiale, titolo,
                                 operazione="Isola conserva la versione precedente e aggiunge il nuovo passaggio.",
                             )
-                            salvataggio_scrittura = esegui_operazione_giardino(archivio.applica_passaggio_racconto, 
-                                contesto_racconto, proposta_scrittura
-                            )
-                            esegui_operazione_giardino(archivio.registra_attivita_isola, 
-                                operazione="SCRITTURA_RACCONTO", materiale="RACCONTO",
-                                identificativo=identificativo, titolo=titolo,
-                                esito=(
+                            commit_scrittura = esegui_commit_narrativo(
+                                archivio.applica_passaggio_racconto,
+                                contesto_racconto, proposta_scrittura,
+                                operazione="SCRITTURA_RACCONTO",
+                                esito=lambda salvato: (
                                     "Nuovo passaggio aggiunto; versione precedente "
-                                    + str(salvataggio_scrittura.get("versione_precedente") or "")
+                                    + str(salvato.get("versione_precedente") or "")
                                     + " conservata."
                                 ),
                                 dettagli=(
@@ -2328,8 +2393,14 @@ class CicloPonte:
                                     + "\nPunto di ripresa: "
                                     + str(proposta_scrittura.get("punto_ripresa") or "")
                                 ),
-                                episode_id=episode_id,
+                                stato="SCRITTURA_SALVATA",
+                                lavoro=(
+                                    "Nuovo passaggio narrativo salvato; sezione: "
+                                    + str(proposta_scrittura.get("sezione_in_sviluppo") or "non indicata")
+                                    + "."
+                                ),
                             )
+                            salvataggio_scrittura = commit_scrittura["salvataggio"]
                             pubblica(
                                 "SCRITTURA_SALVATA", materiale, titolo,
                                 versione_precedente=salvataggio_scrittura.get("versione_precedente", ""),
@@ -2337,6 +2408,7 @@ class CicloPonte:
                                 motivazione=proposta_scrittura.get("motivazione", ""),
                                 punto_ripresa=proposta_scrittura.get("punto_ripresa", ""),
                                 sezione_in_sviluppo=proposta_scrittura.get("sezione_in_sviluppo", ""),
+                                registro_attivita_non_aggiornato=not commit_scrittura["registro_ok"],
                                 operazione=(
                                     "Passaggio scritto e salvato nel manoscritto; "
                                     "sezione: "
