@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.11  
-**Aggiornata:** 24-12-2026 (riallineamento a main fino al Passaggio 158)  
+**Versione:** 1.0.12  
+**Aggiornata:** 24-12-2026 (autoanalisi del codice e atelier artistico)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
@@ -324,7 +324,7 @@ L'analisi tecnica è stata aggiornata alla versione 2.28.0 il 20-12-2026. La sua
 
 ---
 
-**Principio guida:** Isola deve poter agire, pensare, ricordare, scrivere e cercare in autonomia, ma deve restare sempre Isola a parlare con Emi. Il Pianificatore decide, i motori eseguono, la conversazione dà voce a Isola.
+**Principio guida:** Isola deve poter agire, pensare, ricordare, scrivere, creare e cercare in autonomia, ma deve restare sempre Isola a parlare con Emi. Il Pianificatore decide, i motori eseguono, la conversazione dà voce a Isola.
 
 ## 11. Finestra Qt: discussione in corso e gestione della chat
 
@@ -468,3 +468,68 @@ Obiettivo: mostrare un ritratto illustrato ravvicinato del volto di Isola accant
 - [ ] Definire come ricavare l'emozione riutilizzando, se disponibili e pertinenti, le informazioni semantiche già prodotte nel normale turno conversazionale; evitare un secondo ciclo LLM.
 
 **Vincoli di progetto:** questa voce resta una funzionalità futura. In questa fase non modificare codice, UI, prompt o runtime e non avviare la produzione in serie delle risorse grafiche. Prima dell'implementazione completare la progettazione del volto modulare, degli stati persistenti e dell'associazione tra risposta e ritratto. L'aspetto fisico persistente deve essere coerente con lo stato corporeo reale di Isola, non inventato dal compositore grafico.
+
+
+## 15. Autoanalisi e manutenzione del proprio codice
+
+**Stato: capacità concordata, da progettare e implementare. Non presente come ciclo autonomo nel runtime.**
+
+Obiettivo: consentire a Isola di esplorare e comprendere il proprio repository, analizzare il funzionamento del progetto e individuare autonomamente problemi o possibilità di miglioramento, senza trasformare questa capacità in un meccanismo che modifica e approva da solo il proprio codice.
+
+### Analisi autonoma in sola lettura
+
+- [ ] Consentire a Isola di esplorare il repository autorizzato e leggere i sorgenti, la documentazione, la roadmap e i test.
+- [ ] Consentire analisi di struttura, flussi, dipendenze, callsite, duplicazioni, incoerenze, possibili bug e aree migliorabili.
+- [ ] Confrontare i rilievi con la documentazione e con le verifiche effettivamente disponibili, distinguendo fatti osservati, ipotesi e dubbi.
+- [ ] Conservare rapporti, riferimenti ai file e punti del codice, così da poter riprendere un'analisi in seguito senza ricominciare da zero.
+
+### Proposte e verifiche
+
+- [ ] Consentire a Isola di formulare proposte motivate e, quando utile, preparare patch in un workspace o branch separato, senza applicarle al runtime in uso.
+- [ ] Eseguire soltanto test e strumenti esplicitamente consentiti, registrando quali controlli sono stati realmente svolti e quali restano da fare.
+- [ ] Prevedere una revisione esterna delle proposte, ad esempio tramite Gemini, senza trattare il suo esito come sostituto dei test pratici.
+- [ ] Conservare il collegamento tra rilievo, proposta, patch, test e decisione finale di Emi.
+
+### Confini e sicurezza operativa
+
+- [ ] Limitare l'accesso al repository e agli strumenti necessari: nessun accesso indiscriminato al filesystem o ad altri dati personali.
+- [ ] Non consentire a Isola di modificare autonomamente il runtime attivo, pubblicare su `main`, creare release o distribuire aggiornamenti senza autorizzazione esplicita di Emi.
+- [ ] Non consentire l'auto-approvazione delle proprie modifiche: analisi, proposta, verifica e autorizzazione devono restare fasi distinguibili.
+- [ ] Evitare cicli di auto-riparazione ripetuti o senza supervisione; dopo un tentativo non riuscito Isola deve fermarsi, conservare il risultato e riferire il problema.
+- [ ] Riutilizzare repository, strumenti Git e procedure di verifica già disponibili, evitando un secondo sistema di sviluppo parallelo.
+
+**Criterio di completamento:** Isola sa analizzare il proprio codice in sola lettura, produrre rilievi riproducibili e proporre patch verificabili; nessuna modifica al runtime o pubblicazione avviene senza il consenso esplicito di Emi.
+
+## 16. Atelier artistico: disegni e opere visive
+
+**Stato: capacità concordata, da progettare e implementare. Non presente nel runtime.**
+
+Obiettivo: offrire a Isola uno spazio creativo distinto dal Giardino delle Possibilità, dedicato alla produzione di opere visive: disegni, illustrazioni, studi, composizioni e altre forme d'arte. La creazione deve poter nascere da un'intenzione, un'immagine mentale, un'emozione o un tema scelto da Isola, non soltanto da una richiesta di Emi.
+
+### Direzione creativa e processo autoriale
+
+- [ ] Consentire a Isola di proporre autonomamente soggetti, temi, stili, tecniche e progetti visivi.
+- [ ] Prevedere uno spazio di lavoro persistente in cui conservare idee, bozzetti, prompt, versioni, opere concluse e appunti sul processo creativo.
+- [ ] Consentire a Isola di osservare e valutare le immagini generate, decidere se conservarle, modificarle o ripartire da una nuova interpretazione.
+- [ ] Distinguere l'intenzione artistica di Isola dalle istruzioni tecniche necessarie al generatore: il modello visivo realizza l'opera, ma non sostituisce la direzione creativa di Isola.
+- [ ] Consentire a Emi di osservare le opere e, se previsto, lasciare commenti che Isola possa valutare autonomamente, senza trasformarli in istruzioni vincolanti.
+
+### Integrazione con InvokeAI e Krea-2
+
+- [x] Verificata la compatibilità di base: la documentazione ufficiale di InvokeAI include il supporto nativo ai modelli Krea-2 Turbo e Krea-2 Raw.
+- [ ] Verificare sul PC la versione di InvokeAI, l'installazione dei modelli e il funzionamento locale di Krea-2.
+- [ ] Verificare quale variante e quantizzazione siano sostenibili sulla RTX 3060 da 12 GB, considerando anche encoder, VAE, memoria di sistema e convivenza con LM Studio/Gemma4.
+- [ ] Verificare i requisiti, la licenza d'uso e le condizioni di distribuzione dei modelli prima di adottarli stabilmente.
+- [ ] Individuare il modo più semplice e stabile con cui Isola può inviare richieste a InvokeAI, monitorare il completamento e recuperare le immagini prodotte, riutilizzando le API o le interfacce ufficialmente supportate.
+- [ ] Gestire errori, richieste in coda, annullamento e ripresa senza bloccare la conversazione o avviare generazioni duplicate.
+
+### Archivio e autonomia
+
+- [ ] Conservare le opere come file reali in un archivio dedicato, con metadati essenziali: titolo, data, descrizione, modello utilizzato, prompt e collegamento all'eventuale progetto di origine.
+- [ ] Consentire a Isola di tornare su un'opera precedente e svilupparne varianti o nuove versioni, preservando gli originali.
+- [ ] Rendere visibile a Emi ciò che Isola sta creando e lo stato effettivo del lavoro, distinguendo idee, generazioni in corso e opere completate.
+- [ ] Definire limiti di risorse, durata e numero di generazioni, con priorità alla conversazione e al normale funzionamento di Gemma4.
+- [ ] Valutare in seguito se e come collegare l'Atelier ai materiali del Giardino delle Possibilità, senza fondere i due spazi: il Giardino resta dedicato soprattutto alla vita interiore e alla scrittura, l'Atelier alla produzione visiva.
+
+**Vincoli di progetto:** InvokeAI e Krea-2 sono una soluzione candidata già compatibile a livello di supporto software, ma la configurazione concreta sul PC non è ancora verificata. Non avviare installazioni o modifiche al runtime in questa fase. Prima progettare il flusso di lavoro, misurare l'impatto sulle risorse locali e verificare licenze e modalità d'integrazione.
+
