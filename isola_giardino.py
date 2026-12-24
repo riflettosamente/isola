@@ -1,8 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.45.0
-La revisione mirata rispetta il limite del manoscritto, normalizza il blocco sostitutivo e verifica i riferimenti sotto lock.
+Versione 1.46.0
+I riferimenti della scaletta validano e deduplicano i progressivi; il successivo usa max+1.
+La sostituzione mirata normalizza anche spazi e tab finali del blocco.
 La conservazione dei collegamenti scarta duplicati e sovrapposizioni senza perdere il blocco revisionato.
 La registrazione della rilettura critica ripristina metadati e diario se una delle scritture fallisce.
 
@@ -119,7 +120,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.45.0"
+VERSIONE = "1.46.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -1283,38 +1284,53 @@ class ArchivioGiardino:
             ):
                 blocchi_precedenti = []
             blocchi_sezione = []
+            identita_blocchi = set()
             intervalli_accettati = []
             for blocco in blocchi_precedenti:
                 if not isinstance(blocco, dict):
                     continue
                 inizio = blocco.get("inizio")
                 fine = blocco.get("fine")
+                identificativo_blocco = str(blocco.get("id") or "").strip()
+                progressivo_blocco = blocco.get("progressivo")
                 if (
-                    type(inizio) is not int
+                    type(progressivo_blocco) is not int or progressivo_blocco <= 0
+                    or type(inizio) is not int
                     or type(fine) is not int
                     or not 0 <= inizio < fine <= len(base_testo)
-                    or not str(blocco.get("id") or "").strip()
+                    or not identificativo_blocco
                     or hashlib.sha256(
                         corrente[inizio:fine].encode("utf-8")
                     ).hexdigest() != str(blocco.get("impronta") or "")
                 ):
                     continue
+                chiave_blocco = (identificativo_blocco, progressivo_blocco)
                 # Mantiene il primo riferimento valido in ordine storico;
                 # duplicati e intervalli parzialmente sovrapposti non passano.
-                if any(
+                if chiave_blocco in identita_blocchi or any(
                     inizio < fine_accettata and fine > inizio_accettato
                     for inizio_accettato, fine_accettata in intervalli_accettati
                 ):
                     continue
+                identita_blocchi.add(chiave_blocco)
                 blocchi_sezione.append(dict(blocco))
                 intervalli_accettati.append((inizio, fine))
+            nuovo_progressivo = max(
+                (
+                    blocco["progressivo"] for blocco in blocchi_sezione
+                    if str(blocco.get("id") or "").strip() == sezione_id
+                    and type(blocco.get("progressivo")) is int
+                    and blocco["progressivo"] > 0
+                ),
+                default=0,
+            ) + 1
             blocchi_sezione.append({
                 "id": sezione_id,
                 "titolo": sezione,
                 "inizio": inizio_passaggio,
                 "fine": fine_passaggio,
                 "impronta": hashlib.sha256(passaggio.encode("utf-8")).hexdigest(),
-                "progressivo": len(blocchi_sezione) + 1,
+                "progressivo": nuovo_progressivo,
             })
             diario_esisteva = diario.is_file()
             diario_corrente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
@@ -1653,6 +1669,7 @@ class ArchivioGiardino:
                     b for b in (blocchi if isinstance(blocchi, list) else [])
                     if isinstance(b, dict)
                     and str(b.get("id") or "").strip() == sezione_id
+                    and type(b.get("progressivo")) is int and b.get("progressivo") > 0
                     and b.get("progressivo") == blocco_progressivo
                     and type(b.get("inizio")) is int and type(b.get("fine")) is int
                     and 0 <= b["inizio"] < b["fine"] <= len(manoscritto)
@@ -1661,6 +1678,7 @@ class ArchivioGiardino:
                 ]
                 if (
                     not sezione_id or type(blocco_progressivo) is not int
+                    or blocco_progressivo <= 0
                     or meta_ctx.get("blocchi_sezione_invalidati") is True
                     or len(bersagli) != 1
                 ):
@@ -1945,7 +1963,7 @@ class ArchivioGiardino:
             raise ValueError("La proposta non corrisponde al manoscritto o alla decisione autoriale.")
         sostitutivo = (
             str(proposta.get("testo_sostitutivo") or "")
-            .replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+            .replace("\r\n", "\n").replace("\r", "\n").rstrip(" \t\n")
         )
         motivazione = str(proposta.get("motivazione_revisione") or "").strip()[:1400]
         preservati = proposta.get("elementi_preservati")
