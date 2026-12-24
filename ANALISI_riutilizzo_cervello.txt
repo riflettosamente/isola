@@ -1,6 +1,6 @@
-version: 4.43.0
+version: 4.44.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.43.0 — 24-12-2026
+Versione: 4.44.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `2137871b3d5218ef1c85abb4470cfdb88b2a8c85` su `main`.
+- Snapshot del codice analizzato: commit `1cc04f64ed5358775c71514e422acd89a6fc02f0` su `main`.
+
+PASSAGGIO 156 — DEDUPLICAZIONE DELLA CONSEGNA DEI REPORT AFK (24-12-2026)
+
+Il Passaggio 155 aveva introdotto il retry dopo l'uscita dal Giardino, ma l'ID del report non restava registrato dopo la consegna: una consegna incorporata in chat o avviata dal tick poteva quindi essere ripetuta da un retry successivo. Il Controllore mantiene ora un set in memoria degli ID consegnati, protetto dallo stesso lock della coda. Entrambi i percorsi di consegna (voce autonoma e risposta chat) registrano l'ID prima di rimuoverlo dai pendenti; i successivi tentativi lo scartano.
+
+Il dispatcher restituisce l'ID realmente prenotato e avviato, anziché un booleano generico. Il flag dell'episodio viene impostato solo se l'ID restituito coincide con quello che ha richiesto la pubblicazione, evitando di attribuire l'avvio di un report più vecchio all'episodio nuovo. L'uscita dal Giardino controlla che il Controllore non sia in chiusura e che l'episodio corrente sia ancora lo stesso oggetto osservato all'ingresso del metodo.
+
+Nessun nuovo worker, canale di consegna, archivio persistente o modifica alla logica del Giardino. Il registro degli ID consegnati vive nella sessione del Controllore.
+
+File e versione: `isola_controllore.py` 1.8.20. Snapshot sorgente: `1cc04f64ed5358775c71514e422acd89a6fc02f0`; blob: `5de21560ea98d4daaeb0a96a4aba8592da0666ba`.
+
+Refetch GitHub e controlli statici testuali da completare dopo l'aggiornamento documentale. Non eseguiti `py_compile`, `ast.parse`, test automatici, test concorrenti, UI o runtime Windows/PySide6/LM Studio.
 
 PASSAGGIO 155 — CONSEGNA DEL REPORT AFK DOPO L'USCITA DAL GIARDINO (24-12-2026)
 
