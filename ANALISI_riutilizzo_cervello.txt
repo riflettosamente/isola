@@ -1,6 +1,6 @@
-version: 4.38.0
+version: 4.39.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.38.0 — 24-12-2026
+Versione: 4.39.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,21 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `2e3843d03f391dddf6e49c98c4d00e69f8ee6f60` su `main`.
+- Snapshot del codice analizzato: commit `6fa88fba4248c34616cf0bec5e8af032f7084d4e` su `main`.
+
+PASSAGGIO 151 — STABILIZZAZIONE DEL CICLO DI VITA AFK DEL GIARDINO (24-12-2026)
+
+Il ciclo di vita del Giardino ora distingue esplicitamente il passo motorio AFK di tre secondi dal worker cognitivo che può proseguire per minuti. Quando il passo motorio termina, il Controllore tenta il ripristino dei Pensieri: la riattivazione avviene soltanto se il contesto del Giardino è già stato rilasciato e se la preferenza manuale di Emi è ON. Se il worker termina prima del passo, sarà il completamento motorio a riprovare il ripristino; se il passo termina prima del worker, sarà l'uscita dal Giardino a completarlo.
+
+Il ritorno di Emi viene gestito anche quando il passo motorio risulta già COMPLETATO: il motore conserva il proprio esito fisico, mentre l'episodio registra che la consultazione del Giardino è stata interrotta. Lo stato AFK viene aggiornato a interrotta e il report di completamento viene omesso, evitando di presentare come concluso un lavoro cognitivo che Emi ha interrotto. Il Controllore inizializza inoltre esplicitamente lo stato `afk`.
+
+Nel CicloPonte la decisione AFK viene registrata subito dopo la conferma di `start_afk()` e prima della consultazione lunga. Il lock del pianificatore viene rilasciato prima del worker del Giardino, ma `_iniziativa_in_corso` resta prenotato per impedire iniziative AFK concorrenti. Il `finally` rilascia il planner soltanto se il worker ne conserva ancora la proprietà, così non può cancellare la prenotazione acquisita nel frattempo da una richiesta di Emi.
+
+La percezione ambientale non avvia nuove iniziative mentre il Giardino è operativo; l'avvio di un movimento da rumore viene serializzato con il lock di avanzamento e ricontrolla lo stato prima di creare l'episodio.
+
+File e versioni: `isola_controllore.py` 1.8.17; `isola_customtkinter.pyw` 1.8.58. Commit sorgenti: `1e074c35d48874bf4aa5dee0538c4bc19810f6dd` e `6fa88fba4248c34616cf0bec5e8af032f7084d4e`.
+
+Refetch GitHub e 13 controlli statici testuali superati (13/13). Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, concorrenza, UI o runtime Windows/PySide6/LM Studio. I test dinamici dell'audit Gemini si riferiscono allo snapshot precedente.
 
 PASSAGGIO 150 — CACHE DEL GIARDINO INIZIALIZZATE ALL'INIZIO DEL COSTRUTTORE (24-12-2026)
 
