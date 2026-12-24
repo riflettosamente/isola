@@ -1,6 +1,6 @@
-version: 4.41.0
+version: 4.42.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.41.0 — 24-12-2026
+Versione: 4.42.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884` su `main`.
+- Snapshot del codice analizzato: commit `323edbfe1ebbd8f455c4fe1d6a2165bbbf18bf56` su `main`.
+
+PASSAGGIO 154 — COERENZA DEI COMMIT NARRATIVI E DELLE TRANSIZIONI AFK (24-12-2026)
+
+L'annullamento esplicito dalla chat marca ora l'episodio AFK del Giardino come consultazione interrotta e aggiorna il relativo stato. Un report viene ancora omesso quando non esiste alcun risultato persistito; se invece un manoscritto o una revisione sono già stati salvati, il resoconto può includere quel risultato anche se Emi interrompe subito dopo. Gli esiti narrativi non disponibili e i passaggi non validati sono riconosciuti come fallimenti, non come completamenti.
+
+Nel worker, salvataggio narrativo e registrazione dell'attività sono racchiusi in un'unica operazione AFK autorizzata. La traccia del lavoro viene scritta nell'episodio prima che una successiva richiesta di annullamento possa intervenire. Se il registro secondario non è aggiornabile, il salvataggio riuscito resta dichiarato come tale e l'anomalia del registro viene segnalata separatamente.
+
+L'Archivio richiede progressivi interi positivi, deduplica le coppie ID/progressivo e assegna il nuovo valore con max+1. La revisione mirata elimina anche spazi e tab finali dal testo sostitutivo, oltre ai newline, così il successivo calcolo degli offset usa la stessa base effettiva. La UI Qt presenta la descrizione operativa effettiva del worker e distingue la revisione mirata da quella integrale.
+
+File e versioni: `isola_controllore.py` 1.8.18; `isola_customtkinter.pyw` 1.8.60; `isola_giardino.py` 1.46.0; `isola_finestra_qt_modificato.py` 1.8.50. Snapshot sorgenti: `323edbfe1ebbd8f455c4fe1d6a2165bbbf18bf56`.
+
+Il trasporto HTTP non-streaming di `isola_llm.py` non è stato modificato: l'interruzione di una richiesta già in volo resta un intervento separato. Refetch GitHub e controlli statici testuali mirati; non eseguiti test Python, automatici, fault-injection, concorrenza, UI o runtime Windows/PySide6/LM Studio.
 
 PASSAGGIO 153 — DEDUPLICAZIONE E INTEGRITÀ DEI RIFERIMENTI DELLA REVISIONE MIRATA (24-12-2026)
 
