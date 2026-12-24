@@ -3028,20 +3028,22 @@ class IsolaCognitiveEngine:
         ambito_intervento = str(dati.get("ambito_intervento") or "integrale").strip().casefold()
         sezione_id = str(dati.get("sezione_id") or "").strip()
         blocco_progressivo = dati.get("blocco_progressivo")
-        blocchi_validi = {
-            (str(b.get("id") or "").strip(), b.get("progressivo"))
-            for b in blocchi_prompt
-        }
         if decisione == "richiede_revisione":
             if ambito_intervento not in {"mirata", "integrale"}:
                 return None
+            bersagli_verificati = [
+                b for b in blocchi_prompt
+                if b.get("id") == sezione_id
+                and type(b.get("progressivo")) is int
+                and b.get("progressivo") == blocco_progressivo
+            ]
             if ambito_intervento == "mirata" and (
                 not sezione_id or type(blocco_progressivo) is not int
-                or (sezione_id, blocco_progressivo) not in blocchi_validi
+                or len(bersagli_verificati) != 1
             ):
                 LOGGER_COGNIZIONE.warning(
-                    "Revisione mirata senza blocco verificabile; ripiego su revisione integrale "
-                    "(id=%s, sezione=%s, blocco=%s)",
+                    "Revisione mirata senza blocco univocamente verificabile; "
+                    "ripiego su revisione integrale (id=%s, sezione=%s, blocco=%s)",
                     identificativo, sezione_id or "assente", blocco_progressivo,
                 )
                 ambito_intervento = "integrale"
