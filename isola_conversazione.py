@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.43
+version: 0.5.44
+
+0.5.44 — CACHE PROMPT INCOMPLETI ESCLUSI
+  Un errore I/O durante la lettura di un singolo .txt non viene
+  memorizzato come prompt completo nella cache condivisa.
 
 0.5.43 — CACHE CONDIVISA DEI PROMPT IN RAM
   Chat e Motore Cognitivo condividono i testi caricati; aggiunte,
@@ -409,12 +413,14 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
             return esito
 
         pezzi: list[str] = []
+        lettura_parziale = False
         for percorso in file:
             try:
                 testo = percorso.read_text(encoding="utf-8").strip()
             except UnicodeDecodeError:
                 testo = percorso.read_text(encoding="cp1252", errors="replace").strip()
             except OSError as errore:
+                lettura_parziale = True
                 LOGGER.warning("Prompt illeggibile %s: %s", percorso.name, errore)
                 continue
             if not testo:
@@ -428,7 +434,11 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
 
         esito["testo"] = "".join(pezzi)
         firma_finale = _firma_prompt(cartella)
-        if firma_finale is not None and firma_finale == firma:
+        if lettura_parziale:
+            # Non conservare un prompt incompleto: il prossimo turno deve
+            # poter riprovare anche se la firma dei file non è cambiata.
+            _PROMPT_CACHE.pop(chiave, None)
+        elif firma_finale is not None and firma_finale == firma:
             _PROMPT_CACHE[chiave] = (
                 firma_finale,
                 {"testo": esito["testo"], "file": list(esito["file"]), "errore": ""},
