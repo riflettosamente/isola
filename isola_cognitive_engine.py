@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.62
+version: 0.9.63
+
+0.9.63 — VALIDAZIONE STRETTA DEL BLOCCO MIRATO
+  Il progressivo del blocco è validato come intero effettivo anche nel revisore diretto.
 
 0.9.62 — REVISIONE MIRATA ROBUSTA E RIPIEGAMENTO INTEGRALE
   Conserva la valutazione critica se il blocco mirato non è verificabile;
