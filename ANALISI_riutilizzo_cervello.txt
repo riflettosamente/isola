@@ -1,6 +1,6 @@
-version: 4.42.0
+version: 4.43.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.42.0 — 24-12-2026
+Versione: 4.43.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,17 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `323edbfe1ebbd8f455c4fe1d6a2165bbbf18bf56` su `main`.
+- Snapshot del codice analizzato: commit `2137871b3d5218ef1c85abb4470cfdb88b2a8c85` su `main`.
+
+PASSAGGIO 155 — CONSEGNA DEL REPORT AFK DOPO L'USCITA DAL GIARDINO (24-12-2026)
+
+Il report AFK del Giardino poteva essere tentato quando il worker era ancora nel contesto operativo. La guardia di pubblicazione lo rinviava correttamente, ma dopo l'uscita non esisteva un nuovo tentativo. Ora `esci_giardino()`, dopo aver rilasciato lock e contesto, recupera l'episodio corrente e ritenta la pubblicazione se è un episodio AFK di Isola, di tipo Giardino e già terminale.
+
+Il retry usa la funzione e la coda già esistenti: nessun canale parallelo. Restano valide la guardia che richiede un risultato persistito per una consultazione interrotta, la deduplicazione tra report pendenti/in corso e il flag che impedisce di avviare nuovamente un report già avviato. Il tentativo avviene fuori dal lock del Giardino e gli errori non bloccano l'uscita.
+
+File e versione: `isola_controllore.py` 1.8.19. Snapshot sorgente: `2137871b3d5218ef1c85abb4470cfdb88b2a8c85`; blob: `214bcf1fadc68292d0e9423969ea14964e88ce6e`.
+
+Refetch finale e controlli statici testuali mirati dopo l'aggiornamento documentale. Non eseguiti `py_compile`, `ast.parse`, test automatici, test concorrenti, UI o runtime Windows/PySide6/LM Studio.
 
 PASSAGGIO 154 — COERENZA DEI COMMIT NARRATIVI E DELLE TRANSIZIONI AFK (24-12-2026)
 
