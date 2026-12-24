@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.16
+version: 1.8.17
+
+1.8.17 — CICLO DI VITA AFK DEL GIARDINO
+  Ripristina i Pensieri alla conclusione effettiva del passo motorio,
+  distingue l'interruzione della consultazione dal completamento dell'azione
+  e non pubblica report di consultazioni interrotte.
 
 1.8.16 — REPORT DISTINTO PER APPUNTI E IMMAGINI DEL GIARDINO
   Il report riconosce appunti personali e immagini annotate come risultati
@@ -1042,6 +1047,7 @@ class Controllore:
         self._mx_report = threading.Lock()
         self._report_tempo_libero_pendenti: dict[str, str] = {}
         self._report_tempo_libero_in_corso: set[str] = set()
+        self.afk: Optional[dict] = None
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
         # RISPOSTA UNICA (1.1.2): episodi per cui la chat ha GIA'
@@ -1403,6 +1409,7 @@ class Controllore:
         if not identificativo or getattr(self, "azioni", None) is None:
             return False
         episodio_finale = None
+        sola_consultazione = False
         with self._mx_avanzamento:
             corrente = getattr(self.azioni, "episode", None)
             if (
@@ -1410,30 +1417,48 @@ class Controllore:
                 or str(corrente.get("id") or "") != identificativo
                 or str(corrente.get("requester") or "").strip().lower() != "isola"
                 or str(corrente.get("attivita_tipo") or "").strip().lower() != "giardino"
-                or str(corrente.get("status") or "").upper() in {"COMPLETATO", "ANNULLATO"}
             ):
                 return False
-            try:
-                evento = self.azioni.cancel(str(reason or "")[:200])
-            except Exception:  # noqa: BLE001 — il worker non deve mascherare il guasto
-                LOGGER.exception("Annullamento episodio AFK Giardino fallito")
+            stato = str(corrente.get("status") or "").upper()
+            if stato == "COMPLETATO":
+                # Il passo fisico da tre secondi è terminato, ma la
+                # consultazione del Giardino può essere ancora attiva.
+                # Non riscriviamo lo stato motorio: marchiamo soltanto
+                # l'interruzione del lavoro cognitivo associato.
+                corrente["consultazione_giardino_interrotta"] = True
+                corrente["consultazione_giardino_interrotta_motivo"] = str(reason or "")[:200]
+                corrente["consultazione_giardino_interrotta_il"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                episodio_finale = dict(corrente)
+                sola_consultazione = True
+            elif stato == "ANNULLATO":
                 return False
-            dopo = getattr(self.azioni, "episode", None)
-            if (
-                evento is None or not evento.ok
-                or not isinstance(dopo, dict)
-                or str(dopo.get("id") or "") != identificativo
-                or str(dopo.get("status") or "").upper() != "ANNULLATO"
-            ):
-                return False
-            episodio_finale = dopo
+            else:
+                try:
+                    evento = self.azioni.cancel(str(reason or "")[:200])
+                except Exception:  # noqa: BLE001 — il worker non deve mascherare il guasto
+                    LOGGER.exception("Annullamento episodio AFK Giardino fallito")
+                    return False
+                dopo = getattr(self.azioni, "episode", None)
+                if (
+                    evento is None or not evento.ok
+                    or not isinstance(dopo, dict)
+                    or str(dopo.get("id") or "") != identificativo
+                    or str(dopo.get("status") or "").upper() != "ANNULLATO"
+                ):
+                    return False
+                dopo["consultazione_giardino_interrotta"] = True
+                dopo["consultazione_giardino_interrotta_motivo"] = str(reason or "")[:200]
+                dopo["consultazione_giardino_interrotta_il"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                episodio_finale = dict(dopo)
             self._sospeso = False
             self._sospeso_da = 0.0
             self._messaggio_arrivato = 0.0
             self._azione_scadenza = 0.0
 
-        self._salva_resoconto(episodio_finale)
-        LOGGER.info("episodio AFK Giardino %s annullato: %s",
+        if not sola_consultazione:
+            self._salva_resoconto(episodio_finale)
+        self._aggiorna_stato_afk_report(identificativo, "interrotta")
+        LOGGER.info("consultazione AFK Giardino %s interrotta: %s",
                     identificativo[:12], str(reason or "")[:120])
         return True
 
@@ -1757,6 +1782,13 @@ class Controllore:
             # scrittura per episodio — questo ramo scatta una volta
             # sola, perche' poi lo stato non e' piu' IN_CORSO e il tick
             # esce prima (nessuna duplicazione).
+            if str((episodio or {}).get("attivita_tipo") or "").strip().lower() == "giardino":
+                # Il passo motorio può terminare prima o dopo il worker.
+                # Se il worker è già uscito, questa è l'ultima occasione
+                # per riattivare i Pensieri; se è ancora nel Giardino,
+                # _riattiva_pensieri_se_consentito li manterrà sospesi.
+                with self._mx_attivita_giardino:
+                    self._riattiva_pensieri_se_consentito()
             self._salva_resoconto(episodio)
         elif evento.event_type == "WAITING_EMI":
             if parla:
@@ -2151,6 +2183,12 @@ class Controllore:
             return
         episode_id = str(episodio.get("id") or "")
         if not episode_id or episodio.get("_report_tempo_libero_avviato"):
+            return
+        if episodio.get("consultazione_giardino_interrotta"):
+            LOGGER.info(
+                "Report AFK Giardino omesso: consultazione interrotta (%s)",
+                episode_id[:12],
+            )
             return
         # Un episodio Giardino può terminare il passo Qt prima che il
         # worker abbia finito la lettura. Non accodare il report finché
