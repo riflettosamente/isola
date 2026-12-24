@@ -1,8 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.43.0
-La revisione mirata sostituisce un blocco verificato, preserva il testo esterno e aggiorna i riferimenti scaletta.
+Versione 1.44.0
+La revisione mirata rispetta il limite del manoscritto, normalizza il blocco sostitutivo e verifica i riferimenti sotto lock.
+La conservazione dei collegamenti scarta duplicati e sovrapposizioni senza perdere il blocco revisionato.
 La registrazione della rilettura critica ripristina metadati e diario se una delle scritture fallisce.
 
 Versione 1.42.0
@@ -2040,21 +2041,21 @@ class ArchivioGiardino:
                 )
             timestamp = _ora_iso()
             delta = len(sostitutivo) - (fine - inizio)
-            blocchi_aggiornati = []
+            candidati_blocchi = []
             for blocco in blocchi:
                 if not isinstance(blocco, dict):
                     continue
                 a, b = blocco.get("inizio"), blocco.get("fine")
+                identificativo_blocco = str(blocco.get("id") or "").strip()
+                progressivo_blocco = blocco.get("progressivo")
                 if (
-                    type(a) is not int or type(b) is not int or not 0 <= a < b <= len(originale)
+                    not identificativo_blocco or type(progressivo_blocco) is not int
+                    or progressivo_blocco <= 0
+                    or type(a) is not int or type(b) is not int or not 0 <= a < b <= len(originale)
                     or hashlib.sha256(originale[a:b].encode("utf-8")).hexdigest() != str(blocco.get("impronta") or "")
                 ):
                     continue
-                if (
-                    str(blocco.get("id") or "").strip() == sezione_id
-                    and type(blocco.get("progressivo")) is int
-                    and blocco.get("progressivo") == blocco_progressivo
-                ):
+                if identificativo_blocco == sezione_id and progressivo_blocco == blocco_progressivo:
                     copia = dict(blocco)
                     copia.update({
                         "inizio": inizio, "fine": inizio + len(sostitutivo),
@@ -2067,16 +2068,49 @@ class ArchivioGiardino:
                     copia["inizio"], copia["fine"] = a + delta, b + delta
                 else:
                     continue
-                blocchi_aggiornati.append(copia)
+                candidati_blocchi.append(copia)
+
+            # Il blocco appena revisionato ha precedenza: riferimenti storici
+            # duplicati o sovrapposti non devono farlo sparire dalla scaletta.
+            candidati_blocchi.sort(key=lambda voce: (
+                0 if (
+                    str(voce.get("id") or "").strip() == sezione_id
+                    and voce.get("progressivo") == blocco_progressivo
+                ) else 1,
+                voce["inizio"],
+            ))
+            blocchi_aggiornati = []
+            identita_blocchi = set()
+            intervalli_blocchi = []
+            for blocco in candidati_blocchi:
+                chiave = (str(blocco.get("id") or "").strip(), blocco.get("progressivo"))
+                a, b = blocco["inizio"], blocco["fine"]
+                if chiave in identita_blocchi or any(
+                    a < fine_accettata and b > inizio_accettato
+                    for inizio_accettato, fine_accettata in intervalli_blocchi
+                ):
+                    continue
+                identita_blocchi.add(chiave)
+                intervalli_blocchi.append((a, b))
+                blocchi_aggiornati.append(blocco)
+            blocchi_aggiornati.sort(key=lambda voce: voce["inizio"])
             if sum(
                 1 for b in blocchi_aggiornati
                 if str(b.get("id") or "").strip() == sezione_id
                 and type(b.get("progressivo")) is int
                 and b.get("progressivo") == blocco_progressivo
             ) != 1:
-                snapshot.unlink(missing_ok=True)
-                nota_snapshot.unlink(missing_ok=True)
-                raise ErroreGiardino("Non è stato possibile aggiornare univocamente il riferimento della scaletta.")
+                errori_pulizia = []
+                for residuo in (snapshot, nota_snapshot):
+                    try:
+                        residuo.unlink(missing_ok=True)
+                    except OSError as exc:
+                        errori_pulizia.append(f"{residuo.name}: {exc}")
+                dettaglio = "; ".join(errori_pulizia)
+                raise ErroreGiardino(
+                    "Non è stato possibile aggiornare univocamente il riferimento della scaletta."
+                    + (f" Pulizia snapshot incompleta: {dettaglio}" if dettaglio else "")
+                )
             diario_esisteva = diario.is_file()
             diario_precedente = diario.read_text(encoding="utf-8") if diario_esisteva else ""
             meta_precedenti = percorso_meta.read_text(encoding="utf-8")
