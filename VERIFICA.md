@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `2e3843d03f391dddf6e49c98c4d00e69f8ee6f60`.
-**Ultimo passaggio:** Passaggio 150, inizializzazione delle cache del Giardino all'inizio del costruttore.
+**Snapshot codice verificato:** `6fa88fba4248c34616cf0bec5e8af032f7084d4e`.
+**Ultimo passaggio:** Passaggio 151, stabilizzazione del ciclo di vita AFK del Giardino.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
@@ -12,15 +12,25 @@
 | `isola_cognitive_engine.py` | 0.9.61 | `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36` |
 | `isola_finestra_qt_modificato.py` | 1.8.49 | `56aee86c703d6c08b1c5120747d7417ed31f9c7d` |
 | `isola_giardino.py` | 1.43.0 | `7bca6ee3f265a983564d1d02b1b9dde2561487e1` |
-| `isola_controllore.py` | 1.8.16 | `f81360b21d7cdcbd1e9ef903c75e6e60da796e48` |
-| `isola_customtkinter.pyw` | 1.8.57 | `f4dcadf13cbbc8068b77828b71ffbe3fcdaf7da8` |
+| `isola_controllore.py` | 1.8.17 | `b419d5e2129a3853c2ecb2823b84dee33fa432d5` |
+| `isola_customtkinter.pyw` | 1.8.58 | `6b081ef4a0fe87c12090a0a568f6ffec8ddde73d` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
+## Passaggio 151 — stabilizzazione del ciclo di vita AFK del Giardino (24-12-2026)
 
+- `isola_controllore.py` 1.8.17: quando il passo motorio di un episodio Giardino raggiunge COMPLETATO, il Controllore verifica nuovamente se il contesto creativo è ancora aperto. Se il worker è già uscito, riattiva i Pensieri soltanto se Emi li aveva lasciati ON; se il worker è ancora nel Giardino, li mantiene sospesi. Questo copre anche l'uscita anticipata del worker prima dei tre secondi del passo fisico.
+- L'interruzione da parte di Emi ora distingue il passo motorio dalla consultazione cognitiva: se il passo è ancora attivo viene annullato come prima; se è già COMPLETATO ma il worker del Giardino è ancora in corso, viene marcata soltanto `consultazione_giardino_interrotta`, senza riscrivere lo stato motorio.
+- Una consultazione interrotta aggiorna lo stato AFK a `interrotta` e non produce un report che la descriva come lavoro completato. `self.afk` viene inizializzato esplicitamente nel costruttore.
+- `isola_customtkinter.pyw` 1.8.58: dopo `start_afk()` confermato, la decisione viene registrata prima di avviare il worker lungo del Giardino. Il lock del pianificatore viene rilasciato prima della consultazione, mentre il flag `_iniziativa_in_corso` impedisce una seconda iniziativa autonoma. Il `finally` non azzera una prenotazione del pianificatore acquisita nel frattempo da una richiesta di Emi.
+- La percezione ambientale non avvia nuove azioni durante il Giardino; l'avvio di un movimento da rumore viene serializzato con `_mx_avanzamento`, con un nuovo controllo dello stato operativo prima di `start_generated()`.
+- Nessun nuovo orchestratore, worker o archivio. Non cambiano le regole autoriali, le Note di Emi, le temperature o la configurazione LM Studio.
+- Commit sorgenti: Controllore `1e074c35d48874bf4aa5dee0538c4bc19810f6dd`; shell e snapshot completo `6fa88fba4248c34616cf0bec5e8af032f7084d4e`. Blob: Controllore `b419d5e2129a3853c2ecb2823b84dee33fa432d5`; shell `6b081ef4a0fe87c12090a0a568f6ffec8ddde73d`.
+- Refetch GitHub finale dei due sorgenti e 13 controlli statici testuali mirati superati (13/13): versioni, inizializzazione AFK, ripristino Pensieri, interruzione prima/dopo il completamento motorio, esclusione dei report interrotti, ordine registrazione/worker, rilascio del planner, protezione del proprietario successivo e blocco/serializzazione della percezione ambientale.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test concorrenza, test UI o runtime Windows/PySide6/LM Studio. I test dinamici dell'audit Gemini si riferiscono al codice precedente al Passaggio 151.
 
 ## Passaggio 150 — inizializzazione delle cache del Giardino all'inizio del costruttore (24-12-2026)
 
