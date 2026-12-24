@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.19
+version: 1.8.20
+
+1.8.20 — DEDUPLICAZIONE DEFINITIVA DEI REPORT AFK
+  Registra gli ID dei report consegnati nei percorsi voce e chat; i retry
+  rifiutano gli ID già consegnati. Il dispatcher restituisce l'ID realmente
+  avviato, così il flag episodio non viene attribuito a una voce precedente.
+  L'uscita dal Giardino verifica identità dell'episodio e stato di chiusura.
 
 1.8.19 — CONSEGNA REPORT DOPO L'USCITA DAL GIARDINO
   Dopo aver rilasciato il contesto operativo, l'uscita ritenta la pubblicazione
@@ -1057,6 +1063,8 @@ class Controllore:
         self._mx_report = threading.Lock()
         self._report_tempo_libero_pendenti: dict[str, str] = {}
         self._report_tempo_libero_in_corso: set[str] = set()
+        # La rimozione dalla coda non deve cancellare la prova della consegna.
+        self._report_tempo_libero_consegnati: set[str] = set()
         self.afk: Optional[dict] = None
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
@@ -2194,6 +2202,8 @@ class Controllore:
         episode_id = str(episodio.get("id") or "")
         if not episode_id or episodio.get("_report_tempo_libero_avviato"):
             return
+        if self._chiuso.is_set():
+            return
         if episodio.get("consultazione_giardino_interrotta"):
             risultato_persistito = episodio.get("risultato_giardino")
             if not (
@@ -2437,12 +2447,14 @@ class Controllore:
         )
         contesto = "\n".join(parti)
         with self._mx_report:
-            if (episode_id in self._report_tempo_libero_pendenti
+            if (episode_id in self._report_tempo_libero_consegnati
+                    or episode_id in self._report_tempo_libero_pendenti
                     or episode_id in self._report_tempo_libero_in_corso):
                 return
             self._report_tempo_libero_pendenti[episode_id] = contesto
         self._aggiorna_stato_afk_report(episode_id, "report in attesa")
-        if self._invia_report_tempo_libero_pendenti():
+        avviato_id = self._invia_report_tempo_libero_pendenti()
+        if avviato_id == episode_id:
             episodio["_report_tempo_libero_avviato"] = True
 
     def registra_report_riposo_afk(
@@ -2512,31 +2524,34 @@ class Controllore:
         if str(episode_id) == id_episodio or str(episode_id) in chiavi_contatto:
             decisione["stato"] = str(stato)
 
-    def _invia_report_tempo_libero_pendenti(self) -> bool:
+    def _invia_report_tempo_libero_pendenti(self) -> Optional[str]:
         """Prenota un report e avvia una sola voce; resta pendente se fallisce."""
         # I controlli esterni evitano lavoro inutile; la prenotazione sotto
         # _mx_report decide atomicamente chi può usare il report.
         voce = getattr(self, "_voce_in_corso", None)
         if (self.sta_scrivendo or self.cognizione.chat_attiva
                 or (voce is not None and voce.is_set())):
-            return False
+            return None
         with self._mx_report:
             pendenti = self._report_tempo_libero_pendenti
             in_corso = self._report_tempo_libero_in_corso
+            consegnati = self._report_tempo_libero_consegnati
             episode_id = next(
-                (key for key in pendenti if key not in in_corso), None)
+                (key for key in pendenti
+                 if key not in in_corso and key not in consegnati), None)
             if episode_id is None:
-                return False
+                return None
             contesto = pendenti.get(episode_id) or ""
             if not contesto:
                 pendenti.pop(episode_id, None)
-                return False
+                return None
             in_corso.add(episode_id)
 
         def concluso(riuscito: bool) -> None:
             with self._mx_report:
                 self._report_tempo_libero_in_corso.discard(episode_id)
                 if riuscito:
+                    self._report_tempo_libero_consegnati.add(episode_id)
                     self._report_tempo_libero_pendenti.pop(episode_id, None)
             if riuscito:
                 self._aggiorna_stato_afk_report(
@@ -2563,11 +2578,11 @@ class Controllore:
         except Exception:  # noqa: BLE001 — il resoconto non blocca il motore
             LOGGER.exception("Avvio report Tempo Libero fallito")
             concluso(False)
-            return False
+            return None
         if not avvio.get("eseguito"):
             concluso(False)
-            return False
-        return True
+            return None
+        return episode_id
 
     # ------------------------------------------------------------------
     # H24 FASE 2, PASSO 3 — RIPRESA / ABBANDONO DI UN'ATTIVITA' SOSPESA
@@ -3228,6 +3243,7 @@ class Controllore:
 
     def esci_giardino(self) -> None:
         """Dichiara conclusa la presenza operativa nel Giardino."""
+        episodio_atteso = getattr(getattr(self, "azioni", None), "episode", None)
         with self._mx_attivita_giardino:
             self._contesto_giardino.clear()
             self._attivita_giardino = None
@@ -3236,7 +3252,12 @@ class Controllore:
         # Il primo tentativo può essere avvenuto mentre il worker era ancora
         # nel contesto operativo: in quel caso il report resta correttamente
         # bloccato. Dopo l'uscita riproviamo sullo stesso episodio terminale.
-        episodio = getattr(getattr(self, "azioni", None), "episode", None)
+        if self._chiuso.is_set():
+            return
+        episodio_corrente = getattr(getattr(self, "azioni", None), "episode", None)
+        if episodio_corrente is not episodio_atteso:
+            return
+        episodio = episodio_corrente
         if (
             isinstance(episodio, dict)
             and str(episodio.get("type") or "").upper() == "AFK"
@@ -3777,6 +3798,7 @@ class Controllore:
             with self._mx_report:
                 if esito.get("eseguito"):
                     for report_id in report_ids:
+                        self._report_tempo_libero_consegnati.add(report_id)
                         self._report_tempo_libero_pendenti.pop(report_id, None)
                         self._aggiorna_stato_afk_report(
                             report_id, "report consegnato"
