@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.44.0
+Versione 1.45.0
 La revisione mirata rispetta il limite del manoscritto, normalizza il blocco sostitutivo e verifica i riferimenti sotto lock.
 La conservazione dei collegamenti scarta duplicati e sovrapposizioni senza perdere il blocco revisionato.
 La registrazione della rilettura critica ripristina metadati e diario se una delle scritture fallisce.
@@ -119,7 +119,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.44.0"
+VERSIONE = "1.45.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
