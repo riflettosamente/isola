@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.49
+version: 1.8.50
+
+1.8.50 — ETICHETTE FEEDBACK REVISIONE MIRATA/INTEGRALE
+  Il pannello Attività usa l'operazione comunicata dal worker e non descrive
+  una revisione mirata come nuova stesura completa.
 
 1.8.49 — CACHE GIARDINO INIZIALIZZATE ALL'INIZIO DEL COSTRUTTORE
   Le cache sono predisposte subito dopo super().__init__(), prima di callback,
@@ -2516,11 +2520,13 @@ class FinestraQt(QMainWindow):
                 )
             elif stato_consultazione == "REVISIONE_MANOSCRITTO_IN_CORSO":
                 dettaglio_consultazione = (
-                    "\n\nIsola sta rileggendo la critica pendente e preparando una nuova stesura completa del manoscritto."
+                    "\n\n" + str(consultazione.get("operazione") or
+                    "Isola sta rileggendo la critica pendente e preparando una revisione del manoscritto.")
                 )
             elif stato_consultazione == "REVISIONE_MANOSCRITTO_PROPOSTA":
                 dettaglio_consultazione = (
-                    "\n\nLa nuova stesura è pronta, ma non è ancora stata salvata."
+                    "\n\n" + str(consultazione.get("operazione") or
+                    "La proposta di revisione è pronta, ma non è ancora stata salvata.")
                     + "\nMotivazione: " + str(consultazione.get("motivazione_revisione") or "")
                 )
                 preservati = consultazione.get("elementi_preservati") or []
