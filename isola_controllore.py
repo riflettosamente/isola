@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.18
+version: 1.8.19
+
+1.8.19 — CONSEGNA REPORT DOPO L'USCITA DAL GIARDINO
+  Dopo aver rilasciato il contesto operativo, l'uscita ritenta la pubblicazione
+  del report dell'episodio AFK Giardino già terminale. La coda esistente
+  mantiene deduplicazione e gestione dei report già avviati.
 
 1.8.18 — ANNULLAMENTO CHAT E RISULTATI NARRATIVI PERSISTITI
   Un annullamento esplicito marca la consultazione Giardino come interrotta;
@@ -3227,6 +3232,24 @@ class Controllore:
             self._contesto_giardino.clear()
             self._attivita_giardino = None
             self._riattiva_pensieri_se_consentito()
+
+        # Il primo tentativo può essere avvenuto mentre il worker era ancora
+        # nel contesto operativo: in quel caso il report resta correttamente
+        # bloccato. Dopo l'uscita riproviamo sullo stesso episodio terminale.
+        episodio = getattr(getattr(self, "azioni", None), "episode", None)
+        if (
+            isinstance(episodio, dict)
+            and str(episodio.get("type") or "").upper() == "AFK"
+            and str(episodio.get("requester") or "").strip().lower() == "isola"
+            and str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino"
+            and str(episodio.get("status") or "") in {"COMPLETATO", "ANNULLATO"}
+        ):
+            try:
+                self._pubblica_report_tempo_libero(episodio)
+            except Exception:  # noqa: BLE001 — il report non blocca l'uscita
+                LOGGER.exception(
+                    "Retry pubblicazione report AFK Giardino dopo l'uscita fallito"
+                )
 
     def _riattiva_pensieri_se_consentito(self) -> None:
         """Ripristina i Pensieri solo fuori dal Giardino e se Emi li vuole."""
