@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.17
+version: 1.8.18
+
+1.8.18 — ANNULLAMENTO CHAT E RISULTATI NARRATIVI PERSISTITI
+  Un annullamento esplicito marca la consultazione Giardino come interrotta;
+  un manoscritto già salvato mantiene la propria traccia e il report.
+  Gli esiti narrativi non disponibili vengono riconosciuti come fallimenti.
 
 1.8.17 — CICLO DI VITA AFK DEL GIARDINO
   Ripristina i Pensieri alla conclusione effettiva del passo motorio,
@@ -2185,11 +2190,16 @@ class Controllore:
         if not episode_id or episodio.get("_report_tempo_libero_avviato"):
             return
         if episodio.get("consultazione_giardino_interrotta"):
-            LOGGER.info(
-                "Report AFK Giardino omesso: consultazione interrotta (%s)",
-                episode_id[:12],
-            )
-            return
+            risultato_persistito = episodio.get("risultato_giardino")
+            if not (
+                isinstance(risultato_persistito, dict)
+                and risultato_persistito.get("completata") is True
+            ):
+                LOGGER.info(
+                    "Report AFK Giardino omesso: consultazione interrotta senza risultato persistito (%s)",
+                    episode_id[:12],
+                )
+                return
         # Un episodio Giardino può terminare il passo Qt prima che il
         # worker abbia finito la lettura. Non accodare il report finché
         # il contesto è aperto o la decisione non è stata congelata.
@@ -2244,6 +2254,18 @@ class Controllore:
             "VALUTAZIONE_NON_DISPONIBILE",
             "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE",
             "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE",
+            "AUTOVALUTAZIONE_NON_DISPONIBILE",
+            "RIELABORAZIONE_NON_VALIDATA",
+            "RIELABORAZIONE_NON_DISPONIBILE",
+            "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE",
+            "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE",
+            "REVISIONE_MANOSCRITTO_NON_DISPONIBILE",
+            "IDEAZIONE_RACCONTO_NON_DISPONIBILE",
+            "VALIDAZIONE_FINALE_NON_DISPONIBILE",
+            "PRIMO_PASSAGGIO_NON_DISPONIBILE",
+            "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE",
+            "AUTORILETTURA_RACCONTO_NON_DISPONIBILE",
+            "SCRITTURA_NON_VALIDATA",
         }
         parti = [
             "[Decisione autonoma già registrata e mostrata nel TAB AZIONE]",
@@ -2293,6 +2315,12 @@ class Controllore:
                     + (f": {titolo_materiale}" if titolo_materiale else "")
                     + "."
                 )
+            elif tipo_risultato == "LAVORO_NARRATIVO":
+                parti.append(
+                    "Lavoro narrativo effettivamente salvato nel Giardino"
+                    + (f": {titolo_materiale}" if titolo_materiale else "")
+                    + "."
+                )
             else:
                 tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
                 estratto = _clip_testo_multilinea(
@@ -2328,6 +2356,18 @@ class Controllore:
                     "VALUTAZIONE_NON_DISPONIBILE",
                     "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE",
                     "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE",
+                    "AUTOVALUTAZIONE_NON_DISPONIBILE",
+                    "RIELABORAZIONE_NON_VALIDATA",
+                    "RIELABORAZIONE_NON_DISPONIBILE",
+                    "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE",
+                    "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE",
+                    "REVISIONE_MANOSCRITTO_NON_DISPONIBILE",
+                    "IDEAZIONE_RACCONTO_NON_DISPONIBILE",
+                    "VALIDAZIONE_FINALE_NON_DISPONIBILE",
+                    "PRIMO_PASSAGGIO_NON_DISPONIBILE",
+                    "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE",
+                    "AUTORILETTURA_RACCONTO_NON_DISPONIBILE",
+                    "SCRITTURA_NON_VALIDATA",
                 }:
                     dettaglio_giardino = _clip_testo(
                         stato_giardino.get("dettaglio"), 700
@@ -2343,6 +2383,30 @@ class Controllore:
                             "L'annotazione nel Registro delle Sensazioni non è stata completata.",
                         "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE":
                             "L'osservazione dell'immagine nel Giardino non è stata completata.",
+                        "AUTOVALUTAZIONE_NON_DISPONIBILE":
+                            "L'autovalutazione del manoscritto non è stata completata.",
+                        "RIELABORAZIONE_NON_VALIDATA":
+                            "La rielaborazione della suggestione non ha superato la validazione.",
+                        "RIELABORAZIONE_NON_DISPONIBILE":
+                            "La rielaborazione della suggestione non è stata completata.",
+                        "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE":
+                            "La valutazione della nota di Emi non è stata completata.",
+                        "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE":
+                            "La rilettura comparativa del racconto non è stata completata.",
+                        "REVISIONE_MANOSCRITTO_NON_DISPONIBILE":
+                            "La revisione del manoscritto non è stata completata.",
+                        "IDEAZIONE_RACCONTO_NON_DISPONIBILE":
+                            "L'ideazione del racconto non è stata completata.",
+                        "VALIDAZIONE_FINALE_NON_DISPONIBILE":
+                            "La validazione finale del racconto non è stata completata.",
+                        "PRIMO_PASSAGGIO_NON_DISPONIBILE":
+                            "La scrittura del primo passaggio non è stata completata.",
+                        "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE":
+                            "La riflessione autoriale non è stata completata.",
+                        "AUTORILETTURA_RACCONTO_NON_DISPONIBILE":
+                            "L'autorilettura del racconto non è stata completata.",
+                        "SCRITTURA_NON_VALIDATA":
+                            "Il passaggio narrativo non ha superato i controlli.",
                     }
                     parti.append(messaggi_fallimento[stato_consultazione])
                     if dettaglio_giardino:
@@ -3844,6 +3908,22 @@ class Controllore:
                     event = self.azioni.cancel("Richiesta di Emi dalla chat")
                 except Exception:  # noqa: BLE001
                     LOGGER.exception("Annullamento fallito")
+            if (
+                event is not None and event.ok
+                and event.event_type == "EPISODE_CANCELLED"
+            ):
+                episodio = getattr(self.azioni, "episode", None)
+                if (
+                    isinstance(episodio, dict)
+                    and str(episodio.get("requester") or "").strip().lower() == "isola"
+                    and str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino"
+                ):
+                    episodio["consultazione_giardino_interrotta"] = True
+                    episodio["consultazione_giardino_interrotta_motivo"] = "Annullamento esplicito richiesto da Emi dalla chat"
+                    episodio["consultazione_giardino_interrotta_il"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                    self._aggiorna_stato_afk_report(
+                        str(episodio.get("id") or ""), "interrotta"
+                    )
             frase = (event.display if event is not None and event.ok
                      else "Non sto facendo nulla da annullare.")
             if (event is not None and event.ok
