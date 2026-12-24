@@ -1,17 +1,17 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `adc2ca388d2b0e422d11246815f8862016854178`.
-**Ultimo passaggio:** Passaggio 152, integrità della revisione mirata dei manoscritti.
+**Snapshot codice verificato:** `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884`.
+**Ultimo passaggio:** Passaggio 153, deduplicazione e integrità dei riferimenti della revisione mirata.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.62 | `dcd54b4285f87f28fe3869ce2bc9a2e5cc787917` |
+| `isola_cognitive_engine.py` | 0.9.63 | `f9eefb5f76230ae74d2cf172e8ff3bf395c6c444` |
 | `isola_finestra_qt_modificato.py` | 1.8.49 | `56aee86c703d6c08b1c5120747d7417ed31f9c7d` |
-| `isola_giardino.py` | 1.44.0 | `32a942b5f36c45a22494e76982e7c0ce2656f4f4` |
+| `isola_giardino.py` | 1.45.0 | `08b7c96595598e13352f1c7d53dc4b0e41ec1a69` |
 | `isola_controllore.py` | 1.8.17 | `b419d5e2129a3853c2ecb2823b84dee33fa432d5` |
 | `isola_customtkinter.pyw` | 1.8.59 | `cee8152f6734b642fafedd67e1cd83a62eacfc5a` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
@@ -19,6 +19,17 @@
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 153 — deduplicazione e integrità dei riferimenti della revisione mirata (24-12-2026)
+
+- `isola_giardino.py` 1.45.0: allineata l'intestazione del modulo alla costante VERSIONE. Durante l'aggiornamento della scaletta, i riferimenti vengono filtrati anche per ID/progressivo duplicato e sovrapposizione degli intervalli; il blocco appena revisionato ha precedenza e gli intervalli adiacenti restano validi.
+- Se il riferimento revisionato non può essere conservato, la pulizia dello snapshot e della relativa nota è protetta e gli eventuali errori di pulizia vengono riportati senza mascherare il problema principale.
+- `isola_cognitive_engine.py` 0.9.63: il revisore mirato verifica il progressivo come intero effettivo positivo anche nel proprio ingresso diretto, evitando che un booleano possa essere confuso con il progressivo 1.
+- Non sono stati aggiunti moduli, worker, archivi o chiamate LLM. Restano invariati prompt, temperature, Note di Emi e revisione comparativa integrale.
+- Commit sorgenti: Giardino `acba7f0ea4179de1ceb2d4dcd0f0a6225d2042d6`, Motore Cognitivo `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884`. Snapshot finale: `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884`.
+- Blob finali: Giardino `08b7c96595598e13352f1c7d53dc4b0e41ec1a69`; Motore Cognitivo `f9eefb5f76230ae74d2cf172e8ff3bf395c6c444`.
+- Refetch GitHub finale e 10 controlli statici testuali mirati superati (10/10): intestazione/costante versione, deduplicazione ID-progressivo, filtro sovrapposizioni, precedenza del target, conservazione degli intervalli adiacenti, pulizia protetta degli snapshot, validazione stretta del progressivo nel revisore.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test concorrenza, test UI o runtime Windows/PySide6/LM Studio.
 
 ## Passaggio 152 — integrità della revisione mirata dei manoscritti (24-12-2026)
 
