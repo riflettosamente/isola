@@ -1,24 +1,36 @@
 # VERIFICA — Stato aggiornato (24-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `6fa88fba4248c34616cf0bec5e8af032f7084d4e`.
-**Ultimo passaggio:** Passaggio 151, stabilizzazione del ciclo di vita AFK del Giardino.
+**Snapshot codice verificato:** `adc2ca388d2b0e422d11246815f8862016854178`.
+**Ultimo passaggio:** Passaggio 152, integrità della revisione mirata dei manoscritti.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
 | `isola_conversazione.py` | 0.5.42 | `e32a5457a1f650571e57ffa84c99b79d6aae2f39` |
 | `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.61 | `956c3c9c497f7ae01e5a321ee1ed3f92bb4ebe36` |
+| `isola_cognitive_engine.py` | 0.9.62 | `dcd54b4285f87f28fe3869ce2bc9a2e5cc787917` |
 | `isola_finestra_qt_modificato.py` | 1.8.49 | `56aee86c703d6c08b1c5120747d7417ed31f9c7d` |
-| `isola_giardino.py` | 1.43.0 | `7bca6ee3f265a983564d1d02b1b9dde2561487e1` |
+| `isola_giardino.py` | 1.44.0 | `32a942b5f36c45a22494e76982e7c0ce2656f4f4` |
 | `isola_controllore.py` | 1.8.17 | `b419d5e2129a3853c2ecb2823b84dee33fa432d5` |
-| `isola_customtkinter.pyw` | 1.8.58 | `6b081ef4a0fe87c12090a0a568f6ffec8ddde73d` |
+| `isola_customtkinter.pyw` | 1.8.59 | `cee8152f6734b642fafedd67e1cd83a62eacfc5a` |
 | `isola_memoria.py` | 0.3.6 | `a8e3175a441cb9aad09665dc92caf5852201552c` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.8 | `f4293c82eedc359ee6fe028af87e3acf47d76ecd` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
 | `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
+
+## Passaggio 152 — integrità della revisione mirata dei manoscritti (24-12-2026)
+
+- `isola_giardino.py` 1.44.0: la sostituzione mirata rimuove soltanto i newline LF finali restituiti dal modello, preservando il resto del testo e gli eventuali newline già presenti nel manoscritto. Prima di creare uno snapshot o scrivere, verifica che il manoscritto risultante non superi 20.000 caratteri.
+- La revisione rilegge i blocchi della scaletta dai metadati correnti dentro il lock, ricontrolla unicità del target, progressivo con tipo stretto, offset e impronta prima di creare lo snapshot. Non applica una proposta basata su riferimenti diventati obsoleti.
+- `isola_cognitive_engine.py` 0.9.62: se Isola ha scelto una revisione mirata ma il blocco non è presente, non è verificabile o non è univoco, conserva la valutazione critica e ripiega sulla revisione integrale. La valutazione non viene più persa per un target non utilizzabile.
+- `isola_customtkinter.pyw` 1.8.59: il messaggio operativo distingue revisione mirata e integrale in base all'ambito autoriale registrato.
+- Nessun cambiamento alle temperature, alle Note di Emi, al formato del manoscritto o al percorso di rilettura comparativa dell'intero testo.
+- Commit sorgenti: `7dfe1d3afef61d13a0e01ac0ab05bbc624d22b73`, `adc2ca388d2b0e422d11246815f8862016854178`; shell `73f10f65953be9971496f772a2756079a96193d7`. Snapshot finale: `adc2ca388d2b0e422d11246815f8862016854178`.
+- Blob finali: Giardino `32a942b5f36c45a22494e76982e7c0ce2656f4f4`; motore cognitivo `dcd54b4285f87f28fe3869ce2bc9a2e5cc787917`; shell `cee8152f6734b642fafedd67e1cd83a62eacfc5a`.
+- Refetch GitHub finale e 13 controlli statici testuali mirati superati (13/13): versioni, limite manoscritto, normalizzazione newline, lettura blocchi dentro lock, target univoco e progressivo stretto, fallback integrale e messaggio UI.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test concorrenza, test UI o runtime Windows/PySide6/LM Studio. I test dinamici dell'audit Gemini riguardano lo snapshot precedente a questo passaggio.
 
 ## Passaggio 151 — stabilizzazione del ciclo di vita AFK del Giardino (24-12-2026)
 
