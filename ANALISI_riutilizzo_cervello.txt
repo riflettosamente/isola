@@ -1,6 +1,6 @@
-version: 4.39.0
+version: 4.40.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.39.0 — 24-12-2026
+Versione: 4.40.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `6fa88fba4248c34616cf0bec5e8af032f7084d4e` su `main`.
+- Snapshot del codice analizzato: commit `adc2ca388d2b0e422d11246815f8862016854178` su `main`.
+
+PASSAGGIO 152 — INTEGRITÀ DELLA REVISIONE MIRATA DEI MANOSCRITTI (24-12-2026)
+
+La revisione mirata applica ora il limite di 20.000 caratteri al manoscritto risultante, prima di creare lo snapshot o modificare i file. Il testo sostitutivo viene normalizzato e privato dei soli newline LF finali, evitando che un blocco finale con \\n aggiuntivi perda il collegamento alla scaletta al passaggio successivo; il resto del manoscritto e gli eventuali newline già presenti restano invariati.
+
+La selezione del blocco viene ricontrollata sotto il lock usando i metadati correnti: il target deve essere unico, il progressivo deve essere un intero effettivo (non un booleano), gli offset devono coincidere con quelli letti e l'impronta SHA-256 deve restare la stessa. Questo chiude la finestra in cui i riferimenti venivano acquisiti prima del lock e potevano diventare obsoleti.
+
+La rilettura critica non viene più scartata quando Isola sceglie una revisione mirata ma il blocco non è verificabile o non è univoco: il motore registra un avviso e ripiega sulla revisione integrale, mantenendo la critica e il lavoro autoriale. Il messaggio operativo del Giardino distingue la revisione mirata da quella integrale.
+
+File e versioni: `isola_giardino.py` 1.44.0; `isola_cognitive_engine.py` 0.9.62; `isola_customtkinter.pyw` 1.8.59. Snapshot sorgenti: `adc2ca388d2b0e422d11246815f8862016854178`.
+
+Refetch GitHub e 13 controlli statici testuali mirati superati (13/13). Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, concorrenza, UI o runtime Windows/PySide6/LM Studio. I test dinamici Gemini precedenti non vanno considerati test di questo nuovo codice.
 
 PASSAGGIO 151 — STABILIZZAZIONE DEL CICLO DI VITA AFK DEL GIARDINO (24-12-2026)
 
