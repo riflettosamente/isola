@@ -118,7 +118,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.42.0"
+VERSIONE = "1.44.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -1942,7 +1942,10 @@ class ArchivioGiardino:
             or valutazione.get("blocco_progressivo") != blocco_progressivo or not sezione_id
         ):
             raise ValueError("La proposta non corrisponde al manoscritto o alla decisione autoriale.")
-        sostitutivo = str(proposta.get("testo_sostitutivo") or "").replace("\r\n", "\n").replace("\r", "\n")
+        sostitutivo = (
+            str(proposta.get("testo_sostitutivo") or "")
+            .replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+        )
         motivazione = str(proposta.get("motivazione_revisione") or "").strip()[:1400]
         preservati = proposta.get("elementi_preservati")
         if not sostitutivo.strip() or len(sostitutivo) > 6000 or not motivazione or not isinstance(preservati, list) or not preservati:
@@ -1953,6 +1956,7 @@ class ArchivioGiardino:
         bersagli = [
             b for b in blocchi if isinstance(b, dict)
             and str(b.get("id") or "").strip() == sezione_id
+            and type(b.get("progressivo")) is int
             and b.get("progressivo") == blocco_progressivo
         ]
         if len(bersagli) != 1:
@@ -1967,6 +1971,11 @@ class ArchivioGiardino:
         ):
             raise ErroreGiardino("Il blocco narrativo è cambiato o non è verificabile; revisione non applicata.")
         nuovo = originale[:inizio] + sostitutivo + originale[fine:]
+        if len(nuovo) > 20000:
+            raise ValueError(
+                "La revisione mirata supererebbe il limite di 20.000 caratteri; "
+                "nessuna modifica è stata applicata."
+            )
         if nuovo == originale:
             raise ValueError("La revisione proposta non modifica il blocco selezionato.")
         with self._lock_suggestioni:
@@ -1986,6 +1995,27 @@ class ArchivioGiardino:
                 or impronta_valutazione_corrente != impronta_valutazione
             ):
                 raise ErroreGiardino("Manoscritto o valutazione cambiati; revisione mirata non applicata.")
+            blocchi_correnti = metadati.get("blocchi_sezione_manoscritto")
+            if (
+                not isinstance(blocchi_correnti, list)
+                or metadati.get("blocchi_sezione_invalidati") is True
+            ):
+                raise ErroreGiardino("I collegamenti alla scaletta sono cambiati; revisione mirata non applicata.")
+            bersagli_correnti = [
+                b for b in blocchi_correnti if isinstance(b, dict)
+                and str(b.get("id") or "").strip() == sezione_id
+                and type(b.get("progressivo")) is int
+                and b.get("progressivo") == blocco_progressivo
+            ]
+            if len(bersagli_correnti) != 1:
+                raise ErroreGiardino("Il blocco non è più univoco; revisione mirata non applicata.")
+            bersaglio_corrente = bersagli_correnti[0]
+            if any(
+                bersaglio_corrente.get(k) != bersaglio.get(k)
+                for k in ("inizio", "fine", "impronta")
+            ):
+                raise ErroreGiardino("Il riferimento del blocco è cambiato; revisione mirata non applicata.")
+            blocchi = blocchi_correnti
             versione = self.crea_versione_racconto(
                 identificativo, nota="Versione precedente alla revisione mirata autoriale."
             )
@@ -2022,6 +2052,7 @@ class ArchivioGiardino:
                     continue
                 if (
                     str(blocco.get("id") or "").strip() == sezione_id
+                    and type(blocco.get("progressivo")) is int
                     and blocco.get("progressivo") == blocco_progressivo
                 ):
                     copia = dict(blocco)
@@ -2040,6 +2071,7 @@ class ArchivioGiardino:
             if sum(
                 1 for b in blocchi_aggiornati
                 if str(b.get("id") or "").strip() == sezione_id
+                and type(b.get("progressivo")) is int
                 and b.get("progressivo") == blocco_progressivo
             ) != 1:
                 snapshot.unlink(missing_ok=True)
