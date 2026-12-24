@@ -1,6 +1,6 @@
-version: 4.40.0
+version: 4.41.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.40.0 — 24-12-2026
+Versione: 4.41.0 — 24-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `adc2ca388d2b0e422d11246815f8862016854178` su `main`.
+- Snapshot del codice analizzato: commit `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884` su `main`.
+
+PASSAGGIO 153 — DEDUPLICAZIONE E INTEGRITÀ DEI RIFERIMENTI DELLA REVISIONE MIRATA (24-12-2026)
+
+La sostituzione mirata conserva ora i riferimenti alla scaletta dopo aver escluso duplicati della coppia ID/progressivo e intervalli sovrapposti. Il blocco appena revisionato ha precedenza sugli altri riferimenti storici; gli intervalli adiacenti sono ammessi. In questo modo una vecchia ancora incoerente non può duplicare o coprire il riferimento aggiornato.
+
+La pulizia di snapshot e nota, nel caso in cui il riferimento aggiornato non risulti univoco, è protetta: eventuali errori di rimozione vengono raccolti e aggiunti alla diagnostica dell'errore principale.
+
+Il revisore mirato del Motore Cognitivo valida direttamente il progressivo come intero positivo effettivo, non come semplice valore numericamente equivalente. Questo chiude anche l'ingresso diretto in cui True avrebbe potuto essere interpretato come 1.
+
+File e versioni: `isola_giardino.py` 1.45.0; `isola_cognitive_engine.py` 0.9.63. Snapshot sorgenti: `3b857baeb1ddd4482ed6fcb2c31caf3e5d29b884`.
+
+Refetch GitHub e 10 controlli statici testuali mirati superati (10/10). Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, concorrenza, UI o runtime Windows/PySide6/LM Studio.
 
 PASSAGGIO 152 — INTEGRITÀ DELLA REVISIONE MIRATA DEI MANOSCRITTI (24-12-2026)
 
