@@ -3,6 +3,8 @@ isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
 version: 0.5.43
 
 0.5.43 — CACHE CONDIVISA DEI PROMPT IN RAM
+  Chat e Motore Cognitivo condividono i testi caricati; aggiunte,
+  rimozioni e modifiche dei .txt invalidano la cache automaticamente.
 
 0.5.42 — MARGINE DEL CONTESTO DEI REPORT AFK
   Il contesto dedicato ai report AFK passa da 6000 a 9000 caratteri,
@@ -426,7 +428,7 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
 
         esito["testo"] = "".join(pezzi)
         firma_finale = _firma_prompt(cartella)
-        if firma_finale is not None:
+        if firma_finale is not None and firma_finale == firma:
             _PROMPT_CACHE[chiave] = (
                 firma_finale,
                 {"testo": esito["testo"], "file": list(esito["file"]), "errore": ""},

@@ -3,6 +3,8 @@ isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
 version: 0.3.9
 
 0.3.9 — CACHE RAM DEI DIARI MARKDOWN
+  I diari vengono precaricati all'avvio e riutilizzati nelle ricerche;
+  append interni e modifiche esterne aggiornano la copia in RAM.
 
 0.3.8 — LETTURE DEI PENSIERI SINCRONIZZATE
   leggi_ultimi_pensieri(), il contesto d'ispirazione e lo stato finestra

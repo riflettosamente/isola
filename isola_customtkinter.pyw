@@ -2,7 +2,8 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.8.61
 
-1.8.61 — PRECARICAMENTO RAM DEI DIARI
+1.8.61 — PRECARICAMENTO RAM DI DIARI E PROMPT
+  Avvio con precaricamento dei Markdown e dei prompt condivisi.
 
 1.8.60 — COMMIT NARRATIVI E TRACCE POST-SALVATAGGIO
   Salvataggio del manoscritto e registrazione dell'attività condividono
@@ -2963,6 +2964,14 @@ def costruisci(
         proiezione_attiva=True,
     )
     conversazione.apri()
+    prompt_avvio = conversazione.carica_prompt()
+    if prompt_avvio.get("errore"):
+        LOGGER.warning("Prompt non precaricati: %s", prompt_avvio["errore"])
+    else:
+        LOGGER.info(
+            "Prompt precaricati in RAM: %s file, %s caratteri",
+            len(prompt_avvio["file"]), len(prompt_avvio["testo"]),
+        )
 
     # --- 4. motore cognitivo: sottoclasse del motore originale ---
     cognizione = Cognizione(

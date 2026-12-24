@@ -3,6 +3,8 @@ isola_memoria.py — Memoria persistente di Isola CustomTkinter
 version: 0.3.7
 
 0.3.7 — CACHE SQLITE IN RAM
+  isola.db mantiene la connessione già condivisa e usa cache pagine,
+  mmap e memoria temporanea SQLite; nessuna copia integrale in Python.
 
 0.3.6 — ESCLUSIONE REPORT AUTONOMI DALLA CRONOLOGIA
   origine=report_afk resta nell'archivio, ma non entra nella storia chat
