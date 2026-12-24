@@ -1,6 +1,8 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.8
+version: 0.3.9
+
+0.3.9 — CACHE RAM DEI DIARI MARKDOWN
 
 0.3.8 — LETTURE DEI PENSIERI SINCRONIZZATE
   leggi_ultimi_pensieri(), il contesto d'ispirazione e lo stato finestra
@@ -69,6 +71,7 @@ import os
 import tempfile
 import random
 import re
+import threading
 # OWUI non e' piu' nel mezzo: niente pydantic, solo attributi di classe.
 
 
@@ -85,6 +88,8 @@ class Tools:
         # identita_discussione(): il cambio di DATA e' l'unico criterio.
         self._disc_data: str = ""
         self._disc_file: str = ""
+        self._discussioni_cache_lock = threading.RLock()
+        self._discussioni_cache: dict[str, tuple[int, int, str, list[str]]] = {}
 
     # ==================================================
     # IDENTITA' DEL DIARIO -> un file per giornata
@@ -153,6 +158,53 @@ class Tools:
     @property
     def discussions_dir(self) -> Path:
         return self.isola_dir / "discussione"
+
+    def _leggi_discussione_cached(self, file_path: Path) -> tuple[str, list[str]]:
+        """Legge un diario da RAM; rilegge soltanto se dimensione/mtime cambiano."""
+        file_path = Path(file_path)
+        chiave = str(file_path.resolve())
+        with self._discussioni_cache_lock:
+            stat = file_path.stat()
+            firma = (int(stat.st_mtime_ns), int(stat.st_size))
+            cached = self._discussioni_cache.get(chiave)
+            if cached is not None and cached[:2] == firma:
+                return cached[2], cached[3]
+
+            contenuto = file_path.read_text(encoding="utf-8")
+            stat_finale = file_path.stat()
+            firma_finale = (int(stat_finale.st_mtime_ns), int(stat_finale.st_size))
+            if firma_finale != firma:
+                # Un aggiornamento esterno è avvenuto durante la lettura.
+                contenuto = file_path.read_text(encoding="utf-8")
+                stat_finale = file_path.stat()
+                firma_finale = (int(stat_finale.st_mtime_ns), int(stat_finale.st_size))
+            righe = contenuto.splitlines()
+            self._discussioni_cache[chiave] = (
+                firma_finale[0], firma_finale[1], contenuto, righe
+            )
+            return contenuto, righe
+
+    def precarica_discussioni(self) -> int:
+        """Precarica in RAM i diari Markdown presenti nella cartella discussione."""
+        try:
+            files = sorted(
+                (p for p in self.discussions_dir.glob("discussione_*.md") if p.is_file()),
+                key=self._chiave_ordinamento_memoria,
+                reverse=True,
+            )
+        except OSError:
+            return 0
+        presenti = {str(p.resolve()) for p in files}
+        with self._discussioni_cache_lock:
+            for chiave in list(self._discussioni_cache):
+                if chiave not in presenti:
+                    self._discussioni_cache.pop(chiave, None)
+            for file_path in files:
+                try:
+                    self._leggi_discussione_cached(file_path)
+                except OSError:
+                    continue
+        return len(self._discussioni_cache)
 
     @property
     def thoughts_file(self) -> Path:
@@ -367,8 +419,10 @@ class Tools:
                 f"{emotion_line}\n"
                 f"{content}\n"
             )
-            with open(file_path, "a", encoding="utf-8") as f:
-                f.write(log_block)
+            with self._discussioni_cache_lock:
+                with open(file_path, "a", encoding="utf-8") as f:
+                    f.write(log_block)
+                self._discussioni_cache.pop(str(file_path.resolve()), None)
             return (
                 f"Memoria salvata nel file {filename} "
                 f"(diario {m_giorno.group(1) if m_giorno else '?'} "
@@ -418,7 +472,8 @@ class Tools:
             file_path = self.discussions_dir / filename
             if not file_path.exists():
                 return f"Il file di memoria '{filename}' non esiste."
-            content = file_path.read_text(encoding="utf-8").strip()
+            content, _ = self._leggi_discussione_cached(file_path)
+            content = content.strip()
             if not content:
                 return f"Il file '{filename}' è attualmente vuoto."
             return f"Contenuto del file {filename}:\n\n{content}"
@@ -485,7 +540,7 @@ class Tools:
             for file_path in files:
                 # Si legge il file una volta e si normalizza ogni riga
                 # una sola volta, senza due scansioni lower() complete.
-                lines = file_path.read_text(encoding="utf-8").splitlines()
+                _, lines = self._leggi_discussione_cached(file_path)
                 data = self._data_di(file_path.name)
 
                 for indice, line in enumerate(lines):

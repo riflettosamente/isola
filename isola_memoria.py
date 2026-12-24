@@ -1,6 +1,8 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.6
+version: 0.3.7
+
+0.3.7 — CACHE SQLITE IN RAM
 
 0.3.6 — ESCLUSIONE REPORT AUTONOMI DALLA CRONOLOGIA
   origine=report_afk resta nell'archivio, ma non entra nella storia chat
@@ -382,13 +384,64 @@ def _webui_testo(riga: sqlite3.Row) -> str:
     return ""
 
 
-def _apri_webui_ro(percorso: Path | str) -> sqlite3.Connection:
-    """Apre webui.db esclusivamente in sola lettura, senza crearlo."""
-    path = Path(percorso)
-    con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+_WEBUI_CACHE_LOCK = threading.RLock()
+_WEBUI_CACHE_CONN: Optional[sqlite3.Connection] = None
+_WEBUI_CACHE_PATH: Optional[str] = None
+_WEBUI_CACHE_IDENTITY: Optional[tuple[int, int]] = None
+
+
+def _webui_connessione_cache(percorso: Path | str) -> sqlite3.Connection:
+    """Restituisce la connessione read-only condivisa, protetta dal lock."""
+    global _WEBUI_CACHE_CONN, _WEBUI_CACHE_PATH, _WEBUI_CACHE_IDENTITY
+    path = Path(percorso).resolve()
+    stat = path.stat()
+    identity = (int(stat.st_dev), int(stat.st_ino))
+    key = str(path)
+    if (
+        _WEBUI_CACHE_CONN is not None
+        and _WEBUI_CACHE_PATH == key
+        and _WEBUI_CACHE_IDENTITY == identity
+    ):
+        return _WEBUI_CACHE_CONN
+
+    if _WEBUI_CACHE_CONN is not None:
+        try:
+            _WEBUI_CACHE_CONN.close()
+        except sqlite3.Error:
+            pass
+        _WEBUI_CACHE_CONN = None
+
+    # mode=ro impedisce l'apertura in scrittura; query_only aggiunge
+    # una seconda protezione. check_same_thread=False è sicuro perché
+    # ogni query passa sotto _WEBUI_CACHE_LOCK.
+    con = sqlite3.connect(
+        f"file:{path.as_posix()}?mode=ro",
+        uri=True,
+        timeout=15.0,
+        check_same_thread=False,
+    )
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA query_only = ON")
+    con.execute("PRAGMA cache_size=-8192")
+    con.execute("PRAGMA mmap_size=16777216")
+    con.execute("PRAGMA temp_store=MEMORY")
+    _WEBUI_CACHE_CONN = con
+    _WEBUI_CACHE_PATH = key
+    _WEBUI_CACHE_IDENTITY = identity
     return con
+
+
+def chiudi_cache_webui() -> None:
+    """Chiude la connessione storica read-only durante lo shutdown."""
+    global _WEBUI_CACHE_CONN, _WEBUI_CACHE_PATH, _WEBUI_CACHE_IDENTITY
+    with _WEBUI_CACHE_LOCK:
+        if _WEBUI_CACHE_CONN is not None:
+            try:
+                _WEBUI_CACHE_CONN.close()
+            finally:
+                _WEBUI_CACHE_CONN = None
+                _WEBUI_CACHE_PATH = None
+                _WEBUI_CACHE_IDENTITY = None
 
 
 def _webui_esiste(percorso: Path | str) -> bool:
@@ -415,11 +468,6 @@ def ricordi_webui(
         )
 
     try:
-        con = _apri_webui_ro(percorso)
-    except sqlite3.Error as e:
-        return f"webui.db non leggibile (sola lettura): {e}"
-
-    try:
         sql = (
             "SELECT m.role, m.content, m.output, m.created_at, m.chat_id,"
             "       c.title"
@@ -444,11 +492,11 @@ def ricordi_webui(
             sql += " WHERE " + " AND ".join(condizioni)
         sql += " ORDER BY m.created_at DESC LIMIT ?"
         param.append(conta)
-        righe = con.execute(sql, param).fetchall()
+        with _WEBUI_CACHE_LOCK:
+            con = _webui_connessione_cache(percorso)
+            righe = con.execute(sql, param).fetchall()
     except sqlite3.Error as e:
-        return f"Interrogazione fallita: {e}"
-    finally:
-        con.close()
+        return f"Interrogazione fallita (webui.db in sola lettura): {e}"
 
     if not righe:
         if data:
@@ -547,6 +595,11 @@ class Memoria:
             str(self.db_path), timeout=15.0, check_same_thread=False
         )
         self._conn.row_factory = sqlite3.Row
+        # Cache pagine in RAM: l'archivio resta su disco e SQLite resta
+        # la fonte autorevole. Non viene duplicato in oggetti Python.
+        self._conn.execute("PRAGMA cache_size=-8192")
+        self._conn.execute("PRAGMA mmap_size=16777216")
+        self._conn.execute("PRAGMA temp_store=MEMORY")
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA busy_timeout=15000")
         self._crea_schema()
@@ -561,6 +614,7 @@ class Memoria:
                 finally:
                     self._conn.close()
                     self._conn = None
+        chiudi_cache_webui()
 
     def __enter__(self) -> "Memoria":
         return self.apri()

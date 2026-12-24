@@ -1,6 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.60
+version: 1.8.61
+
+1.8.61 — PRECARICAMENTO RAM DEI DIARI
 
 1.8.60 — COMMIT NARRATIVI E TRACCE POST-SALVATAGGIO
   Salvataggio del manoscritto e registrazione dell'attività condividono
@@ -3124,6 +3126,11 @@ def costruisci(
         # i Valves hanno ISOLA_DIR hardcoded: lo riallineiamo alla
         # nostra configurazione, come fatto per memoria_visiva.
         _mc.valves.ISOLA_DIR = str(uploads)
+        try:
+            n_diari = _mc.precarica_discussioni()
+            LOGGER.info("Memoria Markdown precaricata in RAM: %s diari", n_diari)
+        except Exception:  # noqa: BLE001 — la memoria resta disponibile su richiesta
+            LOGGER.exception("Precaricamento dei diari Markdown non riuscito")
 
         # --- FASE 4-C: il patch di "PASSO 1" NON serve piu' ---
         # conversation_file e' gia' giusto dentro il NOSTRO modulo

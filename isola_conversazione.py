@@ -1,6 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.42
+version: 0.5.43
+
+0.5.43 — CACHE CONDIVISA DEI PROMPT IN RAM
 
 0.5.42 — MARGINE DEL CONTESTO DEI REPORT AFK
   Il contesto dedicato ai report AFK passa da 6000 a 9000 caratteri,
@@ -353,60 +355,83 @@ def _ruolo_per_llm(ruolo: str) -> str:
     return "user"
 
 
-def carica_prompt_da(cartella: Path | str) -> dict:
-    """Legge TUTTI i .txt di `cartella`. NESSUN filtro di prefisso
-    o di nome (decisione O1).
+_PROMPT_CACHE_LOCK = threading.RLock()
+_PROMPT_CACHE: dict[str, tuple[tuple, dict]] = {}
 
-    E' l'unica definizione di "tutti i file .txt" del progetto:
-    la usano sia isola_conversazione (chat) sia Cognizione nel modulo
-    isola_cognitive_engine (DNA del motore, load_dna), cosi' entrambi caricano lo
-    STESSO insieme di prompt senza duplicare la logica.
 
-    Ritorna {"testo", "file", "errore"}.
+def _firma_prompt(cartella: Path) -> Optional[tuple]:
+    """Firma leggera: rileva .txt aggiunti, rimossi o modificati."""
+    try:
+        if not cartella.is_dir():
+            return None
+        files = sorted(
+            (p for p in cartella.iterdir()
+             if p.is_file() and p.suffix.lower() == ".txt"),
+            key=lambda p: p.name.lower(),
+        )
+        return tuple(
+            (p.name, p.stat().st_mtime_ns, p.stat().st_size)
+            for p in files
+        )
+    except OSError:
+        return None
+
+
+def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
+    """Restituisce i .txt dalla cache RAM condivisa o li ricarica se cambiati.
+
+    Chat e Motore Cognitivo usano lo stesso loader. La firma rileva file
+    aggiunti, rimossi o modificati; forza=True permette un reload esplicito.
     """
     cartella = Path(cartella)
-    esito: dict[str, Any] = {"testo": "", "file": [], "errore": ""}
+    chiave = str(cartella.resolve())
+    firma = _firma_prompt(cartella)
+    with _PROMPT_CACHE_LOCK:
+        cached = _PROMPT_CACHE.get(chiave)
+        if not forza and firma is not None and cached is not None and cached[0] == firma:
+            dato = cached[1]
+            return {"testo": dato["testo"], "file": list(dato["file"]), "errore": dato["errore"]}
 
-    if not cartella.exists() or not cartella.is_dir():
-        esito["errore"] = f"cartella assente: {cartella}"
-        return esito
+        esito: dict[str, Any] = {"testo": "", "file": [], "errore": ""}
+        if firma is None:
+            esito["errore"] = f"cartella assente o non leggibile: {cartella}"
+            return esito
 
-    # TUTTI i .txt, ordinati per nome. Nessun filtro per prefisso.
-    file = sorted(
-        (p for p in cartella.iterdir()
-         if p.is_file() and p.suffix.lower() == ".txt"),
-        key=lambda p: p.name.lower(),
-    )
-    if not file:
-        esito["errore"] = f"nessun file .txt in {cartella}"
-        return esito
+        file = sorted(
+            (p for p in cartella.iterdir()
+             if p.is_file() and p.suffix.lower() == ".txt"),
+            key=lambda p: p.name.lower(),
+        )
+        if not file:
+            esito["errore"] = f"nessun file .txt in {cartella}"
+            return esito
 
-    pezzi: list[str] = []
-    for percorso in file:
-        try:
-            testo = percorso.read_text(encoding="utf-8").strip()
-        except UnicodeDecodeError:
-            # stesso fallback del filter di OWUI
-            testo = percorso.read_text(
-                encoding="cp1252", errors="replace"
-            ).strip()
-        except OSError as errore:
-            LOGGER.warning("Prompt illeggibile %s: %s", percorso.name, errore)
-            continue
-        if not testo:
-            continue
+        pezzi: list[str] = []
+        for percorso in file:
+            try:
+                testo = percorso.read_text(encoding="utf-8").strip()
+            except UnicodeDecodeError:
+                testo = percorso.read_text(encoding="cp1252", errors="replace").strip()
+            except OSError as errore:
+                LOGGER.warning("Prompt illeggibile %s: %s", percorso.name, errore)
+                continue
+            if not testo:
+                continue
+            pezzi.append(testo if not pezzi else SEPARATORE_PROMPT + testo)
+            esito["file"].append(percorso.name)
+
         if not pezzi:
-            pezzi.append(testo)
-        else:
-            pezzi.append(SEPARATORE_PROMPT + testo)
-        esito["file"].append(percorso.name)
+            esito["errore"] = f"tutti i .txt di {cartella} sono vuoti"
+            return esito
 
-    if not pezzi:
-        esito["errore"] = f"tutti i .txt di {cartella} sono vuoti"
+        esito["testo"] = "".join(pezzi)
+        firma_finale = _firma_prompt(cartella)
+        if firma_finale is not None:
+            _PROMPT_CACHE[chiave] = (
+                firma_finale,
+                {"testo": esito["testo"], "file": list(esito["file"]), "errore": ""},
+            )
         return esito
-
-    esito["testo"] = "".join(pezzi)
-    return esito
 
 
 class Conversazione:
@@ -475,8 +500,7 @@ class Conversazione:
         usa Cognizione.load_dna() in isola_cognitive_engine, cosi' chat e motore
         cognitivo caricano lo STESSO insieme di prompt.
         """
-        if self._prompt_cache is None or forza:
-            self._prompt_cache = carica_prompt_da(self.prompts_dir)
+        self._prompt_cache = carica_prompt_da(self.prompts_dir, forza=forza)
         return self._prompt_cache
 
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
