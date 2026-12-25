@@ -239,7 +239,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.1"
+ACTION_ENGINE_VERSION = "v0.12.5"
 
 
 def utc_now() -> str:
