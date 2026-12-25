@@ -1,7 +1,7 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.46.0
+Versione 1.47.0
 I riferimenti della scaletta validano e deduplicano i progressivi; il successivo usa max+1.
 La sostituzione mirata normalizza anche spazi e tab finali del blocco.
 La conservazione dei collegamenti scarta duplicati e sovrapposizioni senza perdere il blocco revisionato.
@@ -120,7 +120,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.46.0"
+VERSIONE = "1.47.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -648,8 +648,17 @@ class ArchivioGiardino:
                 and str(voce.get("impressione") or "").strip()
             ) else "ancora da osservare"
             righe.append(f"  • {titolo[:90]} [{stato}]")
+        completati = [
+            voce for voce in self.elenca_racconti(includi_archivio=True)
+            if str(voce.get("fase") or voce.get("stato") or "").upper() == "COMPLETATO"
+        ][:3]
         if not suggestioni and not racconti and not immagini:
             righe.append("- Nessuna suggestione, progetto narrativo o immagine attiva.")
+        if completati:
+            righe.append("- Racconti già completati di recente (solo riferimento, non riprendere):")
+            for voce in completati:
+                titolo = str(voce.get("titolo") or "Racconto senza titolo").strip()
+                righe.append(f"  • {titolo[:90]} [COMPLETATO]")
         return "\n".join(righe)[:max(120, int(limite))]
 
     @_sincronizzato
@@ -2775,6 +2784,122 @@ class ArchivioGiardino:
                 "suggestione_id": identificativo,
                 "gia_creato": False,
             }
+
+    @_sincronizzato
+    def crea_racconto_da_proposta(
+        self, proposta: dict[str, Any], *, episode_id: str = "",
+    ) -> dict[str, Any]:
+        """Crea un progetto INNESCO da una proposta autonoma di Isola.
+
+        Non richiede né crea una suggestione. Le fonti dichiarate sono
+        ricontrollate rispetto al dossier e l'episode_id rende idempotente
+        un eventuale nuovo tentativo dello stesso episodio AFK.
+        """
+        if not isinstance(proposta, dict):
+            raise ValueError("Serve una proposta narrativa strutturata.")
+        if str(proposta.get("stato") or "") != "PROPOSTA_RACCONTO_NON_SALVATA":
+            raise ValueError("La proposta non è nello stato previsto per un nuovo racconto.")
+
+        titolo = str(proposta.get("titolo") or "").strip()[:120]
+        idea = str(proposta.get("idea") or "").strip()[:1800]
+        motivazione = str(proposta.get("motivazione") or "").strip()[:1200]
+        direzione = str(proposta.get("direzione") or "").strip()[:1200]
+        tema = str(proposta.get("tema") or "").strip()[:240]
+        fonti_disponibili = proposta.get("fonti_disponibili")
+        dichiarate = proposta.get("fonti_utilizzate")
+        if (
+            not all((titolo, idea, motivazione, direzione, tema))
+            or not isinstance(fonti_disponibili, list)
+            or not isinstance(dichiarate, list)
+        ):
+            raise ValueError("La proposta del racconto è incompleta o priva del dossier delle fonti.")
+
+        riferimenti_validi = set()
+        fonti_verificate = []
+        for fonte in fonti_disponibili[:40]:
+            if not isinstance(fonte, dict):
+                continue
+            tipo = str(fonte.get("tipo") or "").strip()
+            identificativo_fonte = str(
+                fonte.get("id") or fonte.get("nome") or ""
+            ).strip()
+            if tipo and identificativo_fonte:
+                riferimento = f"{tipo}:{identificativo_fonte}"
+                riferimenti_validi.add(riferimento)
+                fonti_verificate.append(dict(fonte))
+        fonti_utilizzate = list(dict.fromkeys(
+            str(voce).strip() for voce in dichiarate
+            if str(voce).strip() in riferimenti_validi
+        ))[:20]
+        if not fonti_utilizzate:
+            raise ValueError("La proposta non cita alcuna fonte realmente presente nel dossier.")
+
+        episodio = str(episode_id or "").strip()[:128]
+        if episodio:
+            for voce in self.elenca_racconti(includi_archivio=True):
+                if str(voce.get("episode_id_origine") or "").strip() == episodio:
+                    return {
+                        "id": str(voce.get("id") or ""),
+                        "titolo": str(voce.get("titolo") or titolo),
+                        "fase": str(voce.get("fase") or "INNESCO"),
+                        "origine": "iniziativa_autonoma_giardino",
+                        "gia_creato": True,
+                    }
+
+        creato = self.crea_racconto(titolo)
+        cartella_racconto = Path(creato["cartella"])
+        try:
+            percorso_meta = cartella_racconto / "metadati.json"
+            metadati = _leggi_json(percorso_meta)
+            descrizione = "\n\n".join((idea, motivazione, direzione))
+            metadati.update({
+                "fase": "INNESCO",
+                "stato": "INNESCO",
+                "descrizione": descrizione[:3000],
+                "origine": "iniziativa_autonoma_giardino",
+                "tema_di_partenza": tema,
+                "fonti_disponibili": fonti_verificate,
+                "fonti_utilizzate": fonti_utilizzate,
+                "episode_id_origine": episodio,
+            })
+            _scrivi_json(percorso_meta, metadati)
+
+            innesco = (
+                f"# Innesco narrativo: {titolo}\n\n"
+                "## Nucleo narrativo scelto da Isola\n\n"
+                f"{idea}\n\n"
+                "## Perché nasce da questi materiali\n\n"
+                f"{motivazione}\n\n"
+                "## Direzione possibile\n\n"
+                f"{direzione}\n\n"
+                "## Tema di partenza\n\n"
+                f"{tema}\n\n"
+                "## Fonti effettivamente utilizzate\n\n"
+                + "\n".join(f"- {voce}" for voce in fonti_utilizzate)
+                + "\n"
+            )
+            _scrivi_atomico(cartella_racconto / "innesco.md", innesco)
+            diario = cartella_racconto / "diario_lavoro.md"
+            diario_corrente = diario.read_text(encoding="utf-8") if diario.is_file() else ""
+            nota = (
+                f"## {_ora_iso()} · Avvio autonomo del progetto narrativo\n\n"
+                "Isola ha scelto di iniziare questo racconto direttamente dai "
+                "propri materiali interiori e documentali, senza passare da "
+                "una suggestione preesistente. Il progetto è nella fase INNESCO; "
+                "il manoscritto non è ancora stato scritto.\n"
+            )
+            _scrivi_atomico(diario, diario_corrente.rstrip() + "\n\n" + nota)
+        except Exception:
+            shutil.rmtree(cartella_racconto, ignore_errors=True)
+            raise
+
+        return {
+            "id": creato["id"],
+            "titolo": titolo,
+            "fase": "INNESCO",
+            "origine": "iniziativa_autonoma_giardino",
+            "gia_creato": False,
+        }
 
     @_sincronizzato
     def crea_versione_suggestione(
