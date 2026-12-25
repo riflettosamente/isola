@@ -1,8 +1,8 @@
-# VERIFICA — Stato aggiornato (25-12-2026)
+# VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `6f09c846096fb59d8fb1da5540c5efd64b89fea7`.
-**Ultimo passaggio codice:** Passaggio 158, robustezza delle cache RAM.
+**Snapshot codice verificato:** `1ccd262022d403975ab090350102f397f8b9ed8a`.
+**Ultimo passaggio codice:** Passaggio 159, avvio autonomo di nuovi racconti nel GdP.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
 ## Prompt dedicato al Giardino delle Possibilità (25-12-2026)
@@ -15,18 +15,31 @@
 
 | File | Versione | Blob SHA |
 |---|---:|---|
+## Passaggio 159 — avvio autonomo di nuovi racconti nel Giardino (26-12-2026)
+
+- `isola_pianificatore.py` 0.19.2: aggiunto l'intento esplicito `crea_racconto` al prompt AFK, allo schema JSON e a `sanitize_afk()`. L'intento distingue l'avvio di un nuovo progetto dalla creazione di una suggestione e dalla consultazione di materiali esistenti. Allineata `PLANNER_VERSION` a `v0.19.2`.
+- `isola_cognitive_engine.py` 0.9.64: `elabora_suggestione_narrativa()` conserva il comportamento precedente e supporta una modalità narrativa distinta; `elabora_proposta_racconto()` riutilizza lo stesso percorso di chiamata LLM, parsing e controllo delle fonti. Per un nuovo racconto è richiesta almeno una fonte dichiarata e verificata nell'elenco del dossier.
+- `isola_giardino.py` 1.47.0: aggiunto `crea_racconto_da_proposta()`, che crea un progetto INNESCO senza una suggestione preesistente. Verifica campi e fonti, registra origine, tema, fonti ed episode_id nei metadati, scrive innesco e diario e rimuove la cartella creata se una scrittura successiva fallisce. L'episode_id rende idempotente il nuovo avvio. Il riepilogo AFK mostra fino a tre titoli di racconti COMPLETATO come memoria fattuale, senza renderli lavorabili.
+- `isola_customtkinter.pyw` 1.8.62: aggiunto il ramo AFK `crea_racconto`. Prepara il dossier in sola lettura, richiede una proposta con fonti verificate, crea e registra il progetto attraverso il gate atomico del Giardino e prosegue immediatamente nel ramo RACCONTO già esistente. Nella stessa sessione viene quindi eseguita l'ideazione INNESCO → BOZZETTO, senza scrivere capitoli. Aggiornati anche `materiale_corrente` e `titolo_corrente` per mantenere corretta la diagnostica in caso di errore, compreso il ramo di sviluppo delle suggestioni.
+- `isola_azioni.py` 0.12.5: allineata `ACTION_ENGINE_VERSION` a `v0.12.5`.
+- Nessuna modifica a Controllore, schema del database o prompt 07. Gli intenti preesistenti restano separati.
+- Snapshot codice: commit `1ccd262022d403975ab090350102f397f8b9ed8a`.
+- Blob aggiornati: Pianificatore `f55d1ae4d599d9770674fe0e111d6f965c953a14`; Motore Cognitivo `48f1b9dbfc5c32d229e19477410e4974a101934f`; Giardino `5f6a6496126ed7fcb8b107cc0b1872a69082ec74`; Shell `3b7fb00ed0417cc78bab0de3488e2bd14061b472`; Azioni `1da16378b42601faa3f60db8ee294dba77079be5`.
+- Verifiche svolte: refetch dei sorgenti da `main`, controllo delle versioni, delle firme dei metodi, dell'intento nel prompt/schema/sanitizzatore e della continuità del ramo verso l'ideazione. Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test di idempotenza, UI o runtime Windows/LM Studio. I dieci scenari indicati nell'audit Gemini restano da eseguire.
+- Da verificare nell'installazione locale: fase e collocazione effettive di *La Geometria del Contatto*. Il nuovo riepilogo segnala i racconti marcati COMPLETATO, ma il dato locale non è stato letto o modificato.
+
 | `isola_conversazione.py` | 0.5.44 | `53388436fd8b95289491b2cbc052bc4bc2b603e0` |
-| `isola_pianificatore.py` | 0.19.1 | `5bf8131642b5ce4ed3e426dda193e68935c502ab` |
+| `isola_pianificatore.py` | 0.19.2 | `f55d1ae4d599d9770674fe0e111d6f965c953a14` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
-| `isola_cognitive_engine.py` | 0.9.63 | `f9eefb5f76230ae74d2cf172e8ff3bf395c6c444` |
+| `isola_cognitive_engine.py` | 0.9.64 | `48f1b9dbfc5c32d229e19477410e4974a101934f` |
 | `isola_finestra_qt_modificato.py` | 1.8.50 | `90ab58223b71eefb9b42d4f74bdf818772635ae6` |
-| `isola_giardino.py` | 1.46.0 | `0f295354da60dfba568413569deb89b01e09f394` |
+| `isola_giardino.py` | 1.47.0 | `5f6a6496126ed7fcb8b107cc0b1872a69082ec74` |
 | `isola_controllore.py` | 1.8.20 | `5de21560ea98d4daaeb0a96a4aba8592da0666ba` |
-| `isola_customtkinter.pyw` | 1.8.61 | `e75c1f9362bc6533d115fca50919fb54c3f4c93b` |
+| `isola_customtkinter.pyw` | 1.8.62 | `3b7fb00ed0417cc78bab0de3488e2bd14061b472` |
 | `isola_memoria.py` | 0.3.8 | `d677d57031eacafef237445cfa52f2520d1a7e32` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.10 | `96626c9f82ee694f03d7f287da91af4caaedced0` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
-| `isola_azioni.py` | 0.12.5 | `9926383f71e55dae65811d801a03a3fbfe04b64b` |
+| `isola_azioni.py` | 0.12.5 | `1da16378b42601faa3f60db8ee294dba77079be5` |
 | `isola_strumento_visione_web.py` | 0.3.7 | `e5582b82a6d9b884af4b797b3026487045cca1df` |
 
 ## Passaggio 158 — robustezza delle cache RAM e riallineamento documentale (24-12-2026)
