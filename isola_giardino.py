@@ -2,6 +2,10 @@
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
 Versione 1.47.0
+L’iniziativa AFK può creare un racconto direttamente dai materiali interiori,
+con fonti verificate, rollback, idempotenza per episodio e memoria dei titoli completati.
+
+Versione 1.46.0
 I riferimenti della scaletta validano e deduplicano i progressivi; il successivo usa max+1.
 La sostituzione mirata normalizza anche spazi e tab finali del blocco.
 La conservazione dei collegamenti scarta duplicati e sovrapposizioni senza perdere il blocco revisionato.
