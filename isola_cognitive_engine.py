@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.63
+version: 0.9.64
+
+0.9.64 — PROPOSTA AUTONOMA DI UN NUOVO RACCONTO
+  Riutilizza il percorso di elaborazione narrativa con una modalità distinta
+  dalla creazione di suggestioni e richiede almeno una fonte verificata.
 
 0.9.63 — VALIDAZIONE STRETTA DEL BLOCCO MIRATO
   Il progressivo del blocco è validato come intero effettivo anche nel revisore diretto.
@@ -2217,12 +2221,16 @@ class IsolaCognitiveEngine:
         dossier: dict[str, Any],
         cancel_check: Optional[Callable[[], bool]] = None,
         afk_giardino: bool = False,
+        modalita: str = "suggestione",
     ) -> Optional[dict[str, Any]]:
         """Elabora una proposta narrativa senza salvarla né iniziare un racconto.
 
         La responsabilità della proposta è attribuita al processo di Isola:
         il modello è soltanto il servizio linguistico già usato dall'interprete.
         """
+        modalita = str(modalita or "suggestione").strip().casefold()
+        if modalita not in {"suggestione", "racconto"}:
+            raise ValueError("Modalità di proposta narrativa non riconosciuta.")
         if not isinstance(dossier, dict) or not dossier.get("sola_lettura"):
             raise ValueError("Serve un dossier narrativo preparato dal Motore Cognitivo.")
         tema = str(dossier.get("tema") or "").strip()
@@ -2271,6 +2279,14 @@ class IsolaCognitiveEngine:
             "Se una fonte non contribuisce davvero, non citarla. "
             "Non dichiarare che il racconto è già stato scritto o salvato."
         )
+        if modalita == "racconto":
+            system_prompt += (
+                " Questa non è una nuova suggestione da archiviare: Isola ha già "
+                "scelto di iniziare un racconto autonomo. Formula quindi un progetto "
+                "narrativo che ritieni meriti di diventare un manoscritto, senza "
+                "trasformare la proposta in un capitolo e senza inventare fonti. "
+                "La direzione resta modificabile durante la successiva ideazione."
+            )
         user_content = (
             f"Tema di partenza: {tema[:240]}\n\n"
             "Fonti disponibili (usa esattamente questi riferimenti):\n"
@@ -2322,6 +2338,11 @@ class IsolaCognitiveEngine:
                 str(voce).strip() for voce in dichiarate
                 if str(voce).strip() in riferimenti
             ][:20]
+        if modalita == "racconto" and not fonti_utilizzate:
+            LOGGER_COGNIZIONE.info(
+                "Proposta di racconto non disponibile: nessuna fonte dichiarata è stata verificata"
+            )
+            return None
         return {
             "titolo": titolo,
             "idea": idea,
@@ -2330,9 +2351,24 @@ class IsolaCognitiveEngine:
             "fonti_utilizzate": fonti_utilizzate,
             "fonti_disponibili": [dict(x) for x in fonti if isinstance(x, dict)],
             "tema": tema,
-            "stato": "PROPOSTA_NON_SALVATA",
-            "richiede_decisione_di_isola": True,
+            "stato": (
+                "PROPOSTA_RACCONTO_NON_SALVATA"
+                if modalita == "racconto" else "PROPOSTA_NON_SALVATA"
+            ),
+            "richiede_decisione_di_isola": modalita != "racconto",
         }
+
+    def elabora_proposta_racconto(
+        self,
+        dossier: dict[str, Any],
+        cancel_check: Optional[Callable[[], bool]] = None,
+        afk_giardino: bool = False,
+    ) -> Optional[dict[str, Any]]:
+        """Formula una proposta per un nuovo racconto, senza salvarla."""
+        return self.elabora_suggestione_narrativa(
+            dossier, cancel_check=cancel_check,
+            afk_giardino=afk_giardino, modalita="racconto",
+        )
 
     def rielabora_suggestione_narrativa(
         self,
