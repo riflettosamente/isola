@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.61
+version: 1.8.62
 
 1.8.61 — PRECARICAMENTO RAM DI DIARI E PROMPT
   Avvio con precaricamento dei Markdown e dei prompt condivisi.
@@ -1606,11 +1606,101 @@ class CicloPonte:
                 LOGGER.info("Nuova suggestione creata nel Giardino: %s (%s)", titolo_corrente, str(creata.get("id") or "")[:12])
                 return
 
-            risultato = archivio.consulta_materiale_testuale(
-                episode_id=episode_id, cancel_check=annullata,
-                stato_callback=aggiorna_stato,
-                write_guard=lambda callback: esegui_operazione_giardino(callback),
-            )
+            if str(giardino_intento or "").strip().casefold() == "crea_racconto":
+                titolo_corrente = "Avvio di un nuovo racconto"
+                pubblica(
+                    "CREAZIONE_RACCONTO_IN_CORSO", "RACCONTO", titolo_corrente,
+                    operazione="Isola raccoglie i propri materiali interiori e sceglie il nucleo di un nuovo progetto narrativo.",
+                )
+                prepara_dossier = getattr(self.cognizione, "prepara_materiali_narrativi", None)
+                elabora_proposta = getattr(self.cognizione, "elabora_proposta_racconto", None)
+                crea_da_proposta = getattr(archivio, "crea_racconto_da_proposta", None)
+                if not all(callable(x) for x in (prepara_dossier, elabora_proposta, crea_da_proposta)):
+                    if not annullata():
+                        pubblica(
+                            "CREAZIONE_RACCONTO_NON_DISPONIBILE", "RACCONTO", titolo_corrente,
+                            dettaglio="Il percorso per preparare i materiali, formulare la proposta o creare il progetto non è disponibile.",
+                        )
+                    return
+
+                tema_dossier = " ".join(
+                    str(x or "").strip() for x in (attivita, frase, motivazione)
+                    if str(x or "").strip()
+                )
+                dossier = prepara_dossier(tema_dossier, fallback_ampio=True)
+                if annullata():
+                    return
+                fonti_dossier = dossier.get("fonti") if isinstance(dossier, dict) else None
+                contesto_dossier = str(dossier.get("contesto") or "").strip() if isinstance(dossier, dict) else ""
+                if not contesto_dossier or not isinstance(fonti_dossier, list) or not fonti_dossier:
+                    pubblica(
+                        "CREAZIONE_RACCONTO_NON_DISPONIBILE", "RACCONTO", titolo_corrente,
+                        dettaglio="Non sono emersi materiali interiori o documenti pertinenti sufficienti. Nessun progetto è stato creato.",
+                    )
+                    LOGGER.info("Creazione racconto non completata: dossier privo di fonti pertinenti")
+                    return
+
+                proposta = elabora_proposta(
+                    dossier, cancel_check=annullata, afk_giardino=True
+                )
+                if not proposta or annullata():
+                    if not annullata():
+                        pubblica(
+                            "CREAZIONE_RACCONTO_NON_DISPONIBILE", "RACCONTO", titolo_corrente,
+                            dettaglio="La proposta non contiene un nucleo narrativo completo o almeno una fonte verificata. Nessun progetto è stato creato.",
+                        )
+                    return
+
+                def crea_e_registra_racconto():
+                    avvio = crea_da_proposta(proposta, episode_id=episode_id)
+                    try:
+                        archivio.registra_attivita_isola(
+                            operazione="AVVIO_RACCONTO", materiale="RACCONTO",
+                            identificativo=str(avvio.get("id") or ""),
+                            titolo=str(avvio.get("titolo") or proposta.get("titolo") or ""),
+                            esito="Progetto narrativo autonomo creato nella fase INNESCO",
+                            dettagli=(
+                                "Origine: iniziativa_autonoma_giardino. "
+                                "Nessuna suggestione preesistente richiesta. "
+                                "Fonti verificate: "
+                                + ", ".join(str(x) for x in proposta.get("fonti_utilizzate", []))
+                            ),
+                            episode_id=episode_id,
+                        )
+                    except Exception:
+                        LOGGER.exception("Racconto creato, ma registro Attività non aggiornato")
+                    return avvio
+
+                avvio = esegui_operazione_giardino(crea_e_registra_racconto)
+                materiale = "RACCONTO"
+                identificativo = str(avvio.get("id") or "")
+                titolo = str(avvio.get("titolo") or proposta.get("titolo") or titolo_corrente)
+                materiale_corrente = materiale
+                titolo_corrente = titolo
+                risultato = {
+                    "completata": True,
+                    "tipo_risultato": "RACCONTO_AVVIATO",
+                    "materiale": "RACCONTO",
+                    "id": identificativo,
+                    "titolo": titolo,
+                    "dettagli": "Nuovo progetto narrativo creato direttamente dai materiali interiori di Isola.",
+                    "lavoro_narrativo": f"Progetto narrativo «{titolo}» avviato nella fase INNESCO.",
+                }
+                pubblica(
+                    "RACCONTO_AVVIATO", "RACCONTO", titolo,
+                    racconto_id=identificativo,
+                    fase=str(avvio.get("fase") or "INNESCO"),
+                    origine="iniziativa_autonoma_giardino",
+                    gia_creato=bool(avvio.get("gia_creato")),
+                    operazione="Progetto narrativo creato senza una suggestione preesistente. Isola prosegue ora con l'ideazione nella stessa sessione.",
+                )
+                LOGGER.info("Nuovo racconto autonomo avviato: %s (%s)", titolo, identificativo)
+            else:
+                risultato = archivio.consulta_materiale_testuale(
+                    episode_id=episode_id, cancel_check=annullata,
+                    stato_callback=aggiorna_stato,
+                    write_guard=lambda callback: esegui_operazione_giardino(callback),
+                )
             if not risultato:
                 if not annullata():
                     pubblica(
@@ -1765,6 +1855,8 @@ class CicloPonte:
                         materiale = "RACCONTO"
                         identificativo = str(avvio.get("id") or "")
                         titolo = str(avvio.get("titolo") or titolo)
+                        materiale_corrente = materiale
+                        titolo_corrente = titolo
                     except Exception as exc:
                         if annullata():
                             LOGGER.info("Avvio del racconto interrotto per annullamento dell'episodio AFK")
