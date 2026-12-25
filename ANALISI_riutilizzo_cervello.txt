@@ -1,6 +1,6 @@
-version: 4.47.0
+version: 4.48.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.47.0 — 25-12-2026
+Versione: 4.48.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,13 +20,74 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `a1ca0d91544401e4b4569f8bdfced207f9754436` su `main`.
+- Snapshot del codice analizzato: commit `1ccd262022d403975ab090350102f397f8b9ed8a` su `main`.
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
 Aggiunto `prompts/07_prompt_giardino_delle_possibilita.txt` versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`. Il documento fornisce alla chat una descrizione stabile del Giardino: Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti; autonomia autoriale; processo di scrittura; gestione non vincolante delle Note di Emi; distinzione tra funzioni disponibili e contenuti dinamici degli archivi.
 
 Il percorso coincide con quello letto dal loader in `isola_conversazione.py` 0.5.44: `DEFAULT_UPLOADS / "prompts"`. Il caricatore legge i .txt in ordine alfabetico e la cache RAM rileva automaticamente aggiunte, rimozioni e modifiche. Il prompt è verificato su GitHub ma diventerà operativo nell'installazione locale solo dopo la copia da parte di Emi nella cartella `prompts`. Nessuna modifica al codice e nessun test runtime eseguito.
+
+PASSAGGIO 159 — AVVIO AUTONOMO DI NUOVI RACCONTI NEL GIARDINO (26-12-2026)
+
+Il flusso AFK del Giardino ora distingue cinque intenti: crea_suggestione,
+crea_racconto, annota_sensazione, osserva_immagine e consulta. Il nuovo
+crea_racconto permette a Isola di scegliere direttamente l'avvio di un
+progetto narrativo dai propri materiali interiori e documentali, senza
+dover prima produrre e archiviare una suggestione.
+
+In isola_pianificatore.py 0.19.2 l'intento è presente nel prompt AFK,
+nello schema JSON e nella normalizzazione sanitize_afk(). La costante
+PLANNER_VERSION è allineata a v0.19.2. I racconti COMPLETATO restano
+esclusi dai progetti lavorabili; contesto_iniziativa_afk() espone fino
+a tre titoli completati recenti come promemoria fattuale, non come
+proposte di ripresa.
+
+In isola_cognitive_engine.py 0.9.64, elabora_proposta_racconto() riutilizza
+il percorso narrativo esistente, con una modalità distinta dalla
+suggestione. La proposta non viene salvata dal Motore Cognitivo. I
+riferimenti dichiarati dal modello sono filtrati contro quelli reali del
+dossier e la modalità racconto viene rifiutata se non resta almeno una
+fonte verificata.
+
+In isola_giardino.py 1.47.0, crea_racconto_da_proposta() crea il progetto
+INNESCO direttamente. Verifica stato, campi e intersezione delle fonti,
+registra origine iniziativa_autonoma_giardino, tema, fonti disponibili,
+fonti utilizzate ed episode_id_origine. L'episode_id impedisce una
+seconda creazione nello stesso episodio, anche se il progetto è stato
+spostato nell'archivio. Innesco e diario sono scritti con rollback della
+cartella in caso di errore nelle scritture successive. La creazione non
+passa dall'archivio Suggestioni e non ne crea una artificiale.
+
+In isola_customtkinter.pyw 1.8.62, il worker AFK prepara il dossier in
+sola lettura, formula la proposta e autorizza il salvataggio attraverso
+esegui_operazione_giardino_afk(). Registra l'avvio e prepara un risultato
+RACCONTO che passa nel normale ramo narrativo. L'ideazione INNESCO →
+BOZZETTO viene quindi eseguita nella stessa sessione AFK, senza scrivere
+capitoli; la scrittura resta una consultazione successiva. Sono aggiornate
+anche le variabili materiale_corrente e titolo_corrente per non perdere
+il contesto corretto in caso di eccezione. Il ramo sviluppa delle
+suggestioni riceve lo stesso aggiornamento diagnostico.
+
+In isola_azioni.py 0.12.5, ACTION_ENGINE_VERSION è allineata alla
+versione dell'intestazione. Nessuna modifica al Controllore, al prompt 07,
+allo schema del database o agli intenti preesistenti.
+
+Snapshot sorgente: commit 1ccd262022d403975ab090350102f397f8b9ed8a.
+Blob Pianificatore: f55d1ae4d599d9770674fe0e111d6f965c953a14.
+Blob Motore Cognitivo: 48f1b9dbfc5c32d229e19477410e4974a101934f.
+Blob Giardino: 5f6a6496126ed7fcb8b107cc0b1872a69082ec74.
+Blob Shell: 3b7fb00ed0417cc78bab0de3488e2bd14061b472.
+Blob Azioni: 1da16378b42601faa3f60db8ee294dba77079be5.
+
+Verifiche svolte: refetch GitHub, controllo delle versioni, delle firme
+dei metodi e dei collegamenti fra planner, Motore Cognitivo, Archivio e
+worker AFK. Non sono stati eseguiti py_compile, ast.parse, test automatici,
+fault-injection, test di idempotenza, UI o runtime Windows/LM Studio.
+I dieci scenari dell'audit Gemini restano da eseguire. La fase e la
+collocazione locali di La Geometria del Contatto non sono state verificate.
+
+
 
 PASSAGGIO 158 — ROBUSTEZZA DELLE CACHE RAM E RIALLINEAMENTO DOCUMENTALE (24-12-2026)
 
