@@ -24,7 +24,7 @@ RIFERIMENTO
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
-Aggiunto `prompts/06_prompt_giardino_delle_possibilita.txt` versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`. Il documento fornisce alla chat una descrizione stabile del Giardino: Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti; autonomia autoriale; processo di scrittura; gestione non vincolante delle Note di Emi; distinzione tra funzioni disponibili e contenuti dinamici degli archivi.
+Aggiunto `prompts/07_prompt_giardino_delle_possibilita.txt` versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`. Il documento fornisce alla chat una descrizione stabile del Giardino: Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti; autonomia autoriale; processo di scrittura; gestione non vincolante delle Note di Emi; distinzione tra funzioni disponibili e contenuti dinamici degli archivi.
 
 Il percorso coincide con quello letto dal loader in `isola_conversazione.py` 0.5.44: `DEFAULT_UPLOADS / "prompts"`. Il caricatore legge i .txt in ordine alfabetico e la cache RAM rileva automaticamente aggiunte, rimozioni e modifiche. Il prompt è verificato su GitHub ma diventerà operativo nell'installazione locale solo dopo la copia da parte di Emi nella cartella `prompts`. Nessuna modifica al codice e nessun test runtime eseguito.
 
