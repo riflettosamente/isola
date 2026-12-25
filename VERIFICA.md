@@ -1,8 +1,17 @@
-# VERIFICA — Stato aggiornato (24-12-2026)
+# VERIFICA — Stato aggiornato (25-12-2026)
 
 **Branch:** `main`
 **Snapshot codice verificato:** `6f09c846096fb59d8fb1da5540c5efd64b89fea7`.
-**Ultimo passaggio:** Passaggio 158, robustezza delle cache RAM.
+**Ultimo passaggio codice:** Passaggio 158, robustezza delle cache RAM.
+**Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
+
+## Prompt dedicato al Giardino delle Possibilità (25-12-2026)
+
+- Aggiunto `prompts/06_prompt_giardino_delle_possibilita.txt`, versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`.
+- Il prompt descrive in modo stabile l'identità del GdP, le quattro aree Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti, il processo autoriale, il ruolo facoltativo delle Note di Emi e la distinzione tra funzioni disponibili e contenuti effettivamente presenti negli archivi.
+- Il percorso `prompts/` corrisponde a `DEFAULT_UPLOADS / "prompts"` in `isola_conversazione.py` 0.5.44. Il loader legge tutti i file .txt in ordine alfabetico e rileva automaticamente aggiunte, rimozioni e modifiche tramite la firma della cartella.
+- Il prompt è stato caricato e verificato su GitHub. Non è ancora attivo nell'installazione locale: deve essere copiato dall'utente nella cartella `prompts` accanto ai file runtime.
+- Nessuna modifica al codice applicativo. Non eseguiti test runtime, UI o LM Studio per questo aggiornamento documentale.
 
 | File | Versione | Blob SHA |
 |---|---:|---|
