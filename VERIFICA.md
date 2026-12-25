@@ -7,7 +7,7 @@
 
 ## Prompt dedicato al Giardino delle Possibilità (25-12-2026)
 
-- Aggiunto `prompts/06_prompt_giardino_delle_possibilita.txt`, versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`.
+- Aggiunto `prompts/07_prompt_giardino_delle_possibilita.txt`, versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`.
 - Il prompt descrive in modo stabile l'identità del GdP, le quattro aree Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti, il processo autoriale, il ruolo facoltativo delle Note di Emi e la distinzione tra funzioni disponibili e contenuti effettivamente presenti negli archivi.
 - Il percorso `prompts/` corrisponde a `DEFAULT_UPLOADS / "prompts"` in `isola_conversazione.py` 0.5.44. Il loader legge tutti i file .txt in ordine alfabetico e rileva automaticamente aggiunte, rimozioni e modifiche tramite la firma della cartella.
 - Il prompt è stato caricato e verificato su GitHub. Non è ancora attivo nell'installazione locale: deve essere copiato dall'utente nella cartella `prompts` accanto ai file runtime.
