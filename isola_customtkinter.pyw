@@ -2,6 +2,10 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.8.62
 
+1.8.62 — AVVIO AUTONOMO DI NUOVI RACCONTI
+  Il worker AFK può iniziare un progetto narrativo direttamente dai materiali
+  interiori, verificarne le fonti e proseguire subito con l’ideazione.
+
 1.8.61 — PRECARICAMENTO RAM DI DIARI E PROMPT
   Avvio con precaricamento dei Markdown e dei prompt condivisi.
 
@@ -1607,6 +1611,7 @@ class CicloPonte:
                 return
 
             if str(giardino_intento or "").strip().casefold() == "crea_racconto":
+                materiale_corrente = "RACCONTO"
                 titolo_corrente = "Avvio di un nuovo racconto"
                 pubblica(
                     "CREAZIONE_RACCONTO_IN_CORSO", "RACCONTO", titolo_corrente,
