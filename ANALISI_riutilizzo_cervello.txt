@@ -1,12 +1,12 @@
-version: 4.46.0
+version: 4.47.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.46.0 — 24-12-2026
+Versione: 4.47.0 — 25-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
 Questa apertura descrive lo stato operativo verificato sul branch main
-al 24-12-2026. Le sezioni successive, a partire dall'archivio delle
+al 25-12-2026. Le sezioni successive, a partire dall'archivio delle
 fotografie precedenti, sono materiale storico: conservate per ricostruire
 decisioni e modifiche, ma NON devono essere interpretate come descrizione
 del codice corrente quando riportano versioni o flussi precedenti.
@@ -20,7 +20,13 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `6f09c846096fb59d8fb1da5540c5efd64b89fea7` su `main`.
+- Snapshot del codice analizzato: commit `a1ca0d91544401e4b4569f8bdfced207f9754436` su `main`.
+
+PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
+
+Aggiunto `prompts/06_prompt_giardino_delle_possibilita.txt` versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`. Il documento fornisce alla chat una descrizione stabile del Giardino: Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti; autonomia autoriale; processo di scrittura; gestione non vincolante delle Note di Emi; distinzione tra funzioni disponibili e contenuti dinamici degli archivi.
+
+Il percorso coincide con quello letto dal loader in `isola_conversazione.py` 0.5.44: `DEFAULT_UPLOADS / "prompts"`. Il caricatore legge i .txt in ordine alfabetico e la cache RAM rileva automaticamente aggiunte, rimozioni e modifiche. Il prompt è verificato su GitHub ma diventerà operativo nell'installazione locale solo dopo la copia da parte di Emi nella cartella `prompts`. Nessuna modifica al codice e nessun test runtime eseguito.
 
 PASSAGGIO 158 — ROBUSTEZZA DELLE CACHE RAM E RIALLINEAMENTO DOCUMENTALE (24-12-2026)
 
