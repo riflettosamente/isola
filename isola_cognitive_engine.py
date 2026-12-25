@@ -2238,8 +2238,12 @@ class IsolaCognitiveEngine:
         fonti = dossier.get("fonti")
         if not tema or not contesto or not isinstance(fonti, list) or not fonti:
             return None
+        operazione_proposta = (
+            "Elaborazione di una nuova suggestione"
+            if modalita == "suggestione" else "Elaborazione di una proposta di racconto"
+        )
         if self._blocco_operazione_narrativa(
-            operazione="Elaborazione di una nuova suggestione",
+            operazione=operazione_proposta,
             cancel_check=cancel_check,
             afk_giardino=afk_giardino,
         ):
@@ -2306,7 +2310,7 @@ class IsolaCognitiveEngine:
         }
         esito = self.llm.interprete(payload, cancel_check=cancel_check)
         if not esito or self._blocco_operazione_narrativa(
-            operazione="Elaborazione di una nuova suggestione",
+            operazione=operazione_proposta,
             cancel_check=cancel_check,
             afk_giardino=afk_giardino,
         ):
