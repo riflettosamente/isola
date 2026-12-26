@@ -48,7 +48,7 @@ sinonimi. Non è stata aggiunta una seconda chiamata LLM o un worker.
 Snapshot codice: commit `7ec808e2387905354fe277ecd3782c84eb033e5e`.
 Blob Conversazione `f97fd8733b6e6f318ce4926b1916ac8a6c3718f5` (0.5.56).
 Qt `649bcce6af789fea4fb5f07acf8031c10dab77e0` (1.8.57).
-Verifica statica dopo refetch: 18 controlli su 18 superati. Non eseguiti
+Verifica statica dopo refetch: 24 controlli su 24 superati. Non eseguiti
 `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime
 Windows/LM Studio. È necessaria la prova end-to-end locale.
 
