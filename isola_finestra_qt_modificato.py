@@ -1485,6 +1485,9 @@ class FinestraQt(QMainWindow):
         """Rimuove un'anteprima se il modello passa a una tool call."""
         self._token_buffer = ""
         self._token_flush_pending = False
+        self._avatar_marker_buffer = ""
+        self._avatar_marker_deciso = False
+        self._avatar_selezionato_turno = "base.jpg"
         f = self._fumetto_stream
         if f is not None:
             # Rimuove anche la riga di layout, così una tool call non
