@@ -1,29 +1,29 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.12  
-**Aggiornata:** 24-12-2026 (autoanalisi del codice e atelier artistico)  
+**Versione:** 1.0.13  
+**Aggiornata:** 26-12-2026 (separazione conversazione e azioni operative)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
 
-## Stato operativo corrente — 24-12-2026
+## Stato operativo corrente — 26-12-2026
 
-Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 158: `6f09c846096fb59d8fb1da5540c5efd64b89fea7`. Il Passaggio 158 ha ricevuto audit Gemini con esito **PASS**. Per dettagli, versioni, blob e limiti delle verifiche consultare `VERIFICA.md`; per le scelte architetturali consultare `ANALISI_riutilizzo_cervello.txt` versione 4.46.0.
+Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `d318d0e00915c0e81e0b2fec1f45b214bafaaa49`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
 
 ### Versioni correnti dei moduli principali
 
 | Modulo | Versione | Stato |
 |---|---:|---|
-| `isola_customtkinter.pyw` | 1.8.61 | Shell, avvio e coordinamento UI |
-| `isola_controllore.py` | 1.8.20 | AFK, episodi, worker e report |
+| `isola_customtkinter.pyw` | 1.8.63 | Shell, avvio e coordinamento UI |
+| `isola_controllore.py` | 1.8.21 | Coordinamento, handoff operativo, AFK e report |
 | `isola_finestra_qt_modificato.py` | 1.8.50 | Finestra PySide6 e pannelli |
 | `isola_pianificatore.py` | 0.19.1 | Decisioni affidate a Gemma |
 | `isola_azioni.py` | 0.12.5 | Episodi operativi e passi |
-| `isola_conversazione.py` | 0.5.44 | Chat, prompt, strumenti e turni |
+| `isola_conversazione.py` | 0.5.45 | Chat diretta, strumenti e handoff operativo |
 | `isola_llm.py` | 0.2.1 | Worker unico verso LM Studio |
 | `isola_memoria.py` | 0.3.8 | SQLite e connessioni persistenti |
-| `isola_cognitive_engine.py` | 0.9.63 | Motore cognitivo e pensieri |
-| `isola_giardino.py` | 1.46.0 | Attività autoriali del Giardino |
+| `isola_cognitive_engine.py` | 0.9.64 | Motore cognitivo e pensieri |
+| `isola_giardino.py` | 1.47.0 | Attività autoriali del Giardino |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.10 | Diari e memoria cognitiva |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | Memoria visiva e immagini |
 | `isola_strumento_visione_web.py` | 0.3.7 | Ricerca web e analisi visiva |
@@ -341,7 +341,7 @@ L'analisi tecnica è stata aggiornata alla versione 2.28.0 il 20-12-2026. La sua
 
 ## 12. Controllore: confini tra coordinamento e decisione
 
-**Stato: sezione storica del 19-12-2026.** Per lo stato corrente del Controllore, comprese le fasi A-D e la sincronizzazione dei worker, fare riferimento al riepilogo iniziale e a `VERIFICA.md`.
+**Stato: architettura aggiornata al Passaggio 160 (26-12-2026).** Il percorso ordinario è la conversazione diretta; il Controllore apre il percorso operativo soltanto dopo l'handoff `richiedi_azione`. I dettagli implementativi e i limiti dei test sono in `VERIFICA.md`.
 
 ### Responsabilità da mantenere nel Controllore
 
@@ -349,7 +349,10 @@ L'analisi tecnica è stata aggiornata alla versione 2.28.0 il 20-12-2026. La sua
 - [x] Gestire lo stato verificato del corpo, la posizione, l'avanzamento e la sospensione/ripresa delle azioni.
 - [x] Proteggere la conversazione e impedire richieste concorrenti o avvii doppi.
 - [x] Applicare il risultato del Pianificatore al motore e riferire alla conversazione soltanto fatti operativi confermati.
-- [x] Nel percorso Qt ordinario, ogni messaggio passa a `plan_action()` senza parametri progressivi: è Gemma a distinguere conversazione, azione e rifiuto. Il Controllore applica l'esito.
+- [x] Nel percorso Qt ordinario, ogni messaggio entra prima in `Conversazione.rispondi()`; se Gemma non invoca `richiedi_azione`, la risposta viene restituita senza chiamare il Pianificatore.
+- [x] `richiedi_azione` è un handoff, non un'azione: il Controllore sottopone il testo originale al Pianificatore, che resta responsabile della decisione e il cui esito passa ai controlli del motore.
+- [x] Il turno conclusivo riutilizza il messaggio già salvato e il contesto autobiografico, escludendo `richiedi_azione` per evitare duplicazioni e cicli ricorsivi.
+- [ ] Collaudare con Gemma4 locale i casi conversazionali, le richieste fisiche esplicite, le frasi ambigue e i casi in cui il modello non genera una tool call.
 
 ### Residui da dismettere dopo verifica dei callsite
 
@@ -379,7 +382,9 @@ L'analisi tecnica è stata aggiornata alla versione 2.28.0 il 20-12-2026. La sua
 
 ### Approfondimento dei callsite sul runtime Qt
 
-La verifica del codice attuale distingue i seguenti casi:
+Le note seguenti ricostruiscono l'architettura precedente al Passaggio 160 e hanno valore storico. Per il percorso corrente fa fede la descrizione sopra e il Passaggio 160 in `VERIFICA.md`.
+
+La verifica precedente distingueva i seguenti casi:
 
 - [x] **Percorso ordinario:** `Controllore._inoltra()` chiama `plan_action()` senza parametri progressivi. Gemma classifica il messaggio e decide se proporre un'azione o rifiutarla; il Controllore applica l'esito e verifica soltanto che il motore abbia effettivamente accettato l'avvio.
 - [x] **Registro rifiuti nel percorso ordinario:** il callback `registra_rifiuto` scrive la decisione di Gemma nell'archivio storico. Il Controllore non passa `prior_refusal` alla chiamata ordinaria e non usa quel registro per bloccare una nuova richiesta.
