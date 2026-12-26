@@ -45,7 +45,7 @@ La comprensione del significato compete a Gemma4; la ricerca locale è
 lessicale e approssimata, non un sistema autonomo di comprensione dei
 sinonimi. Non è stata aggiunta una seconda chiamata LLM o un worker.
 
-Snapshot codice: commit `7ec808e2387905354fe277ecd3782c84eb033e5e`.
+Snapshot codice: commit `6b6a3063fa2cee254a6a325a7a153cd972f4342c`.
 Blob Conversazione `f97fd8733b6e6f318ce4926b1916ac8a6c3718f5` (0.5.56).
 Qt `649bcce6af789fea4fb5f07acf8031c10dab77e0` (1.8.57).
 Verifica statica dopo refetch: 24 controlli su 24 superati. Non eseguiti
