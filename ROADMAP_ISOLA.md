@@ -1,6 +1,6 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.13  
+**Versione:** 1.0.14  
 **Aggiornata:** 26-12-2026 (separazione conversazione e azioni operative)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
@@ -8,16 +8,16 @@ Questo documento è il registro operativo condiviso del progetto. Distingue codi
 
 ## Stato operativo corrente — 26-12-2026
 
-Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `d318d0e00915c0e81e0b2fec1f45b214bafaaa49`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
+Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `dd0793bd33fb7cbaba3e69a3582a9ea174d292a4`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
 
 ### Versioni correnti dei moduli principali
 
 | Modulo | Versione | Stato |
 |---|---:|---|
-| `isola_customtkinter.pyw` | 1.8.63 | Shell, avvio e coordinamento UI |
+| `isola_customtkinter.pyw` | 1.8.64 | Shell, avvio e coordinamento UI |
 | `isola_controllore.py` | 1.8.21 | Coordinamento, handoff operativo, AFK e report |
 | `isola_finestra_qt_modificato.py` | 1.8.50 | Finestra PySide6 e pannelli |
-| `isola_pianificatore.py` | 0.19.1 | Decisioni affidate a Gemma |
+| `isola_pianificatore.py` | 0.19.2 | Decisioni affidate a Gemma |
 | `isola_azioni.py` | 0.12.5 | Episodi operativi e passi |
 | `isola_conversazione.py` | 0.5.45 | Chat diretta, strumenti e handoff operativo |
 | `isola_llm.py` | 0.2.1 | Worker unico verso LM Studio |
@@ -350,7 +350,7 @@ L'analisi tecnica è stata aggiornata alla versione 2.28.0 il 20-12-2026. La sua
 - [x] Proteggere la conversazione e impedire richieste concorrenti o avvii doppi.
 - [x] Applicare il risultato del Pianificatore al motore e riferire alla conversazione soltanto fatti operativi confermati.
 - [x] Nel percorso Qt ordinario, ogni messaggio entra prima in `Conversazione.rispondi()`; se Gemma non invoca `richiedi_azione`, la risposta viene restituita senza chiamare il Pianificatore.
-- [x] `richiedi_azione` è un handoff, non un'azione: il Controllore sottopone il testo originale al Pianificatore, che resta responsabile della decisione e il cui esito passa ai controlli del motore.
+- [x] `richiedi_azione` è un handoff, non un'azione: il Controllore sottopone il testo originale al Pianificatore, che resta responsabile della decisione e il cui esito passa ai controlli del motore. La stessa porta ammette una dichiarazione esplicita di conclusione dell'attività condivisa aperta.
 - [x] Il turno conclusivo riutilizza il messaggio già salvato e il contesto autobiografico, escludendo `richiedi_azione` per evitare duplicazioni e cicli ricorsivi.
 - [ ] Collaudare con Gemma4 locale i casi conversazionali, le richieste fisiche esplicite, le frasi ambigue e i casi in cui il modello non genera una tool call.
 
