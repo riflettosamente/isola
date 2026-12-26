@@ -1,14 +1,14 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `403c59d8ceace6f5362fa5147cec4885eee28947` (Passaggio 164).
+**Snapshot codice aggiornato:** `d59d8aabe7e67f6d82611b232b964341ae62422e` (Passaggio 164).
 **Ultimo passaggio codice:** Passaggio 164, selezione del ritratto durante la generazione della risposta.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
 ## Identità visiva di Isola (26-12-2026)
 
 - Volto canonico scelto: `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
-- L'archivio operativo delle immagini è locale: `F:\\OPEN WebUI\\data\\uploads\\volto\\`. La prima immagine prevista è `base.jpg`, PNG quadrato da 200 × 200 px. Gli asset locali non vengono caricati nel repository.
+- L'archivio operativo delle immagini è locale: `F:\\OPEN WebUI\\data\\uploads\\volto\\`. Il ritratto di fallback è `base.jpg`, JPG quadrato da 200 × 200 px. Gli asset locali non vengono caricati nel repository.
 - Il runtime legge le immagini dalla cartella `volto` sotto `uploads_dir`; la prima integrazione usa `base.jpg`. La selezione dinamica di espressioni tra più immagini è un lavoro successivo.
 
 ## Passaggio 164 — selezione del ritratto nella stessa risposta (26-12-2026)
@@ -24,7 +24,7 @@
 - `isola_finestra_qt_modificato.py` **1.8.52**: ogni messaggio di Isola mostra a sinistra `uploads/volto/Base.png`, in un riquadro di 200 × 200 px. I messaggi di Emi restano senza immagine.
 - Il caricamento usa `self.ctrl.cognizione.uploads_dir`, quindi il percorso effettivo è `F:\\OPEN WebUI\\data\\uploads\\volto\\Base.png` nell'installazione dell'utente. Il pixmap viene mantenuto in cache; se il file non è disponibile, la chat continua senza avatar.
 - L'immagine viene aggiunta sia al fumetto creato a risposta completa sia al fumetto creato durante lo streaming. La larghezza massima del testo tiene conto dello spazio occupato dal ritratto. Il reset dello streaming elimina anche il widget immagine associato.
-- L'asset `Base.png` resta locale e non viene aggiunto al repository. La scelta dinamica fra future immagini dell'archivio non è inclusa in questo passaggio.
+- L'asset iniziale resta locale e non viene aggiunto al repository. Il nome `Base.png` era quello previsto nell'implementazione iniziale; è stato corretto in `base.jpg` nel Passaggio 164.
 - Verifiche statiche testuali dopo refetch: versione 1.8.52, percorso locale, dimensione 200 px, inserimento nei due percorsi chat, larghezza del fumetto e pulizia del widget in caso di reset. Tutti i controlli mirati presenti.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La resa grafica e il caricamento effettivo di `Base.png` richiedono prova nell'installazione locale.
 - Commit codice: `ba975370344bb5e90b1578fd49109e51db6f48ad`. Blob Qt: `6386a189c4818ebec74500a24fba8d01dbf7ae30`.
