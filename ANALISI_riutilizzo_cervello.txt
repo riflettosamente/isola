@@ -1,6 +1,6 @@
-version: 4.54.0
+version: 4.55.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.54.0 — 26-12-2026
+Versione: 4.55.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,11 +20,30 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `7e9852442a1890f37ba46e99c9ca237246c07f1f` su `main`.
+- Snapshot del codice analizzato: commit `ba975370344bb5e90b1578fd49109e51db6f48ad` su `main`.
 
-MATERIALI PER L'IDENTITÀ VISIVA DI ISOLA (26-12-2026)
+IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
-È stata creata la cartella `volto/` con `README.md` per organizzare i candidati, il futuro ritratto canonico, le componenti modulari e le espressioni. La scelta del volto canonico è ancora da effettuare. Nessuna modifica al codice applicativo.
+Il volto canonico scelto è `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
+L'archivio operativo è locale in `F:\\OPEN WebUI\\data\\uploads\\volto\\`;
+la prima immagine prevista è `Base.png`, PNG quadrato da 200 × 200 px.
+Il file non viene sincronizzato nel repository.
+
+PASSAGGIO 163 — RITRATTO BASE NEI BLOB DELLA CHAT
+
+`isola_finestra_qt_modificato.py` 1.8.52 carica `Base.png` usando
+`self.ctrl.cognizione.uploads_dir` e lo mostra a sinistra di ogni messaggio
+di Isola, in un riquadro 200 × 200 px. I messaggi di Emi non hanno ritratto.
+Il pixmap viene mantenuto in cache. Il caricamento è integrato sia nel
+percorso di risposta completa sia nel percorso di streaming; la larghezza
+del fumetto tiene conto dello spazio occupato dall'immagine. Se il file non
+è disponibile, la chat continua senza avatar.
+
+La selezione dinamica fra più immagini dell'archivio non è inclusa:
+per questo passaggio viene usato esclusivamente `Base.png`.
+Verifica statica testuale dopo refetch; non eseguiti `py_compile`,
+`ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+Commit codice: `ba975370344bb5e90b1578fd49109e51db6f48ad`.
 
 PASSAGGIO 162 — RICONCILIAZIONE DI POSIZIONI, STATO CORPOREO E ATTIVITÀ CONDIVISE (26-12-2026)
 
