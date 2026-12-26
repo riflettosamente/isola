@@ -1,6 +1,10 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.7
-version: 0.12.7
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.8
+version: 0.12.8
+
+0.12.8 — MIGRAZIONE DEI VECCHI PASSAGGI AD ATTIVITÀ INTERROTTA
+  I residui legacy con passaggio registrato vengono letti come interrotti,
+  senza essere riproposti come attività aperte.
 
 0.12.7 — RESIDUI INTERROTTI VISIBILI COME STORICO
   Le attività interrotte restano consultabili come contesto storico,
@@ -189,7 +193,17 @@ def leggi_attivita_condivisa(uploads_dir: Any) -> Dict[str, Any]:
     """
     dati = _leggi_matrice(_percorso_stato(uploads_dir))
     residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
-    return dict(residuo) if isinstance(residuo, dict) else {}
+    if not isinstance(residuo, dict):
+        return {}
+    risultato = dict(residuo)
+    passaggio = risultato.get("passaggio")
+    if isinstance(passaggio, dict) and risultato.get("stato") != "interrotta":
+        # Compatibilità con i residui precedenti: il vecchio runtime
+        # registrava il passaggio senza marcare l'attività come superata.
+        risultato["stato"] = "interrotta"
+        risultato.setdefault("interrotta_il", passaggio.get("dal") or "")
+        risultato.setdefault("interrotta_per", passaggio.get("nuova") or "")
+    return risultato
 
 
 def chiudi_attivita_condivisa(uploads_dir: Any, motivo: str = "") -> bool:
@@ -246,7 +260,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.7"
+ACTION_ENGINE_VERSION = "v0.12.8"
 
 
 def utc_now() -> str:
