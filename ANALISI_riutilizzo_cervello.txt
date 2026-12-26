@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `403c59d8ceace6f5362fa5147cec4885eee28947` su `main`.
+- Snapshot del codice analizzato: commit `d59d8aabe7e67f6d82611b232b964341ae62422e` su `main`.
 
 IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
@@ -29,21 +29,41 @@ L'archivio operativo è locale in `F:\\OPEN WebUI\\data\\uploads\\volto\\`;
 il ritratto di fallback è `base.jpg`; sono ammesse anche immagini `base1.jpg`, `base2.jpg` e successive.
 Il file non viene sincronizzato nel repository.
 
-PASSAGGIO 163 — RITRATTO BASE NEI BLOB DELLA CHAT
+PASSAGGIO 164 — SELEZIONE DEL RITRATTO NELLA STESSA RISPOSTA
 
-`isola_finestra_qt_modificato.py` 1.8.53 carica un ritratto scelto da Gemma usando
-`self.ctrl.cognizione.uploads_dir` e lo mostra a sinistra di ogni messaggio
-di Isola, in un riquadro 200 × 200 px. I messaggi di Emi non hanno ritratto.
-Il pixmap viene mantenuto in cache. Il caricamento è integrato sia nel
-percorso di risposta completa sia nel percorso di streaming; la larghezza
-del fumetto tiene conto dello spazio occupato dall'immagine. Se il file non
-è disponibile, la chat continua senza avatar.
+`isola_conversazione.py` 0.5.49 elenca a Gemma i file `base.jpg` e
+`baseN.jpg` effettivamente presenti nella cartella locale. Per ciascuno
+legge, se esiste, la descrizione dal file testuale omonimo (massimo 500
+caratteri). Gemma emette un marcatore iniziale con il nome scelto nella
+stessa generazione della risposta; il runtime Qt 1.8.53 intercetta il
+marcatore durante lo streaming, lo nasconde e mostra il ritratto scelto.
+Non viene effettuata una seconda chiamata LLM. Il marcatore viene rimosso
+anche dal testo prima del salvataggio nella memoria. Il fallback è
+`base.jpg`; un nome non valido o un file assente non blocca la chat.
 
-La selezione dinamica fra più immagini dell'archivio non è inclusa:
-per questo passaggio viene usato esclusivamente `Base.png`.
+Per una selezione semantica affidabile, le immagini aggiuntive devono
+avere descrizioni testuali omonime, per esempio `base1.jpg` e
+`base1.txt`. Senza descrizione Gemma riceve il nome del file, ma non
+può dedurne il contenuto visivo. Le immagini e le descrizioni restano
+nell'archivio locale e non vengono sincronizzate con GitHub.
+
 Verifica statica testuale dopo refetch; non eseguiti `py_compile`,
 `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
-Commit codice: `ba975370344bb5e90b1578fd49109e51db6f48ad`.
+Commit codice: `d59d8aabe7e67f6d82611b232b964341ae62422e`.
+Blob conversazione: `bf88971781cc1f4acc5ced1cb1ff207c20f7aab2`;
+blob Qt: `3ae7512aaa1cec9c58a6c449f92738e48b56430e`.
+
+PASSAGGIO 163 — RITRATTO BASE NEI BLOB DELLA CHAT
+
+`isola_finestra_qt_modificato.py` 1.8.52 introdusse il ritratto fisso
+`Base.png`, caricato da `self.ctrl.cognizione.uploads_dir / "volto"`
+e mostrato a sinistra dei messaggi di Isola in un riquadro 200 × 200 px.
+I messaggi di Emi restano senza immagine. Il pixmap veniva mantenuto in
+cache e il caricamento era integrato sia nel percorso di risposta
+completa sia nel percorso di streaming. La larghezza del fumetto teneva
+conto dello spazio occupato dal ritratto. Il nome del file è stato
+corretto in `base.jpg` e la selezione dinamica è stata aggiunta nel
+Passaggio 164.
 
 PASSAGGIO 162 — RICONCILIAZIONE DI POSIZIONI, STATO CORPOREO E ATTIVITÀ CONDIVISE (26-12-2026)
 
