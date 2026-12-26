@@ -1,6 +1,10 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.9.0
+version: 0.9.1
+
+0.9.1 — STATO CORPOREO ANCORATO ALLA STANZA E AL TEMPO
+  Registra stanza d'avvio e timestamp nella matrice persistente; segnala
+  come interrotta un'attività incompatibile con uno spostamento reale.
 
 0.9.0 — PRESENZA DA SNAPSHOT CONDIVISO
   Aggiunta leggi_presenza_da_testo(): applica le stesse regole di
@@ -58,16 +62,18 @@ NON MODIFICA: motore cognitivo, pianificatore, motore azioni, archivi.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import threading
+from datetime import datetime, timezone
 from uuid import uuid4
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 LOGGER = logging.getLogger("isola.posizioni")
 
 FILE_STATO = "isola_stato_corporeo.txt"
@@ -107,6 +113,41 @@ def modifica_stato_corporeo(uploads_dir, modificatore):
             return None
 
 
+
+def _leggi_meta_attivita_corporea(uploads_dir) -> dict:
+    try:
+        percorso = Path(uploads_dir) / "isola_azione_stato.json"
+        dati = json.loads(percorso.read_text(encoding="utf-8")) if percorso.exists() else {}
+        meta = dati.get("attivita_corporea") if isinstance(dati, dict) else {}
+        return dict(meta) if isinstance(meta, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _scrivi_meta_attivita_corporea(uploads_dir, meta) -> bool:
+    try:
+        percorso = Path(uploads_dir) / "isola_azione_stato.json"
+        dati = json.loads(percorso.read_text(encoding="utf-8")) if percorso.exists() else {}
+        if not isinstance(dati, dict):
+            dati = {}
+        if isinstance(meta, dict) and meta:
+            dati["attivita_corporea"] = dict(meta)
+        else:
+            dati.pop("attivita_corporea", None)
+        percorso.parent.mkdir(parents=True, exist_ok=True)
+        tmp = percorso.with_name(percorso.name + ".tmp")
+        tmp.write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, percorso)
+        return True
+    except (OSError, ValueError, TypeError):
+        LOGGER.exception("Metadati attività corporea non aggiornati")
+        try:
+            tmp.unlink(missing_ok=True)
+        except (OSError, UnboundLocalError):
+            pass
+        return False
+
+
 def leggi_interazione_corporea(uploads_dir) -> dict:
     """Restituisce l'attività corporea attiva, anche nel vecchio formato."""
     try:
@@ -120,12 +161,26 @@ def leggi_interazione_corporea(uploads_dir) -> dict:
         testo, flags=re.IGNORECASE,
     )
     if nuova:
+        partecipanti = [x.strip() for x in nuova.group(2).split(",")]
+        meta = _leggi_meta_attivita_corporea(uploads_dir)
+        stanza_corrente_match = re.search(r"Isola si trova in ([^.]+)\.", testo)
+        stanza_corrente = stanza_corrente_match.group(1).strip() if stanza_corrente_match else ""
+        stanza_inizio = str(meta.get("stanza_inizio") or "").strip()
+        incoerente = bool(
+            stanza_inizio and stanza_corrente
+            and "Isola" in partecipanti
+            and stanza_inizio.casefold() != stanza_corrente.casefold()
+        )
         return {
             "attiva": True,
             "tipo": nuova.group(1).lower(),
-            "partecipanti": [x.strip() for x in nuova.group(2).split(",")],
+            "partecipanti": partecipanti,
             "descrizione": nuova.group(3).strip(),
             "legacy": False,
+            "stanza_inizio": stanza_inizio,
+            "aggiornata_il": str(meta.get("aggiornata_il") or ""),
+            "incoerente_spaziale": incoerente,
+            "stanza_corrente": stanza_corrente,
         }
     legacy = re.search(r"Interazione fisica in corso: ([^.]+)\.", testo)
     if legacy:
@@ -184,6 +239,7 @@ def aggiorna_interazione_corporea(
         risultato = modifica_stato_corporeo(uploads_dir, termina)
         if risultato is None:
             return "Non è stato possibile aggiornare lo stato corporeo."
+        _scrivi_meta_attivita_corporea(uploads_dir, None)
         return "Attività corporea conclusa."
 
     if tipo not in tipi_validi:
@@ -234,7 +290,42 @@ def aggiorna_interazione_corporea(
     risultato = modifica_stato_corporeo(uploads_dir, inizia)
     if risultato is None:
         return "Non è stato possibile aggiornare lo stato corporeo."
+    stanza = re.search(r"Isola si trova in ([^.]+)\.", risultato)
+    _scrivi_meta_attivita_corporea(uploads_dir, {
+        "stanza_inizio": stanza.group(1).strip() if stanza else "",
+        "aggiornata_il": datetime.now(timezone.utc).isoformat(),
+    })
     return frase
+
+
+def interrompi_interazione_corporea_per_spostamento(uploads_dir, stanza_nuova: str) -> bool:
+    """Segna come interrotta un'attività di Isola lasciata nella stanza d'origine."""
+    stato = leggi_interazione_corporea(uploads_dir)
+    if not stato.get("attiva") or not stato.get("incoerente_spaziale"):
+        return False
+    partecipanti = ", ".join(stato.get("partecipanti") or [])
+    frase = (
+        f"Attività corporea interrotta per cambio stanza "
+        f"[{stato.get('tipo')}] ({partecipanti}): "
+        f"{stato.get('descrizione')}."
+    )
+
+    def interrompi(testo):
+        testo = re.sub(
+            r"\s*Attività corporea in corso \[[^]]+\] \([^)]*\): [^.]*\.",
+            "", testo, count=1,
+        ).strip()
+        testo = re.sub(r"\s*Interazione fisica in corso: [^.]*\.", "", testo, count=1).strip()
+        testo = re.sub(r"\s*Non sta compiendo alcuna azione fisica\.", "", testo, count=1).strip()
+        return (testo + " " + frase + " Non sta compiendo alcuna azione fisica.").strip()
+
+    risultato = modifica_stato_corporeo(uploads_dir, interrompi)
+    if risultato is None:
+        return False
+    _scrivi_meta_attivita_corporea(uploads_dir, None)
+    LOGGER.info("Attività corporea interrotta per spostamento in %s", stanza_nuova)
+    return True
+
 
 # --- i TRE stati della comunicazione ---
 CONSENTITA = "consentita"

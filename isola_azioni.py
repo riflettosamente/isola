@@ -1,6 +1,10 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.5
-version: 0.12.5
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.6
+version: 0.12.6
+
+0.12.6 — MOVIMENTO CONDIVISO E INTERRUZIONE DEI RESIDUI
+  I passi muovi possono aggiornare anche emi_room; un cambio stanza
+  interrompe i residui corporei e condivisi incompatibili.
 
 0.12.5 — TIPO STRUTTURATO DELLE ATTIVITÀ AFK
   Conserva nell’episodio il tipo di attività deciso dal Pianificatore.
@@ -182,7 +186,9 @@ def leggi_attivita_condivisa(uploads_dir: Any) -> Dict[str, Any]:
     """
     dati = _leggi_matrice(_percorso_stato(uploads_dir))
     residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
-    return dict(residuo) if isinstance(residuo, dict) else {}
+    if not isinstance(residuo, dict) or residuo.get("stato") == "interrotta":
+        return {}
+    return dict(residuo)
 
 
 def chiudi_attivita_condivisa(uploads_dir: Any, motivo: str = "") -> bool:
@@ -225,9 +231,13 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
     if not isinstance(residuo, dict) or not residuo:
         return False
     nuovo_residuo = dict(residuo)
+    momento = utc_now()
+    nuovo_residuo["stato"] = "interrotta"
+    nuovo_residuo["interrotta_il"] = momento
+    nuovo_residuo["interrotta_per"] = str(nuova or "").strip()[:160]
     nuovo_residuo["passaggio"] = {
         "nuova": str(nuova or "").strip()[:160],
-        "dal": utc_now(),
+        "dal": momento,
     }
     dati[CHIAVE_ATTIVITA_CONDIVISA] = nuovo_residuo
     ok = _scrivi_matrice(percorso, dati)
@@ -239,7 +249,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.5"
+ACTION_ENGINE_VERSION = "v0.12.6"
 
 
 def utc_now() -> str:
@@ -369,6 +379,7 @@ class IsolaActionEngine:
                 "intent": raw.get("intent", "altro"),
                 "oggetto": raw.get("oggetto", ""),
                 "luogo": raw.get("luogo", ""),
+                "con_emi": raw.get("con_emi") is True,
             },
         ).to_dict()
 
@@ -662,37 +673,54 @@ class IsolaActionEngine:
         if not stanza:
             return                      # destinazione non riconosciuta
         etichetta = room_chat_label(stanza)
-        # La scrittura condivisa preserva anche le interazioni fisiche
-        # registrate dalla chat, senza sovrascriverle durante un movimento.
+        con_emi = meta.get("con_emi") is True
         try:
-            from isola_posizioni import modifica_stato_corporeo
+            from isola_posizioni import (
+                modifica_stato_corporeo,
+                interrompi_interazione_corporea_per_spostamento,
+            )
 
-            nuovo = modifica_stato_corporeo(
-                self.uploads_dir,
-                lambda testo: (
+            def aggiorna(testo):
+                testo = (
                     re.sub(
                         r"Isola si trova in [^.]+\.",
                         f"Isola si trova in {etichetta}.",
-                        testo,
-                        count=1,
+                        testo, count=1,
                     )
                     if re.search(r"Isola si trova in [^.]+\.", testo)
                     else f"Isola si trova in {etichetta}. {testo}".strip()
-                ),
-            )
+                )
+                if con_emi:
+                    testo = (
+                        re.sub(
+                            r"Emi si trova in [^.]+\.",
+                            f"Emi si trova in {etichetta}.",
+                            testo, count=1,
+                        )
+                        if re.search(r"Emi si trova in [^.]+\.", testo)
+                        else f"Emi si trova in {etichetta}. {testo}".strip()
+                    )
+                return testo
+
+            nuovo = modifica_stato_corporeo(self.uploads_dir, aggiorna)
         except Exception:  # noqa: BLE001 — la posizione non va persa
             LOGGER.exception("Posizione non aggiornata: %s", self.uploads_dir)
             return
         if nuovo is None:
             return
-        LOGGER.info("Isola spostata in %s (azione)", etichetta)
-        # Le TRE fonti devono restare coerenti (PARTE AC sez.91): la
-        # matrice che leggono l'audit (e, in OWUI, il gate) diceva ancora
-        # la stanza vecchia. Si cambia SOLO il campo "room": tutti gli
-        # altri dati (presence, engine, emi_room...) restano intatti.
-        self._aggiorna_matrice(stanza)
+        LOGGER.info("Isola spostata in %s (azione; con_emi=%s)", etichetta, con_emi)
+        self._aggiorna_matrice(stanza, con_emi=con_emi)
+        try:
+            if interrompi_interazione_corporea_per_spostamento(
+                self.uploads_dir, etichetta
+            ):
+                segna_passaggio_attivita(
+                    self.uploads_dir, f"spostamento in {etichetta}"
+                )
+        except Exception:  # noqa: BLE001 — il movimento resta valido
+            LOGGER.exception("Riconciliazione attività dopo il movimento fallita")
 
-    def _aggiorna_matrice(self, stanza: str) -> None:
+    def _aggiorna_matrice(self, stanza: str, *, con_emi: bool = False) -> None:
         """Aggiorna solo "room" in isola_azione_stato.json.
 
         Nessun campo viene cancellato: se il file non esiste o e'
@@ -709,9 +737,13 @@ class IsolaActionEngine:
             dati = {}
         if not isinstance(dati, dict):
             dati = {}
-        if str(dati.get("room") or "") == stanza:
+        invariata = str(dati.get("room") or "") == stanza
+        emi_invariata = str(dati.get("emi_room") or "") == stanza
+        if invariata and (not con_emi or emi_invariata):
             return                      # gia' coerente: nessuna scrittura
         dati["room"] = stanza
+        if con_emi:
+            dati["emi_room"] = stanza
         _scrivi_matrice(percorso, dati)
 
     def complete_current_step(self) -> ActionEvent:
