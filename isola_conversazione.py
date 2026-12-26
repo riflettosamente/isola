@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.44
+version: 0.5.45
+
+0.5.45 — PORTA OPERATIVA DALLA CONVERSAZIONE
+  La chat ordinaria genera per prima la risposta; una tool call dedicata
+  consegna al Controllore soltanto le richieste operative potenziali.
+  Il secondo passaggio riusa il messaggio già salvato e il contesto autobiografico.
+
 
 0.5.44 — CACHE PROMPT INCOMPLETI ESCLUSI
   Un errore I/O durante la lettura di un singolo .txt non viene
@@ -241,6 +247,7 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 # Serve a impedire un loop infinito se il modello continua a chiamare
 # strumenti invece di rispondere.
 MAX_GIRI_STRUMENTI = 4
+TOOL_RICHIEDI_AZIONE = "richiedi_azione"
 
 LOGGER = logging.getLogger("isola.conversazione")
 
@@ -1164,6 +1171,9 @@ class Conversazione:
         tool_event_callback: Optional[Callable[[dict], None]] = None,
         token_callback: Optional[Callable[[str], None]] = None,
         stream_reset_callback: Optional[Callable[[], None]] = None,
+        messaggio_gia_salvato: bool = False,
+        abilita_handoff_operativo: bool = True,
+        contesto_autobiografico_override: Optional[str] = None,
     ) -> dict[str, Any]:
         """Un turno completo: salva il messaggio di Emi, chiede a Gemma,
         salva la risposta di Isola.
@@ -1207,20 +1217,23 @@ class Conversazione:
         # corrente, così la battuta appena ricevuta non viene duplicata.
         autobiografia = ""
         if not solo_isola:
-            try:
-                autobiografia = self._contesto_autobiografico()
-            except Exception:  # noqa: BLE001 — la chat resta disponibile
-                LOGGER.exception("Memoria autobiografica recente non disponibile")
-                autobiografia = (
-                    "[Memoria autobiografica non disponibile per un errore "
-                    "di lettura. Non affermare di ricordare fatti di ieri o "
-                    "oggi senza riscontri; se necessario, consulta gli "
-                    "strumenti di memoria.]"
-                )
+            if contesto_autobiografico_override is not None:
+                autobiografia = str(contesto_autobiografico_override or "")
+            else:
+                try:
+                    autobiografia = self._contesto_autobiografico()
+                except Exception:  # noqa: BLE001 — la chat resta disponibile
+                    LOGGER.exception("Memoria autobiografica recente non disponibile")
+                    autobiografia = (
+                        "[Memoria autobiografica non disponibile per un errore "
+                        "di lettura. Non affermare di ricordare fatti di ieri o "
+                        "oggi senza riscontri; se necessario, consulta gli "
+                        "strumenti di memoria.]"
+                    )
 
         # 1. il messaggio di Emi entra PRIMA, cosi' la storia inviata
         #    al modello lo include.
-        if not solo_isola:
+        if not solo_isola and not messaggio_gia_salvato:
             self.memoria.aggiungi(
                 ts=data or _timestamp(), label="Utente", testo=testo,
                 origine=origine, riga=None,
@@ -1324,6 +1337,11 @@ class Conversazione:
             messaggi.extend(storia)
 
         strumenti = self._elenco_strumenti()
+        if not abilita_handoff_operativo and strumenti:
+            strumenti = [
+                schema for schema in strumenti
+                if (schema.get("function") or {}).get("name") != TOOL_RICHIEDI_AZIONE
+            ]
         usa_strumenti = bool(strumenti) and not solo_isola
 
         payload: dict[str, Any] = {
@@ -1763,6 +1781,69 @@ class Conversazione:
 
             messaggio = esito.get("message") or {}
             richieste = messaggio.get("tool_calls") or []
+
+            # Porta operativa: la tool call è soltanto una richiesta di
+            # valutazione. Non esegue handler né azioni; il Controllore
+            # riceve il messaggio originale e lo sottopone al Pianificatore.
+            handoff = next(
+                (
+                    richiesta for richiesta in richieste
+                    if str((richiesta.get("function") or {}).get("name") or "")
+                    == TOOL_RICHIEDI_AZIONE
+                ),
+                None,
+            )
+            if handoff is not None and abilita_handoff_operativo:
+                funzione = handoff.get("function") or {}
+                raw_argomenti = funzione.get("arguments")
+                argomenti_validi = True
+                try:
+                    argomenti_handoff = self._decodifica_argomenti_tool(raw_argomenti)
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    argomenti_handoff = {}
+                    argomenti_validi = False
+                inizio_handoff = time.perf_counter()
+                self._registra_audit(
+                    TOOL_RICHIEDI_AZIONE, argomenti_handoff, "HANDOFF",
+                    "proposta consegnata al Controllore; nessuna azione eseguita",
+                    inizio_handoff,
+                )
+                sequenza_tool += 1
+                tool_id = str(handoff.get("id") or "")
+                if len(richieste) > 1:
+                    LOGGER.warning(
+                        "Handoff operativo insieme ad altre tool call: "
+                        "gli altri strumenti non vengono eseguiti in questo turno"
+                    )
+                if tool_call_callback is not None:
+                    try:
+                        tool_call_callback(TOOL_RICHIEDI_AZIONE)
+                    except Exception:  # noqa: BLE001
+                        LOGGER.debug("Callback handoff operativo fallito", exc_info=True)
+                if tool_event_callback is not None:
+                    for stato_tool in ("ATTEMPT", "RETURNED"):
+                        try:
+                            tool_event_callback({
+                                "tool_call_id": tool_id,
+                                "name": TOOL_RICHIEDI_AZIONE,
+                                "status": stato_tool,
+                                "sequence": sequenza_tool,
+                            })
+                        except Exception:  # noqa: BLE001
+                            LOGGER.debug("Evento handoff operativo fallito", exc_info=True)
+                if stream_reset_callback is not None:
+                    try:
+                        stream_reset_callback()
+                    except Exception:  # noqa: BLE001
+                        LOGGER.debug("Reset stream handoff fallito", exc_info=True)
+                out.update({
+                    "handoff_operativo": True,
+                    "handoff_argomenti_validi": argomenti_validi,
+                    "_contesto_autobiografico": autobiografia,
+                    "motivo": "richiesta operativa consegnata al Controllore",
+                    "strumenti": 1,
+                })
+                return out
 
             if not richieste:
                 # risposta finale in testo
