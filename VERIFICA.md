@@ -13,8 +13,6 @@
 - Il prompt è stato caricato e verificato su GitHub. Non è ancora attivo nell'installazione locale: deve essere copiato dall'utente nella cartella `prompts` accanto ai file runtime.
 - Nessuna modifica al codice applicativo. Non eseguiti test runtime, UI o LM Studio per questo aggiornamento documentale.
 
-| File | Versione | Blob SHA |
-|---|---:|---|
 ## Passaggio 159 — avvio autonomo di nuovi racconti nel Giardino (26-12-2026)
 
 - `isola_pianificatore.py` 0.19.2: aggiunto l'intento esplicito `crea_racconto` al prompt AFK, allo schema JSON e a `sanitize_afk()`. L'intento distingue l'avvio di un nuovo progetto dalla creazione di una suggestione e dalla consultazione di materiali esistenti. Allineata `PLANNER_VERSION` a `v0.19.2`.
@@ -28,6 +26,8 @@
 - Verifiche svolte: refetch dei sorgenti da `main`, controllo delle versioni, delle firme dei metodi, dell'intento nel prompt/schema/sanitizzatore e della continuità del ramo verso l'ideazione. Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test di idempotenza, UI o runtime Windows/LM Studio. I dieci scenari indicati nell'audit Gemini restano da eseguire.
 - Da verificare nell'installazione locale: fase e collocazione effettive di *La Geometria del Contatto*. Il nuovo riepilogo segnala i racconti marcati COMPLETATO, ma il dato locale non è stato letto o modificato.
 
+| File | Versione | Blob SHA |
+|---|---:|---|
 | `isola_conversazione.py` | 0.5.44 | `53388436fd8b95289491b2cbc052bc4bc2b603e0` |
 | `isola_pianificatore.py` | 0.19.2 | `f55d1ae4d599d9770674fe0e111d6f965c953a14` |
 | `isola_llm.py` | 0.2.1 | `828c36dc351349be13c7da73963e28d7ac3a5dd0` |
