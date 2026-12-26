@@ -1397,14 +1397,21 @@ class FinestraQt(QMainWindow):
         if not self._avatar_marker_deciso:
             self._avatar_marker_buffer += testo
             prefisso = "[[ISOLA_AVATAR:"
-            if prefisso.startswith(self._avatar_marker_buffer):
+            spazi = len(self._avatar_marker_buffer) - len(
+                self._avatar_marker_buffer.lstrip()
+            )
+            candidato = self._avatar_marker_buffer[spazi:]
+            if prefisso.startswith(candidato):
                 return
-            if self._avatar_marker_buffer.startswith(prefisso):
-                fine = self._avatar_marker_buffer.find("]]")
-                if fine < 0:
+            if candidato.startswith(prefisso):
+                fine_relativo = candidato.find("]]")
+                if fine_relativo < 0:
                     return
-                nome = self._avatar_marker_buffer[len(prefisso):fine].strip()
-                if re.fullmatch(r"base[0-9]*\.jpg", nome, re.IGNORECASE):
+                fine = spazi + fine_relativo
+                nome = self._avatar_marker_buffer[
+                    spazi + len(prefisso):fine
+                ].strip()
+                if re.fullmatch(r"base[0-9]*\\.jpg", nome, re.IGNORECASE):
                     self._avatar_selezionato_turno = nome
                 else:
                     self._avatar_selezionato_turno = "base.jpg"
