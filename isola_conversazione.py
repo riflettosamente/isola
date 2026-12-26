@@ -566,7 +566,7 @@ class Conversazione:
     def _istruzione_ritratto(self) -> str:
         """Invita a scegliere liberamente il concetto visivo del ritratto."""
         return (
-            "\\n\\n[Scelta del ritratto per questa risposta]\\n"
+            "\n\n[Scelta del ritratto per questa risposta]\n"
             "Interpreta liberamente il contenuto e il tono del tuo messaggio "
             "e scegli il concetto visivo più preciso per rappresentarlo: "
             "può essere un'emozione, un'espressione del viso, una posa "
