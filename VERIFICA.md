@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `5a85d18d2e0b053ea36b97bf5c848d51a9a9f2ca` (Passaggio 167).
+**Snapshot codice aggiornato:** `bd59a3ecbb3319a6729a58a3e407bc0daa81aa64` (Passaggio 167).
 **Ultimo passaggio codice:** Passaggio 167, handoff operativo per le iniziative fisiche di Isola durante la chat.
 
 ## Passaggio 167 — iniziative fisiche di Isola durante la chat (26-12-2026)
@@ -9,10 +9,10 @@
 - `isola_customtkinter.pyw` **1.8.70**: la descrizione di `richiedi_azione` distingue le richieste/conclusioni dichiarate da Emi dalle iniziative fisiche concrete e immediate scelte da Isola durante la conversazione. La tool call dichiara `origine="isola"`, `immediata=true` e una `descrizione` dell'intenzione; non esegue azioni.
 - `isola_conversazione.py` **0.5.52**: l'handoff conserva gli argomenti della tool call nel risultato restituito al Controllore, oltre all'indicatore di validità JSON. Nessun handler operativo viene eseguito dalla Conversazione.
 - `isola_pianificatore.py` **0.19.7**: aggiunge l'origine `iniziativa_chat`, distinta sia dalla richiesta di Emi sia dall'iniziativa libera AFK. Il Pianificatore valuta fattibilità, posizione, presenza e Statuto dell'intenzione già scelta da Isola; non inventa un'attività alternativa. Se l'intenzione non è concreta o fattibile, restituisce nessuna azione.
-- `isola_controllore.py` **1.8.24**: instrada al Pianificatore la descrizione dell'intenzione di Isola con origine `iniziativa_chat`. Richiede una descrizione non vuota e `immediata=true`; dati incompleti non avviano movimenti. Se il piano viene accettato, il motore registra l'episodio con `requester="isola"`; la chat finale continua a rispondere al messaggio originale di Emi. Le iniziative di Isola non possono concludere automaticamente un'attività condivisa di Emi. Se il Planner non avvia il gesto, la risposta finale non deve dichiararlo compiuto.
-- Il motore delle azioni e la persistenza della posizione non sono stati modificati: la stanza cambia soltanto al completamento del passo strutturato `muovi`.
+- `isola_controllore.py` **1.8.25**: instrada al Pianificatore la descrizione dell'intenzione di Isola con origine `iniziativa_chat`. Richiede una descrizione non vuota e `immediata=true`; dati incompleti non avviano movimenti. Se il piano viene accettato, il motore registra l'episodio con `requester="isola"`; la chat finale continua a rispondere al messaggio originale di Emi. Le iniziative di Isola non possono concludere automaticamente un'attività condivisa di Emi. Se il Planner non avvia il gesto, la risposta finale non deve dichiararlo compiuto.
+- Il motore delle azioni e la persistenza della posizione non sono stati modificati: `_aggiorna_stanza()` ignora i passi diversi da `intent="muovi"` e aggiorna la stanza soltanto al completamento del passo strutturato. Il log dell'handoff riporta ora `origine=Emi` oppure `origine=iniziativa_chat` per facilitare la prova runtime.
 - Verifiche statiche testuali dopo refetch GitHub: controllati provenienza della tool call, inoltro degli argomenti, validazione dell'immediatezza, ramo `iniziativa_chat`, origine passata al Planner, requester Isola, esclusione della chiusura automatica dell'attività condivisa e messaggi che impediscono di dichiarare un movimento non avviato. Non eseguiti `py_compile`, `ast.parse`, test automatici, audit Gemini, test UI/Qt o runtime Windows/LM Studio. Serve prova end-to-end con Gemma4 locale.
-- Commit codice: `5a85d18d2e0b053ea36b97bf5c848d51a9a9f2ca`. Blob: `isola_customtkinter.pyw` `f7a094b723c1724d267a2695c1bc19b4171efa9e`; `isola_conversazione.py` `2777ffaeebc033e3866a52b9fd6e28d14aeb51d4`; `isola_pianificatore.py` `24ea3513a47675d7506375f0481b8356435b5c41`; `isola_controllore.py` `1277a8732e0ca8b3ba1ee81546015fc1c9edb26c`.
+- Commit codice: `5a85d18d2e0b053ea36b97bf5c848d51a9a9f2ca`. Blob: `isola_customtkinter.pyw` `f7a094b723c1724d267a2695c1bc19b4171efa9e`; `isola_conversazione.py` `2777ffaeebc033e3866a52b9fd6e28d14aeb51d4`; `isola_pianificatore.py` `24ea3513a47675d7506375f0481b8356435b5c41`; `isola_controllore.py` `a10e1f81745b2d4c0773f71bcd18b99de3cf5238`.
 
 ## Passaggio 166 — riconoscimento tollerante del marcatore (26-12-2026)
 
