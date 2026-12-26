@@ -649,11 +649,10 @@ class IsolaActionEngine:
              in cui si svolge l'azione, NON una destinazione: qui viene
              ignorato del tutto.
 
-        Aggiorna isola_stato_corporeo.txt, che e' la FONTE sia per la UI
-        (SEZ-05/06) sia per il pensiero ([Dove sei]). Formato INVERIATO:
-        si riscrive solo la frase di Isola, la posizione di Emi e il
-        resto del testo restano come sono. Nessuna scrittura se la
-        stanza non cambia.
+        Aggiorna isola_stato_corporeo.txt e la matrice persistente.
+        La posizione di Emi cambia soltanto con meta["con_emi"] is True.
+        Un cambio reale di stanza interrompe le attività registrate nella
+        stanza d'origine, senza dichiararle concluse.
         """
         if self.uploads_dir is None:
             return                      # uso standalone: nessun file
@@ -725,9 +724,14 @@ class IsolaActionEngine:
         self._aggiorna_matrice(stanza, con_emi=con_emi)
         try:
             if cambio_stanza:
-                segna_passaggio_attivita(
-                    self.uploads_dir, f"spostamento in {etichetta}"
-                )
+                residuo_condiviso = leggi_attivita_condivisa(self.uploads_dir)
+                stanza_attivita = str(residuo_condiviso.get("stanza") or "").strip()
+                if (residuo_condiviso
+                        and (not stanza_attivita
+                             or stanza_attivita.casefold() != stanza.casefold())):
+                    segna_passaggio_attivita(
+                        self.uploads_dir, f"spostamento in {etichetta}"
+                    )
             interrompi_interazione_corporea_per_spostamento(
                 self.uploads_dir,
                 etichetta,
@@ -868,6 +872,8 @@ class IsolaActionEngine:
             "ultimo": utc_now(),
         }
         dati = _leggi_matrice(percorso)
+        residuo["stanza"] = str(dati.get("room") or "")
+        residuo["stato"] = "attiva"
         dati[CHIAVE_ATTIVITA_CONDIVISA] = residuo
         return _scrivi_matrice(percorso, dati)
 
