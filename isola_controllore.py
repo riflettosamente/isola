@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.22
+version: 1.8.23
+
+1.8.23 — DISTINZIONE TRA ATTIVITÀ APERTE E INTERROTTE
+  Il contesto chat distingue un residuo interrotto da uno ancora aperto;
+  soltanto le attività attive possono essere concluse dal Planner.
 
 1.8.22 — RICONCILIAZIONE DI POSIZIONI E ATTIVITÀ
   Una nuova attività può interrompere il residuo condiviso precedente;
@@ -720,6 +724,23 @@ def riga_attivita_condivisa(residuo: dict) -> str:
     if not isinstance(residuo, dict) or not residuo:
         return ""
     obiettivo = str(residuo.get("obiettivo") or "").strip()
+    if residuo.get("stato") == "interrotta":
+        passaggio = residuo.get("passaggio")
+        nuova = (
+            str(passaggio.get("nuova") or "").strip()
+            if isinstance(passaggio, dict) else ""
+        )
+        motivo = str(residuo.get("interrotta_per") or nuova).strip()
+        ultimo = str(residuo.get("interrotta_il") or residuo.get("ultimo") or "").strip()
+        riga = (
+            "ATTIVITÀ CONDIVISA PRECEDENTE INTERROTTA (non è attiva): "
+            + (obiettivo or "obiettivo non dichiarato")
+        )
+        if motivo:
+            riga += "; passaggio/interruzione: " + motivo[:160]
+        if ultimo:
+            riga += "; interrotta il " + ultimo
+        return riga + ". Non riprenderla automaticamente: valuta il messaggio attuale."
     fatti = [str(x) for x in (residuo.get("passi_fatti") or [])
              if str(x or "").strip()]
     rimanenti = [str(x) for x in (residuo.get("passi_rimanenti") or [])
@@ -3958,7 +3979,9 @@ class Controllore:
             )
         riga_condivisa = riga_attivita_condivisa(attivita)
         contesto_attivita = (
-            riga_condivisa + istruzione_proseguimento(attivita)
+            riga_condivisa
+            if attivita.get("stato") == "interrotta"
+            else riga_condivisa + istruzione_proseguimento(attivita)
             if riga_condivisa else ""
         )
         return posizione, posizioni, conversazione, contesto_attivita
@@ -4029,6 +4052,7 @@ class Controllore:
         if (
             not rifiuto
             and attivita
+            and attivita.get("stato") != "interrotta"
             and outcome.get("attivita_condivisa_conclusa") is True
         ):
             self._chiudi_attivita_condivisa(
@@ -4375,7 +4399,9 @@ class Controllore:
                 testo, posizione=pos, positions=contesto_posizioni,
                 conversation=contesto,
                 attivita_condivisa=contesto_attivita,
-                valuta_conclusione_condivisa=bool(attivita))
+                valuta_conclusione_condivisa=bool(
+                    attivita and attivita.get("stato") != "interrotta"
+                ))
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None

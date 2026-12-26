@@ -1,6 +1,10 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.6
-version: 0.12.6
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.7
+version: 0.12.7
+
+0.12.7 — RESIDUI INTERROTTI VISIBILI COME STORICO
+  Le attività interrotte restano consultabili come contesto storico,
+  ma non vengono presentate come attività attive da proseguire.
 
 0.12.6 — MOVIMENTO CONDIVISO E INTERRUZIONE DEI RESIDUI
   I passi muovi possono aggiornare anche emi_room; un cambio stanza
@@ -185,9 +189,7 @@ def leggi_attivita_condivisa(uploads_dir: Any) -> Dict[str, Any]:
     """
     dati = _leggi_matrice(_percorso_stato(uploads_dir))
     residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
-    if not isinstance(residuo, dict) or residuo.get("stato") == "interrotta":
-        return {}
-    return dict(residuo)
+    return dict(residuo) if isinstance(residuo, dict) else {}
 
 
 def chiudi_attivita_condivisa(uploads_dir: Any, motivo: str = "") -> bool:
@@ -244,7 +246,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.6"
+ACTION_ENGINE_VERSION = "v0.12.7"
 
 
 def utc_now() -> str:

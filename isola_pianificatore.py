@@ -1,6 +1,8 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.3
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.4
 # =====================================================================
+# 0.19.4 — ATTIVITÀ CONDIVISE INTERROTTE DISTINTE DALLE APERTE
+#   Un residuo interrotto è contesto storico, non un'attività da proseguire.
 # 0.19.3 — POSIZIONE CONDIVISA E STATO TEMPORALE
 #   Il movimento può dichiarare esplicitamente con_emi; gli stati corporei
 #   e condivisi vengono valutati rispetto a stanza, timestamp e battute nuove.
@@ -183,7 +185,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.3"
+PLANNER_VERSION = "v0.19.4"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.

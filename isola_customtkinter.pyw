@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.67
+version: 1.8.68
+
+1.8.68 — STORICO DELLE ATTIVITÀ CONDIVISE INTERROTTE
+  Il contesto AFK può vedere il residuo interrotto e il motivo del passaggio,
+  senza proporlo come attività attualmente in corso.
 
 1.8.67 — TIMESTAMP DELLE BATTUTE NEL CONTESTO AFK
   Le ultime battute includono il timestamp SQLite originale, senza
@@ -1102,7 +1106,14 @@ class CicloPonte:
         """Riduce il residuo persistente a un blocco di contesto."""
         if not isinstance(residuo, dict) or not residuo:
             return ""
-        parti = [f"Obiettivo: {str(residuo.get('obiettivo') or '').strip()}"]
+        parti = [
+            f"Obiettivo: {str(residuo.get('obiettivo') or '').strip()}",
+            "Stato: " + (
+                "interrotta, non più attiva"
+                if residuo.get("stato") == "interrotta"
+                else "attiva"
+            ),
+        ]
         fatti = [str(x) for x in (residuo.get("passi_fatti") or [])
                  if str(x or "").strip()]
         if fatti:
