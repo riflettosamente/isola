@@ -45,7 +45,7 @@ Snapshot codice: commit `592b147bb6ff2394ece258c64cda89d6c88a183f`;
 blob Conversazione `8474eba1506b184e5db54ed133e568122a042769`;
 blob Qt `649bcce6af789fea4fb5f07acf8031c10dab77e0`.
 
-Verifica statica tramite refetch GitHub: 8 controlli su 8 superati.
+Verifica statica tramite refetch GitHub: 12 controlli su 12 superati.
 Non eseguiti py_compile, ast.parse, test automatici, test Qt/UI o runtime
 Windows/LM Studio. È necessaria la prova end-to-end con Gemma4 e archivio
 immagini locale.
