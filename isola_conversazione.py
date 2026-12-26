@@ -568,7 +568,7 @@ class Conversazione:
             "estensione, numeri o spazi. Può descrivere un'emozione, "
             "un'espressione o uno stato (per esempio: felice, triste, "
             "sorpresa, concentrata, pensierosa, divertita); usa base quando "
-            "nessuna espressione specifica è adatta. Non conoscere né "
+            "nessuna espressione specifica è adatta. Non inventare né "
             "indovinare nomi di file: il ritratto corrispondente viene "
             "individuato localmente. Il marcatore è tecnico: non spiegarlo, "
             "non ripeterlo e non inserirlo nel testo visibile."
