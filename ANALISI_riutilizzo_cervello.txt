@@ -1,6 +1,6 @@
-version: 4.60.0
+version: 4.61.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.60.0 — 26-12-2026
+Versione: 4.61.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,35 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `25e5921b13eca595955361bfb051f0bb51f5ff4c` su `main`.
+- Snapshot del codice analizzato: commit `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e` su `main`.
+
+PASSAGGIO 169 — SCELTA LIBERA DEL CONCETTO VISIVO (26-12-2026)
+
+`isola_conversazione.py` 0.5.54 non propone un vocabolario chiuso
+di etichette o di emozioni. Gemma interpreta liberamente il proprio
+messaggio e sceglie una parola italiana breve e specifica che descriva
+il concetto visivo più coerente: emozione, espressione, posa o gesto,
+anche insolito. Il prompt cita alcuni gesti solo per chiarire che la
+scelta non è limitata alle emozioni, non come elenco di opzioni.
+
+Il marcatore resta un dato tecnico interno. Il runtime Qt 1.8.56,
+invariato, cerca la parola scelta tra i nomi dei file locali JPG/JPEG/PNG,
+ignorando le cifre finali. Se Gemma sceglie `pernacchia`, il file
+`pernacchia.jpg` viene individuato; se non c'è corrispondenza si usa
+`base.jpg` (con fallback JPEG/PNG). Nessun inventario dei file nel
+prompt e nessuna seconda chiamata LLM.
+
+La corrispondenza è letterale sulla radice significativa: per trovare
+un file, la parola scelta da Gemma deve coincidere con il suo nome
+semantico. Il codice non può conoscere sinonimi o inventario senza
+esporre i nomi al modello o introdurre un ulteriore sistema di matching.
+
+Snapshot codice: commit `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e`.
+Blob Conversazione `73cf64d82552bdd3b44c53414e25ec60e04739f8`.
+Qt `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5` (1.8.56, invariato).
+Verifica statica testuale tramite refetch GitHub; non eseguiti
+`py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime
+Windows/LM Studio.
 
 PASSAGGIO 168 — SCELTA SEMANTICA E RISOLUZIONE LOCALE DEI RITRATTI (26-12-2026)
 
