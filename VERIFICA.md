@@ -1,8 +1,16 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e` (Passaggio 169).
-**Ultimo passaggio codice:** Passaggio 169, scelta libera del concetto visivo senza vocabolario predefinito.
+**Snapshot codice aggiornato:** `758c1e08d0230468cfe4f5878602eef749baa067` (Passaggio 170).
+**Ultimo passaggio codice:** Passaggio 170, scelta semantica diretta tra i ritratti disponibili.
+
+## Passaggio 170 — scelta semantica diretta tra i ritratti disponibili (26-12-2026)
+
+- `isola_conversazione.py` **0.5.55**: a ogni turno `_istruzione_ritratto()` legge l'inventario corrente dei file immagine presenti direttamente in `uploads/volto`, supportando JPG, JPEG e PNG. L'elenco viene inserito nel prompt come dati JSON aggiornati, non come vocabolario fisso o database. I nomi non validi per il marker vengono esclusi.
+- Gemma4 riceve i nomi reali e sceglie direttamente il file semanticamente più coerente con la risposta completa, la richiesta di Emi e il contesto. Le istruzioni danno priorità a gesti, azioni e pose concrete quando presenti, senza trascurare espressioni, emozioni e aspetto fisico contestuale. Deve restituire il nome esatto con estensione.
+- Il marker continua a essere rimosso prima del salvataggio in memoria. Il runtime Qt **1.8.56** resta invariato: verifica il nome e carica il file locale selezionato. Se non c'è un'immagine specifica coerente, Gemma sceglie il file `base` disponibile. Nessun dizionario, database, tabella di sinonimi, nuovo worker o seconda chiamata LLM.
+- Audit statico mirato dopo refetch GitHub: **19/19 controlli superati**. Verificati scansione locale, formati, inventario dinamico, nomi sicuri, priorità semantica del gesto, selezione del nome esatto, fallback e compatibilità del resolver Qt. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve prova end-to-end con Gemma4 e immagini reali.
+- Snapshot codice: commit `758c1e08d0230468cfe4f5878602eef749baa067`. Blob Conversazione `19f0afead2e19d3a2bc281966c714dc7fec0ee42`; Qt `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5` (1.8.56, invariato).
 
 ## Passaggio 169 — scelta libera del concetto visivo (26-12-2026)
 
