@@ -675,6 +675,24 @@ class IsolaActionEngine:
         etichetta = room_chat_label(stanza)
         con_emi = meta.get("con_emi") is True
         try:
+            stato_precedente = (
+                self.uploads_dir / "isola_stato_corporeo.txt"
+            ).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            stato_precedente = ""
+        isola_precedente = re.search(
+            r"Isola si trova in ([^.]+)\\\\.", stato_precedente
+        )
+        emi_precedente = re.search(
+            r"Emi si trova in ([^.]+)\\\\.", stato_precedente
+        )
+        cambio_stanza = bool(
+            (isola_precedente and isola_precedente.group(1).strip().casefold()
+             != etichetta.casefold())
+            or (con_emi and emi_precedente
+                and emi_precedente.group(1).strip().casefold() != etichetta.casefold())
+        )
+        try:
             from isola_posizioni import (
                 modifica_stato_corporeo,
                 interrompi_interazione_corporea_per_spostamento,
@@ -711,12 +729,13 @@ class IsolaActionEngine:
         LOGGER.info("Isola spostata in %s (azione; con_emi=%s)", etichetta, con_emi)
         self._aggiorna_matrice(stanza, con_emi=con_emi)
         try:
-            if interrompi_interazione_corporea_per_spostamento(
-                self.uploads_dir, etichetta
-            ):
+            if cambio_stanza:
                 segna_passaggio_attivita(
                     self.uploads_dir, f"spostamento in {etichetta}"
                 )
+            interrompi_interazione_corporea_per_spostamento(
+                self.uploads_dir, etichetta
+            )
         except Exception:  # noqa: BLE001 — il movimento resta valido
             LOGGER.exception("Riconciliazione attività dopo il movimento fallita")
 
