@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.56
+version: 1.8.57
+
+1.8.57 — RICERCA LOCALE DALLA DESCRIZIONE VISIVA LIBERA
+  Gemma non riceve l'inventario e restituisce una descrizione naturale.
+  Il runtime confronta localmente le parole della descrizione con i nomi
+  dei file, usando corrispondenze lessicali approssimate e fallback base.
 
 1.8.56 — RISOLUZIONE LOCALE DELLE ETICHETTE ESPRESSIVE
   Gemma sceglie un'etichetta, non un nome file. Il runtime cerca JPG,
@@ -421,11 +426,13 @@ AVVIO
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import os
 import re
 import sys
+import unicodedata
 import tempfile
 import time
 from datetime import datetime
@@ -4118,53 +4125,107 @@ class FinestraQt(QMainWindow):
             f.setText(getattr(f, "_testo_visibile", ""))
 
     def _percorso_avatar_locale(self, nome: str) -> Optional[Path]:
-        """Risolve un'etichetta espressiva in un'immagine locale di volto/."""
+        """Trova localmente il ritratto più vicino a una descrizione libera."""
         try:
-            if not isinstance(nome, str) or not nome or Path(nome).name != nome:
+            if (
+                not isinstance(nome, str) or not nome.strip()
+                or len(nome) > 128 or "\\n" in nome or "\\r" in nome
+                or "]]" in nome or "/" in nome or "\\\\" in nome
+            ):
                 return None
+
             cartella = Path(self.ctrl.cognizione.uploads_dir) / "volto"
             estensioni = {".jpg", ".jpeg", ".png"}
             richiesto = nome.strip()
-            if not richiesto:
-                return None
 
-            # Compatibilità con marcatori legacy che contenevano il nome file.
+            # Compatibilità con i vecchi marcatori che contenevano un nome file.
             if Path(richiesto).suffix.lower() in estensioni:
                 diretto = cartella / richiesto
-                return diretto if diretto.is_file() and diretto.parent == cartella else None
+                return (
+                    diretto if Path(richiesto).name == richiesto
+                    and diretto.is_file() and diretto.parent == cartella
+                    else None
+                )
 
-            if not all(carattere.isalpha() or carattere in "_-" for carattere in richiesto):
+            stop = {
+                "una", "uno", "un", "con", "che", "per", "del", "della",
+                "delle", "degli", "dei", "nel", "nella", "nello", "sul",
+                "sulla", "sulle", "il", "lo", "la", "i", "gli", "le",
+                "e", "o", "di", "da", "in", "a", "al", "alla", "alle",
+                "come", "molto", "proprio", "viso", "volto", "espressione",
+                "ritratto", "persona", "aspetto", "postura", "gesto",
+            }
+
+            def parole(testo: str) -> list[str]:
+                normalizzato = unicodedata.normalize("NFKD", testo.casefold())
+                normalizzato = "".join(
+                    carattere for carattere in normalizzato
+                    if not unicodedata.combining(carattere)
+                )
+                return [
+                    parola for parola in re.findall(r"[a-z]+", normalizzato)
+                    if len(parola) >= 3 and parola not in stop
+                ]
+
+            termini = list(dict.fromkeys(parole(richiesto)))
+            if not termini:
                 return None
-            etichetta = richiesto.casefold()
+
+            basi = {
+                "base.jpg": cartella / "base.jpg",
+                "base.jpeg": cartella / "base.jpeg",
+                "base.png": cartella / "base.png",
+            }
             candidati = sorted(
                 (
                     p for p in cartella.iterdir()
-                    if p.is_file()
-                    and p.suffix.lower() in estensioni
-                    and p.stem.rstrip("0123456789").casefold() == etichetta
+                    if p.is_file() and p.suffix.lower() in estensioni
+                    and p.stem.casefold() != "base"
                 ),
                 key=lambda p: p.name.casefold(),
             )
-            if not candidati:
-                basi = [
-                    cartella / "base.jpg",
-                    cartella / "base.jpeg",
-                    cartella / "base.png",
-                ]
-                return next((p for p in basi if p.is_file()), None)
-            if len(candidati) == 1:
-                scelto = candidati[0]
+
+            migliore = []
+            punteggio_migliore = 0.0
+            for percorso in candidati:
+                termini_file = parole(re.sub(r"\\d+", " ", percorso.stem))
+                if not termini_file:
+                    continue
+                punteggio = 0.0
+                for termine in termini:
+                    similarita = max(
+                        difflib.SequenceMatcher(None, termine, candidato).ratio()
+                        for candidato in termini_file
+                    )
+                    # La somiglianza ortografica tollera flessioni e varianti
+                    # vicine, ma non introduce un dizionario di sinonimi.
+                    if similarita >= 0.70:
+                        punteggio += min(len(termine), 10) * similarita
+                if punteggio > punteggio_migliore:
+                    punteggio_migliore = punteggio
+                    migliore = [percorso]
+                elif punteggio and punteggio == punteggio_migliore:
+                    migliore.append(percorso)
+
+            # Una parola generica o una coincidenza debole non basta:
+            # in assenza di un riscontro lessicale utile si mostra base.
+            if not migliore or punteggio_migliore < 4.0:
+                return next((p for p in basi.values() if p.is_file()), None)
+
+            chiave = " ".join(termini)
+            if len(migliore) == 1:
+                scelto = migliore[0]
             else:
-                precedente = self._avatar_ultima_variante.get(etichetta)
+                precedente = self._avatar_ultima_variante.get(chiave)
                 indice = next(
-                    (i for i, p in enumerate(candidati)
+                    (i for i, p in enumerate(migliore)
                      if p.name.casefold() == str(precedente or "").casefold()),
                     -1,
                 )
-                scelto = candidati[(indice + 1) % len(candidati)]
-            self._avatar_ultima_variante[etichetta] = scelto.name
+                scelto = migliore[(indice + 1) % len(migliore)]
+            self._avatar_ultima_variante[chiave] = scelto.name
             return scelto
-        except Exception:  # noqa: BLE001 — un'etichetta non valida non blocca la chat
+        except Exception:  # noqa: BLE001 — un ritratto non valido non blocca la chat
             return None
 
     def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
