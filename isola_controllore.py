@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.24
+version: 1.8.25
+
+1.8.25 — DIAGNOSTICA DELLA PROVENIENZA OPERATIVA
+  Il log dell'handoff mostra se il Planner valuta una richiesta di Emi
+  oppure un'iniziativa fisica scelta da Isola durante la chat.
 
 1.8.24 — INIZIATIVE FISICHE DI ISOLA DALLA CHAT
   L'handoff conserva origine e intenzione; il Planner valuta la scelta
@@ -4262,7 +4266,7 @@ class Controllore:
         return _chat_finale(testo)          # nessuna azione: chat
 
     def _inoltra(self, testo: str) -> dict[str, Any]:
-        """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
+        """Valuta il turno chat dopo l'eventuale handoff operativo."""
         # Seconda barriera: copre chiamate dirette e cambi AFK successivi
         # al controllo iniziale di invia()/invia_in_thread().
         rifiuto_afk = self._rifiuta_chat_durante_afk(testo)
@@ -4359,8 +4363,9 @@ class Controllore:
                     "\nDestinazione indicata da Isola: " + destinazione[:100]
                 )
         LOGGER.info(
-            "HANDOFF operativo da Gemma (argomenti_validi=%s): "
+            "HANDOFF operativo da Gemma (origine=%s, argomenti_validi=%s): "
             "avvio valutazione del Pianificatore",
+            origine_pianificazione,
             bool(esito_chat.get("handoff_argomenti_validi")),
         )
 
