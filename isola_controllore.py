@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.23
+version: 1.8.24
+
+1.8.24 — INIZIATIVE FISICHE DI ISOLA DALLA CHAT
+  L'handoff conserva origine e intenzione; il Planner valuta la scelta
+  di Isola e il motore registra l'episodio con requester='isola'.
 
 1.8.23 — DISTINZIONE TRA ATTIVITÀ APERTE E INTERROTTE
   Il contesto chat distingue un residuo interrotto da uno ancora aperto;
@@ -4033,8 +4037,12 @@ class Controllore:
         episodio_aperto: bool, pos: str, episodio_in_pausa: str,
         rilascia_planner: Callable[[], None],
         contesto_autobiografico: str = "",
+        origine: str = "Emi",
+        richiesta_operativa: str = "",
     ) -> dict[str, Any]:
         """Applica l'esito del Pianificatore e produce la risposta chat."""
+        richiesta_effettiva = str(richiesta_operativa or testo).strip() or testo
+
         def _chat_finale(
             _testo: Optional[str] = None,
             *, contesto_decisione: str = "", episode_id: str = ""
@@ -4071,7 +4079,7 @@ class Controllore:
             # non prova che l'azione sia partita.
             if self.azioni is None:
                 rilascia_planner()
-                self._salva_azione_non_avviata(testo, "motore azioni assente")
+                self._salva_azione_non_avviata(richiesta_effettiva, "motore azioni assente")
                 return _chat_finale(
                     testo,
                     contesto_decisione=(
@@ -4105,7 +4113,11 @@ class Controllore:
                         not in ("COMPLETATO", "ANNULLATO")
                     ):
                         annullamento = self.azioni.cancel(
-                            "Sostituita da una nuova richiesta operativa di Emi")
+                            (
+                                "Sostituita da una nuova iniziativa fisica di Isola"
+                                if origine == "iniziativa_chat"
+                                else "Sostituita da una nuova richiesta operativa di Emi"
+                            ))
                         if not annullamento.ok:
                             event = annullamento
                         else:
@@ -4118,10 +4130,16 @@ class Controllore:
                             self._messaggio_arrivato = 0.0
                             self._azione_scadenza = 0.0
                             event = self.azioni.start_generated(
-                                outcome, requester="emi", richiesta=testo)
+                                outcome,
+                                requester=("isola" if origine == "iniziativa_chat" else "emi"),
+                                richiesta=richiesta_effettiva,
+                            )
                     else:
                         event = self.azioni.start_generated(
-                            outcome, requester="emi", richiesta=testo)
+                            outcome,
+                            requester=("isola" if origine == "iniziativa_chat" else "emi"),
+                            richiesta=richiesta_effettiva,
+                        )
                     if event.ok:
                         # L'episodio appena creato parte sempre da uno stato
                         # temporale pulito, anche se il precedente è terminato
@@ -4163,7 +4181,7 @@ class Controllore:
                 dettaglio = str(event.display or event.reason or "avvio non riuscito").strip()
                 LOGGER.info("azione non avviata (%s): %s",
                             event.reason, dettaglio)
-                self._salva_azione_non_avviata(testo, event.reason)
+                self._salva_azione_non_avviata(richiesta_effettiva, event.reason)
                 return _chat_finale(
                     testo,
                     contesto_decisione=(
@@ -4206,7 +4224,7 @@ class Controllore:
             cb = getattr(self, "registra_rifiuto", None)
             if cb is not None:            # registro della decisione, non di una battuta
                 try:
-                    cb(testo, "non_accettata", motivo,
+                    cb(richiesta_effettiva, "non_accettata", motivo,
                        category=str(outcome.get("categoria") or "PRINCIPIO"),
                        rivalutabile=bool(outcome.get("rivalutabile", True)),
                        conditions=outcome.get("condizioni"))
@@ -4275,6 +4293,43 @@ class Controllore:
         contesto_autobiografico = str(
             esito_chat.get("_contesto_autobiografico") or ""
         )
+        richiesta_handoff = esito_chat.get("_richiesta_operativa")
+        richiesta_handoff = (
+            richiesta_handoff if isinstance(richiesta_handoff, dict) else {}
+        )
+        origine_handoff = str(richiesta_handoff.get("origine") or "emi").strip().lower()
+        origine_pianificazione = (
+            "iniziativa_chat" if origine_handoff == "isola" else "Emi"
+        )
+        messaggio_pianificazione = testo
+        if origine_pianificazione == "iniziativa_chat":
+            descrizione_iniziativa = str(
+                richiesta_handoff.get("descrizione") or ""
+            ).strip()
+            immediata = richiesta_handoff.get("immediata") is True
+            if (
+                not esito_chat.get("handoff_argomenti_validi")
+                or not descrizione_iniziativa
+                or not immediata
+            ):
+                LOGGER.warning(
+                    "Handoff di Isola incompleto: intenzione assente o non immediata; "
+                    "nessuna azione avviata"
+                )
+                return _chat_finale(
+                    contesto_decisione=(
+                        "La tua intenzione fisica non è stata descritta come un "
+                        "gesto concreto e immediato. Non avviare né dichiarare "
+                        "alcuno spostamento. Rispondi a Emi in modo naturale."
+                    )
+                ) | {"tipo": "iniziativa_non_avviata",
+                     "motivo": "intenzione incompleta o non immediata"}
+            messaggio_pianificazione = descrizione_iniziativa
+            destinazione = str(richiesta_handoff.get("destinazione") or "").strip()
+            if destinazione:
+                messaggio_pianificazione += (
+                    "\nDestinazione indicata da Isola: " + destinazione[:100]
+                )
         LOGGER.info(
             "HANDOFF operativo da Gemma (argomenti_validi=%s): "
             "avvio valutazione del Pianificatore",
@@ -4396,11 +4451,14 @@ class Controllore:
         inizio_pianificatore = time.perf_counter()
         try:
             outcome = pianificatore.plan_action(
-                testo, posizione=pos, positions=contesto_posizioni,
+                messaggio_pianificazione,
+                origine=origine_pianificazione,
+                posizione=pos, positions=contesto_posizioni,
                 conversation=contesto,
                 attivita_condivisa=contesto_attivita,
                 valuta_conclusione_condivisa=bool(
-                    attivita and attivita.get("stato") != "interrotta"
+                    origine_pianificazione == "Emi"
+                    and attivita and attivita.get("stato") != "interrotta"
                 ))
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
@@ -4420,7 +4478,9 @@ class Controllore:
         return self._applica_esito_pianificatore(
             testo, outcome, attivita, episodio_aperto, pos,
             episodio_in_pausa, _rilascia_planner,
-            contesto_autobiografico=contesto_autobiografico)
+            contesto_autobiografico=contesto_autobiografico,
+            origine=origine_pianificazione,
+            richiesta_operativa=messaggio_pianificazione)
 
     def invia_in_thread(self, testo: str) -> None:
         # AFK ON riserva la chat a Isola anche per l'ingresso asincrono Qt.
