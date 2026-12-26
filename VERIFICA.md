@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `d59d8aabe7e67f6d82611b232b964341ae62422e` (Passaggio 164).
+**Snapshot codice aggiornato:** `c27b08af02eec7b082e45ed393192dd918da8e94` (Passaggio 164).
 **Ultimo passaggio codice:** Passaggio 164, selezione del ritratto durante la generazione della risposta.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
@@ -9,7 +9,7 @@
 
 - Volto canonico scelto: `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
 - L'archivio operativo delle immagini è locale: `F:\\OPEN WebUI\\data\\uploads\\volto\\`. Il ritratto di fallback è `base.jpg`, JPG quadrato da 200 × 200 px. Gli asset locali non vengono caricati nel repository.
-- Il runtime legge le immagini dalla cartella `volto` sotto `uploads_dir`; la prima integrazione usa `base.jpg`. La selezione dinamica di espressioni tra più immagini è un lavoro successivo.
+- Il runtime legge le immagini dalla cartella `volto` sotto `uploads_dir`; Gemma seleziona a ogni turno fra i file disponibili.
 
 ## Passaggio 164 — selezione del ritratto nella stessa risposta (26-12-2026)
 
@@ -17,7 +17,7 @@
 - `isola_finestra_qt_modificato.py` **1.8.53**: intercetta il marcatore durante lo streaming, lo nasconde e usa il file selezionato nel ritratto del blob. Accetta solo nomi nel formato `base[numero].jpg`; se il file selezionato non esiste, usa `base.jpg`. I pixmap sono memorizzati in cache. Il reset di uno stream scartato azzera anche lo stato del selettore.
 - Non viene effettuata una seconda chiamata a Gemma. Il fallback resta `base.jpg`; se anche questo manca, il messaggio viene mostrato senza ritratto. Per consentire una scelta semantica affidabile, ogni immagine aggiuntiva dovrebbe avere un file descrittivo omonimo, per esempio `base1.jpg` con `base1.txt`; senza descrizione Gemma conosce il nome ma non il contenuto visivo del file.
 - Controlli statici dopo refetch: elenco dinamico limitato ai file ammessi, descrizioni opzionali, marcatore emesso nel prompt, parsing del marcatore nello stream, validazione del nome e fallback, rimozione del marcatore prima della memoria, cache immagini e reset. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio.
-- Commit codice: `403c59d8ceace6f5362fa5147cec4885eee28947`. Blob conversazione: `bf88971781cc1f4acc5ced1cb1ff207c20f7aab2`. Blob Qt: da verificare sul refetch finale.
+- Commit codice: `c27b08af02eec7b082e45ed393192dd918da8e94`. Blob conversazione: `bf88971781cc1f4acc5ced1cb1ff207c20f7aab2`. Blob Qt: `37e3ad27bee527131aa6109845dbc647c2e96c47`.
 
 ## Passaggio 163 — ritratto base nei blob della chat (26-12-2026)
 
