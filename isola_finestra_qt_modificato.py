@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.55
+version: 1.8.56
+
+1.8.56 — RISOLUZIONE LOCALE DELLE ETICHETTE ESPRESSIVE
+  Gemma sceglie un'etichetta, non un nome file. Il runtime cerca JPG,
+  JPEG e PNG con radice corrispondente e ruota le varianti numerate.
+  La scelta del ritratto viene isolata per ogni risposta in coda.
+
 
 1.8.55 — RICONOSCIMENTO DEL MARCATORE ANCHE DOPO TESTO INIZIALE
   Il parser cerca il marcatore in tutta la risposta, anche se Gemma
@@ -1158,6 +1164,7 @@ class FinestraQt(QMainWindow):
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
         self._avatar_selezionato_turno = "base.jpg"
+        self._avatar_ultima_variante: dict[str, str] = {}
 
         # Cache del Giardino disponibili prima di qualsiasi costruzione/refresh UI.
         self._firma_attivita_isola_giardino = None
@@ -1176,7 +1183,7 @@ class FinestraQt(QMainWindow):
         self._firma_casa = object()
         self._firma_corporeo = object()
         self._cache_corporeo = {"attiva": False}
-        self._coda_chat: list[str] = []
+        self._coda_chat: list[tuple[str, str]] = []
         self._chat_animando = False
         self._indicatore: Optional[QLabel] = None
         self._fumetto_stream: Optional[QLabel] = None
@@ -1589,16 +1596,20 @@ class FinestraQt(QMainWindow):
             self._fumetto_stream = None
             self._stream_testo = ""
             self._chat_animando = False
+            self._avatar_selezionato_turno = "base.jpg"
             self.after(0, lambda fumetto=f: self._stabilizza_fumetto(fumetto))
             return
         if f is not None:
             self._su_stream_reset()
+        avatar_turno = self._avatar_selezionato_turno
         if ANIMA_RISPOSTE:
-            self._coda_chat.append(testo)
+            self._coda_chat.append((testo, avatar_turno))
+            self._avatar_selezionato_turno = "base.jpg"
             if not self._chat_animando:
                 self._prossima_risposta()
         else:
             self._aggiungi_fumetto(testo, tu=False)
+            self._avatar_selezionato_turno = "base.jpg"
 
     def _su_stato(self, testo: str) -> None:
         # SEZ-12: i messaggi di servizio vanno nella status bar
@@ -4107,18 +4118,53 @@ class FinestraQt(QMainWindow):
             f.setText(getattr(f, "_testo_visibile", ""))
 
     def _percorso_avatar_locale(self, nome: str) -> Optional[Path]:
-        """Restituisce soltanto un JPG presente direttamente in volto/."""
+        """Risolve un'etichetta espressiva in un'immagine locale di volto/."""
         try:
-            if (
-                not isinstance(nome, str)
-                or not nome
-                or Path(nome).name != nome
-                or Path(nome).suffix.lower() != ".jpg"
-            ):
+            if not isinstance(nome, str) or not nome or Path(nome).name != nome:
                 return None
-            percorso = Path(self.ctrl.cognizione.uploads_dir) / "volto" / nome
-            return percorso if percorso.is_file() else None
-        except Exception:  # noqa: BLE001 — un nome non valido non blocca la chat
+            cartella = Path(self.ctrl.cognizione.uploads_dir) / "volto"
+            estensioni = {".jpg", ".jpeg", ".png"}
+            richiesto = nome.strip()
+            if not richiesto:
+                return None
+
+            # Compatibilità con marcatori legacy che contenevano il nome file.
+            if Path(richiesto).suffix.lower() in estensioni:
+                diretto = cartella / richiesto
+                return diretto if diretto.is_file() and diretto.parent == cartella else None
+
+            if not all(carattere.isalpha() or carattere in "_-" for carattere in richiesto):
+                return None
+            etichetta = richiesto.casefold()
+            candidati = sorted(
+                (
+                    p for p in cartella.iterdir()
+                    if p.is_file()
+                    and p.suffix.lower() in estensioni
+                    and p.stem.rstrip("0123456789").casefold() == etichetta
+                ),
+                key=lambda p: p.name.casefold(),
+            )
+            if not candidati:
+                basi = [
+                    cartella / "base.jpg",
+                    cartella / "base.jpeg",
+                    cartella / "base.png",
+                ]
+                return next((p for p in basi if p.is_file()), None)
+            if len(candidati) == 1:
+                scelto = candidati[0]
+            else:
+                precedente = self._avatar_ultima_variante.get(etichetta)
+                indice = next(
+                    (i for i, p in enumerate(candidati)
+                     if p.name.casefold() == str(precedente or "").casefold()),
+                    -1,
+                )
+                scelto = candidati[(indice + 1) % len(candidati)]
+            self._avatar_ultima_variante[etichetta] = scelto.name
+            return scelto
+        except Exception:  # noqa: BLE001 — un'etichetta non valida non blocca la chat
             return None
 
     def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
@@ -4301,7 +4347,12 @@ class FinestraQt(QMainWindow):
             self._chat_animando = False
             return
         self._chat_animando = True
-        testo = self._coda_chat.pop(0)
+        elemento = self._coda_chat.pop(0)
+        if isinstance(elemento, tuple) and len(elemento) == 2:
+            testo, avatar_turno = elemento
+        else:  # compatibilità difensiva con eventuali voci legacy
+            testo, avatar_turno = elemento, "base.jpg"
+        self._avatar_selezionato_turno = avatar_turno
         # stessi blocchi segmentati del fumetto: l'animazione rivela
         # pezzi senza delimitatori, mai la stringa grezza
         blocchi = _blocchi_markup(testo)
@@ -4309,6 +4360,7 @@ class FinestraQt(QMainWindow):
             self._prossima_risposta()
             return
         fumetto = self._aggiungi_fumetto(testo, tu=False, anima=True)
+        self._avatar_selezionato_turno = "base.jpg"
         if fumetto is None:
             self._chat_animando = False
             return
