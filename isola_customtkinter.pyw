@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.64
+version: 1.8.65
+
+1.8.65 — SCHEMA DELLA PORTA OPERATIVA
+  Le descrizioni dei campi includono sia i gesti fisici sia la conclusione
+  esplicita di un'attività condivisa.
+
 
 1.8.64 — CHIUSURA ESPLICITA DELLE ATTIVITÀ CONDIVISE
   La porta operativa comprende anche la dichiarazione esplicita di fine
@@ -3739,11 +3744,11 @@ def costruisci(
                 "tipo": {
                     "type": "string",
                     "enum": ["movimento", "manipolazione", "ispezione", "conclusione_attivita", "altro"],
-                    "description": "Categoria generale del gesto fisico richiesto.",
+                    "description": "Categoria generale della richiesta operativa.",
                 },
                 "descrizione": {
                     "type": "string",
-                    "description": "Breve descrizione della possibile azione richiesta.",
+                    "description": "Breve descrizione della richiesta operativa.",
                 },
                 "immediata": {
                     "type": "boolean",
