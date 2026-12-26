@@ -305,7 +305,7 @@ def interrompi_interazione_corporea_per_spostamento(
     stato = leggi_interazione_corporea(uploads_dir)
     if not stato.get("attiva"):
         return False
-    origine = str(stato.get("stanza_inizio") or stanza_precedente or "").strip()
+    origine = str(stanza_precedente or stato.get("stanza_inizio") or "").strip()
     if not origine or origine.casefold() == str(stanza_nuova or "").strip().casefold():
         return False
     if "Isola" not in (stato.get("partecipanti") or []):
