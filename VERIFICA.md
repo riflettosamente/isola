@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `e1cfd93204a88189554fb33ab028cc3289d39f7f`.
+**Snapshot codice verificato:** `b7b8e1c6b0b18ba0e72aba667d35ba4560697600`.
 **Ultimo passaggio codice:** Passaggio 160, conversazione diretta e porta operativa tramite tool.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
@@ -19,10 +19,10 @@
 - `isola_conversazione.py` 0.5.46: il passaggio conclusivo può riutilizzare il messaggio di Emi già salvato e lo stesso snapshot autobiografico, evitando duplicazioni nella memoria e nel contesto. Il tool `richiedi_azione` viene escluso dal payload del passaggio conclusivo, così non si crea un ciclo di handoff.
 - `isola_controllore.py` 1.8.21: `_inoltra()` esegue prima `_chat()`. Se Gemma produce una risposta normale, il turno termina senza prenotare o interrogare il Pianificatore. Solo l'handoff apre il percorso operativo esistente. Il riconoscimento deterministico dell'annullamento resta prima della generazione; AFK, gate di presenza, Ponte e percezioni restano invariati.
 - `isola_controllore.py` 1.8.21: il percorso operativo riutilizza il Pianificatore, la prenotazione, la gestione degli episodi, il motore azioni e la formulazione finale di Isola. Le risposte successive riutilizzano il messaggio già registrato e disabilitano un secondo handoff nello stesso turno.
-- `isola_customtkinter.pyw` 1.8.64: registra `richiedi_azione` soltanto quando il Pianificatore è disponibile. La funzione handler è priva di effetti operativi; nel percorso normale la chiamata viene intercettata da Conversazione e consegnata al Controllore. La descrizione comprende anche la dichiarazione esplicita di conclusione dell'attività condivisa attualmente aperta, preservando la possibilità di chiuderla senza sottoporre ogni messaggio al Pianificatore.
+- `isola_customtkinter.pyw` 1.8.65: registra `richiedi_azione` soltanto quando il Pianificatore è disponibile. La funzione handler è priva di effetti operativi; nel percorso normale la chiamata viene intercettata da Conversazione e consegnata al Controllore. La descrizione comprende anche la dichiarazione esplicita di conclusione dell'attività condivisa attualmente aperta, preservando la possibilità di chiuderla senza sottoporre ogni messaggio al Pianificatore.
 - Non sono stati modificati prompt, Pianificatore, Motore Azioni, schema SQLite, AFK, iniziative autonome o percezioni ambientali.
 - Comportamento prudenziale: se Gemma non genera la tool call, il messaggio resta conversazione e non parte alcuna azione; l'eccezione è una dichiarazione esplicita di conclusione dell'attività condivisa aperta, che usa la stessa porta. Se la genera per errore, il Pianificatore rivaluta il testo originale e può restituire `azione=false`. Quando la tool call è accompagnata da altre tool call, queste ultime non vengono eseguite in quel turno.
-- Snapshot codice: commit `e1cfd93204a88189554fb33ab028cc3289d39f7f`. Blob: Conversazione `c8049fee0cf15e3b90a351ab68366d0ea5a7675c`; Controllore `abd99301bf13bb81de674f2c8091c3fdb59d23de`; Shell `dc8d36bd1be3b3f2a12acac36e836898d52a5a63`.
+- Snapshot codice: commit `b7b8e1c6b0b18ba0e72aba667d35ba4560697600`. Blob: Conversazione `c8049fee0cf15e3b90a351ab68366d0ea5a7675c`; Controllore `abd99301bf13bb81de674f2c8091c3fdb59d23de`; Shell `f5b46e71301c2b52d2b2729ca04557969db330be`.
 - Verifiche svolte: refetch GitHub, controllo delle versioni e degli anchor di modifica, verifica testuale del percorso diretto, dell'handoff, del riuso del messaggio e del filtro del tool nel passaggio conclusivo. Non eseguiti `py_compile`, `ast.parse`, test automatici, test di concorrenza, UI o runtime Windows/LM Studio. Il comportamento reale di Gemma4 nella tool call resta da provare sul PC.
 
 ## Passaggio 159 — avvio autonomo di nuovi racconti nel Giardino (26-12-2026)
@@ -47,7 +47,7 @@
 | `isola_finestra_qt_modificato.py` | 1.8.50 | `90ab58223b71eefb9b42d4f74bdf818772635ae6` |
 | `isola_giardino.py` | 1.47.0 | `5f6a6496126ed7fcb8b107cc0b1872a69082ec74` |
 | `isola_controllore.py` | 1.8.21 | `abd99301bf13bb81de674f2c8091c3fdb59d23de` |
-| `isola_customtkinter.pyw` | 1.8.64 | `dc8d36bd1be3b3f2a12acac36e836898d52a5a63` |
+| `isola_customtkinter.pyw` | 1.8.65 | `f5b46e71301c2b52d2b2729ca04557969db330be` |
 | `isola_memoria.py` | 0.3.8 | `d677d57031eacafef237445cfa52f2520d1a7e32` |
 | `isola_strumento_memoria_cognitiva.py` | 0.3.10 | `96626c9f82ee694f03d7f287da91af4caaedced0` |
 | `isola_strumento_memoria_visiva.py` | 0.6.8 | `475d10a8ea716bd88a0b1a29328b7ca8a9a3ce9a` |
