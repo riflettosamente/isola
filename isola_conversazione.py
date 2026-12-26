@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.45
+version: 0.5.46
+
+0.5.46 — AUDIT DISTINTO PER L'HANDOFF OPERATIVO
+  Il registro distingue la consegna al Controllore dall'esecuzione di un handler.
+
 
 0.5.45 — PORTA OPERATIVA DALLA CONVERSAZIONE
   La chat ordinaria genera per prima la risposta; una tool call dedicata
@@ -1021,10 +1025,12 @@ class Conversazione:
                         dettaglio: str, inizio: float) -> None:
         """Riga in isola_tool_audit.jsonl. Mai bloccante.
 
-        esito: RETURNED (handler terminato e ha restituito un risultato,
-               senza attestare il successo operativo) | ERROR (handler
-               sollevato un'eccezione) | MISSING (strumento non registrato) |
-               INVALID_ARGS (argomenti JSON non validi: handler non invocato).
+        esito: HANDOFF (proposta consegnata al Controllore senza eseguire
+               handler) | RETURNED (handler terminato e ha restituito un
+               risultato, senza attestare il successo operativo) | ERROR
+               (handler sollevato un'eccezione) | MISSING (strumento non
+               registrato) | INVALID_ARGS (argomenti JSON non validi:
+               handler non invocato).
         ms: durata dell'esecuzione, in millisecondi.
         """
         try:
