@@ -32,7 +32,7 @@ La chat conserva i timestamp SQLite nelle battute recenti. Nell'handoff operativ
 
 File e versioni: `isola_posizioni.py` 0.9.1; `isola_azioni.py` 0.12.8; `isola_conversazione.py` 0.5.48; `isola_customtkinter.pyw` 1.8.69; `isola_controllore.py` 1.8.23; `isola_pianificatore.py` 0.19.6. Snapshot codice: `7e9852442a1890f37ba46e99c9ca237246c07f1f`.
 
-Sono stati eseguiti refetch GitHub e 11 controlli testuali mirati, tutti presenti. Non sono stati eseguiti compilazione Python, test automatici, concorrenza, UI/Qt o runtime Windows/LM Studio. L'implementazione deve ancora essere provata sul PC con lo scenario end-to-end.
+Sono stati eseguiti refetch GitHub e 12 controlli testuali mirati, tutti presenti. Non sono stati eseguiti compilazione Python, test automatici, concorrenza, UI/Qt o runtime Windows/LM Studio. L'implementazione deve ancora essere provata sul PC con lo scenario end-to-end.
 
 PASSAGGIO 161 — INVALIDAZIONE ESPLICITA DEI COLLEGAMENTI DELLA SCALETTA (26-12-2026)
 
