@@ -5,6 +5,15 @@
 **Ultimo passaggio codice:** Passaggio 160, conversazione diretta e porta operativa tramite tool.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
+## Passaggio 161 — invalidazione esplicita dei collegamenti della scaletta (26-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.51**: in `_html_scaletta_giardino()`, i blocchi di sezione vengono considerati validi soltanto se `blocchi_sezione_invalidati` non è esattamente `True`, oltre ai controlli già presenti su impronta del manoscritto, struttura e hash dei singoli segmenti.
+- Se il flag è `True`, i vecchi collegamenti non vengono riutilizzati anche quando le impronte coincidono; la UI mostra l'avviso di invalidazione e non espone link verso ancore obsolete.
+- I valori `False`, `None` e la chiave assente mantengono il comportamento precedente.
+- Verifica statica: controllo della condizione modificata, del ramo che svuota `_blocchi_scaletta_giardino`, dell'avviso e della generazione dei collegamenti. La proposta è stata sottoposta a verifica statica Gemini con esito PASS prima dell'implementazione.
+- Non eseguiti test automatici, `py_compile`, `ast.parse`, test Qt/UI o runtime Windows. Il test mirato consigliato deve confrontare un blocco valido con flag `False`, poi lo stesso identico blocco con flag `True`, e infine `None)/chiave assente.
+- Commit codice: `4b4adecdf79e4002fd99025eaf5bc10a84d458fe`. Blob Qt: `ce52388381eed4f03e2cf58c7987db85e0a0b6b5`.
+
 ## Prompt dedicato al Giardino delle Possibilità (25-12-2026)
 
 - Aggiunto `prompts/07_prompt_giardino_delle_possibilita.txt`, versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`.
