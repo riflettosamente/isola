@@ -1,6 +1,12 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.20
+version: 1.8.21
+
+1.8.21 — CONVERSAZIONE DIRETTA, PIANIFICATORE SU HANDOFF
+  Il messaggio passa prima da Gemma in chat; il Pianificatore viene
+  coinvolto soltanto quando Gemma invoca richiedi_azione. Il secondo
+  turno riusa il messaggio e il contesto autobiografico già registrati.
+
 
 1.8.20 — DEDUPLICAZIONE DEFINITIVA DEI REPORT AFK
   Registra gli ID dei report consegnati nei percorsi voce e chat; i retry
@@ -3708,7 +3714,10 @@ class Controllore:
         return f"«{_clip_testo(obiettivo, 160)}»: ancora in corso."
 
     def _chat(
-        self, testo: str, *, contesto_decisione: str = "", episode_id: str = ""
+        self, testo: str, *, contesto_decisione: str = "", episode_id: str = "",
+        messaggio_gia_salvato: bool = False,
+        abilita_handoff_operativo: bool = True,
+        contesto_autobiografico_override: Optional[str] = None,
     ) -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
         # H24 Fase 2, passo 5 — il contesto dell'assenza entra SOLO nel
@@ -3781,6 +3790,9 @@ class Controllore:
                 tool_event_callback=callback_eventi_tool,
                 token_callback=self._mostra_token,
                 stream_reset_callback=self._reset_stream,
+                messaggio_gia_salvato=messaggio_gia_salvato,
+                abilita_handoff_operativo=abilita_handoff_operativo,
+                contesto_autobiografico_override=contesto_autobiografico_override,
             )
         except Exception:
             self._reset_stream()
@@ -3804,7 +3816,11 @@ class Controllore:
                             report_id, "report consegnato"
                         )
                 self._report_tempo_libero_in_corso.difference_update(report_ids)
-        if esito.get("eseguito"):
+        if esito.get("handoff_operativo"):
+            # Il turno non è una risposta da mostrare: la proposta passa
+            # a _inoltra(), che coinvolgerà il Pianificatore.
+            pass
+        elif esito.get("eseguito"):
             self._mostra_risposta(esito.get("risposta", ""))
         else:
             self._reset_stream()
@@ -3986,8 +4002,21 @@ class Controllore:
         self, testo: str, outcome: dict[str, Any], attivita: dict,
         episodio_aperto: bool, pos: str, episodio_in_pausa: str,
         rilascia_planner: Callable[[], None],
+        contesto_autobiografico: str = "",
     ) -> dict[str, Any]:
         """Applica l'esito del Pianificatore e produce la risposta chat."""
+        def _chat_finale(
+            *, contesto_decisione: str = "", episode_id: str = ""
+        ) -> dict[str, Any]:
+            return self._chat(
+                testo,
+                contesto_decisione=contesto_decisione,
+                episode_id=episode_id,
+                messaggio_gia_salvato=True,
+                abilita_handoff_operativo=False,
+                contesto_autobiografico_override=contesto_autobiografico,
+            )
+
         rifiuto = bool(outcome.get("rifiuto"))
         if (
             not rifiuto
@@ -4012,7 +4041,7 @@ class Controllore:
             if self.azioni is None:
                 rilascia_planner()
                 self._salva_azione_non_avviata(testo, "motore azioni assente")
-                return self._chat(
+                return _chat_finale(
                     testo,
                     contesto_decisione=(
                         "Il motore delle azioni non è disponibile, quindi non "
@@ -4104,7 +4133,7 @@ class Controllore:
                 LOGGER.info("azione non avviata (%s): %s",
                             event.reason, dettaglio)
                 self._salva_azione_non_avviata(testo, event.reason)
-                return self._chat(
+                return _chat_finale(
                     testo,
                     contesto_decisione=(
                         "Il motore non è riuscito ad avviare l'attività. "
@@ -4123,7 +4152,7 @@ class Controllore:
             # Così nessun avanzamento produce una seconda battuta in chat.
             if event.episode_id:
                 self._risposte().add(str(event.episode_id))
-            esito_chat = self._chat(
+            esito_chat = _chat_finale(
                 testo, episode_id=str(event.episode_id or ""),
                 contesto_decisione=(
                     "Il motore delle azioni ha accettato e avviato l'attività. "
@@ -4154,7 +4183,7 @@ class Controllore:
                     LOGGER.debug("rifiuto non registrato", exc_info=True)
             # La decisione resta vincolante, ma la spiegazione a Emi la
             # formula il motore conversazionale con la voce di Isola.
-            return self._chat(
+            return _chat_finale(
                 testo,
                 contesto_decisione=(
                     "Decisione operativa: la richiesta non viene accolta. "
@@ -4166,7 +4195,7 @@ class Controllore:
                 ),
             ) | {"tipo": "rifiuto", "motivo": motivo}
 
-        return self._chat(testo)          # nessuna azione: chat
+        return _chat_finale(testo)          # nessuna azione: chat
 
     def _inoltra(self, testo: str) -> dict[str, Any]:
         """Unica valutazione del messaggio di Emi (gate gia' fatto)."""
@@ -4193,6 +4222,33 @@ class Controllore:
         # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
         # con il thread del ponte (docs/VERIFICA.md sez.23).
         self._segna_ponte(testo)
+
+        # Percorso predefinito: la voce di Isola risponde direttamente.
+        # Solo la tool call dedicata apre il percorso operativo.
+        esito_chat = self._chat(testo)
+        if not esito_chat.get("handoff_operativo"):
+            return esito_chat
+
+        contesto_autobiografico = str(
+            esito_chat.get("_contesto_autobiografico") or ""
+        )
+        LOGGER.info(
+            "HANDOFF operativo da Gemma (argomenti_validi=%s): "
+            "avvio valutazione del Pianificatore",
+            bool(esito_chat.get("handoff_argomenti_validi")),
+        )
+
+        def _chat_finale(
+            *, contesto_decisione: str = "", episode_id: str = ""
+        ) -> dict[str, Any]:
+            return self._chat(
+                testo,
+                contesto_decisione=contesto_decisione,
+                episode_id=episode_id,
+                messaggio_gia_salvato=True,
+                abilita_handoff_operativo=False,
+                contesto_autobiografico_override=contesto_autobiografico,
+            )
 
         # Stato dell'episodio corrente: una conversazione non deve essere
         # assorbita automaticamente da un'attività già in corso.
@@ -4228,7 +4284,7 @@ class Controllore:
             LOGGER.warning(
                 "Pianificatore assente: richiesta di Emi instradata direttamente alla chat"
             )
-            return self._chat(testo)      # nessun pianificatore: chat
+            return _chat_finale()      # nessun pianificatore: chat
 
         pos, contesto_posizioni, contesto, contesto_attivita = (
             self._prepara_contesto_planner(attivita)
@@ -4262,7 +4318,7 @@ class Controllore:
                     "Pianificatore occupato: richiesta di Emi instradata "
                     "alla chat senza valutazione operativa"
                 )
-                return self._chat(
+                return _chat_finale(
                     testo,
                     contesto_decisione=(
                         "Stai già valutando un'altra attività e non puoi avviare "
@@ -4331,11 +4387,12 @@ class Controllore:
             _rilascia_planner()
             if episodio_in_pausa:
                 self._libera_sospensione()
-            return self._chat(testo)      # non raggiungibile: chat
+            return _chat_finale()      # non raggiungibile: chat
 
         return self._applica_esito_pianificatore(
             testo, outcome, attivita, episodio_aperto, pos,
-            episodio_in_pausa, _rilascia_planner)
+            episodio_in_pausa, _rilascia_planner,
+            contesto_autobiografico=contesto_autobiografico)
 
     def invia_in_thread(self, testo: str) -> None:
         # AFK ON riserva la chat a Isola anche per l'ingresso asincrono Qt.
