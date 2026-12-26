@@ -1,8 +1,17 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `6b6a3063fa2cee254a6a325a7a153cd972f4342c` (Passaggio 171).
-**Ultimo passaggio codice:** Passaggio 171, descrizione libera e ricerca locale dei ritratti.
+**Snapshot codice aggiornato:** `592b147bb6ff2394ece258c64cda89d6c88a183f` (Passaggio 172).
+**Ultimo passaggio codice:** Passaggio 172, scelta del ritratto dopo la risposta completa.
+
+## Passaggio 172 — scelta del ritratto dopo la risposta completa (26-12-2026)
+
+- `isola_conversazione.py` **0.5.58**: il prompt stabilisce che Gemma4 deve prima completare integralmente il testo destinato al blob e soltanto dopo rileggerlo, interpretarne tono e contenuto e ricavare liberamente i tratti visivi/non verbali più rappresentativi. Gli esempi (sorriso, dolcezza, occhi, sguardo, espressione, gesti e postura) sono esplicitamente indicativi, non categorie obbligatorie.
+- Il marker `[[ISOLA_AVATAR:...]]` è richiesto come ultimo contenuto, dopo la risposta completa. Gemma non riceve inventari, nomi di file o vocabolari prefissati; non viene aggiunta una seconda chiamata LLM.
+- La pulizia finale rimuove il marker e gli spazi terminali prima della persistenza, evitando residui nel testo della conversazione. Il parser Qt già riconosce marker emessi dopo il testo e aggiorna il ritratto del fumetto durante lo streaming; `isola_finestra_qt_modificato.py` resta **1.8.58**, invariato.
+- Controlli statici tramite refetch GitHub: verificati versione e prompt aggiornati, sequenza risposta-prima/marker-dopo, esempi non vincolanti, assenza di inventario nel prompt, rimozione marker prima della memoria, `rstrip()` finale, compatibilità del parser Qt con marker dopo il testo e assenza di seconda chiamata LLM. **8/8 controlli** superati.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La conferma definitiva richiede una prova locale con Gemma4 e l'archivio reale delle immagini.
+- Snapshot codice: commit `592b147bb6ff2394ece258c64cda89d6c88a183f`. Blob Conversazione `8474eba1506b184e5db54ed133e568122a042769`; Qt invariato `649bcce6af789fea4fb5f07acf8031c10dab77e0`.
 
 ## Passaggio 171 — descrizione libera e ricerca locale dei ritratti (26-12-2026)
 
