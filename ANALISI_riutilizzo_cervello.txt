@@ -1,6 +1,6 @@
-version: 4.62.0
+version: 4.63.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.62.0 — 26-12-2026
+Versione: 4.63.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,36 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `758c1e08d0230468cfe4f5878602eef749baa067` su `main`.
+- Snapshot del codice analizzato: commit `7ec808e2387905354fe277ecd3782c84eb033e5e` su `main`.
+
+PASSAGGIO 171 — DESCRIZIONE LIBERA E RICERCA LOCALE DEI RITRATTI (26-12-2026)
+
+La selezione del ritratto non espone più a Gemma4 l'inventario dei file.
+`isola_conversazione.py` 0.5.56 chiede al modello di comprendere il
+messaggio e il contesto e di produrre una breve descrizione visiva libera,
+in linguaggio naturale, nel marker tecnico. La descrizione può includere
+più parole e non deve essere un'etichetta o un nome file.
+
+`isola_finestra_qt_modificato.py` 1.8.57 riceve la descrizione e confronta
+localmente i suoi termini con i nomi JPG/JPEG/PNG presenti direttamente
+in `uploads/volto`. Il confronto normalizza accenti, ignora i numeri
+finali delle varianti e usa una similarità ortografica approssimata per
+tollerare flessioni e grafie vicine. Non esiste un elenco di emozioni,
+un dizionario di sinonimi o una lista di file nel prompt. Se il punteggio
+non supera la soglia minima, viene usato `base.jpg`; le varianti a pari
+punteggio vengono ruotate. I marcatori legacy con nome file completo
+restano accettati. Il marker è rimosso prima della persistenza della chat.
+
+La comprensione del significato compete a Gemma4; la ricerca locale è
+lessicale e approssimata, non un sistema autonomo di comprensione dei
+sinonimi. Non è stata aggiunta una seconda chiamata LLM o un worker.
+
+Snapshot codice: commit `7ec808e2387905354fe277ecd3782c84eb033e5e`.
+Blob Conversazione `25668137291470844474e602c4b35439006c9208` (0.5.56).
+Qt `98b1ea20f790cbb2bda80b43c6f4c534cf974c8b` (1.8.57).
+Verifica statica dopo refetch: 18 controlli su 18 superati. Non eseguiti
+`py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime
+Windows/LM Studio. È necessaria la prova end-to-end locale.
 
 PASSAGGIO 170 — SCELTA SEMANTICA DIRETTA TRA I RITRATTI DISPONIBILI (26-12-2026)
 
