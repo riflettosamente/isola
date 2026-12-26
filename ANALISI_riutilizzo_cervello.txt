@@ -1,6 +1,6 @@
-version: 4.51.0
+version: 4.52.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.51.0 — 26-12-2026
+Versione: 4.52.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `e1cfd93204a88189554fb33ab028cc3289d39f7f` su `main`.
+- Snapshot del codice analizzato: commit `b7b8e1c6b0b18ba0e72aba667d35ba4560697600` su `main`.
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
@@ -60,7 +60,7 @@ prenotazione, contesto di posizione, Pianificatore, validazione, motore
 azioni e risposta formulata da Isola. I percorsi di percezione ambientale,
 iniziativa AFK e ripresa autonoma non sono stati modificati.
 
-In `isola_customtkinter.pyw` 1.8.64, lo strumento viene registrato solo
+In `isola_customtkinter.pyw` 1.8.65, lo strumento viene registrato solo
 quando il Pianificatore è disponibile. L'handler non esegue azioni e non
 contiene una chiamata annidata al worker LLM: la consegna avviene
 direttamente nel ciclo di Conversazione. La descrizione comprende anche
@@ -73,10 +73,10 @@ rivalutata dal Pianificatore sul testo originale, che conserva la decisione
 operativa. Se Gemma produce insieme a `richiedi_azione` altre tool call,
 queste non vengono eseguite nel medesimo turno.
 
-Snapshot codice: commit `e1cfd93204a88189554fb33ab028cc3289d39f7f`.
+Snapshot codice: commit `b7b8e1c6b0b18ba0e72aba667d35ba4560697600`.
 Blob Conversazione: `c8049fee0cf15e3b90a351ab68366d0ea5a7675c`.
 Blob Controllore: `abd99301bf13bb81de674f2c8091c3fdb59d23de`.
-Blob Shell: `dc8d36bd1be3b3f2a12acac36e836898d52a5a63`.
+Blob Shell: `f5b46e71301c2b52d2b2729ca04557969db330be`.
 
 Verifiche svolte: refetch GitHub, controllo versioni e anchor delle
 modifiche, verifica testuale del percorso diretto, dell'handoff, del
