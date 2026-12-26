@@ -1,15 +1,23 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `ba975370344bb5e90b1578fd49109e51db6f48ad` (Passaggio 163).
-**Ultimo passaggio codice:** Passaggio 163, ritratto base nei blob della chat.
+**Snapshot codice aggiornato:** `403c59d8ceace6f5362fa5147cec4885eee28947` (Passaggio 164).
+**Ultimo passaggio codice:** Passaggio 164, selezione del ritratto durante la generazione della risposta.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
 ## Identità visiva di Isola (26-12-2026)
 
 - Volto canonico scelto: `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
-- L'archivio operativo delle immagini è locale: `F:\\OPEN WebUI\\data\\uploads\\volto\\`. La prima immagine prevista è `Base.png`, PNG quadrato da 200 × 200 px. Gli asset locali non vengono caricati nel repository.
-- Il runtime legge le immagini dalla cartella `volto` sotto `uploads_dir`; la prima integrazione usa `Base.png`. La selezione dinamica di espressioni tra più immagini è un lavoro successivo.
+- L'archivio operativo delle immagini è locale: `F:\\OPEN WebUI\\data\\uploads\\volto\\`. La prima immagine prevista è `base.jpg`, PNG quadrato da 200 × 200 px. Gli asset locali non vengono caricati nel repository.
+- Il runtime legge le immagini dalla cartella `volto` sotto `uploads_dir`; la prima integrazione usa `base.jpg`. La selezione dinamica di espressioni tra più immagini è un lavoro successivo.
+
+## Passaggio 164 — selezione del ritratto nella stessa risposta (26-12-2026)
+
+- `isola_conversazione.py` **0.5.49**: all'inizio del system prompt elenca i file locali che corrispondono a `base.jpg` e `baseN.jpg`. Se presente, legge anche la descrizione dal file `.txt` omonimo, limitata a 500 caratteri. Gemma riceve l'elenco aggiornato a ogni turno e deve emettere come primo contenuto `[[ISOLA_AVATAR:nomefile.jpg]]`, prima del testo della risposta. Il marcatore viene rimosso dal contenuto prima del salvataggio nella memoria.
+- `isola_finestra_qt_modificato.py` **1.8.53**: intercetta il marcatore durante lo streaming, lo nasconde e usa il file selezionato nel ritratto del blob. Accetta solo nomi nel formato `base[numero].jpg`; se il file selezionato non esiste, usa `base.jpg`. I pixmap sono memorizzati in cache. Il reset di uno stream scartato azzera anche lo stato del selettore.
+- Non viene effettuata una seconda chiamata a Gemma. Il fallback resta `base.jpg`; se anche questo manca, il messaggio viene mostrato senza ritratto. Per consentire una scelta semantica affidabile, ogni immagine aggiuntiva dovrebbe avere un file descrittivo omonimo, per esempio `base1.jpg` con `base1.txt`; senza descrizione Gemma conosce il nome ma non il contenuto visivo del file.
+- Controlli statici dopo refetch: elenco dinamico limitato ai file ammessi, descrizioni opzionali, marcatore emesso nel prompt, parsing del marcatore nello stream, validazione del nome e fallback, rimozione del marcatore prima della memoria, cache immagini e reset. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio.
+- Commit codice: `403c59d8ceace6f5362fa5147cec4885eee28947`. Blob conversazione: `bf88971781cc1f4acc5ced1cb1ff207c20f7aab2`. Blob Qt: da verificare sul refetch finale.
 
 ## Passaggio 163 — ritratto base nei blob della chat (26-12-2026)
 
