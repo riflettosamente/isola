@@ -1,6 +1,6 @@
-version: 4.59.0
+version: 4.60.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.59.0 — 26-12-2026
+Versione: 4.60.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,34 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `bd59a3ecbb3319a6729a58a3e407bc0daa81aa64` su `main`.
+- Snapshot del codice analizzato: commit `3d6f7f4b5ead88ef86b34201aebf6157f447c24a` su `main`.
+
+PASSAGGIO 168 — SCELTA SEMANTICA E RISOLUZIONE LOCALE DEI RITRATTI (26-12-2026)
+
+Gemma non riceve più l'elenco dei file presenti in `uploads/volto`. Il prompt di
+`isola_conversazione.py` 0.5.53 richiede una sola etichetta semantica breve
+(es. felice, triste, sorpresa o concentrata) nel marcatore
+`[[ISOLA_AVATAR:etichetta]]`. La pulizia prima della memoria rimuove tutte
+le occorrenze del marcatore.
+
+`isola_finestra_qt_modificato.py` 1.8.56 risolve l'etichetta localmente:
+scansiona JPG, JPEG e PNG, confronta l'etichetta con il nome senza estensione
+e senza le cifre finali, e ruota in ordine stabile le varianti multiple
+evitando la ripetizione consecutiva. In assenza di corrispondenza usa
+`base.jpg`, con fallback a `base.jpeg` e `base.png`. I nomi file completi
+restano accettati soltanto per compatibilità con i marcatori legacy.
+
+Le risposte animate conservano il ritratto selezionato nella relativa voce
+di coda; il reset dello stato del turno non può quindi contaminare una
+risposta successiva o una risposta ancora in attesa. Il layout del blob e
+la dimensione 200 × 200 px restano invariati. Nessun secondo passaggio LLM.
+
+Snapshot codice: commit `3d6f7f4b5ead88ef86b34201aebf6157f447c24a`.
+Blob Conversazione `1d1ba97abbedae60a0f7c2cd631d90e821832a18`;
+Qt `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5`.
+Verifica statica testuale tramite refetch GitHub; non eseguiti
+`py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime
+Windows/LM Studio. La selezione effettiva va provata con Gemma4 locale.
 
 PASSAGGIO 167 — INIZIATIVE FISICHE DI ISOLA DURANTE LA CHAT
 
