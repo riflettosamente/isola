@@ -1,8 +1,8 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.57
+version: 1.8.58
 
-1.8.57 — RICERCA LOCALE DALLA DESCRIZIONE VISIVA LIBERA
+1.8.58 — PRIORITÀ AL GESTO PRINCIPALE NEL MATCHING
   Gemma non riceve l'inventario e restituisce una descrizione naturale.
   Il runtime confronta localmente le parole della descrizione con i nomi
   dei file, usando corrispondenze lessicali approssimate e fallback base.
@@ -4200,7 +4200,8 @@ class FinestraQt(QMainWindow):
                     # La somiglianza ortografica tollera flessioni e varianti
                     # vicine, ma non introduce un dizionario di sinonimi.
                     if similarita >= 0.70:
-                        punteggio += min(len(termine), 10) * similarita
+                        peso = 1.8 if termine == termini[0] else 1.0
+                        punteggio += min(len(termine), 10) * similarita * peso
                 if punteggio > punteggio_migliore:
                     punteggio_migliore = punteggio
                     migliore = [percorso]
