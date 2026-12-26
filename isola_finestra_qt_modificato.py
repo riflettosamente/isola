@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.52
+version: 1.8.53
 
 1.8.52 — RITRATTO BASE NEI BLOB DELLA CHAT
   Ogni risposta di Isola mostra a sinistra Base.png dalla cartella locale
@@ -1139,7 +1139,7 @@ class FinestraQt(QMainWindow):
         self._tick_n = 0
         self._chiuso = False
         self._fumetti: list = []
-        self._avatar_base_pixmap: Optional[QPixmap] = None
+        self._avatar_pixmap_cache: dict[str, QPixmap] = {}\n        self._avatar_marker_buffer = ""\n        self._avatar_marker_deciso = False\n        self._avatar_selezionato_turno = "base.jpg"
 
         # Cache del Giardino disponibili prima di qualsiasi costruzione/refresh UI.
         self._firma_attivita_isola_giardino = None
@@ -1383,8 +1383,36 @@ class FinestraQt(QMainWindow):
                                 provenienza)
 
     def _su_token(self, testo: str) -> None:
-        """Accoda i token e pianifica un aggiornamento GUI raggruppato."""
+        """Rimuove il marcatore iniziale del ritratto prima di mostrare i token."""
         if not testo or self._chiuso:
+            return
+        if not self._avatar_marker_deciso:
+            self._avatar_marker_buffer += testo
+            prefisso = "[[ISOLA_AVATAR:"
+            if prefisso.startswith(self._avatar_marker_buffer):
+                return
+            if self._avatar_marker_buffer.startswith(prefisso):
+                fine = self._avatar_marker_buffer.find("]]")
+                if fine < 0:
+                    return
+                nome = self._avatar_marker_buffer[len(prefisso):fine].strip()
+                if re.fullmatch(r"base[0-9]*\\.jpg", nome, re.IGNORECASE):
+                    self._avatar_selezionato_turno = nome
+                else:
+                    self._avatar_selezionato_turno = "base.jpg"
+                testo = self._avatar_marker_buffer[fine + 2:]
+                if testo.startswith("\\r\\n"):
+                    testo = testo[2:]
+                elif testo.startswith("\\n"):
+                    testo = testo[1:]
+                self._avatar_marker_buffer = ""
+                self._avatar_marker_deciso = True
+            else:
+                testo = self._avatar_marker_buffer
+                self._avatar_marker_buffer = ""
+                self._avatar_marker_deciso = True
+                self._avatar_selezionato_turno = "base.jpg"
+        if not testo:
             return
         self._token_buffer += testo
         self._chat_animando = True
@@ -1414,7 +1442,7 @@ class FinestraQt(QMainWindow):
             f._segmenti_visibili = []
             riga = QHBoxLayout()
             riga.setContentsMargins(0, 0, 0, 0)
-            avatar = self._avatar_isola()
+            avatar = self._avatar_isola(self._avatar_selezionato_turno)
             if avatar is not None:
                 f._avatar_widget = avatar
                 f._con_avatar = True
@@ -4029,25 +4057,32 @@ class FinestraQt(QMainWindow):
         else:
             f.setText(getattr(f, "_testo_visibile", ""))
 
-    def _avatar_isola(self) -> Optional[QLabel]:
-        """Carica Base.png dalla cartella volto locale e crea il ritratto chat."""
-        if self._avatar_base_pixmap is None:
-            try:
-                uploads = Path(self.ctrl.cognizione.uploads_dir)
-                percorso = uploads / "volto" / "Base.png"
+    def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
+        """Carica un ritratto locale scelto da Gemma, con fallback base.jpg."""
+        try:
+            cartella = Path(self.ctrl.cognizione.uploads_dir) / "volto"
+            scelto = str(nome or self._avatar_selezionato_turno or "base.jpg")
+            if not re.fullmatch(r"base[0-9]*\\.jpg", scelto, re.IGNORECASE):
+                scelto = "base.jpg"
+            percorso = cartella / scelto
+            if not percorso.is_file():
+                percorso = cartella / "base.jpg"
+            chiave = percorso.name.lower()
+            pixmap = self._avatar_pixmap_cache.get(chiave)
+            if pixmap is None:
                 pixmap = QPixmap(str(percorso))
                 if pixmap.isNull():
                     return None
-                self._avatar_base_pixmap = pixmap
-            except Exception:  # noqa: BLE001 — il ritratto non deve bloccare la chat
-                return None
+                self._avatar_pixmap_cache[chiave] = pixmap
+        except Exception:  # noqa: BLE001 — il ritratto non deve bloccare la chat
+            return None
 
         avatar = QLabel()
         avatar.setObjectName("avatar_isola")
         avatar.setFixedSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE)
         avatar.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        avatar.setPixmap(self._avatar_base_pixmap.scaled(
+        avatar.setPixmap(pixmap.scaled(
             QSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE),
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
