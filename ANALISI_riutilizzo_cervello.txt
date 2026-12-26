@@ -46,7 +46,7 @@ esporre i nomi al modello o introdurre un ulteriore sistema di matching.
 Snapshot codice: commit `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e`.
 Blob Conversazione `73cf64d82552bdd3b44c53414e25ec60e04739f8`.
 Qt `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5` (1.8.56, invariato).
-Verifica statica testuale tramite refetch GitHub; non eseguiti
+Verifica statica testuale tramite refetch GitHub: 14 controlli su 14 superati; non eseguiti
 `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime
 Windows/LM Studio.
 
