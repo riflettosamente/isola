@@ -2,6 +2,11 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.8.53
 
+1.8.53 — SCELTA DEL RITRATTO DURANTE LO STREAM
+  Il marcatore iniziale di Gemma seleziona un file base*.jpg realmente
+  presente in uploads/volto; il marcatore non viene mostrato nella chat.
+  base.jpg resta il fallback. Le descrizioni opzionali sono file .txt omonimi.
+
 1.8.52 — RITRATTO BASE NEI BLOB DELLA CHAT
   Ogni risposta di Isola mostra a sinistra Base.png dalla cartella locale
   uploads/volto, con dimensione 200 × 200 px. Emi resta senza ritratto.
