@@ -1,6 +1,6 @@
-version: 4.52.0
+version: 4.53.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.52.0 — 26-12-2026
+Versione: 4.53.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,15 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `b7b8e1c6b0b18ba0e72aba667d35ba4560697600` su `main`.
+- Snapshot del codice analizzato: commit `4b4adecdf79e4002fd99025eaf5bc10a84d458fe` su `main`.
+
+PASSAGGIO 161 — INVALIDAZIONE ESPLICITA DEI COLLEGAMENTI DELLA SCALETTA (26-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.51: `_html_scaletta_giardino()` non considera validi i blocchi di sezione quando `blocchi_sezione_invalidati` è esattamente `True`, anche se l'impronta SHA-256 del manoscritto e quelle dei segmenti coincidono ancora. I riferimenti vengono quindi esclusi, la raccolta `_blocchi_scaletta_giardino` resta vuota e la UI mostra l'avviso di invalidazione invece di esporre collegamenti non più validi. I valori `False`, `None` e la chiave assente conservano il comportamento precedente.
+
+La modifica è limitata alla condizione di validità dei riferimenti e all'aggiornamento della versione del modulo. Non cambia la persistenza dei racconti, il manoscritto, la scaletta autoriale o il processo di scrittura.
+
+Commit codice: `4b4adecdf79e4002fd99025eaf5bc10a84d458fe`. Blob Qt: `ce52388381eed4f03e2cf58c7987db85e0a0b6b5`. Verifica statica testuale del codice aggiornato e della documentazione; Gemini aveva confermato PASS sulla coerenza della correzione prima dell'applicazione. Non eseguiti test automatici, compilazione Python, test Qt/UI o runtime Windows.
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
