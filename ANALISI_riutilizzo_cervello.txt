@@ -1,6 +1,6 @@
-version: 4.57.0
+version: 4.58.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.57.0 — 26-12-2026
+Versione: 4.58.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -21,6 +21,23 @@ RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: commit `f2b65af7979b5ae43253b874586d4ee75961e4ab` su `main`.
+
+PASSAGGIO 166 — RICONOSCIMENTO TOLLERANTE DEL MARCATORE DEL RITRATTO
+
+`isola_finestra_qt_modificato.py` 1.8.55 cerca il marcatore
+`[[ISOLA_AVATAR:...]]` anche se Gemma ha già emesso un breve frammento
+di testo. Il parser conserva la coda fra token per riconoscere il
+marcatore diviso nello streaming, lo rimuove dal testo visibile e
+aggiorna il ritratto del fumetto se questo è già stato creato.
+
+`isola_conversazione.py` 0.5.51 colloca l'istruzione sui ritratti
+alla fine del system prompt, dopo i contesti aggiuntivi, e rimuove
+il marcatore anche quando non è in prima posizione. Nessuna seconda
+chiamata LLM; `base.jpg` resta il fallback per scelte non valide.
+
+La verifica sintattica e i controlli statici sono riportati nel
+Passaggio 166 di `VERIFICA.md`; la prova Qt e il runtime Windows/
+LM Studio richiedono ancora il PC locale.
 
 IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
