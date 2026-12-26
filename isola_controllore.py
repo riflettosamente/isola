@@ -4061,6 +4061,7 @@ class Controllore:
             not rifiuto
             and attivita
             and attivita.get("stato") != "interrotta"
+            and origine == "Emi"
             and outcome.get("attivita_condivisa_conclusa") is True
         ):
             self._chiudi_attivita_condivisa(
@@ -4084,8 +4085,8 @@ class Controllore:
                     testo,
                     contesto_decisione=(
                         "Il motore delle azioni non è disponibile, quindi non "
-                        "puoi avviare la richiesta. Spiega a Emi il limite con "
-                        "parole tue, senza fingere di aver compiuto l'azione."
+                        "puoi avviare il gesto. Spiega a Emi il limite con parole "
+                        "tue, senza fingere di aver compiuto l'azione."
                     ),
                 ) | {"tipo": "azione_non_avviata",
                      "motivo": "motore azioni assente"}
@@ -4155,7 +4156,7 @@ class Controllore:
             if not event.ok and episodio_in_pausa:
                 self._libera_sospensione()
             if event.ok:
-                # 0.8.1 — UNA NUOVA AZIONE DI Emi NON CHIUDE (chiarimento).
+                # 0.8.1 — UNA NUOVA AZIONE OPERATIVA NON CHIUDE AUTOMATICAMENTE.
                 #   (1) condivisa=true  -> prosecuzione/ampliamento:
                 #       resta aperta, nessun segnale;
                 #   (2) condivisa=false -> CAMBIO DI ATTIVITA': si segna
@@ -4235,8 +4236,12 @@ class Controllore:
             return _chat_finale(
                 testo,
                 contesto_decisione=(
-                    "Decisione operativa: la richiesta non viene accolta. "
-                    "Motivazione: " + motivo + ". "
+                    (
+                        "La tua iniziativa fisica non viene avviata. "
+                        if origine == "iniziativa_chat"
+                        else "Decisione operativa: la richiesta non viene accolta. "
+                    )
+                    + "Motivazione: " + motivo + ". "
                     "Categoria: " + str(outcome.get("categoria") or "PRINCIPIO") + ". "
                     "La decisione è vincolante: non proporre di eseguire il gesto "
                     "rifiutato. Spiega a Emi la tua scelta in prima persona, "
@@ -4244,6 +4249,16 @@ class Controllore:
                 ),
             ) | {"tipo": "rifiuto", "motivo": motivo}
 
+        if origine == "iniziativa_chat":
+            return _chat_finale(
+                testo,
+                contesto_decisione=(
+                    "Il Pianificatore non ha avviato il gesto che avevi scelto. "
+                    "Non dichiarare né narrare uno spostamento come compiuto. "
+                    "Rispondi a Emi in modo naturale, senza fingere che la "
+                    "posizione sia cambiata."
+                ),
+            )
         return _chat_finale(testo)          # nessuna azione: chat
 
     def _inoltra(self, testo: str) -> dict[str, Any]:
@@ -4364,7 +4379,7 @@ class Controllore:
         pianificatore = getattr(self, "pianificatore", None)
         if pianificatore is None:
             LOGGER.warning(
-                "Pianificatore assente: richiesta di Emi instradata direttamente alla chat"
+                "Pianificatore assente: handoff operativo instradato direttamente alla chat"
             )
             return _chat_finale()      # nessun pianificatore: chat
 
@@ -4397,15 +4412,16 @@ class Controllore:
             )
             if not prenotato:
                 LOGGER.warning(
-                    "Pianificatore occupato: richiesta di Emi instradata "
-                    "alla chat senza valutazione operativa"
+                    "Pianificatore occupato: handoff operativo instradato "
+                    "alla chat senza valutazione"
                 )
                 return _chat_finale(
                     testo,
                     contesto_decisione=(
                         "Stai già valutando un'altra attività e non puoi avviare "
-                        "questa nuova richiesta adesso. Dillo a Emi con parole "
-                        "tue, chiedendole di attendere un momento."
+                        "questo gesto adesso. Dillo a Emi con parole tue, "
+                        "chiedendole di attendere un momento. Non dichiarare "
+                        "che lo spostamento è avvenuto."
                     ),
                 ) | {"tipo": "planner_occupato"}
         else:
@@ -4460,7 +4476,7 @@ class Controllore:
                     and attivita and attivita.get("stato") != "interrotta"
                 ))
         except Exception:  # noqa: BLE001
-            LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
+            LOGGER.exception("Pianificatore sull'handoff operativo fallito")
             outcome = None
         finally:
             LOGGER.info(
@@ -4472,7 +4488,14 @@ class Controllore:
             _rilascia_planner()
             if episodio_in_pausa:
                 self._libera_sospensione()
-            return _chat_finale()      # non raggiungibile: chat
+            return _chat_finale(
+                contesto_decisione=(
+                    "La valutazione operativa non è riuscita. Non dichiarare "
+                    "né narrare come compiuto il gesto fisico proposto; spiega "
+                    "a Emi che non sei riuscita ad avviarlo."
+                    if origine_pianificazione == "iniziativa_chat" else ""
+                )
+            )
 
         return self._applica_esito_pianificatore(
             testo, outcome, attivita, episodio_aperto, pos,
