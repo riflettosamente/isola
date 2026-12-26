@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.66
+version: 1.8.67
+
+1.8.67 — TIMESTAMP DELLE BATTUTE NEL CONTESTO AFK
+  Le ultime battute includono il timestamp SQLite originale, senza
+  aumentare il numero di messaggi o il limite di contesto.
 
 1.8.66 — RICONCILIAZIONE DEGLI STATI CORPOREI E CONDIVISI
   AFK riceve stanza e timestamp degli stati; residui spazialmente
@@ -1046,7 +1050,9 @@ class CicloPonte:
             voce = "Emi" if str(m.get("role") or "") == "user" else "Isola"
             testo = str(m.get("content") or "").strip()
             if testo:
-                battute.append(f"{voce}: {testo}")
+                timestamp = str(m.get("ts") or "").strip()
+                prefisso = f"[{timestamp}] " if timestamp else ""
+                battute.append(f"{prefisso}{voce}: {testo}")
         return "\n".join(battute)
 
     def _stato_corporeo(self) -> dict:

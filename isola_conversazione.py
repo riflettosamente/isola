@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.47
+version: 0.5.48
+
+0.5.48 — TIMESTAMP NELLE BATTUTE RECENTI
+  storia() conserva il timestamp SQLite delle battute, così i contesti AFK
+  possono distinguere lo stato persistente dagli eventi successivi.
 
 0.5.47 — CHIUSURA CORPOREA PRIMA DELL'HANDOFF
   Se nello stesso turno arriva anche una richiesta operativa, esegue
@@ -1100,7 +1104,11 @@ class Conversazione:
         # fuori dalla cronologia ordinaria e non occupano posti in max_storia.
         record = self.memoria.ultimi_messaggi_chat(n if n > 0 else None)
         return [
-            {"role": _ruolo_per_llm(r["ruolo"]), "content": r["testo"]}
+            {
+                "role": _ruolo_per_llm(r["ruolo"]),
+                "content": r["testo"],
+                "ts": r.get("ts", ""),
+            }
             for r in record
             if r["ruolo"] in ("emi", "isola")
         ]
