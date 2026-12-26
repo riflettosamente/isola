@@ -4006,10 +4006,11 @@ class Controllore:
     ) -> dict[str, Any]:
         """Applica l'esito del Pianificatore e produce la risposta chat."""
         def _chat_finale(
+            _testo: Optional[str] = None,
             *, contesto_decisione: str = "", episode_id: str = ""
         ) -> dict[str, Any]:
             return self._chat(
-                testo,
+                _testo if _testo is not None else testo,
                 contesto_decisione=contesto_decisione,
                 episode_id=episode_id,
                 messaggio_gia_salvato=True,
@@ -4214,14 +4215,26 @@ class Controllore:
                 self._ultimo_messaggio_orologio, self._ultimo_messaggio)
         self.segnala_attivita_chat()
 
-        # MARCATURA PRIMA DI TUTTO (FASE 4b): va fatta PRIMA di
-        # plan_action, che richiede decine di secondi, cosi' il polling
-        # di CicloPonte.tick() non puo' intercettare il messaggio durante
-        # l'elaborazione — e va fatta ANCHE quando si cade sulla chat
-        # normale (pianificatore assente o irraggiungibile).
+        # MARCATURA PRIMA DELLA GENERAZIONE: il Ponte non deve intercettare
+        # il messaggio mentre Gemma risponde o mentre viene valutata
+        # un'eventuale richiesta operativa.
         # Stesso oggetto ponte -> stesso dict di stato: nessuna corsa
         # con il thread del ponte (docs/VERIFICA.md sez.23).
         self._segna_ponte(testo)
+
+        # Stato dell'episodio corrente: una conversazione non deve essere
+        # assorbita automaticamente da un'attività già in corso.
+        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
+        episodio_aperto = (
+            isinstance(episodio_attivo, dict)
+            and str(episodio_attivo.get("status") or "")
+            not in ("COMPLETATO", "ANNULLATO")
+        )
+
+        esito_annullamento = self._gestisci_annullamento_chat(
+            testo, episodio_aperto)
+        if esito_annullamento is not None:
+            return esito_annullamento
 
         # Percorso predefinito: la voce di Isola risponde direttamente.
         # Solo la tool call dedicata apre il percorso operativo.
@@ -4239,10 +4252,11 @@ class Controllore:
         )
 
         def _chat_finale(
+            _testo: Optional[str] = None,
             *, contesto_decisione: str = "", episode_id: str = ""
         ) -> dict[str, Any]:
             return self._chat(
-                testo,
+                _testo if _testo is not None else testo,
                 contesto_decisione=contesto_decisione,
                 episode_id=episode_id,
                 messaggio_gia_salvato=True,
@@ -4250,19 +4264,6 @@ class Controllore:
                 contesto_autobiografico_override=contesto_autobiografico,
             )
 
-        # Stato dell'episodio corrente: una conversazione non deve essere
-        # assorbita automaticamente da un'attività già in corso.
-        episodio_attivo = getattr(self.azioni, "episode", None) if self.azioni else None
-        episodio_aperto = (
-            isinstance(episodio_attivo, dict)
-            and str(episodio_attivo.get("status") or "")
-            not in ("COMPLETATO", "ANNULLATO")
-        )
-
-        esito_annullamento = self._gestisci_annullamento_chat(
-            testo, episodio_aperto)
-        if esito_annullamento is not None:
-            return esito_annullamento
 
         # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
         # dall'episodio operativo corrente, poi lo passa a Gemma.
@@ -4273,11 +4274,8 @@ class Controllore:
             except Exception:  # noqa: BLE001 — il contesto condiviso è facoltativo
                 LOGGER.exception("Aggiornamento del residuo condiviso fallito")
         attivita = self._attivita_condivisa()
-        # Un messaggio durante un'attività viene comunque interpretato
-        # dal Pianificatore: se è conversazione, l'episodio prosegue; se
-        # è una nuova richiesta operativa, la nuova decisione lo sostituisce.
-        # Nessun messaggio viene classificato come comando solo perché
-        # Isola sta già facendo qualcosa.
+        # Questa parte viene raggiunta soltanto dopo una tool call operativa:
+        # la conversazione ordinaria non aggiorna né rivaluta l'attività.
 
         pianificatore = getattr(self, "pianificatore", None)
         if pianificatore is None:
