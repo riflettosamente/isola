@@ -1,11 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.57
+version: 0.5.58
 
-0.5.57 — DESCRIZIONE LIBERA DEL RITRATTO CON GESTO PRINCIPALE
-  Gemma descrive liberamente l'aspetto e il gesto coerenti con la risposta,
-  senza ricevere nomi o inventario dei file. Il runtime cerca localmente
-  il ritratto più vicino alla descrizione.
+0.5.58 — RITRATTO SCELTO DOPO LA RISPOSTA COMPLETA
+  Gemma completa prima il testo del blob, poi ne interpreta tono e
+  linguaggio non verbale e infine emette il marker descrittivo.
+  Il runtime risolve localmente il ritratto senza inventario nel prompt.
 
 0.5.55 — SCELTA DIRETTA TRA LE IMMAGINI DISPONIBILI
   A ogni turno il prompt riceve l'inventario aggiornato dei file immagine
@@ -569,25 +569,33 @@ class Conversazione:
         return self._prompt_cache
 
     def _istruzione_ritratto(self) -> str:
-        """Chiede una descrizione visiva libera, senza esporre l'archivio."""
+        """Chiede di scegliere il ritratto dopo aver composto la risposta."""
         return (
-            "\n\n[Scelta del ritratto per questa risposta]\n"
-            "Dopo aver formulato la risposta, interpreta il suo significato "
-            "e il contesto della conversazione. Descrivi in poche parole "
-            "l'aspetto visivo più coerente con ciò che stai comunicando: "
-            "considera soprattutto gesti, azioni, postura e situazione "
-            "quando presenti, oltre a espressione, emozione e aspetto fisico "
-            "contestuale. Metti per primo il gesto, l'azione o la posa più "
-            "caratterizzante; aggiungi dopo gli elementi secondari. Non "
-            "limitarti a nominare un'emozione. "
-            "La descrizione deve essere libera e naturale, anche con più "
-            "parole; non scegliere etichette da un elenco e non cercare "
-            "di indovinare nomi di file. Non conosci l'archivio delle immagini. "
-            "Come primo contenuto emetti un solo marcatore nel formato "
+            "\n\n[Scelta del ritratto dopo la risposta completa]\n"
+            "Prima scrivi integralmente la risposta destinata al blob di Isola. "
+            "Soltanto dopo aver completato quel testo, rileggilo e interpretane "
+            "il significato insieme al contesto della conversazione. La scelta "
+            "del ritratto deve rappresentare proprio il contenuto e il tono "
+            "della risposta che hai appena scritto, non una generica impressione "
+            "del turno e non soltanto il messaggio di Emi. "
+            "Da quel testo ricava liberamente i tratti visivi e non verbali "
+            "più rappresentativi: per esempio sorriso, dolcezza, occhi, sguardo, "
+            "espressione, ironia, imbarazzo, tenerezza, gesti, postura e "
+            "atteggiamento. Sono esempi, non un elenco da seguire: scegli "
+            "autonomamente ciò che emerge davvero dalla risposta, anche "
+            "combinando più caratteristiche. "
+            "Formula una descrizione breve, naturale e concreta, usando per "
+            "primi i tratti più caratterizzanti. Non scegliere etichette da "
+            "un vocabolario prefissato, non inventare un gesto assente dal "
+            "testo e non cercare di indovinare nomi di file: non conosci "
+            "l'archivio delle immagini. "
+            "Solo DOPO il testo completo della risposta, come suo ultimo "
+            "contenuto, emetti un solo marcatore nel formato "
             "[[ISOLA_AVATAR:descrizione visiva breve]], sostituendo il testo "
-            "tra parentesi con la tua descrizione. Non inserire ritorni a capo, "
-            "la sequenza ]] o percorsi di file. Il marcatore è tecnico: non "
-            "spiegarlo, non ripeterlo e non inserirlo nel testo visibile."
+            "tra parentesi con la tua descrizione. Non inserire ritorni a capo "
+            "o la sequenza ]] dentro il marcatore, non indicare percorsi e "
+            "non aggiungere altro dopo il marcatore. Il marcatore è tecnico: "
+            "non spiegarlo, non ripeterlo e non inserirlo nel testo visibile."
         )
 
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
@@ -2146,7 +2154,7 @@ class Conversazione:
         contenuto = re.sub(
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,128}\]\]\s*",
             "", contenuto, flags=re.IGNORECASE,
-        )
+        ).rstrip()
         if not contenuto:
             out["motivo"] = "risposta vuota"
             return out
