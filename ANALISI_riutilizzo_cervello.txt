@@ -1,6 +1,6 @@
-version: 4.48.0
+version: 4.49.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.48.0 — 26-12-2026
+Versione: 4.49.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,13 +20,68 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `1ccd262022d403975ab090350102f397f8b9ed8a` su `main`.
+- Snapshot del codice analizzato: commit `d318d0e00915c0e81e0b2fec1f45b214bafaaa49` su `main`.
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
 Aggiunto `prompts/07_prompt_giardino_delle_possibilita.txt` versione 1.0.0, blob SHA `a285ef6d472bb8997f439fa99282144a83652c75`. Il documento fornisce alla chat una descrizione stabile del Giardino: Sensazioni, Immagini, Suggestioni e Manoscritti/Racconti; autonomia autoriale; processo di scrittura; gestione non vincolante delle Note di Emi; distinzione tra funzioni disponibili e contenuti dinamici degli archivi.
 
-Il percorso coincide con quello letto dal loader in `isola_conversazione.py` 0.5.44: `DEFAULT_UPLOADS / "prompts"`. Il caricatore legge i .txt in ordine alfabetico e la cache RAM rileva automaticamente aggiunte, rimozioni e modifiche. Il prompt è verificato su GitHub ma diventerà operativo nell'installazione locale solo dopo la copia da parte di Emi nella cartella `prompts`. Nessuna modifica al codice e nessun test runtime eseguito.
+Il percorso coincide con quello letto dal loader in `isola_conversazione.py` 0.5.45: `DEFAULT_UPLOADS / "prompts"`. Il caricatore legge i .txt in ordine alfabetico e la cache RAM rileva automaticamente aggiunte, rimozioni e modifiche. Il prompt è verificato su GitHub ma diventerà operativo nell'installazione locale solo dopo la copia da parte di Emi nella cartella `prompts`. Nessuna modifica al codice e nessun test runtime eseguito.
+
+PASSAGGIO 160 — CONVERSAZIONE DIRETTA E PORTA OPERATIVA TRAMITE TOOL (26-12-2026)
+
+L'architettura del percorso chat è stata separata dal percorso operativo.
+Emi entra prima in `Conversazione.rispondi()`: Gemma4 formula direttamente
+la risposta ordinaria. Il Pianificatore non viene più interrogato per ogni
+messaggio, ma soltanto quando Gemma invoca lo strumento dedicato
+`richiedi_azione`.
+
+In `isola_conversazione.py` 0.5.45, `richiedi_azione` viene intercettato
+prima dell'esecuzione degli handler. La chiamata non esegue un gesto e non
+chiama il Pianificatore: restituisce al Controllore un handoff con il testo
+originale già registrato. Il parsing degli argomenti serve solo a
+diagnosticare la forma della proposta; se sono malformati, il Controllore
+può comunque sottoporre il testo originale al Pianificatore. L'audit registra
+l'handoff senza conservare i valori testuali degli argomenti.
+
+Il secondo passaggio conversazionale riutilizza il messaggio già salvato e
+lo stesso contesto autobiografico del primo turno. Non duplica quindi la
+battuta di Emi né la reintroduce come nuovo evento autobiografico. Durante
+la risposta conclusiva, `richiedi_azione` viene escluso dagli strumenti
+esposti, evitando una seconda invocazione ricorsiva nello stesso turno.
+Le altre funzioni digitali restano disponibili.
+
+In `isola_controllore.py` 1.8.21, `_inoltra()` mantiene i controlli AFK,
+la marcatura del Ponte e l'annullamento esplicito, poi chiama direttamente
+la chat. Se non arriva l'handoff, restituisce la risposta senza prenotare
+il Pianificatore e senza leggere o aggiornare lo stato dell'attività
+condivisa. Se arriva l'handoff, prosegue con il percorso già esistente:
+prenotazione, contesto di posizione, Pianificatore, validazione, motore
+azioni e risposta formulata da Isola. I percorsi di percezione ambientale,
+iniziativa AFK e ripresa autonoma non sono stati modificati.
+
+In `isola_customtkinter.pyw` 1.8.63, lo strumento viene registrato solo
+quando il Pianificatore è disponibile. L'handler non esegue azioni e non
+contiene una chiamata annidata al worker LLM: la consegna avviene
+direttamente nel ciclo di Conversazione.
+
+La scelta è prudenziale: l'assenza di una tool call lascia il messaggio
+nella conversazione e non avvia azioni; una tool call imprecisa viene
+rivalutata dal Pianificatore sul testo originale, che conserva la decisione
+operativa. Se Gemma produce insieme a `richiedi_azione` altre tool call,
+queste non vengono eseguite nel medesimo turno.
+
+Snapshot codice: commit `d318d0e00915c0e81e0b2fec1f45b214bafaaa49`.
+Blob Conversazione: `595d3be62742c0aefd6023d615b6e67cc220358c`.
+Blob Controllore: `abd99301bf13bb81de674f2c8091c3fdb59d23de`.
+Blob Shell: `2509a1539d36e2aeca0084638608c599777646eb`.
+
+Verifiche svolte: refetch GitHub, controllo versioni e anchor delle
+modifiche, verifica testuale del percorso diretto, dell'handoff, del
+riutilizzo del messaggio e dell'esclusione del tool nel turno conclusivo.
+Non eseguiti `py_compile`, `ast.parse`, test automatici, test di
+concorrenza, UI o runtime Windows/LM Studio. La generazione effettiva di
+`richiedi_azione` da parte del modello locale resta da collaudare.
 
 PASSAGGIO 159 — AVVIO AUTONOMO DI NUOVI RACCONTI NEL GIARDINO (26-12-2026)
 
