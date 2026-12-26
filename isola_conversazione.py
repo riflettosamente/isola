@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.53
+version: 0.5.54
+
+0.5.54 — SCELTA LIBERA DEL CONCETTO VISIVO
+  Il prompt non propone un vocabolario di emozioni né esempi come
+  categorie chiuse: invita Gemma a scegliere anche gesti specifici
+  e insoliti, da risolvere localmente sui nomi dei file.
+
 
 0.5.53 — SCELTA SEMANTICA DEL RITRATTO
   Gemma emette un'etichetta espressiva, senza ricevere nomi di file;
@@ -558,19 +564,23 @@ class Conversazione:
         return self._prompt_cache
 
     def _istruzione_ritratto(self) -> str:
-        """Chiede un'etichetta espressiva, senza esporre l'archivio locale."""
+        """Invita a scegliere liberamente il concetto visivo del ritratto."""
         return (
-            "\n\n[Scelta del ritratto per questa risposta]\n"
-            "Scegli autonomamente l'espressione che rappresenta meglio "
-            "il tono e il contesto del tuo messaggio. Come primo contenuto "
-            "emetti un solo marcatore nel formato [[ISOLA_AVATAR:etichetta]], "
-            "dove etichetta è una breve parola italiana in minuscolo, senza "
-            "estensione, numeri o spazi. Può descrivere un'emozione, "
-            "un'espressione o uno stato (per esempio: felice, triste, "
-            "sorpresa, concentrata, pensierosa, divertita); usa base quando "
-            "nessuna espressione specifica è adatta. Non inventare né "
-            "indovinare nomi di file: il ritratto corrispondente viene "
-            "individuato localmente. Il marcatore è tecnico: non spiegarlo, "
+            "\\n\\n[Scelta del ritratto per questa risposta]\\n"
+            "Interpreta liberamente il contenuto e il tono del tuo messaggio "
+            "e scegli il concetto visivo più preciso per rappresentarlo: "
+            "può essere un'emozione, un'espressione del viso, una posa "
+            "oppure un gesto concreto, anche buffo o insolito. Non limitarti "
+            "alle emozioni e non usare categorie o vocabolari prestabiliti: "
+            "se il contesto suggerisce una pernacchia, una linguaccia, "
+            "uno sbadiglio o un altro gesto specifico, scegli proprio quel "
+            "concetto. Come primo contenuto emetti un solo marcatore nel "
+            "formato [[ISOLA_AVATAR:parola]], usando una parola italiana "
+            "breve e naturale che descriva quel concetto, in minuscolo, "
+            "senza spazi, numeri o estensione. Non devi conoscere i nomi "
+            "dei file: il runtime cercherà localmente un'immagine con "
+            "quel nome significativo. Se non trovi un concetto visivo "
+            "specifico, usa base. Il marcatore è tecnico: non spiegarlo, "
             "non ripeterlo e non inserirlo nel testo visibile."
         )
 
