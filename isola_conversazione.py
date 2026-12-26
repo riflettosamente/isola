@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.50
+version: 0.5.51
+
+0.5.51 — ISTRUZIONE DEL RITRATTO IN FONDO AL PROMPT
+  La scelta dei ritratti viene aggiunta dopo tutti gli altri contesti,
+  così il formato del marcatore resta l'ultima istruzione di sistema.
 
 0.5.50 — ELENCO APERTO DEI RITRATTI PER NOME FILE
   Gemma riceve tutti i .jpg locali; il nome del file ne esprime il
@@ -579,7 +583,6 @@ class Conversazione:
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
         """System prompt + stato corporeo letto una sola volta all'inizio del turno."""
         base = str(self.carica_prompt().get("testo") or "")
-        base += self._istruzione_ritratto()
         if "aggiorna_interazione_corporea" in self.strumenti:
             base += (
                 "\n\n[Gestione dello stato corporeo]\n"
@@ -720,11 +723,16 @@ class Conversazione:
         )
 
         if vista:
-            return (
+            risultato = (
                 f"{base}{contesto_posizione}{contesto_interazione}"
                 f"{contesto_presenza}\n\n[Percezione]: {vista}"
             )
-        return f"{base}{contesto_posizione}{contesto_interazione}{contesto_presenza}"
+        else:
+            risultato = (
+                f"{base}{contesto_posizione}{contesto_interazione}"
+                f"{contesto_presenza}"
+            )
+        return risultato + self._istruzione_ritratto()
 
 
     def _stato_corporeo(self) -> str:
@@ -2125,7 +2133,7 @@ class Conversazione:
             return out
 
         contenuto = re.sub(
-            r"^\s*\[\[ISOLA_AVATAR:[^\r\n]{1,128}\]\]\s*",
+            r"\[\[ISOLA_AVATAR:[^\r\n]{1,128}\]\]\s*",
             "", contenuto, count=1,
         )
         if not contenuto:
