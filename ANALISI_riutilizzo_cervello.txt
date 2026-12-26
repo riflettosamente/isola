@@ -1,6 +1,6 @@
-version: 4.61.0
+version: 4.62.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.61.0 — 26-12-2026
+Versione: 4.62.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,29 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e` su `main`.
+- Snapshot del codice analizzato: commit `758c1e08d0230468cfe4f5878602eef749baa067` su `main`.
+
+PASSAGGIO 170 — SCELTA SEMANTICA DIRETTA TRA I RITRATTI DISPONIBILI (26-12-2026)
+
+A ogni turno `isola_conversazione.py` 0.5.55 legge l'inventario corrente
+dei file immagine presenti direttamente in `uploads/volto`, nei formati
+JPG, JPEG e PNG, e lo inserisce nel prompt come elenco JSON dinamico.
+Non esiste un vocabolario fisso, un database o una tabella di sinonimi.
+
+Gemma4 confronta semanticamente i nomi reali con la risposta completa,
+la richiesta di Emi e il contesto della conversazione. La scelta privilegia
+il gesto, l'azione o la posa concreta quando presenti, considerando anche
+espressione, emozione e aspetto fisico contestuale. Il marker contiene
+il nome file esatto, con estensione. Il runtime Qt 1.8.56 resta invariato
+e verifica/carica il file locale; se non c'è un'immagine specifica coerente,
+Gemma sceglie il file `base` disponibile. Il marker viene rimosso prima
+della persistenza della risposta. Nessuna seconda chiamata LLM o nuovo worker.
+
+Snapshot codice: commit `758c1e08d0230468cfe4f5878602eef749baa067`.
+Blob Conversazione `19f0afead2e19d3a2bc281966c714dc7fec0ee42`.
+Qt `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5` (1.8.56, invariato).
+Audit statico dopo refetch: 19 controlli su 19 superati. Non eseguiti
+`py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio.
 
 PASSAGGIO 169 — SCELTA LIBERA DEL CONCETTO VISIVO (26-12-2026)
 
