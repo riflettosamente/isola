@@ -298,10 +298,17 @@ def aggiorna_interazione_corporea(
     return frase
 
 
-def interrompi_interazione_corporea_per_spostamento(uploads_dir, stanza_nuova: str) -> bool:
-    """Segna come interrotta un'attività di Isola lasciata nella stanza d'origine."""
+def interrompi_interazione_corporea_per_spostamento(
+    uploads_dir, stanza_nuova: str, stanza_precedente: str = ""
+) -> bool:
+    """Interrompe l'attività di Isola quando un movimento la lascia nella stanza d'origine."""
     stato = leggi_interazione_corporea(uploads_dir)
-    if not stato.get("attiva") or not stato.get("incoerente_spaziale"):
+    if not stato.get("attiva"):
+        return False
+    origine = str(stato.get("stanza_inizio") or stanza_precedente or "").strip()
+    if not origine or origine.casefold() == str(stanza_nuova or "").strip().casefold():
+        return False
+    if "Isola" not in (stato.get("partecipanti") or []):
         return False
     partecipanti = ", ".join(stato.get("partecipanti") or [])
     frase = (

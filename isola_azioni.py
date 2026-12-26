@@ -178,11 +178,10 @@ def _scrivi_matrice(percorso: Optional[Path], dati: Dict[str, Any]) -> bool:
 
 
 def leggi_attivita_condivisa(uploads_dir: Any) -> Dict[str, Any]:
-    """Stato residuo dell'attivita' condivisa aperta, oppure {}.
+    """Stato residuo condiviso ancora attivo, oppure {}.
 
-    Lettura sola: nessuna scrittura, nessuna interpretazione. Il campo
-    mancante o illeggibile torna {} (nessuna attivita' aperta), cosi'
-    il comportamento di H24 resta identico a prima della modifica.
+    I residui marcati come interrotti restano nella matrice come traccia,
+    ma non vengono più presentati al Planner come attività da proseguire.
     """
     dati = _leggi_matrice(_percorso_stato(uploads_dir))
     residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
@@ -212,23 +211,19 @@ def chiudi_attivita_condivisa(uploads_dir: Any, motivo: str = "") -> bool:
 
 
 def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
-    """Registra che Emi ha avviato un'ATTIVITA' DIVERSA (0.10.1).
+    """Segna come interrotta un'attività superata da un nuovo obiettivo.
 
-    NON chiude l'attivita' condivisa: la conserva per intero e aggiunge
-    al residuo il campo "passaggio" con l'obiettivo della nuova attivita'
-    e il momento. La chiusura resta UNA sola via: la dichiarazione
-    esplicita di Emi (isola_controllore.dichiara_conclusione).
-
-    Nessuna chiave di stato nuova, nessun file nuovo: stesso file, stessa
-    chiave, un campo in piu'. Se non c'e' nessuna attivita' aperta non fa
-    nulla (False) — non si apre un'attivita' da un passaggio.
+    Non la dichiara conclusa: conserva il residuo e il motivo nella stessa
+    chiave persistente, ma la esclude dai contesti delle attività attive.
+    Una pausa o una semplice prosecuzione non chiamano questa funzione.
     """
     percorso = _percorso_stato(uploads_dir)
     if percorso is None:
         return False
     dati = _leggi_matrice(percorso)
     residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
-    if not isinstance(residuo, dict) or not residuo:
+    if (not isinstance(residuo, dict) or not residuo
+            or residuo.get("stato") == "interrotta"):
         return False
     nuovo_residuo = dict(residuo)
     momento = utc_now()
@@ -734,7 +729,9 @@ class IsolaActionEngine:
                     self.uploads_dir, f"spostamento in {etichetta}"
                 )
             interrompi_interazione_corporea_per_spostamento(
-                self.uploads_dir, etichetta
+                self.uploads_dir,
+                etichetta,
+                isola_precedente.group(1).strip() if isola_precedente else "",
             )
         except Exception:  # noqa: BLE001 — il movimento resta valido
             LOGGER.exception("Riconciliazione attività dopo il movimento fallita")
