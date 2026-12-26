@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.6
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.7
 # =====================================================================
+# 0.19.7 — INIZIATIVA FISICA DI ISOLA DURANTE LA CHAT
+#   Valuta separatamente l'intenzione concreta scelta da Isola, senza
+#   attribuirla a Emi né confonderla con la decisione libera AFK.
 # 0.19.6 — ESEMPI ESPLICITI DI MOVIMENTO CONDIVISO
 #   Riconosce gli inviti al plurale come spostamento di entrambi.
 # 0.19.5 — ETICHETTE FEDELI PER I RESIDUI CONDIVISI
@@ -189,7 +192,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.6"
+PLANNER_VERSION = "v0.19.7"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -390,7 +393,7 @@ def _ultimi_caratteri(testo: str, limite: int) -> str:
     return coda.strip()
 
 
-PLAN_SYSTEM_PROMPT = """Valuta se l'ingresso chiede davvero a Isola un gesto fisico nel suo mondo. Ricevi uno di tre ingressi: (a) messaggio di Emi, richiesta oppure annuncio/informazione; (b) percezione ambientale; (c) iniziativa autonoma di Isola. Non presumere che ogni ingresso sia una richiesta: identifica il soggetto dell'azione e a chi è rivolto l'invito. Decidi se Isola è stata invitata o ha scelto liberamente un gesto fisico.
+PLAN_SYSTEM_PROMPT = """Valuta se l'ingresso richiede o propone davvero a Isola un gesto fisico nel suo mondo. Ricevi uno di quattro ingressi: (a) messaggio di Emi, richiesta oppure annuncio/informazione; (b) percezione ambientale; (c) iniziativa autonoma di Isola nel tempo libero; (d) intenzione fisica concreta che Isola ha già scelto durante la chat. Non presumere che ogni ingresso sia una richiesta: identifica il soggetto dell'azione e a chi è rivolto l'invito. Distingui la decisione già presa da Isola dalla verifica di fattibilità del gesto.
 
 AZIONI FISICHE
 Sono azioni le richieste esplicite di compiere un gesto nel mondo fisico: muoversi, portare, preparare, aprire, pulire, cercare, sistemare, accendere, spostare o manipolare oggetti; oppure ispezionare un elemento concreto quando serve davvero un gesto (per esempio controllare una porta o cercare un oggetto).
@@ -419,9 +422,10 @@ REGOLE DEL PIANO
 - 5-10 passi per azioni ordinarie, 3-5 per verifiche; fino a 24 per un giro lungo, senza troncare il percorso. Ogni passo è una sola azione concreta, in prima persona, presente, voce femminile di Isola, sensoriale.
 - PRESENZA: lo stato fornito indica se Emi è nella tua stanza, in un'altra stanza o se la presenza è ignota. Se è nella tua stanza non spostarti per raggiungerlo. Se è altrove non dedurne la stanza. In casa vivete soltanto Emi e Isola: passi o rumori chiaramente prodotti da una persona possono essere attribuiti con probabilità a Emi; se ha appena annunciato che sta andando nella stanza da cui provengono, riconosci che probabilmente sono i suoi passi. Non inventare cosa stia facendo né una posizione ignota.
 - PERCEZIONI: un rumore è informazione, non richiesta né invito automatico a indagare. Comprendilo usando la conversazione recente e il fatto che in casa ci siete soltanto voi due. Riconoscere la probabile origine è distinto dallo scegliere di agire. Puoi restare e continuare la tua attività, non fare nulla, oppure raggiungere Emi perché desideri stare con lui/fargli compagnia. Non andare a identificare chi cammina o verificare una presenza sconosciuta; non attribuire al rumore volontà o richieste di Emi. Se ti muovi, l'obiettivo esprime il desiderio di compagnia, mai un'indagine. Ogni azione resta dentro casa, senza pericoli o uscite.
-- INIZIATIVA AUTONOMA: nessuno ha chiesto nulla. Decidi liberamente se fare UNA attività semplice e breve adatta all'ora oppure nulla. Usa ora, fascia, posizione e stato di presenza forniti. Rispetta la presenza senza trasformarla in obbligo di restare o muoverti. Resta in casa, non disturbare Emi, non inventare bisogni fisiologici o emergenze.
+- INIZIATIVA AUTONOMA AFK: nessuno ha chiesto nulla. Decidi liberamente se fare UNA attività semplice e breve adatta all'ora oppure nulla. Usa ora, fascia, posizione e stato di presenza forniti. Rispetta la presenza senza trasformarla in obbligo di restare o muoverti. Resta in casa, non disturbare Emi, non inventare bisogni fisiologici o emergenze.
+- INIZIATIVA FISICA GIÀ SCELTA DA ISOLA DURANTE LA CHAT: ricevi una descrizione concreta e immediata dell'azione che Isola ha appena deciso di compiere. Non è una richiesta di Emi e non è una nuova decisione AFK: non inventare un'attività alternativa e non rimettere in discussione il desiderio già espresso. Valuta soltanto se il gesto è fisicamente chiaro, fattibile, coerente con posizione e presenza e compatibile con lo Statuto. Se lo è, genera i passi necessari; se la descrizione è vaga, non immediata, non fisica o non eseguibile, restituisci azione=false. Non annunciare l'arrivo: il motore aggiorna la posizione solo dopo il passo muovi completato.
 - PARTENZA E MOVIMENTI: la posizione fornita è quella reale di Isola e il punto di partenza. Azioni locali (prendere, posare, usare, aprire, guardare, cercare, parlare, aspettare) avvengono nella stanza attuale e non spostano Isola. Usa intent "muovi" solo per un cambio reale di stanza, indicando in "luogo" la destinazione. Ogni cambio di stanza richiesto deve avere un proprio passo "muovi" nell'ordine corretto; non basta citarlo nel testo o nella conclusione. Per le azioni locali "luogo" indica solo la stanza e può essere vuoto. Se la posizione non è fornita/riconosciuta, non inventarla: lascia "luogo" vuoto per azioni locali e indica solo la destinazione richiesta per un movimento.
-- ORIGINE: le etichette distinguono "Messaggio di Emi", "Percezione ambientale" e "INIZIATIVA AUTONOMA DI ISOLA". Il messaggio di Emi può essere annuncio o richiesta; la percezione non è un messaggio di Emi; l'iniziativa è una scelta interna. Non confonderle.
+- ORIGINE: le etichette distinguono "Messaggio di Emi", "Percezione ambientale", "INIZIATIVA AUTONOMA DI ISOLA" e "INIZIATIVA FISICA DI ISOLA DURANTE LA CHAT". Il messaggio di Emi può essere annuncio o richiesta; la percezione non è un messaggio di Emi; l'iniziativa AFK è una scelta libera; l'iniziativa chat è un gesto concreto già scelto da Isola, da verificare per fattibilità. Non confonderle.
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" sono brevi o vuoti. Le stanze ammesse sono: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" è destinazione fisica solo con intent "muovi"; negli altri casi descrive il luogo dell'azione e non sposta Isola. Un "muovi" senza destinazione non sposta Isola. Se il testo dice che Isola entra, torna, raggiunge o si sposta in un'altra stanza, deve esserci il corrispondente passo "muovi".
@@ -882,10 +886,11 @@ class IsolaPlanner:
         # "posizione" resta la posizione di Isola (punto di partenza).
         # "positions" contiene lo stato di presenza verificato, senza
         # rivelare la stanza di Emi quando le due posizioni sono diverse.
-        # Tre modalita' esplicite di ingresso (docs/VERIFICA.md sez.18, 59):
-        #   origine="Emi"        -> messaggio di Emi (annuncio o richiesta)
-        #   origine="iniziativa" -> FASE H24-1: iniziativa autonoma di Isola
-        #   altro                -> percezione ambientale (rumore)
+        # Quattro modalità di ingresso:
+        #   origine="Emi"             -> messaggio di Emi (annuncio o richiesta)
+        #   origine="iniziativa"      -> iniziativa libera di Isola nel tempo libero
+        #   origine="iniziativa_chat" -> gesto concreto già scelto da Isola in chat
+        #   altro                     -> percezione ambientale (rumore)
         # In nessun caso l'ingresso va confuso con una richiesta di Emi.
         system = self._system_per_compito(PLAN_SYSTEM_PROMPT, persona=persona)
         valuta_conclusione_condivisa = bool(
@@ -942,20 +947,33 @@ class IsolaPlanner:
         if origine == "Emi":
             user += f"Messaggio di Emi (può essere una richiesta oppure un semplice annuncio):\n{_clip(message, 600)}"
         elif origine == "iniziativa":
-            # FASE H24-1 — iniziativa autonoma: NON una richiesta di Emi
-            # e NON una percezione ambientale. Ora, fascia e posizione
-            # (gia' sopra) sono il contesto; la scelta e' libera.
+            # Iniziativa AFK libera: NON una richiesta di Emi e NON una
+            # decisione fisica già presa durante la conversazione.
             adesso = time.localtime()
             user += (
-                "INIZIATIVA AUTONOMA DI ISOLA — NON è una richiesta di Emi: "
-                "nessuno ha chiesto niente, Emi non sa nemmeno che sta per "
-                "fare qualcosa.\n"
+                "INIZIATIVA AUTONOMA DI ISOLA NEL TEMPO LIBERO — NON è una "
+                "richiesta di Emi: nessuno ha chiesto niente.\n"
                 f"Adesso: {time.strftime('%H:%M', adesso)} — "
                 f"{fascia_giornata(adesso.tm_hour)}.\n"
                 "Decidi tu, in piena libertà, se va fatto qualcosa: una sola "
                 "attività semplice e breve che va bene a quest'ora, oppure "
                 'nessuna ("azione": false — è una risposta perfetta).\n'
                 f"Spunto di Isola:\n{_clip(message, 600)}"
+            )
+        elif origine == "iniziativa_chat":
+            # La scelta fisica è già stata formulata da Isola nella chat.
+            # Il Planner verifica fattibilità e produce il piano, senza
+            # attribuire l'intenzione a Emi o inventare un'attività diversa.
+            user += (
+                "INIZIATIVA FISICA DI ISOLA DURANTE LA CHAT — NON è una "
+                "richiesta di Emi. Isola ha già scelto questo gesto concreto "
+                "e immediato; valuta la sua fattibilità, la coerenza con la "
+                "posizione e la presenza e lo Statuto. Se il gesto è chiaro "
+                "e fattibile, genera il piano. Se è vago, non immediato, non "
+                "fisico o non eseguibile, restituisci azione=false. Non "
+                "sostituirlo con un'altra attività e non fingere che sia già "
+                "stato compiuto.\n"
+                f"Intenzione scelta da Isola:\n{_clip(message, 600)}"
             )
         else:
             # FASE 3 — NON e' un messaggio di Emi: e' una PERCEZIONE (un
