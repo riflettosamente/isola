@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `f2b65af7979b5ae43253b874586d4ee75961e4ab` su `main`.
+- Snapshot del codice analizzato: commit `fcb71179db48bd6a2610cb654ddf1593527e1e68` su `main`.
 
 PASSAGGIO 166 — RICONOSCIMENTO TOLLERANTE DEL MARCATORE DEL RITRATTO
 
@@ -35,9 +35,10 @@ alla fine del system prompt, dopo i contesti aggiuntivi, e rimuove
 il marcatore anche quando non è in prima posizione. Nessuna seconda
 chiamata LLM; `base.jpg` resta il fallback per scelte non valide.
 
-La verifica sintattica e i controlli statici sono riportati nel
-Passaggio 166 di `VERIFICA.md`; la prova Qt e il runtime Windows/
-LM Studio richiedono ancora il PC locale.
+I controlli statici testuali sono riportati nel Passaggio 166 di
+`VERIFICA.md`. Non sono stati eseguiti `py_compile`, `ast.parse`, test
+automatici, Qt/UI o runtime Windows/LM Studio; la prova end-to-end
+richiede ancora il PC locale.
 
 IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
