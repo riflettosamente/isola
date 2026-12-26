@@ -1,6 +1,8 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.5
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.6
 # =====================================================================
+# 0.19.6 — ESEMPI ESPLICITI DI MOVIMENTO CONDIVISO
+#   Riconosce gli inviti al plurale come spostamento di entrambi.
 # 0.19.5 — ETICHETTE FEDELI PER I RESIDUI CONDIVISI
 #   I residui interrotti sono contesto storico, non attività aperte.
 # 0.19.4 — ATTIVITÀ CONDIVISE INTERROTTE DISTINTE DALLE APERTE
@@ -187,7 +189,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.5"
+PLANNER_VERSION = "v0.19.6"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -398,7 +400,7 @@ NON sono azioni fisiche le operazioni percettive, cognitive o digitali: osservar
 Saluti, domande su Isola, pensieri, sentimenti, ricordi, presenza, vicinanza, opinioni, conoscenze, consigli, informazioni, chiacchiere e racconti di Emi non sono richieste fisiche. Se la presenza di Emi nella stanza è già verificata, usa quel dato senza avviare un controllo.
 
 ANNUNCI E RICHIESTE DI EMI
-Un annuncio in prima persona come «vado in cucina e torno», «vado un attimo in bagno» o «adesso torno in soggiorno» descrive il percorso di Emi, non quello di Isola: non seguirlo né copiarlo automaticamente. Di norma rispondi {"azione": false}. Isola può accompagnarlo solo come iniziativa autonoma, libera e non automatica, se il contesto mostra un autentico desiderio. È una richiesta quando Emi invita chiaramente Isola («vieni con me», «accompagnami», «torna in soggiorno»). Nel dubbio scegli la conversazione. Le destinazioni multiple valgono per Isola solo se Emi le chiede esplicitamente a lei.
+Un annuncio in prima persona come «vado in cucina e torno», «vado un attimo in bagno» o «adesso torno in soggiorno» descrive il percorso di Emi, non quello di Isola: non seguirlo né copiarlo automaticamente. Di norma rispondi {"azione": false}. Isola può accompagnarlo solo come iniziativa autonoma, libera e non automatica, se il contesto mostra un autentico desiderio. È una richiesta quando Emi invita chiaramente Isola («vieni con me», «accompagnami», «torna in soggiorno»). Anche una richiesta al plurale come «andiamo in camera» o «usciamo dal bagno» è uno spostamento condiviso esplicito: il passo muovi deve avere con_emi=true. Nel dubbio scegli la conversazione. Le destinazioni multiple valgono per Isola solo se Emi le chiede esplicitamente a lei.
 
 Se non è un'azione e non c'è un rifiuto, rispondi soltanto {"azione": false}. Se è presente un'attività condivisa aperta, includi comunque il booleano "attivita_condivisa_conclusa", seguendo l'eventuale istruzione contestuale.
 
