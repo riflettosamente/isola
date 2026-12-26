@@ -5,6 +5,11 @@
 **Ultimo passaggio codice:** Passaggio 162, riconciliazione di posizioni, stato corporeo e attività condivise.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
+## Materiali per l'identità visiva di Isola (26-12-2026)
+
+- Creata `volto/README.md` come punto di raccolta per i candidati, il futuro ritratto canonico, le componenti modulari e le espressioni.
+- Il volto canonico non è ancora stato scelto; non sono presenti immagini definitive e non è stata modificata l'applicazione.
+
 ## Passaggio 162 — riconciliazione di posizioni, stato corporeo e attività condivise (26-12-2026)
 
 - `isola_posizioni.py` **0.9.1**: le attività corporee nuove registrano nella matrice persistente `attivita_corporea` la stanza d'origine e il timestamp UTC. La riga testuale preesistente resta compatibile. La conclusione esplicita rimuove i metadati; un movimento che lascia la stanza d'origine marca l'attività come interrotta, senza dichiararla conclusa. Per le attività legacy prive di metadati viene usata la stanza immediatamente precedente al movimento.
