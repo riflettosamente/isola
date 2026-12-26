@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.50
+version: 1.8.51
+
+1.8.51 — INVALIDAZIONE ESPLICITA DEI COLLEGAMENTI DELLA SCALETTA
+  I blocchi precedenti non vengono riutilizzati quando i metadati dichiarano
+  esplicitamente la loro invalidazione, anche se gli hash coincidono.
 
 1.8.50 — ETICHETTE FEEDBACK REVISIONE MIRATA/INTEGRALE
   Il pannello Attività usa l'operazione comunicata dal worker e non descrive
@@ -3292,7 +3296,11 @@ class FinestraQt(QMainWindow):
         impronta_corrente = hashlib.sha256(manoscritto.encode("utf-8")).hexdigest()
         grezzi = metadati.get("blocchi_sezione_manoscritto")
         blocchi_validi = []
-        if impronta_attesa == impronta_corrente and isinstance(grezzi, list):
+        if (
+            metadati.get("blocchi_sezione_invalidati") is not True
+            and impronta_attesa == impronta_corrente
+            and isinstance(grezzi, list)
+        ):
             for voce in grezzi:
                 if not isinstance(voce, dict):
                     continue
