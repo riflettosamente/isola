@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `d59d8aabe7e67f6d82611b232b964341ae62422e` su `main`.
+- Snapshot del codice analizzato: commit `c27b08af02eec7b082e45ed393192dd918da8e94` su `main`.
 
 IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
@@ -49,7 +49,7 @@ nell'archivio locale e non vengono sincronizzate con GitHub.
 
 Verifica statica testuale dopo refetch; non eseguiti `py_compile`,
 `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
-Commit codice: `d59d8aabe7e67f6d82611b232b964341ae62422e`.
+Commit codice: `c27b08af02eec7b082e45ed393192dd918da8e94`.
 Blob conversazione: `bf88971781cc1f4acc5ced1cb1ff207c20f7aab2`;
 blob Qt: `3ae7512aaa1cec9c58a6c449f92738e48b56430e`.
 
