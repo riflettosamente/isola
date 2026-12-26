@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `3d6f7f4b5ead88ef86b34201aebf6157f447c24a` (Passaggio 168).
+**Snapshot codice aggiornato:** `25e5921b13eca595955361bfb051f0bb51f5ff4c` (Passaggio 168).
 **Ultimo passaggio codice:** Passaggio 168, scelta semantica del ritratto e risoluzione locale delle immagini.
 
 ## Passaggio 168 — scelta semantica e risoluzione locale dei ritratti (26-12-2026)
@@ -11,7 +11,7 @@
 - I marcatori legacy contenenti un nome file completo restano compatibili, ma il nuovo prompt non comunica a Gemma nomi o inventario delle immagini. Non viene introdotta una seconda chiamata LLM.
 - La coda delle risposte animate conserva insieme testo e ritratto selezionato, così il reset dello stato del turno non altera le risposte in attesa. Lo stato viene riportato a `base.jpg` dopo la creazione del blob, sia nel percorso streaming sia nei percorsi animato e non animato. Layout, posizione a sinistra e dimensione 200 × 200 px non sono stati modificati.
 - Verifiche statiche testuali dopo refetch GitHub: controllati prompt senza scansione/elenco, formato del marcatore semantico, pulizia globale, risoluzione confinata alla cartella, supporto dei tre formati, corrispondenza delle radici con cifre finali, rotazione delle varianti, fallback, compatibilità legacy, conservazione del ritratto nella coda e reset per turno. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve prova end-to-end con Gemma4 locale e immagini reali.
-- Commit codice: `3d6f7f4b5ead88ef86b34201aebf6157f447c24a`. Blob: `isola_conversazione.py` `1d1ba97abbedae60a0f7c2cd631d90e821832a18`; `isola_finestra_qt_modificato.py` `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5`.
+- Commit codice: `25e5921b13eca595955361bfb051f0bb51f5ff4c`. Blob: `isola_conversazione.py` `1d1ba97abbedae60a0f7c2cd631d90e821832a18`; `isola_finestra_qt_modificato.py` `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5`.
 
 
 ## Passaggio 167 — iniziative fisiche di Isola durante la chat (26-12-2026)
