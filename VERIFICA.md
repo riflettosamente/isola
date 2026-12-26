@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `f2b65af7979b5ae43253b874586d4ee75961e4ab` (Passaggio 165).
+**Snapshot codice aggiornato:** `fcb71179db48bd6a2610cb654ddf1593527e1e68` (Passaggio 166).
 **Ultimo passaggio codice:** Passaggio 165, selezione aperta dei ritratti JPG tramite il significato del nome file.
 
 ## Passaggio 166 — riconoscimento tollerante del marcatore (26-12-2026)
@@ -9,7 +9,7 @@
 - `isola_finestra_qt_modificato.py` **1.8.55**: il parser non decide più immediatamente `base.jpg` quando il primo token non è il marcatore. Cerca `[[ISOLA_AVATAR:...]]` anche dopo un frammento iniziale di testo e conserva la coda fra token per riconoscere il marcatore spezzato. Quando lo trova, lo rimuove dal flusso visibile e aggiorna il ritratto del fumetto anche se è già stato creato.
 - `isola_conversazione.py` **0.5.51**: l'istruzione di selezione del ritratto viene aggiunta in fondo al system prompt, dopo i contesti corporei e di presenza. La pulizia rimuove il marcatore anche se Gemma lo colloca dopo un breve testo iniziale.
 - Nessuna seconda chiamata LLM; `base.jpg` resta il fallback per nomi non validi o non disponibili.
-- Verifiche previste: refetch GitHub, controlli statici mirati e compilazione sintattica. Il test Qt e la prova runtime con LM Studio restano da eseguire sul PC locale.
+- Controlli statici testuali dopo refetch: ricerca del marcatore anche dopo testo iniziale, gestione del marcatore spezzato fra token, aggiornamento del ritratto già mostrato, rimozione del marcatore dal testo finale e posizione dell'istruzione in fondo al system prompt. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
 ## Identità visiva di Isola (26-12-2026)
