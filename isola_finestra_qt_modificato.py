@@ -4129,8 +4129,8 @@ class FinestraQt(QMainWindow):
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
-                or len(nome) > 128 or "\\n" in nome or "\\r" in nome
-                or "]]" in nome or "/" in nome or "\\\\" in nome
+                or len(nome) > 128 or "\n" in nome or "\r" in nome
+                or "]]" in nome or "/" in nome or "\\" in nome
             ):
                 return None
 
@@ -4188,7 +4188,7 @@ class FinestraQt(QMainWindow):
             migliore = []
             punteggio_migliore = 0.0
             for percorso in candidati:
-                termini_file = parole(re.sub(r"\\d+", " ", percorso.stem))
+                termini_file = parole(re.sub(r"\d+", " ", percorso.stem))
                 if not termini_file:
                     continue
                 punteggio = 0.0
