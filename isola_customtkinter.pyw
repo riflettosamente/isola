@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.63
+version: 1.8.64
+
+1.8.64 — CHIUSURA ESPLICITA DELLE ATTIVITÀ CONDIVISE
+  La porta operativa comprende anche la dichiarazione esplicita di fine
+  dell'attività condivisa attualmente aperta, senza rivalutare ogni chat.
+
 
 1.8.63 — PORTA OPERATIVA DALLA CHAT
   Registra richiedi_azione soltanto quando Pianificatore e motore azioni
@@ -3716,20 +3721,24 @@ def costruisci(
 
         conversazione.registra_strumento(
             "richiedi_azione",
-            "Usa questo strumento soltanto quando Emi formula una richiesta "
-            "diretta, concreta e attuale di compiere un gesto nel mondo fisico: "
-            "muoversi, raggiungere un luogo, prendere, portare, aprire, spostare "
-            "o manipolare un oggetto, oppure effettuare un'ispezione fisica. "
-            "NON usarlo per saluti, domande, pensieri, sentimenti, chiacchiere, "
-            "richieste digitali o cognitive, desideri non immediati, ipotesi, "
-            "racconti o annunci di azioni compiute da Emi. Nel dubbio continua "
-            "la conversazione normale. La chiamata non esegue nulla: consegna "
-            "il messaggio originale al Controllore, che chiederà al Pianificatore "
-            "una valutazione separata.",
+            "Usa questo strumento quando Emi formula una richiesta diretta, "
+            "concreta e attuale di compiere un gesto nel mondo fisico: muoversi, "
+            "raggiungere un luogo, prendere, portare, aprire, spostare o "
+            "manipolare un oggetto, oppure effettuare un'ispezione fisica. "
+            "Usalo anche quando Emi dichiara esplicitamente che l'attività "
+            "condivisa attualmente in corso è terminata. In quest'ultimo caso "
+            "non confondere una dichiarazione con una domanda, una negazione, "
+            "un'ipotesi o un riferimento alla fine di un oggetto o evento diverso. "
+            "NON usarlo per saluti, domande ordinarie, pensieri, sentimenti, "
+            "chiacchiere, richieste digitali o cognitive, desideri non immediati, "
+            "ipotesi, racconti o annunci di azioni compiute da Emi. Nel dubbio "
+            "continua la conversazione normale. La chiamata non esegue nulla: "
+            "consegna il messaggio originale al Controllore, che chiederà al "
+            "Pianificatore una valutazione separata.",
             {
                 "tipo": {
                     "type": "string",
-                    "enum": ["movimento", "manipolazione", "ispezione", "altro"],
+                    "enum": ["movimento", "manipolazione", "ispezione", "conclusione_attivita", "altro"],
                     "description": "Categoria generale del gesto fisico richiesto.",
                 },
                 "descrizione": {
