@@ -1,6 +1,6 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.15  
+**Versione:** 1.0.16  
 **Aggiornata:** 26-12-2026 (separazione conversazione e azioni operative)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
@@ -8,13 +8,13 @@ Questo documento è il registro operativo condiviso del progetto. Distingue codi
 
 ## Stato operativo corrente — 26-12-2026
 
-Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `e1cfd93204a88189554fb33ab028cc3289d39f7f`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
+Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `b7b8e1c6b0b18ba0e72aba667d35ba4560697600`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
 
 ### Versioni correnti dei moduli principali
 
 | Modulo | Versione | Stato |
 |---|---:|---|
-| `isola_customtkinter.pyw` | 1.8.64 | Shell, avvio e coordinamento UI |
+| `isola_customtkinter.pyw` | 1.8.65 | Shell, avvio e coordinamento UI |
 | `isola_controllore.py` | 1.8.21 | Coordinamento, handoff operativo, AFK e report |
 | `isola_finestra_qt_modificato.py` | 1.8.50 | Finestra PySide6 e pannelli |
 | `isola_pianificatore.py` | 0.19.2 | Decisioni affidate a Gemma |
