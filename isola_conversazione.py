@@ -546,7 +546,7 @@ class Conversazione:
                 (
                     p for p in cartella.iterdir()
                     if p.is_file()
-                    and re.fullmatch(r"base[0-9]*\\.jpg", p.name, re.IGNORECASE)
+                    and re.fullmatch(r"base[0-9]*\.jpg", p.name, re.IGNORECASE)
                 ),
                 key=lambda p: (p.name.lower() != "base.jpg", p.name.lower()),
             )
@@ -568,9 +568,9 @@ class Conversazione:
             righe.append(
                 f"- {immagine.name}: {descrizione or 'nessuna descrizione disponibile'}"
             )
-        elenco = "\\n".join(righe)
+        elenco = "\n".join(righe)
         return (
-            "\\n\\n[Scelta del ritratto per questa risposta]\\n"
+            "\n\n[Scelta del ritratto per questa risposta]\n"
             "Prima di scrivere la risposta, scegli un'immagine tra quelle "
             "effettivamente disponibili qui sotto. Considera il tono e "
             "l'emozione che vuoi comunicare nel messaggio. Le descrizioni "
@@ -580,7 +580,7 @@ class Conversazione:
             "risposta emetti esattamente un marcatore nel formato "
             "[[ISOLA_AVATAR:nomefile.jpg]], usando un nome dell'elenco, poi "
             "vai a capo e scrivi normalmente. Il marcatore è un dato tecnico: "
-            "non spiegarlo, non ripeterlo e non inserirlo nel testo visibile.\\n"
+            "non spiegarlo, non ripeterlo e non inserirlo nel testo visibile.\n"
             + elenco
         )
 
@@ -2132,6 +2132,10 @@ class Conversazione:
             out["motivo"] = "risposta vuota (turno non concluso)"
             return out
 
+        contenuto = re.sub(
+            r"^\s*\[\[ISOLA_AVATAR:[^\r\n]{1,128}\]\]\s*",
+            "", contenuto, count=1,
+        )
         if not contenuto:
             out["motivo"] = "risposta vuota"
             return out
