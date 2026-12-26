@@ -1415,11 +1415,7 @@ class FinestraQt(QMainWindow):
                     self._avatar_selezionato_turno = nome
                 else:
                     self._avatar_selezionato_turno = "base.jpg"
-                testo = self._avatar_marker_buffer[fine + 2:]
-                if testo.startswith("\\r\\n"):
-                    testo = testo[2:]
-                elif testo.startswith("\\n"):
-                    testo = testo[1:]
+                testo = self._avatar_marker_buffer[fine + 2:].lstrip()
                 self._avatar_marker_buffer = ""
                 self._avatar_marker_deciso = True
             else:
