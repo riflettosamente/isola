@@ -4293,6 +4293,19 @@ class Controllore:
         contesto_autobiografico = str(
             esito_chat.get("_contesto_autobiografico") or ""
         )
+        def _chat_finale(
+            _testo: Optional[str] = None,
+            *, contesto_decisione: str = "", episode_id: str = ""
+        ) -> dict[str, Any]:
+            return self._chat(
+                _testo if _testo is not None else testo,
+                contesto_decisione=contesto_decisione,
+                episode_id=episode_id,
+                messaggio_gia_salvato=True,
+                abilita_handoff_operativo=False,
+                contesto_autobiografico_override=contesto_autobiografico,
+            )
+
         richiesta_handoff = esito_chat.get("_richiesta_operativa")
         richiesta_handoff = (
             richiesta_handoff if isinstance(richiesta_handoff, dict) else {}
@@ -4335,20 +4348,6 @@ class Controllore:
             "avvio valutazione del Pianificatore",
             bool(esito_chat.get("handoff_argomenti_validi")),
         )
-
-        def _chat_finale(
-            _testo: Optional[str] = None,
-            *, contesto_decisione: str = "", episode_id: str = ""
-        ) -> dict[str, Any]:
-            return self._chat(
-                _testo if _testo is not None else testo,
-                contesto_decisione=contesto_decisione,
-                episode_id=episode_id,
-                messaggio_gia_salvato=True,
-                abilita_handoff_operativo=False,
-                contesto_autobiografico_override=contesto_autobiografico,
-            )
-
 
         # 0.8.0 — ATTIVITA' CONDIVISA: prima aggiorna il residuo
         # dall'episodio operativo corrente, poi lo passa a Gemma.
