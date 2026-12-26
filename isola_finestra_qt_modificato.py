@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.54
+version: 1.8.55
+
+1.8.55 — RICONOSCIMENTO DEL MARCATORE ANCHE DOPO TESTO INIZIALE
+  Il parser cerca il marcatore in tutta la risposta, anche se Gemma
+  emette prima del marcatore un frammento di testo. Il marcatore viene
+  rimosso e il ritratto del blob aggiornato anche a streaming avviato.
 
 1.8.54 — SCELTA APERTA DEI RITRATTI DURANTE LO STREAM
   Il marcatore iniziale accetta qualsiasi nome .jpg presente direttamente
@@ -1396,39 +1401,61 @@ class FinestraQt(QMainWindow):
                                 provenienza)
 
     def _su_token(self, testo: str) -> None:
-        """Rimuove il marcatore iniziale del ritratto prima di mostrare i token."""
+        """Cerca e rimuove il marcatore anche se preceduto da testo."""
         if not testo or self._chiuso:
             return
         if not self._avatar_marker_deciso:
             self._avatar_marker_buffer += testo
             prefisso = "[[ISOLA_AVATAR:"
-            spazi = len(self._avatar_marker_buffer) - len(
-                self._avatar_marker_buffer.lstrip()
-            )
-            candidato = self._avatar_marker_buffer[spazi:]
-            if prefisso.startswith(candidato):
-                return
-            if candidato.startswith(prefisso):
-                fine_relativo = candidato.find("]]")
-                if fine_relativo < 0:
-                    return
-                fine = spazi + fine_relativo
-                nome = self._avatar_marker_buffer[
-                    spazi + len(prefisso):fine
-                ].strip()
-                percorso_avatar = self._percorso_avatar_locale(nome)
-                self._avatar_selezionato_turno = (
-                    percorso_avatar.name if percorso_avatar is not None
-                    else "base.jpg"
+            inizio = self._avatar_marker_buffer.find(prefisso)
+            if inizio >= 0:
+                fine = self._avatar_marker_buffer.find(
+                    "]]", inizio + len(prefisso)
                 )
-                testo = self._avatar_marker_buffer[fine + 2:].lstrip()
-                self._avatar_marker_buffer = ""
-                self._avatar_marker_deciso = True
+                if fine < 0:
+                    # Il marcatore può essere diviso fra più token.
+                    # Il testo precedente è già completo e può essere mostrato.
+                    testo = self._avatar_marker_buffer[:inizio]
+                    self._avatar_marker_buffer = self._avatar_marker_buffer[inizio:]
+                else:
+                    nome = self._avatar_marker_buffer[
+                        inizio + len(prefisso):fine
+                    ].strip()
+                    percorso_avatar = self._percorso_avatar_locale(nome)
+                    self._avatar_selezionato_turno = (
+                        percorso_avatar.name if percorso_avatar is not None
+                        else "base.jpg"
+                    )
+                    testo = (
+                        self._avatar_marker_buffer[:inizio]
+                        + self._avatar_marker_buffer[fine + 2:]
+                    )
+                    self._avatar_marker_buffer = ""
+                    self._avatar_marker_deciso = True
+
+                    # Se il fumetto è già nato, aggiorna il suo ritratto.
+                    fumetto = self._fumetto_stream
+                    avatar_corrente = (
+                        getattr(fumetto, "_avatar_widget", None)
+                        if fumetto is not None else None
+                    )
+                    if avatar_corrente is not None:
+                        avatar_nuovo = self._avatar_isola(
+                            self._avatar_selezionato_turno
+                        )
+                        if avatar_nuovo is not None:
+                            pixmap = avatar_nuovo.pixmap()
+                            if pixmap is not None and not pixmap.isNull():
+                                avatar_corrente.setPixmap(pixmap)
+                            avatar_nuovo.deleteLater()
             else:
-                testo = self._avatar_marker_buffer
-                self._avatar_marker_buffer = ""
-                self._avatar_marker_deciso = True
-                self._avatar_selezionato_turno = "base.jpg"
+                # Conserva la coda necessaria a riconoscere il marcatore
+                # anche quando il modello lo divide fra token successivi.
+                conserva = len(prefisso) - 1
+                if len(self._avatar_marker_buffer) <= conserva:
+                    return
+                testo = self._avatar_marker_buffer[:-conserva]
+                self._avatar_marker_buffer = self._avatar_marker_buffer[-conserva:]
         if not testo:
             return
         self._token_buffer += testo
