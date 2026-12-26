@@ -1,17 +1,17 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `7ec808e2387905354fe277ecd3782c84eb033e5e` (Passaggio 171).
+**Snapshot codice aggiornato:** `6b6a3063fa2cee254a6a325a7a153cd972f4342c` (Passaggio 171).
 **Ultimo passaggio codice:** Passaggio 171, descrizione libera e ricerca locale dei ritratti.
 
 ## Passaggio 171 — descrizione libera e ricerca locale dei ritratti (26-12-2026)
 
-- `isola_conversazione.py` **0.5.56**: il prompt non scansiona la cartella e non comunica a Gemma nomi, inventari o categorie di immagini. Chiede a Gemma di interpretare la risposta e il contesto, quindi produrre una breve descrizione visiva naturale, anche composta da più parole, nel marker tecnico.
-- `isola_finestra_qt_modificato.py` **1.8.57**: il resolver riceve la descrizione libera e cerca esclusivamente nei file JPG, JPEG e PNG presenti direttamente in `uploads/volto`. Normalizza accenti e parole, ignora i numeri di variante e confronta i termini con una similarità ortografica approssimata. Non contiene un vocabolario di emozioni o una tabella di sinonimi.
+- `isola_conversazione.py` **0.5.57**: il prompt non scansiona la cartella e non comunica a Gemma nomi, inventari o categorie di immagini. Chiede a Gemma di interpretare la risposta e il contesto, quindi produrre una breve descrizione visiva naturale, anche composta da più parole, nel marker tecnico. Il gesto, l'azione o la posa più caratterizzante viene indicata per prima.
+- `isola_finestra_qt_modificato.py` **1.8.58**: il resolver riceve la descrizione libera e cerca esclusivamente nei file JPG, JPEG e PNG presenti direttamente in `uploads/volto`. Normalizza accenti e parole, ignora i numeri di variante e confronta i termini con una similarità ortografica approssimata e attribuisce più peso al primo termine, che descrive il gesto o l'azione principale. Non contiene un vocabolario di emozioni o una tabella di sinonimi.
 - Il candidato con il punteggio lessicale migliore viene mostrato; le varianti a pari punteggio ruotano in ordine stabile. Se non emerge una corrispondenza sufficientemente forte, viene usato `base.jpg` (con fallback già previsto per JPEG/PNG). I marcatori legacy con nome file completo restano compatibili. Il marker continua a essere rimosso prima del salvataggio in memoria.
 - La corrispondenza locale è lessicale e approssimata, non un modello semantico autonomo: tollera flessioni e grafie vicine, ma non conosce sinonimi. Gemma interpreta il contesto e formula la descrizione; Python la confronta con i nomi reali senza mostrarli a Gemma. Nessuna seconda chiamata LLM o nuovo worker.
 - Controlli statici dopo refetch GitHub: **18/18 superati**. Verificati assenza di inventario nel prompt, descrizione libera, limiti del marker, rimozione prima della memoria, ricerca confinata alla cartella, estensioni, normalizzazione Unicode, confronto approssimato, esclusione dei numeri, soglia minima, rotazione delle varianti, compatibilità legacy e fallback. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve prova end-to-end con Gemma4 e archivio reale.
-- Snapshot codice: commit `7ec808e2387905354fe277ecd3782c84eb033e5e`. Blob Conversazione `25668137291470844474e602c4b35439006c9208` (0.5.56); Qt `98b1ea20f790cbb2bda80b43c6f4c534cf974c8b` (1.8.57).
+- Snapshot codice: commit `7ec808e2387905354fe277ecd3782c84eb033e5e`. Blob Conversazione `f97fd8733b6e6f318ce4926b1916ac8a6c3718f5` (0.5.56); Qt `649bcce6af789fea4fb5f07acf8031c10dab77e0` (1.8.57).
 
 ## Passaggio 170 — scelta semantica diretta tra i ritratti disponibili (26-12-2026)
 
