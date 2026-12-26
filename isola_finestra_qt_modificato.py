@@ -1139,7 +1139,10 @@ class FinestraQt(QMainWindow):
         self._tick_n = 0
         self._chiuso = False
         self._fumetti: list = []
-        self._avatar_pixmap_cache: dict[str, QPixmap] = {}\n        self._avatar_marker_buffer = ""\n        self._avatar_marker_deciso = False\n        self._avatar_selezionato_turno = "base.jpg"
+        self._avatar_pixmap_cache: dict[str, QPixmap] = {}
+        self._avatar_marker_buffer = ""
+        self._avatar_marker_deciso = False
+        self._avatar_selezionato_turno = "base.jpg"
 
         # Cache del Giardino disponibili prima di qualsiasi costruzione/refresh UI.
         self._firma_attivita_isola_giardino = None
@@ -1396,7 +1399,7 @@ class FinestraQt(QMainWindow):
                 if fine < 0:
                     return
                 nome = self._avatar_marker_buffer[len(prefisso):fine].strip()
-                if re.fullmatch(r"base[0-9]*\\.jpg", nome, re.IGNORECASE):
+                if re.fullmatch(r"base[0-9]*\.jpg", nome, re.IGNORECASE):
                     self._avatar_selezionato_turno = nome
                 else:
                     self._avatar_selezionato_turno = "base.jpg"
@@ -1513,6 +1516,8 @@ class FinestraQt(QMainWindow):
         # Il testo finale deve includere anche l'ultimo batch non ancora
         # scaricato dal timer di streaming.
         self._scarica_token_stream()
+        self._avatar_marker_buffer = ""
+        self._avatar_marker_deciso = False
         if not (testo or "").strip():
             self._su_stream_reset()
             return
@@ -4062,7 +4067,7 @@ class FinestraQt(QMainWindow):
         try:
             cartella = Path(self.ctrl.cognizione.uploads_dir) / "volto"
             scelto = str(nome or self._avatar_selezionato_turno or "base.jpg")
-            if not re.fullmatch(r"base[0-9]*\\.jpg", scelto, re.IGNORECASE):
+            if not re.fullmatch(r"base[0-9]*\.jpg", scelto, re.IGNORECASE):
                 scelto = "base.jpg"
             percorso = cartella / scelto
             if not percorso.is_file():
