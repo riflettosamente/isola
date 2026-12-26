@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.2
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.3
 # =====================================================================
+# 0.19.3 — POSIZIONE CONDIVISA E STATO TEMPORALE
+#   Il movimento può dichiarare esplicitamente con_emi; gli stati corporei
+#   e condivisi vengono valutati rispetto a stanza, timestamp e battute nuove.
 # 0.19.2 — CREAZIONE AUTONOMA DI UN NUOVO RACCONTO
 #   Il planner può scegliere esplicitamente di avviare un progetto narrativo
 #   direttamente dai materiali interiori, senza una suggestione preesistente.
@@ -255,6 +258,7 @@ def sanitize_step(raw: Any) -> Optional[Dict[str, Any]]:
         "intent": intent if intent in ALLOWED_INTENTS else "altro",
         "oggetto": _clip(raw.get("oggetto"), 60),
         "luogo": _clip(raw.get("luogo"), 60),
+        "con_emi": raw.get("con_emi") is True,
     }
 
 
@@ -415,6 +419,7 @@ REGOLE DEL PIANO
 - "durata": secondi simulati da 1 a 30.
 - "intent": uno tra muovi, prendi, posa, apri, chiudi, usa, aspetta, guarda, cerca, parla, altro. "oggetto" e "luogo" sono brevi o vuoti. Le stanze ammesse sono: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso.
 - "luogo" è destinazione fisica solo con intent "muovi"; negli altri casi descrive il luogo dell'azione e non sposta Isola. Un "muovi" senza destinazione non sposta Isola. Se il testo dice che Isola entra, torna, raggiunge o si sposta in un'altra stanza, deve esserci il corrispondente passo "muovi".
+- "con_emi" è un booleano facoltativo del passo "muovi": true soltanto quando Emi dichiara esplicitamente uno spostamento condiviso ("andiamo", "veniamo", "accompagnami" nel senso di muoversi insieme). False per "vai", "raggiungimi", per uno spostamento individuale di Isola e per frasi ipotetiche o ambigue. Solo true aggiorna anche la posizione persistente di Emi.
 - "imprevisto" è sempre null: la decisione è completa in questa chiamata, senza attese, chiarimenti o rivalutazioni nello stesso episodio.
 - "condivisa" è true se un'attività condivisa aperta viene proseguita/ripresa/ampliata secondo l'istruzione contestuale, anche senza ripetere «insieme». Se Emi propone un obiettivo realmente diverso, false, ma non chiudere per questo l'attività precedente. Senza attività aperta, true solo se Emi dichiara chiaramente che lo fate insieme («insieme», «tu e io», «a due», «per entrambi», «continuiamo la nostra...»); altrimenti false. Campo sempre presente.
 - "attivita_condivisa_conclusa": senza il blocco separato di valutazione, o se l'ingresso non è un messaggio di Emi, restituisci sempre false. Se il blocco è presente, segui l'istruzione condizionale ricevuta nel messaggio. Il campo deve essere un booleano JSON.
@@ -437,11 +442,14 @@ Ricevi sette cose:
 
 Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che vi trovate in stanze diverse.
 
-Valuta prima lo STATO CORPOREO VERIFICATO:
-- Se registra un contatto o un'attività condivisa ancora in corso, considera quel fatto prioritario. Decidi liberamente se mantenerlo oppure concluderlo.
+Valuta lo STATO CORPOREO VERIFICATO insieme alla sua stanza d'origine e al timestamp:
+- Consideralo prioritario soltanto se la stanza d'origine coincide con la posizione attuale di Isola e le battute successive non descrivono un cambio di situazione incompatibile.
+- Se il dato segnala un'incoerenza spaziale, oppure le battute successive mostrano che l'attività è stata superata, non mantenerla automaticamente: rivaluta la situazione e puoi scegliere una nuova attività.
+- Se registra un contatto o un'attività condivisa ancora coerente, decidi liberamente se mantenerlo oppure concluderlo.
 - Se scegli di mantenerlo, rispondi "decisione": "condivisa", descrivi fedelmente ciò che stai continuando e imposta "azione": false: non creare un episodio operativo e non aprire un'attività estranea.
 - Il contatto già in corso non è consenso permanente e non autorizza escalation o nuove iniziative intime. Puoi mantenerlo solo come tua scelta libera; puoi anche interromperlo.
-- Se non c'è attività corporea attiva ma dalle battute risulta un'attività condivisa aperta, continua quella senza aprirne una estranea.
+- Se non c'è attività corporea attiva ma dalle battute risulta un'attività condivisa aperta e non interrotta, continua quella senza aprirne una estranea.
+- Considera i timestamp di registrazione e di ultimo aggiornamento: uno stato persistente precedente a una battuta successiva che descrive un cambio reale non prevale automaticamente sulla conversazione.
 - Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
 
 GIARDINO E LAVORO CREATIVO
@@ -634,7 +642,8 @@ PLAN_RESPONSE_SCHEMA = {
         "passi": {"type": "array", "items": {"type": "object", "properties": {
             "testo": {"type": "string"}, "durata": {"type": "number"},
             "intent": {"type": "string", "enum": list(ALLOWED_INTENTS)},
-            "oggetto": {"type": "string"}, "luogo": {"type": "string"}
+            "oggetto": {"type": "string"}, "luogo": {"type": "string"},
+            "con_emi": {"type": "boolean"}
         }, "required": ["testo"]}},
 
         # Il planner attuale non apre rivalutazioni nello stesso episodio.
@@ -887,11 +896,12 @@ class IsolaPlanner:
                 "aperta e restituisci SEMPRE il booleano JSON "
                 "\"attivita_condivisa_conclusa\". True soltanto se Emi dichiara "
                 "chiaramente conclusa proprio quell'attività e non intende "
-                "proseguirla. False per cambio di argomento/obiettivo, nuova "
-                "attività, pausa, prosecuzione, ripresa o ambiguità. Un'attività "
-                "diversa non chiude la precedente. La decisione è indipendente "
-                "da azione, condivisa e rifiuto; il campo va incluso anche se "
-                "azione è false o il piano è un rifiuto.\n\n"
+                "proseguirla. False per una semplice pausa, prosecuzione, ripresa "
+                "o ambiguità. Un cambio esplicito verso una nuova attività non "
+                "è una conclusione: se il nuovo piano viene accettato, il runtime "
+                "segnerà la precedente come interrotta/superata. La decisione è "
+                "indipendente da azione, condivisa e rifiuto; il campo va incluso "
+                "anche se azione è false o il piano è un rifiuto.\n\n"
             )
         if conversation.strip():
             user += (

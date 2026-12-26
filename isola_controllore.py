@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.21
+version: 1.8.22
+
+1.8.22 — RICONCILIAZIONE DI POSIZIONI E ATTIVITÀ
+  Una nuova attività può interrompere il residuo condiviso precedente;
+  la conclusione esplicita viene valutata anche con un episodio operativo aperto.
 
 1.8.21 — CONVERSAZIONE DIRETTA, PIANIFICATORE SU HANDOFF
   Il messaggio passa prima da Gemma in chat; il Pianificatore viene
@@ -2998,6 +3002,9 @@ class Controllore:
             if abilitato:
                 if not self._afk_abilitato.is_set():
                     self._afk_attivo_da = time.monotonic()
+                    # Una nuova finestra AFK parte da una decisione nuova:
+                    # la decisione precedente resta nello storico/report.
+                    self.afk = None
                     # Il primo tentativo è ammesso appena scadono i 30 s,
                     # senza dipendere dal tempo trascorso dall'avvio di Windows.
                     self._ultima_iniziativa = (
@@ -4022,7 +4029,6 @@ class Controllore:
         if (
             not rifiuto
             and attivita
-            and not episodio_aperto
             and outcome.get("attivita_condivisa_conclusa") is True
         ):
             self._chiudi_attivita_condivisa(
@@ -4122,10 +4128,10 @@ class Controllore:
                     if self._segna_passaggio_attivita(nuova):
                         attivita = self._attivita_condivisa()
                         nota_passaggio = (
-                            " Nota: l'attività condivisa con Emi è ancora "
-                            "APERTA — non è stata conclusa: questa nuova "
-                            "attività non la chiude. Non dichiarare finita "
-                            "né chiusa l'attività precedente."
+                            " Nota: l'attività condivisa precedente è stata "
+                            "INTERROTTA dal passaggio a questa nuova attività, "
+                            "non dichiarata conclusa. Non riproporla come "
+                            "attività attualmente in corso."
                         )
             if not event.ok:
                 # Nessuna frase del piano viene mostrata come azione
@@ -4369,9 +4375,7 @@ class Controllore:
                 testo, posizione=pos, positions=contesto_posizioni,
                 conversation=contesto,
                 attivita_condivisa=contesto_attivita,
-                valuta_conclusione_condivisa=bool(
-                    attivita and not episodio_aperto
-                ))
+                valuta_conclusione_condivisa=bool(attivita))
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore sul messaggio di Emi fallito")
             outcome = None

@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.65
+version: 1.8.66
+
+1.8.66 — RICONCILIAZIONE DEGLI STATI CORPOREI E CONDIVISI
+  AFK riceve stanza e timestamp degli stati; residui spazialmente
+  incompatibili vengono interrotti prima di poter bloccare una nuova attività.
 
 1.8.65 — SCHEMA DELLA PORTA OPERATIVA
   Le descrizioni dei campi includono sia i gesti fisici sia la conclusione
@@ -1058,9 +1062,21 @@ class CicloPonte:
         if not stato.get("attiva"):
             return ""
         partecipanti = ", ".join(stato.get("partecipanti") or [])
-        return (f"Tipo: {stato.get('tipo') or 'non specificato'}; "
-                f"partecipanti: {partecipanti or 'non specificati'}; "
-                f"attività: {stato.get('descrizione') or ''}").strip()
+        parti = [
+            f"Tipo: {stato.get('tipo') or 'non specificato'}",
+            f"partecipanti: {partecipanti or 'non specificati'}",
+            f"attività: {stato.get('descrizione') or ''}",
+        ]
+        if stato.get("stanza_inizio"):
+            parti.append(f"stanza di inizio: {stato['stanza_inizio']}")
+        if stato.get("aggiornata_il"):
+            parti.append(f"registrata/aggiornata il: {stato['aggiornata_il']}")
+        if stato.get("incoerente_spaziale"):
+            parti.append(
+                "INCOERENTE CON LA POSIZIONE ATTUALE: "
+                f"Isola è ora in {stato.get('stanza_corrente') or 'una stanza diversa'}"
+            )
+        return "; ".join(parti).strip()
 
     def _interazione_corporea_condivisa_attiva(self) -> bool:
         """True se il file corporeo registra un contatto attivo con Emi."""
@@ -1089,6 +1105,16 @@ class CicloPonte:
                    if str(x or "").strip()]
         if intenti:
             parti.append("Natura dell'attività: " + ", ".join(intenti))
+        if residuo.get("inizio"):
+            parti.append("Iniziata il: " + str(residuo.get("inizio")))
+        if residuo.get("ultimo"):
+            parti.append("Ultimo aggiornamento: " + str(residuo.get("ultimo")))
+        passaggio = residuo.get("passaggio")
+        if isinstance(passaggio, dict) and passaggio.get("nuova"):
+            parti.append(
+                "Passaggio successivo: " + str(passaggio.get("nuova"))
+                + " (dal " + str(passaggio.get("dal") or "momento non indicato") + ")"
+            )
         return "\n".join(parti)
 
     def _consulta_giardino_afk(
@@ -2768,9 +2794,20 @@ class CicloPonte:
             if ctrl is None or not ctrl.afk_abilitato():
                 LOGGER.info("AFK: disattivato durante la decisione")
                 return
-            # Rilettura atomica logica del fatto corporeo dopo la risposta:
-            # se il contatto è presente, non verrà sostituito da un episodio.
+            # Rilettura dopo la risposta. Se la stanza attuale contraddice
+            # quella in cui l'attività era stata registrata, il runtime
+            # segnala un'interruzione spaziale, non una conclusione.
             stato_corporeo_corrente = self._stato_corporeo()
+            if stato_corporeo_corrente.get("incoerente_spaziale"):
+                try:
+                    from isola_posizioni import interrompi_interazione_corporea_per_spostamento
+                    interrompi_interazione_corporea_per_spostamento(
+                        self.cognizione.uploads_dir,
+                        str(stato_corporeo_corrente.get("stanza_corrente") or ""),
+                    )
+                    stato_corporeo_corrente = self._stato_corporeo()
+                except Exception:  # noqa: BLE001 — non bloccare l'avvio per una riconciliazione fallita
+                    LOGGER.exception("Interruzione spaziale dello stato corporeo fallita")
             # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
             # (Doppia difesa rispetto a sanitize_afk: qui si controlla
             # anche il caso di un chiamante che bypassi il validatore.)
@@ -2799,20 +2836,25 @@ class CicloPonte:
             causa_tecnica = str(esito.get("causa_tecnica") or "").strip()
             if esito.get("azione_originale") is True and not attivita and not causa_tecnica:
                 causa_tecnica = "attivita_vuota"
+            attivita_corporea_coerente = bool(
+                stato_corporeo_corrente.get("attiva")
+                and not stato_corporeo_corrente.get("incoerente_spaziale")
+            )
             if (esito.get("azione_originale") is True
-                    and stato_corporeo_corrente.get("attiva")
+                    and attivita_corporea_coerente
                     and decisione != "condivisa" and not causa_tecnica):
                 causa_tecnica = "attivita_corporea_gia_attiva"
-            # Se il contatto è già attivo e Gemma sceglie di mantenerlo,
-            # registriamo la decisione senza creare un episodio artificiale.
-            if stato_corporeo_corrente.get("attiva") and decisione == "condivisa":
+            # Un'attività corporea coerente può essere mantenuta; una
+            # registrata in un'altra stanza è stata segnata come interrotta.
+            if attivita_corporea_coerente and decisione == "condivisa":
                 attivita = str(stato_corporeo_corrente.get("descrizione") or attivita).strip()
                 frase = frase or "Scelgo di restare in questa attività condivisa."
                 esito["azione"] = False
-            # NESSUN EPISODIO VUOTO: senza attivita' non si avvia nulla.
+            # Un residuo corporeo coerente non viene sostituito; uno
+            # spazialmente superato non blocca l'avvio di una nuova attività.
             vuole_avviare = (
                 esito.get("azione") is True and bool(attivita)
-                and not stato_corporeo_corrente.get("attiva")
+                and not attivita_corporea_coerente
             )
 
             # 1) Rende visibile la decisione strutturata prima dell'avvio.

@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.46
+version: 0.5.47
+
+0.5.47 — CHIUSURA CORPOREA PRIMA DELL'HANDOFF
+  Se nello stesso turno arriva anche una richiesta operativa, esegue
+  prima l'eventuale conclusione esplicita dello stato corporeo.
 
 0.5.46 — AUDIT DISTINTO PER L'HANDOFF OPERATIVO
   Il registro distingue la consegna al Controllore dall'esecuzione di un handler.
@@ -1808,6 +1812,35 @@ class Conversazione:
                 except (json.JSONDecodeError, TypeError, ValueError):
                     argomenti_handoff = {}
                     argomenti_validi = False
+                # Una conclusione corporea esplicita nello stesso turno
+                # precede il movimento consegnato al Controllore. Nessun
+                # altro strumento viene eseguito insieme all'handoff.
+                for richiesta_stato in richieste:
+                    funzione_stato = richiesta_stato.get("function") or {}
+                    if str(funzione_stato.get("name") or "") != "aggiorna_interazione_corporea":
+                        continue
+                    try:
+                        argomenti_stato = self._decodifica_argomenti_tool(
+                            funzione_stato.get("arguments")
+                        )
+                    except (json.JSONDecodeError, TypeError, ValueError):
+                        continue
+                    if str(argomenti_stato.get("stato") or "").strip().lower() != "termina":
+                        continue
+                    sequenza_tool += 1
+                    id_stato = str(richiesta_stato.get("id") or "")
+                    try:
+                        self.esegui_strumento(
+                            "aggiorna_interazione_corporea",
+                            argomenti_stato,
+                            tool_event_callback=tool_event_callback,
+                            tool_call_id=id_stato,
+                            sequence=sequenza_tool,
+                        )
+                        if tool_call_callback is not None:
+                            tool_call_callback("aggiorna_interazione_corporea")
+                    except Exception:  # noqa: BLE001 — l'handoff deve comunque proseguire
+                        LOGGER.exception("Conclusione corporea pre-handoff fallita")
                 inizio_handoff = time.perf_counter()
                 self._registra_audit(
                     TOOL_RICHIEDI_AZIONE, argomenti_handoff, "HANDOFF",
@@ -1819,7 +1852,9 @@ class Conversazione:
                 if len(richieste) > 1:
                     LOGGER.warning(
                         "Handoff operativo insieme ad altre tool call: "
-                        "gli altri strumenti non vengono eseguiti in questo turno"
+                        "è stata consentita soltanto l'eventuale conclusione "
+                        "esplicita dello stato corporeo; gli altri strumenti "
+                        "non vengono eseguiti in questo turno"
                     )
                 if tool_call_callback is not None:
                     try:
