@@ -45,7 +45,7 @@ la dimensione 200 × 200 px restano invariati. Nessun secondo passaggio LLM.
 Snapshot codice: commit `25e5921b13eca595955361bfb051f0bb51f5ff4c`.
 Blob Conversazione `1d1ba97abbedae60a0f7c2cd631d90e821832a18`;
 Qt `3461eb5fa238fa039f8cb3d8e3c31ead6b4bc6a5`.
-Verifica statica testuale tramite refetch GitHub; non eseguiti
+Verifica statica testuale tramite refetch GitHub: 19 controlli su 19 superati; non eseguiti
 `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime
 Windows/LM Studio. La selezione effettiva va provata con Gemma4 locale.
 
