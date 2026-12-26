@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `c27b08af02eec7b082e45ed393192dd918da8e94` (Passaggio 164).
-**Ultimo passaggio codice:** Passaggio 164, selezione del ritratto durante la generazione della risposta.
+**Snapshot codice aggiornato:** `f2b65af7979b5ae43253b874586d4ee75961e4ab` (Passaggio 165).
+**Ultimo passaggio codice:** Passaggio 165, selezione aperta dei ritratti JPG tramite il significato del nome file.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
 
 ## Identità visiva di Isola (26-12-2026)
@@ -10,6 +10,15 @@
 - Volto canonico scelto: `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
 - L'archivio operativo delle immagini è locale: `F:\\OPEN WebUI\\data\\uploads\\volto\\`. Il ritratto di fallback è `base.jpg`, JPG quadrato da 200 × 200 px. Gli asset locali non vengono caricati nel repository.
 - Il runtime legge le immagini dalla cartella `volto` sotto `uploads_dir`; Gemma seleziona a ogni turno fra i file disponibili.
+
+## Passaggio 165 — selezione aperta dei ritratti dal nome file (26-12-2026)
+
+- `isola_conversazione.py` **0.5.50**: a ogni turno elenca tutti i file regolari con estensione `.jpg` presenti direttamente in `uploads/volto`, ordinando `base.jpg` per primo quando disponibile. Non legge descrizioni, sidecar o metadati. Il prompt chiarisce che il nome del file esprime il gesto, l'espressione o l'emozione dell'immagine e chiede a Gemma di scegliere autonomamente in base al contesto della chat. La scelta resta nel marcatore iniziale della stessa risposta; non viene aggiunta una seconda chiamata LLM.
+- `isola_finestra_qt_modificato.py` **1.8.54**: il parser accetta qualsiasi nome con estensione `.jpg` soltanto se il file esiste direttamente nella cartella locale `volto`. La verifica rifiuta percorsi e nomi esterni alla cartella. L'immagine selezionata viene mostrata nel blob; un nome assente o non valido ricade su `base.jpg`. Se manca anche il fallback, la chat continua senza ritratto.
+- Nuove immagini come `felice1.jpg`, `triste1.jpg` o `pernacchia.jpg` diventano selezionabili aggiungendole alla cartella, senza modifiche al codice, descrizioni aggiuntive o convenzioni sui nomi.
+- Il marcatore continua a essere rimosso prima del salvataggio nella memoria e non viene mostrato nella chat.
+- Controlli statici testuali dopo refetch: elenco di tutti i `.jpg`, assenza di lettura di file descrittivi, istruzione semantica basata sul nome, validazione del file locale nel parser, fallback e conservazione della stessa generazione. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio.
+- Commit codice: `f2b65af7979b5ae43253b874586d4ee75961e4ab`. Blob conversazione: `3f4cc296b81d3727bdf92a840b86bee73f3e8396`. Blob Qt: `fe2e7a1dc3b7c5869b42af677e436e91c483be64`.
 
 ## Passaggio 164 — selezione del ritratto nella stessa risposta (26-12-2026)
 

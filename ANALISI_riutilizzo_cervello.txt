@@ -1,6 +1,6 @@
-version: 4.56.0
+version: 4.57.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.56.0 — 26-12-2026
+Versione: 4.57.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `c27b08af02eec7b082e45ed393192dd918da8e94` su `main`.
+- Snapshot del codice analizzato: commit `f2b65af7979b5ae43253b874586d4ee75961e4ab` su `main`.
 
 IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
@@ -28,6 +28,32 @@ Il volto canonico scelto è `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
 L'archivio operativo è locale in `F:\\OPEN WebUI\\data\\uploads\\volto\\`;
 il ritratto di fallback è `base.jpg`; sono ammesse anche immagini `base1.jpg`, `base2.jpg` e successive.
 Il file non viene sincronizzato nel repository.
+
+PASSAGGIO 165 — SELEZIONE APERTA DEI RITRATTI DAL NOME FILE
+
+`isola_conversazione.py` 0.5.50 passa a Gemma l'elenco di tutti i file
+con estensione .jpg presenti direttamente nella cartella locale
+`uploads/volto`. Il nome del file è il significato semantico
+dell'immagine: per esempio `felice1.jpg`, `triste1.jpg` o
+`pernacchia.jpg`. Il prompt chiede a Isola di scegliere autonomamente
+in base al contesto della chat. Non vengono lette descrizioni, sidecar
+o metadati.
+
+`isola_finestra_qt_modificato.py` 1.8.54 accetta il nome nel marcatore
+soltanto se identifica un file .jpg realmente presente direttamente
+nella cartella `volto`; nomi di percorso o file inesistenti vengono
+rifiutati. Il ritratto scelto appare nel blob; `base.jpg` resta il
+fallback. Il marcatore viene rimosso prima della memoria. La scelta
+avviene nella stessa generazione della risposta, senza seconda chiamata
+LLM. Le nuove immagini diventano disponibili aggiungendo il file, senza
+ulteriori modifiche al codice.
+
+Snapshot codice: commit `f2b65af7979b5ae43253b874586d4ee75961e4ab`.
+Blob conversazione `3f4cc296b81d3727bdf92a840b86bee73f3e8396`;
+blob Qt `fe2e7a1dc3b7c5869b42af677e436e91c483be64`.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti
+`py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 164 — SELEZIONE DEL RITRATTO NELLA STESSA RISPOSTA
 
