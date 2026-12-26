@@ -1,6 +1,6 @@
-version: 4.63.0
+version: 4.64.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.63.0 — 26-12-2026
+Versione: 4.64.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,8 +20,37 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `6b6a3063fa2cee254a6a325a7a153cd972f4342c` su `main`.
+- Snapshot del codice analizzato: commit `592b147bb6ff2394ece258c64cda89d6c88a183f` su `main`.
 
+PASSAGGIO 172 — SCELTA DEL RITRATTO DOPO LA RISPOSTA COMPLETA (26-12-2026)
+
+`isola_conversazione.py` 0.5.58 ordina esplicitamente a Gemma4 di
+completare prima il testo destinato al blob. Solo dopo averlo scritto,
+Gemma deve rileggerlo nel contesto della conversazione e ricavarne i tratti
+espressivi e non verbali più rappresentativi: per esempio sorriso,
+dolcezza, occhi, sguardo, espressione, gesti, postura e atteggiamento.
+Gli esempi non costituiscono un vocabolario obbligatorio. La descrizione
+resta libera e non vengono comunicati a Gemma nomi o inventari di immagini.
+
+Il marker descrittivo viene emesso come ultimo contenuto, dopo la risposta.
+La UI Qt 1.8.58 già riconosce il marker anche quando arriva dopo il testo
+e aggiorna il ritratto del fumetto durante lo streaming. La pulizia della
+risposta rimuove marker e spazi terminali prima di salvare la conversazione.
+Non sono state aggiunte chiamate LLM, worker, categorie prefissate o
+dizionari di sinonimi. La ricerca locale dei file resta invariata.
+
+File e versioni: `isola_conversazione.py` 0.5.58;
+`isola_finestra_qt_modificato.py` 1.8.58 (invariato).
+Snapshot codice: commit `592b147bb6ff2394ece258c64cda89d6c88a183f`;
+blob Conversazione `8474eba1506b184e5db54ed133e568122a042769`;
+blob Qt `649bcce6af789fea4fb5f07acf8031c10dab77e0`.
+
+Verifica statica tramite refetch GitHub: 8 controlli su 8 superati.
+Non eseguiti py_compile, ast.parse, test automatici, test Qt/UI o runtime
+Windows/LM Studio. È necessaria la prova end-to-end con Gemma4 e archivio
+immagini locale.
+
+ 
 PASSAGGIO 171 — DESCRIZIONE LIBERA E RICERCA LOCALE DEI RITRATTI (26-12-2026)
 
 La selezione del ritratto non espone più a Gemma4 l'inventario dei file.
