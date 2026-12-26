@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.68
+version: 1.8.69
+
+1.8.69 — STATO ATTIVITÀ ESPLICITO NEL CONTESTO AFK
+  Il residuo interrotto viene etichettato come storico, non come attività aperta.
 
 1.8.68 — STORICO DELLE ATTIVITÀ CONDIVISE INTERROTTE
   Il contesto AFK può vedere il residuo interrotto e il motivo del passaggio,

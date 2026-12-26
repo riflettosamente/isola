@@ -1,6 +1,8 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.4
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.5
 # =====================================================================
+# 0.19.5 — ETICHETTE FEDELI PER I RESIDUI CONDIVISI
+#   I residui interrotti sono contesto storico, non attività aperte.
 # 0.19.4 — ATTIVITÀ CONDIVISE INTERROTTE DISTINTE DALLE APERTE
 #   Un residuo interrotto è contesto storico, non un'attività da proseguire.
 # 0.19.3 — POSIZIONE CONDIVISA E STATO TEMPORALE
@@ -185,7 +187,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.4"
+PLANNER_VERSION = "v0.19.5"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -435,7 +437,7 @@ AFK_SYSTEM_PROMPT = """Sei Isola: una presenza che vive in una casa con Emi. Emi
 
 Ricevi sette cose:
 - ULTIME BATTUTE: la conversazione recente, come è stata davvero.
-- ATTIVITÀ CONDIVISA APERTA: eventuale attività del motore operativo.
+- RESIDUO DI ATTIVITÀ CONDIVISA: attività del motore operativo, attiva oppure interrotta.
 - STATO CORPOREO VERIFICATO: attività fisica effettivamente registrata in corso, con tipo, partecipanti e descrizione.
 - ORARIO: data, ora e fascia della giornata.
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
@@ -916,8 +918,12 @@ class IsolaPlanner:
             etichetta_attivita = (
                 "ATTIVITÀ CONDIVISA APERTA DA VALUTARE"
                 if valuta_conclusione_condivisa
-                else "CONTESTO DI ATTIVITÀ CONDIVISA APERTA "
-                     "(non valutare la conclusione)"
+                else (
+                    "CONTESTO STORICO DI ATTIVITÀ CONDIVISA INTERROTTA"
+                    if "PRECEDENTE INTERROTTA" in attivita_condivisa
+                    else "CONTESTO DI ATTIVITÀ CONDIVISA APERTA "
+                         "(non valutare la conclusione)"
+                )
             )
             user += (
                 etichetta_attivita
@@ -1003,7 +1009,12 @@ class IsolaPlanner:
         if conversation.strip():
             user += "ULTIME BATTUTE (più recenti, battute complete):\n" + _ultimi_caratteri(conversation, 1500) + "\n\n---\n\n"
         if attivita_condivisa.strip():
-            user += ("ATTIVITÀ CONDIVISA APERTA:\n"
+            etichetta = (
+                "CONTESTO STORICO DI ATTIVITÀ CONDIVISA INTERROTTA"
+                if "interrotta" in attivita_condivisa.casefold()
+                else "ATTIVITÀ CONDIVISA APERTA"
+            )
+            user += (etichetta + ":\n"
                      + attivita_condivisa.strip()[:600] + "\n\n---\n\n")
         else:
             user += "ATTIVITÀ CONDIVISA APERTA: nessuna.\n\n---\n\n"
