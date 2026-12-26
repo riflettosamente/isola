@@ -1,6 +1,6 @@
-version: 4.53.0
+version: 4.54.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.53.0 — 26-12-2026
+Versione: 4.54.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,19 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `4b4adecdf79e4002fd99025eaf5bc10a84d458fe` su `main`.
+- Snapshot del codice analizzato: commit `7e9852442a1890f37ba46e99c9ca237246c07f1f` su `main`.
+
+PASSAGGIO 162 — RICONCILIAZIONE DI POSIZIONI, STATO CORPOREO E ATTIVITÀ CONDIVISE (26-12-2026)
+
+Il ciclo di posizione e attività è stato allineato alla situazione più recente. I passi di movimento supportano il flag opzionale `con_emi`: soltanto uno spostamento condiviso esplicito aggiorna entrambe le stanze e il campo `emi_room`; un movimento individuale aggiorna soltanto Isola. Le attività corporee registrano stanza d'origine e timestamp UTC nella matrice esistente, mantenendo compatibile la riga testuale. Quando un movimento lascia la stanza in cui l'attività era iniziata, il runtime la marca come interrotta, non conclusa. Il controllo supporta anche gli stati legacy privi di metadati usando la stanza immediatamente precedente allo spostamento.
+
+Le attività condivise conservano la stanza di riferimento. Un nuovo obiettivo accettato o un movimento che lascia la stanza associata le marca come interrotte, mantenendo il residuo e il motivo nello stesso JSON. La lettura riconosce anche i vecchi residui con campo `passaggio` ma senza stato, trattandoli come interrotti. Chat e AFK li ricevono come contesto storico, senza istruzioni di prosecuzione. Una pausa non interrompe; la conclusione esplicita continua a rimuovere l'attività. Il Controllore valuta la conclusione anche quando è aperto un episodio operativo distinto.
+
+La chat conserva i timestamp SQLite nelle battute recenti. Nell'handoff operativo può eseguire prima la sola tool call esplicita di conclusione corporea e poi consegnare la richiesta al Controllore; non esegue le altre tool call concomitanti. Una nuova attivazione AFK azzera la precedente decisione autonoma, mentre AFK OFF continua a non chiudere attività reali.
+
+File e versioni: `isola_posizioni.py` 0.9.1; `isola_azioni.py` 0.12.8; `isola_conversazione.py` 0.5.48; `isola_customtkinter.pyw` 1.8.69; `isola_controllore.py` 1.8.23; `isola_pianificatore.py` 0.19.6. Snapshot codice: `7e9852442a1890f37ba46e99c9ca237246c07f1f`.
+
+Sono stati eseguiti refetch GitHub e 11 controlli testuali mirati, tutti presenti. Non sono stati eseguiti compilazione Python, test automatici, concorrenza, UI/Qt o runtime Windows/LM Studio. L'implementazione deve ancora essere provata sul PC con lo scenario end-to-end.
 
 PASSAGGIO 161 — INVALIDAZIONE ESPLICITA DEI COLLEGAMENTI DELLA SCALETTA (26-12-2026)
 

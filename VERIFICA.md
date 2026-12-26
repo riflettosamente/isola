@@ -1,9 +1,31 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice verificato:** `b7b8e1c6b0b18ba0e72aba667d35ba4560697600`.
-**Ultimo passaggio codice:** Passaggio 160, conversazione diretta e porta operativa tramite tool.
+**Snapshot codice verificato:** `7e9852442a1890f37ba46e99c9ca237246c07f1f`.
+**Ultimo passaggio codice:** Passaggio 162, riconciliazione di posizioni, stato corporeo e attività condivise.
 **Ultimo aggiornamento prompt:** commit `a1ca0d91544401e4b4569f8bdfced207f9754436`.
+
+## Passaggio 162 — riconciliazione di posizioni, stato corporeo e attività condivise (26-12-2026)
+
+- `isola_posizioni.py` **0.9.1**: le attività corporee nuove registrano nella matrice persistente `attivita_corporea` la stanza d'origine e il timestamp UTC. La riga testuale preesistente resta compatibile. La conclusione esplicita rimuove i metadati; un movimento che lascia la stanza d'origine marca l'attività come interrotta, senza dichiararla conclusa. Per le attività legacy prive di metadati viene usata la stanza immediatamente precedente al movimento.
+- `isola_azioni.py` **0.12.8**: i passi `muovi` accettano `con_emi`; la posizione di Emi e `emi_room` vengono aggiornate soltanto quando il flag è esattamente `true`. Ogni residuo condiviso conserva la stanza in cui è stato registrato. Un movimento che lascia quella stanza lo marca come interrotto; un nuovo piano accettato per un'attività diversa applica la stessa distinzione. Il residuo resta nella matrice con stato, motivo e timestamp, ma non viene trattato come attività aperta. I vecchi residui con `passaggio` e senza stato vengono letti come interrotti.
+- `isola_conversazione.py` **0.5.48**: `storia()` conserva il timestamp SQLite originale delle battute. Se Gemma produce nello stesso turno `richiedi_azione` e `aggiorna_interazione_corporea(stato="termina")`, la sola conclusione corporea esplicita viene eseguita prima dell'handoff; le altre tool call restano escluse.
+- `isola_customtkinter.pyw` **1.8.69**: il contesto AFK riceve timestamp delle battute, stanza e timestamp dello stato corporeo, stato e ultimo passaggio dell'attività condivisa. I residui interrotti sono etichettati come contesto storico e non come attività da continuare. Una discordanza spaziale rilevata dopo la risposta AFK viene segnalata come interruzione, non come conclusione.
+- `isola_controllore.py` **1.8.23**: una nuova attivazione AFK azzera la decisione autonoma precedente, già consegnata al report; la conclusione esplicita di un'attività condivisa viene valutata anche se esiste un episodio operativo distinto. Un residuo interrotto non riceve istruzioni di prosecuzione e non può essere concluso come se fosse ancora attivo.
+- `isola_pianificatore.py` **0.19.6**: aggiunto `con_emi` allo schema e alle regole dei passi di movimento. Gli inviti espliciti al plurale, come «andiamo in camera», indicano uno spostamento condiviso; le richieste individuali non aggiornano la posizione di Emi. Lo stato corporeo ha priorità solo se coerente con stanza d'origine e battute successive. La conclusione esplicita resta distinta dall'interruzione per nuova attività.
+- AFK OFF continua a bloccare soltanto nuove iniziative: non chiude automaticamente attività corporee o condivise. Una pausa non interrompe un'attività; un nuovo obiettivo accettato può marcarla come interrotta/superata.
+- Verifiche svolte: refetch GitHub di tutti i sorgenti modificati e 11 controlli testuali mirati su metadati, timestamp, `con_emi`, aggiornamento di `emi_room`, residui legacy, handoff, reset AFK e conclusione durante episodio aperto. Tutti gli 11 controlli sono risultati presenti.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test di concorrenza, UI/Qt o runtime Windows/LM Studio. Non è stato eseguito un nuovo audit Gemini post-implementazione. La verifica end-to-end sul PC resta necessaria.
+- Snapshot codice: commit `7e9852442a1890f37ba46e99c9ca237246c07f1f`.
+
+| File | Versione | Blob SHA |
+|---|---:|---|
+| `isola_posizioni.py` | 0.9.1 | `842d6e3363ef9dc9e0614359826a3e14954fc8fa` |
+| `isola_azioni.py` | 0.12.8 | `385e17ae0bb0cbe5cb933faa381977f53284e191` |
+| `isola_conversazione.py` | 0.5.48 | `ccd5944d12313f72fd8fb37b18964fed12a46c80` |
+| `isola_customtkinter.pyw` | 1.8.69 | `dcee0ce8003d33d06aff0144a1df860435eb954f` |
+| `isola_controllore.py` | 1.8.23 | `d33fdeac8faee697721e789ac5c2dea17024835b` |
+| `isola_pianificatore.py` | 0.19.6 | `2b861955df3d24a95e4678a481211c2157c1699f` |
 
 ## Passaggio 161 — invalidazione esplicita dei collegamenti della scaletta (26-12-2026)
 
