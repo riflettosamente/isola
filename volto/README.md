@@ -1,10 +1,12 @@
 # Volto di Isola
 
-Cartella di lavoro per la progettazione dell'identità visiva di Isola.
+Volto canonico scelto: `ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
 
-- `candidati/`: proposte generate da valutare.
-- `canonico/`: ritratto scelto come riferimento stabile.
-- `componenti/`: elementi grafici modulari.
-- `espressioni/`: combinazioni espressive e ritratti associati ai messaggi.
+Il runtime usa un archivio locale, non sincronizzato con GitHub:
+`F:\\OPEN WebUI\\data\\uploads\\volto\\`.
 
-Il volto canonico non è ancora stato scelto. Nessuna immagine in questa cartella è da considerare definitiva.
+- Prima immagine: `Base.png`, PNG quadrato da 200 × 200 px.
+- Le immagini successive potranno essere aggiunte liberamente nella stessa cartella.
+- La prima integrazione mostra `Base.png` nei messaggi di Isola; la selezione dinamica delle espressioni sarà aggiunta in un passaggio successivo.
+
+L'immagine canonica conservata nel repository resta il riferimento stabile per l'identità del personaggio.
