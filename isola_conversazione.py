@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.51
+version: 0.5.52
+
+0.5.52 — CONSERVAZIONE DELLA PROVENIENZA NELL'HANDOFF
+  Il Controllore riceve anche origine e intenzione dichiarate nella tool call,
+  così distingue una scelta fisica di Isola da una richiesta di Emi.
 
 0.5.51 — ISTRUZIONE DEL RITRATTO IN FONDO AL PROMPT
   La scelta dei ritratti viene aggiunta dopo tutti gli altri contesti,
@@ -1939,6 +1943,7 @@ class Conversazione:
                 out.update({
                     "handoff_operativo": True,
                     "handoff_argomenti_validi": argomenti_validi,
+                    "_richiesta_operativa": argomenti_handoff,
                     "_contesto_autobiografico": autobiografia,
                     "motivo": "richiesta operativa consegnata al Controllore",
                     "strumenti": 1,
