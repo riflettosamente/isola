@@ -1,6 +1,6 @@
-version: 4.55.0
+version: 4.56.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.55.0 — 26-12-2026
+Versione: 4.56.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,18 +20,18 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `ba975370344bb5e90b1578fd49109e51db6f48ad` su `main`.
+- Snapshot del codice analizzato: commit `403c59d8ceace6f5362fa5147cec4885eee28947` su `main`.
 
 IDENTITÀ VISIVA E RITRATTO NEI BLOB (26-12-2026)
 
 Il volto canonico scelto è `volto/ab38f8fc-1a00-48c3-bd29-e6c17420ee02.png`.
 L'archivio operativo è locale in `F:\\OPEN WebUI\\data\\uploads\\volto\\`;
-la prima immagine prevista è `Base.png`, PNG quadrato da 200 × 200 px.
+il ritratto di fallback è `base.jpg`; sono ammesse anche immagini `base1.jpg`, `base2.jpg` e successive.
 Il file non viene sincronizzato nel repository.
 
 PASSAGGIO 163 — RITRATTO BASE NEI BLOB DELLA CHAT
 
-`isola_finestra_qt_modificato.py` 1.8.52 carica `Base.png` usando
+`isola_finestra_qt_modificato.py` 1.8.53 carica un ritratto scelto da Gemma usando
 `self.ctrl.cognizione.uploads_dir` e lo mostra a sinistra di ogni messaggio
 di Isola, in un riquadro 200 × 200 px. I messaggi di Emi non hanno ritratto.
 Il pixmap viene mantenuto in cache. Il caricamento è integrato sia nel
