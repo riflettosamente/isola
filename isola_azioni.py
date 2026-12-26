@@ -681,10 +681,10 @@ class IsolaActionEngine:
         except OSError:
             stato_precedente = ""
         isola_precedente = re.search(
-            r"Isola si trova in ([^.]+)\\\\.", stato_precedente
+            r"Isola si trova in ([^.]+)\.", stato_precedente
         )
         emi_precedente = re.search(
-            r"Emi si trova in ([^.]+)\\\\.", stato_precedente
+            r"Emi si trova in ([^.]+)\.", stato_precedente
         )
         cambio_stanza = bool(
             (isola_precedente and isola_precedente.group(1).strip().casefold()
