@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.52
+version: 0.5.53
+
+0.5.53 — SCELTA SEMANTICA DEL RITRATTO
+  Gemma emette un'etichetta espressiva, senza ricevere nomi di file;
+  il runtime risolve localmente l'immagine corrispondente. La pulizia
+  elimina tutte le occorrenze del marcatore prima della memoria.
+
 
 0.5.52 — CONSERVAZIONE DELLA PROVENIENZA NELL'HANDOFF
   Il Controllore riceve anche origine e intenzione dichiarate nella tool call,
@@ -552,36 +558,20 @@ class Conversazione:
         return self._prompt_cache
 
     def _istruzione_ritratto(self) -> str:
-        """Comunica a Gemma i nomi di tutti i ritratti JPG realmente presenti."""
-        cartella = self.uploads / "volto"
-        try:
-            immagini = sorted(
-                (
-                    p for p in cartella.iterdir()
-                    if p.is_file() and p.suffix.lower() == ".jpg"
-                ),
-                key=lambda p: (p.name.casefold() != "base.jpg", p.name.casefold()),
-            )
-        except OSError:
-            immagini = []
-        if not immagini:
-            return ""
-        elenco = "\n".join(f"- {immagine.name}" for immagine in immagini)
+        """Chiede un'etichetta espressiva, senza esporre l'archivio locale."""
         return (
             "\n\n[Scelta del ritratto per questa risposta]\n"
-            "I nomi dei file descrivono direttamente il gesto, l'espressione "
-            "o l'emozione rappresentati dall'immagine. Interpreta il nome "
-            "del file come suo significato: non cercare descrizioni separate. "
-            "Scegli autonomamente il ritratto più coerente con il contesto "
-            "della chat e con il tono del messaggio che stai per scrivere. "
-            "Se nessuna immagine specifica è adatta, scegli base.jpg se "
-            "presente. Come primissimo contenuto della risposta emetti "
-            "esattamente un marcatore nel formato "
-            "[[ISOLA_AVATAR:nomefile.jpg]], usando esattamente un nome "
-            "dell'elenco seguente; poi vai a capo e scrivi normalmente. "
-            "Il marcatore è tecnico: non spiegarlo, non ripeterlo e non "
-            "inserirlo nel testo visibile.\n"
-            + elenco
+            "Scegli autonomamente l'espressione che rappresenta meglio "
+            "il tono e il contesto del tuo messaggio. Come primo contenuto "
+            "emetti un solo marcatore nel formato [[ISOLA_AVATAR:etichetta]], "
+            "dove etichetta è una breve parola italiana in minuscolo, senza "
+            "estensione, numeri o spazi. Può descrivere un'emozione, "
+            "un'espressione o uno stato (per esempio: felice, triste, "
+            "sorpresa, concentrata, pensierosa, divertita); usa base quando "
+            "nessuna espressione specifica è adatta. Non conoscere né "
+            "indovinare nomi di file: il ritratto corrispondente viene "
+            "individuato localmente. Il marcatore è tecnico: non spiegarlo, "
+            "non ripeterlo e non inserirlo nel testo visibile."
         )
 
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
@@ -2139,7 +2129,7 @@ class Conversazione:
 
         contenuto = re.sub(
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,128}\]\]\s*",
-            "", contenuto, count=1,
+            "", contenuto, flags=re.IGNORECASE,
         )
         if not contenuto:
             out["motivo"] = "risposta vuota"
