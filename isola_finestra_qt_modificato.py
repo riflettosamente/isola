@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.53
+version: 1.8.54
+
+1.8.54 — SCELTA APERTA DEI RITRATTI DURANTE LO STREAM
+  Il marcatore iniziale accetta qualsiasi nome .jpg presente direttamente
+  in uploads/volto; la verifica del percorso impedisce nomi esterni alla
+  cartella. base.jpg resta il fallback.
 
 1.8.53 — SCELTA DEL RITRATTO DURANTE LO STREAM
   Il marcatore iniziale di Gemma seleziona un file base*.jpg realmente
@@ -1411,10 +1416,11 @@ class FinestraQt(QMainWindow):
                 nome = self._avatar_marker_buffer[
                     spazi + len(prefisso):fine
                 ].strip()
-                if re.fullmatch(r"base[0-9]*\\.jpg", nome, re.IGNORECASE):
-                    self._avatar_selezionato_turno = nome
-                else:
-                    self._avatar_selezionato_turno = "base.jpg"
+                percorso_avatar = self._percorso_avatar_locale(nome)
+                self._avatar_selezionato_turno = (
+                    percorso_avatar.name if percorso_avatar is not None
+                    else "base.jpg"
+                )
                 testo = self._avatar_marker_buffer[fine + 2:].lstrip()
                 self._avatar_marker_buffer = ""
                 self._avatar_marker_deciso = True
@@ -4073,17 +4079,32 @@ class FinestraQt(QMainWindow):
         else:
             f.setText(getattr(f, "_testo_visibile", ""))
 
-    def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
-        """Carica un ritratto locale scelto da Gemma, con fallback base.jpg."""
+    def _percorso_avatar_locale(self, nome: str) -> Optional[Path]:
+        """Restituisce soltanto un JPG presente direttamente in volto/."""
         try:
-            cartella = Path(self.ctrl.cognizione.uploads_dir) / "volto"
+            if (
+                not isinstance(nome, str)
+                or not nome
+                or Path(nome).name != nome
+                or Path(nome).suffix.lower() != ".jpg"
+            ):
+                return None
+            percorso = Path(self.ctrl.cognizione.uploads_dir) / "volto" / nome
+            return percorso if percorso.is_file() else None
+        except Exception:  # noqa: BLE001 — un nome non valido non blocca la chat
+            return None
+
+    def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
+        """Carica il ritratto scelto da Gemma; usa base.jpg come fallback."""
+        try:
             scelto = str(nome or self._avatar_selezionato_turno or "base.jpg")
-            if not re.fullmatch(r"base[0-9]*\.jpg", scelto, re.IGNORECASE):
-                scelto = "base.jpg"
-            percorso = cartella / scelto
-            if not percorso.is_file():
-                percorso = cartella / "base.jpg"
-            chiave = percorso.name.lower()
+            percorso = (
+                self._percorso_avatar_locale(scelto)
+                or self._percorso_avatar_locale("base.jpg")
+            )
+            if percorso is None:
+                return None
+            chiave = percorso.name.casefold()
             pixmap = self._avatar_pixmap_cache.get(chiave)
             if pixmap is None:
                 pixmap = QPixmap(str(percorso))

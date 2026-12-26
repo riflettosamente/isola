@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.49
+version: 0.5.50
+
+0.5.50 — ELENCO APERTO DEI RITRATTI PER NOME FILE
+  Gemma riceve tutti i .jpg locali; il nome del file ne esprime il
+  significato. Nessuna descrizione esterna o seconda chiamata LLM.
+  La scelta viene emessa come marcatore iniziale, rimosso prima della memoria.
 
 0.5.49 — SCELTA DEL RITRATTO NELLA STESSA RISPOSTA
   Gemma riceve l'elenco delle immagini locali e le relative descrizioni
@@ -539,48 +544,35 @@ class Conversazione:
         return self._prompt_cache
 
     def _istruzione_ritratto(self) -> str:
-        """Espone a Gemma solo i ritratti realmente presenti nell'archivio."""
+        """Comunica a Gemma i nomi di tutti i ritratti JPG realmente presenti."""
         cartella = self.uploads / "volto"
         try:
             immagini = sorted(
                 (
                     p for p in cartella.iterdir()
-                    if p.is_file()
-                    and re.fullmatch(r"base[0-9]*\.jpg", p.name, re.IGNORECASE)
+                    if p.is_file() and p.suffix.lower() == ".jpg"
                 ),
-                key=lambda p: (p.name.lower() != "base.jpg", p.name.lower()),
+                key=lambda p: (p.name.casefold() != "base.jpg", p.name.casefold()),
             )
         except OSError:
             immagini = []
         if not immagini:
             return ""
-        righe = []
-        for immagine in immagini:
-            descrizione = ""
-            scheda = immagine.with_suffix(".txt")
-            try:
-                if scheda.is_file():
-                    descrizione = scheda.read_text(
-                        encoding="utf-8", errors="replace"
-                    ).strip()[:500]
-            except OSError:
-                pass
-            righe.append(
-                f"- {immagine.name}: {descrizione or 'nessuna descrizione disponibile'}"
-            )
-        elenco = "\n".join(righe)
+        elenco = "\n".join(f"- {immagine.name}" for immagine in immagini)
         return (
             "\n\n[Scelta del ritratto per questa risposta]\n"
-            "Prima di scrivere la risposta, scegli un'immagine tra quelle "
-            "effettivamente disponibili qui sotto. Considera il tono e "
-            "l'emozione che vuoi comunicare nel messaggio. Le descrizioni "
-            "associate ai file, se presenti, ne indicano espressione e "
-            "significato. Se nessuna scelta è particolarmente adatta, usa "
-            "base.jpg quando è disponibile. Come primissimo contenuto della "
-            "risposta emetti esattamente un marcatore nel formato "
-            "[[ISOLA_AVATAR:nomefile.jpg]], usando un nome dell'elenco, poi "
-            "vai a capo e scrivi normalmente. Il marcatore è un dato tecnico: "
-            "non spiegarlo, non ripeterlo e non inserirlo nel testo visibile.\n"
+            "I nomi dei file descrivono direttamente il gesto, l'espressione "
+            "o l'emozione rappresentati dall'immagine. Interpreta il nome "
+            "del file come suo significato: non cercare descrizioni separate. "
+            "Scegli autonomamente il ritratto più coerente con il contesto "
+            "della chat e con il tono del messaggio che stai per scrivere. "
+            "Se nessuna immagine specifica è adatta, scegli base.jpg se "
+            "presente. Come primissimo contenuto della risposta emetti "
+            "esattamente un marcatore nel formato "
+            "[[ISOLA_AVATAR:nomefile.jpg]], usando esattamente un nome "
+            "dell'elenco seguente; poi vai a capo e scrivi normalmente. "
+            "Il marcatore è tecnico: non spiegarlo, non ripeterlo e non "
+            "inserirlo nel testo visibile.\n"
             + elenco
         )
 
