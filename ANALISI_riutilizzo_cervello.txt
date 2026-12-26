@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `5a85d18d2e0b053ea36b97bf5c848d51a9a9f2ca` su `main`.
+- Snapshot del codice analizzato: commit `bd59a3ecbb3319a6729a58a3e407bc0daa81aa64` su `main`.
 
 PASSAGGIO 167 — INIZIATIVE FISICHE DI ISOLA DURANTE LA CHAT
 
@@ -47,7 +47,7 @@ passo strutturato `muovi`.
 
 File e versioni: `isola_customtkinter.pyw` 1.8.70;
 `isola_conversazione.py` 0.5.52; `isola_pianificatore.py` 0.19.7;
-`isola_controllore.py` 1.8.24.
+`isola_controllore.py` 1.8.25.
 Snapshot codice: commit `5a85d18d2e0b053ea36b97bf5c848d51a9a9f2ca`.
 Dettagli e limiti dei controlli in `VERIFICA.md`, Passaggio 167.
 Non eseguiti compilazione Python, test automatici, audit Gemini,
