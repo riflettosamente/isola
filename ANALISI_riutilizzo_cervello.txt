@@ -1,6 +1,6 @@
-version: 4.49.0
+version: 4.50.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.49.0 — 26-12-2026
+Versione: 4.50.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `d318d0e00915c0e81e0b2fec1f45b214bafaaa49` su `main`.
+- Snapshot del codice analizzato: commit `dd0793bd33fb7cbaba3e69a3582a9ea174d292a4` su `main`.
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
@@ -60,10 +60,12 @@ prenotazione, contesto di posizione, Pianificatore, validazione, motore
 azioni e risposta formulata da Isola. I percorsi di percezione ambientale,
 iniziativa AFK e ripresa autonoma non sono stati modificati.
 
-In `isola_customtkinter.pyw` 1.8.63, lo strumento viene registrato solo
+In `isola_customtkinter.pyw` 1.8.64, lo strumento viene registrato solo
 quando il Pianificatore è disponibile. L'handler non esegue azioni e non
 contiene una chiamata annidata al worker LLM: la consegna avviene
-direttamente nel ciclo di Conversazione.
+direttamente nel ciclo di Conversazione. La descrizione comprende anche
+la dichiarazione esplicita di conclusione dell'attività condivisa aperta,
+così la chiusura resta possibile senza rivalutare ogni messaggio ordinario.
 
 La scelta è prudenziale: l'assenza di una tool call lascia il messaggio
 nella conversazione e non avvia azioni; una tool call imprecisa viene
@@ -71,10 +73,10 @@ rivalutata dal Pianificatore sul testo originale, che conserva la decisione
 operativa. Se Gemma produce insieme a `richiedi_azione` altre tool call,
 queste non vengono eseguite nel medesimo turno.
 
-Snapshot codice: commit `d318d0e00915c0e81e0b2fec1f45b214bafaaa49`.
+Snapshot codice: commit `dd0793bd33fb7cbaba3e69a3582a9ea174d292a4`.
 Blob Conversazione: `595d3be62742c0aefd6023d615b6e67cc220358c`.
 Blob Controllore: `abd99301bf13bb81de674f2c8091c3fdb59d23de`.
-Blob Shell: `2509a1539d36e2aeca0084638608c599777646eb`.
+Blob Shell: `dc8d36bd1be3b3f2a12acac36e836898d52a5a63`.
 
 Verifiche svolte: refetch GitHub, controllo versioni e anchor delle
 modifiche, verifica testuale del percorso diretto, dell'handoff, del
