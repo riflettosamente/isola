@@ -22,6 +22,10 @@ RIFERIMENTO
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: commit `7e9852442a1890f37ba46e99c9ca237246c07f1f` su `main`.
 
+MATERIALI PER L'IDENTITÀ VISIVA DI ISOLA (26-12-2026)
+
+È stata creata la cartella `volto/` con `README.md` per organizzare i candidati, il futuro ritratto canonico, le componenti modulari e le espressioni. La scelta del volto canonico è ancora da effettuare. Nessuna modifica al codice applicativo.
+
 PASSAGGIO 162 — RICONCILIAZIONE DI POSIZIONI, STATO CORPOREO E ATTIVITÀ CONDIVISE (26-12-2026)
 
 Il ciclo di posizione e attività è stato allineato alla situazione più recente. I passi di movimento supportano il flag opzionale `con_emi`: soltanto uno spostamento condiviso esplicito aggiorna entrambe le stanze e il campo `emi_room`; un movimento individuale aggiorna soltanto Isola. Le attività corporee registrano stanza d'origine e timestamp UTC nella matrice esistente, mantenendo compatibile la riga testuale. Quando un movimento lascia la stanza in cui l'attività era iniziata, il runtime la marca come interrotta, non conclusa. Il controllo supporta anche gli stati legacy privi di metadati usando la stanza immediatamente precedente allo spostamento.
