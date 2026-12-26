@@ -2,7 +2,7 @@
 
 **Branch:** `main`
 **Snapshot codice aggiornato:** `fcb71179db48bd6a2610cb654ddf1593527e1e68` (Passaggio 166).
-**Ultimo passaggio codice:** Passaggio 165, selezione aperta dei ritratti JPG tramite il significato del nome file.
+**Ultimo passaggio codice:** Passaggio 166, riconoscimento tollerante del marcatore e aggiornamento del ritratto durante lo streaming.
 
 ## Passaggio 166 — riconoscimento tollerante del marcatore (26-12-2026)
 
