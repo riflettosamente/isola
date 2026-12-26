@@ -1,6 +1,6 @@
-version: 4.50.0
+version: 4.51.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.50.0 — 26-12-2026
+Versione: 4.51.0 — 26-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `dd0793bd33fb7cbaba3e69a3582a9ea174d292a4` su `main`.
+- Snapshot del codice analizzato: commit `e1cfd93204a88189554fb33ab028cc3289d39f7f` su `main`.
 
 PROMPT DEDICATO AL GIARDINO DELLE POSSIBILITÀ (25-12-2026)
 
@@ -36,7 +36,7 @@ la risposta ordinaria. Il Pianificatore non viene più interrogato per ogni
 messaggio, ma soltanto quando Gemma invoca lo strumento dedicato
 `richiedi_azione`.
 
-In `isola_conversazione.py` 0.5.45, `richiedi_azione` viene intercettato
+In `isola_conversazione.py` 0.5.46, `richiedi_azione` viene intercettato
 prima dell'esecuzione degli handler. La chiamata non esegue un gesto e non
 chiama il Pianificatore: restituisce al Controllore un handoff con il testo
 originale già registrato. Il parsing degli argomenti serve solo a
@@ -73,8 +73,8 @@ rivalutata dal Pianificatore sul testo originale, che conserva la decisione
 operativa. Se Gemma produce insieme a `richiedi_azione` altre tool call,
 queste non vengono eseguite nel medesimo turno.
 
-Snapshot codice: commit `dd0793bd33fb7cbaba3e69a3582a9ea174d292a4`.
-Blob Conversazione: `595d3be62742c0aefd6023d615b6e67cc220358c`.
+Snapshot codice: commit `e1cfd93204a88189554fb33ab028cc3289d39f7f`.
+Blob Conversazione: `c8049fee0cf15e3b90a351ab68366d0ea5a7675c`.
 Blob Controllore: `abd99301bf13bb81de674f2c8091c3fdb59d23de`.
 Blob Shell: `dc8d36bd1be3b3f2a12acac36e836898d52a5a63`.
 
