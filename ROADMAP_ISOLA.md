@@ -1,6 +1,6 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.14  
+**Versione:** 1.0.15  
 **Aggiornata:** 26-12-2026 (separazione conversazione e azioni operative)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
@@ -8,7 +8,7 @@ Questo documento è il registro operativo condiviso del progetto. Distingue codi
 
 ## Stato operativo corrente — 26-12-2026
 
-Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `dd0793bd33fb7cbaba3e69a3582a9ea174d292a4`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
+Il riferimento operativo è il branch `main`. La fotografia del codice è lo snapshot sorgenti del Passaggio 160: `e1cfd93204a88189554fb33ab028cc3289d39f7f`. Il percorso conversazionale ora precede la valutazione operativa; il Pianificatore viene coinvolto tramite la tool call `richiedi_azione`. La modifica è stata verificata staticamente su GitHub, ma non è ancora collaudata con Gemma4 e LM Studio locali. Per versioni, blob e limiti delle verifiche consultare `VERIFICA.md` e `ANALISI_riutilizzo_cervello.txt` versione 4.49.0.
 
 ### Versioni correnti dei moduli principali
 
@@ -19,7 +19,7 @@ Il riferimento operativo è il branch `main`. La fotografia del codice è lo sna
 | `isola_finestra_qt_modificato.py` | 1.8.50 | Finestra PySide6 e pannelli |
 | `isola_pianificatore.py` | 0.19.2 | Decisioni affidate a Gemma |
 | `isola_azioni.py` | 0.12.5 | Episodi operativi e passi |
-| `isola_conversazione.py` | 0.5.45 | Chat diretta, strumenti e handoff operativo |
+| `isola_conversazione.py` | 0.5.46 | Chat diretta, strumenti e handoff operativo |
 | `isola_llm.py` | 0.2.1 | Worker unico verso LM Studio |
 | `isola_memoria.py` | 0.3.8 | SQLite e connessioni persistenti |
 | `isola_cognitive_engine.py` | 0.9.64 | Motore cognitivo e pensieri |
