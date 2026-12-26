@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.69
+version: 1.8.70
+
+1.8.70 — HANDOFF ANCHE PER LE INIZIATIVE FISICHE DI ISOLA
+  La porta operativa distingue le richieste di Emi dalle intenzioni
+  concrete e immediate che Isola sceglie durante la conversazione.
 
 1.8.69 — STATO ATTIVITÀ ESPLICITO NEL CONTESTO AFK
   Il residuo interrotto viene etichettato come storico, non come attività aperta.
@@ -3788,21 +3792,35 @@ def costruisci(
 
         conversazione.registra_strumento(
             "richiedi_azione",
-            "Usa questo strumento quando Emi formula una richiesta diretta, "
-            "concreta e attuale di compiere un gesto nel mondo fisico: muoversi, "
-            "raggiungere un luogo, prendere, portare, aprire, spostare o "
-            "manipolare un oggetto, oppure effettuare un'ispezione fisica. "
-            "Usalo anche quando Emi dichiara esplicitamente che l'attività "
-            "condivisa attualmente in corso è terminata. In quest'ultimo caso "
-            "non confondere una dichiarazione con una domanda, una negazione, "
-            "un'ipotesi o un riferimento alla fine di un oggetto o evento diverso. "
-            "NON usarlo per saluti, domande ordinarie, pensieri, sentimenti, "
-            "chiacchiere, richieste digitali o cognitive, desideri non immediati, "
-            "ipotesi, racconti o annunci di azioni compiute da Emi. Nel dubbio "
-            "continua la conversazione normale. La chiamata non esegue nulla: "
-            "consegna il messaggio originale al Controllore, che chiederà al "
-            "Pianificatore una valutazione separata.",
+            "Usa questo strumento in due casi distinti. "
+            "1) Quando Emi formula una richiesta diretta, concreta e attuale "
+            "di un gesto fisico: muoversi, raggiungere un luogo, prendere, "
+            "portare, aprire, spostare o manipolare un oggetto, oppure "
+            "effettuare un'ispezione fisica. In questo caso imposta origine='emi'. "
+            "Usalo anche se Emi dichiara esplicitamente conclusa l'attività "
+            "condivisa attualmente in corso: tipo='conclusione_attivita' e "
+            "origine='emi'. Non confondere una dichiarazione con una domanda, "
+            "una negazione, un'ipotesi o la fine di un oggetto diverso. "
+            "2) Quando TU, Isola, hai scelto di compiere ADESSO un gesto fisico "
+            "concreto durante la conversazione, anche senza che Emi te lo abbia "
+            "chiesto. Per esempio, se decidi davvero di andare in soggiorno, "
+            "raggiungere Emi o spostarti in un'altra stanza, usa origine='isola', "
+            "immediata=true e descrizione con la tua intenzione concreta. "
+            "Non usarlo per desideri non immediati, possibilità, ipotesi, "
+            "racconti o frasi narrative: devi aver scelto di agire ora. "
+            "Per origine='isola' descrivi ciò che hai deciso tu, non attribuirlo "
+            "a Emi. NON usarlo per saluti, domande ordinarie, pensieri, "
+            "sentimenti, chiacchiere o richieste digitali e cognitive. "
+            "La chiamata non esegue nulla e non garantisce che l'azione venga "
+            "accettata: consegna la proposta al Controllore e al Pianificatore "
+            "per una valutazione separata. La posizione cambia soltanto dopo "
+            "l'effettiva esecuzione del passo da parte del motore.",
             {
+                "origine": {
+                    "type": "string",
+                    "enum": ["emi", "isola"],
+                    "description": "Chi ha formulato l'intenzione operativa: emi per una richiesta/conclusione dichiarata da Emi; isola per una scelta fisica autonoma e immediata di Isola.",
+                },
                 "tipo": {
                     "type": "string",
                     "enum": ["movimento", "manipolazione", "ispezione", "conclusione_attivita", "altro"],
@@ -3814,7 +3832,7 @@ def costruisci(
                 },
                 "immediata": {
                     "type": "boolean",
-                    "description": "True soltanto se Emi chiede di agire adesso.",
+                    "description": "True soltanto se il gesto fisico scelto o richiesto è concreto e deve avvenire adesso, sia per Emi sia per Isola.",
                 },
                 "destinazione": {
                     "type": "string",
