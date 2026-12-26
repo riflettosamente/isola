@@ -1,8 +1,16 @@
 # VERIFICA — Stato aggiornato (26-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `25e5921b13eca595955361bfb051f0bb51f5ff4c` (Passaggio 168).
-**Ultimo passaggio codice:** Passaggio 168, scelta semantica del ritratto e risoluzione locale delle immagini.
+**Snapshot codice aggiornato:** `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e` (Passaggio 168).
+**Ultimo passaggio codice:** Passaggio 169, scelta libera del concetto visivo senza vocabolario predefinito.
+
+## Passaggio 169 — scelta libera del concetto visivo (26-12-2026)
+
+- `isola_conversazione.py` **0.5.54**: il prompt non presenta più un vocabolario di etichette o un elenco di emozioni. Chiede a Gemma di interpretare liberamente il messaggio e scegliere il concetto visivo più preciso, includendo gesti concreti, espressioni, pose e anche gesti insoliti. Il marcatore contiene una parola italiana libera e specifica, non un nome file né una voce scelta da un insieme predefinito. Esempi di gesti nel prompt chiariscono che la scelta non è limitata alle emozioni.
+- Il runtime Qt **1.8.56** resta invariato: cerca localmente la parola scelta tra i nomi delle immagini JPG/JPEG/PNG, confrontando la radice e ignorando le cifre finali. Per esempio, il concetto `pernacchia` trova `pernacchia.jpg`; se non esiste una corrispondenza, viene usato `base.jpg` (poi gli eventuali fallback JPEG/PNG).
+- Nessun elenco di file nel prompt e nessun secondo passaggio LLM. La scelta resta aperta, ma la corrispondenza automatica richiede che la parola descrittiva scelta da Gemma coincida con la radice significativa del nome del file.
+- Verifiche statiche testuali dopo refetch GitHub: controllati versione, assenza di vocabolari chiusi, istruzione per gesti specifici, formato del marcatore, separatori del prompt e coerenza con il resolver Qt invariato. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio.
+- Commit codice: `cfd6c6fb8f851e1f278eeaa8f4037c7a8ed2e52e`. Blob `isola_conversazione.py`: `73cf64d82552bdd3b44c53414e25ec60e04739f8`. `isola_finestra_qt_modificato.py` resta **1.8.56**, invariato.
 
 ## Passaggio 168 — scelta semantica e risoluzione locale dei ritratti (26-12-2026)
 
