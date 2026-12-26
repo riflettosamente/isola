@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.51
+version: 1.8.52
+
+1.8.52 — RITRATTO BASE NEI BLOB DELLA CHAT
+  Ogni risposta di Isola mostra a sinistra Base.png dalla cartella locale
+  uploads/volto, con dimensione 200 × 200 px. Emi resta senza ritratto.
+  Il caricamento è condiviso tra streaming e risposta completa.
 
 1.8.51 — INVALIDAZIONE ESPLICITA DEI COLLEGAMENTI DELLA SCALETTA
   I blocchi precedenti non vengono riutilizzati quando i metadati dichiarano
@@ -447,6 +452,7 @@ ANIM_VEL_MS = 16
 STREAM_BATCH_MS = 24
 ANIM_PASSO = 4
 ANIM_PAUSA_MS = 320
+CHAT_AVATAR_SIZE = 200
 ATTESA_SCRITTURA_MS = 200
 LUNGHEZZA_FRASE = 160
 SINTESI_RIGHE = 4
@@ -824,6 +830,7 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal
     {{ width: 0; background: none; }}
 QWidget#fondo_chat {{ background: {QT_AREA}; border-radius: 8px; }}
+QLabel#avatar_isola {{ background: transparent; border: none; }}
 QWidget#fondo_lista {{ background: transparent; }}
 
 /* pillole */
@@ -1132,6 +1139,7 @@ class FinestraQt(QMainWindow):
         self._tick_n = 0
         self._chiuso = False
         self._fumetti: list = []
+        self._avatar_base_pixmap: Optional[QPixmap] = None
 
         # Cache del Giardino disponibili prima di qualsiasi costruzione/refresh UI.
         self._firma_attivita_isola_giardino = None
@@ -1406,6 +1414,14 @@ class FinestraQt(QMainWindow):
             f._segmenti_visibili = []
             riga = QHBoxLayout()
             riga.setContentsMargins(0, 0, 0, 0)
+            avatar = self._avatar_isola()
+            if avatar is not None:
+                f._avatar_widget = avatar
+                f._con_avatar = True
+                riga.addWidget(
+                    avatar, alignment=Qt.AlignmentFlag.AlignTop)
+            else:
+                f._con_avatar = False
             riga.addWidget(f)
             riga.addStretch()
             coda = 2 if self._indicatore is not None else 1
@@ -1448,6 +1464,11 @@ class FinestraQt(QMainWindow):
                 if riga is not None and riga.indexOf(f) >= 0:
                     self._lay_chat.takeAt(indice)
                     riga.removeWidget(f)
+                    avatar = getattr(f, "_avatar_widget", None)
+                    if avatar is not None:
+                        riga.removeWidget(avatar)
+                        avatar.setParent(None)
+                        avatar.deleteLater()
                     riga.deleteLater()
                     break
             if f in self._fumetti:
@@ -4008,6 +4029,31 @@ class FinestraQt(QMainWindow):
         else:
             f.setText(getattr(f, "_testo_visibile", ""))
 
+    def _avatar_isola(self) -> Optional[QLabel]:
+        """Carica Base.png dalla cartella volto locale e crea il ritratto chat."""
+        if self._avatar_base_pixmap is None:
+            try:
+                uploads = Path(self.ctrl.cognizione.uploads_dir)
+                percorso = uploads / "volto" / "Base.png"
+                pixmap = QPixmap(str(percorso))
+                if pixmap.isNull():
+                    return None
+                self._avatar_base_pixmap = pixmap
+            except Exception:  # noqa: BLE001 — il ritratto non deve bloccare la chat
+                return None
+
+        avatar = QLabel()
+        avatar.setObjectName("avatar_isola")
+        avatar.setFixedSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE)
+        avatar.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        avatar.setPixmap(self._avatar_base_pixmap.scaled(
+            QSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE),
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        ))
+        return avatar
+
     def _aggiungi_fumetto(self, testo: str, tu: bool,
                           anima: bool = False) -> Optional[QLabel]:
         if not testo:
@@ -4050,6 +4096,14 @@ class FinestraQt(QMainWindow):
             riga.addStretch()
             riga.addWidget(f)
         else:
+            avatar = self._avatar_isola()
+            if avatar is not None:
+                f._avatar_widget = avatar
+                f._con_avatar = True
+                riga.addWidget(
+                    avatar, alignment=Qt.AlignmentFlag.AlignTop)
+            else:
+                f._con_avatar = False
             riga.addWidget(f)
             riga.addStretch()
         # inserito prima dell'eventuale indicatore e dello stretch finale
@@ -4072,7 +4126,9 @@ class FinestraQt(QMainWindow):
         righe = (testo_largo or " ").split("\n")
         metrica = f.fontMetrics()
         ideale = max(metrica.horizontalAdvance(r) for r in righe) + 28 + 6
-        largo = max(60, min(ideale, self._larghezza_fumetto()))
+        largo = max(
+            60, min(ideale, self._larghezza_fumetto(
+                con_avatar=bool(getattr(f, "_con_avatar", False)))))
         f.setFixedWidth(largo)
         testo = metrica.boundingRect(
             QRect(0, 0, max(20, largo - 28 - 6), 100000),
@@ -4089,9 +4145,11 @@ class FinestraQt(QMainWindow):
         self.area_chat.widget().updateGeometry()
         self._scorri_in_fondo()
 
-    def _larghezza_fumetto(self) -> int:
-        return max(120, int(self.area_chat.viewport().width()
-                            * FUMETTO_LARGHEZZA))
+    def _larghezza_fumetto(self, con_avatar: bool = False) -> int:
+        larghezza = self.area_chat.viewport().width()
+        if con_avatar:
+            larghezza -= CHAT_AVATAR_SIZE + 8
+        return max(120, int(max(120, larghezza) * FUMETTO_LARGHEZZA))
 
     def _scorri_in_fondo(self, _min: int = 0,
                          massimo: Optional[int] = None) -> None:
