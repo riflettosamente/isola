@@ -1,8 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.56
+version: 0.5.57
 
-0.5.56 — DESCRIZIONE LIBERA DEL RITRATTO
+0.5.57 — DESCRIZIONE LIBERA DEL RITRATTO CON GESTO PRINCIPALE
   Gemma descrive liberamente l'aspetto e il gesto coerenti con la risposta,
   senza ricevere nomi o inventario dei file. Il runtime cerca localmente
   il ritratto più vicino alla descrizione.
@@ -577,7 +577,9 @@ class Conversazione:
             "l'aspetto visivo più coerente con ciò che stai comunicando: "
             "considera soprattutto gesti, azioni, postura e situazione "
             "quando presenti, oltre a espressione, emozione e aspetto fisico "
-            "contestuale. Non limitarti a nominare un'emozione. "
+            "contestuale. Metti per primo il gesto, l'azione o la posa più "
+            "caratterizzante; aggiungi dopo gli elementi secondari. Non "
+            "limitarti a nominare un'emozione. "
             "La descrizione deve essere libera e naturale, anche con più "
             "parole; non scegliere etichette da un elenco e non cercare "
             "di indovinare nomi di file. Non conosci l'archivio delle immagini. "
