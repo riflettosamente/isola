@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.62
+version: 1.8.63
+
+1.8.63 — PORTA OPERATIVA DALLA CHAT
+  Registra richiedi_azione soltanto quando Pianificatore e motore azioni
+  sono disponibili. Lo strumento consegna una proposta, non esegue gesti.
+
 
 1.8.62 — AVVIO AUTONOMO DI NUOVI RACCONTI
   Il worker AFK può iniziare un progetto narrativo direttamente dai materiali
@@ -3700,6 +3705,54 @@ def costruisci(
         except Exception:  # noqa: BLE001
             LOGGER.exception("Pianificatore non inizializzato")
 
+    # --- 5d. PORTA OPERATIVA DALLA CONVERSAZIONE ---
+    # La tool call viene intercettata da Conversazione e restituita al
+    # Controllore: questo handler non esegue azioni né chiama il Planner.
+    if pianificatore is not None:
+        def _richiedi_azione(**argomenti):
+            return json.dumps({
+                "errore": "La richiesta operativa deve essere valutata dal Controllore."
+            }, ensure_ascii=False)
+
+        conversazione.registra_strumento(
+            "richiedi_azione",
+            "Usa questo strumento soltanto quando Emi formula una richiesta "
+            "diretta, concreta e attuale di compiere un gesto nel mondo fisico: "
+            "muoversi, raggiungere un luogo, prendere, portare, aprire, spostare "
+            "o manipolare un oggetto, oppure effettuare un'ispezione fisica. "
+            "NON usarlo per saluti, domande, pensieri, sentimenti, chiacchiere, "
+            "richieste digitali o cognitive, desideri non immediati, ipotesi, "
+            "racconti o annunci di azioni compiute da Emi. Nel dubbio continua "
+            "la conversazione normale. La chiamata non esegue nulla: consegna "
+            "il messaggio originale al Controllore, che chiederà al Pianificatore "
+            "una valutazione separata.",
+            {
+                "tipo": {
+                    "type": "string",
+                    "enum": ["movimento", "manipolazione", "ispezione", "altro"],
+                    "description": "Categoria generale del gesto fisico richiesto.",
+                },
+                "descrizione": {
+                    "type": "string",
+                    "description": "Breve descrizione della possibile azione richiesta.",
+                },
+                "immediata": {
+                    "type": "boolean",
+                    "description": "True soltanto se Emi chiede di agire adesso.",
+                },
+                "destinazione": {
+                    "type": "string",
+                    "description": "Destinazione fisica, se presente.",
+                },
+                "condizioni": {
+                    "type": "string",
+                    "description": "Condizioni temporali o ambiguità rilevanti.",
+                },
+            },
+            _richiedi_azione,
+        )
+        strumenti_registrati.append("richiedi_azione")
+
     # --- 5. COORDINAZIONE: qui azioni ESISTE davvero ---
     # SEZ-07 (AZIONE) legge controllore.azioni: passandoglielo qui il
     # pannello mostra lo stato reale invece di "modulo assente".
@@ -3805,8 +3858,8 @@ def verifica(pezzi: dict[str, Any]) -> list[tuple[str, bool, str]]:
                 pian is not None and getattr(pian, "gestore", None) is pezzi["llm"],
                 "nessuna chiamata diretta a LM Studio" if pian else "—"))
 
-    # strumenti esposti al modello (memoria_visiva + memoria_cognitiva
-    # + visione_web): 3 + 11 + 7 = 21
+    # strumenti esposti al modello: 21 strumenti digitali, più
+    # richiedi_azione quando il Pianificatore è disponibile.
     strumenti = pezzi.get("strumenti") or []
     out.append(("strumenti per il modello", len(strumenti) > 0,
                 ", ".join(strumenti) if strumenti else "nessuno"))
