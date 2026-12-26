@@ -571,7 +571,7 @@ class Conversazione:
     def _istruzione_ritratto(self) -> str:
         """Chiede una descrizione visiva libera, senza esporre l'archivio."""
         return (
-            "\\n\\n[Scelta del ritratto per questa risposta]\\n"
+            "\n\n[Scelta del ritratto per questa risposta]\n"
             "Dopo aver formulato la risposta, interpreta il suo significato "
             "e il contesto della conversazione. Descrivi in poche parole "
             "l'aspetto visivo più coerente con ciò che stai comunicando: "
