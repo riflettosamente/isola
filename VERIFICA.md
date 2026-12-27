@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `3e49cec139573882c0aceb787615d0fc5f27870c` (Passaggio 177).
+**Snapshot codice aggiornato:** `3d3610b9e5bcd2600f8d362eff0c72f1bd702ad4` (Passaggio 177).
 **Ultimo passaggio codice:** Passaggio 177, matching distintivo e rotazione stabile dei ritratti.
 
 ## Passaggio 177 — matching distintivo e rotazione stabile dei ritratti (27-12-2026)
@@ -12,7 +12,7 @@
 - Restano invariati il prompt libero di Gemma, il numero di chiamate LLM, il marker, il fallback dal testo completo della risposta, la compatibilità dei nomi file legacy, le estensioni JPG/JPEG/PNG e la visualizzazione Qt.
 - Verifiche statiche testuali tramite refetch GitHub: controllati pesi basati sulla frequenza effettiva dei nomi file, accumulo multi-caratteristica, copertura, soglia per i riscontri deboli, firma stabile delle parità, rotazione delle varianti, fallback e compatibilità dei percorsi.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La selezione va confermata con Gemma4 e l'archivio immagini effettivo.
-- Snapshot codice: commit `3e49cec139573882c0aceb787615d0fc5f27870c`. Blob Qt `d41b43fa1910b4d563b4ff9bdb529e318c2bdc9f`.
+- Snapshot codice: commit `3d3610b9e5bcd2600f8d362eff0c72f1bd702ad4`. Blob Qt `af490a80e67937d6772b7064438da74e8cd9b928`.
 
 ## Passaggio 176 — normalizzazione del testo di riserva per il ritratto (27-12-2026)
 
