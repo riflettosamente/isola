@@ -1,11 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.59
+version: 1.8.60
 
-1.8.59 — MATCHING ROBUSTO DI AZIONI, OGGETTI E TRATTI VISIVI
-  Gemma non riceve l'inventario e restituisce una descrizione naturale.
-  Il runtime confronta localmente le parole della descrizione con i nomi
-  dei file, usando corrispondenze lessicali approssimate e fallback base.
+1.8.60 — SELEZIONE DI RISERVA DALLA RISPOSTA COMPLETA
+  Se il marker manca o la sua descrizione non trova un'immagine, il runtime
+  confronta direttamente il testo della risposta con i nomi dei file.
+  Il ritratto viene aggiornato anche se il blob è già visibile in streaming.
 
 1.8.56 — RISOLUZIONE LOCALE DELLE ETICHETTE ESPRESSIVE
   Gemma sceglie un'etichetta, non un nome file. Il runtime cerca JPG,
@@ -1577,6 +1577,40 @@ class FinestraQt(QMainWindow):
         # Il testo finale deve includere anche l'ultimo batch non ancora
         # scaricato dal timer di streaming.
         self._scarica_token_stream()
+
+        # Il marker di Gemma è la prima scelta. Se manca o non trova un
+        # candidato specifico, usa il testo effettivo della risposta: il
+        # modello può omettere il marker, ma il contenuto resta disponibile.
+        if (
+            not self._avatar_marker_deciso
+            or str(self._avatar_selezionato_turno or "").casefold() == "base.jpg"
+        ):
+            testo_ritratto = self._stream_testo or str(testo or "")
+            testo_ritratto = re.sub(
+                r"\[\[ISOLA_AVATAR:.*?\]\]",
+                " ",
+                testo_ritratto,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            percorso_ritratto = self._percorso_avatar_locale(testo_ritratto)
+            if (
+                percorso_ritratto is not None
+                and percorso_ritratto.stem.casefold() != "base"
+            ):
+                self._avatar_selezionato_turno = percorso_ritratto.name
+                fumetto_corrente = self._fumetto_stream
+                avatar_corrente = (
+                    getattr(fumetto_corrente, "_avatar_widget", None)
+                    if fumetto_corrente is not None else None
+                )
+                if avatar_corrente is not None:
+                    avatar_nuovo = self._avatar_isola(percorso_ritratto.name)
+                    if avatar_nuovo is not None:
+                        pixmap = avatar_nuovo.pixmap()
+                        if pixmap is not None and not pixmap.isNull():
+                            avatar_corrente.setPixmap(pixmap)
+                        avatar_nuovo.deleteLater()
+
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
         if not (testo or "").strip():
