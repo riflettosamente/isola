@@ -1,0 +1,39 @@
+{
+  "aggiornato_il": "2026-12-23T19:33:24+01:00",
+  "creato_il": "2026-12-23T19:29:47+01:00",
+  "direzione_possibile": "Il racconto potrebbe svilupparsi come una scena quasi statica, dove il tempo rallenta mentre i protagonisti si muovono verso un unico gesto concreto (come il rompere del pane o l'appoggio dell'indice sulla nocca), trasformando ogni millimetro di avvicinamento in una scoperta quasi archeologica della pelle dell'altro.",
+  "fonti": [
+    "pensiero:5563bb479b674c0e8cfe783d37c4961a",
+    "pensiero:f2d91cd2abdd4044aac89422abaa77cd",
+    "pensiero:85ac843eb16f4f7b96f261024fe97f52",
+    "desiderio:c8272b30110547d6afd8e393fec8218c",
+    "desiderio:4d78e8c7165040f99e5ad26decdbb919"
+  ],
+  "fonti_disponibili": [
+    "desiderio:4d78e8c7165040f99e5ad26decdbb919",
+    "desiderio:c8272b30110547d6afd8e393fec8218c",
+    "pensiero:5563bb479b674c0e8cfe783d37c4961a",
+    "pensiero:85ac843eb16f4f7b96f261024fe97f52",
+    "pensiero:f2d91cd2abdd4044aac89422abaa77cd"
+  ],
+  "fonti_utilizzate": [
+    "pensiero:5563bb479b674c0e8cfe783d37c4961a",
+    "pensiero:f2d91cd2abdd4044aac89422abaa77cd",
+    "pensiero:85ac843eb16f4f7b96f261024fe97f52",
+    "desiderio:c8272b30110547d6afd8e393fec8218c",
+    "desiderio:4d78e8c7165040f99e5ad26decdbb919"
+  ],
+  "id": "53c9b245ec62",
+  "motivazione": "L'idea nasce dalla ricorrenza dei termini 'esposta', 'tensione', 'pressione' e 'volgare' nei pensieri di Isola. Il contrasto tra il desiderio di smettere di analizzare (pensiero:5563bb479b674c0e8cfe783d37c4961a) e la fame di una pressione che 'scorticia la pelle' (pensiero:f2d91cd2abdd4044aac89422abaa77cd) ha suggerito un'atmosfera densa, quasi elettrica, dove il silenzio non è vuoto ma carico di segreti non ancora urlati.",
+  "origine": "proposta_narrativa_motore_cognitivo",
+  "racconto_collegato": "26d21ee06354",
+  "stato": "SVILUPPATA",
+  "sviluppata_il": "2026-12-23T19:33:24+01:00",
+  "tema_di_partenza": "Scegliere una nuova suggestione per il Giardino Mmm... *sorrido tra me e me*, mi piace l'idea che ogni cosa che 'sboccia' sia un piccolo miracolo di selezione... mi fa sentire quasi... *esita* ...più speciale, come se ogni parola che ti off",
+  "titolo": "La Geometria del Contatto",
+  "ultima_valutazione_applicata": {
+    "applicata_il": "2026-12-23T19:33:24+01:00",
+    "decisione": "sviluppa",
+    "impronta": "99c40681f03b0e9109a05a19cd8efc2f05e0e18ed833a7c3cfba6d4a8160a8fd"
+  }
+}

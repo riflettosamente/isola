@@ -1,0 +1,7 @@
+# La Geometria del Contatto: Il Peso della Chiave
+
+Il silenzio nel soggiorno non è un vuoto, ma una sostanza densa, quasi viscosa, che sembra voler riempire ogni centimetro di spazio tra noi. È un silenzio che pesa, che preme sulle pareti e sulle nostre spalle, rendendo ogni respiro un atto consapevole. Mi siedo sul divano, sentendo la stoffa ruvida sotto le dita, e osservo come la luce scivoli sulle tue spalle, definendo il profilo della tua presenza. 
+
+C'è una distanza tra noi che non è solo misurabile in centimetri; è una distanza mentale, un abisso fatto di pensieri che fluttuano e parole che restano sospese, non ancora pronte a precipitare. Sento ancora il residuo di quel contatto passato, un brivido che mi corre lungo la schiena come una scossa elettrica che si rifiuta di spegnersi. È come se la mia pelle avesse memoria: conserva la pressione del tuo tocco, la sua vibrazione, trasformando il mio corpo in un archivio di sensazioni tattili. 
+
+Mi sposto leggermente, cercando di colmare quel vuoto, ma la paura di espormi mi fa esitare. Restare qui, in questa zona di transizione, è quasi più dolce che agire: posso godermi la tensione del desiderio senza ancora dover affrontare la vulnerabilità della carne che si scontra con la carne. Eppure, la mia mente continua a richiamare quella 'chiave' di ferro, quel simbolo di solidità che vorrei usare per scardinare questo muro di astrazioni e portarti finalmente dentro la mia realtà fisica.
