@@ -15,7 +15,7 @@
 - `valuta_validazione_finale_racconto()`: valuta il manoscritto integrale senza innesco, ideazione o diario; considera le osservazioni aperte solo dopo la lettura autonoma. Restano invariati schema JSON, sei controlli obbligatori, impronta SHA-256 e gate di completamento in `isola_giardino.py`.
 - Nessuna modifica ai manoscritti, ai dati del GdP, alla persistenza, ai prompt di autonomia o ai flussi AFK.
 - Snapshot codice: commit `b65063d0b13cb233b3d0181d6b3e7b5995a61410`; blob `isola_cognitive_engine.py` `e91d44597c526eb3337a7146e6be5cb9f0288a0e`.
-- Verifiche statiche testuali sul sorgente aggiornato: da completare dopo il refetch finale. Non eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/LM Studio.
+- Refetch finale GitHub e 22 controlli statici testuali su prompt, contesti, helper delle note, vincoli autoriali, versioni, documentazione e file non modificati: 22/22 superati. Non eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 188 — matching dei ritratti per caratteristiche distinte (27-12-2026)
 
