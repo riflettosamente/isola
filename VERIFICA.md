@@ -1,8 +1,17 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `98f1bf0559885ea784caed3550b5dc1729d60ab1` (Passaggio 182).
-**Ultimo passaggio codice:** Passaggio 182, istruzione del ritratto collocata dopo l'assemblaggio completo del system prompt.
+**Snapshot codice aggiornato:** `2fa777412bf2aa332d16c88b39e975a3bf4d7da2` (Passaggio 183).
+**Ultimo passaggio codice:** Passaggio 183, matching lessicale conservativo dei ritratti.
+
+## Passaggio 183 — matching lessicale conservativo dei ritratti (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.67**: rimossi i confronti per prefisso e la similarità ortografica `SequenceMatcher`. Il resolver riconosce soltanto token esatti o forme che condividono la radice prodotta dallo stemming italiano già presente.
+- La modifica impedisce associazioni puramente grafiche come `occhi` → `occhiali`. Non introduce sinonimi, dizionari semantici, chiamate LLM o nuovi passaggi. Restano invariati pesi di rarità, ranking, soglie, rotazione delle varianti, marker e fallback su `base.jpg`.
+- Se nessun termine esatto o morfologicamente compatibile produce un riscontro sufficiente, il resolver non forza un'immagine specifica e mantiene il fallback.
+- Verifiche statiche tramite refetch GitHub: versione 1.8.67, rimozione dell'import e dell'uso di `difflib`, assenza dei rami per prefisso/fuzzy, conservazione dei confronti esatto/morfologico, ranking e fallback. Prova mirata dello stemming: `occhi/occhiali` non corrispondono; `serena/sereno`, `assonnata/assonnato`, `mani/mano` e `mangiando/mangiare` condividono la radice prevista.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La resa va verificata con nuove risposte reali e relativi log.
+- Snapshot codice: commit `2fa777412bf2aa332d16c88b39e975a3bf4d7da2`. Blob Qt `b3434c67966d2cd7e09c785cbab1ab783e4b5015`.
 
 ## Passaggio 182 — istruzione del ritratto dopo l'assemblaggio completo del system prompt (27-12-2026)
 
