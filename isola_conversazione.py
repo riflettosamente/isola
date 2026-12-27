@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.62
+version: 0.5.63
+
+0.5.63 — CONTRATTO DEL RITRATTO ANCHE NEL MESSAGGIO UTENTE
+  Aggiunge una breve istruzione al messaggio corrente di Emi nel payload,
+  chiedendo il marker avatar come ultimo elemento della risposta. Il testo
+  persistito nella memoria resta invariato.
 
 0.5.62 — ISTRUZIONE DEL RITRATTO DOPO L'ASSEMBLAGGIO COMPLETO
   Sposta l'istruzione avatar fuori da system_prompt() e la aggiunge
@@ -1347,6 +1352,26 @@ class Conversazione:
         # usa soltanto il contesto dell'evento e un compito user esplicito.
         storia = [] if solo_isola else self.storia()
         out["storia"] = len(storia)
+        if not solo_isola and storia:
+            # Rinforza il contratto del ritratto nel messaggio corrente di Emi.
+            # La modifica riguarda soltanto il payload: SQLite conserva il testo
+            # originale e la cronologia non viene contaminata dall'istruzione.
+            ultimo = storia[-1]
+            if (
+                ultimo.get("role") == "user"
+                and str(ultimo.get("content") or "").strip() == testo
+            ):
+                ultimo["content"] = (
+                    str(ultimo.get("content") or "").rstrip()
+                    + "\\n\\n"
+                    + "[Istruzione tecnica del ritratto: dopo aver completato "
+                    "la risposta visibile, aggiungi come ultimo elemento un "
+                    "solo marker nel formato [[ISOLA_AVATAR:parola1 parola2 "
+                    "parola3]], usando da 3 a 6 parole-chiave visive concrete "
+                    "che descrivano la risposta appena scritta. Non omettere "
+                    "il marker. Non aggiungere testo dopo il marker. Il marker "
+                    "non deve comparire nel testo visibile.]"
+                )
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
