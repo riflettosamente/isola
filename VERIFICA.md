@@ -1,8 +1,17 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `069d5014677a387ad9f94964498d2492b6f5c4db` (Passaggio 180).
-**Ultimo passaggio codice:** Passaggio 180, diagnostica token e fine generazione della chat.
+**Snapshot codice aggiornato:** `7b0198ec4517245a1e9f052aae9186ded9be0bce` (Passaggio 181).
+**Ultimo passaggio codice:** Passaggio 181, diagnostica della presenza e dell'esito del marker avatar.
+
+## Passaggio 181 — diagnostica della presenza e dell'esito del marker avatar (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.66**: il parser registra in memoria di turno se il marker è stato effettivamente ricevuto, la sua lunghezza e il numero di parole, e il nome del file selezionato dal marker. Non registra il testo della descrizione.
+- Alla finalizzazione viene scritto un riepilogo distinto: marker ricevuto o assente, selezione originaria del marker, eventuale fallback, motivo (`marker_assente`, `marker_senza_candidato_specifico` oppure `non_richiesto`), risultato del fallback e ritratto finale. I log non contengono il testo della risposta o la descrizione privata.
+- Nessuna modifica a prompt, generazione, matching, ranking, immagini, layout, persistenza o numero di chiamate LLM. La diagnostica permette di distinguere l'omissione del marker da un marker presente che non trova un candidato specifico.
+- Verifiche statiche testuali tramite refetch GitHub: controllati inizializzazione e reset dello stato per turno, acquisizione del marker, conteggi, distinzione delle cause di fallback, riepilogo finale e assenza di testo privato nei log.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve riavviare completamente Isola per caricare il nuovo modulo e acquisire log reali.
+- Snapshot codice: commit `7b0198ec4517245a1e9f052aae9186ded9be0bce`. Blob Qt `e0a914de4180c350a139b82895bb4eb21135256a`.
 
 ## Passaggio 180 — diagnostica token e fine generazione della chat (27-12-2026)
 
