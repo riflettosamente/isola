@@ -1,6 +1,6 @@
-version: 4.67.0
+version: 4.68.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.67.0 — 27-12-2026
+Versione: 4.68.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,23 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `549693684f8978543eb5b4c2030b93f34c93a561` su `main`.
+- Snapshot del codice analizzato: commit `927bc2cd231e25098cbb63dcce53bf7456d41804` su `main`.
+
+PASSAGGIO 176 — NORMALIZZAZIONE DEL TESTO DI RISERVA PER IL RITRATTO (27-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.62 appiattisce il testo completo
+della risposta e neutralizza eventuali delimitatori `]]` residui prima
+di chiamare `_percorso_avatar_locale()` nel ramo di riserva di `_su_chat()`.
+Il fallback non viene quindi più respinto dalla guardia iniziale quando la
+risposta contiene paragrafi o newline. La normalizzazione riguarda soltanto
+la stringa usata per il matching, non il testo della conversazione.
+
+Snapshot codice: commit 927bc2cd231e25098cbb63dcce53bf7456d41804; blob Qt
+8188c768430016f5b0fb60628f00fe48067d23ee.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. Necessaria
+prova funzionale locale con una risposta multi-paragrafo.
 
 PASSAGGIO 175 — DESCRIZIONE COMPATTA E MATCHING PIÙ ROBUSTO DEI RITRATTI (27-12-2026)
 
