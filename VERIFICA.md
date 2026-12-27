@@ -1,8 +1,17 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `3d3610b9e5bcd2600f8d362eff0c72f1bd702ad4` (Passaggio 177).
-**Ultimo passaggio codice:** Passaggio 177, matching distintivo e rotazione stabile dei ritratti.
+**Snapshot codice aggiornato:** `46945f3511e3065446211a848fd1ee319967ba8d` (Passaggio 178).
+**Ultimo passaggio codice:** Passaggio 178, ritratto definitivo senza flash del fallback.
+
+## Passaggio 178 — ritratto definitivo senza flash del fallback (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.64**: durante lo streaming il testo continua a comparire al primo batch, ma la colonna del volto viene riservata con una QLabel vuota finché Gemma non ha prodotto il marker. Non viene più mostrato provvisoriamente `base.jpg`.
+- Quando arriva il marker, il ritratto selezionato viene caricato nello spazio già riservato. Se il marker manca o il fallback dal testo completo non trova una variante specifica, la finalizzazione carica comunque il ritratto selezionato o `base.jpg` nello slot ancora vuoto.
+- Il layout mantiene fin dall'inizio la stessa dimensione della colonna avatar. Non cambia lo streaming del testo, il matching, il prompt, il marker, il numero di chiamate LLM o la persistenza della conversazione.
+- Verifiche statiche testuali tramite refetch GitHub: controllati versione, riserva dello slot senza pixmap iniziale, aggiornamento al marker, completamento del fallback a fine risposta, conservazione del layout e assenza di modifiche al flusso testuale.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La resa va confermata nell'app locale, verificando sia il marker presente sia il fallback quando manca.
+- Snapshot codice: commit `46945f3511e3065446211a848fd1ee319967ba8d`. Blob Qt `9fa971c9ec11a5bf539935b3c9e249094dd5be02`.
 
 ## Passaggio 177 — matching distintivo e rotazione stabile dei ritratti (27-12-2026)
 
