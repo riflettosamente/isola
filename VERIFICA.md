@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `db5ba608e24847c99af5beaf80e5306b3657683e` (Passaggio 185).
-**Ultimo passaggio codice:** Passaggio 185, selezione del ritratto tramite tool terminale nella stessa generazione.
+**Snapshot codice aggiornato:** `2ecac410509fe2971aa777e1c6f8fa375ac7347a` (Passaggio 186).
+**Ultimo passaggio codice:** Passaggio 186, semplificazione dell'istruzione per il tool ritratto.
+
+## Passaggio 186 — semplificazione dell'istruzione per il tool ritratto (27-12-2026)
+
+- `isola_conversazione.py` **0.5.65**: riduce l'istruzione avatar nel system prompt a una richiesta breve, allineata al probe indipendente che ha prodotto testo e tool call nella stessa generazione.
+- `isola_customtkinter.pyw` **1.8.72**: semplifica la descrizione di `seleziona_ritratto` usando la stessa formulazione essenziale del probe. Schema JSON, parametro obbligatorio, handler no-op, insieme degli strumenti esposti, payload HTTP e ciclo di intercettazione restano invariati.
+- Motivazione: il probe riuscito usava un'istruzione breve e un solo tool; il runtime aveva istruzioni più articolate e molti strumenti esposti contemporaneamente. Questo passaggio riduce soltanto la differenza testuale. Non dimostra né risolve necessariamente la competizione tra strumenti.
+- Nessuna seconda generazione LLM, nessun `tool_choice` forzato, nessuna modifica al matching delle immagini o al parser.
+- Verifiche statiche: versioni, testo delle due istruzioni, conservazione dello schema e del payload, intercettazione tool e inoltro Qt.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, Qt/UI o runtime Windows/LM Studio. Il comportamento reale resta da verificare nei log dopo il riavvio di Isola.
+- Snapshot codice: commit `2ecac410509fe2971aa777e1c6f8fa375ac7347a`.
 
 ## Passaggio 185 — selezione del ritratto tramite tool terminale nella stessa generazione (27-12-2026)
 
