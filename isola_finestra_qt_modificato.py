@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.65
+version: 1.8.66
+
+1.8.66 — DIAGNOSTICA DELLA PRESENZA E DELL'ESITO DEL MARKER
+  La finalizzazione distingue marker assente, marker presente senza candidato
+  specifico e fallback dalla risposta completa, senza registrare testi privati.
 
 1.8.65 — DIAGNOSTICA DELLA SELEZIONE DEI RITRATTI
   I log distinguono marker e fallback dalla risposta completa, registrano
@@ -1184,6 +1188,10 @@ class FinestraQt(QMainWindow):
         self._avatar_pixmap_cache: dict[str, QPixmap] = {}
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
+        self._avatar_marker_ricevuto = False
+        self._avatar_marker_input_caratteri = 0
+        self._avatar_marker_input_parole = 0
+        self._avatar_selezione_marker = ""
         self._avatar_selezionato_turno = "base.jpg"
         self._avatar_ultima_variante: dict[str, str] = {}
 
@@ -1449,11 +1457,15 @@ class FinestraQt(QMainWindow):
                     nome = self._avatar_marker_buffer[
                         inizio + len(prefisso):fine
                     ].strip()
+                    self._avatar_marker_ricevuto = True
+                    self._avatar_marker_input_caratteri = len(nome)
+                    self._avatar_marker_input_parole = len(nome.split())
                     percorso_avatar = self._percorso_avatar_locale(nome, origine="marker")
                     self._avatar_selezionato_turno = (
                         percorso_avatar.name if percorso_avatar is not None
                         else "base.jpg"
                     )
+                    self._avatar_selezione_marker = self._avatar_selezionato_turno
                     testo = (
                         self._avatar_marker_buffer[:inizio]
                         + self._avatar_marker_buffer[fine + 2:]
@@ -1565,6 +1577,10 @@ class FinestraQt(QMainWindow):
         self._token_flush_pending = False
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
+        self._avatar_marker_ricevuto = False
+        self._avatar_marker_input_caratteri = 0
+        self._avatar_marker_input_parole = 0
+        self._avatar_selezione_marker = ""
         self._avatar_selezionato_turno = "base.jpg"
         f = self._fumetto_stream
         if f is not None:
@@ -1601,10 +1617,16 @@ class FinestraQt(QMainWindow):
         # Il marker di Gemma è la prima scelta. Se manca o non trova un
         # candidato specifico, usa il testo effettivo della risposta: il
         # modello può omettere il marker, ma il contenuto resta disponibile.
+        fallback_eseguito = False
+        percorso_fallback = None
+        selezione_marker = self._avatar_selezione_marker or (
+            self._avatar_selezionato_turno if self._avatar_marker_ricevuto else ""
+        )
         if (
-            not self._avatar_marker_deciso
+            not self._avatar_marker_ricevuto
             or str(self._avatar_selezionato_turno or "").casefold() == "base.jpg"
         ):
+            fallback_eseguito = True
             testo_ritratto = self._stream_testo or str(testo or "")
             testo_ritratto = re.sub(
                 r"\[\[ISOLA_AVATAR:.*?\]\]",
@@ -1615,21 +1637,21 @@ class FinestraQt(QMainWindow):
             # Il resolver accetta descrizioni su una sola riga: normalizza
             # la risposta completa prima del matching di riserva.
             testo_ritratto = " ".join(testo_ritratto.replace("]]", " ").split())
-            percorso_ritratto = self._percorso_avatar_locale(
+            percorso_fallback = self._percorso_avatar_locale(
                 testo_ritratto, origine="fallback_risposta"
             )
             if (
-                percorso_ritratto is not None
-                and percorso_ritratto.stem.casefold() != "base"
+                percorso_fallback is not None
+                and percorso_fallback.stem.casefold() != "base"
             ):
-                self._avatar_selezionato_turno = percorso_ritratto.name
+                self._avatar_selezionato_turno = percorso_fallback.name
                 fumetto_corrente = self._fumetto_stream
                 avatar_corrente = (
                     getattr(fumetto_corrente, "_avatar_widget", None)
                     if fumetto_corrente is not None else None
                 )
                 if avatar_corrente is not None:
-                    avatar_nuovo = self._avatar_isola(percorso_ritratto.name)
+                    avatar_nuovo = self._avatar_isola(percorso_fallback.name)
                     if avatar_nuovo is not None:
                         pixmap = avatar_nuovo.pixmap()
                         if pixmap is not None and not pixmap.isNull():
@@ -1654,8 +1676,32 @@ class FinestraQt(QMainWindow):
                         avatar_corrente.setPixmap(pixmap)
                     avatar_nuovo.deleteLater()
 
+        motivo_fallback = (
+            "marker_assente" if not self._avatar_marker_ricevuto
+            else "marker_senza_candidato_specifico"
+            if str(selezione_marker or "").casefold() == "base.jpg"
+            else "non_richiesto"
+        )
+        LOGGER.info(
+            "Ritratto Isola esito turno: marker_ricevuto=%s "
+            "marker_input_caratteri=%d marker_input_parole=%d "
+            "selezione_marker=%s fallback_eseguito=%s motivo_fallback=%s "
+            "selezione_fallback=%s selezione_finale=%s",
+            self._avatar_marker_ricevuto,
+            self._avatar_marker_input_caratteri,
+            self._avatar_marker_input_parole,
+            selezione_marker or "non_disponibile",
+            fallback_eseguito,
+            motivo_fallback,
+            percorso_fallback.name if percorso_fallback is not None else "non_disponibile",
+            self._avatar_selezionato_turno or "base.jpg",
+        )
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
+        self._avatar_marker_ricevuto = False
+        self._avatar_marker_input_caratteri = 0
+        self._avatar_marker_input_parole = 0
+        self._avatar_selezione_marker = ""
         if not (testo or "").strip():
             self._su_stream_reset()
             return
