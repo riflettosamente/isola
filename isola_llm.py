@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.2.1
+version: 0.2.2
+
+0.2.2 — DIAGNOSTICA USAGE E FINE GENERAZIONE NELLO STREAM
+  Acquisisce il riepilogo usage dai chunk SSE, inclusi quelli finali
+  con choices vuoto, e registra finish_reason e conteggi token per la chat.
 
 0.2.0 — SESSIONE HTTP PERSISTENTE
   Il worker unico riutilizza una requests.Session per GET /models e
@@ -527,6 +531,7 @@ class IsolaLLM:
         messaggio = scelta.get("message") or {}
         return {
             "finish_reason": scelta.get("finish_reason"),
+            "usage": dati.get("usage") if isinstance(dati.get("usage"), dict) else None,
             "message": {
                 "content": fix_mojibake(
                     self._coerce(messaggio.get("content"))
@@ -552,6 +557,7 @@ class IsolaLLM:
         parti_ragionamento: list[str] = []
         parti_tool_calls: dict[int, dict] = {}
         finish_reason = None
+        usage = None
         annullata = False
 
         with self._session.post(
@@ -599,6 +605,12 @@ class IsolaLLM:
 
                 if chunk.get("error"):
                     raise ValueError(f"Errore stream LM Studio: {chunk['error']}")
+
+                # LM Studio invia usage in un chunk finale separato, spesso
+                # con choices=[]: acquisirlo prima del controllo sulle scelte.
+                usage_chunk = chunk.get("usage")
+                if isinstance(usage_chunk, dict):
+                    usage = usage_chunk
 
                 scelte = chunk.get("choices") or []
                 if not scelte:
@@ -658,12 +670,19 @@ class IsolaLLM:
 
         if req.priorita == PRIORITA_CHAT:
             LOGGER.info(
-                "LLM %s: stream completato in %.2fs",
-                req, time.perf_counter() - inizio_stream,
+                "LLM %s: stream completato in %.2fs; finish_reason=%s; "
+                "prompt_tokens=%s; completion_tokens=%s; total_tokens=%s",
+                req,
+                time.perf_counter() - inizio_stream,
+                finish_reason if finish_reason is not None else "non_disponibile",
+                usage.get("prompt_tokens", "non_disponibile") if usage else "non_disponibile",
+                usage.get("completion_tokens", "non_disponibile") if usage else "non_disponibile",
+                usage.get("total_tokens", "non_disponibile") if usage else "non_disponibile",
             )
 
         return {
             "finish_reason": finish_reason,
+            "usage": usage,
             "message": {
                 # difesa in profondita': se il mojibake arriva dal
                 # modello e non dal trasporto, qui viene comunque
