@@ -1,6 +1,6 @@
-version: 4.71.0
+version: 4.72.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.71.0 — 27-12-2026
+Versione: 4.72.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,37 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `a5db5ef181337abbe316ce9b5e5f4815d373b95c` su `main`.
+- Snapshot del codice analizzato: commit `069d5014677a387ad9f94964498d2492b6f5c4db` su `main`.
+
+PASSAGGIO 180 — DIAGNOSTICA TOKEN E FINE GENERAZIONE DELLA CHAT (27-12-2026)
+
+La richiesta di chat streaming in `isola_conversazione.py` 0.5.61
+include `stream_options: {include_usage: true}`, così LM Studio può
+restituire i conteggi effettivi dei token. Il gestore in `isola_llm.py`
+0.2.2 legge il campo `usage` anche dal chunk SSE finale, che può avere
+`choices=[]`, e conserva il `finish_reason` della generazione.
+
+Per ogni stream con priorità chat il log registra durata,
+`finish_reason`, `prompt_tokens`, `completion_tokens` e
+`total_tokens`. Le generazioni intermedie che richiedono strumenti e
+la risposta testuale successiva risultano quindi separate. Se il server
+non invia `usage`, i conteggi sono indicati come non disponibili:
+non vengono stimati tramite euristiche locali. `finish_reason=length`
+segnala il raggiungimento del limite, mentre `stop` indica la conclusione
+normale della generazione.
+
+La modifica è solo diagnostica. Restano invariati il limite
+`MAX_TOKENS=1024`, la temperatura, i prompt, il testo generato,
+il ciclo degli strumenti, la UI e la persistenza. Nessun contenuto
+della conversazione viene scritto nei nuovi log.
+
+Snapshot codice: commit 069d5014677a387ad9f94964498d2492b6f5c4db;
+blob conversazione ebdffd4528019030a7ee0b45b856a588aec0f105;
+blob gestore LLM 5acf32fb1383027cdcc0ccd769c9d83f02a33f88.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti
+py_compile, ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio.
+La disponibilità dei conteggi va confermata con il server locale.
 
 PASSAGGIO 179 — DIAGNOSTICA DELLA SELEZIONE DEI RITRATTI (27-12-2026)
 
