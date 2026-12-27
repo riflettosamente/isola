@@ -1,8 +1,8 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.58
+version: 1.8.59
 
-1.8.58 — PRIORITÀ AL GESTO PRINCIPALE NEL MATCHING
+1.8.59 — MATCHING ROBUSTO DI AZIONI, OGGETTI E TRATTI VISIVI
   Gemma non riceve l'inventario e restituisce una descrizione naturale.
   Il runtime confronta localmente le parole della descrizione con i nomi
   dei file, usando corrispondenze lessicali approssimate e fallback base.
@@ -428,6 +428,7 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import logging
 import json
 import os
 import re
@@ -450,6 +451,8 @@ from PySide6.QtWidgets import (
 )
 
 from isola_giardino import ArchivioGiardino, ErroreGiardino
+
+LOGGER = logging.getLogger("isola.qt")
 
 from isola_posizioni import (
     leggi_interazione_corporea,
@@ -1421,7 +1424,7 @@ class FinestraQt(QMainWindow):
         if not self._avatar_marker_deciso:
             self._avatar_marker_buffer += testo
             prefisso = "[[ISOLA_AVATAR:"
-            inizio = self._avatar_marker_buffer.find(prefisso)
+            inizio = self._avatar_marker_buffer.casefold().find(prefisso.casefold())
             if inizio >= 0:
                 fine = self._avatar_marker_buffer.find(
                     "]]", inizio + len(prefisso)
@@ -4125,7 +4128,7 @@ class FinestraQt(QMainWindow):
             f.setText(getattr(f, "_testo_visibile", ""))
 
     def _percorso_avatar_locale(self, nome: str) -> Optional[Path]:
-        """Trova localmente il ritratto più vicino a una descrizione libera."""
+        """Abbina la descrizione libera ai termini reali dei nomi immagine."""
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
@@ -4154,6 +4157,7 @@ class FinestraQt(QMainWindow):
                 "e", "o", "di", "da", "in", "a", "al", "alla", "alle",
                 "come", "molto", "proprio", "viso", "volto", "espressione",
                 "ritratto", "persona", "aspetto", "postura", "gesto",
+                "capelli", "occhi", "sguardo",
             }
 
             def parole(testo: str) -> list[str]:
@@ -4167,15 +4171,35 @@ class FinestraQt(QMainWindow):
                     if len(parola) >= 3 and parola not in stop
                 ]
 
+            # Riduce le normali flessioni italiane senza imporre sinonimi o
+            # un vocabolario di emozioni/azioni. Esempi: assonnata/assonnato,
+            # arruffati/arruffato, mangiando/mangiare.
+            suffissi = (
+                "amente", "issime", "issimi", "issimo", "issima",
+                "azioni", "azione", "imenti", "imento",
+                "ando", "endo", "are", "ere", "ire",
+                "ati", "ate", "ato", "ata", "uti", "ute", "uto", "uta",
+                "iti", "ite", "ito", "ita", "anti", "ante", "enti", "ente",
+                "ose", "osi", "osa", "oso", "issime", "issimi",
+                "mente", "i", "e", "o", "a",
+            )
+
+            def radice(parola: str) -> str:
+                for suffisso in suffissi:
+                    if parola.endswith(suffisso) and len(parola) - len(suffisso) >= 4:
+                        return parola[:-len(suffisso)]
+                return parola
+
             termini = list(dict.fromkeys(parole(richiesto)))
             if not termini:
+                LOGGER.info("Ritratto Isola: descrizione senza termini utili")
                 return None
 
-            basi = {
-                "base.jpg": cartella / "base.jpg",
-                "base.jpeg": cartella / "base.jpeg",
-                "base.png": cartella / "base.png",
-            }
+            basi = (
+                cartella / "base.jpg",
+                cartella / "base.jpeg",
+                cartella / "base.png",
+            )
             candidati = sorted(
                 (
                     p for p in cartella.iterdir()
@@ -4185,48 +4209,91 @@ class FinestraQt(QMainWindow):
                 key=lambda p: p.name.casefold(),
             )
 
-            migliore = []
-            punteggio_migliore = 0.0
+            classifiche = []
             for percorso in candidati:
                 termini_file = parole(re.sub(r"\d+", " ", percorso.stem))
                 if not termini_file:
                     continue
+
                 punteggio = 0.0
+                corrispondenze = 0
+                esatte = 0
                 for termine in termini:
-                    similarita = max(
-                        difflib.SequenceMatcher(None, termine, candidato).ratio()
-                        for candidato in termini_file
-                    )
-                    # La somiglianza ortografica tollera flessioni e varianti
-                    # vicine, ma non introduce un dizionario di sinonimi.
-                    if similarita >= 0.70:
-                        peso = 1.8 if termine == termini[0] else 1.0
-                        punteggio += min(len(termine), 10) * similarita * peso
-                if punteggio > punteggio_migliore:
-                    punteggio_migliore = punteggio
-                    migliore = [percorso]
-                elif punteggio and punteggio == punteggio_migliore:
-                    migliore.append(percorso)
+                    migliore = 0.0
+                    for candidato in termini_file:
+                        if termine == candidato:
+                            qualita = 1.0
+                        elif radice(termine) == radice(candidato):
+                            qualita = 0.94
+                        else:
+                            qualita = difflib.SequenceMatcher(
+                                None, termine, candidato
+                            ).ratio()
+                        migliore = max(migliore, qualita)
 
-            # Una parola generica o una coincidenza debole non basta:
-            # in assenza di un riscontro lessicale utile si mostra base.
-            if not migliore or punteggio_migliore < 4.0:
-                return next((p for p in basi.values() if p.is_file()), None)
+                    if migliore >= 0.72:
+                        corrispondenze += 1
+                        if migliore == 1.0:
+                            esatte += 1
+                            peso = 4.0
+                        elif migliore >= 0.90:
+                            peso = 3.2
+                        else:
+                            peso = 2.0
+                        punteggio += peso * (1.0 + min(len(termine), 10) / 10.0)
 
+                if corrispondenze:
+                    classifiche.append((
+                        punteggio, corrispondenze, esatte, percorso
+                    ))
+
+            if not classifiche:
+                scelto = next((p for p in basi if p.is_file()), None)
+                LOGGER.info(
+                    "Ritratto Isola: nessuna corrispondenza, fallback=%s, candidati=%d",
+                    scelto.name if scelto else "assente", len(candidati),
+                )
+                return scelto
+
+            classifiche.sort(
+                key=lambda voce: (voce[0], voce[1], voce[2], voce[3].name.casefold()),
+                reverse=True,
+            )
+            punteggio, copertura, esatte, migliore = classifiche[0]
+            # Una singola corrispondenza ortografica debole non basta; una
+            # parola esatta o una flessione riconosciuta è già un riscontro.
+            if punteggio < 3.0:
+                scelto = next((p for p in basi if p.is_file()), None)
+                LOGGER.info(
+                    "Ritratto Isola: riscontro insufficiente, fallback=%s, candidati=%d",
+                    scelto.name if scelto else "assente", len(candidati),
+                )
+                return scelto
+
+            pari = [
+                voce[3] for voce in classifiche
+                if voce[:3] == (punteggio, copertura, esatte)
+            ]
             chiave = " ".join(termini)
-            if len(migliore) == 1:
-                scelto = migliore[0]
+            if len(pari) == 1:
+                scelto = migliore
             else:
                 precedente = self._avatar_ultima_variante.get(chiave)
                 indice = next(
-                    (i for i, p in enumerate(migliore)
+                    (i for i, p in enumerate(pari)
                      if p.name.casefold() == str(precedente or "").casefold()),
                     -1,
                 )
-                scelto = migliore[(indice + 1) % len(migliore)]
+                scelto = pari[(indice + 1) % len(pari)]
+
             self._avatar_ultima_variante[chiave] = scelto.name
+            LOGGER.info(
+                "Ritratto Isola: scelto=%s, corrispondenze=%d, esatte=%d, candidati=%d",
+                scelto.name, copertura, esatte, len(candidati),
+            )
             return scelto
         except Exception:  # noqa: BLE001 — un ritratto non valido non blocca la chat
+            LOGGER.exception("Risoluzione del ritratto Isola non riuscita")
             return None
 
     def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
