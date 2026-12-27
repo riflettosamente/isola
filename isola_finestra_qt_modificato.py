@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.69
+version: 1.8.70
 
 1.8.69 — RICONOSCIMENTO DEL METADATO RITRATTO STRUTTURATO
   Distingue il metadato ricevuto dalla tool call dal marker testuale legacy
@@ -4286,13 +4286,13 @@ class FinestraQt(QMainWindow):
     def _percorso_avatar_locale(
         self, nome: str, origine: str = "non_specificata"
     ) -> Optional[Path]:
-        """Abbina la descrizione libera ai nomi immagine e registra la diagnostica."""
+        """Abbina la descrizione ai nomi immagine con caratteristiche distinte."""
         caratteri_input = len(nome) if isinstance(nome, str) else 0
         parole_input = len(nome.split()) if isinstance(nome, str) else 0
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
-                or "\n" in nome or "\r" in nome or "]]" in nome
+                or "\\n" in nome or "\\r" in nome or "]]" in nome
             ):
                 LOGGER.info(
                     "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
@@ -4376,9 +4376,8 @@ class FinestraQt(QMainWindow):
                 key=lambda p: p.name.casefold(),
             )
 
-            # La rarità di un termine lo rende più informativo: "sorriso"
-            # compare in molte immagini, mentre un gesto o un oggetto specifico
-            # restringe molto di più la scelta.
+            # La rarità aumenta il peso informativo, ma non elimina da sola
+            # un candidato che condivide caratteristiche pertinenti.
             frequenze = {}
             termini_per_file = {}
             for percorso in candidati:
@@ -4398,73 +4397,105 @@ class FinestraQt(QMainWindow):
             }
 
             classifiche = []
+            match_grezzi = 0
+            candidati_con_match = 0
+            candidati_scartati_soglia = 0
+
             for percorso, termini_file in termini_per_file.items():
-                punteggio = 0.0
-                peso_totale = 0.0
-                corrispondenze = 0
-                forti = 0
-                esatte = 0
-                riconosciuti = set()
-                for termine in termini:
+                # Ogni radice del nome file può contribuire una sola volta,
+                # anche se più parole della descrizione la intercettano.
+                migliori_per_radice = {}
+                for candidato in termini_file:
                     migliore = 0.0
-                    termine_corrispondente = ""
-                    for candidato in termini_file:
+                    for termine in termini:
                         if termine == candidato:
                             qualita = 1.0
                         elif radice(termine) == radice(candidato):
                             qualita = 0.94
                         else:
-                            # Nessun matching per prefisso o somiglianza
-                            # ortografica: parole diverse restano distinte.
+                            # Nessun matching per prefisso o somiglianza fuzzy.
                             qualita = 0.0
                         if qualita > migliore:
                             migliore = qualita
-                            termine_corrispondente = candidato
+                    if migliore > 0:
+                        chiave_radice = radice(candidato)
+                        precedente = migliori_per_radice.get(chiave_radice)
+                        if precedente is None or migliore > precedente[0]:
+                            migliori_per_radice[chiave_radice] = (
+                                migliore, candidato
+                            )
 
-                    # Se la forma usata da Gemma è flessa, eredita il peso
-                    # informativo del termine del file riconosciuto.
-                    peso = max(
-                        pesi.get(termine, 1.0),
-                        pesi.get(termine_corrispondente, 1.0),
-                    )
-                    peso_totale += peso
-                    if migliore >= 0.72:
-                        corrispondenze += 1
-                        riconosciuti.add(termine_corrispondente)
-                        punteggio += peso * migliore
-                        if migliore >= 0.90:
-                            forti += 1
-                        if migliore == 1.0:
-                            esatte += 1
+                if migliori_per_radice:
+                    candidati_con_match += 1
+                    match_grezzi += len(migliori_per_radice)
 
-                # Non attribuire a Isola un dettaglio visivo specifico
-                # che la descrizione non ha riconosciuto. I termini rari
-                # nell'archivio hanno peso >= 5 e identificano tratti distintivi.
-                dettagli_specifici_non_rilevati = {
-                    termine_file for termine_file in termini_file
-                    if pesi.get(termine_file, 1.0) >= 5.0
-                    and termine_file not in riconosciuti
-                }
-                if dettagli_specifici_non_rilevati:
+                radici_file = {radice(termine) for termine in termini_file}
+                radici_riconosciute = set(migliori_per_radice)
+                caratteristiche = len(radici_riconosciute)
+                if not caratteristiche:
                     continue
 
-                if corrispondenze:
-                    copertura_pesata = (
-                        punteggio / peso_totale if peso_totale else 0.0
+                punteggio_match = 0.0
+                forti = 0
+                esatte = 0
+                riconosciuti = set()
+                for qualita, termine_file in migliori_per_radice.values():
+                    riconosciuti.add(termine_file)
+                    peso = pesi.get(termine_file, 1.0)
+                    punteggio_match += peso * qualita
+                    if qualita >= 0.90:
+                        forti += 1
+                    if qualita == 1.0:
+                        esatte += 1
+
+                # I dettagli distintivi non confermati abbassano il ranking,
+                # ma non cancellano a priori un candidato altrimenti pertinente.
+                pesi_per_radice = {}
+                for termine_file in termini_file:
+                    radice_file = radice(termine_file)
+                    pesi_per_radice[radice_file] = max(
+                        pesi_per_radice.get(radice_file, 0.0),
+                        pesi.get(termine_file, 1.0),
                     )
-                    classifiche.append((
-                        punteggio, corrispondenze, copertura_pesata,
-                        forti, esatte, percorso, frozenset(termini_file),
-                        frozenset(riconosciuti),
-                    ))
+                peso_totale_file = sum(pesi_per_radice.values())
+                penalita = sum(
+                    min(2.0, (peso - 1.0) * 0.20)
+                    for radice_file, peso in pesi_per_radice.items()
+                    if peso >= 5.0 and radice_file not in radici_riconosciute
+                )
+                punteggio_netto = max(0.0, punteggio_match - penalita)
+                copertura_pesata = (
+                    punteggio_match / peso_totale_file
+                    if peso_totale_file else 0.0
+                )
+
+                # Nel fallback narrativo servono sempre due caratteristiche.
+                # Nel marker/tool, i file composti ne richiedono due; un file
+                # mono-termine può essere selezionato con un solo riscontro.
+                minimo_caratteristiche = (
+                    2 if origine == "fallback_risposta"
+                    or len(radici_file) > 1 else 1
+                )
+                if caratteristiche < minimo_caratteristiche:
+                    candidati_scartati_soglia += 1
+                    continue
+
+                classifiche.append((
+                    punteggio_netto, caratteristiche, copertura_pesata,
+                    forti, esatte, percorso, frozenset(termini_file),
+                    frozenset(riconosciuti), punteggio_match, penalita,
+                ))
 
             if not classifiche:
                 scelto = next((p for p in basi if p.is_file()), None)
                 LOGGER.info(
                     "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
-                    "input_parole=%d termini_utili=%d termini_riconosciuti=0 "
+                    "input_parole=%d termini_utili=%d match_grezzi=%d "
+                    "candidati_con_match=%d candidati_scartati_soglia=%d "
                     "esito=nessuna_corrispondenza fallback=%s candidati=%d",
                     origine, caratteri_input, parole_input, len(termini),
+                    match_grezzi, candidati_con_match,
+                    candidati_scartati_soglia,
                     scelto.name if scelto else "assente", len(candidati),
                 )
                 return scelto
@@ -4476,19 +4507,19 @@ class FinestraQt(QMainWindow):
                 ),
                 reverse=True,
             )
-            punteggio, copertura, quota_pesata, forti, esatte, migliore, _, _ = classifiche[0]
-            # Un riscontro lessicale insufficiente non basta: il punteggio
-            # deve superare la soglia già prevista prima di scegliere un file.
-            if punteggio < 2.0 or (forti == 0 and copertura < 2):
+            punteggio_netto, caratteristiche, quota_pesata, forti, esatte, migliore, _, _, punteggio_match, penalita = classifiche[0]
+            if punteggio_netto < 2.0:
                 scelto = next((p for p in basi if p.is_file()), None)
                 parole_riconosciute = sorted(classifiche[0][7])
                 LOGGER.info(
                     "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
-                    "input_parole=%d termini_utili=%d termini_riconosciuti=%d "
-                    "parole_archivio=%s esito=riscontro_insufficiente "
-                    "fallback=%s candidati=%d",
+                    "input_parole=%d termini_utili=%d caratteristiche=%d "
+                    "parole_archivio=%s punteggio_netto=%.2f penalita=%.2f "
+                    "esito=riscontro_insufficiente fallback=%s candidati=%d",
                     origine, caratteri_input, parole_input, len(termini),
-                    copertura, ",".join(parole_riconosciute) or "nessuna",
+                    caratteristiche,
+                    ",".join(parole_riconosciute) or "nessuna",
+                    punteggio_netto, penalita,
                     scelto.name if scelto else "assente", len(candidati),
                 )
                 return scelto
@@ -4532,16 +4563,16 @@ class FinestraQt(QMainWindow):
             LOGGER.info(
                 "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
                 "input_parole=%d termini_utili=%d termini_riconosciuti=%d "
-                "parole_archivio=%s scelto=%s corrispondenze=%d "
-                "termini_forti=%d punteggio=%.2f copertura_pesata=%.2f "
-                "candidati=%d",
+                "caratteristiche=%d match_grezzi=%d parole_archivio=%s "
+                "scelto=%s corrispondenze=%d termini_forti=%d "
+                "punteggio_match=%.2f penalita=%.2f punteggio_netto=%.2f "
+                "copertura_pesata=%.2f candidati=%d",
                 origine, caratteri_input, parole_input, len(termini),
-                len(termini_riconosciuti),
+                len(termini_riconosciuti), caratteristiche, match_grezzi,
                 ",".join(termini_riconosciuti) or "nessuna",
-                scelto.name, copertura, forti, punteggio, quota_pesata,
-                len(candidati),
+                scelto.name, caratteristiche, forti, punteggio_match,
+                penalita, punteggio_netto, quota_pesata, len(candidati),
             )
-            return scelto
             return scelto
         except Exception:  # noqa: BLE001 — un ritratto non valido non blocca la chat
             LOGGER.exception("Risoluzione del ritratto Isola non riuscita")
