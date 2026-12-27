@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.60
+version: 0.5.61
+
+0.5.61 — CONTEGGIO TOKEN E MOTIVO DI FINE STREAM
+  Richiede a LM Studio il riepilogo usage nello stream OpenAI-compatible,
+  così il gestore può registrare i token effettivi e finish_reason.
 
 0.5.60 — PAROLE-CHIAVE VISIVE COMPATTE PER IL MATCHING LOCALE
   Gemma completa prima il testo del blob, poi emette 3-6 parole-chiave
@@ -1445,6 +1449,10 @@ class Conversazione:
             "top_p": TOP_P,
             "min_p": MIN_P,
             "max_tokens": MAX_TOKENS,
+            # LM Studio restituisce prompt/completion token nel chunk finale
+            # quando include_usage è attivo; il gestore conserva anche il
+            # finish_reason per distinguere stop normale e limite raggiunto.
+            "stream_options": {"include_usage": True},
             # Il gestore ricostruisce anche i tool_calls incrementali
             # dello stream OpenAI-compatible: non serve più disattivarlo
             # quando gli strumenti sono disponibili.
