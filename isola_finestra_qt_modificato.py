@@ -4215,6 +4215,11 @@ class FinestraQt(QMainWindow):
                 not isinstance(nome, str) or not nome.strip()
                 or "\n" in nome or "\r" in nome or "]]" in nome
             ):
+                LOGGER.info(
+                    "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
+                    "input_parole=%d esito=descrizione_non_valida",
+                    origine, caratteri_input, parole_input,
+                )
                 return None
 
             cartella = Path(self.ctrl.cognizione.uploads_dir) / "volto"
@@ -4377,7 +4382,10 @@ class FinestraQt(QMainWindow):
             if not classifiche:
                 scelto = next((p for p in basi if p.is_file()), None)
                 LOGGER.info(
-                    "Ritratto Isola: nessuna corrispondenza, fallback=%s, candidati=%d",
+                    "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
+                    "input_parole=%d termini_utili=%d termini_riconosciuti=0 "
+                    "esito=nessuna_corrispondenza fallback=%s candidati=%d",
+                    origine, caratteri_input, parole_input, len(termini),
                     scelto.name if scelto else "assente", len(candidati),
                 )
                 return scelto
@@ -4395,8 +4403,11 @@ class FinestraQt(QMainWindow):
             if punteggio < 2.0 or (forti == 0 and copertura < 2):
                 scelto = next((p for p in basi if p.is_file()), None)
                 LOGGER.info(
-                    "Ritratto Isola: riscontro insufficiente, fallback=%s, candidati=%d",
-                    scelto.name if scelto else "assente", len(candidati),
+                    "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
+                    "input_parole=%d termini_utili=%d termini_riconosciuti=%d "
+                    "esito=riscontro_insufficiente fallback=%s candidati=%d",
+                    origine, caratteri_input, parole_input, len(termini),
+                    copertura, scelto.name if scelto else "assente", len(candidati),
                 )
                 return scelto
 
