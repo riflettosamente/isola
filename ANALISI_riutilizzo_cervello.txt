@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `5296680868da29272d7da010e36a21d378fac996` su `main`.
+- Snapshot del codice analizzato: commit `a5db5ef181337abbe316ce9b5e5f4815d373b95c` su `main`.
 
 PASSAGGIO 179 — DIAGNOSTICA DELLA SELEZIONE DEI RITRATTI (27-12-2026)
 
@@ -38,8 +38,8 @@ matching, ranking, UI, persistenza o numero di chiamate LLM. È stato
 allineato anche l'unpacking della tupla dei candidati all'aggiunta dei
 termini riconosciuti, mantenendo invariati i criteri di ordinamento.
 
-Snapshot codice: commit 5296680868da29272d7da010e36a21d378fac996;
-blob Qt 72a67d2ddde2b05d8356caaa86d244173b1b899c.
+Snapshot codice: commit a5db5ef181337abbe316ce9b5e5f4815d373b95c;
+blob Qt c0c4c11d09d560325aad14ae6015c1e532731254.
 
 Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
 ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. Necessaria
