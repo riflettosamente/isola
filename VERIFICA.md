@@ -4279,3 +4279,9 @@ La decisione autoriale che porta il racconto in VALIDAZIONE e la registrazione `
 - `isola_finestra_qt_modificato.py` 1.8.46: i controlli degli offset escludono i booleani; la scheda Scaletta distingue i collegamenti invalidati dalle ancore non ancora create; la navigazione intercetta anche `UnicodeEncodeError`.
 - Snapshot codice: commit `59360a9df7f3077e49dad89cabecd7fabd8dac72`. Blob Giardino `c1f1013ad13976df0ab3af18ef5ff5b4d792e301`; blob Qt `60582a60fa4d0e4ad8379dabc0bc683085be9935`.
 - Verifiche eseguite: refetch GitHub dei due sorgenti e 13 controlli statici testuali su normalizzazione, integrità SHA-256, validazione degli offset, rollback, messaggio UI, versioni e documentazione: 13/13 superati. Non eseguiti `py_compile`, `ast.parse`, test automatici, fault-injection, test UI o runtime Windows/LM Studio. La compilazione Python eseguita da Gemini si riferisce allo snapshot precedente alle modifiche del Passaggio 145.
+
+PASSAGGIO 191 — CORREZIONE SINTASSI DEL PROMPT DI IDEAZIONE (27-12-2026)
+
+In `isola_cognitive_engine.py` 0.9.68 è stata corretta una stringa non terminata nel prompt di `idea_progetto_racconto()`: il testo relativo a personaggi, ambientazione, punto di vista, voce e tono prosegue ora tramite due stringhe adiacenti correttamente delimitate. La modifica non cambia il contenuto né il comportamento previsto del prompt.
+
+Verifica iniziale: refetch GitHub di `main`, individuata una sola occorrenza del frammento sintatticamente errato. La compilazione Python e i controlli successivi saranno registrati dopo il refetch del commit.
