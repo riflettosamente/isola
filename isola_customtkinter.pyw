@@ -1165,7 +1165,7 @@ class CicloPonte:
 
         obiettivo = str(residuo.get("obiettivo") or "").strip()
         normalizza = lambda valore: " ".join(
-            re.sub(r"[^\\w]+", " ", str(valore or "").casefold()).split()
+            re.sub(r"[^\w]+", " ", str(valore or "").casefold()).split()
         )
         obiettivo_norm = normalizza(obiettivo)
         parole_obiettivo = set(obiettivo_norm.split())
@@ -1192,7 +1192,7 @@ class CicloPonte:
                 return ""
             titolo = normalizza(voce.get("titolo") or "")
             return re.sub(
-                r"^(?:il|lo|la|l|i|gli|le|un|uno|una)\\s+",
+                r"^(?:il|lo|la|l|i|gli|le|un|uno|una)\s+",
                 "", titolo,
             ).strip()
 
