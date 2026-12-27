@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.69
+version: 0.9.70
 
 0.9.68 — CORREZIONE SINTASSI PROMPT IDEAZIONE RACCONTO
   Chiusa correttamente la stringa del prompt tra due righe adiacenti.
@@ -4951,8 +4951,6 @@ class IsolaCognitiveEngine:
         retry — non viene mai sostituito dai budget generali.
         Le altre modalita' restano come prima: (1024, 1536).
         """
-        if modalita == "flash":
-            return (max_pensiero, max_pensiero)
         return (default, retry)
 
     def _prepare_thought_payload(self, trigger_source: str, giardino_context=None):
@@ -5027,72 +5025,25 @@ class IsolaCognitiveEngine:
             spinta=match.group(1) if match else "",
             prev_emotion=getattr(self, "latest_thought_emotion", ""),
         )
-        # --- MODALITÀ DEL PENSIERO: rotazione deterministica ---
-        # flash     ~1 su 3 : una frase, da un senso, senza analisi
-        # normale           : come sempre
-        # profondo          : SOLO con traccia aperta - la profondità non
-        #                     si perde, si riserva a quando serve
-        n_pensieri = int(getattr(self, "_thought_mode_counter", 0)) + 1
-        self._thought_mode_counter = n_pensieri
+        # La modalità profonda viene riservata alle tracce interiori aperte.
+        # In assenza di una traccia, Isola pensa in modalità normale: nessun
+        # turno viene forzato a una frase sensoriale breve.
         traccia_aperta = bool(top_intuition and intuition_id)
-        if traccia_aperta:
-            modalita = "profondo"
-        elif n_pensieri % 3 == 0:
-            modalita = "flash"
-        else:
-            modalita = "normale"
-        if giardino_context and modalita == "flash":
-            # Il flash e' volutamente non analitico: conserva il materiale
-            # in coda e lo affida al primo pensiero a modalita' normale/profonda.
-            giardino_context = None
-            provenance["giardino"] = "off"
+        modalita = "profondo" if traccia_aperta else "normale"
+        max_pensiero = (
+            self.retry_max_tokens if modalita == "profondo"
+            else self.max_tokens
+        )
 
-        if modalita == "flash":
-            max_pensiero = 120
-        elif modalita == "profondo":
-            max_pensiero = self.retry_max_tokens
-        else:
-            max_pensiero = self.max_tokens
-
-        if modalita == "flash":
-            # Una frase, da un senso: la posizione si dice solo se la si sa.
-            posizione = ""
-            try:
-                stato = (
-                    self.uploads_dir / "isola_stato_corporeo.txt"
-                ).read_text(encoding="utf-8", errors="replace")
-                m_pos = re.search(r"Isola si trova in ([^.]+)\.", stato)
-                if m_pos:
-                    # FASE 7c: STESSA validazione degli altri pensieri:
-                    # mai passare a Gemma una stanza non riconosciuta.
-                    # Se non e' valida il "Sei in ..." non viene scritto
-                    # e [Dove sei] portera' POSIZIONE_SCONOSCIUTA.
-                    candidato = m_pos.group(1).strip()
-                    valide = {v.strip().lower()
-                              for v in HOUSE_ROOM_NAMES.values()}
-                    if candidato.lower() in valide:
-                        posizione = candidato
-            except OSError:
-                posizione = ""
-            system_prompt = dna
-            user_content = (
-                "UNA SOLA COSA, e solo da un senso: cosa vedi, che odore "
-                "percepisci, hai caldo o freddo, una sensazione tattile, un "
-                "gusto in bocca, un suono, una sensazione in una zona del "
-                "corpo."
-                + (f" Sei in {posizione}." if posizione else "")
-                + " UNA FRASE SOLA: niente analisi, niente collegamenti, "
-                "niente direzione futura."
-            )
-        else:
-            system_prompt = f"{dna}\n\n{temporal_directive}"
-            # Non "sintetizza il tuo stato": quella e' una consegna
-            # analitica e produce report in terza persona. Si chiede un
-            # pensiero vissuto, in prima persona.
-            user_content = (
-                f"Evento scatenante: {trigger_source}. Pensa: cosa senti "
-                "adesso, cosa ti manca, cosa ti incuriosisce."
-            )
+        system_prompt = f"{dna}\n\n{temporal_directive}"
+        # Pensiero vissuto in prima persona, senza imporre un argomento,
+        # una forma, una lunghezza o una direzione.
+        user_content = (
+            f"Evento scatenante: {trigger_source}. "
+            "Lascia nascere il pensiero da ciò che senti, desideri, ricordi, "
+            "immagini, temi o ti incuriosisce. Segui liberamente ciò che "
+            "per te ha significato adesso."
+        )
 
         # Il primo pensiero di una sessione parte dal corpo: si porta il
         # FATTO (dove sono io, dov'e' Emi, cosa sto facendo, letto dal file
@@ -5449,26 +5400,9 @@ class IsolaCognitiveEngine:
             if (cancel_check and cancel_check()) or self.is_locked_by_webui():
                 return None
 
-            # Freno anti-duplicato: se il pensiero e' troppo simile a uno
-            # gia' archiviato non si salva ne' si mostra. Il worker ignora
-            # il None, quindi la finestra resta sull'ultimo pensiero valido
-            # e il ciclo riprova alla scadenza successiva. Si scarta qui,
-            # prima dell'interprete: un duplicato non merita la seconda
-            # chiamata al modello.
-            ultimi = [
-                str(r.get("thought") or "")
-                for r in self._read_thoughts(copy_records=False)[-20:]
-            ]
-            if any(
-                self._normalized_similarity(thought_text, precedente) >= 0.80
-                or self._thought_token_similarity(thought_text, precedente) >= 0.72
-                for precedente in ultimi
-            ):
-                LOGGER.info(
-                    "Pensiero scartato come duplicato: %s",
-                    (thought_text or "")[:70],
-                )
-                return None
+            # Non scartiamo pensieri perché simili a quelli precedenti:
+            # una ripresa o un ritorno sullo stesso tema possono far parte
+            # della continuità interiore.
 
             # Fallback lessicale (rete di sicurezza): parte sempre.
             emotion, color = self._classify_emotion(thought_text)
@@ -6000,6 +5934,10 @@ class Cognizione(IsolaCognitiveEngine):
             " ".join(str(raw.get("desiderio") or "").split())
             if ha_desiderio else ""
         )
+        if ha_desiderio and not sintesi_desiderio:
+            # Gemma ha riconosciuto il desiderio ma non ha compilato la
+            # sintesi: conserva il pensiero originale, senza parafrasarlo.
+            sintesi_desiderio = str(text or "").strip()
         if not self._is_micro_desire(sintesi_desiderio):
             if ha_desiderio:
                 LOGGER_COGNIZIONE.info(
