@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `a5db5ef181337abbe316ce9b5e5f4815d373b95c` (Passaggio 179).
-**Ultimo passaggio codice:** Passaggio 179, diagnostica della selezione dei ritratti.
+**Snapshot codice aggiornato:** `069d5014677a387ad9f94964498d2492b6f5c4db` (Passaggio 180).
+**Ultimo passaggio codice:** Passaggio 180, diagnostica token e fine generazione della chat.
+
+## Passaggio 180 — diagnostica token e fine generazione della chat (27-12-2026)
+
+- `isola_conversazione.py` **0.5.61**: la richiesta chat streaming include `stream_options.include_usage=true`, chiedendo a LM Studio i conteggi effettivi dei token.
+- `isola_llm.py` **0.2.2**: il parser acquisisce `usage` anche dal chunk SSE finale con `choices=[]`, conserva `finish_reason` e restituisce entrambi nel risultato. Il log della chat registra durata, `finish_reason`, `prompt_tokens`, `completion_tokens` e `total_tokens`. Se il server non restituisce usage, i conteggi sono indicati come non disponibili, senza stime locali.
+- Ogni generazione streaming di un turno viene registrata separatamente: anche i passaggi intermedi con tool call sono distinguibili dalla risposta testuale finale. `finish_reason=length` permette di riconoscere il raggiungimento del limite; `stop` indica una conclusione normale.
+- Non sono stati modificati `MAX_TOKENS` (1024), temperatura, prompt, testo generato, ciclo degli strumenti o comportamento della UI. La diagnostica non registra contenuti della conversazione.
+- Verifiche statiche testuali tramite refetch GitHub: controllati versioni, opzione `include_usage`, acquisizione del chunk finale senza choices, conservazione di `finish_reason`, propagazione di `usage`, campi del log e assenza di modifiche ai parametri generativi.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La presenza dei conteggi va confermata sul PC: se la build locale non li restituisce, il log mostrerà `non_disponibile`.
+- Snapshot codice: commit `069d5014677a387ad9f94964498d2492b6f5c4db`. Blob `isola_conversazione.py` `ebdffd4528019030a7ee0b45b856a588aec0f105`; `isola_llm.py` `5acf32fb1383027cdcc0ccd769c9d83f02a33f88`.
 
 ## Passaggio 179 — diagnostica della selezione dei ritratti (27-12-2026)
 
