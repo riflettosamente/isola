@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `8b806406a565c1a6f6403539a2e4d6ae1f4aecf0` (Passaggio 190).
-**Ultimo passaggio codice:** Passaggio 190, note aperte, lettura esterna e risposte troncate.
+**Snapshot codice aggiornato:** `5105fdaecc146807cd0317fa6356ccb65e7b21cf` (Passaggio 192).
+**Ultimo passaggio codice:** Passaggio 192, continuità libera dei desideri.
+
+## Passaggio 192 — continuità libera dei desideri (28-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.69**: il recupero delle tracce interiori considera sia `INTUIZIONE` sia `DESIDERIO`, mantenendo cooldown, stato ARCHIVED/EXPLORED e selezione già esistenti. I desideri disponibili possono quindi tornare nel contesto dei pensieri autonomi.
+- La persistenza dei desideri non applica più il filtro di significatività progettato per le intuizioni: anche un desiderio breve e diretto può essere conservato se Gemma lo riconosce e produce un testo non vuoto.
+- Rimossi dal validatore e dal prompt del desiderio i vincoli artificiali di 18–30 parole. La formulazione resta in prima persona e fedele al pensiero, senza lunghezza minima o massima imposta dal codice.
+- Nessuna modifica al testo originale dei pensieri, alle intuizioni, ai desideri storici, alle azioni fisiche o ai controlli di coerenza operativa.
+- Verifiche statiche: da completare con refetch GitHub dei tre file e controlli mirati. Non eseguiti `py_compile`, test automatici o runtime Windows/LM Studio.
+
+- Snapshot codice: commit `5105fdaecc146807cd0317fa6356ccb65e7b21cf`; blob Motore Cognitivo `ed116cd8daf6e49d59d1cd1ae1a4b97da572958b`.
 
 ## Passaggio 190 — note aperte, lettura esterna e risposte troncate (27-12-2026)
 
