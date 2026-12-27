@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.68
+version: 0.9.69
 
 0.9.68 — CORREZIONE SINTASSI PROMPT IDEAZIONE RACCONTO
   Chiusa correttamente la stringa del prompt tra due righe adiacenti.
@@ -1837,7 +1837,7 @@ class IsolaCognitiveEngine:
         last_used_timestamp = -1.0
 
         for record in records:
-            if self._trace_type(record) != "INTUIZIONE":
+            if self._trace_type(record) not in ("INTUIZIONE", "DESIDERIO"):
                 continue
             if (
                 str(record.get("status") or "").upper() in ("ARCHIVED", "EXPLORED")
@@ -4570,14 +4570,8 @@ class IsolaCognitiveEngine:
 
     @staticmethod
     def _is_micro_desire(text: str) -> bool:
-        """Un desiderio completo: 18-30 parole, senza un tetto rigido di caratteri."""
-        value = " ".join(str(text or "").split())
-        words = re.findall(r"\b\w+\b", value, flags=re.UNICODE)
-        return (
-            18 <= len(words) <= 30
-            and IsolaCognitiveEngine._is_meaningful_intuition(value)
-            and not value.endswith(("…", "..."))
-        )
+        """Accetta desideri di qualsiasi lunghezza, purché non siano vuoti."""
+        return bool(" ".join(str(text or "").split()))
 
     @staticmethod
     def _trace_type(record: dict) -> str:
@@ -5294,9 +5288,11 @@ class IsolaCognitiveEngine:
                 and self._is_micro_intuition(sintesi_intuitiva)
                 and (not valuta_giardino or decisione_giardino == "conserva")
             )
+            # Un desiderio non deve superare il filtro di significativita'
+            # pensato per le intuizioni: anche una volonta' breve e diretta
+            # e' una traccia interiore valida.
             salva_desiderio = bool(
                 ha_desiderio
-                and self._is_meaningful_intuition(thought_text)
                 and self._is_micro_desire(sintesi_desiderio)
             )
             intuition_records = None
@@ -5846,7 +5842,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "tema": "di cosa parla, breve e concreto",\n'
             ' "sintesi": "se ha_intuizione=true: frase completa e chiara di 18-30 parole; altrimenti stringa vuota",\n'
             ' "ha_desiderio": false,\n'
-            ' "desiderio": "se ha_desiderio=true: frase completa in prima persona di 18-30 parole; altrimenti stringa vuota",\n'
+            ' "desiderio": "se ha_desiderio=true: esprimi fedelmente il desiderio in prima persona, senza limiti artificiali di lunghezza; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -5881,8 +5877,8 @@ class Cognizione(IsolaCognitiveEngine):
             "desidera realmente vivere, fare o esplorare. Non basta nominare "
             "un oggetto, descrivere un'emozione o riportare il desiderio di "
             "un'altra persona. Formula il desiderio in prima persona, in "
-            "una frase completa di 18-30 parole. Spiega con "
-            "naturalezza che cosa desideri e sviluppa il significato, il legame "
+            "una frase naturale e fedele al pensiero, senza limiti artificiali "
+            "di lunghezza. Spiega con naturalezza che cosa desideri e sviluppa il significato, il legame "
             "o il motivo del desiderio soltanto quando emerge dal pensiero "
             "originale. Conserva i particolari che rendono riconoscibile ciò "
             "che vuoi; non ridurre tutto a uno slogan o a un'etichetta. Non "
