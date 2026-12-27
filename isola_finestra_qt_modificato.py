@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.68
+version: 1.8.69
+
+1.8.69 — RICONOSCIMENTO DEL METADATO RITRATTO STRUTTURATO
+  Distingue il metadato ricevuto dalla tool call dal marker testuale legacy
+  e registra l'origine della selezione senza confondere i due percorsi.
 
 1.8.68 — ESCLUSIONE DI DETTAGLI VISIVI NON DICHIARATI
   Oltre al matching esatto/morfologico, un candidato viene escluso se contiene
@@ -1198,6 +1202,7 @@ class FinestraQt(QMainWindow):
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
         self._avatar_marker_ricevuto = False
+        self._avatar_origine_selezione = ""
         self._avatar_marker_input_caratteri = 0
         self._avatar_marker_input_parole = 0
         self._avatar_selezione_marker = ""
@@ -1451,9 +1456,21 @@ class FinestraQt(QMainWindow):
             return
         if not self._avatar_marker_deciso:
             self._avatar_marker_buffer += testo
-            prefisso = "[[ISOLA_AVATAR:"
-            inizio = self._avatar_marker_buffer.casefold().find(prefisso.casefold())
-            if inizio >= 0:
+            prefissi = (
+                ("[[ISOLA_AVATAR:", "marker"),
+                ("[[ISOLA_AVATAR_TOOL:", "tool"),
+            )
+            trovati = [
+                (posizione, prefisso, origine)
+                for prefisso, origine in prefissi
+                if (posizione := self._avatar_marker_buffer.casefold().find(
+                    prefisso.casefold()
+                )) >= 0
+            ]
+            if trovati:
+                inizio, prefisso, origine_selezione = min(
+                    trovati, key=lambda voce: voce[0]
+                )
                 fine = self._avatar_marker_buffer.find(
                     "]]", inizio + len(prefisso)
                 )
@@ -1469,7 +1486,10 @@ class FinestraQt(QMainWindow):
                     self._avatar_marker_ricevuto = True
                     self._avatar_marker_input_caratteri = len(nome)
                     self._avatar_marker_input_parole = len(nome.split())
-                    percorso_avatar = self._percorso_avatar_locale(nome, origine="marker")
+                    self._avatar_origine_selezione = origine_selezione
+                    percorso_avatar = self._percorso_avatar_locale(
+                        nome, origine=origine_selezione
+                    )
                     self._avatar_selezionato_turno = (
                         percorso_avatar.name if percorso_avatar is not None
                         else "base.jpg"
@@ -1587,6 +1607,7 @@ class FinestraQt(QMainWindow):
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
         self._avatar_marker_ricevuto = False
+        self._avatar_origine_selezione = ""
         self._avatar_marker_input_caratteri = 0
         self._avatar_marker_input_parole = 0
         self._avatar_selezione_marker = ""
@@ -1638,7 +1659,7 @@ class FinestraQt(QMainWindow):
             fallback_eseguito = True
             testo_ritratto = self._stream_testo or str(testo or "")
             testo_ritratto = re.sub(
-                r"\[\[ISOLA_AVATAR:.*?\]\]",
+                r"\[\[ISOLA_AVATAR(?:_TOOL)?:.*?\]\]",
                 " ",
                 testo_ritratto,
                 flags=re.IGNORECASE | re.DOTALL,
@@ -1693,10 +1714,12 @@ class FinestraQt(QMainWindow):
         )
         LOGGER.info(
             "Ritratto Isola esito turno: marker_ricevuto=%s "
-            "marker_input_caratteri=%d marker_input_parole=%d "
-            "selezione_marker=%s fallback_eseguito=%s motivo_fallback=%s "
+            "origine_selezione=%s marker_input_caratteri=%d "
+            "marker_input_parole=%d selezione_marker=%s "
+            "fallback_eseguito=%s motivo_fallback=%s "
             "selezione_fallback=%s selezione_finale=%s",
             self._avatar_marker_ricevuto,
+            self._avatar_origine_selezione or "non_disponibile",
             self._avatar_marker_input_caratteri,
             self._avatar_marker_input_parole,
             selezione_marker or "non_disponibile",
@@ -1708,6 +1731,7 @@ class FinestraQt(QMainWindow):
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
         self._avatar_marker_ricevuto = False
+        self._avatar_origine_selezione = ""
         self._avatar_marker_input_caratteri = 0
         self._avatar_marker_input_parole = 0
         self._avatar_selezione_marker = ""
