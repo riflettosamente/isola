@@ -1,6 +1,6 @@
-version: 4.77.0
+version: 4.78.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.77.0 — 27-12-2026
+Versione: 4.78.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,43 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `c5e784edaa80a1392081b6fd0753e6b3a28fde04` su `main`.
+- Snapshot del codice analizzato: commit `ff91aea94819cf7861f0ba732ed07d11446ee984` su `main`.
+
+PASSAGGIO 185 — SELEZIONE DEL RITRATTO TRAMITE TOOL TERMINALE NELLA STESSA GENERAZIONE (27-12-2026)
+
+La conversazione 0.5.64 introduce il metadato strutturato
+`seleziona_ritratto(descrizione)`. La shell 1.8.71 registra lo strumento
+con descrizione obbligatoria. Il prompt avatar, quando lo strumento è
+disponibile, chiede a Gemma di comporre prima la risposta e accompagnarla
+con una sola tool call nella stessa generazione.
+
+Conversazione intercetta la chiamata prima dell'handoff operativo e del
+ciclo generico degli strumenti. Decodifica e normalizza la descrizione,
+quindi la inoltra al parser avatar Qt attraverso il callback token usando
+il marker interno già supportato. La chiamata viene rimossa dall'elenco
+delle richieste ordinarie: non viene eseguito alcun handler, non viene
+inviato un risultato tool al modello e non viene avviata una seconda
+generazione per la selezione del ritratto. Il contenuto testuale della
+stessa risposta segue il normale percorso di finalizzazione e persistenza;
+la descrizione visiva non entra nel testo né in SQLite.
+
+Il rinforzo del marker nel messaggio utente del Passaggio 184 viene
+rimosso. Il testo originale di Emi e la cronologia restano intatti. Il
+marker testuale resta compatibile per i turni standalone `solo_isola`,
+nei quali gli strumenti non sono esposti.
+
+Vincolo da verificare sul modello: la risposta assistant deve contenere
+sia il testo visibile sia la tool call. Se Gemma restituisce soltanto la
+tool call senza contenuto, il codice non avvia una seconda generazione
+per recuperare il testo; il turno può quindi risultare vuoto. Il test
+funzionale con Gemma4/LM Studio resta necessario.
+
+Snapshot codice: commit ff91aea94819cf7861f0ba732ed07d11446ee984;
+blob isola_conversazione.py 508bbc1b19c2c03ec846debd46fe537c8bf480fc;
+blob isola_customtkinter.pyw df87fe2b2277422aee106302d64a8d1c270b4486.
+
+Verifica statica tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio.
 
 PASSAGGIO 184 — RINFORZO DEL MARKER AVATAR NEL MESSAGGIO UTENTE (27-12-2026)
 
