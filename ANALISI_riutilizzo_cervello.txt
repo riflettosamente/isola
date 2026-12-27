@@ -1,6 +1,6 @@
-version: 4.81.0
+version: 4.82.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.81.0 — 27-12-2026
+Versione: 4.82.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,47 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `86e78892fce30343e077bd30f85f7227fa55146b` su `main`.
+- Snapshot del codice analizzato: commit `b65063d0b13cb233b3d0181d6b3e7b5995a61410` su `main`.
+
+PASSAGGIO 189 — LETTURA ESTERNA E STRUMENTI NARRATIVI DEL GDP (27-12-2026)
+
+isola_cognitive_engine.py 0.9.65.
+
+L'ideazione distingue esplicitamente tema e vicenda, personaggio e
+allegoria, orientamento concreto del lettore e forma narrativa scelta.
+La concretezza non è equiparata al realismo: restano lecite forme
+liriche, simboliche, frammentarie o sperimentali, senza obbligo di
+dialoghi o struttura classica.
+
+La scrittura dei passaggi può scegliere e alternare sequenze narrative,
+descrittive, dialogiche, riflessive o miste. Il prompt invita a verificare
+che ogni segmento aggiunga azione, informazione, scelta, conseguenza o
+cambiamento, evitando di scambiare la reiterazione metaforica per
+avanzamento della storia.
+
+Il nuovo helper _note_emi_aperte_per_rilettura() espone le note con
+decisione discuti_con_emi come osservazioni non vincolanti. Il filtro
+delle note accolte per la scrittura resta invariato: le osservazioni
+aperte non diventano ordini né condizioni per proseguire.
+
+La rilettura critica non riceve più ideazione o diario e valuta il
+manoscritto dalla prospettiva di una lettrice esterna. Le osservazioni
+aperte vengono mostrate solo dopo l'istruzione di formulare una lettura
+indipendente. La rilettura comparativa non riceve ideazione o diario e
+verifica anche la comprensibilità della nuova versione.
+
+La riflessione autoriale riceve le osservazioni aperte come spunti
+facoltativi. I vincoli esistenti sulle prossime azioni restano invariati:
+una critica che richiede revisione impone revisione; una valutazione
+valida non può proporla.
+
+La validazione finale legge il manoscritto integrale senza innesco,
+ideazione o diario. Le osservazioni aperte di Emi restano facoltative.
+Non sono stati modificati schema JSON, sei controlli obbligatori,
+impronta SHA-256 o gate di completamento in isola_giardino.py.
+
+File e versioni: isola_cognitive_engine.py 0.9.65.
+Snapshot sorgente: commit b65063d0b13cb233b3d0181d6b3e7b5995a61410.
 
 PASSAGGIO 188 — MATCHING DEI RITRATTI PER CARATTERISTICHE DISTINTE (27-12-2026)
 
