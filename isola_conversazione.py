@@ -1363,7 +1363,7 @@ class Conversazione:
             ):
                 ultimo["content"] = (
                     str(ultimo.get("content") or "").rstrip()
-                    + "\\n\\n"
+                    + "\n\n"
                     + "[Istruzione tecnica del ritratto: dopo aver completato "
                     "la risposta visibile, aggiungi come ultimo elemento un "
                     "solo marker nel formato [[ISOLA_AVATAR:parola1 parola2 "
