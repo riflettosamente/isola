@@ -4397,7 +4397,7 @@ class FinestraQt(QMainWindow):
                 ),
                 reverse=True,
             )
-            punteggio, copertura, quota_pesata, forti, esatte, migliore, _ = classifiche[0]
+            punteggio, copertura, quota_pesata, forti, esatte, migliore, _, _ = classifiche[0]
             # Un singolo fuzzy debole non basta: serve almeno un termine
             # esatto/morfologico oppure due caratteristiche riconosciute.
             if punteggio < 2.0 or (forti == 0 and copertura < 2):
