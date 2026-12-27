@@ -1,6 +1,6 @@
-version: 4.70.0
+version: 4.71.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.70.0 — 27-12-2026
+Versione: 4.71.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,30 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `46945f3511e3065446211a848fd1ee319967ba8d` su `main`.
+- Snapshot del codice analizzato: commit `5296680868da29272d7da010e36a21d378fac996` su `main`.
+
+PASSAGGIO 179 — DIAGNOSTICA DELLA SELEZIONE DEI RITRATTI (27-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.65 distingue nei log il percorso
+`marker` dal fallback `fallback_risposta`. Per ciascuna selezione registra
+la lunghezza e il numero di parole dell'input, i termini utili e quelli
+riconosciuti, le parole canoniche dei nomi immagine effettivamente abbinate,
+il candidato scelto, il punteggio e la copertura pesata. Gli esiti di
+nessuna corrispondenza e riscontro insufficiente riportano esplicitamente
+il fallback applicato. Il testo della risposta e la descrizione originale
+non vengono scritti nei log.
+
+La diagnostica è osservativa: non cambia prompt, marker, algoritmo di
+matching, ranking, UI, persistenza o numero di chiamate LLM. È stato
+allineato anche l'unpacking della tupla dei candidati all'aggiunta dei
+termini riconosciuti, mantenendo invariati i criteri di ordinamento.
+
+Snapshot codice: commit 5296680868da29272d7da010e36a21d378fac996;
+blob Qt 72a67d2ddde2b05d8356caaa86d244173b1b899c.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. Necessaria
+prova funzionale locale per confrontare marker e fallback_risposta.
 
 PASSAGGIO 178 — RITRATTO DEFINITIVO SENZA FLASH DEL FALLBACK (27-12-2026)
 
