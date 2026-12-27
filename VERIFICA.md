@@ -12,7 +12,7 @@
 - La diagnostica distingue i riscontri grezzi, i candidati che hanno avuto riscontri e quelli esclusi perché non raggiungono il numero minimo di caratteristiche. Il punteggio registra separatamente corrispondenze, penalità e risultato netto.
 - Corrette anche la regex numerica nei nomi file, la condizione residua di matching e il ritorno duplicato.
 - Trasporto tool/marker, parser, prompt, matching esatto/morfologico, archivio immagini, cache e rotazione delle varianti restano invariati.
-- Verifiche statiche tramite refetch GitHub: da completare con controllo finale di versione, metodo, soglie, log e documenti.
+- Refetch finale GitHub: 16 controlli statici su 16 superati. Verificati versione e blob Qt, soglie per marker/tool e fallback, conteggio per radice, penalità morbida, copertura, diagnostica, regex numerica, rimozione della vecchia esclusione e assenza di modifiche a Conversazione e Shell.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
 - Snapshot codice: commit `86e78892fce30343e077bd30f85f7227fa55146b`; blob Qt `0a5e02010655b61a51aa59c99681e55c60999273`.
 
