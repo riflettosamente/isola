@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `cf451ed3a4e5166797c12a41a9d230b8f0e91b80` su `main`.
+- Snapshot del codice analizzato: commit `c5e784edaa80a1392081b6fd0753e6b3a28fde04` su `main`.
 
 PASSAGGIO 184 — RINFORZO DEL MARKER AVATAR NEL MESSAGGIO UTENTE (27-12-2026)
 
@@ -38,8 +38,8 @@ l'aggiunta. Restano invariati il contratto già presente nel system prompt,
 il prompt identitario, il parser Qt, il matching, il fallback, l'archivio
 immagini, i parametri generativi e il numero di chiamate LLM.
 
-Snapshot codice: commit cf451ed3a4e5166797c12a41a9d230b8f0e91b80;
-blob isola_conversazione.py 1e718ee15406cb64820681031216ab89b6ff2a81.
+Snapshot codice: commit c5e784edaa80a1392081b6fd0753e6b3a28fde04;
+blob isola_conversazione.py c16da5e67a6dad4164f6d021ae236a9006df5c19.
 
 Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
 ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. La prova
