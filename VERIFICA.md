@@ -1,8 +1,19 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `b65063d0b13cb233b3d0181d6b3e7b5995a61410` (Passaggio 189).
-**Ultimo passaggio codice:** Passaggio 189, lettura esterna e strumenti narrativi del GdP.
+**Snapshot codice aggiornato:** `32681c02cb4b708d0717a4ed92c6101c3af585e4` (Passaggio 190).
+**Ultimo passaggio codice:** Passaggio 190, note aperte, lettura esterna e risposte troncate.
+
+## Passaggio 190 — note aperte, lettura esterna e risposte troncate (27-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.66**: `_note_emi_aperte_per_rilettura()` richiede sia `decisione == "discuti_con_emi"` sia `stato == "DISCUTI_CON_EMI"`. Le note con confronto già completato non vengono più riproposte come aperte; le note accolte o sospese restano escluse.
+- `valuta_manoscritto_racconto()`: la prima lettura riceve il manoscritto integrale e il titolo, senza titoli delle parti né estratti duplicati collegati alla scaletta. Dopo il testo vengono presentati soltanto ID e progressivi opachi, necessari per associare un'eventuale criticità a una parte revisionabile. Se i riferimenti non sono verificabili, resta possibile soltanto la revisione integrale.
+- `valuta_manoscritto_racconto()`, `valuta_revisione_manoscritto()` e `valuta_validazione_finale_racconto()`: riconoscono esplicitamente `finish_reason == "length"` e ripetono la richiesta una sola volta, esclusivamente in quel caso. I budget di risposta passano rispettivamente da 600 a 1000, da 700 a 1100 e da 1200 a 1800 token nel tentativo aggiuntivo. Se anche il secondo tentativo è troncato, l'operazione viene sospesa senza applicare o certificare una risposta parziale. Un JSON non valido senza segnale di troncamento non genera retry.
+- Il trasporto `isola_llm.py` **0.2.2** già restituisce `finish_reason` nelle risposte non-streaming; non è stato modificato.
+- Nessuna modifica a `isola_giardino.py`, ai manoscritti, ai dati persistenti, al gate di validazione o ai flussi AFK.
+- Controlli statici dopo refetch: verifica dei due campi della nota, esclusione dei titoli e degli estratti della scaletta, conservazione degli ID/progressivi, posizionamento dei riferimenti dopo il manoscritto, retry limitato alle tre valutazioni, rispetto del cancel check a ogni tentativo, versioni e documentazione.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/LM Studio. Il comportamento reale di Gemma4 e l'effettiva frequenza di `finish_reason=length` restano da osservare nei log.
+- Snapshot codice: commit `32681c02cb4b708d0717a4ed92c6101c3af585e4`; blob `isola_cognitive_engine.py` `fd0048e120a390512d25ae2660d6f3668b134e9a`.
 
 ## Passaggio 189 — lettura esterna e strumenti narrativi del GdP (27-12-2026)
 
