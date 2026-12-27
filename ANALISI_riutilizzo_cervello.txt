@@ -62,6 +62,8 @@ impronta SHA-256 o gate di completamento in isola_giardino.py.
 File e versioni: isola_cognitive_engine.py 0.9.65.
 Snapshot sorgente: commit b65063d0b13cb233b3d0181d6b3e7b5995a61410.
 
+Refetch finale GitHub e 22 controlli statici testuali sul sorgente e sui documenti: 22/22 superati. Non eseguiti py_compile, ast.parse, test automatici, test UI o runtime Windows/LM Studio.
+
 PASSAGGIO 188 — MATCHING DEI RITRATTI PER CARATTERISTICHE DISTINTE (27-12-2026)
 
 `isola_finestra_qt_modificato.py` 1.8.70: il resolver abbina le
