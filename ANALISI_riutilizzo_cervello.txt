@@ -1,6 +1,6 @@
-version: 4.72.0
+version: 4.73.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.72.0 — 27-12-2026
+Versione: 4.73.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,29 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `069d5014677a387ad9f94964498d2492b6f5c4db` su `main`.
+- Snapshot del codice analizzato: commit `7b0198ec4517245a1e9f052aae9186ded9be0bce` su `main`.
+
+PASSAGGIO 181 — DIAGNOSTICA DELLA PRESENZA E DELL'ESITO DEL MARKER AVATAR (27-12-2026)
+
+La UI Qt 1.8.66 conserva per ogni risposta lo stato effettivo del marker
+avatar: se è stato ricevuto durante lo streaming, quanti caratteri e parole
+contiene e quale file è stato selezionato. Il riepilogo alla finalizzazione
+distingue marker assente, marker presente senza candidato specifico e marker
+che ha già selezionato un'immagine valida. Quando viene eseguito il fallback
+dalla risposta completa, il log ne indica la causa e il risultato, insieme
+al ritratto finale.
+
+La diagnostica non registra il testo della risposta né la descrizione del
+marker. Non cambia prompt, generazione, matching, ranking, immagini, layout,
+persistenza o numero di chiamate LLM. Serve a stabilire se Gemma omette il
+marker oppure se il marker arriva ma non produce una selezione specifica.
+
+Snapshot codice: commit 7b0198ec4517245a1e9f052aae9186ded9be0bce;
+blob Qt e0a914de4180c350a139b82895bb4eb21135256a.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti
+py_compile, ast.parse, test automatici, test Qt/UI o runtime Windows/LM Studio.
+Il nuovo riepilogo richiede il riavvio completo del processo Isola.
 
 PASSAGGIO 180 — DIAGNOSTICA TOKEN E FINE GENERAZIONE DELLA CHAT (27-12-2026)
 
