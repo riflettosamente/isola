@@ -4,6 +4,16 @@
 **Snapshot codice aggiornato:** `2ecac410509fe2971aa777e1c6f8fa375ac7347a` (Passaggio 186).
 **Ultimo passaggio codice:** Passaggio 186, semplificazione dell'istruzione per il tool ritratto.
 
+## Passaggio 187 — riconciliazione dei racconti completati con le attività condivise (27-12-2026)
+
+- `isola_customtkinter.pyw` **1.8.73**: prima della decisione AFK, confronta l'obiettivo del residuo condiviso con i racconti effettivamente presenti nel Giardino, inclusi quelli archiviati. La riconciliazione richiede un titolo di almeno tre parole, corrispondenza esatta e contigua dopo la normalizzazione e un contesto esplicito di scrittura narrativa.
+- Il residuo viene segnato come interrotto soltanto se il racconto corrispondente è `COMPLETATO` e non esiste un progetto omonimo ancora attivo. Il passaggio viene conservato nello storico tramite `segna_passaggio_attivita()`: non viene cancellata la chiave persistente, non viene modificato il racconto e non viene dichiarata una conclusione dell'attività condivisa priva di riscontro.
+- Se il titolo non coincide in modo preciso, il Giardino non è disponibile o esiste un progetto omonimo ancora attivo, il residuo resta invariato. Il Pianificatore riceve il residuo aggiornato come contesto storico e può valutare il normale tempo libero, compresa l'iniziativa `crea_racconto`.
+- Nessuna modifica al prompt del Pianificatore, al Motore Azioni o all'Archivio del Giardino; nessun nuovo worker, archivio o passaggio LLM.
+- Verifiche statiche tramite refetch GitHub: versione, normalizzazione del titolo, requisito di corrispondenza contigua, filtro `COMPLETATO`, esclusione dei progetti omonimi attivi, uso di `segna_passaggio_attivita()` e passaggio del residuo riconciliato a `decidi_afk()`.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test di concorrenza, UI o runtime Windows/LM Studio.
+- Snapshot codice: commit `511ae007f6f371c4f5f84d3870c20f35c98f6c44`; blob `isola_customtkinter.pyw` `2796497c1c45e91025f0db4a2ee200da6c2e8ad0`.
+
 ## Passaggio 186 — semplificazione dell'istruzione per il tool ritratto (27-12-2026)
 
 - `isola_conversazione.py` **0.5.65**: riduce l'istruzione avatar nel system prompt a una richiesta breve, allineata al probe indipendente che ha prodotto testo e tool call nella stessa generazione.
