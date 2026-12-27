@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `549693684f8978543eb5b4c2030b93f34c93a561` (Passaggio 175).
-**Ultimo passaggio codice:** Passaggio 175, descrizione compatta e matching più robusto dei ritratti.
+**Snapshot codice aggiornato:** `927bc2cd231e25098cbb63dcce53bf7456d41804` (Passaggio 176).
+**Ultimo passaggio codice:** Passaggio 176, normalizzazione del testo di riserva per il ritratto.
+
+## Passaggio 176 — normalizzazione del testo di riserva per il ritratto (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.62**: prima di passare al resolver il testo completo della risposta quando il marker manca o conduce a `base.jpg`, il testo viene appiattito con `" ".join(testo_ritratto.replace("]]", " ").split())`. Il fallback non viene più respinto dalla guardia del resolver a causa di newline, carriage return o delimitatori residui.
+- La modifica è limitata al testo di riserva in `_su_chat()`; non altera il testo mostrato o salvato nella conversazione, il marker primario, il matching dei nomi né la validazione del ramo legacy dei nomi file.
+- Controlli statici testuali tramite refetch GitHub: verificati punto d'inserimento dopo la rimozione del marker, normalizzazione di newline/spazi e `]]`, chiamata al resolver sul testo normalizzato, versione 1.8.62 e allineamento dei documenti. Non eseguiti `py_compile`, `ast.parse`, test automatici, Qt/UI o runtime Windows/LM Studio.
+- Snapshot codice: commit `927bc2cd231e25098cbb63dcce53bf7456d41804`. Blob Qt `8188c768430016f5b0fb60628f00fe48067d23ee`.
+- Verifica funzionale suggerita: ripetere una risposta multi-paragrafo senza marker utile e controllare che il fallback selezioni un ritratto specifico invece di fermarsi a `base.jpg`.
+
+
 
 ## Passaggio 175 — descrizione compatta e matching più robusto dei ritratti (27-12-2026)
 
