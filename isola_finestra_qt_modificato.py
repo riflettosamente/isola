@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.66
+version: 1.8.67
+
+1.8.67 — MATCHING LESSICALE CONSERVATIVO DEI RITRATTI
+  Rimosse le corrispondenze per prefisso e somiglianza ortografica fuzzy:
+  restano token esatti e radici morfologiche, evitando falsi positivi come
+  occhi/occhiali. Se non c'e' riscontro lessicale affidabile, resta il fallback.
 
 1.8.66 — DIAGNOSTICA DELLA PRESENZA E DELL'ESITO DEL MARKER
   La finalizzazione distingue marker assente, marker presente senza candidato
@@ -441,7 +446,6 @@ AVVIO
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import logging
 import json
@@ -4381,26 +4385,15 @@ class FinestraQt(QMainWindow):
                         elif radice(termine) == radice(candidato):
                             qualita = 0.94
                         else:
-                            prefisso = 0
-                            for carattere_a, carattere_b in zip(termine, candidato):
-                                if carattere_a != carattere_b:
-                                    break
-                                prefisso += 1
-                            rapporto_prefisso = (
-                                prefisso / max(len(termine), len(candidato))
-                            )
-                            if prefisso >= 5 and rapporto_prefisso >= 0.50:
-                                qualita = 0.86
-                            else:
-                                qualita = difflib.SequenceMatcher(
-                                    None, termine, candidato
-                                ).ratio()
+                            # Nessun matching per prefisso o somiglianza
+                            # ortografica: parole diverse restano distinte.
+                            qualita = 0.0
                         if qualita > migliore:
                             migliore = qualita
                             termine_corrispondente = candidato
 
-                    # Se la forma usata da Gemma è flessa o vicina a quella
-                    # del file, eredita il peso informativo del termine trovato.
+                    # Se la forma usata da Gemma è flessa, eredita il peso
+                    # informativo del termine del file riconosciuto.
                     peso = max(
                         pesi.get(termine, 1.0),
                         pesi.get(termine_corrispondente, 1.0),
@@ -4444,8 +4437,8 @@ class FinestraQt(QMainWindow):
                 reverse=True,
             )
             punteggio, copertura, quota_pesata, forti, esatte, migliore, _, _ = classifiche[0]
-            # Un singolo fuzzy debole non basta: serve almeno un termine
-            # esatto/morfologico oppure due caratteristiche riconosciute.
+            # Un riscontro lessicale insufficiente non basta: il punteggio
+            # deve superare la soglia già prevista prima di scegliere un file.
             if punteggio < 2.0 or (forti == 0 and copertura < 2):
                 scelto = next((p for p in basi if p.is_file()), None)
                 parole_riconosciute = sorted(classifiche[0][7])
