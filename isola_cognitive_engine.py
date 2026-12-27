@@ -4945,12 +4945,7 @@ class IsolaCognitiveEngine:
     @staticmethod
     def _budgeti_pensiero(modalita: str, max_pensiero: int,
                           default: int, retry: int) -> tuple:
-        """Budget dei tentativi, rispettando il tetto della modalita'.
-
-        FLASH: il tetto (120) vale al PRIMO tentativo E nel ciclo dei
-        retry — non viene mai sostituito dai budget generali.
-        Le altre modalita' restano come prima: (1024, 1536).
-        """
+        """Budget dei tentativi per il pensiero normale o profondo."""
         return (default, retry)
 
     def _prepare_thought_payload(self, trigger_source: str, giardino_context=None):
