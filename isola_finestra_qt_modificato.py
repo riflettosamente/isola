@@ -1520,7 +1520,7 @@ class FinestraQt(QMainWindow):
             else:
                 # Conserva la coda necessaria a riconoscere il marcatore
                 # anche quando il modello lo divide fra token successivi.
-                conserva = len(prefisso) - 1
+                conserva = max(len(prefisso) for prefisso, _ in prefissi) - 1
                 if len(self._avatar_marker_buffer) <= conserva:
                     return
                 testo = self._avatar_marker_buffer[:-conserva]
