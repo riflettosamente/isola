@@ -40,7 +40,7 @@ compatibilità con i marker legacy. Il parser accetta il prefisso marker
 anche con differenze di maiuscole/minuscole. Il log tecnico registra
 solo esito e nome file, non il testo descrittivo.
 
-Snapshot codice: commit a049b647c180ab00fdbf0247c75b32045afb823a.
+Snapshot codice: commit a049b647c180ab00fdbf0247c75b32045afb823a.\nBlob Conversazione 0cfb22fbf8d04814e9b31efba89a37d428cea7ff; Qt d662f06e122ceb13db88c0a65af532f26f4e250d.
 Verifica statica tramite refetch GitHub; non eseguiti py_compile,
 ast.parse, test automatici, UI/Qt o runtime Windows/LM Studio.
 
