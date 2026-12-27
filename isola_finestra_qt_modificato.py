@@ -1,11 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.60
+version: 1.8.61
 
-1.8.60 — SELEZIONE DI RISERVA DALLA RISPOSTA COMPLETA
-  Se il marker manca o la sua descrizione non trova un'immagine, il runtime
-  confronta direttamente il testo della risposta con i nomi dei file.
-  Il ritratto viene aggiornato anche se il blob è già visibile in streaming.
+1.8.61 — MATCHING PIÙ TOLLERANTE DELLE DESCRIZIONI VISIVE
+  Le descrizioni accettano parole composte e slash; il matching riconosce
+  flessioni comuni e prefissi sufficientemente distintivi. La selezione di
+  riserva dal testo completo della risposta resta attiva.
 
 1.8.56 — RISOLUZIONE LOCALE DELLE ETICHETTE ESPRESSIVE
   Gemma sceglie un'etichetta, non un nome file. Il runtime cerca JPG,
@@ -4166,8 +4166,7 @@ class FinestraQt(QMainWindow):
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
-                or len(nome) > 128 or "\n" in nome or "\r" in nome
-                or "]]" in nome or "/" in nome or "\\" in nome
+                or "\n" in nome or "\r" in nome or "]]" in nome
             ):
                 return None
 
@@ -4204,22 +4203,22 @@ class FinestraQt(QMainWindow):
                     if len(parola) >= 3 and parola not in stop
                 ]
 
-            # Riduce le normali flessioni italiane senza imporre sinonimi o
-            # un vocabolario di emozioni/azioni. Esempi: assonnata/assonnato,
-            # arruffati/arruffato, mangiando/mangiare.
+            # Riduce flessioni italiane comuni senza introdurre sinonimi
+            # o un vocabolario semantico prefissato.
             suffissi = (
-                "amente", "issime", "issimi", "issimo", "issima",
+                "amente", "emente", "issime", "issimi", "issimo", "issima",
                 "azioni", "azione", "imenti", "imento",
                 "ando", "endo", "are", "ere", "ire",
                 "ati", "ate", "ato", "ata", "uti", "ute", "uto", "uta",
                 "iti", "ite", "ito", "ita", "anti", "ante", "enti", "ente",
-                "ose", "osi", "osa", "oso", "issime", "issimi",
-                "mente", "i", "e", "o", "a",
+                "ose", "osi", "osa", "oso", "mente", "i", "e", "o", "a",
             )
 
             def radice(parola: str) -> str:
                 for suffisso in suffissi:
-                    if parola.endswith(suffisso) and len(parola) - len(suffisso) >= 4:
+                    residuo = len(parola) - len(suffisso)
+                    minimo = 3 if len(suffisso) == 1 else 4
+                    if parola.endswith(suffisso) and residuo >= minimo:
                         return parola[:-len(suffisso)]
                 return parola
 
@@ -4259,9 +4258,20 @@ class FinestraQt(QMainWindow):
                         elif radice(termine) == radice(candidato):
                             qualita = 0.94
                         else:
-                            qualita = difflib.SequenceMatcher(
-                                None, termine, candidato
-                            ).ratio()
+                            prefisso = 0
+                            for carattere_a, carattere_b in zip(termine, candidato):
+                                if carattere_a != carattere_b:
+                                    break
+                                prefisso += 1
+                            rapporto_prefisso = (
+                                prefisso / max(len(termine), len(candidato))
+                            )
+                            if prefisso >= 5 and rapporto_prefisso >= 0.50:
+                                qualita = 0.86
+                            else:
+                                qualita = difflib.SequenceMatcher(
+                                    None, termine, candidato
+                                ).ratio()
                         migliore = max(migliore, qualita)
 
                     if migliore >= 0.72:
