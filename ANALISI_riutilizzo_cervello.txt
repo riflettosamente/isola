@@ -1,6 +1,6 @@
-version: 4.80.0
+version: 4.81.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.80.0 — 27-12-2026
+Versione: 4.81.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,33 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `511ae007f6f371c4f5f84d3870c20f35c98f6c44` su `main`.
+- Snapshot del codice analizzato: commit `86e78892fce30343e077bd30f85f7227fa55146b` su `main`.
+
+PASSAGGIO 188 — MATCHING DEI RITRATTI PER CARATTERISTICHE DISTINTE (27-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.70: il resolver abbina le
+caratteristiche dei nomi immagine una sola volta per radice, scegliendo
+la migliore corrispondenza esatta o morfologica. Le immagini con più
+caratteristiche richiedono almeno due radici distinte riconosciute.
+Nel percorso marker/tool un'immagine mono-termine può essere scelta
+con un solo riscontro; il fallback sulla risposta completa richiede
+sempre almeno due caratteristiche indipendenti.
+
+I dettagli distintivi non confermati non cancellano più il candidato:
+applicano una penalità limitata. La copertura misura la parte del nome
+immagine confermata dalla descrizione. La diagnostica distingue i match
+grezzi, i candidati con riscontri e quelli scartati per soglia; il log
+espone punteggio del match, penalità e punteggio netto.
+
+Sono state corrette anche la regex numerica, la condizione di matching
+residua e un return duplicato. Trasporto tool/marker, parser, prompt,
+matching esatto/morfologico, cache e rotazione delle varianti restano
+invariati. Nessun sinonimo, dizionario semantico, fuzzy matching o
+seconda generazione LLM.
+
+Snapshot codice: commit `86e78892fce30343e077bd30f85f7227fa55146b`;
+blob Qt `0a5e02010655b61a51aa59c99681e55c60999273`.
+Non eseguiti test Python, automatici, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 187 — RICONCILIAZIONE DEI RACCONTI COMPLETATI CON LE ATTIVITÀ CONDIVISE (27-12-2026)
 
