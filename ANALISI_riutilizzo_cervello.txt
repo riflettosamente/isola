@@ -1,6 +1,6 @@
-version: 4.66.0
+version: 4.67.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.66.0 — 27-12-2026
+Versione: 4.67.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,32 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `2faa38d9a6cebe9f7f8ebb775fb507dc8554dc3c` su `main`.
+- Snapshot del codice analizzato: commit `549693684f8978543eb5b4c2030b93f34c93a561` su `main`.
+
+PASSAGGIO 175 — DESCRIZIONE COMPATTA E MATCHING PIÙ ROBUSTO DEI RITRATTI (27-12-2026)
+
+`isola_conversazione.py` 0.5.60 chiede a Gemma4 di completare prima
+la risposta e poi produrre 3-6 parole-chiave visive concrete e sintetiche,
+senza inventari, nomi file, vocabolari prefissati o una seconda chiamata.
+La pulizia del marker tecnico accetta fino a 240 caratteri.
+
+`isola_finestra_qt_modificato.py` 1.8.61 non scarta più descrizioni
+per la sola presenza di slash o per il superamento di 128 caratteri.
+La validazione dei percorsi resta nel ramo legacy del nome file diretto.
+Il matching riconosce il suffisso `-emente`, le desinenze vocaliche
+singole con radice residua di almeno tre caratteri e prefissi comuni
+sufficientemente distintivi (almeno cinque caratteri e metà della parola
+più lunga), mantenendo un peso inferiore rispetto a corrispondenze esatte
+e morfologiche. Resta attiva la selezione di riserva dal testo completo
+della risposta introdotta nel Passaggio 174.
+
+Snapshot codice: commit 549693684f8978543eb5b4c2030b93f34c93a561;
+blob Conversazione c6dad2c5b1b2d6edf733b2efdedeb8b07b528727;
+blob Qt 7cbab5c35a21686a09e1e97c6afadcfd7d6f8854.
+
+Verifiche statiche testuali tramite refetch GitHub. Non eseguiti
+py_compile, ast.parse, test automatici, test Qt/UI o runtime Windows/
+LM Studio. Necessaria una prova locale con Gemma4 e l'archivio immagini.
 
 PASSAGGIO 174 — SELEZIONE DI RISERVA DEL RITRATTO DALLA RISPOSTA COMPLETA (27-12-2026)
 
