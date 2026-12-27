@@ -1,8 +1,16 @@
-# VERIFICA — Stato aggiornato (26-12-2026)
+# VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `592b147bb6ff2394ece258c64cda89d6c88a183f` (Passaggio 172).
-**Ultimo passaggio codice:** Passaggio 172, scelta del ritratto dopo la risposta completa.
+**Snapshot codice aggiornato:** `a049b647c180ab00fdbf0247c75b32045afb823a` (Passaggio 173).
+**Ultimo passaggio codice:** Passaggio 173, matching locale dei ritratti.
+
+## Passaggio 173 — matching locale dei ritratti (27-12-2026)
+
+- `isola_conversazione.py` **0.5.59**: la descrizione finale richiesta a Gemma4 deve riportare dettagli visivi concreti effettivamente sostenuti dalla risposta e dal contesto, includendo quando pertinenti espressione, capelli/viso, accessori, oggetti, gesto, azione e postura. Non vengono comunicati nomi file, inventari o vocabolari prefissati; nessuna seconda chiamata LLM.
+- `isola_finestra_qt_modificato.py` **1.8.59**: il resolver locale confronta tutti i termini utili della descrizione con i termini dei nomi immagine, normalizzando accenti, numeri di variante e flessioni italiane comuni. Le corrispondenze esatte e le radici morfologiche hanno priorità rispetto alla sola somiglianza ortografica; la scelta considera copertura e numero di corrispondenze, non soltanto il primo termine. Restano supportati JPG/JPEG/PNG, la cartella locale `uploads/volto`, i marker legacy con nome file completo e il fallback base.
+- Il parser del marker riconosce anche la grafia non uniforme del prefisso senza esporre il marker nel blob. Il log tecnico registra soltanto nome file scelto, conteggi e fallback, senza riportare la descrizione testuale.
+- Verifiche statiche tramite refetch GitHub: controllati prompt concreto, assenza di inventario, algoritmo di tokenizzazione/radici, confronto esatto/morfologico/fuzzy, ranking multi-termine, fallback, compatibilità marker e log senza testo descrittivo. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La prova end-to-end con l'archivio locale resta necessaria.
+- Snapshot codice: commit `a049b647c180ab00fdbf0247c75b32045afb823a`. Conversazione **0.5.59**, blob da refetch; Qt **1.8.59**, blob da refetch.
 
 ## Passaggio 172 — scelta del ritratto dopo la risposta completa (26-12-2026)
 
