@@ -1,12 +1,12 @@
-version: 4.85.0
+version: 4.86.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.85.0 — 27-12-2026
+Versione: 4.86.0 — 28-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
 Questa apertura descrive lo stato operativo verificato sul branch main
-al 27-12-2026. Le sezioni successive, a partire dall'archivio delle
+al 28-12-2026. Le sezioni successive, a partire dall'archivio delle
 fotografie precedenti, sono materiale storico: conservate per ricostruire
 decisioni e modifiche, ma NON devono essere interpretate come descrizione
 del codice corrente quando riportano versioni o flussi precedenti.
@@ -17,10 +17,34 @@ Per lo stato corrente fanno fede:
 - ROADMAP_ISOLA.md, per le attività future, da riallineare prima di usarla
   come checklist esecutiva.
 
+PASSAGGIO 192 — CONTINUITÀ LIBERA DEI DESIDERI (28-12-2026)
+
+isola_cognitive_engine.py 0.9.69.
+
+Il recupero delle tracce interiori include ora sia INTUIZIONE sia DESIDERIO:
+i desideri disponibili possono tornare nel contesto dei pensieri autonomi,
+senza modificare cooldown, stati di archiviazione o selezione esistente.
+
+La persistenza dei desideri non dipende più dal filtro di significatività
+usato per le intuizioni. È sufficiente che Gemma riconosca un desiderio e
+produca una sintesi non vuota. Rimossi dal prompt e dal validatore i limiti
+artificiali di 18–30 parole; la formulazione resta in prima persona e fedele
+al pensiero, senza una lunghezza imposta dal codice.
+
+I pensieri originali e i record storici non vengono modificati. Nessun
+cambiamento alle intuizioni, alle azioni fisiche o ai controlli operativi.
+
+Snapshot codice: commit 5105fdaecc146807cd0317fa6356ccb65e7b21cf;
+blob engine ed116cd8daf6e49d59d1cd1ae1a4b97da572958b.
+
+Verifiche statiche e refetch GitHub: da completare. Non eseguiti
+py_compile, test automatici o runtime Windows/LM Studio.
+
+
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `8b806406a565c1a6f6403539a2e4d6ae1f4aecf0` su `main`.
+- Snapshot del codice analizzato: commit `5105fdaecc146807cd0317fa6356ccb65e7b21cf` su `main`.
 
 PASSAGGIO 191 — CORREZIONE SINTASSI DEL PROMPT DI IDEAZIONE (27-12-2026)
 
