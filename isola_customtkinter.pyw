@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.72
+version: 1.8.73
+
+1.8.73 — RICONCILIAZIONE DEI RACCONTI COMPLETATI CON LE ATTIVITÀ CONDIVISE
+  Un residuo condiviso che nomina esattamente un racconto COMPLETATO nel
+  Giardino viene conservato come storico interrotto, così non blocca nuove
+  iniziative AFK. I progetti omonimi ancora attivi impediscono la riconciliazione.
 
 1.8.72 — DESCRIZIONE ESSENZIALE DEL TOOL RITRATTO
   Allinea la descrizione dello strumento alla formulazione breve del probe
@@ -1144,6 +1149,88 @@ class CicloPonte:
                 + " (dal " + str(passaggio.get("dal") or "momento non indicato") + ")"
             )
         return "\n".join(parti)
+
+    def _riconcilia_attivita_condivisa_completata(self, residuo: Any) -> dict:
+        """Sposta nello storico un residuo che riguarda un racconto già completato.
+
+        Il progetto narrativo e l'attività condivisa hanno persistenze distinte.
+        La corrispondenza è intenzionalmente conservativa: titolo completo
+        (senza articolo iniziale), almeno tre parole e contesto di scrittura.
+        Un progetto omonimo ancora attivo impedisce la riconciliazione.
+        """
+        if not isinstance(residuo, dict) or not residuo:
+            return {}
+        if str(residuo.get("stato") or "").strip().casefold() == "interrotta":
+            return residuo
+
+        obiettivo = str(residuo.get("obiettivo") or "").strip()
+        normalizza = lambda valore: " ".join(
+            re.sub(r"[^\\w]+", " ", str(valore or "").casefold()).split()
+        )
+        obiettivo_norm = normalizza(obiettivo)
+        parole_obiettivo = set(obiettivo_norm.split())
+        if not obiettivo_norm or not parole_obiettivo.intersection({
+            "scrittura", "scrivere", "racconto", "raccontare",
+            "manoscritto", "storia", "romanzo",
+        }):
+            return residuo
+
+        archivio = getattr(self, "archivio_giardino", None)
+        elenca = getattr(archivio, "elenca_racconti", None)
+        if not callable(elenca):
+            return residuo
+        try:
+            racconti = elenca(includi_archivio=True)
+        except Exception:  # noqa: BLE001 — la riconciliazione non blocca AFK
+            LOGGER.debug("Racconti del Giardino non leggibili per la riconciliazione AFK", exc_info=True)
+            return residuo
+        if not isinstance(racconti, list):
+            return residuo
+
+        def titolo_normalizzato(voce: Any) -> str:
+            if not isinstance(voce, dict):
+                return ""
+            titolo = normalizza(voce.get("titolo") or "")
+            return re.sub(
+                r"^(?:il|lo|la|l|i|gli|le|un|uno|una)\\s+",
+                "", titolo,
+            ).strip()
+
+        titoli_completati = set()
+        titoli_attivi = set()
+        for voce in racconti:
+            if not isinstance(voce, dict):
+                continue
+            titolo = titolo_normalizzato(voce)
+            if len(titolo.split()) < 3:
+                continue
+            fase = str(voce.get("fase") or voce.get("stato") or "").strip().upper()
+            if fase == "COMPLETATO":
+                titoli_completati.add(titolo)
+            elif not voce.get("archiviato"):
+                titoli_attivi.add(titolo)
+
+        for titolo in sorted(titoli_completati, key=len, reverse=True):
+            if titolo in titoli_attivi:
+                continue
+            if f" {titolo} " not in f" {obiettivo_norm} ":
+                continue
+            motivo = f"Racconto già COMPLETATO nel Giardino: {titolo}"
+            try:
+                from isola_azioni import segna_passaggio_attivita
+                if segna_passaggio_attivita(
+                    getattr(self.cognizione, "uploads_dir", None), motivo
+                ):
+                    LOGGER.info(
+                        "AFK: residuo condiviso superato dal racconto completato "
+                        "nel Giardino; conservato come storico (%s)",
+                        titolo,
+                    )
+                    return self._attivita_condivisa()
+            except Exception:  # noqa: BLE001 — nessuna iniziativa va bloccata
+                LOGGER.exception("Riconciliazione del residuo condiviso completato fallita")
+            break
+        return residuo
 
     def _consulta_giardino_afk(
         self, episode_id: str, *, attivita: str = "", frase: str = "",
@@ -2800,10 +2887,13 @@ class CicloPonte:
                         contesto_giardino = str(riepilogo() or "").strip()
                 except Exception:  # noqa: BLE001 — il riepilogo non deve bloccare la decisione AFK
                     LOGGER.debug("Riepilogo Giardino non disponibile per AFK", exc_info=True)
+                residuo_condiviso = self._riconcilia_attivita_condivisa_completata(
+                    self._attivita_condivisa()
+                )
                 esito = self.pianificatore.decidi_afk(
                     conversation=self._ultime_battute(),
                     attivita_condivisa=self._testo_attivita_condivisa(
-                        self._attivita_condivisa()),
+                        residuo_condiviso),
                     spunto=spunto,
                     contesto_giardino=contesto_giardino,
                     posizione=pos,
