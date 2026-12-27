@@ -1,8 +1,19 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `5105fdaecc146807cd0317fa6356ccb65e7b21cf` (Passaggio 192).
-**Ultimo passaggio codice:** Passaggio 192, continuità libera dei desideri.
+**Snapshot codice aggiornato:** `3ac17d56b9bb4c62045bcacc8051be4f470715dc` (Passaggio 193).
+**Ultimo passaggio codice:** Passaggio 193, libertà del pensiero autonomo.
+
+## Passaggio 193 — libertà del pensiero autonomo (28-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.70**: eliminata la modalità flash forzata ogni tre pensieri. Isola usa la modalità normale quando non sta lavorando su una traccia interiore aperta e quella profonda quando la traccia è presente. Rimossi il prompt flash che imponeva una sola frase sensoriale, l'esclusione di analisi/collegamenti/direzione futura e il budget fisso di 120 token.
+- Eliminato il freno che scartava un pensiero se troppo simile a uno degli ultimi venti. Ripetizioni e ritorni su un tema vengono conservati come pensieri distinti; resta la retention storica già configurata a 100 record.
+- Se Gemma riconosce esplicitamente `has_desire=true` ma non fornisce la sintesi, il motore usa il pensiero originale come traccia del desiderio, senza parafrasi o contenuto inventato.
+- Il prompt ordinario invita Isola a seguire liberamente ciò che sente, desidera, ricorda, immagina, teme o la incuriosisce, senza imporre argomento, forma, lunghezza o direzione.
+- Nessun filtro tematico o lista di contenuti vietati aggiunta. Restano invariati i controlli di annullamento, la separazione fra pensiero e azione, lo stato corporeo e i limiti operativi.
+- Controlli statici e refetch GitHub da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+
+- Snapshot codice: commit `3ac17d56b9bb4c62045bcacc8051be4f470715dc`; blob Motore Cognitivo da verificare dopo refetch.
 
 ## Passaggio 192 — continuità libera dei desideri (28-12-2026)
 
