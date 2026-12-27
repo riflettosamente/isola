@@ -4273,9 +4273,8 @@ class FinestraQt(QMainWindow):
                 forti = 0
                 esatte = 0
                 for termine in termini:
-                    peso = pesi.get(termine, 1.0)
-                    peso_totale += peso
                     migliore = 0.0
+                    termine_corrispondente = ""
                     for candidato in termini_file:
                         if termine == candidato:
                             qualita = 1.0
@@ -4296,8 +4295,17 @@ class FinestraQt(QMainWindow):
                                 qualita = difflib.SequenceMatcher(
                                     None, termine, candidato
                                 ).ratio()
-                        migliore = max(migliore, qualita)
+                        if qualita > migliore:
+                            migliore = qualita
+                            termine_corrispondente = candidato
 
+                    # Se la forma usata da Gemma è flessa o vicina a quella
+                    # del file, eredita il peso informativo del termine trovato.
+                    peso = max(
+                        pesi.get(termine, 1.0),
+                        pesi.get(termine_corrispondente, 1.0),
+                    )
+                    peso_totale += peso
                     if migliore >= 0.72:
                         corrispondenze += 1
                         punteggio += peso * migliore
