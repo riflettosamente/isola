@@ -4381,7 +4381,7 @@ class FinestraQt(QMainWindow):
             frequenze = {}
             termini_per_file = {}
             for percorso in candidati:
-                termini_file = set(parole(re.sub(r"\\d+", " ", percorso.stem)))
+                termini_file = set(parole(re.sub(r"\d+", " ", percorso.stem)))
                 if not termini_file:
                     continue
                 termini_per_file[percorso] = termini_file
