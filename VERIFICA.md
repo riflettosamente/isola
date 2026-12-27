@@ -1,8 +1,21 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `86e78892fce30343e077bd30f85f7227fa55146b` (Passaggio 188).
-**Ultimo passaggio codice:** Passaggio 188, matching dei ritratti per caratteristiche distinte.
+**Snapshot codice aggiornato:** `b65063d0b13cb233b3d0181d6b3e7b5995a61410` (Passaggio 189).
+**Ultimo passaggio codice:** Passaggio 189, lettura esterna e strumenti narrativi del GdP.
+
+## Passaggio 189 — lettura esterna e strumenti narrativi del GdP (27-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.65**: l'ideazione distingue tema e vicenda, personaggio e allegoria, orientamento concreto del lettore e forma narrativa scelta. La concretezza non viene equiparata al realismo e non sono imposti dialoghi o una struttura classica.
+- `scrivi_passaggio_racconto()`: il prompt invita a scegliere liberamente sequenze narrative, descrittive, dialogiche, riflessive o miste; ogni passaggio dovrebbe aggiungere un evento, un'informazione, una scelta, una conseguenza o un cambiamento, evitando la ripetizione metaforica.
+- Aggiunto `_note_emi_aperte_per_rilettura()`: espone soltanto le note con decisione `discuti_con_emi`, senza trasformarle in istruzioni. Le note accolte restano distinte e continuano a essere filtrate per la scrittura.
+- `valuta_manoscritto_racconto()`: rimuove dossier di ideazione e diario dalla lettura critica; il manoscritto viene valutato dal punto di vista di una lettrice esterna. Le osservazioni aperte di Emi sono presentate solo dopo la lettura indipendente e restano non vincolanti.
+- `valuta_revisione_manoscritto()`: il confronto fra versioni non riceve più ideazione e diario e include una verifica di comprensibilità per il lettore esterno, oltre alla risoluzione della critica originaria.
+- `rifletti_sul_lavoro_racconto()`: riceve le osservazioni aperte di Emi come spunti facoltativi; resta invariato il vincolo che impone la revisione quando la rilettura ha rilevato criticità e il divieto di revisione dopo una valutazione locale valida.
+- `valuta_validazione_finale_racconto()`: valuta il manoscritto integrale senza innesco, ideazione o diario; considera le osservazioni aperte solo dopo la lettura autonoma. Restano invariati schema JSON, sei controlli obbligatori, impronta SHA-256 e gate di completamento in `isola_giardino.py`.
+- Nessuna modifica ai manoscritti, ai dati del GdP, alla persistenza, ai prompt di autonomia o ai flussi AFK.
+- Snapshot codice: commit `b65063d0b13cb233b3d0181d6b3e7b5995a61410`; blob `isola_cognitive_engine.py` `e91d44597c526eb3337a7146e6be5cb9f0288a0e`.
+- Verifiche statiche testuali sul sorgente aggiornato: da completare dopo il refetch finale. Non eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/LM Studio.
 
 ## Passaggio 188 — matching dei ritratti per caratteristiche distinte (27-12-2026)
 
