@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.61
+version: 0.5.62
+
+0.5.62 — ISTRUZIONE DEL RITRATTO DOPO L'ASSEMBLAGGIO COMPLETO
+  Sposta l'istruzione avatar fuori da system_prompt() e la aggiunge
+  soltanto dopo memoria, posizione e contesti operativi, come ultima
+  istruzione del system prompt effettivamente inviato a Gemma.
 
 0.5.61 — CONTEGGIO TOKEN E MOTIVO DI FINE STREAM
   Richiede a LM Studio il riepilogo usage nello stream OpenAI-compatible,
@@ -760,7 +765,7 @@ class Conversazione:
                 f"{base}{contesto_posizione}{contesto_interazione}"
                 f"{contesto_presenza}"
             )
-        return risultato + self._istruzione_ritratto()
+        return risultato
 
 
     def _stato_corporeo(self) -> str:
@@ -1410,6 +1415,11 @@ class Conversazione:
                 "spostamento o contatto fisico. Racconta ciò che il motore ha "
                 "effettivamente registrato, senza negare o riscrivere la scelta."
             )
+
+        # L'istruzione avatar va aggiunta soltanto ora: system_prompt() e'
+        # gia' stato completato con memoria, posizione e contesti del turno.
+        # In questo modo resta l'ultima istruzione nel system message inviato.
+        system += self._istruzione_ritratto()
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
             if origine == "report_afk":
