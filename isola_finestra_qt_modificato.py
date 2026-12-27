@@ -2,6 +2,14 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.8.70
 
+1.8.70 — MATCHING DEI RITRATTI PER CARATTERISTICHE DISTINTE
+  Le immagini composte richiedono almeno due caratteristiche riconosciute;
+  le immagini mono-termine possono essere selezionate con un solo riscontro
+  nel marker/tool. Il fallback narrativo richiede sempre due caratteristiche.
+  I dettagli non confermati penalizzano il punteggio senza eliminare il candidato.
+  Il conteggio per radice evita doppie corrispondenze e i log distinguono
+  i riscontri grezzi da quelli ammessi alla selezione.
+
 1.8.69 — RICONOSCIMENTO DEL METADATO RITRATTO STRUTTURATO
   Distingue il metadato ricevuto dalla tool call dal marker testuale legacy
   e registra l'origine della selezione senza confondere i due percorsi.
