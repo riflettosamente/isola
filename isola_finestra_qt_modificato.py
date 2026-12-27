@@ -4157,7 +4157,6 @@ class FinestraQt(QMainWindow):
                 "e", "o", "di", "da", "in", "a", "al", "alla", "alle",
                 "come", "molto", "proprio", "viso", "volto", "espressione",
                 "ritratto", "persona", "aspetto", "postura", "gesto",
-                "capelli", "occhi", "sguardo",
             }
 
             def parole(testo: str) -> list[str]:
