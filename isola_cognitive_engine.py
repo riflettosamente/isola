@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.67
+version: 0.9.68
+
+0.9.68 — CORREZIONE SINTASSI PROMPT IDEAZIONE RACCONTO
+  Chiusa correttamente la stringa del prompt tra due righe adiacenti.
+
 
 0.9.67 — RIFERIMENTO ALLA REVISIONE SENZA ESPORRE LA SCALETTA
   La lettura esterna non riceve ID, progressivi, titoli o estratti della scaletta.
@@ -2567,7 +2571,7 @@ class IsolaCognitiveEngine:
             "permettono al lettore di orientarsi su chi agisce, dove e perché, anche se scegli "
             "una storia simbolica o volutamente ellittica. La concretezza non è un obbligo "
             "realistico: è la possibilità di seguire ciò che accade. Progetta logline, tema e domanda narrativa, trama, "
-            "personaggi con desideri e conflitti, ambientazione, punto di vista, voce, tono, 
+            "personaggi con desideri e conflitti, ambientazione, punto di vista, voce, tono, "
             "stile e una struttura narrativa concreta articolata in introduzione, sviluppo, "
             "snodi o svolte, climax e conclusione, eventualmente suddivisa in capitoli. "
             "Per ogni parte indica funzione narrativa, eventi essenziali, cambiamento dei "
