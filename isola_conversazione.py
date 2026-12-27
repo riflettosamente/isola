@@ -1474,6 +1474,7 @@ class Conversazione:
         #    chiama, noi eseguiamo, poi chiediamo la risposta finale.
         esito = None
         contenuto = ""
+        descrizione_ritratto_turno = ""
         giri_strumenti = 0
         sequenza_tool = 0
         tentativi = 0
@@ -1913,10 +1914,8 @@ class Conversazione:
                         str(argomenti_ritratto.get("descrizione") or "")
                         .replace("]]", " ").split()
                     )[:240]
-                    if descrizione_ritratto and token_callback is not None:
-                        token_callback(
-                            "[[ISOLA_AVATAR_TOOL:" + descrizione_ritratto + "]]"
-                        )
+                    if descrizione_ritratto:
+                        descrizione_ritratto_turno = descrizione_ritratto
                         LOGGER.info(
                             "Metadato ritratto ricevuto dalla tool call: "
                             "caratteri=%d parole=%d",
@@ -2214,6 +2213,13 @@ class Conversazione:
         else:
             out["motivo"] = "risposta vuota (turno non concluso)"
             return out
+
+        # Inoltra la selezione soltanto dopo l'eventuale ciclo di altri
+        # strumenti: un loro reset dello streaming non deve cancellarla.
+        if descrizione_ritratto_turno and token_callback is not None:
+            token_callback(
+                "[[ISOLA_AVATAR_TOOL:" + descrizione_ritratto_turno + "]]"
+            )
 
         contenuto = re.sub(
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,240}\]\]\s*",
