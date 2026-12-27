@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `cf451ed3a4e5166797c12a41a9d230b8f0e91b80` (Passaggio 184).
+**Snapshot codice aggiornato:** `c5e784edaa80a1392081b6fd0753e6b3a28fde04` (Passaggio 184).
 **Ultimo passaggio codice:** Passaggio 184, rinforzo del marker avatar nel messaggio utente.
 
 ## Passaggio 184 — rinforzo del marker avatar nel messaggio utente (27-12-2026)
@@ -11,7 +11,7 @@
 - Restano invariati istruzione nel system prompt, prompt identitario, parser Qt, matching, fallback, archivio immagini, parametri generativi e numero di chiamate LLM. I turni standalone `solo_isola` non ricevono l'aggiunta al messaggio utente.
 - Verifiche statiche testuali tramite refetch GitHub: versione 0.5.63, guardia sul ruolo e sul testo corrente, aggiunta limitata al payload, conservazione del testo originale, nessuna modifica al percorso standalone.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. È necessario riavviare completamente Isola e verificare nei log che `marker_ricevuto=True`.
-- Snapshot codice: commit `cf451ed3a4e5166797c12a41a9d230b8f0e91b80`. Blob `isola_conversazione.py` `1e718ee15406cb64820681031216ab89b6ff2a81`.
+- Snapshot codice: commit `c5e784edaa80a1392081b6fd0753e6b3a28fde04`. Blob `isola_conversazione.py` `c16da5e67a6dad4164f6d021ae236a9006df5c19`.
 
 ## Passaggio 183 — matching lessicale conservativo dei ritratti (27-12-2026)
 
