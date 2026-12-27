@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `2faa38d9a6cebe9f7f8ebb775fb507dc8554dc3c` (Passaggio 174).
-**Ultimo passaggio codice:** Passaggio 174, selezione di riserva del ritratto dalla risposta completa.
+**Snapshot codice aggiornato:** `549693684f8978543eb5b4c2030b93f34c93a561` (Passaggio 175).
+**Ultimo passaggio codice:** Passaggio 175, descrizione compatta e matching più robusto dei ritratti.
+
+## Passaggio 175 — descrizione compatta e matching più robusto dei ritratti (27-12-2026)
+
+- `isola_conversazione.py` **0.5.60**: Gemma4 completa prima la risposta e poi produce 3-6 parole-chiave visive concrete, separate da spazi, preferendo forme base al singolare. Non riceve nomi file, inventari o vocabolari prefissati; resta una sola chiamata LLM. La pulizia del marker tecnico accetta descrizioni fino a 240 caratteri.
+- `isola_finestra_qt_modificato.py` **1.8.61**: il resolver non rifiuta più descrizioni soltanto perché superano 128 caratteri o contengono slash. I controlli di sicurezza sul percorso restano applicati al ramo legacy che accetta un nome file diretto. Lo stemming riconosce anche `-emente` e le desinenze vocaliche singole con radice residua di almeno tre caratteri; il confronto usa inoltre un prefisso comune soltanto se lungo almeno cinque caratteri e pari ad almeno metà della parola più lunga, con peso inferiore alle corrispondenze esatte e morfologiche.
+- La selezione di riserva introdotta nel Passaggio 174, basata sul testo completo della risposta quando il marker manca o conduce a `base.jpg`, resta invariata.
+- Controlli statici testuali tramite refetch GitHub: verificati prompt 3-6 parole, pulizia marker a 240 caratteri, rimozione dei rifiuti impropri su slash/lunghezza, mantenimento della validazione del nome file legacy, suffisso `-emente`, radici vocaliche, prefisso comune limitato e conservazione del fallback dalla risposta completa. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve una prova locale con Gemma4 e l'archivio immagini.
+- Snapshot codice: commit `549693684f8978543eb5b4c2030b93f34c93a561`. `isola_conversazione.py` **0.5.60**, blob `c6dad2c5b1b2d6edf733b2efdedeb8b07b528727`; `isola_finestra_qt_modificato.py` **1.8.61**, blob `7cbab5c35a21686a09e1e97c6afadcfd7d6f8854`.
+
+
 
 ## Passaggio 174 — selezione di riserva del ritratto dalla risposta completa (27-12-2026)
 
