@@ -4292,7 +4292,7 @@ class FinestraQt(QMainWindow):
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
-                or "\\n" in nome or "\\r" in nome or "]]" in nome
+                or "\n" in nome or "\r" in nome or "]]" in nome
             ):
                 LOGGER.info(
                     "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
