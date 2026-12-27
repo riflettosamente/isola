@@ -1,6 +1,6 @@
-version: 4.82.0
+version: 4.83.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.82.0 — 27-12-2026
+Versione: 4.83.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,43 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `b65063d0b13cb233b3d0181d6b3e7b5995a61410` su `main`.
+- Snapshot del codice analizzato: commit `32681c02cb4b708d0717a4ed92c6101c3af585e4` su `main`.
+
+PASSAGGIO 190 — NOTE APERTE, LETTURA ESTERNA E RISPOSTE TRONCATE (27-12-2026)
+
+isola_cognitive_engine.py 0.9.66.
+
+Il filtro delle osservazioni aperte di Emi ora richiede contemporaneamente
+la decisione autoriale `discuti_con_emi` e lo stato operativo
+`DISCUTI_CON_EMI`. Quando il confronto viene completato, lo stato cambia
+e la nota non viene più riproposta come aperta nelle successive riletture.
+Le note accolte e quelle mantenute in sospeso restano escluse.
+
+La prima lettura critica riceve il manoscritto integrale e il titolo,
+senza titoli delle parti né estratti duplicati provenienti dai riferimenti
+della scaletta. Soltanto dopo il manoscritto sono forniti ID e progressivi
+tecnici, privi di contenuto narrativo, per consentire a Isola di associare
+un'eventuale criticità a una parte verificabile. In assenza di riferimenti
+validi resta disponibile la revisione integrale.
+
+Le tre valutazioni narrative (rilettura, confronto della revisione e
+validazione finale) controllano `finish_reason`. Una nuova richiesta viene
+effettuata una sola volta e soltanto quando il servizio segnala
+`length`, con un budget di risposta maggiore ma circoscritto:
+600→1000, 700→1100 e 1200→1800 token. Un secondo troncamento sospende
+l'operazione; un JSON non valido senza segnale di troncamento non provoca
+richieste aggiuntive. Il controllo di annullamento AFK viene mantenuto
+prima di accettare ogni risposta.
+
+isola_llm.py 0.2.2 già restituisce `finish_reason` nelle risposte
+non-streaming e non è stato modificato. Nessuna modifica all'Archivio
+del Giardino, ai dati persistenti, ai manoscritti o al gate di validazione.
+
+Snapshot sorgente: commit 32681c02cb4b708d0717a4ed92c6101c3af585e4;
+blob isola_cognitive_engine.py fd0048e120a390512d25ae2660d6f3668b134e9a.
+
+Verifica statica testuale tramite refetch GitHub; non eseguiti
+`py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 189 — LETTURA ESTERNA E STRUMENTI NARRATIVI DEL GDP (27-12-2026)
 
