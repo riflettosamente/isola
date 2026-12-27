@@ -1,11 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.59
+version: 0.5.60
 
-0.5.59 — DESCRIZIONE VISIVA PIÙ CONCRETA PER IL MATCHING LOCALE
-  Gemma completa prima il testo del blob, poi ne interpreta tono e
-  linguaggio non verbale e infine emette il marker descrittivo.
-  Il runtime risolve localmente il ritratto senza inventario nel prompt.
+0.5.60 — PAROLE-CHIAVE VISIVE COMPATTE PER IL MATCHING LOCALE
+  Gemma completa prima il testo del blob, poi emette 3-6 parole-chiave
+  visive concrete e sintetiche. Il runtime risolve localmente il ritratto
+  senza inventario nel prompt.
 
 0.5.55 — SCELTA DIRETTA TRA LE IMMAGINI DISPONIBILI
   A ogni turno il prompt riceve l'inventario aggiornato dei file immagine
@@ -584,22 +584,24 @@ class Conversazione:
             "atteggiamento. Sono esempi, non un elenco da seguire: scegli "
             "autonomamente ciò che emerge davvero dalla risposta, anche "
             "combinando più caratteristiche. "
-            "Formula una descrizione breve ma concreta, includendo i dettagli "
-            "visibili che distinguono davvero questa risposta: espressione e "
-            "sguardo, stato dei capelli e del viso, accessori, oggetti presenti, "
-            "gesto, azione e postura quando emergono dal testo o dal contesto. "
-            "Non fermarti a un'emozione generica se sono presenti dettagli "
-            "fisici più precisi. Usa parole naturali e caratteristiche, anche "
-            "più di una, senza inventare elementi assenti. Non scegliere "
-            "etichette da un vocabolario prefissato e non indovinare nomi di "
-            "file: non conosci l'archivio delle immagini. "
+            "Dopo aver completato la risposta, ricavane da 3 a 6 parole-chiave "
+            "visive concrete, separate da spazi, senza formare una frase. "
+            "Scegli le caratteristiche più distintive e realmente presenti "
+            "nella risposta: prima espressione e sguardo, poi gesto, oggetto "
+            "o postura quando sono significativi. Usa, quando possibile, "
+            "forme base al singolare e parole semplici (per esempio sorriso, "
+            "complice, dolce, mano), mantenendo però il significato corretto. "
+            "Non aggiungere dettagli assenti, non usare parole generiche come "
+            "persona o aspetto, non usare barre, punteggiatura o ritorni a capo. "
+            "Non scegliere etichette da un vocabolario prefissato e non "
+            "indovinare nomi di file: non conosci l'archivio delle immagini. "
             "Solo DOPO il testo completo della risposta, come suo ultimo "
             "contenuto, emetti un solo marcatore nel formato "
-            "[[ISOLA_AVATAR:descrizione visiva breve]], sostituendo il testo "
-            "tra parentesi con la tua descrizione. Non inserire ritorni a capo "
-            "o la sequenza ]] dentro il marcatore, non indicare percorsi e "
-            "non aggiungere altro dopo il marcatore. Il marcatore è tecnico: "
-            "non spiegarlo, non ripeterlo e non inserirlo nel testo visibile."
+            "[[ISOLA_AVATAR:parola1 parola2 parola3]], sostituendo l'esempio "
+            "con le tue 3-6 parole-chiave. Non inserire la sequenza ]] dentro "
+            "il marcatore, non indicare percorsi e non aggiungere altro dopo "
+            "il marcatore. Il marcatore è tecnico: non spiegarlo, non "
+            "ripeterlo e non inserirlo nel testo visibile."
         )
 
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
@@ -2156,7 +2158,7 @@ class Conversazione:
             return out
 
         contenuto = re.sub(
-            r"\[\[ISOLA_AVATAR:[^\r\n]{1,128}\]\]\s*",
+            r"\[\[ISOLA_AVATAR:[^\r\n]{1,240}\]\]\s*",
             "", contenuto, flags=re.IGNORECASE,
         ).rstrip()
         if not contenuto:
