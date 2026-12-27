@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.66
+version: 0.9.67
+
+0.9.67 — RIFERIMENTO ALLA REVISIONE SENZA ESPORRE LA SCALETTA
+  La lettura esterna non riceve ID, progressivi, titoli o estratti della scaletta.
+  Se propone una revisione mirata, cita un breve passaggio esatto del manoscritto;
+  Python lo associa a un solo blocco verificato, altrimenti ripiega sulla revisione
+  integrale senza indovinare la sezione.
 
 0.9.66 — NOTE APERTE, LETTURA ESTERNA E RISPOSTE TRONCATE
   Le osservazioni di Emi sono mostrate solo finché il confronto è pendente.
@@ -3063,8 +3069,7 @@ class IsolaCognitiveEngine:
             '"motivazione":"valutazione complessiva",'
             '"intervento_proposto":"prossimo intervento concreto oppure stringa vuota",'
             '"ambito_intervento":"mirata oppure integrale",'
-            '"sezione_id":"ID della parte",'
-            '"blocco_progressivo":numero progressivo del blocco oppure null}.'
+            '"estratto_riferimento":"citazione breve ed esatta dal manoscritto per identificare la parte, oppure stringa vuota"}.'
         )
         blocchi_prompt = []
         blocchi_meta = metadati.get("blocchi_sezione_manoscritto")
@@ -3082,20 +3087,12 @@ class IsolaCognitiveEngine:
                     blocchi_prompt.append({
                         "id": str(blocco.get("id") or ""),
                         "progressivo": blocco.get("progressivo"),
+                        "inizio": a,
+                        "fine": b,
                     })
-        elenco_blocchi = "\n".join(
-            f"ID: {b['id']} | Riferimento: {b['progressivo']}"
-            for b in blocchi_prompt
-        ) or "Nessun riferimento tecnico verificabile: un'eventuale revisione sarà integrale."
         user_content = (
             f"Titolo: {titolo}\nFase: {fase}\n\n"
             f"MANOSCRITTO INTEGRALE, DA LEGGERE SENZA CONTESTO ESTERNO:\n{manoscritto}\n\n"
-            "RIFERIMENTI TECNICI PER UN'EVENTUALE REVISIONE (non sono parte del racconto "
-            "e non devono influenzare la valutazione critica già formulata):\n"
-            f"{elenco_blocchi}\n"
-            "Scegli revisione mirata soltanto se una singola parte verificata contiene la criticità "
-            "e basta intervenire lì. In ogni altro caso scegli revisione integrale. "
-            "Non inventare ID: usa esclusivamente quelli elencati.\n\n"
             "OSSERVAZIONI APERTE DI EMI (non sono ordini né vincoli; considerale solo "
             "dopo aver formulato la tua lettura indipendente):\n"
             f"{self._note_emi_aperte_per_rilettura(metadati)}"
@@ -3142,29 +3139,30 @@ class IsolaCognitiveEngine:
         criticita = dati.get("criticita")
         intervento = str(dati.get("intervento_proposto") or "").strip()[:1200]
         ambito_intervento = str(dati.get("ambito_intervento") or "integrale").strip().casefold()
-        sezione_id = str(dati.get("sezione_id") or "").strip()
-        blocco_progressivo = dati.get("blocco_progressivo")
+        estratto_riferimento = str(dati.get("estratto_riferimento") or "").strip()[:600]
+        sezione_id = ""
+        blocco_progressivo = None
         if decisione == "richiede_revisione":
             if ambito_intervento not in {"mirata", "integrale"}:
                 return None
-            bersagli_verificati = [
-                b for b in blocchi_prompt
-                if b.get("id") == sezione_id
-                and type(b.get("progressivo")) is int
-                and b.get("progressivo") == blocco_progressivo
-            ]
-            if ambito_intervento == "mirata" and (
-                not sezione_id or type(blocco_progressivo) is not int
-                or len(bersagli_verificati) != 1
-            ):
+            bersagli_verificati = []
+            estratto_normalizzato = " ".join(estratto_riferimento.split())
+            if ambito_intervento == "mirata" and len(estratto_normalizzato) >= 30:
+                for blocco in blocchi_prompt:
+                    testo_blocco = " ".join(
+                        manoscritto[blocco["inizio"]:blocco["fine"]].split()
+                    )
+                    if estratto_normalizzato in testo_blocco:
+                        bersagli_verificati.append(blocco)
+            if ambito_intervento == "mirata" and len(bersagli_verificati) == 1:
+                sezione_id = bersagli_verificati[0]["id"]
+                blocco_progressivo = bersagli_verificati[0]["progressivo"]
+            elif ambito_intervento == "mirata":
                 LOGGER_COGNIZIONE.warning(
-                    "Revisione mirata senza blocco univocamente verificabile; "
-                    "ripiego su revisione integrale (id=%s, sezione=%s, blocco=%s)",
-                    identificativo, sezione_id or "assente", blocco_progressivo,
+                    "Revisione mirata senza citazione univoca in un blocco verificato; "
+                    "ripiego su revisione integrale (id=%s)", identificativo,
                 )
                 ambito_intervento = "integrale"
-                sezione_id = ""
-                blocco_progressivo = None
             if ambito_intervento == "integrale":
                 sezione_id = ""
                 blocco_progressivo = None
