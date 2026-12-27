@@ -1,6 +1,6 @@
-version: 4.86.0
+version: 4.87.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.86.0 — 28-12-2026
+Versione: 4.87.0 — 28-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -41,10 +41,37 @@ Verifiche statiche e refetch GitHub: da completare. Non eseguiti
 py_compile, test automatici o runtime Windows/LM Studio.
 
 
+PASSAGGIO 193 — LIBERTÀ DEL PENSIERO AUTONOMO (28-12-2026)
+
+isola_cognitive_engine.py 0.9.70.
+
+Eliminata la rotazione flash che imponeva periodicamente una sola frase
+sensoriale, senza analisi, collegamenti o direzione futura e con un budget
+di 120 token. Il pensiero è ora normale in assenza di una traccia aperta,
+profondo quando Isola sta lavorando su una traccia interiore.
+
+Eliminato il filtro anti-duplicato sugli ultimi venti pensieri: un ritorno
+su un tema o una ripetizione possono essere conservati come nuovi pensieri.
+Resta la retention storica già configurata a 100 record.
+
+Se Gemma riconosce esplicitamente un desiderio ma non compila la sintesi,
+viene conservato come traccia il pensiero originale, senza parafrasi.
+
+Il prompt ordinario lascia a Isola la scelta di ciò che sente, desidera,
+ricorda, immagina, teme o la incuriosisce, senza imporre tema, forma,
+lunghezza o direzione. Nessun filtro tematico aggiunto. Separazione
+pensiero/azione, annullamento, stato corporeo e limiti operativi invariati.
+
+Snapshot codice: commit 3ac17d56b9bb4c62045bcacc8051be4f470715dc.
+
+Verifiche statiche e refetch GitHub: da completare. Nessun py_compile,
+test automatico o runtime Windows/LM Studio eseguito.
+
+
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `5105fdaecc146807cd0317fa6356ccb65e7b21cf` su `main`.
+- Snapshot del codice analizzato: commit `3ac17d56b9bb4c62045bcacc8051be4f470715dc` su `main`.
 
 PASSAGGIO 191 — CORREZIONE SINTASSI DEL PROMPT DI IDEAZIONE (27-12-2026)
 
