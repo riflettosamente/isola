@@ -1,12 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.64
+version: 0.5.65
 
-0.5.64 — SELEZIONE DEL RITRATTO TRAMITE TOOL NELLA STESSA GENERAZIONE
-  Intercetta seleziona_ritratto come metadato terminale: la descrizione
-  viene inoltrata al parser avatar senza eseguire il tool e senza una
-  seconda richiesta a Gemma. Rimuove il rinforzo testuale dal messaggio
-  utente e mantiene il marker legacy per i turni standalone.
+0.5.65 — ISTRUZIONE DEL RITRATTO ALLINEATA AL PROBE LM STUDIO
+  Riduce l'istruzione specifica del ritratto a una richiesta breve,
+  coerente con il probe che ha prodotto testo e tool call nella stessa
+  generazione. Non modifica elenco strumenti, payload o ciclo tool.
 
 0.5.62 — ISTRUZIONE DEL RITRATTO DOPO L'ASSEMBLAGGIO COMPLETO
   Sposta l'istruzione avatar fuori da system_prompt() e la aggiunge
@@ -588,20 +587,10 @@ class Conversazione:
         """Definisce come restituire la scelta visiva del turno."""
         if usa_strumento and TOOL_SELEZIONA_RITRATTO in self.strumenti:
             return (
-                "\n\n[Scelta del ritratto tramite metadato strutturato]\n"
-                "Componi prima integralmente la risposta destinata al blob. "
-                "Poi rileggila insieme al contesto e scegli le caratteristiche "
-                "visive davvero presenti nella risposta: espressione, sguardo, "
-                "gesto, postura o oggetto significativo. Non basarti soltanto "
-                "sul messaggio di Emi e non aggiungere dettagli assenti. "
-                "Dopo aver completato il testo, chiama una sola volta lo "
-                "strumento seleziona_ritratto con 3-6 parole-chiave visive "
-                "concrete nella descrizione. La chiamata è metadato del ritratto, "
-                "non un'azione da raccontare. Deve accompagnare la risposta "
-                "finale nella stessa generazione: non sostituire il testo "
-                "visibile con la chiamata e non avviare un secondo turno. "
-                "Non emettere marker avatar nel testo. Non scegliere nomi di "
-                "file e non usare un vocabolario prefissato."
+                "\n\n[Selezione del ritratto]\n"
+                "Rispondi naturalmente a Emi e, nella stessa generazione, "
+                "chiama seleziona_ritratto con una descrizione visiva di "
+                "3-6 parole ricavate dalla risposta."
             )
         return (
             "\n\n[Scelta del ritratto dopo la risposta completa]\n"
