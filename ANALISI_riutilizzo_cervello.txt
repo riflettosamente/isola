@@ -1,6 +1,6 @@
-version: 4.78.0
+version: 4.79.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.78.0 — 27-12-2026
+Versione: 4.79.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `db5ba608e24847c99af5beaf80e5306b3657683e` su `main`.
+- Snapshot del codice analizzato: commit `2ecac410509fe2971aa777e1c6f8fa375ac7347a` su `main`.
 
 PASSAGGIO 185 — SELEZIONE DEL RITRATTO TRAMITE TOOL TERMINALE NELLA STESSA GENERAZIONE (27-12-2026)
 
