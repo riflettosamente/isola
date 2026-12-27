@@ -1,6 +1,6 @@
-version: 4.68.0
+version: 4.69.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.68.0 — 27-12-2026
+Versione: 4.69.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,36 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `927bc2cd231e25098cbb63dcce53bf7456d41804` su `main`.
+- Snapshot del codice analizzato: commit `3e49cec139573882c0aceb787615d0fc5f27870c` su `main`.
+
+PASSAGGIO 177 — MATCHING DISTINTIVO E ROTAZIONE STABILE DEI RITRATTI (27-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.63 modifica il ranking locale dei
+ritratti. La frequenza dei termini nell'archivio viene usata per attribuire
+più peso alle caratteristiche rare e informative; il punteggio accumula
+le corrispondenze di tutte le caratteristiche, distinguendo riscontri
+esatti, morfologici e fuzzy. La copertura pesata contribuisce all'ordinamento.
+
+Un singolo riscontro fuzzy debole non è sufficiente: occorre almeno un
+riscontro forte oppure due caratteristiche riconosciute, oltre alla soglia
+minima. In assenza di riscontri sufficienti resta il fallback base.
+
+La rotazione delle varianti a pari merito usa una chiave derivata dai
+termini condivisi nei nomi delle immagini, non dalla frase prodotta da
+Gemma. Se non ci sono termini condivisi, la chiave usa la firma ordinata
+dei nomi file in parità. La stessa famiglia di immagini mantiene quindi
+la propria rotazione anche quando la descrizione cambia formulazione.
+
+Non cambiano prompt, libertà descrittiva di Gemma, numero di chiamate LLM,
+marker, fallback dalla risposta completa, compatibilità dei nomi file
+legacy, formati immagine supportati o visualizzazione Qt.
+
+Snapshot codice: commit 3e49cec139573882c0aceb787615d0fc5f27870c;
+blob Qt d41b43fa1910b4d563b4ff9bdb529e318c2bdc9f.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. Necessaria
+prova funzionale con Gemma4 e l'archivio immagini locale.
 
 PASSAGGIO 176 — NORMALIZZAZIONE DEL TESTO DI RISERVA PER IL RITRATTO (27-12-2026)
 
