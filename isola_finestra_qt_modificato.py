@@ -1,11 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.62
+version: 1.8.63
 
-1.8.62 — NORMALIZZAZIONE DEL TESTO DI RISERVA
-  Le descrizioni accettano parole composte e slash; il matching riconosce
-  flessioni comuni e prefissi sufficientemente distintivi. La selezione di
-  riserva dal testo completo della risposta resta attiva.
+1.8.63 — PUNTEGGIO DISTINTIVO E ROTAZIONE STABILE DEI RITRATTI
+  Il matching pesa maggiormente i termini rari nell'archivio e somma
+  le caratteristiche riconosciute. Le varianti a pari merito ruotano
+  usando la famiglia di nomi condivisa, non la formulazione della descrizione.
 
 1.8.56 — RISOLUZIONE LOCALE DELLE ETICHETTE ESPRESSIVE
   Gemma sceglie un'etichetta, non un nome file. Il runtime cerca JPG,
@@ -4244,16 +4244,37 @@ class FinestraQt(QMainWindow):
                 key=lambda p: p.name.casefold(),
             )
 
-            classifiche = []
+            # La rarità di un termine lo rende più informativo: "sorriso"
+            # compare in molte immagini, mentre un gesto o un oggetto specifico
+            # restringe molto di più la scelta.
+            frequenze = {}
+            termini_per_file = {}
             for percorso in candidati:
-                termini_file = parole(re.sub(r"\d+", " ", percorso.stem))
+                termini_file = set(parole(re.sub(r"\\d+", " ", percorso.stem)))
                 if not termini_file:
                     continue
+                termini_per_file[percorso] = termini_file
+                for termine in termini_file:
+                    frequenze[termine] = frequenze.get(termine, 0) + 1
 
+            numero_file = max(1, len(termini_per_file))
+            pesi = {
+                termine: 1.0 + (
+                    (numero_file + 1) / (frequenza + 1)
+                ) ** 0.5
+                for termine, frequenza in frequenze.items()
+            }
+
+            classifiche = []
+            for percorso, termini_file in termini_per_file.items():
                 punteggio = 0.0
+                peso_totale = 0.0
                 corrispondenze = 0
+                forti = 0
                 esatte = 0
                 for termine in termini:
+                    peso = pesi.get(termine, 1.0)
+                    peso_totale += peso
                     migliore = 0.0
                     for candidato in termini_file:
                         if termine == candidato:
@@ -4279,18 +4300,19 @@ class FinestraQt(QMainWindow):
 
                     if migliore >= 0.72:
                         corrispondenze += 1
+                        punteggio += peso * migliore
+                        if migliore >= 0.90:
+                            forti += 1
                         if migliore == 1.0:
                             esatte += 1
-                            peso = 4.0
-                        elif migliore >= 0.90:
-                            peso = 3.2
-                        else:
-                            peso = 2.0
-                        punteggio += peso * (1.0 + min(len(termine), 10) / 10.0)
 
                 if corrispondenze:
+                    copertura_pesata = (
+                        punteggio / peso_totale if peso_totale else 0.0
+                    )
                     classifiche.append((
-                        punteggio, corrispondenze, esatte, percorso
+                        punteggio, corrispondenze, copertura_pesata,
+                        forti, esatte, percorso, frozenset(termini_file),
                     ))
 
             if not classifiche:
@@ -4302,13 +4324,16 @@ class FinestraQt(QMainWindow):
                 return scelto
 
             classifiche.sort(
-                key=lambda voce: (voce[0], voce[1], voce[2], voce[3].name.casefold()),
+                key=lambda voce: (
+                    voce[0], voce[1], voce[2], voce[3], voce[4],
+                    voce[5].name.casefold(),
+                ),
                 reverse=True,
             )
-            punteggio, copertura, esatte, migliore = classifiche[0]
-            # Una singola corrispondenza ortografica debole non basta; una
-            # parola esatta o una flessione riconosciuta è già un riscontro.
-            if punteggio < 3.0:
+            punteggio, copertura, quota_pesata, forti, esatte, migliore, _ = classifiche[0]
+            # Un singolo fuzzy debole non basta: serve almeno un termine
+            # esatto/morfologico oppure due caratteristiche riconosciute.
+            if punteggio < 2.0 or (forti == 0 and copertura < 2):
                 scelto = next((p for p in basi if p.is_file()), None)
                 LOGGER.info(
                     "Ritratto Isola: riscontro insufficiente, fallback=%s, candidati=%d",
@@ -4316,27 +4341,44 @@ class FinestraQt(QMainWindow):
                 )
                 return scelto
 
-            pari = [
-                voce[3] for voce in classifiche
-                if voce[:3] == (punteggio, copertura, esatte)
-            ]
-            chiave = " ".join(termini)
+            chiave_classifica = classifiche[0][:5]
+            pari = sorted(
+                (
+                    voce for voce in classifiche
+                    if voce[:5] == chiave_classifica
+                ),
+                key=lambda voce: voce[5].name.casefold(),
+            )
             if len(pari) == 1:
                 scelto = migliore
             else:
+                # La chiave dipende dalla famiglia di immagini in parità,
+                # non dalle parole esatte usate da Gemma in questo turno.
+                comuni = set(pari[0][6])
+                for voce in pari[1:]:
+                    comuni.intersection_update(voce[6])
+                chiave = (
+                    " ".join(sorted(comuni))
+                    or "|".join(voce[5].stem.casefold() for voce in pari)
+                )
                 precedente = self._avatar_ultima_variante.get(chiave)
                 indice = next(
-                    (i for i, p in enumerate(pari)
-                     if p.name.casefold() == str(precedente or "").casefold()),
+                    (i for i, voce in enumerate(pari)
+                     if voce[5].name.casefold() == str(precedente or "").casefold()),
                     -1,
                 )
-                scelto = pari[(indice + 1) % len(pari)]
+                scelto = pari[(indice + 1) % len(pari)][5]
 
+            if len(pari) == 1:
+                chiave = " ".join(sorted(termini_per_file.get(scelto, set())))
             self._avatar_ultima_variante[chiave] = scelto.name
             LOGGER.info(
-                "Ritratto Isola: scelto=%s, corrispondenze=%d, esatte=%d, candidati=%d",
-                scelto.name, copertura, esatte, len(candidati),
+                "Ritratto Isola: scelto=%s, corrispondenze=%d, termini_forti=%d, "
+                "punteggio=%.2f, copertura=%.2f, candidati=%d",
+                scelto.name, copertura, forti, punteggio, quota_pesata,
+                len(candidati),
             )
+            return scelto
             return scelto
         except Exception:  # noqa: BLE001 — un ritratto non valido non blocca la chat
             LOGGER.exception("Risoluzione del ritratto Isola non riuscita")
