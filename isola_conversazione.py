@@ -1915,7 +1915,7 @@ class Conversazione:
                     )[:240]
                     if descrizione_ritratto and token_callback is not None:
                         token_callback(
-                            "[[ISOLA_AVATAR:" + descrizione_ritratto + "]]"
+                            "[[ISOLA_AVATAR_TOOL:" + descrizione_ritratto + "]]"
                         )
                         LOGGER.info(
                             "Metadato ritratto ricevuto dalla tool call: "
