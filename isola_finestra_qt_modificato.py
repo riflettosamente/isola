@@ -1,8 +1,8 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.61
+version: 1.8.62
 
-1.8.61 — MATCHING PIÙ TOLLERANTE DELLE DESCRIZIONI VISIVE
+1.8.62 — NORMALIZZAZIONE DEL TESTO DI RISERVA
   Le descrizioni accettano parole composte e slash; il matching riconosce
   flessioni comuni e prefissi sufficientemente distintivi. La selezione di
   riserva dal testo completo della risposta resta attiva.
@@ -1592,6 +1592,9 @@ class FinestraQt(QMainWindow):
                 testo_ritratto,
                 flags=re.IGNORECASE | re.DOTALL,
             )
+            # Il resolver accetta descrizioni su una sola riga: normalizza
+            # la risposta completa prima del matching di riserva.
+            testo_ritratto = " ".join(testo_ritratto.replace("]]", " ").split())
             percorso_ritratto = self._percorso_avatar_locale(testo_ritratto)
             if (
                 percorso_ritratto is not None
