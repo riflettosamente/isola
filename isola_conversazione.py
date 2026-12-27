@@ -1,8 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.58
+version: 0.5.59
 
-0.5.58 — RITRATTO SCELTO DOPO LA RISPOSTA COMPLETA
+0.5.59 — DESCRIZIONE VISIVA PIÙ CONCRETA PER IL MATCHING LOCALE
   Gemma completa prima il testo del blob, poi ne interpreta tono e
   linguaggio non verbale e infine emette il marker descrittivo.
   Il runtime risolve localmente il ritratto senza inventario nel prompt.
@@ -584,11 +584,15 @@ class Conversazione:
             "atteggiamento. Sono esempi, non un elenco da seguire: scegli "
             "autonomamente ciò che emerge davvero dalla risposta, anche "
             "combinando più caratteristiche. "
-            "Formula una descrizione breve, naturale e concreta, usando per "
-            "primi i tratti più caratterizzanti. Non scegliere etichette da "
-            "un vocabolario prefissato, non inventare un gesto assente dal "
-            "testo e non cercare di indovinare nomi di file: non conosci "
-            "l'archivio delle immagini. "
+            "Formula una descrizione breve ma concreta, includendo i dettagli "
+            "visibili che distinguono davvero questa risposta: espressione e "
+            "sguardo, stato dei capelli e del viso, accessori, oggetti presenti, "
+            "gesto, azione e postura quando emergono dal testo o dal contesto. "
+            "Non fermarti a un'emozione generica se sono presenti dettagli "
+            "fisici più precisi. Usa parole naturali e caratteristiche, anche "
+            "più di una, senza inventare elementi assenti. Non scegliere "
+            "etichette da un vocabolario prefissato e non indovinare nomi di "
+            "file: non conosci l'archivio delle immagini. "
             "Solo DOPO il testo completo della risposta, come suo ultimo "
             "contenuto, emetti un solo marcatore nel formato "
             "[[ISOLA_AVATAR:descrizione visiva breve]], sostituendo il testo "
