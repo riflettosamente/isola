@@ -10,7 +10,7 @@
 - `isola_finestra_qt_modificato.py` **1.8.59**: il resolver locale confronta tutti i termini utili della descrizione con i termini dei nomi immagine, normalizzando accenti, numeri di variante e flessioni italiane comuni. Le corrispondenze esatte e le radici morfologiche hanno priorità rispetto alla sola somiglianza ortografica; la scelta considera copertura e numero di corrispondenze, non soltanto il primo termine. Restano supportati JPG/JPEG/PNG, la cartella locale `uploads/volto`, i marker legacy con nome file completo e il fallback base.
 - Il parser del marker riconosce anche la grafia non uniforme del prefisso senza esporre il marker nel blob. Il log tecnico registra soltanto nome file scelto, conteggi e fallback, senza riportare la descrizione testuale.
 - Verifiche statiche tramite refetch GitHub: controllati prompt concreto, assenza di inventario, algoritmo di tokenizzazione/radici, confronto esatto/morfologico/fuzzy, ranking multi-termine, fallback, compatibilità marker e log senza testo descrittivo. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La prova end-to-end con l'archivio locale resta necessaria.
-- Snapshot codice: commit `a049b647c180ab00fdbf0247c75b32045afb823a`. Conversazione **0.5.59**, blob da refetch; Qt **1.8.59**, blob da refetch.
+- Snapshot codice: commit `a049b647c180ab00fdbf0247c75b32045afb823a`. Conversazione **0.5.59**, blob `0cfb22fbf8d04814e9b31efba89a37d428cea7ff`; Qt **1.8.59**, blob `d662f06e122ceb13db88c0a65af532f26f4e250d`.
 
 ## Passaggio 172 — scelta del ritratto dopo la risposta completa (26-12-2026)
 
