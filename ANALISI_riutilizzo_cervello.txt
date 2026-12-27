@@ -1,6 +1,6 @@
-version: 4.75.0
+version: 4.76.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.75.0 — 27-12-2026
+Versione: 4.76.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,31 +20,34 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `2fa777412bf2aa332d16c88b39e975a3bf4d7da2` su `main`.
+- Snapshot del codice analizzato: commit `ac35d6d12edebf3f25e748573cb8dbdc716e2d62` su `main`.
 
 PASSAGGIO 183 — MATCHING LESSICALE CONSERVATIVO DEI RITRATTI (27-12-2026)
 
-La UI Qt 1.8.67 non usa più la somiglianza ortografica fuzzy né il
+La UI Qt 1.8.68 non usa più la somiglianza ortografica fuzzy né il
 confronto per prefisso per associare la descrizione ai nomi delle immagini.
 Il resolver accetta soltanto token esatti o forme che condividono la radice
-prodotta dallo stemming italiano già presente. In questo modo parole
-distinte come «occhi» e «occhiali» non vengono confuse solo perché hanno
-una sequenza iniziale comune o una grafia simile.
+prodotta dallo stemming italiano già presente. Parole distinte come
+«occhi» e «occhiali» non vengono quindi confuse per somiglianza grafica.
 
-Non sono stati introdotti sinonimi, dizionari semantici, nuove chiamate
-LLM o nuovi passaggi. Restano invariati pesi basati sulla rarità dei termini,
-ranking, soglie, rotazione delle varianti, marker e fallback su base.jpg.
-Quando il riscontro lessicale non è sufficiente, il resolver non forza
-un'immagine specifica.
+Un candidato viene escluso anche quando contiene un termine molto raro e
+distintivo nell'archivio (peso di rarità almeno 5) che non è stato
+riconosciuto nella descrizione. Un'immagine che include un dettaglio come
+gli occhiali non può così essere selezionata soltanto perché coincide su
+altri tratti generici come serenità, mano o mento. Se nessun candidato
+rispetta i controlli, resta il fallback base.jpg.
 
-La prova mirata dello stemming conferma: occhi/occhiali non corrispondono;
-serena/sereno, assonnata/assonnato, mani/mano e mangiando/mangiare
-condividono la radice prevista. Verifica statica tramite refetch GitHub.
-Non eseguiti py_compile, ast.parse, test automatici, Qt/UI o runtime
-Windows/LM Studio; la selezione va confermata con risposte reali.
+Non sono stati introdotti sinonimi, dizionari semantici, chiamate LLM o
+nuovi passaggi. Restano invariati ranking, pesi di rarità, soglia generale,
+rotazione delle varianti, marker e fallback. La prova mirata dello stemming
+conferma: occhi/occhiali non corrispondono; serena/sereno,
+assonnata/assonnato, mani/mano e mangiando/mangiare condividono la radice
+prevista. Verifica statica tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio; la selezione
+va confermata con risposte reali.
 
-Snapshot codice: commit 2fa777412bf2aa332d16c88b39e975a3bf4d7da2;
-blob Qt b3434c67966d2cd7e09c785cbab1ab783e4b5015.
+Snapshot codice: commit ac35d6d12edebf3f25e748573cb8dbdc716e2d62;
+blob Qt 584ec2cfb8277b12d3817afc04869e13abd4f26f.
 
 PASSAGGIO 182 — ISTRUZIONE DEL RITRATTO DOPO L'ASSEMBLAGGIO COMPLETO DEL SYSTEM PROMPT (27-12-2026)
 
