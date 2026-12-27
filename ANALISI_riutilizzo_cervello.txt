@@ -1,6 +1,6 @@
-version: 4.65.0
+version: 4.66.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.65.0 — 27-12-2026
+Versione: 4.66.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,31 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `a049b647c180ab00fdbf0247c75b32045afb823a` su `main`.
+- Snapshot del codice analizzato: commit `2faa38d9a6cebe9f7f8ebb775fb507dc8554dc3c` su `main`.
+
+PASSAGGIO 174 — SELEZIONE DI RISERVA DEL RITRATTO DALLA RISPOSTA COMPLETA (27-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.60 mantiene il marker descrittivo
+di Gemma4 come scelta primaria. Se il marker manca oppure il resolver
+restituisce il ritratto base, Qt usa il testo effettivo della risposta
+come seconda fonte per il matching locale dei nomi immagine. Non serve
+una seconda chiamata LLM e Gemma non riceve l'inventario dei file.
+
+Quando il blob è già visibile durante lo streaming, la selezione ricavata
+dal testo completo aggiorna anche il ritratto già renderizzato. Il marker
+tecnico viene rimosso dal testo prima del confronto. Il fallback base
+resta disponibile quando neppure la risposta contiene termini abbinabili.
+
+File e versioni: `isola_finestra_qt_modificato.py` 1.8.60;
+`isola_conversazione.py` 0.5.59 (invariato).
+Snapshot codice: commit 2faa38d9a6cebe9f7f8ebb775fb507dc8554dc3c;
+blob Qt 156f911b5e3700793adfed0776cfa818a7b8ee25;
+blob Conversazione 0cfb22fbf8d04814e9b31efba89a37d428cea7ff.
+
+Verifica statica tramite refetch GitHub dei punti modificati.
+Non eseguiti py_compile, ast.parse, test automatici, test Qt/UI o runtime
+Windows/LM Studio. La conferma richiede una prova locale con Gemma4 e
+l'archivio immagini effettivo.
 
 PASSAGGIO 173 — MATCHING LOCALE DEI RITRATTI (27-12-2026)
 
