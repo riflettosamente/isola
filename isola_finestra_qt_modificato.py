@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.64
+version: 1.8.65
+
+1.8.65 — DIAGNOSTICA DELLA SELEZIONE DEI RITRATTI
+  I log distinguono marker e fallback dalla risposta completa, registrano
+  dimensione dell'input, termini riconosciuti nei nomi immagine e risultato,
+  senza riportare il testo della conversazione.
+
 
 1.8.64 — RITRATTO DEFINITIVO SENZA FLASH DEL FALLBACK
   Durante lo streaming il testo compare subito, ma lo spazio del volto resta
@@ -1443,7 +1449,7 @@ class FinestraQt(QMainWindow):
                     nome = self._avatar_marker_buffer[
                         inizio + len(prefisso):fine
                     ].strip()
-                    percorso_avatar = self._percorso_avatar_locale(nome)
+                    percorso_avatar = self._percorso_avatar_locale(nome, origine="marker")
                     self._avatar_selezionato_turno = (
                         percorso_avatar.name if percorso_avatar is not None
                         else "base.jpg"
@@ -1609,7 +1615,9 @@ class FinestraQt(QMainWindow):
             # Il resolver accetta descrizioni su una sola riga: normalizza
             # la risposta completa prima del matching di riserva.
             testo_ritratto = " ".join(testo_ritratto.replace("]]", " ").split())
-            percorso_ritratto = self._percorso_avatar_locale(testo_ritratto)
+            percorso_ritratto = self._percorso_avatar_locale(
+                testo_ritratto, origine="fallback_risposta"
+            )
             if (
                 percorso_ritratto is not None
                 and percorso_ritratto.stem.casefold() != "base"
@@ -4196,8 +4204,12 @@ class FinestraQt(QMainWindow):
         else:
             f.setText(getattr(f, "_testo_visibile", ""))
 
-    def _percorso_avatar_locale(self, nome: str) -> Optional[Path]:
-        """Abbina la descrizione libera ai termini reali dei nomi immagine."""
+    def _percorso_avatar_locale(
+        self, nome: str, origine: str = "non_specificata"
+    ) -> Optional[Path]:
+        """Abbina la descrizione libera ai nomi immagine e registra la diagnostica."""
+        caratteri_input = len(nome) if isinstance(nome, str) else 0
+        parole_input = len(nome.split()) if isinstance(nome, str) else 0
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
@@ -4259,7 +4271,11 @@ class FinestraQt(QMainWindow):
 
             termini = list(dict.fromkeys(parole(richiesto)))
             if not termini:
-                LOGGER.info("Ritratto Isola: descrizione senza termini utili")
+                LOGGER.info(
+                    "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
+                    "input_parole=%d termini_utili=0 esito=nessun_termine",
+                    origine, caratteri_input, parole_input,
+                )
                 return None
 
             basi = (
@@ -4304,6 +4320,7 @@ class FinestraQt(QMainWindow):
                 corrispondenze = 0
                 forti = 0
                 esatte = 0
+                riconosciuti = set()
                 for termine in termini:
                     migliore = 0.0
                     termine_corrispondente = ""
@@ -4340,6 +4357,7 @@ class FinestraQt(QMainWindow):
                     peso_totale += peso
                     if migliore >= 0.72:
                         corrispondenze += 1
+                        riconosciuti.add(termine_corrispondente)
                         punteggio += peso * migliore
                         if migliore >= 0.90:
                             forti += 1
@@ -4353,6 +4371,7 @@ class FinestraQt(QMainWindow):
                     classifiche.append((
                         punteggio, corrispondenze, copertura_pesata,
                         forti, esatte, percorso, frozenset(termini_file),
+                        frozenset(riconosciuti),
                     ))
 
             if not classifiche:
@@ -4412,9 +4431,20 @@ class FinestraQt(QMainWindow):
             if len(pari) == 1:
                 chiave = " ".join(sorted(termini_per_file.get(scelto, set())))
             self._avatar_ultima_variante[chiave] = scelto.name
+            voce_scelta = next(
+                voce for voce in pari
+                if voce[5].name.casefold() == scelto.name.casefold()
+            ) if len(pari) > 1 else classifiche[0]
+            termini_riconosciuti = sorted(voce_scelta[7])
             LOGGER.info(
-                "Ritratto Isola: scelto=%s, corrispondenze=%d, termini_forti=%d, "
-                "punteggio=%.2f, copertura=%.2f, candidati=%d",
+                "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
+                "input_parole=%d termini_utili=%d termini_riconosciuti=%d "
+                "parole_archivio=%s scelto=%s corrispondenze=%d "
+                "termini_forti=%d punteggio=%.2f copertura_pesata=%.2f "
+                "candidati=%d",
+                origine, caratteri_input, parole_input, len(termini),
+                len(termini_riconosciuti),
+                ",".join(termini_riconosciuti) or "nessuna",
                 scelto.name, copertura, forti, punteggio, quota_pesata,
                 len(candidati),
             )
