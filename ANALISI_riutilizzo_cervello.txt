@@ -1,6 +1,6 @@
-version: 4.76.0
+version: 4.77.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.76.0 — 27-12-2026
+Versione: 4.77.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,31 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `ac35d6d12edebf3f25e748573cb8dbdc716e2d62` su `main`.
+- Snapshot del codice analizzato: commit `cf451ed3a4e5166797c12a41a9d230b8f0e91b80` su `main`.
+
+PASSAGGIO 184 — RINFORZO DEL MARKER AVATAR NEL MESSAGGIO UTENTE (27-12-2026)
+
+La conversazione 0.5.63 aggiunge, nei normali turni di chat, una breve
+istruzione tecnica al contenuto dell'ultimo messaggio utente incluso nel
+payload di Gemma. La guardia verifica che il messaggio sia di ruolo user
+e che il suo contenuto corrisponda esattamente al testo corrente. La
+direttiva chiede un solo marker `[[ISOLA_AVATAR:...]]`, con 3-6 parole
+chiave visive concrete, come ultimo elemento della risposta.
+
+L'aggiunta modifica soltanto la copia destinata al payload LLM. Il testo
+originale già persistito in SQLite resta invariato e non contiene
+l'istruzione tecnica. I turni standalone `solo_isola` non ricevono
+l'aggiunta. Restano invariati il contratto già presente nel system prompt,
+il prompt identitario, il parser Qt, il matching, il fallback, l'archivio
+immagini, i parametri generativi e il numero di chiamate LLM.
+
+Snapshot codice: commit cf451ed3a4e5166797c12a41a9d230b8f0e91b80;
+blob isola_conversazione.py 1e718ee15406cb64820681031216ab89b6ff2a81.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. La prova
+funzionale richiede riavvio completo di Isola e controllo di
+marker_ricevuto=True nei log.
 
 PASSAGGIO 183 — MATCHING LESSICALE CONSERVATIVO DEI RITRATTI (27-12-2026)
 
