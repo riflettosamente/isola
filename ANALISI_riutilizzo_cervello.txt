@@ -1,6 +1,6 @@
-version: 4.73.0
+version: 4.74.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.73.0 — 27-12-2026
+Versione: 4.74.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,30 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `7b0198ec4517245a1e9f052aae9186ded9be0bce` su `main`.
+- Snapshot del codice analizzato: commit `98f1bf0559885ea784caed3550b5dc1729d60ab1` su `main`.
+
+PASSAGGIO 182 — ISTRUZIONE DEL RITRATTO DOPO L'ASSEMBLAGGIO COMPLETO DEL SYSTEM PROMPT (27-12-2026)
+
+La conversazione 0.5.62 non aggiunge più l'istruzione avatar nel return
+di system_prompt(). Il metodo restituisce il prompt base con i contesti
+che gli competono. In rispondi(), dopo l'aggiunta della memoria
+autobiografica, del contesto di posizione, delle informazioni operative
+e dell'eventuale resoconto AFK, l'istruzione del ritratto viene aggiunta
+una sola volta immediatamente prima della creazione del messaggio system
+inviato a Gemma. È così l'ultima istruzione del system message assemblato.
+
+Non cambia il contenuto dell'istruzione avatar, né i prompt identitari,
+le regole autobiografiche, i contesti operativi, gli strumenti, i parametri
+generativi, il marker, il matching, il fallback o il numero di chiamate LLM.
+La modifica mira a evitare che istruzioni aggiunte successivamente
+all'interno di rispondi() precedano o diluiscano la direttiva del marker.
+
+Snapshot codice: commit 98f1bf0559885ea784caed3550b5dc1729d60ab1;
+blob isola_conversazione.py 0da57e812f4c4ef37e5377b8ae50489dc4fcc68f.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, test Qt/UI o runtime Windows/LM Studio.
+Richiesto riavvio completo del processo e prova reale del marker.
 
 PASSAGGIO 181 — DIAGNOSTICA DELLA PRESENZA E DELL'ESITO DEL MARKER AVATAR (27-12-2026)
 
