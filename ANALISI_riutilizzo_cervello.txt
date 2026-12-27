@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `ff91aea94819cf7861f0ba732ed07d11446ee984` su `main`.
+- Snapshot del codice analizzato: commit `db5ba608e24847c99af5beaf80e5306b3657683e` su `main`.
 
 PASSAGGIO 185 — SELEZIONE DEL RITRATTO TRAMITE TOOL TERMINALE NELLA STESSA GENERAZIONE (27-12-2026)
 
@@ -32,11 +32,12 @@ con una sola tool call nella stessa generazione.
 
 Conversazione intercetta la chiamata prima dell'handoff operativo e del
 ciclo generico degli strumenti. Decodifica e normalizza la descrizione,
-quindi la inoltra al parser avatar Qt attraverso il callback token usando
-il marker interno già supportato. La chiamata viene rimossa dall'elenco
-delle richieste ordinarie: non viene eseguito alcun handler, non viene
-inviato un risultato tool al modello e non viene avviata una seconda
-generazione per la selezione del ritratto. Il contenuto testuale della
+la conserva come metadato del turno e, dopo l'eventuale ciclo di altri
+strumenti, la inoltra al parser avatar Qt attraverso il callback token
+usando il marker interno distinto `ISOLA_AVATAR_TOOL`. La chiamata viene
+rimossa dall'elenco delle richieste ordinarie: non viene eseguito alcun
+handler, non viene inviato un risultato tool al modello e non viene
+avviata una seconda generazione per la selezione del ritratto. Il contenuto testuale della
 stessa risposta segue il normale percorso di finalizzazione e persistenza;
 la descrizione visiva non entra nel testo né in SQLite.
 
@@ -51,9 +52,10 @@ tool call senza contenuto, il codice non avvia una seconda generazione
 per recuperare il testo; il turno può quindi risultare vuoto. Il test
 funzionale con Gemma4/LM Studio resta necessario.
 
-Snapshot codice: commit ff91aea94819cf7861f0ba732ed07d11446ee984;
-blob isola_conversazione.py 508bbc1b19c2c03ec846debd46fe537c8bf480fc;
-blob isola_customtkinter.pyw df87fe2b2277422aee106302d64a8d1c270b4486.
+Snapshot codice: commit db5ba608e24847c99af5beaf80e5306b3657683e;
+blob isola_conversazione.py 3cd0b903b4ed16ba9e94c60ead44a7ed91f54254;
+blob isola_customtkinter.pyw df87fe2b2277422aee106302d64a8d1c270b4486;
+blob isola_finestra_qt_modificato.py 00b8d67021e991a6f278d68c590c21e4f5b128e8.
 
 Verifica statica tramite refetch GitHub. Non eseguiti py_compile,
 ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio.
