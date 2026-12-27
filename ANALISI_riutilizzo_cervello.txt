@@ -1,6 +1,6 @@
-version: 4.84.0
+version: 4.85.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.84.0 — 27-12-2026
+Versione: 4.85.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -21,6 +21,17 @@ RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: commit `8b806406a565c1a6f6403539a2e4d6ae1f4aecf0` su `main`.
+
+PASSAGGIO 191 — CORREZIONE SINTASSI DEL PROMPT DI IDEAZIONE (27-12-2026)
+
+isola_cognitive_engine.py 0.9.68.
+
+Corretta la delimitazione della stringa nel prompt di idea_progetto_racconto():
+il segmento relativo a personaggi, ambientazione, punto di vista, voce e tono
+è ora composto da stringhe adiacenti correttamente chiuse. Nessun cambiamento
+al contenuto o alla logica del prompt.
+
+Verifica: refetch GitHub e compilazione Python da eseguire sul commit finale.
 
 PASSAGGIO 190 — NOTE APERTE, LETTURA ESTERNA E RISPOSTE TRONCATE (27-12-2026)
 
