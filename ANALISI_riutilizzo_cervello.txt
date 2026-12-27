@@ -22,6 +22,18 @@ RIFERIMENTO
 - Repository: riflettosamente/isola, branch main.
 - Snapshot del codice analizzato: commit `2ecac410509fe2971aa777e1c6f8fa375ac7347a` su `main`.
 
+PASSAGGIO 186 — SEMPLIFICAZIONE DELL'ISTRUZIONE PER IL TOOL RITRATTO (27-12-2026)
+
+La conversazione 0.5.65 riduce l'istruzione avatar nel system prompt a una richiesta breve: rispondere naturalmente e chiamare seleziona_ritratto nella stessa generazione con una descrizione visiva di 3-6 parole. La shell 1.8.72 semplifica nello stesso senso la descrizione dello strumento.
+
+La modifica allinea la formulazione al probe indipendente riuscito, che ha prodotto testo e tool call nella stessa generazione con un'istruzione breve. Il probe usava un solo strumento, mentre il runtime continua a esporre gli strumenti chat registrati. Questo passaggio riduce quindi la differenza testuale, ma non elimina la competizione tra strumenti né dimostra che fosse la causa dei test falliti.
+
+Restano invariati schema e parametro obbligatorio, handler no-op, insieme degli strumenti, payload HTTP, parser streaming, ciclo di intercettazione, callback Qt, matching locale, fallback e numero di generazioni. Non viene forzato tool_choice e non viene introdotto un secondo turno LLM.
+
+Il comportamento reale deve ancora essere verificato dopo il riavvio di Isola. Non sono stati eseguiti test Python, Qt/UI o runtime Windows/LM Studio.
+
+Snapshot codice: 2ecac410509fe2971aa777e1c6f8fa375ac7347a.
+
 PASSAGGIO 185 — SELEZIONE DEL RITRATTO TRAMITE TOOL TERMINALE NELLA STESSA GENERAZIONE (27-12-2026)
 
 La conversazione 0.5.64 introduce il metadato strutturato
