@@ -20,7 +20,7 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `3e49cec139573882c0aceb787615d0fc5f27870c` su `main`.
+- Snapshot del codice analizzato: commit `3d3610b9e5bcd2600f8d362eff0c72f1bd702ad4` su `main`.
 
 PASSAGGIO 177 — MATCHING DISTINTIVO E ROTAZIONE STABILE DEI RITRATTI (27-12-2026)
 
@@ -44,8 +44,8 @@ Non cambiano prompt, libertà descrittiva di Gemma, numero di chiamate LLM,
 marker, fallback dalla risposta completa, compatibilità dei nomi file
 legacy, formati immagine supportati o visualizzazione Qt.
 
-Snapshot codice: commit 3e49cec139573882c0aceb787615d0fc5f27870c;
-blob Qt d41b43fa1910b4d563b4ff9bdb529e318c2bdc9f.
+Snapshot codice: commit 3d3610b9e5bcd2600f8d362eff0c72f1bd702ad4;
+blob Qt af490a80e67937d6772b7064438da74e8cd9b928.
 
 Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
 ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. Necessaria
