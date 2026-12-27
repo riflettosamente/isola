@@ -1,6 +1,6 @@
-version: 4.79.0
+version: 4.80.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.79.0 — 27-12-2026
+Versione: 4.80.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,37 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `2ecac410509fe2971aa777e1c6f8fa375ac7347a` su `main`.
+- Snapshot del codice analizzato: commit `511ae007f6f371c4f5f84d3870c20f35c98f6c44` su `main`.
+
+PASSAGGIO 187 — RICONCILIAZIONE DEI RACCONTI COMPLETATI CON LE ATTIVITÀ CONDIVISE (27-12-2026)
+
+La shell 1.8.73 riconcilia, prima della decisione AFK, un residuo
+condiviso che nomina un racconto già COMPLETATO nel Giardino. La
+corrispondenza è conservativa: normalizza il titolo, rimuove l'eventuale
+articolo iniziale, richiede almeno tre parole in sequenza contigua e
+un obiettivo che descriva esplicitamente un lavoro narrativo. Se esiste
+un progetto omonimo ancora attivo, non interviene.
+
+Quando il riscontro è univoco, il residuo viene segnato come interrotto
+tramite `segna_passaggio_attivita()` e resta nella matrice come storico.
+Non viene cancellato, non viene modificato il manoscritto e non viene
+aggirata la regola di chiusura esplicita delle attività condivise. Il
+Pianificatore riceve il contesto storico invece di un'attività aperta
+e può valutare una nuova iniziativa AFK, compreso `crea_racconto`.
+
+Se non c'è una corrispondenza precisa, se l'archivio non è disponibile
+o se esiste un progetto omonimo attivo, lo stato resta invariato.
+Nessuna modifica al Pianificatore, al Motore Azioni o all'Archivio del
+Giardino; nessun nuovo worker o percorso LLM.
+
+File e versioni: `isola_customtkinter.pyw` 1.8.73.
+Snapshot codice: commit 511ae007f6f371c4f5f84d3870c20f35c98f6c44; blob shell 2796497c1c45e91025f0db4a2ee200da6c2e8ad0.
+
+Verifica statica tramite refetch GitHub e controlli testuali sui criteri
+di corrispondenza, sul filtro dei progetti attivi e sul passaggio del
+residuo riconciliato al Pianificatore. Non eseguiti `py_compile`,
+`ast.parse`, test automatici, test di concorrenza, UI o runtime
+Windows/LM Studio.
 
 PASSAGGIO 186 — SEMPLIFICAZIONE DELL'ISTRUZIONE PER IL TOOL RITRATTO (27-12-2026)
 
