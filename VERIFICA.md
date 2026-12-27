@@ -1,20 +1,21 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `ff91aea94819cf7861f0ba732ed07d11446ee984` (Passaggio 185).
+**Snapshot codice aggiornato:** `db5ba608e24847c99af5beaf80e5306b3657683e` (Passaggio 185).
 **Ultimo passaggio codice:** Passaggio 185, selezione del ritratto tramite tool terminale nella stessa generazione.
 
 ## Passaggio 185 — selezione del ritratto tramite tool terminale nella stessa generazione (27-12-2026)
 
-- `isola_conversazione.py` **0.5.64**: introduce il nome riservato `seleziona_ritratto`. Quando la risposta LLM contiene questa tool call, Conversazione decodifica `descrizione`, normalizza il testo e lo inoltra al parser avatar tramite il callback token usando il marker interno già supportato dalla UI. La tool call viene rimossa dall'elenco delle richieste ordinarie prima del ciclo strumenti: non viene eseguito un handler, non viene restituito un risultato tool a Gemma e non parte una seconda generazione per la selezione del ritratto.
+- `isola_conversazione.py` **0.5.64**: introduce il nome riservato `seleziona_ritratto`. Quando la risposta LLM contiene questa tool call, Conversazione decodifica `descrizione` e la conserva come metadato del turno. Dopo l'eventuale ciclo di altri strumenti, la inoltra al parser avatar tramite un marker interno distinto (`ISOLA_AVATAR_TOOL`), senza inserirla nel testo visibile. La tool call viene rimossa dall'elenco delle richieste ordinarie: non viene eseguito un handler, non viene restituito un risultato tool a Gemma e la selezione non provoca una seconda generazione.
 - La risposta testuale prodotta nella stessa generazione continua nel normale percorso di finalizzazione e persistenza. La descrizione del ritratto non viene inserita nel testo della risposta o in SQLite. Il vecchio marker testuale resta supportato come compatibilità e per i turni standalone `solo_isola`, che non espongono strumenti.
 - `isola_customtkinter.pyw` **1.8.71**: registra `seleziona_ritratto` con il solo parametro obbligatorio `descrizione`; lo strumento viene esposto insieme agli strumenti chat già presenti. L'handler è un no-op di sicurezza perché il percorso normale lo intercetta prima dell'esecuzione.
+- `isola_finestra_qt_modificato.py` **1.8.69**: il parser riconosce separatamente il metadato interno della tool call e il marker testuale legacy, mantiene il riconoscimento quando il prefisso è spezzato fra token e registra `origine_selezione=tool` nei log. La rimozione del marker interno è prevista anche nel fallback.
 - Il prompt avatar, quando lo strumento è registrato, chiede a Gemma di comporre prima la risposta e accompagnarla con una sola chiamata strutturata nella stessa generazione. Il rinforzo testuale aggiunto al messaggio utente nel Passaggio 184 viene rimosso; il testo originale e la cronologia restano invariati.
 - Refetch statico: verificati schema e parametro obbligatorio, registrazione prima della costruzione del payload, intercettazione prima dell'handoff e del ciclo generico, rimozione della tool call dal ciclo ordinario, inoltro descrizione al parser, conservazione del testo e persistenza separati, fallback marker legacy per `solo_isola`.
 - Limite importante: il modello deve emettere una risposta testuale e la tool call nella stessa risposta assistant. Se produce solo la tool call senza contenuto, non viene avviata una seconda generazione per recuperare il testo; la risposta resta quindi non disponibile e il caso va osservato nei test. Non è stato eseguito un test reale con Gemma4/LM Studio.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, Qt/UI o runtime Windows/LM Studio.
-- Snapshot codice: commit `ff91aea94819cf7861f0ba732ed07d11446ee984`.
-- Blob: `isola_conversazione.py` `508bbc1b19c2c03ec846debd46fe537c8bf480fc`; `isola_customtkinter.pyw` `df87fe2b2277422aee106302d64a8d1c270b4486`.
+- Snapshot codice: commit `db5ba608e24847c99af5beaf80e5306b3657683e`.
+- Blob: `isola_conversazione.py` `3cd0b903b4ed16ba9e94c60ead44a7ed91f54254`; `isola_customtkinter.pyw` `df87fe2b2277422aee106302d64a8d1c270b4486`; `isola_finestra_qt_modificato.py` `00b8d67021e991a6f278d68c590c21e4f5b128e8`.
 
 ## Passaggio 184 — rinforzo del marker avatar nel messaggio utente (27-12-2026)
 
