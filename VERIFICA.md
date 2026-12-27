@@ -1,8 +1,16 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `7b0198ec4517245a1e9f052aae9186ded9be0bce` (Passaggio 181).
-**Ultimo passaggio codice:** Passaggio 181, diagnostica della presenza e dell'esito del marker avatar.
+**Snapshot codice aggiornato:** `98f1bf0559885ea784caed3550b5dc1729d60ab1` (Passaggio 182).
+**Ultimo passaggio codice:** Passaggio 182, istruzione del ritratto collocata dopo l'assemblaggio completo del system prompt.
+
+## Passaggio 182 — istruzione del ritratto dopo l'assemblaggio completo del system prompt (27-12-2026)
+
+- `isola_conversazione.py` **0.5.62**: `system_prompt()` restituisce il prompt senza aggiungere l'istruzione avatar. `rispondi()` la aggiunge dopo memoria autobiografica, posizione, contesto operativo e resoconto AFK, immediatamente prima di creare il messaggio system inviato a Gemma.
+- L'istruzione del ritratto è quindi l'ultima istruzione del system message effettivamente assemblato. Non sono cambiati testo dell'istruzione, prompt di identità, memoria, contesti, strumenti, parametri generativi, marker, matching, fallback o numero di chiamate LLM.
+- Verifiche statiche testuali tramite refetch GitHub: controllati rimozione dell'istruzione dal ritorno di `system_prompt()`, aggiunta unica dopo tutti i blocchi contestuali e prima della creazione del messaggio system, versione e aggiornamento documentale.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve riavviare completamente Isola e verificare nei log se il marker viene ora ricevuto.
+- Snapshot codice: commit `98f1bf0559885ea784caed3550b5dc1729d60ab1`. Blob `isola_conversazione.py` `0da57e812f4c4ef37e5377b8ae50489dc4fcc68f`.
 
 ## Passaggio 181 — diagnostica della presenza e dell'esito del marker avatar (27-12-2026)
 
