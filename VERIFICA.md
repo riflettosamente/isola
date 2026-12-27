@@ -1,6 +1,21 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
+**Snapshot codice aggiornato:** `5296680868da29272d7da010e36a21d378fac996` (Passaggio 179).
+**Ultimo passaggio codice:** Passaggio 179, diagnostica della selezione dei ritratti.
+
+## Passaggio 179 — diagnostica della selezione dei ritratti (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.65**: il resolver riceve un'origine esplicita per distinguere `marker` da `fallback_risposta`. I log riportano origine, caratteri e parole dell'input, numero di termini utili e riconosciuti, parole canoniche effettivamente abbinate nei nomi dell'archivio, immagine scelta, conteggi, punteggio e copertura pesata.
+- Nei casi senza termini, senza corrispondenze o con riscontro insufficiente, il log espone l'esito e il fallback applicato. Non viene registrato il testo della risposta né la descrizione originale di Gemma. Le parole riportate sono esclusivamente termini dei nomi dei file immagine effettivamente riconosciuti.
+- Il log precedente chiamava `corrispondenze` il conteggio corretto, ma usava la variabile locale `copertura`; ora il nome resta confinato al conteggio e la copertura è etichettata esplicitamente `copertura_pesata`.
+- La diagnostica non modifica il prompt, il marker, il matching, il ranking, la visualizzazione o il numero di chiamate LLM.
+- Verifiche statiche testuali tramite refetch GitHub: controllati origine nei due punti di chiamata, conteggi input, termini riconosciuti dal candidato effettivamente scelto, logging dei fallback, assenza del testo privato nei messaggi diagnostici e coerenza delle tuple dopo l'aggiunta dei termini riconosciuti.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve una prova locale per acquisire log distinti di marker e fallback.
+- Snapshot codice: commit `5296680868da29272d7da010e36a21d378fac996`. Blob Qt `72a67d2ddde2b05d8356caaa86d244173b1b899c`.
+
+
+**Branch:** `main`
 **Snapshot codice aggiornato:** `46945f3511e3065446211a848fd1ee319967ba8d` (Passaggio 178).
 **Ultimo passaggio codice:** Passaggio 178, ritratto definitivo senza flash del fallback.
 
