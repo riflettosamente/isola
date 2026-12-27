@@ -1,8 +1,17 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `ac35d6d12edebf3f25e748573cb8dbdc716e2d62` (Passaggio 183).
-**Ultimo passaggio codice:** Passaggio 183, matching lessicale conservativo dei ritratti.
+**Snapshot codice aggiornato:** `cf451ed3a4e5166797c12a41a9d230b8f0e91b80` (Passaggio 184).
+**Ultimo passaggio codice:** Passaggio 184, rinforzo del marker avatar nel messaggio utente.
+
+## Passaggio 184 — rinforzo del marker avatar nel messaggio utente (27-12-2026)
+
+- `isola_conversazione.py` **0.5.63**: per i normali turni di chat, aggiunge al contenuto dell'ultimo messaggio utente già presente nella cronologia inviata a Gemma una breve istruzione tecnica che richiede un solo marker `[[ISOLA_AVATAR:...]]` come ultimo elemento della risposta, con 3-6 parole-chiave visive concrete.
+- L'istruzione viene aggiunta soltanto alla copia del messaggio nel payload LLM. Il testo originale di Emi già salvato in SQLite non viene modificato; la cronologia persistente resta pulita. La guardia richiede che l'ultimo messaggio sia dell'utente e che il suo contenuto corrisponda esattamente al testo corrente.
+- Restano invariati istruzione nel system prompt, prompt identitario, parser Qt, matching, fallback, archivio immagini, parametri generativi e numero di chiamate LLM. I turni standalone `solo_isola` non ricevono l'aggiunta al messaggio utente.
+- Verifiche statiche testuali tramite refetch GitHub: versione 0.5.63, guardia sul ruolo e sul testo corrente, aggiunta limitata al payload, conservazione del testo originale, nessuna modifica al percorso standalone.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. È necessario riavviare completamente Isola e verificare nei log che `marker_ricevuto=True`.
+- Snapshot codice: commit `cf451ed3a4e5166797c12a41a9d230b8f0e91b80`. Blob `isola_conversazione.py` `1e718ee15406cb64820681031216ab89b6ff2a81`.
 
 ## Passaggio 183 — matching lessicale conservativo dei ritratti (27-12-2026)
 
