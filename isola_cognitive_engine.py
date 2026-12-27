@@ -2732,7 +2732,7 @@ class IsolaCognitiveEngine:
         ]
         if not aperte:
             return "Nessuna osservazione aperta di Emi."
-        return "\\n\\n".join(
+        return "\n\n".join(
             f"Osservazione aperta ({str(x.get('timestamp') or '')}): "
             f"{str(x.get('testo') or '')[:1800]}"
             for x in aperte[-5:]
