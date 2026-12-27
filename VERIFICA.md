@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `5296680868da29272d7da010e36a21d378fac996` (Passaggio 179).
+**Snapshot codice aggiornato:** `a5db5ef181337abbe316ce9b5e5f4815d373b95c` (Passaggio 179).
 **Ultimo passaggio codice:** Passaggio 179, diagnostica della selezione dei ritratti.
 
 ## Passaggio 179 — diagnostica della selezione dei ritratti (27-12-2026)
@@ -12,7 +12,7 @@
 - La diagnostica non modifica il prompt, il marker, il matching, il ranking, la visualizzazione o il numero di chiamate LLM.
 - Verifiche statiche testuali tramite refetch GitHub: controllati origine nei due punti di chiamata, conteggi input, termini riconosciuti dal candidato effettivamente scelto, logging dei fallback, assenza del testo privato nei messaggi diagnostici e coerenza delle tuple dopo l'aggiunta dei termini riconosciuti.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve una prova locale per acquisire log distinti di marker e fallback.
-- Snapshot codice: commit `5296680868da29272d7da010e36a21d378fac996`. Blob Qt `72a67d2ddde2b05d8356caaa86d244173b1b899c`.
+- Snapshot codice: commit `a5db5ef181337abbe316ce9b5e5f4815d373b95c`. Blob Qt `c0c4c11d09d560325aad14ae6015c1e532731254`.
 
 
 **Branch:** `main`
