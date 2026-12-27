@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.70
+version: 1.8.71
+
+1.8.71 — TOOL TERMINALE PER LA SELEZIONE DEL RITRATTO
+  Registra seleziona_ritratto come metadato della risposta, intercettato
+  da Conversazione senza eseguire un handler né avviare un secondo turno.
 
 1.8.70 — HANDOFF ANCHE PER LE INIZIATIVE FISICHE DI ISOLA
   La porta operativa distingue le richieste di Emi dalle intenzioni
@@ -3142,6 +3146,28 @@ def costruisci(
         proiezione_attiva=True,
     )
     conversazione.apri()
+
+    # Metadato terminale del ritratto: Conversazione intercetta la tool call
+    # nella stessa generazione e la inoltra al parser Qt senza eseguire handler.
+    conversazione.registra_strumento(
+        "seleziona_ritratto",
+        "Dopo aver scritto integralmente la risposta visibile, chiama una "
+        "sola volta questo strumento nella STESSA generazione. Fornisci una "
+        "descrizione di 3-6 parole-chiave visive concrete ricavate dalla "
+        "risposta appena composta: espressione, sguardo, gesto, postura o "
+        "oggetto significativo. Non aggiungere dettagli assenti, non scegliere "
+        "nomi di file e non sostituire la risposta testuale con la chiamata. "
+        "È un metadato UI terminale, non un'azione e non richiede un secondo turno.",
+        {
+            "descrizione": {
+                "type": "string",
+                "description": "Da 3 a 6 parole-chiave visive concrete, non una frase lunga.",
+            },
+        },
+        lambda **argomenti: "",
+    )
+    conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = ["descrizione"]
+
     prompt_avvio = conversazione.carica_prompt()
     if prompt_avvio.get("errore"):
         LOGGER.warning("Prompt non precaricati: %s", prompt_avvio["errore"])
