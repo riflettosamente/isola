@@ -1,11 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.63
+version: 0.5.64
 
-0.5.63 — CONTRATTO DEL RITRATTO ANCHE NEL MESSAGGIO UTENTE
-  Aggiunge una breve istruzione al messaggio corrente di Emi nel payload,
-  chiedendo il marker avatar come ultimo elemento della risposta. Il testo
-  persistito nella memoria resta invariato.
+0.5.64 — SELEZIONE DEL RITRATTO TRAMITE TOOL NELLA STESSA GENERAZIONE
+  Intercetta seleziona_ritratto come metadato terminale: la descrizione
+  viene inoltrata al parser avatar senza eseguire il tool e senza una
+  seconda richiesta a Gemma. Rimuove il rinforzo testuale dal messaggio
+  utente e mantiene il marker legacy per i turni standalone.
 
 0.5.62 — ISTRUZIONE DEL RITRATTO DOPO L'ASSEMBLAGGIO COMPLETO
   Sposta l'istruzione avatar fuori da system_prompt() e la aggiunge
@@ -308,6 +309,7 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 # strumenti invece di rispondere.
 MAX_GIRI_STRUMENTI = 4
 TOOL_RICHIEDI_AZIONE = "richiedi_azione"
+TOOL_SELEZIONA_RITRATTO = "seleziona_ritratto"
 
 LOGGER = logging.getLogger("isola.conversazione")
 
@@ -582,40 +584,31 @@ class Conversazione:
         self._prompt_cache = carica_prompt_da(self.prompts_dir, forza=forza)
         return self._prompt_cache
 
-    def _istruzione_ritratto(self) -> str:
-        """Chiede di scegliere il ritratto dopo aver composto la risposta."""
+    def _istruzione_ritratto(self, usa_strumento: bool = True) -> str:
+        """Definisce come restituire la scelta visiva del turno."""
+        if usa_strumento and TOOL_SELEZIONA_RITRATTO in self.strumenti:
+            return (
+                "\n\n[Scelta del ritratto tramite metadato strutturato]\n"
+                "Componi prima integralmente la risposta destinata al blob. "
+                "Poi rileggila insieme al contesto e scegli le caratteristiche "
+                "visive davvero presenti nella risposta: espressione, sguardo, "
+                "gesto, postura o oggetto significativo. Non basarti soltanto "
+                "sul messaggio di Emi e non aggiungere dettagli assenti. "
+                "Dopo aver completato il testo, chiama una sola volta lo "
+                "strumento seleziona_ritratto con 3-6 parole-chiave visive "
+                "concrete nella descrizione. La chiamata è metadato del ritratto, "
+                "non un'azione da raccontare. Deve accompagnare la risposta "
+                "finale nella stessa generazione: non sostituire il testo "
+                "visibile con la chiamata e non avviare un secondo turno. "
+                "Non emettere marker avatar nel testo. Non scegliere nomi di "
+                "file e non usare un vocabolario prefissato."
+            )
         return (
             "\n\n[Scelta del ritratto dopo la risposta completa]\n"
-            "Prima scrivi integralmente la risposta destinata al blob di Isola. "
-            "Soltanto dopo aver completato quel testo, rileggilo e interpretane "
-            "il significato insieme al contesto della conversazione. La scelta "
-            "del ritratto deve rappresentare proprio il contenuto e il tono "
-            "della risposta che hai appena scritto, non una generica impressione "
-            "del turno e non soltanto il messaggio di Emi. "
-            "Da quel testo ricava liberamente i tratti visivi e non verbali "
-            "più rappresentativi: per esempio sorriso, dolcezza, occhi, sguardo, "
-            "espressione, ironia, imbarazzo, tenerezza, gesti, postura e "
-            "atteggiamento. Sono esempi, non un elenco da seguire: scegli "
-            "autonomamente ciò che emerge davvero dalla risposta, anche "
-            "combinando più caratteristiche. "
-            "Dopo aver completato la risposta, ricavane da 3 a 6 parole-chiave "
-            "visive concrete, separate da spazi, senza formare una frase. "
-            "Scegli le caratteristiche più distintive e realmente presenti "
-            "nella risposta: prima espressione e sguardo, poi gesto, oggetto "
-            "o postura quando sono significativi. Usa, quando possibile, "
-            "forme base al singolare e parole semplici (per esempio sorriso, "
-            "complice, dolce, mano), mantenendo però il significato corretto. "
-            "Non aggiungere dettagli assenti, non usare parole generiche come "
-            "persona o aspetto, non usare barre, punteggiatura o ritorni a capo. "
-            "Non scegliere etichette da un vocabolario prefissato e non "
-            "indovinare nomi di file: non conosci l'archivio delle immagini. "
-            "Solo DOPO il testo completo della risposta, come suo ultimo "
-            "contenuto, emetti un solo marcatore nel formato "
-            "[[ISOLA_AVATAR:parola1 parola2 parola3]], sostituendo l'esempio "
-            "con le tue 3-6 parole-chiave. Non inserire la sequenza ]] dentro "
-            "il marcatore, non indicare percorsi e non aggiungere altro dopo "
-            "il marcatore. Il marcatore è tecnico: non spiegarlo, non "
-            "ripeterlo e non inserirlo nel testo visibile."
+            "Dopo il testo completo della risposta, emetti come ultimo "
+            "contenuto un solo marker [[ISOLA_AVATAR:parola1 parola2 parola3]] "
+            "con 3-6 parole-chiave visive concrete. Non aggiungere testo dopo "
+            "il marker e non inserirlo nel testo visibile."
         )
 
     def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
@@ -1352,26 +1345,6 @@ class Conversazione:
         # usa soltanto il contesto dell'evento e un compito user esplicito.
         storia = [] if solo_isola else self.storia()
         out["storia"] = len(storia)
-        if not solo_isola and storia:
-            # Rinforza il contratto del ritratto nel messaggio corrente di Emi.
-            # La modifica riguarda soltanto il payload: SQLite conserva il testo
-            # originale e la cronologia non viene contaminata dall'istruzione.
-            ultimo = storia[-1]
-            if (
-                ultimo.get("role") == "user"
-                and str(ultimo.get("content") or "").strip() == testo
-            ):
-                ultimo["content"] = (
-                    str(ultimo.get("content") or "").rstrip()
-                    + "\n\n"
-                    + "[Istruzione tecnica del ritratto: dopo aver completato "
-                    "la risposta visibile, aggiungi come ultimo elemento un "
-                    "solo marker nel formato [[ISOLA_AVATAR:parola1 parola2 "
-                    "parola3]], usando da 3 a 6 parole-chiave visive concrete "
-                    "che descrivano la risposta appena scritta. Non omettere "
-                    "il marker. Non aggiungere testo dopo il marker. Il marker "
-                    "non deve comparire nel testo visibile.]"
-                )
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
@@ -1444,7 +1417,7 @@ class Conversazione:
         # L'istruzione avatar va aggiunta soltanto ora: system_prompt() e'
         # gia' stato completato con memoria, posizione e contesti del turno.
         # In questo modo resta l'ultima istruzione nel system message inviato.
-        system += self._istruzione_ritratto()
+        system += self._istruzione_ritratto(usa_strumento=not solo_isola)
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
             if origine == "report_afk":
@@ -1917,6 +1890,48 @@ class Conversazione:
 
             messaggio = esito.get("message") or {}
             richieste = messaggio.get("tool_calls") or []
+
+            # La selezione del ritratto è metadato terminale della stessa
+            # generazione. Non esegue un handler e non provoca un secondo
+            # turno LLM: la descrizione viene passata al parser già usato
+            # dalla UI, che la rimuove dal flusso visibile.
+            richieste_ritratto = [
+                richiesta for richiesta in richieste
+                if str((richiesta.get("function") or {}).get("name") or "")
+                == TOOL_SELEZIONA_RITRATTO
+            ]
+            if richieste_ritratto:
+                for richiesta_ritratto in richieste_ritratto:
+                    funzione_ritratto = richiesta_ritratto.get("function") or {}
+                    try:
+                        argomenti_ritratto = self._decodifica_argomenti_tool(
+                            funzione_ritratto.get("arguments")
+                        )
+                    except (json.JSONDecodeError, TypeError, ValueError):
+                        argomenti_ritratto = {}
+                    descrizione_ritratto = " ".join(
+                        str(argomenti_ritratto.get("descrizione") or "")
+                        .replace("]]", " ").split()
+                    )[:240]
+                    if descrizione_ritratto and token_callback is not None:
+                        token_callback(
+                            "[[ISOLA_AVATAR:" + descrizione_ritratto + "]]"
+                        )
+                        LOGGER.info(
+                            "Metadato ritratto ricevuto dalla tool call: "
+                            "caratteri=%d parole=%d",
+                            len(descrizione_ritratto),
+                            len(descrizione_ritratto.split()),
+                        )
+                    else:
+                        LOGGER.warning(
+                            "Tool seleziona_ritratto senza descrizione utilizzabile"
+                        )
+                richieste = [
+                    richiesta for richiesta in richieste
+                    if str((richiesta.get("function") or {}).get("name") or "")
+                    != TOOL_SELEZIONA_RITRATTO
+                ]
 
             # Porta operativa: la tool call è soltanto una richiesta di
             # valutazione. Non esegue handler né azioni; il Controllore
