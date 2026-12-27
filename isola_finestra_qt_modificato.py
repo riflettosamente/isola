@@ -4402,12 +4402,15 @@ class FinestraQt(QMainWindow):
             # esatto/morfologico oppure due caratteristiche riconosciute.
             if punteggio < 2.0 or (forti == 0 and copertura < 2):
                 scelto = next((p for p in basi if p.is_file()), None)
+                parole_riconosciute = sorted(classifiche[0][7])
                 LOGGER.info(
                     "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
                     "input_parole=%d termini_utili=%d termini_riconosciuti=%d "
-                    "esito=riscontro_insufficiente fallback=%s candidati=%d",
+                    "parole_archivio=%s esito=riscontro_insufficiente "
+                    "fallback=%s candidati=%d",
                     origine, caratteri_input, parole_input, len(termini),
-                    copertura, scelto.name if scelto else "assente", len(candidati),
+                    copertura, ",".join(parole_riconosciute) or "nessuna",
+                    scelto.name if scelto else "assente", len(candidati),
                 )
                 return scelto
 
