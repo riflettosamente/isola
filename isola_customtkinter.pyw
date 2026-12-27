@@ -1,10 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.71
+version: 1.8.72
 
-1.8.71 — TOOL TERMINALE PER LA SELEZIONE DEL RITRATTO
-  Registra seleziona_ritratto come metadato della risposta, intercettato
-  da Conversazione senza eseguire un handler né avviare un secondo turno.
+1.8.72 — DESCRIZIONE ESSENZIALE DEL TOOL RITRATTO
+  Allinea la descrizione dello strumento alla formulazione breve del probe
+  LM Studio; schema, parametro obbligatorio e handler restano invariati.
 
 1.8.70 — HANDOFF ANCHE PER LE INIZIATIVE FISICHE DI ISOLA
   La porta operativa distingue le richieste di Emi dalle intenzioni
@@ -3151,13 +3151,9 @@ def costruisci(
     # nella stessa generazione e la inoltra al parser Qt senza eseguire handler.
     conversazione.registra_strumento(
         "seleziona_ritratto",
-        "Dopo aver scritto integralmente la risposta visibile, chiama una "
-        "sola volta questo strumento nella STESSA generazione. Fornisci una "
-        "descrizione di 3-6 parole-chiave visive concrete ricavate dalla "
-        "risposta appena composta: espressione, sguardo, gesto, postura o "
-        "oggetto significativo. Non aggiungere dettagli assenti, non scegliere "
-        "nomi di file e non sostituire la risposta testuale con la chiamata. "
-        "È un metadato UI terminale, non un'azione e non richiede un secondo turno.",
+        "Dopo aver scritto la risposta, chiama questo strumento nella stessa "
+        "generazione. Fornisci una descrizione visiva di 3-6 parole ricavate "
+        "dalla risposta.",
         {
             "descrizione": {
                 "type": "string",
