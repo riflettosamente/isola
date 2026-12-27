@@ -1,8 +1,15 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `a049b647c180ab00fdbf0247c75b32045afb823a` (Passaggio 173).
-**Ultimo passaggio codice:** Passaggio 173, matching locale dei ritratti.
+**Snapshot codice aggiornato:** `2faa38d9a6cebe9f7f8ebb775fb507dc8554dc3c` (Passaggio 174).
+**Ultimo passaggio codice:** Passaggio 174, selezione di riserva del ritratto dalla risposta completa.
+
+## Passaggio 174 — selezione di riserva del ritratto dalla risposta completa (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.60**: il marker descrittivo di Gemma4 resta la prima scelta. Se manca oppure conduce al fallback `base.jpg`, Qt confronta anche il testo effettivo della risposta con i nomi delle immagini locali, senza richiedere un'altra chiamata LLM o mostrare inventari a Gemma.
+- Se il blob è già stato creato durante lo streaming, il ritratto scelto dal testo completo aggiorna anche l'immagine già visibile. Il marker tecnico viene escluso dal testo usato per il fallback.
+- Verifiche statiche tramite refetch GitHub: controllati versione, fallback in assenza di marker, fallback quando il marker risolve su base, uso del testo completo, rimozione del marker dal testo analizzato e aggiornamento del ritratto già renderizzato. Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. Serve una prova locale con Gemma4 e l'archivio immagini.
+- Snapshot codice: commit `2faa38d9a6cebe9f7f8ebb775fb507dc8554dc3c`. `isola_finestra_qt_modificato.py` **1.8.60**, blob `156f911b5e3700793adfed0776cfa818a7b8ee25`; `isola_conversazione.py` **0.5.59**, invariato, blob `0cfb22fbf8d04814e9b31efba89a37d428cea7ff`.
 
 ## Passaggio 173 — matching locale dei ritratti (27-12-2026)
 
