@@ -1,8 +1,20 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `2ecac410509fe2971aa777e1c6f8fa375ac7347a` (Passaggio 186).
-**Ultimo passaggio codice:** Passaggio 186, semplificazione dell'istruzione per il tool ritratto.
+**Snapshot codice aggiornato:** `86e78892fce30343e077bd30f85f7227fa55146b` (Passaggio 188).
+**Ultimo passaggio codice:** Passaggio 188, matching dei ritratti per caratteristiche distinte.
+
+## Passaggio 188 — matching dei ritratti per caratteristiche distinte (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.70**: il resolver confronta ogni caratteristica del nome file una sola volta, usando la migliore corrispondenza esatta o morfologica. Più parole della descrizione che riconducono alla stessa radice non aumentano artificialmente punteggio o conteggio.
+- Le immagini con più caratteristiche richiedono almeno due radici distinte riconosciute. Nel marker/tool, un'immagine mono-termine può essere selezionata con un solo riscontro; il fallback sulla risposta completa richiede sempre almeno due caratteristiche distinte.
+- I dettagli rari non confermati non eliminano più automaticamente un candidato: applicano una penalità limitata al punteggio. La copertura è calcolata rispetto alle caratteristiche del candidato, non alle parole non corrispondenti della descrizione.
+- La diagnostica distingue i riscontri grezzi, i candidati che hanno avuto riscontri e quelli esclusi perché non raggiungono il numero minimo di caratteristiche. Il punteggio registra separatamente corrispondenze, penalità e risultato netto.
+- Corrette anche la regex numerica nei nomi file, la condizione residua di matching e il ritorno duplicato.
+- Trasporto tool/marker, parser, prompt, matching esatto/morfologico, archivio immagini, cache e rotazione delle varianti restano invariati.
+- Verifiche statiche tramite refetch GitHub: da completare con controllo finale di versione, metodo, soglie, log e documenti.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+- Snapshot codice: commit `86e78892fce30343e077bd30f85f7227fa55146b`; blob Qt `0a5e02010655b61a51aa59c99681e55c60999273`.
 
 ## Passaggio 187 — riconciliazione dei racconti completati con le attività condivise (27-12-2026)
 
