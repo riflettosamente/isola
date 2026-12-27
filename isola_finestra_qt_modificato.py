@@ -1,7 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.67
+version: 1.8.68
 
+1.8.68 — ESCLUSIONE DI DETTAGLI VISIVI NON DICHIARATI
+  Oltre al matching esatto/morfologico, un candidato viene escluso se contiene
+  un termine molto distintivo non riconosciuto nella descrizione. Evita che
+  un'immagine con occhiali venga scelta solo per altri tratti condivisi.
+  
 1.8.67 — MATCHING LESSICALE CONSERVATIVO DEI RITRATTI
   Rimosse le corrispondenze per prefisso e somiglianza ortografica fuzzy:
   restano token esatti e radici morfologiche, evitando falsi positivi come
@@ -4407,6 +4412,17 @@ class FinestraQt(QMainWindow):
                             forti += 1
                         if migliore == 1.0:
                             esatte += 1
+
+                # Non attribuire a Isola un dettaglio visivo specifico
+                # che la descrizione non ha riconosciuto. I termini rari
+                # nell'archivio hanno peso >= 5 e identificano tratti distintivi.
+                dettagli_specifici_non_rilevati = {
+                    termine_file for termine_file in termini_file
+                    if pesi.get(termine_file, 1.0) >= 5.0
+                    and termine_file not in riconosciuti
+                }
+                if dettagli_specifici_non_rilevati:
+                    continue
 
                 if corrispondenze:
                     copertura_pesata = (
