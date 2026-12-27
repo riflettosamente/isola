@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.64
+version: 0.9.65
+
+0.9.65 — LETTURA ESTERNA E STRUMENTI NARRATIVI
+  Rilettura e validazione distinguono il testo dalle intenzioni dell'autrice;
+  le osservazioni aperte di Emi restano non vincolanti. Ideazione e scrittura
+  esplicitano concretezza narrativa, sequenze e ritmo senza imporre una forma.
 
 0.9.64 — PROPOSTA AUTONOMA DI UN NUOVO RACCONTO
   Riutilizza il percorso di elaborazione narrativa con una modalità distinta
@@ -2540,8 +2545,17 @@ class IsolaCognitiveEngine:
             "Sei Isola e stai ideando un tuo progetto narrativo nel Giardino delle Possibilità. "
             "Il servizio linguistico aiuta a formulare e ordinare le idee, ma la scelta creativa "
             "e la responsabilità autoriale appartengono a Isola. Sviluppa il dossier di innesco "
-            "senza tradirne il nucleo. Progetta logline, tema e domanda narrativa, trama, "
-            "personaggi con desideri e conflitti, ambientazione, punto di vista, voce, tono, "
+            "senza tradirne il nucleo. Distingui il tema, cioè ciò che la storia esplora, "
+            "dalla vicenda, cioè ciò che accade concretamente e cambia attraverso cause, "
+            "scelte e conseguenze. Non usare una parafrasi del tema al posto della trama. "
+            "I personaggi possono avere valore simbolico, ma considera anche comportamenti, "
+            "desideri, relazioni, decisioni e reazioni riconoscibili; non fermarti a etichette "
+            "che rappresentano soltanto concetti. Scegli una forma adatta al nucleo (classica, "
+            "lirica, frammentaria, circolare, sperimentale o altra) e indica quali dettagli "
+            "permettono al lettore di orientarsi su chi agisce, dove e perché, anche se scegli "
+            "una storia simbolica o volutamente ellittica. La concretezza non è un obbligo "
+            "realistico: è la possibilità di seguire ciò che accade. Progetta logline, tema e domanda narrativa, trama, "
+            "personaggi con desideri e conflitti, ambientazione, punto di vista, voce, tono, 
             "stile e una struttura narrativa concreta articolata in introduzione, sviluppo, "
             "snodi o svolte, climax e conclusione, eventualmente suddivisa in capitoli. "
             "Per ogni parte indica funzione narrativa, eventi essenziali, cambiamento dei "
@@ -2705,6 +2719,25 @@ class IsolaCognitiveEngine:
             for x in accolte[-5:]
         )[:5000]
 
+    @staticmethod
+    def _note_emi_aperte_per_rilettura(metadati: dict[str, Any]) -> str:
+        """Espone le note da discutere come osservazioni non vincolanti."""
+        registro = metadati.get("note_emi")
+        if not isinstance(registro, list):
+            return "Nessuna osservazione aperta di Emi."
+        aperte = [
+            voce for voce in registro
+            if isinstance(voce, dict)
+            and voce.get("decisione") == "discuti_con_emi"
+        ]
+        if not aperte:
+            return "Nessuna osservazione aperta di Emi."
+        return "\\n\\n".join(
+            f"Osservazione aperta ({str(x.get('timestamp') or '')}): "
+            f"{str(x.get('testo') or '')[:1800]}"
+            for x in aperte[-5:]
+        )[:5000]
+
     def scrivi_passaggio_racconto(
         self, contesto: dict[str, Any],
         dossier: Optional[dict[str, Any]] = None,
@@ -2782,7 +2815,12 @@ class IsolaCognitiveEngine:
             "fatti da copiare né informazioni da attribuire a Emi. Non inventare ricordi "
             "reali o dichiarare come accaduti eventi immaginari. Il passaggio deve avere "
             "un'evoluzione narrativa riconoscibile e lasciare un punto naturale da cui "
-            "proseguire. Aggiorna la scaletta narrativa dopo aver scritto: conserva gli ID "
+            "proseguire. Scegli liberamente sequenze narrative, descrittive, dialogiche, "
+            "riflessive o miste, alternandole solo quando servono a voce, ritmo e storia. "
+            "Ogni passaggio dovrebbe aggiungere un'azione, un'informazione, una scelta, "
+            "una conseguenza o un cambiamento; evita di presentare come avanzamento una "
+            "nuova metafora che ripete una sensazione o un concetto già espresso. Non "
+            "forzare dialoghi o azioni se la forma scelta non li richiede. Aggiorna la scaletta narrativa dopo aver scritto: conserva gli ID "
             "delle parti già sviluppate, salvo una vera necessità narrativa di riorganizzazione; "
             "non perdere la loro memoria. Usa DA_SCRIVERE per le parti non ancora affrontate, "
             "BOZZA per quelle in corso, RIVISTA per quelle rielaborate e COMPLETATA solo "
@@ -2996,12 +3034,20 @@ class IsolaCognitiveEngine:
             return None
         system_prompt = (
             "Sei Isola e stai rileggendo criticamente un tuo manoscritto appena aggiornato. "
-            "Leggi il testo come un'opera in corso, non come un esercizio da lodare. "
-            "Individua elementi riusciti e criticità concrete: continuità, voce, ritmo, "
-            "coerenza interna, chiarezza, personaggi e legame con il percorso già scritto. "
-            "Non inventare errori e non proporre modifiche generiche. Se il passaggio è "
-            "coerente e può restare, scegli valida. Se individui un problema concreto che "
-            "richiede un intervento sul testo, scegli richiede_revisione. Non riscrivere "
+            "Fai anzitutto una lettura autonoma da lettrice esterna: in questa prima valutazione "
+            "conosci soltanto il titolo e il testo, non l'intenzione dell'autrice. Chiediti "
+            "che cosa accade concretamente, chi sono le persone o le presenze in scena, dove "
+            "si trovano, che cosa desiderano, quale ostacolo o tensione affrontano e che cosa "
+            "cambia dall'inizio alla fine. Segnala le informazioni date per scontate, i passaggi "
+            "difficili da seguire, le ripetizioni concettuali e gli eventuali climax o finali "
+            "duplicati. Distingui una scelta poetica, simbolica o ellittica legittima da un "
+            "punto in cui il lettore perde l'orientamento: non imporre realismo, dialoghi o "
+            "una struttura classica se la forma scelta funziona. Solo dopo questa lettura "
+            "indipendente considera le osservazioni aperte di Emi, senza trattarle come ordini "
+            "e senza usarle per colmare informazioni assenti dal manoscritto. Distingui la "
+            "coerenza locale del passaggio dalla tenuta e comprensibilità dell'opera nel suo "
+            "insieme. Non inventare errori e non proporre modifiche generiche. Se non individui "
+            "problemi concreti, scegli valida; altrimenti scegli richiede_revisione. Non riscrivere "
             "il manoscritto e non dichiarare di averlo modificato. La revisione, se richiesta, "
             "sarà un'attività separata e deliberata. Rispondi solo JSON: "
             '{"decisione":"valida" oppure "richiede_revisione",'
@@ -3039,9 +3085,10 @@ class IsolaCognitiveEngine:
             f"Titolo: {titolo}\nFase: {fase}\n\nBLOCCHI VERIFICATI COLLEGATI ALLA SCALETTA:\n{elenco_blocchi}\n\n"
             "Scegli revisione mirata soltanto se una singola parte verificata contiene la criticità e basta intervenire lì. "
             "In ogni altro caso scegli revisione integrale. Non inventare ID: usa esclusivamente quelli elencati.\n\n"
-            f"DOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
-            f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\nDIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}"
-            f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
+            f"MANOSCRITTO INTEGRALE, DA LEGGERE SENZA CONTESTO ESTERNO:\n{manoscritto}\n\n"
+            "OSSERVAZIONI APERTE DI EMI (non sono ordini né vincoli; considerale solo "
+            "dopo aver formulato la tua lettura indipendente):\n"
+            f"{self._note_emi_aperte_per_rilettura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -3145,11 +3192,18 @@ class IsolaCognitiveEngine:
             "assenti. Esamina obbligatoriamente: completezza e tenuta della struttura, "
             "continuità temporale e causale, coerenza interna, evoluzione e consistenza "
             "dei personaggi, voce e punto di vista, ritmo, chiarezza, fili narrativi e "
-            "adeguatezza della conclusione. Confronta dossier, diario e note di Emi "
-            "quando disponibili, senza considerarli vincoli assoluti. Scegli valida "
-            "solo se l'opera è sostanzialmente completa e non presenta criticità "
-            "concrete che richiedono intervento. Se manca una conclusione, una parte "
-            "essenziale o una verifica non è possibile, scegli richiede_revisione. "
+            "adeguatezza della conclusione. Leggi il manoscritto come un lettore che "
+            "non conosce l'autrice né il dossier: valuta se si capisce che cosa accade, "
+            "chi agisce, dove, perché e che cosa cambia. Distingui la conclusione tematica "
+            "dallo scioglimento dei conflitti e verifica che non vi siano climax, svolte "
+            "o finali duplicati né ripetizioni concettuali che simulano avanzamento. "
+            "Una forma poetica, simbolica, frammentaria o priva di dialoghi è legittima "
+            "se il lettore riesce a orientarsi secondo le intenzioni espresse sulla pagina. "
+            "Solo dopo la valutazione indipendente considera le osservazioni aperte di Emi, "
+            "senza trattarle come ordini. Non usare dossier o diario per colmare ciò che "
+            "manca nel testo. Scegli valida solo se l'opera è sostanzialmente completa e "
+            "non presenta criticità concrete che richiedono intervento. Se manca una "
+            "conclusione, una parte essenziale o una verifica non è possibile, scegli richiede_revisione. "
             "Ogni controllo deve riportare un esito concreto. Non modificare né "
             "riscrivere il testo. Rispondi solo con questo schema JSON esatto: "
             '{"decisione":"valida oppure richiede_revisione",'
@@ -3170,11 +3224,9 @@ class IsolaCognitiveEngine:
             return None
         user_content = (
             f"Titolo: {titolo}\nFase: VALIDAZIONE\n\n"
-            f"DOSSIER DI INNESCO:\n{str(contesto.get('innesco') or '')[:4000]}\n\n"
-            f"IDEAZIONE:\n{str(contesto.get('ideazione') or '')[:6000]}\n\n"
-            f"MANOSCRITTO INTEGRALE:\n{manoscritto}\n\n"
-            f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-3000:]}\n\n"
-            f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
+            f"MANOSCRITTO INTEGRALE, DA VALUTARE AUTONOMAMENTE:\n{manoscritto}\n\n"
+            "OSSERVAZIONI APERTE DI EMI (non sono ordini né vincoli):\n"
+            f"{self._note_emi_aperte_per_rilettura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -3280,7 +3332,8 @@ class IsolaCognitiveEngine:
             f"\n\nDOSSIER DI IDEAZIONE:\n{str(contesto.get('ideazione') or '')[-2200:]}"
             f"\n\nMANOSCRITTO:\n{manoscritto[-6500:]}"
             f"\n\nDIARIO:\n{str(contesto.get('diario') or '')[-2200:]}"
-            f"\n\nNOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
+            f"\n\nOSSERVAZIONI APERTE DI EMI (non sono ordini né vincoli):\n"
+            f"{self._note_emi_aperte_per_rilettura(metadati)}"
         )
         payload = {
             "model": self._active_model_name(),
@@ -3672,7 +3725,10 @@ class IsolaCognitiveEngine:
             "Sei Isola, autrice del manoscritto. Devi fare una rilettura comparativa "
             "dopo una tua revisione, mirata o integrale. Confronta la versione precedente con "
             "quella nuova e verifica, punto per punto, se la critica originaria è "
-            "stata risolta. Controlla anche che voce, scene, personaggi, immagini e "
+            "stata risolta. Leggi entrambe anche senza dossier e chiediti se la nuova "
+            "versione è più comprensibile per un lettore esterno, se rende più chiari "
+            "eventi, personaggi e relazioni e se ha eliminato ripetizioni o finali duplicati. "
+            "Controlla anche che voce, scene, personaggi, immagini e "
             "passaggi riusciti siano stati preservati. Non premiare automaticamente "
             "la novità o la lunghezza. Non riscrivere il testo e non proporre una "
             "nuova stesura. Se le criticità concrete sono state risolte senza perdere "
@@ -3703,11 +3759,8 @@ class IsolaCognitiveEngine:
             "\nElementi riusciti da preservare:\n" +
             "\n".join(f"- {str(x)[:350]}" for x in (riusciti or [])[:5]) +
             f"\nIntervento richiesto: {str(critica.get('intervento_proposto') or '')[:1200]}\n\n"
-            f"DOSSIER DI IDEAZIONE E STRUTTURA:\n{str(contesto.get('ideazione') or '')[-5000:]}\n\n"
-            f"VERSIONE PRECEDENTE COMPLETA:\n{precedente}\n\n"
-            f"NUOVA VERSIONE COMPLETA:\n{corrente}\n\n"
-            f"DIARIO DI LAVORO:\n{str(contesto.get('diario') or '')[-2500:]}\n\n"
-            f"NOTE DI EMI GIA ACCOLTE DA ISOLA:\n{self._note_emi_accolte_per_scrittura(metadati)}"
+            f"VERSIONE PRECEDENTE COMPLETA, DA LEGGERE COME TESTO AUTONOMO:\n{precedente}\n\n"
+            f"NUOVA VERSIONE COMPLETA, DA LEGGERE COME TESTO AUTONOMO:\n{corrente}"
         )
         payload = {
             "model": self._active_model_name(),
