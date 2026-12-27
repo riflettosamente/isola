@@ -1,6 +1,6 @@
-version: 4.69.0
+version: 4.70.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.69.0 — 27-12-2026
+Versione: 4.70.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -20,7 +20,31 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `3d3610b9e5bcd2600f8d362eff0c72f1bd702ad4` su `main`.
+- Snapshot del codice analizzato: commit `46945f3511e3065446211a848fd1ee319967ba8d` su `main`.
+
+PASSAGGIO 178 — RITRATTO DEFINITIVO SENZA FLASH DEL FALLBACK (27-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.64 separa la comparsa del testo
+dalla disponibilità del ritratto. Il primo batch di testo viene mostrato
+senza attesa, mentre la colonna avatar viene subito riservata con una
+QLabel vuota: `base.jpg` non appare più come immagine provvisoria.
+
+Quando il parser riceve il marker, il ritratto scelto viene caricato nello
+slot già presente. Se il marker manca, la risposta completa continua a
+essere usata come fallback; alla finalizzazione, se lo slot è ancora
+vuoto, viene caricato il ritratto selezionato o `base.jpg`. Il layout
+mantiene quindi la stessa larghezza durante tutto lo streaming.
+
+Non cambiano prompt, numero di chiamate LLM, testo trasmesso o salvato,
+matching locale, marker o logica di conversazione.
+
+Snapshot codice: commit 46945f3511e3065446211a848fd1ee319967ba8d;
+blob Qt 9fa971c9ec11a5bf539935b3c9e249094dd5be02.
+
+Verifica statica testuale tramite refetch GitHub. Non eseguiti py_compile,
+ast.parse, test automatici, Qt/UI o runtime Windows/LM Studio. Necessaria
+prova funzionale locale per verificare l'assenza del flash e il fallback
+quando il marker non è disponibile.
 
 PASSAGGIO 177 — MATCHING DISTINTIVO E ROTAZIONE STABILE DEI RITRATTI (27-12-2026)
 
