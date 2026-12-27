@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.63
+version: 1.8.64
+
+1.8.64 — RITRATTO DEFINITIVO SENZA FLASH DEL FALLBACK
+  Durante lo streaming il testo compare subito, ma lo spazio del volto resta
+  riservato senza mostrare base.jpg. Il ritratto viene caricato quando arriva
+  il marker; se manca, viene applicato il risultato del fallback a fine risposta.
 
 1.8.63 — PUNTEGGIO DISTINTIVO E ROTAZIONE STABILE DEI RITRATTI
   Il matching pesa maggiormente i termini rari nell'archivio e somma
@@ -1503,7 +1508,16 @@ class FinestraQt(QMainWindow):
             f._segmenti_visibili = []
             riga = QHBoxLayout()
             riga.setContentsMargins(0, 0, 0, 0)
-            avatar = self._avatar_isola(self._avatar_selezionato_turno)
+            if self._avatar_marker_deciso:
+                avatar = self._avatar_isola(self._avatar_selezionato_turno)
+            else:
+                # Riserva subito la colonna del volto senza mostrare il
+                # fallback base prima che Gemma abbia scelto il ritratto.
+                avatar = QLabel()
+                avatar.setObjectName("avatar_isola")
+                avatar.setFixedSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE)
+                avatar.setAlignment(
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
             if avatar is not None:
                 f._avatar_widget = avatar
                 f._con_avatar = True
@@ -1613,6 +1627,24 @@ class FinestraQt(QMainWindow):
                         if pixmap is not None and not pixmap.isNull():
                             avatar_corrente.setPixmap(pixmap)
                         avatar_nuovo.deleteLater()
+
+        # Se il marker manca o il fallback non trova una variante specifica,
+        # completa comunque lo slot vuoto con il ritratto selezionato/base.
+        fumetto_corrente = self._fumetto_stream
+        avatar_corrente = (
+            getattr(fumetto_corrente, "_avatar_widget", None)
+            if fumetto_corrente is not None else None
+        )
+        if avatar_corrente is not None:
+            pixmap_corrente = avatar_corrente.pixmap()
+            if pixmap_corrente is None or pixmap_corrente.isNull():
+                avatar_nuovo = self._avatar_isola(
+                    self._avatar_selezionato_turno or "base.jpg")
+                if avatar_nuovo is not None:
+                    pixmap = avatar_nuovo.pixmap()
+                    if pixmap is not None and not pixmap.isNull():
+                        avatar_corrente.setPixmap(pixmap)
+                    avatar_nuovo.deleteLater()
 
         self._avatar_marker_buffer = ""
         self._avatar_marker_deciso = False
