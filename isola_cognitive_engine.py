@@ -1,7 +1,13 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.65
+version: 0.9.66
+
+0.9.66 — NOTE APERTE, LETTURA ESTERNA E RISPOSTE TRONCATE
+  Le osservazioni di Emi sono mostrate solo finché il confronto è pendente.
+  La prima lettura non riceve titoli o estratti della scaletta, soltanto
+  riferimenti tecnici opachi per un'eventuale revisione mirata. Le valutazioni
+  narrative riprovano una sola volta e solo dopo finish_reason=length.
 
 0.9.65 — LETTURA ESTERNA E STRUMENTI NARRATIVI
   Rilettura e validazione distinguono il testo dalle intenzioni dell'autrice;
@@ -2730,6 +2736,7 @@ class IsolaCognitiveEngine:
             voce for voce in registro
             if isinstance(voce, dict)
             and voce.get("decisione") == "discuti_con_emi"
+            and voce.get("stato") == "DISCUTI_CON_EMI"
         ]
         if not aperte:
             return "Nessuna osservazione aperta di Emi."
@@ -3074,40 +3081,58 @@ class IsolaCognitiveEngine:
                 ):
                     blocchi_prompt.append({
                         "id": str(blocco.get("id") or ""),
-                        "titolo": str(blocco.get("titolo") or ""),
                         "progressivo": blocco.get("progressivo"),
-                        "testo": manoscritto[a:b],
                     })
         elenco_blocchi = "\n".join(
-            f"ID: {b['id']} | Blocco: {b['progressivo']} | Parte: {b['titolo']} | Testo: {b['testo'][:1800]}"
+            f"ID: {b['id']} | Riferimento: {b['progressivo']}"
             for b in blocchi_prompt
-        ) or "Nessun blocco collegato alla scaletta è verificabile."
+        ) or "Nessun riferimento tecnico verificabile: un'eventuale revisione sarà integrale."
         user_content = (
-            f"Titolo: {titolo}\nFase: {fase}\n\nBLOCCHI VERIFICATI COLLEGATI ALLA SCALETTA:\n{elenco_blocchi}\n\n"
-            "Scegli revisione mirata soltanto se una singola parte verificata contiene la criticità e basta intervenire lì. "
-            "In ogni altro caso scegli revisione integrale. Non inventare ID: usa esclusivamente quelli elencati.\n\n"
+            f"Titolo: {titolo}\nFase: {fase}\n\n"
             f"MANOSCRITTO INTEGRALE, DA LEGGERE SENZA CONTESTO ESTERNO:\n{manoscritto}\n\n"
+            "RIFERIMENTI TECNICI PER UN'EVENTUALE REVISIONE (non sono parte del racconto "
+            "e non devono influenzare la valutazione critica già formulata):\n"
+            f"{elenco_blocchi}\n"
+            "Scegli revisione mirata soltanto se una singola parte verificata contiene la criticità "
+            "e basta intervenire lì. In ogni altro caso scegli revisione integrale. "
+            "Non inventare ID: usa esclusivamente quelli elencati.\n\n"
             "OSSERVAZIONI APERTE DI EMI (non sono ordini né vincoli; considerale solo "
             "dopo aver formulato la tua lettura indipendente):\n"
             f"{self._note_emi_aperte_per_rilettura(metadati)}"
         )
-        payload = {
-            "model": self._active_model_name(),
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": 0.2, "max_tokens": 600, "stream": False,
-        }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or self._blocco_operazione_narrativa(
-            operazione="Rilettura critica del manoscritto",
-            cancel_check=cancel_check,
-            afk_giardino=afk_giardino,
-        ):
-            return None
-        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
-        dati = self._extract_json_object(fix_mojibake(risposta))
+        dati = None
+        for tentativo, budget in enumerate((600, 1000), start=1):
+            payload = {
+                "model": self._active_model_name(),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.2, "max_tokens": budget, "stream": False,
+            }
+            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            if not esito:
+                LOGGER_COGNIZIONE.warning("Rilettura critica del manoscritto senza risposta LLM")
+                return None
+            if self._blocco_operazione_narrativa(
+                operazione="Rilettura critica del manoscritto",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            finish_reason = str(esito.get("finish_reason") or "").casefold()
+            risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+            dati = self._extract_json_object(fix_mojibake(risposta))
+            if finish_reason != "length":
+                break
+            if tentativo == 2:
+                LOGGER_COGNIZIONE.warning(
+                    "Rilettura critica troncata anche dopo un solo nuovo tentativo; operazione sospesa"
+                )
+                return None
+            LOGGER_COGNIZIONE.warning(
+                "Rilettura critica troncata; riprovo una sola volta con %d token", 1000
+            )
         if not isinstance(dati, dict):
             LOGGER_COGNIZIONE.info("Rilettura critica del racconto priva di JSON valido")
             return None
@@ -3229,23 +3254,39 @@ class IsolaCognitiveEngine:
             "OSSERVAZIONI APERTE DI EMI (non sono ordini né vincoli):\n"
             f"{self._note_emi_aperte_per_rilettura(metadati)}"
         )
-        payload = {
-            "model": self._active_model_name(),
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": 0.1, "max_tokens": 1200, "stream": False,
-        }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or self._blocco_operazione_narrativa(
-            operazione="Validazione finale del racconto",
-            cancel_check=cancel_check,
-            afk_giardino=afk_giardino,
-        ):
-            return None
-        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
-        dati = self._extract_json_object(fix_mojibake(risposta))
+        dati = None
+        for tentativo, budget in enumerate((1200, 1800), start=1):
+            payload = {
+                "model": self._active_model_name(),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.1, "max_tokens": budget, "stream": False,
+            }
+            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            if not esito:
+                LOGGER_COGNIZIONE.warning("Validazione finale del racconto senza risposta LLM")
+                return None
+            if self._blocco_operazione_narrativa(
+                operazione="Validazione finale del racconto",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            finish_reason = str(esito.get("finish_reason") or "").casefold()
+            risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+            dati = self._extract_json_object(fix_mojibake(risposta))
+            if finish_reason != "length":
+                break
+            if tentativo == 2:
+                LOGGER_COGNIZIONE.warning(
+                    "Validazione finale troncata anche dopo un solo nuovo tentativo; operazione sospesa"
+                )
+                return None
+            LOGGER_COGNIZIONE.warning(
+                "Validazione finale troncata; riprovo una sola volta con %d token", 1800
+            )
         if not isinstance(dati, dict):
             LOGGER_COGNIZIONE.info("Validazione finale del racconto priva di JSON valido")
             return None
@@ -3766,23 +3807,39 @@ class IsolaCognitiveEngine:
             f"VERSIONE PRECEDENTE COMPLETA, DA LEGGERE COME TESTO AUTONOMO:\n{precedente}\n\n"
             f"NUOVA VERSIONE COMPLETA, DA LEGGERE COME TESTO AUTONOMO:\n{corrente}"
         )
-        payload = {
-            "model": self._active_model_name(),
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_content},
-            ],
-            "temperature": 0.2, "max_tokens": 700, "stream": False,
-        }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
-        if not esito or self._blocco_operazione_narrativa(
-            operazione="Confronto della revisione del manoscritto",
-            cancel_check=cancel_check,
-            afk_giardino=afk_giardino,
-        ):
-            return None
-        risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
-        dati = self._extract_json_object(fix_mojibake(risposta))
+        dati = None
+        for tentativo, budget in enumerate((700, 1100), start=1):
+            payload = {
+                "model": self._active_model_name(),
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                "temperature": 0.2, "max_tokens": budget, "stream": False,
+            }
+            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            if not esito:
+                LOGGER_COGNIZIONE.warning("Confronto della revisione senza risposta LLM")
+                return None
+            if self._blocco_operazione_narrativa(
+                operazione="Confronto della revisione del manoscritto",
+                cancel_check=cancel_check,
+                afk_giardino=afk_giardino,
+            ):
+                return None
+            finish_reason = str(esito.get("finish_reason") or "").casefold()
+            risposta = self._coerce_message_content((esito.get("message") or {}).get("content"))
+            dati = self._extract_json_object(fix_mojibake(risposta))
+            if finish_reason != "length":
+                break
+            if tentativo == 2:
+                LOGGER_COGNIZIONE.warning(
+                    "Confronto della revisione troncato anche dopo un solo nuovo tentativo; operazione sospesa"
+                )
+                return None
+            LOGGER_COGNIZIONE.warning(
+                "Confronto della revisione troncato; riprovo una sola volta con %d token", 1100
+            )
         if not isinstance(dati, dict):
             LOGGER_COGNIZIONE.info("Rilettura comparativa del manoscritto priva di JSON valido")
             return None
