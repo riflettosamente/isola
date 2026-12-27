@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `927bc2cd231e25098cbb63dcce53bf7456d41804` (Passaggio 176).
-**Ultimo passaggio codice:** Passaggio 176, normalizzazione del testo di riserva per il ritratto.
+**Snapshot codice aggiornato:** `3e49cec139573882c0aceb787615d0fc5f27870c` (Passaggio 177).
+**Ultimo passaggio codice:** Passaggio 177, matching distintivo e rotazione stabile dei ritratti.
+
+## Passaggio 177 — matching distintivo e rotazione stabile dei ritratti (27-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.63**: il resolver calcola la frequenza di ogni termine nell'archivio locale e assegna maggior peso alle caratteristiche rare e discriminanti. Il punteggio somma i termini riconosciuti, considerando anche la qualità del riscontro; conserva copertura, corrispondenze forti ed esatte per ordinare i candidati.
+- Un singolo riscontro fuzzy debole non basta: viene richiesto almeno un riscontro forte (esatto o morfologico) oppure due caratteristiche riconosciute, oltre alla soglia minima del punteggio. Il fallback `base.jpg` resta disponibile quando non emergono riscontri sufficienti.
+- La rotazione delle varianti a pari merito non usa più la descrizione testuale di Gemma come chiave. Usa i termini condivisi dai nomi delle immagini in parità, oppure la firma stabile dei nomi file quando non esistono termini comuni. Varianti come `assonnato1.jpg`–`assonnato16.jpg` condividono così una chiave indipendente dalla formulazione del marker.
+- Restano invariati il prompt libero di Gemma, il numero di chiamate LLM, il marker, il fallback dal testo completo della risposta, la compatibilità dei nomi file legacy, le estensioni JPG/JPEG/PNG e la visualizzazione Qt.
+- Verifiche statiche testuali tramite refetch GitHub: controllati pesi basati sulla frequenza effettiva dei nomi file, accumulo multi-caratteristica, copertura, soglia per i riscontri deboli, firma stabile delle parità, rotazione delle varianti, fallback e compatibilità dei percorsi.
+- Non eseguiti `py_compile`, `ast.parse`, test automatici, test Qt/UI o runtime Windows/LM Studio. La selezione va confermata con Gemma4 e l'archivio immagini effettivo.
+- Snapshot codice: commit `3e49cec139573882c0aceb787615d0fc5f27870c`. Blob Qt `d41b43fa1910b4d563b4ff9bdb529e318c2bdc9f`.
 
 ## Passaggio 176 — normalizzazione del testo di riserva per il ritratto (27-12-2026)
 
