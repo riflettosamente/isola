@@ -1,12 +1,12 @@
-version: 4.64.0
+version: 4.65.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.64.0 — 26-12-2026
+Versione: 4.65.0 — 27-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
 
 Questa apertura descrive lo stato operativo verificato sul branch main
-al 26-12-2026. Le sezioni successive, a partire dall'archivio delle
+al 27-12-2026. Le sezioni successive, a partire dall'archivio delle
 fotografie precedenti, sono materiale storico: conservate per ricostruire
 decisioni e modifiche, ma NON devono essere interpretate come descrizione
 del codice corrente quando riportano versioni o flussi precedenti.
@@ -20,7 +20,29 @@ Per lo stato corrente fanno fede:
 RIFERIMENTO
 
 - Repository: riflettosamente/isola, branch main.
-- Snapshot del codice analizzato: commit `592b147bb6ff2394ece258c64cda89d6c88a183f` su `main`.
+- Snapshot del codice analizzato: commit `a049b647c180ab00fdbf0247c75b32045afb823a` su `main`.
+
+PASSAGGIO 173 — MATCHING LOCALE DEI RITRATTI (27-12-2026)
+
+`isola_conversazione.py` 0.5.59 chiede a Gemma4 una descrizione visiva
+concreta della risposta completa, includendo quando presenti dettagli
+distintivi di espressione, capelli, viso, accessori, oggetti, azioni e
+posture. Non espone l'archivio e non aggiunge una seconda chiamata LLM.
+
+`isola_finestra_qt_modificato.py` 1.8.59 confronta localmente l'intera
+descrizione con i termini dei nomi immagine. Il confronto considera
+corrispondenze esatte, radici morfologiche italiane comuni e, come
+tolleranza finale, similarità ortografica. Il punteggio valuta copertura
+e numero dei termini corrispondenti, così può riconoscere combinazioni
+come azione+oggetto o espressione+accessorio+postura. Restano invariati
+la cartella locale, i formati JPG/JPEG/PNG, il fallback base e la
+compatibilità con i marker legacy. Il parser accetta il prefisso marker
+anche con differenze di maiuscole/minuscole. Il log tecnico registra
+solo esito e nome file, non il testo descrittivo.
+
+Snapshot codice: commit a049b647c180ab00fdbf0247c75b32045afb823a.
+Verifica statica tramite refetch GitHub; non eseguiti py_compile,
+ast.parse, test automatici, UI/Qt o runtime Windows/LM Studio.
 
 PASSAGGIO 172 — SCELTA DEL RITRATTO DOPO LA RISPOSTA COMPLETA (26-12-2026)
 
