@@ -1,6 +1,6 @@
-version: 4.88.0
+version: 4.89.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.88.0 — 28-12-2026
+Versione: 4.89.0 — 28-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -16,6 +16,37 @@ Per lo stato corrente fanno fede:
 - VERIFICA.md, per audit statici, limiti noti e verifiche ancora da fare;
 - ROADMAP_ISOLA.md, per le attività future, da riallineare prima di usarla
   come checklist esecutiva.
+
+PASSAGGIO 195 — AUTONOMIA DEGLI STRUMENTI MEMORYVISION NELLA CHAT (28-12-2026)
+
+isola_customtkinter.pyw 1.8.74.
+03_owui_prompt_strumenti_e_percezione.txt 1.3.0.
+
+Le descrizioni degli strumenti visivi chiariscono che Isola può consultare
+MemoryVision, osservare direttamente i pixel, cercare nuove immagini e
+scegliere di conservarle anche per curiosità propria, senza una richiesta
+preventiva di Emi. Gli schemi JSON, i parametri e gli handler restano
+invariati. Le descrizioni distinguono le note testuali dall'osservazione
+attuale dei pixel e chiariscono che visual_search(mode="memoria") è la
+modalità che conserva permanentemente i risultati web; le immagini locali
+vengono soltanto osservate. La firma di save_visual_note include anche
+impressione, già presente nello schema effettivo del tool.
+
+Il prompt root 03_owui_prompt_strumenti_e_percezione.txt è stato allineato
+alla stessa semantica. Il runtime carica i file .txt dalla cartella locale
+uploads/prompts/: non è stato possibile verificare da GitHub se la copia
+attiva sul PC sia presente e aggiornata. Nessun file locale è stato copiato
+o modificato da questo passaggio.
+
+Non cambiano il ciclo di tool calling, il Motore Cognitivo, i Pensieri,
+le intuizioni o i dati MemoryVision. Il collegamento facoltativo fra una
+curiosità nata nei Pensieri e la Chat resta da progettare separatamente.
+
+Snapshot codice: commit f981d97309a1e5e3bcfc195857b96e9774fa3b47.
+Commit shell: b74429279549165e77077f53dcbbb70e9f5a4566.
+
+Verifica statica e refetch GitHub: da completare. Non eseguiti py_compile,
+test automatici, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 194 — LIBERTÀ DI SVILUPPO DEL PENSIERO E DEI DESIDERI (28-12-2026)
 
