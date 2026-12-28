@@ -1142,8 +1142,14 @@ class CicloPonte:
                 parti.append("avvio: " + avvio[:100])
             esito = esiti_per_id.get(identificativo, {})
             verificato = esito.get("esito verificato dal motore", "")
-            completati = esito.get("passi completati", "")
-            non_eseguiti = esito.get("passi non eseguiti", "")
+            completati = next(
+                (valore for chiave, valore in esito.items()
+                 if chiave.startswith("passi completati")), ""
+            )
+            non_eseguiti = next(
+                (valore for chiave, valore in esito.items()
+                 if chiave.startswith("passi non eseguiti")), ""
+            )
             if verificato:
                 parti.append("esito: " + verificato[:180])
             if completati:
