@@ -1,8 +1,19 @@
 # VERIFICA — Stato aggiornato (28-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `619dba8dbe381d1c53e0ea73f9a7e6140992726e` (Passaggio 195).
-**Ultimo passaggio codice:** Passaggio 195, autonomia degli strumenti MemoryVision nella Chat.
+**Snapshot codice aggiornato:** `ca5e72c9b7c5f0d17fa73bc4c8e8975f69a64076` (Passaggio 196).
+**Ultimo passaggio codice:** Passaggio 196, continuità e avanzamento delle attività AFK.
+
+## Passaggio 196 — continuità e avanzamento delle attività AFK (28-12-2026)
+
+- `isola_customtkinter.pyw` **1.8.75**: il nuovo helper `_attivita_afk_recenti()` legge da SQLite le ultime decisioni `decisione_afk` e i resoconti `azione` filtrati per iniziativa autonoma di Isola, associandoli tramite ID episodio. Recupera inoltre le ultime sei operazioni del Registro Attività del Giardino. Le query SQLite sono limitate; nessuna lettura completa dello storico viene aggiunta.
+- `isola_pianificatore.py` **0.19.8**: `decidi_afk()` riceve lo storico separato dalle battute della Chat. Il prompt distingue decisione, avvio ed esito effettivo; invita a considerare i lavori già completati o interrotti, scegliere un passo successivo concreto e non ripetere automaticamente la stessa attività/relazione. La ripetizione resta possibile quando Isola la sceglie consapevolmente o è necessaria: lo storico è contesto, non blacklist o ordine.
+- Le operazioni del Giardino vengono incluse per rendere visibili letture, scritture, revisioni e altri avanzamenti recenti anche quando il materiale resta attivo nell'archivio.
+- Non modificati: timer e intervallo AFK, attesa iniziale di 30 secondi, motore Azioni, struttura a un passo delle iniziative generiche, coda e generazione dei report, Pensieri, GdP worker e dati persistenti. AFK ON/OFF resta un controllo interno del runtime e non viene esposto a Isola.
+- Nessun nuovo archivio o schema SQLite: riutilizzati `Memoria.messaggi()` e `ArchivioGiardino.elenca_attivita_isola()`.
+- Verifiche statiche e refetch finale: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+- Commit sorgenti: shell `913750995e5753a36593dc4b3f9eb0da3a2da271`; Pianificatore `ca5e72c9b7c5f0d17fa73bc4c8e8975f69a64076`.
+
 
 ## Passaggio 195 — autonomia degli strumenti MemoryVision nella Chat (28-12-2026)
 
