@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (28-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `72cd7831ed880991b5ef6886dac1fdc47c3d45e9` (Passaggio 197).
-**Ultimo passaggio codice:** Passaggio 197, ritratto specifico nei resoconti AFK.
+**Snapshot codice aggiornato:** in aggiornamento per il Passaggio 198.
+**Ultimo passaggio codice:** Passaggio 198, piani multi-passo e resoconti AFK generici.
+
+## Passaggio 198 — piani multi-passo e resoconti AFK generici (29-12-2026)
+
+- `isola_pianificatore.py` **0.19.9**: lo schema AFK accetta una lista di passi strutturati. Il prompt chiede a Isola di descrivere la sequenza per le attività generiche, usando un solo passo quando basta; per il Giardino e per il riposo la lista resta vuota. I passi vengono normalizzati con `sanitize_step()` e il limite già esistente di 24.
+- `isola_azioni.py` **0.12.9**: `start_afk()` accetta la lista e costruisce l'episodio di tipo AFK con più passi. Se il campo manca o non contiene passi utilizzabili, resta il fallback storico a un singolo passo. La destinazione legacy viene inserita come movimento soltanto se il piano non contiene già quel movimento.
+- `isola_customtkinter.pyw` **1.8.76**: passa i passi al motore esclusivamente per le attività generiche. Il Giardino continua a usare il worker dedicato.
+- `isola_controllore.py` **1.8.27**: il ciclo di avanzamento, sospensione e ripresa resta invariato. Il resoconto AFK generico riceve l'elenco dei passi registrati come completati e di quelli rimasti non eseguiti; non può presentare questi ultimi come fatti.
+- Nessuna modifica a Pensieri, AFK ON/OFF, timer, coda report, worker Giardino, attività corporee, schema SQLite o persistenza degli episodi.
+
+Verifica statica e refetch GitHub: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 197 — ritratto specifico nei resoconti AFK (28-12-2026)
 
