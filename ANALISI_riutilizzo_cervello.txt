@@ -1,6 +1,6 @@
-version: 4.89.0
+version: 4.90.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.89.0 — 28-12-2026
+Versione: 4.90.0 — 28-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -16,6 +16,40 @@ Per lo stato corrente fanno fede:
 - VERIFICA.md, per audit statici, limiti noti e verifiche ancora da fare;
 - ROADMAP_ISOLA.md, per le attività future, da riallineare prima di usarla
   come checklist esecutiva.
+
+PASSAGGIO 196 — CONTINUITÀ E AVANZAMENTO DELLE ATTIVITÀ AFK (28-12-2026)
+
+isola_customtkinter.pyw 1.8.75.
+isola_pianificatore.py 0.19.8.
+
+Il ciclo AFK ora passa al Pianificatore uno storico operativo separato dalle
+battute della Chat. Il nuovo helper _attivita_afk_recenti() legge da SQLite
+le ultime decisioni AFK e i resoconti delle iniziative autonome di Isola,
+associandoli tramite ID episodio. Le query hanno limiti espliciti e riusano
+Memoria.messaggi(), senza caricare l'intero archivio. Vengono aggiunte anche
+le ultime sei operazioni del Registro Attività del Giardino, così il planner
+può riconoscere letture, annotazioni, scritture e revisioni già effettuate.
+
+decidi_afk() riceve il blocco attivita_precedenti. Il prompt distingue le
+scelte dalle attività effettivamente avviate e dagli esiti verificati;
+invita Isola a considerare ciò che è già stato fatto, riprendere o cambiare
+un'attività incompleta e individuare un prossimo passo concreto per i lavori
+a più passaggi. Non introduce una blacklist: Isola può ripetere un'attività
+quando lo sceglie consapevolmente o quando è utile, ma non deve limitarsi a
+ripetere la stessa descrizione e il medesimo rapporto senza avanzamento.
+
+Non cambiano timer/intervalli AFK, attesa iniziale di 30 secondi, motore
+Azioni, struttura a un passo delle iniziative generiche, coda dei report,
+Pensieri, worker del Giardino o dati persistenti. AFK ON/OFF resta interno
+al runtime e non viene comunicato a Isola. Non è stato aggiunto un archivio
+né uno schema SQLite.
+
+Snapshot codice: commit ca5e72c9b7c5f0d17fa73bc4c8e8975f69a64076.
+Commit shell: 913750995e5753a36593dc4b3f9eb0da3a2da271.
+Commit Pianificatore: ca5e72c9b7c5f0d17fa73bc4c8e8975f69a64076.
+
+Verifiche statiche e refetch finale: da completare. Non eseguiti py_compile,
+test automatici, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 195 — AUTONOMIA DEGLI STRUMENTI MEMORYVISION NELLA CHAT (28-12-2026)
 
