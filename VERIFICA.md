@@ -1,8 +1,19 @@
 # VERIFICA — Stato aggiornato (28-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `ca5e72c9b7c5f0d17fa73bc4c8e8975f69a64076` (Passaggio 196).
-**Ultimo passaggio codice:** Passaggio 196, continuità e avanzamento delle attività AFK.
+**Snapshot codice aggiornato:** `72cd7831ed880991b5ef6886dac1fdc47c3d45e9` (Passaggio 197).
+**Ultimo passaggio codice:** Passaggio 197, ritratto specifico nei resoconti AFK.
+
+## Passaggio 197 — ritratto specifico nei resoconti AFK (28-12-2026)
+
+- `isola_conversazione.py` **0.5.66**: i turni `solo_isola=True` con `origine="report_afk"` possono usare `seleziona_ritratto` nella stessa generazione del resoconto.
+- Nei report AFK il payload espone esclusivamente lo schema di `seleziona_ritratto`; tutti gli altri strumenti restano esclusi. Gli altri turni isolati continuano a non avere strumenti.
+- L'istruzione del ritratto usa la tool call anche nei report AFK. La Conversazione intercetta la chiamata come metadato terminale, non esegue l'handler e inoltra il marker `ISOLA_AVATAR_TOOL` al parser Qt già esistente.
+- Non sono modificati il testo del resoconto, la memoria, la coda report, il ciclo AFK o il resolver locale delle immagini.
+
+Verifiche statiche: refetch del sorgente e controlli mirati su versione, selezione esclusiva dello strumento nei report AFK, disabilitazione degli strumenti negli altri turni isolati, instradamento del marker e mantenimento invariato dell'intercettazione della tool call. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+
+## Passaggio 196 — continuità e avanzamento delle attività AFK (28-12-2026)
 
 ## Passaggio 196 — continuità e avanzamento delle attività AFK (28-12-2026)
 
