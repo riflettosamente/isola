@@ -1,6 +1,8 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.8
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.9
 # =====================================================================
+# 0.19.9 — PIANI MULTI-PASSO PER LE ATTIVITÀ AFK GENERICHE
+#   Gemma può descrivere una sequenza operativa; Giardino resta sul worker dedicato.
 # 0.19.8 — STORICO OPERATIVO NELLE DECISIONI AFK
 #   Le decisioni autonome ricevono gli esiti recenti delle attività AFK,
 #   così Isola può riconoscere progressi, riprese e ripetizioni.
@@ -195,7 +197,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.8"
+PLANNER_VERSION = "v0.19.9"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -491,6 +493,9 @@ Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggest
 
 Se per svolgere l'attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
 
+PIANO OPERATIVO PER LE ATTIVITÀ GENERICHE
+Se "azione" è true e "attivita_tipo" è "generica", descrivi in "passi" la sequenza concreta che intendi davvero svolgere. Un'attività semplice può avere un solo passo; un'attività articolata può averne diversi, nell'ordine naturale. Ogni passo deve essere un gesto o una fase concreta e riconoscibile, non una ripetizione della frase generale. Usa durate brevi e realistiche. Se scegli una stanza diversa, includi il movimento come passo "muovi" con la destinazione in "luogo"; non dare per avvenuto l'arrivo. Non aggiungere passaggi solo per allungare il piano. Per le attività "giardino", lascia "passi" vuoto: il lavoro è affidato al worker dedicato e non a questa sequenza. Se "azione" è false, lascia "passi" vuoto.
+
 Rispondi SOLO con questo JSON:
 {"decisione": "condivisa" | "tempo_libero",
  "attivita": "l'attività che intendi svolgere, o stringa vuota",
@@ -554,6 +559,13 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         giardino_intento = "consulta"
     if attivita_tipo != "giardino":
         giardino_intento = "consulta"
+    passi = []
+    raw_passi = raw.get("passi")
+    if azione and attivita_tipo == "generica" and isinstance(raw_passi, list):
+        passi = [
+            step for step in (sanitize_step(item) for item in raw_passi)
+            if step
+        ][:MAX_STEPS]
     return {
         "azione": azione,
         "decisione": decisione,
@@ -565,6 +577,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "azione_originale": azione_originale,
         "causa_tecnica": causa_tecnica,
         "luogo": luogo,
+        "passi": passi,
     }
 
 
@@ -703,7 +716,22 @@ AFK_RESPONSE_SCHEMA = {
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
         "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "crea_racconto", "annota_sensazione", "osserva_immagine", "consulta"]},
         "motivazione": {"type": "string"},
-        "luogo": {"type": "string"}
+        "luogo": {"type": "string"},
+        "passi": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "testo": {"type": "string"},
+                    "durata": {"type": "number"},
+                    "intent": {"type": "string", "enum": ["muovi", "prendi", "posa", "apri", "chiudi", "usa", "aspetta", "guarda", "cerca", "parla", "altro"]},
+                    "oggetto": {"type": "string"},
+                    "luogo": {"type": "string"},
+                    "con_emi": {"type": "boolean"}
+                },
+                "required": ["testo", "durata", "intent", "oggetto", "luogo", "con_emi"]
+            }
+        }
     },
     "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione"]
 }
