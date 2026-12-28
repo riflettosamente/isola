@@ -1,8 +1,18 @@
-# VERIFICA — Stato aggiornato (27-12-2026)
+# VERIFICA — Stato aggiornato (28-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `49f8019475143eca3fb9ef2310f90146c4307521` (Passaggio 194).
-**Ultimo passaggio codice:** Passaggio 194, libertà di sviluppo del pensiero e dei desideri.
+**Snapshot codice aggiornato:** `f981d97309a1e5e3bcfc195857b96e9774fa3b47` (Passaggio 195).
+**Ultimo passaggio codice:** Passaggio 195, autonomia degli strumenti MemoryVision nella Chat.
+
+## Passaggio 195 — autonomia degli strumenti MemoryVision nella Chat (28-12-2026)
+
+- `isola_customtkinter.pyw` **1.8.74**: le descrizioni di `check_visual_memories`, `list_memory_images`, `count_memory_images`, `identify_image`, `visual_search` e `search_and_save_image` chiariscono che Isola può consultarli, osservare direttamente i pixel e cercare/conservare immagini anche per curiosità propria, senza una richiesta preventiva di Emi. Gli schemi, i parametri e gli handler non cambiano.
+- `03_owui_prompt_strumenti_e_percezione.txt` **1.3.0**: allineate le istruzioni alla possibilità di iniziativa visiva autonoma; distinte le note testuali dall'osservazione diretta dei pixel; chiarito che soltanto `visual_search(mode="memoria")` conserva permanentemente i risultati web e che le immagini locali vengono soltanto osservate. La firma di `save_visual_note` ora include `impressione`.
+- Nessuna modifica al ciclo di tool calling, al Motore Cognitivo, ai Pensieri, alle intuizioni o ai dati MemoryVision. Il collegamento tra curiosità nate nei Pensieri e Chat resta esplicitamente fuori da questo passaggio.
+- Il prompt modificato è quello presente nella root del repository. Il runtime carica i `.txt` da `uploads/prompts/`: la presenza e l'allineamento di una copia locale attiva non sono verificabili da GitHub e restano da controllare sul PC.
+- Verifiche statiche e refetch finale: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+- Commit sorgenti: shell `b74429279549165e77077f53dcbbb70e9f5a4566`; prompt `f981d97309a1e5e3bcfc195857b96e9774fa3b47`.
+
 
 ## Passaggio 194 — libertà di sviluppo del pensiero e dei desideri (28-12-2026)
 
