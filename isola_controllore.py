@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.25
+version: 1.8.26
+
+1.8.26 — SINTESI DEI DESIDERI SENZA LIMITE DI PAROLE
+  Rimosso il tetto di 30 parole dalla sintesi ausiliaria dei desideri;
+  il budget di generazione passa da 80 a 256 token. Il pensiero originale
+  resta invariato e costituisce la fonte completa.
 
 1.8.25 — DIAGNOSTICA DELLA PROVENIENZA OPERATIVA
   Il log dell'handoff mostra se il Planner valuta una richiesta di Emi
@@ -812,7 +817,7 @@ SINTESI_FILE = "isola_desideri_sintesi.json"   # {id: {sintesi, data}}
 
 SINTESI_TEMPERATURE = 0.2
 
-SINTESI_MAX_TOKEN = 80
+SINTESI_MAX_TOKEN = 256
 
 SINTESI_TENTATIVI = 3                          # max prove per traccia, a sessione
 
@@ -820,7 +825,7 @@ SINTESI_PROMPT = """Sei un editor fedele. Ricevi un pensiero scritto in prima pe
 REGOLE
 - Prima persona, come Isola: "Vorrei...", "Voglio...", "Mi piacerebbe..."
 - Esprimi il DESIDERIO, non cio' che ha capito, non il progresso cognitivo, non una descrizione della scena.
-- Massimo 30 parole. Niente virgolette, niente markdown, niente spiegazioni.
+- Conserva in modo fedele il desiderio, senza un limite artificiale di parole. Niente virgolette, niente markdown, niente spiegazioni.
 - Se nel testo non emerge un desiderio identificabile, rispondi esattamente: NESSUN DESIDERIO
 Rispondi solo con la frase."""
 
