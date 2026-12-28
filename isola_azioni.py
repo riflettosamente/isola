@@ -512,14 +512,12 @@ class IsolaActionEngine:
                   condivisa: bool = False,
                   decisione: str = "tempo_libero",
                   luogo: str = "",
-                  attivita_tipo: str = "generica") -> ActionEvent:
-        """Iniziativa AFK (0.11.0): UN obiettivo, UN solo passo corrente.
+                  attivita_tipo: str = "generica",
+                  passi: Optional[List[Dict[str, Any]]] = None) -> ActionEvent:
+        """Avvia un episodio AFK; le attività generiche possono avere più passi.
 
-        SEPARATO da start_generated, che resta i percorsi
-        delle richieste di Emi: nessuna pianificazione progressiva, nessuna
-        fase successiva, nessun richiamo ripetuto a Gemma. I controlli di
-        validazione del motore restano IDENTICI (episodio gia' attivo,
-        obiettivo obbligatorio, passo costruito con _step_from_plan).
+        Il Giardino mantiene il proprio worker: per quel tipo viene ignorato
+        qualsiasi piano ricevuto e resta il singolo passo operativo storico.
         """
         if self._episode and self._episode.get("status") not in TERMINAL_STATUSES:
             return self._event(
@@ -535,12 +533,33 @@ class IsolaActionEngine:
             )
         testo = str(descrizione or "").strip() or obiettivo
         destinazione = str(luogo or "").strip()
-        step = self._step_from_plan({
-            "testo": testo, "durata": 3,
-            "intent": "muovi" if destinazione else "altro",
-            "oggetto": "", "luogo": destinazione,
-        })
-        if not step:
+        tipo = "giardino" if str(attivita_tipo).strip().lower() == "giardino" else "generica"
+        steps = []
+        if tipo == "generica" and isinstance(passi, list):
+            steps = [
+                self._step_from_plan(item)
+                for item in passi
+                if isinstance(item, dict) and str(item.get("testo") or "").strip()
+            ][:24]
+            # Il movimento dichiarato nel campo legacy resta compatibile:
+            # se il piano non lo contiene già, viene inserito una sola volta.
+            if destinazione and not any(
+                str((item.get("meta") or {}).get("intent") or "").lower() == "muovi"
+                and str((item.get("meta") or {}).get("luogo") or "").strip().casefold()
+                    == destinazione.casefold()
+                for item in steps
+            ):
+                steps.insert(0, self._step_from_plan({
+                    "testo": f"Mi sposto verso {destinazione}.",
+                    "durata": 3, "intent": "muovi", "luogo": destinazione,
+                }))
+        if not steps:
+            steps = [self._step_from_plan({
+                "testo": testo, "durata": 3,
+                "intent": "muovi" if destinazione else "altro",
+                "oggetto": "", "luogo": destinazione,
+            })]
+        if not steps or any(not item.get("display") for item in steps):
             return self._event(
                 False, "EPISODE_REJECTED",
                 "Non so da dove cominciare.", reason="empty_plan",
@@ -558,13 +577,10 @@ class IsolaActionEngine:
                 else "tempo_libero"
             ),
             "frase_afk": testo,
-            "attivita_tipo": (
-                "giardino" if str(attivita_tipo).strip().lower() == "giardino"
-                else "generica"
-            ),
+            "attivita_tipo": tipo,
             "status": EpisodeStatus.IN_PROGRESS.value,
             "created_at": iniziato,
-            "plan": [step],
+            "plan": steps,
             "current_index": 0,
             "step_started": False,
             "waiting": None,
