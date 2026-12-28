@@ -2338,6 +2338,37 @@ class Controllore:
             parti.append("Frase di Isola mostrata nel TAB AZIONE: " + frase)
         if motivazione:
             parti.append("Motivazione registrata per la decisione: " + motivazione)
+        if str(episodio.get("attivita_tipo") or "").strip().lower() != "giardino":
+            passi_piano = episodio.get("plan") or []
+            indice_corrente = episodio.get("current_index", 0)
+            if not isinstance(indice_corrente, int) or isinstance(indice_corrente, bool):
+                indice_corrente = 0
+            indice_corrente = max(0, min(indice_corrente, len(passi_piano)))
+            def _descrizioni_passi(voci):
+                descrizioni = []
+                for voce in voci:
+                    if not isinstance(voce, dict):
+                        continue
+                    testo_passo = _clip_testo(voce.get("display"), 280)
+                    if testo_passo:
+                        descrizioni.append(testo_passo)
+                return descrizioni
+            completati = _descrizioni_passi(passi_piano[:indice_corrente])
+            non_eseguiti = _descrizioni_passi(passi_piano[indice_corrente:])
+            if completati:
+                parti.append(
+                    "Passi effettivamente completati dal motore, nell'ordine:\n- "
+                    + "\n- ".join(completati)
+                )
+            if non_eseguiti:
+                parti.append(
+                    "Passi rimasti non eseguiti, da non raccontare come fatti:\n- "
+                    + "\n- ".join(non_eseguiti)
+                )
+            if not completati and stato == "COMPLETATO":
+                parti.append(
+                    "Il motore ha concluso l'episodio senza registrare passi completati."
+                )
         if lavoro_giardino_fallito:
             parti.append(
                 "Il passo operativo è terminato, ma il lavoro nel Giardino non è stato completato."
