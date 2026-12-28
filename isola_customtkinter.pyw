@@ -1088,8 +1088,9 @@ class CicloPonte:
         """Restituisce decisioni ed esiti AFK recenti come contesto operativo.
 
         Le decisioni e i resoconti AFK sono esclusi dalla cronologia chat:
-        vengono letti separatamente da SQLite, con query limitate e senza
-        caricare l'intero archivio. Il testo resta descrittivo, non prescrittivo.
+        vengono letti separatamente da SQLite, con query limitate. Aggiunge
+        le ultime operazioni del Giardino per rendere visibili i progressi
+        autoriali. Il testo resta descrittivo, non prescrittivo.
         """
         ctrl = getattr(self, "_controllore", None)
         memoria = getattr(ctrl, "memoria", None) if ctrl is not None else None
@@ -1107,7 +1108,7 @@ class CicloPonte:
             )
         except Exception:  # noqa: BLE001 — lo storico è un contesto facoltativo
             LOGGER.debug("Storico operativo AFK non disponibile", exc_info=True)
-            return ""
+            decisioni, resoconti = [], []
 
         def righe_per_prefisso(testo: str) -> dict[str, str]:
             risultato = {}
@@ -1161,11 +1162,34 @@ class CicloPonte:
             if parti:
                 timestamp = str(record.get("ts") or "").strip()
                 prefisso = f"[{timestamp}] " if timestamp else ""
-                voci.append(prefisso + "; ".join(parti))
+                voci.append((timestamp, prefisso + "AFK: " + "; ".join(parti)))
+
+        archivio = getattr(self, "archivio_giardino", None)
+        elenca = getattr(archivio, "elenca_attivita_isola", None)
+        if callable(elenca):
+            try:
+                operazioni = elenca(limite=6)
+            except Exception:  # noqa: BLE001 — il Giardino resta una fonte facoltativa
+                LOGGER.debug("Storico del Giardino non disponibile per AFK", exc_info=True)
+                operazioni = []
+            for record in operazioni or []:
+                if not isinstance(record, dict):
+                    continue
+                operazione = str(record.get("operazione") or "").strip()
+                materiale = str(record.get("materiale") or "").strip()
+                titolo = str(record.get("titolo") or "").strip()
+                esito = str(record.get("esito") or "").strip()
+                if not (operazione or titolo or esito):
+                    continue
+                parti = [x for x in (operazione, materiale, titolo, esito[:180]) if x]
+                timestamp = str(record.get("timestamp") or "").strip()
+                prefisso = f"[{timestamp}] " if timestamp else ""
+                voci.append((timestamp, prefisso + "Giardino: " + " · ".join(parti)))
 
         if not voci:
             return ""
-        return "\n".join(voci)[:1600]
+        voci.sort(key=lambda voce: voce[0], reverse=True)
+        return "\n".join(testo for _, testo in voci)[:1800]
 
     def _stato_corporeo(self) -> dict:
         try:
