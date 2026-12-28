@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.65
+version: 0.5.66
+
+0.5.66 — RITRATTO DEDICATO AI RESOCONTI AFK
+  I turni report_afk possono chiamare seleziona_ritratto nella stessa
+  generazione. In questi turni viene esposto esclusivamente questo
+  metadato terminale; gli altri strumenti restano disabilitati.
 
 0.5.65 — ISTRUZIONE DEL RITRATTO ALLINEATA AL PROBE LM STUDIO
   Riduce l'istruzione specifica del ritratto a una richiesta breve,
@@ -1406,7 +1411,12 @@ class Conversazione:
         # L'istruzione avatar va aggiunta soltanto ora: system_prompt() e'
         # gia' stato completato con memoria, posizione e contesti del turno.
         # In questo modo resta l'ultima istruzione nel system message inviato.
-        system += self._istruzione_ritratto(usa_strumento=not solo_isola)
+        usa_strumento_ritratto = (
+            not solo_isola or origine == "report_afk"
+        )
+        system += self._istruzione_ritratto(
+            usa_strumento=usa_strumento_ritratto
+        )
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
             if origine == "report_afk":
@@ -1431,12 +1441,25 @@ class Conversazione:
             messaggi.extend(storia)
 
         strumenti = self._elenco_strumenti()
-        if not abilita_handoff_operativo and strumenti:
+        if solo_isola:
+            if origine == "report_afk" and strumenti:
+                # Il resoconto resta isolato dalla chat e dagli strumenti
+                # operativi: l'unica tool call ammessa è il metadato avatar.
+                strumenti = [
+                    schema for schema in strumenti
+                    if (schema.get("function") or {}).get("name")
+                    == TOOL_SELEZIONA_RITRATTO
+                ]
+            else:
+                strumenti = []
+        elif not abilita_handoff_operativo and strumenti:
             strumenti = [
                 schema for schema in strumenti
                 if (schema.get("function") or {}).get("name") != TOOL_RICHIEDI_AZIONE
             ]
-        usa_strumenti = bool(strumenti) and not solo_isola
+        usa_strumenti = bool(strumenti) and (
+            not solo_isola or origine == "report_afk"
+        )
 
         payload: dict[str, Any] = {
             "model": self.llm.model,
