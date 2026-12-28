@@ -1,6 +1,9 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.26
+version: 1.8.27
+
+1.8.27 — RESOCONTI FEDELI DEI PIANI AFK MULTI-PASSO
+  I report generici distinguono i passi completati da quelli non eseguiti.
 
 1.8.26 — SINTESI DEI DESIDERI SENZA LIMITE DI PAROLE
   Rimosso il tetto di 30 parole dalla sintesi ausiliaria dei desideri;
