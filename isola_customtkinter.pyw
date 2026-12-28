@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.75
+version: 1.8.76
+
+1.8.76 — PIANI MULTI-PASSO PER LE ATTIVITÀ AFK GENERICHE
+  La decisione AFK passa al motore la sequenza scelta da Gemma solo per
+  le attività generiche; il Giardino mantiene il worker dedicato.
 
 1.8.75 — STORICO OPERATIVO RECENTE NELLE DECISIONI AFK
   La decisione autonoma riceve gli ultimi esiti AFK strutturati da SQLite,
@@ -3125,6 +3129,8 @@ class CicloPonte:
                         decisione=decisione,
                         luogo=str(esito.get("luogo") or ""),
                         attivita_tipo=attivita_tipo,
+                        passi=(esito.get("passi") or [])
+                        if attivita_tipo == "generica" else None,
                     )
                 )
                 if event is None:
