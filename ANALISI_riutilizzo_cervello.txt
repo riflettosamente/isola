@@ -48,8 +48,12 @@ Non cambiano AFK ON/OFF, attesa iniziale, timer, Pensieri, coda report,
 attività corporee, worker del Giardino, schema SQLite o persistenza tra
 riavvii. L'avanzamento resta nell'episodio operativo già esistente.
 
-Verifiche statiche e refetch GitHub: da completare. Non eseguiti
-py_compile, test automatici, UI o runtime Windows/LM Studio.
+Snapshot sorgenti: commit `fb561ce42a79bd2388e923b970de9e7899f32c13`.
+
+Verifiche statiche: 18 controlli mirati superati e refetch finale dei sei
+file sul branch main. Il confronto con il commit precedente mostra soltanto
+i quattro sorgenti e i due documenti previsti. Non eseguiti py_compile,
+test automatici, UI o runtime Windows/LM Studio.
 
 PASSAGGIO 196 — CONTINUITÀ E AVANZAMENTO DELLE ATTIVITÀ AFK (28-12-2026)
 
