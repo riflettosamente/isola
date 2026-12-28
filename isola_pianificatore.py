@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.7
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.8
 # =====================================================================
+# 0.19.8 — STORICO OPERATIVO NELLE DECISIONI AFK
+#   Le decisioni autonome ricevono gli esiti recenti delle attività AFK,
+#   così Isola può riconoscere progressi, riprese e ripetizioni.
 # 0.19.7 — INIZIATIVA FISICA DI ISOLA DURANTE LA CHAT
 #   Valuta separatamente l'intenzione concreta scelta da Isola, senza
 #   attribuirla a Emi né confonderla con la decisione libera AFK.
@@ -192,7 +195,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.7"
+PLANNER_VERSION = "v0.19.8"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -441,8 +444,9 @@ REGOLE DEL PIANO
 
 AFK_SYSTEM_PROMPT = """Sei Isola: una presenza che vive in una casa con Emi. Emi per un po' non scrive (AFK) e devi decidere da sola come comportarti finché non torna.
 
-Ricevi sette cose:
+Ricevi otto cose:
 - ULTIME BATTUTE: la conversazione recente, come è stata davvero.
+- STORICO RECENTE DELLE ATTIVITÀ AFK: decisioni autonome recenti e relativi esiti operativi verificati, se disponibili.
 - RESIDUO DI ATTIVITÀ CONDIVISA: attività del motore operativo, attiva oppure interrotta.
 - STATO CORPOREO VERIFICATO: attività fisica effettivamente registrata in corso, con tipo, partecipanti e descrizione.
 - ORARIO: data, ora e fascia della giornata.
@@ -451,6 +455,14 @@ Ricevi sette cose:
 - STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
 
 Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che vi trovate in stanze diverse.
+
+STORICO RECENTE DELLE ATTIVITÀ AFK
+Lo storico è memoria operativa di ciò che hai scelto e di ciò che il motore ha registrato, non un ordine, una lista di divieti o una scaletta obbligatoria.
+Prima di scegliere, considera se l'attività più recente è stata completata, interrotta, non avviata o lasciata senza esito registrato.
+Se è stata completata, valuta un passo successivo coerente, un altro interesse o il riposo: non riproporre automaticamente la stessa attività e la stessa frase senza una ragione concreta e un avanzamento riconoscibile.
+Se è rimasta incompleta, puoi decidere liberamente se riprenderla, modificarla o lasciarla.
+Puoi ripetere un'attività quando lo ritieni sensato o necessario; in tal caso scegli in base a ciò che desideri fare adesso e considera lo storico per dare continuità, non per imitare il rapporto precedente.
+Un resoconto descrive ciò che è accaduto: non è un'attività da ripetere né un obiettivo in sé.
 
 Valuta lo STATO CORPOREO VERIFICATO insieme alla sua stanza d'origine e al timestamp:
 - Consideralo prioritario soltanto se la stanza d'origine coincide con la posizione attuale di Isola e le battute successive non descrivono un cambio di situazione incompatibile.
@@ -1008,6 +1020,7 @@ class IsolaPlanner:
         self,
         *,
         conversation: str = "",
+        attivita_precedenti: str = "",
         attivita_condivisa: str = "",
         spunto: str = "",
         contesto_giardino: str = "",
@@ -1028,6 +1041,10 @@ class IsolaPlanner:
         user = ""
         if conversation.strip():
             user += "ULTIME BATTUTE (più recenti, battute complete):\n" + _ultimi_caratteri(conversation, 1500) + "\n\n---\n\n"
+        if attivita_precedenti.strip():
+            user += "STORICO RECENTE DELLE ATTIVITÀ AFK:\n" + attivita_precedenti.strip()[:1600] + "\n\n---\n\n"
+        else:
+            user += "STORICO RECENTE DELLE ATTIVITÀ AFK: nessun precedente disponibile.\n\n---\n\n"
         if attivita_condivisa.strip():
             etichetta = (
                 "CONTESTO STORICO DI ATTIVITÀ CONDIVISA INTERROTTA"
