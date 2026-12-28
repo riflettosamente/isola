@@ -1,8 +1,17 @@
 # VERIFICA — Stato aggiornato (27-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `3ac17d56b9bb4c62045bcacc8051be4f470715dc` (Passaggio 193).
-**Ultimo passaggio codice:** Passaggio 193, libertà del pensiero autonomo.
+**Snapshot codice aggiornato:** `49f8019475143eca3fb9ef2310f90146c4307521` (Passaggio 194).
+**Ultimo passaggio codice:** Passaggio 194, libertà di sviluppo del pensiero e dei desideri.
+
+## Passaggio 194 — libertà di sviluppo del pensiero e dei desideri (28-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.71**: `_DIRECTIVE_CONTRACT` non impone più di evitare temi già esplorati, cambiare argomento, formulare un solo nucleo o fermarsi dopo la prima intuizione. Isola può riprendere, approfondire, intrecciare, ripetere, divagare e sviluppare un pensiero secondo la propria direzione e ampiezza.
+- `isola_controllore.py` **1.8.26**: rimossa dalla sintesi ausiliaria dei desideri la regola di massimo 30 parole; `SINTESI_MAX_TOKEN` passa da 80 a 256 per ridurre i troncamenti. La sintesi resta un indice compatto e non sostituisce il pensiero originale, che non viene riscritto.
+- Nessuna modifica ai prompt DNA, ai contenuti originali dei pensieri, alle tracce storiche, alle intuizioni, ai vincoli di consenso o alla separazione fra pensiero e azione.
+- Verifiche statiche e refetch GitHub: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+
+- Snapshot codice: commit `49f8019475143eca3fb9ef2310f90146c4307521`; blob Motore Cognitivo `9b89c857cd2a7acccde3d3f26bcf7d8de68c0e23`.
 
 ## Passaggio 193 — libertà del pensiero autonomo (28-12-2026)
 
@@ -11,7 +20,7 @@
 - Se Gemma riconosce esplicitamente `has_desire=true` ma non fornisce la sintesi, il motore usa il pensiero originale come traccia del desiderio, senza parafrasi o contenuto inventato.
 - Il prompt ordinario invita Isola a seguire liberamente ciò che sente, desidera, ricorda, immagina, teme o la incuriosisce, senza imporre argomento, forma, lunghezza o direzione.
 - Nessun filtro tematico o lista di contenuti vietati aggiunta. Restano invariati i controlli di annullamento, la separazione fra pensiero e azione, lo stato corporeo e i limiti operativi.
-- Controlli statici e refetch GitHub da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+- Controlli statici: 11/11 superati; refetch GitHub dei file coinvolti e conferma del branch `main`. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
 - Snapshot codice: commit `3ac17d56b9bb4c62045bcacc8051be4f470715dc`; blob Motore Cognitivo da verificare dopo refetch.
 
