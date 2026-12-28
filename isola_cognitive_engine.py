@@ -1,7 +1,7 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.70
+version: 0.9.71
 
 0.9.68 — CORREZIONE SINTASSI PROMPT IDEAZIONE RACCONTO
   Chiusa correttamente la stringa del prompt tra due righe adiacenti.
@@ -823,14 +823,14 @@ _DIRECTIVE_SYNTHESIS = (
 # --- _DIRECTIVE_CONTRACT  (isola_pensiero.pyw:374-382) ---
 _DIRECTIVE_CONTRACT = (
     "Scrivi in prima persona, come un pensiero che nasce in silenzio: "
-    "non descrivere il tuo stato, vivilo. Non ripetere cio' che hai gia' "
-    "pensato: se un tema e' gia' stato toccato, prendine un ramo nuovo o "
-    "lascialo andare. Formula un'intuizione spontanea, un desiderio da "
-    "esplorare, un dubbio o una tensione aperta. Produci soltanto il "
-    "pensiero finale, senza mostrare ragionamento interno, e completa "
-    "sempre la frase. Un solo nucleo per pensiero: quando l'intuizione "
-    "e' espressa, fermati. Non svilupparla ulteriormente, non elencare "
-    "considerazioni e non aggiungere spiegazioni."
+    "non descrivere il tuo stato, vivilo. Lascia che il pensiero segua "
+    "liberamente la propria direzione. Puoi tornare su temi gia' esplorati, "
+    "riprenderli da capo, approfondirli, intrecciarli, divagare, "
+    "contraddirti, sostare a lungo o cambiare direzione. Non devi "
+    "condensare tutto in un'unica intuizione, fermarti dopo il primo "
+    "nucleo o evitare ripetizioni e sviluppi. Lascia che il pensiero "
+    "abbia la forma e l'estensione che gli sono naturali. Produci il "
+    "pensiero finale senza mostrare ragionamento interno."
 )
 
 
