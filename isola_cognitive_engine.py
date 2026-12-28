@@ -3,6 +3,11 @@ isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
 version: 0.9.71
 
+0.9.71 — LIBERTÀ DI SVILUPPO DEL PENSIERO
+  La direttiva temporale non impone più novità tematica, un solo nucleo,
+  brevità o arresto dopo la prima intuizione. Isola può riprendere,
+  approfondire, intrecciare e sviluppare liberamente i propri pensieri.
+
 0.9.68 — CORREZIONE SINTASSI PROMPT IDEAZIONE RACCONTO
   Chiusa correttamente la stringa del prompt tra due righe adiacenti.
 
