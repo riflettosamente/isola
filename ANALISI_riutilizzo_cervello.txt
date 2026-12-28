@@ -1,6 +1,6 @@
-version: 4.90.0
+version: 4.91.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.90.0 — 28-12-2026
+Versione: 4.91.0 — 28-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -5595,3 +5595,13 @@ PASSAGGIO 145 — INTEGRITÀ DEI COLLEGAMENTI E NORMALIZZAZIONE DEI TESTI (23-12
 - isola_finestra_qt_modificato.py 1.8.46: validazione degli offset senza bool, messaggio specifico quando i collegamenti sono stati invalidati e gestione di UnicodeEncodeError durante la navigazione.
 - Snapshot codice: commit 59360a9df7f3077e49dad89cabecd7fabd8dac72. Blob Giardino c1f1013ad13976df0ab3af18ef5ff5b4d792e301; Qt 60582a60fa4d0e4ad8379dabc0bc683085be9935.
 - Refetch GitHub e 13 controlli statici testuali (13/13 superati), documentati in VERIFICA.md. Non eseguiti py_compile, ast.parse, test automatici, fault-injection, UI o runtime Windows/LM Studio.
+
+PASSAGGIO 197 — RITRATTO SPECIFICO NEI RESOCONTI AFK (28-12-2026)
+
+isola_conversazione.py 0.5.66:
+- I turni autonomi isolati con origine report_afk possono usare seleziona_ritratto nella stessa generazione del resoconto.
+- In questi turni il payload espone esclusivamente lo schema seleziona_ritratto. Non vengono abilitati strumenti di memoria, visione, azione o altri strumenti.
+- La chiamata viene intercettata come metadato terminale, senza esecuzione dell'handler e senza una seconda chiamata al modello. Il marker ISOLA_AVATAR_TOOL viene inoltrato al parser Qt esistente.
+- Gli altri turni solo_isola continuano a non ricevere strumenti. La chat ordinaria mantiene il comportamento precedente.
+- Nessuna modifica al resolver delle immagini, alla memoria, alla coda dei report o al ciclo AFK.
+- Verifiche statiche e refetch GitHub documentati in VERIFICA.md, Passaggio 197. Nessun test py_compile, automatico, UI o runtime Windows/LM Studio.
