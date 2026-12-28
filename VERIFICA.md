@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (28-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** in aggiornamento per il Passaggio 198.
+**Snapshot codice aggiornato:** `fb561ce42a79bd2388e923b970de9e7899f32c13` (Passaggio 198).
 **Ultimo passaggio codice:** Passaggio 198, piani multi-passo e resoconti AFK generici.
 
 ## Passaggio 198 — piani multi-passo e resoconti AFK generici (29-12-2026)
@@ -12,7 +12,7 @@
 - `isola_controllore.py` **1.8.27**: il ciclo di avanzamento, sospensione e ripresa resta invariato. Il resoconto AFK generico riceve l'elenco dei passi registrati come completati e di quelli rimasti non eseguiti; non può presentare questi ultimi come fatti.
 - Nessuna modifica a Pensieri, AFK ON/OFF, timer, coda report, worker Giardino, attività corporee, schema SQLite o persistenza degli episodi.
 
-Verifica statica e refetch GitHub: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+Verifiche statiche: 18 controlli mirati superati su schema, sanitizzazione, passaggio dei dati, tipo episodio AFK, fallback legacy, movimento non duplicato, distinzione Giardino/generiche, report dei passi completati e residui, ciclo invariato, versioni e documentazione. Refetch finale dei sei file sul branch `main`; confronto con il commit precedente: soltanto i quattro sorgenti e i due documenti previsti. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 197 — ritratto specifico nei resoconti AFK (28-12-2026)
 
