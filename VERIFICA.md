@@ -9,7 +9,7 @@
 - `isola_cognitive_engine.py` **0.9.71**: `_DIRECTIVE_CONTRACT` non impone più di evitare temi già esplorati, cambiare argomento, formulare un solo nucleo o fermarsi dopo la prima intuizione. Isola può riprendere, approfondire, intrecciare, ripetere, divagare e sviluppare un pensiero secondo la propria direzione e ampiezza.
 - `isola_controllore.py` **1.8.26**: rimossa dalla sintesi ausiliaria dei desideri la regola di massimo 30 parole; `SINTESI_MAX_TOKEN` passa da 80 a 256 per ridurre i troncamenti. La sintesi resta un indice compatto e non sostituisce il pensiero originale, che non viene riscritto.
 - Nessuna modifica ai prompt DNA, ai contenuti originali dei pensieri, alle tracce storiche, alle intuizioni, ai vincoli di consenso o alla separazione fra pensiero e azione.
-- Verifiche statiche e refetch GitHub: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+- Verifiche statiche: 12/12 superate; refetch finale dei quattro file e conferma di `main`. Il confronto con il Passaggio 193 mostra soltanto quattro file modificati: Motore Cognitivo, Controllore e i due documenti. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
 - Snapshot codice: commit `49f8019475143eca3fb9ef2310f90146c4307521`; blob Motore Cognitivo `9b89c857cd2a7acccde3d3f26bcf7d8de68c0e23`.
 
