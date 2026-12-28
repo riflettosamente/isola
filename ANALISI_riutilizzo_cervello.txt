@@ -1,6 +1,6 @@
-version: 4.87.0
+version: 4.88.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.87.0 — 28-12-2026
+Versione: 4.88.0 — 28-12-2026
 ==============================================================
 
 AVVISO DI ALLINEAMENTO
@@ -16,6 +16,45 @@ Per lo stato corrente fanno fede:
 - VERIFICA.md, per audit statici, limiti noti e verifiche ancora da fare;
 - ROADMAP_ISOLA.md, per le attività future, da riallineare prima di usarla
   come checklist esecutiva.
+
+PASSAGGIO 194 — LIBERTÀ DI SVILUPPO DEL PENSIERO E DEI DESIDERI (28-12-2026)
+
+isola_cognitive_engine.py 0.9.71.
+isola_controllore.py 1.8.26.
+
+La direttiva temporale del Motore Cognitivo non impone più di evitare temi
+già esplorati, cambiare argomento, produrre un solo nucleo o fermarsi dopo
+la prima intuizione. Isola può riprendere, approfondire, intrecciare,
+ripetere, divagare e sviluppare il pensiero secondo la propria direzione
+e ampiezza.
+
+La sintesi ausiliaria dei desideri non ha più un limite artificiale di
+30 parole; il budget passa da 80 a 256 token. La sintesi resta un indice
+compatto, non sostituisce il pensiero originale e non lo riscrive.
+Nessuna modifica ai prompt DNA, ai contenuti originali o ai vincoli
+operativi relativi alle azioni fisiche e al consenso.
+
+Snapshot codice: commit 49f8019475143eca3fb9ef2310f90146c4307521;
+blob engine 9b89c857cd2a7acccde3d3f26bcf7d8de68c0e23.
+
+Verifiche statiche e refetch GitHub: da completare. Non eseguiti
+py_compile, test automatici, UI o runtime Windows/LM Studio.
+
+PASSAGGIO 193 — LIBERTÀ DEL PENSIERO AUTONOMO (28-12-2026)
+
+isola_cognitive_engine.py 0.9.70.
+
+Rimossa la modalità flash forzata e il filtro anti-duplicato sugli ultimi
+venti pensieri. I pensieri simili e i ritorni sullo stesso tema restano
+record distinti; il ciclo ordinario non impone più un formato sensoriale
+breve o una direzione prestabilita. Se Gemma riconosce un desiderio ma
+non ne formula la sintesi, il pensiero originale viene conservato.
+
+Snapshot codice: commit 3ac17d56b9bb4c62045bcacc8051be4f470715dc;
+blob engine 5d3db301c1dd07a109d042e5571e7237b14ff6a0.
+
+Verifiche statiche: 11/11 superate. Nessun py_compile, test automatico,
+UI o runtime Windows/LM Studio.
 
 PASSAGGIO 192 — CONTINUITÀ LIBERA DEI DESIDERI (28-12-2026)
 
