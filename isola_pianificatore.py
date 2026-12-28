@@ -504,6 +504,7 @@ Rispondi SOLO con questo JSON:
  "frase": "una frase naturale completa, in prima persona con la tua voce",
  "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
+ "passi": [{"testo": "descrizione concreta", "durata": 3, "intent": "altro", "oggetto": "", "luogo": "", "con_emi": false}],
  "azione": true | false}
 
 Regole:
