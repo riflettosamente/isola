@@ -1,7 +1,7 @@
-# VERIFICA — Stato aggiornato (28-12-2026)
+# VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `fb561ce42a79bd2388e923b970de9e7899f32c13` (Passaggio 198).
+**Snapshot codice aggiornato:** `2dd11638ccef24507b5f9c897306f47f35b97399` (Passaggio 198).
 **Ultimo passaggio codice:** Passaggio 198, piani multi-passo e resoconti AFK generici.
 
 ## Passaggio 198 — piani multi-passo e resoconti AFK generici (29-12-2026)
