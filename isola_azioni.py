@@ -1,6 +1,9 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.8
-version: 0.12.8
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.9
+version: 0.12.9
+
+0.12.9 — PIANI MULTI-PASSO AFK GENERICI
+  start_afk conserva i passi scelti da Isola nell'episodio AFK.
 
 0.12.8 — MIGRAZIONE DEI VECCHI PASSAGGI AD ATTIVITÀ INTERROTTA
   I residui legacy con passaggio registrato vengono letti come interrotti,
