@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.74
+version: 1.8.75
+
+1.8.75 — STORICO OPERATIVO RECENTE NELLE DECISIONI AFK
+  La decisione autonoma riceve gli ultimi esiti AFK strutturati da SQLite,
+  così può riconoscere ciò che ha appena svolto e scegliere come proseguire.
 
 1.8.74 — AUTONOMIA DEGLI STRUMENTI MEMORYVISION IN CHAT
   Le descrizioni degli strumenti visivi chiariscono che Isola può consultarli,
@@ -1079,6 +1083,83 @@ class CicloPonte:
                 prefisso = f"[{timestamp}] " if timestamp else ""
                 battute.append(f"{prefisso}{voce}: {testo}")
         return "\n".join(battute)
+
+    def _attivita_afk_recenti(self, limite: int = 4) -> str:
+        """Restituisce decisioni ed esiti AFK recenti come contesto operativo.
+
+        Le decisioni e i resoconti AFK sono esclusi dalla cronologia chat:
+        vengono letti separatamente da SQLite, con query limitate e senza
+        caricare l'intero archivio. Il testo resta descrittivo, non prescrittivo.
+        """
+        ctrl = getattr(self, "_controllore", None)
+        memoria = getattr(ctrl, "memoria", None) if ctrl is not None else None
+        leggi = getattr(memoria, "messaggi", None)
+        if not callable(leggi):
+            return ""
+        try:
+            massimo = max(1, min(int(limite), 8))
+            decisioni = leggi(
+                origine="decisione_afk", limite=massimo, recenti=True
+            )
+            resoconti = leggi(
+                origine="azione", limite=massimo * 2, recenti=True,
+                q="Origine: iniziativa autonoma di Isola",
+            )
+        except Exception:  # noqa: BLE001 — lo storico è un contesto facoltativo
+            LOGGER.debug("Storico operativo AFK non disponibile", exc_info=True)
+            return ""
+
+        def righe_per_prefisso(testo: str) -> dict[str, str]:
+            risultato = {}
+            for riga in str(testo or "").splitlines():
+                voce = riga.strip()
+                if ":" not in voce:
+                    continue
+                chiave, valore = voce.split(":", 1)
+                risultato[chiave.strip().casefold()] = valore.strip()
+            return risultato
+
+        esiti_per_id = {}
+        for record in resoconti or []:
+            campi = righe_per_prefisso(record.get("testo") or "")
+            identificativo = campi.get("id episodio", "")
+            if identificativo:
+                esiti_per_id[identificativo] = campi
+
+        voci = []
+        for record in reversed(list(decisioni or [])[-massimo:]):
+            campi = righe_per_prefisso(record.get("testo") or "")
+            attivita = campi.get("attivita'", campi.get("attivita", ""))
+            decisione = campi.get("decisione afk", "")
+            avvio = campi.get("avvio", "")
+            identificativo = campi.get("id episodio", "")
+            parti = []
+            if decisione:
+                parti.append(decisione)
+            if attivita:
+                parti.append("attività: " + attivita[:180])
+            if avvio:
+                parti.append("avvio: " + avvio[:100])
+            esito = esiti_per_id.get(identificativo, {})
+            verificato = esito.get("esito verificato dal motore", "")
+            completati = esito.get("passi completati", "")
+            non_eseguiti = esito.get("passi non eseguiti", "")
+            if verificato:
+                parti.append("esito: " + verificato[:180])
+            if completati:
+                parti.append("passi svolti: " + completati[:220])
+            if non_eseguiti:
+                parti.append("passi non svolti: " + non_eseguiti[:180])
+            if not verificato and avvio.casefold() in {"si", "sì", "mantenuta"}:
+                parti.append("esito operativo non ancora presente nello storico")
+            if parti:
+                timestamp = str(record.get("ts") or "").strip()
+                prefisso = f"[{timestamp}] " if timestamp else ""
+                voci.append(prefisso + "; ".join(parti))
+
+        if not voci:
+            return ""
+        return "\n".join(voci)[:1600]
 
     def _stato_corporeo(self) -> dict:
         try:
@@ -2895,10 +2976,12 @@ class CicloPonte:
                 residuo_condiviso = self._riconcilia_attivita_condivisa_completata(
                     self._attivita_condivisa()
                 )
+                attivita_precedenti = self._attivita_afk_recenti()
                 esito = self.pianificatore.decidi_afk(
                     conversation=self._ultime_battute(),
                     attivita_condivisa=self._testo_attivita_condivisa(
                         residuo_condiviso),
+                    attivita_precedenti=attivita_precedenti,
                     spunto=spunto,
                     contesto_giardino=contesto_giardino,
                     posizione=pos,
