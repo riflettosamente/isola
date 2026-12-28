@@ -48,7 +48,7 @@ Non cambiano AFK ON/OFF, attesa iniziale, timer, Pensieri, coda report,
 attività corporee, worker del Giardino, schema SQLite o persistenza tra
 riavvii. L'avanzamento resta nell'episodio operativo già esistente.
 
-Snapshot sorgenti: commit `fb561ce42a79bd2388e923b970de9e7899f32c13`.
+Snapshot sorgenti: commit `2dd11638ccef24507b5f9c897306f47f35b97399`.
 
 Verifiche statiche: 18 controlli mirati superati e refetch finale dei sei
 file sul branch main. Il confronto con il commit precedente mostra soltanto
