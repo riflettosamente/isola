@@ -10,7 +10,7 @@
 - `03_owui_prompt_strumenti_e_percezione.txt` **1.3.0**: allineate le istruzioni alla possibilità di iniziativa visiva autonoma; distinte le note testuali dall'osservazione diretta dei pixel; chiarito che soltanto `visual_search(mode="memoria")` conserva permanentemente i risultati web e che le immagini locali vengono soltanto osservate. La firma di `save_visual_note` ora include `impressione`.
 - Nessuna modifica al ciclo di tool calling, al Motore Cognitivo, ai Pensieri, alle intuizioni o ai dati MemoryVision. Il collegamento tra curiosità nate nei Pensieri e Chat resta esplicitamente fuori da questo passaggio.
 - Il prompt modificato è quello presente nella root del repository. Il runtime carica i `.txt` da `uploads/prompts/`: la presenza e l'allineamento di una copia locale attiva non sono verificabili da GitHub e restano da controllare sul PC.
-- Verifiche statiche e refetch finale: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
+- Verifiche statiche: 17/17 controlli mirati superati; refetch finale dei quattro file e conferma del branch `main`. Il confronto con il Passaggio 194 mostra soltanto i due sorgenti e i due documenti aggiornati. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 - Commit sorgenti: shell `b74429279549165e77077f53dcbbb70e9f5a4566`; prompt `619dba8dbe381d1c53e0ea73f9a7e6140992726e` (include la rifinitura del prompt).
 
 
