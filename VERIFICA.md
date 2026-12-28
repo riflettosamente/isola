@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (28-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `f981d97309a1e5e3bcfc195857b96e9774fa3b47` (Passaggio 195).
+**Snapshot codice aggiornato:** `619dba8dbe381d1c53e0ea73f9a7e6140992726e` (Passaggio 195).
 **Ultimo passaggio codice:** Passaggio 195, autonomia degli strumenti MemoryVision nella Chat.
 
 ## Passaggio 195 — autonomia degli strumenti MemoryVision nella Chat (28-12-2026)
@@ -11,7 +11,7 @@
 - Nessuna modifica al ciclo di tool calling, al Motore Cognitivo, ai Pensieri, alle intuizioni o ai dati MemoryVision. Il collegamento tra curiosità nate nei Pensieri e Chat resta esplicitamente fuori da questo passaggio.
 - Il prompt modificato è quello presente nella root del repository. Il runtime carica i `.txt` da `uploads/prompts/`: la presenza e l'allineamento di una copia locale attiva non sono verificabili da GitHub e restano da controllare sul PC.
 - Verifiche statiche e refetch finale: da completare. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
-- Commit sorgenti: shell `b74429279549165e77077f53dcbbb70e9f5a4566`; prompt `f981d97309a1e5e3bcfc195857b96e9774fa3b47`.
+- Commit sorgenti: shell `b74429279549165e77077f53dcbbb70e9f5a4566`; prompt `619dba8dbe381d1c53e0ea73f9a7e6140992726e` (include la rifinitura del prompt).
 
 
 ## Passaggio 194 — libertà di sviluppo del pensiero e dei desideri (28-12-2026)
