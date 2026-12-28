@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.73
+version: 1.8.74
+
+1.8.74 — AUTONOMIA DEGLI STRUMENTI MEMORYVISION IN CHAT
+  Le descrizioni degli strumenti visivi chiariscono che Isola può consultarli,
+  osservare immagini e cercare/conservare nuovi riferimenti anche di propria
+  iniziativa. Schemi, parametri e handler restano invariati.
 
 1.8.73 — RICONCILIAZIONE DEI RACCONTI COMPLETATI CON LE ATTIVITÀ CONDIVISE
   Un residuo condiviso che nomina esattamente un racconto COMPLETATO nel
@@ -3310,8 +3315,9 @@ def costruisci(
                 "memoryvision. Le descrizioni già salvate sono NOTE TESTUALI "
                 "NON VERIFICATE sui pixel: riportale come ricordi, mai come "
                 "osservazioni appena effettuate. Analizza al volo e salva "
-                "solo le immagini prive di descrizione. Se Emi chiede di "
-                "guardare o descrivere una specifica immagine, usa invece "
+                "solo le immagini prive di descrizione. Quando vuoi "
+                "osservare direttamente i pixel di una specifica immagine, "
+                "per tua curiosità o su richiesta di Emi, usa invece "
                 "identify_image.",
                 {
                     "query_topic": {
@@ -3558,21 +3564,24 @@ def costruisci(
             _vw.read_web_page),
             ("list_memory_images",
              "Elenca i nomi dei file immagine presenti nella cartella "
-             "memoryvision. Usalo quando Emi chiede quali immagini sono "
-             "disponibili o quando non identifica un'immagine precisa.",
+             "memoryvision. Usalo quando vuoi sapere quali immagini sono "
+             "disponibili, per tua esplorazione o su richiesta di Emi, "
+             "oppure quando non hai ancora identificato un'immagine precisa.",
              {}, _vw.list_memory_images),
             ("count_memory_images",
              "Conta i file immagine presenti in memoryvision e distingue "
              "quelli con una nota testuale .txt associata da quelli senza. "
-             "Usalo quando Emi chiede quante immagini sono archiviate. "
+             "Usalo quando vuoi conoscere il numero di immagini archiviate, "
+             "per tua iniziativa o su richiesta di Emi. "
              "Non apre le immagini e non avvia analisi con Gemma.",
              {}, _vw.count_memory_images),
             ("identify_image",
              "Osserva direttamente i pixel dell'immagine con Gemma 4 "
              "e restituisce una descrizione visiva neutrale, senza ricerca "
-             "web automatica. È lo strumento da usare quando Emi chiede di "
-             "guardare, osservare o descrivere una specifica immagine in "
-             "memoryvision o un URL. Non usare le vecchie descrizioni al "
+             "web automatica. È lo strumento da usare quando scegli di guardare, "
+             "osservare o descrivere direttamente una specifica immagine, "
+             "per tua curiosità oppure su richiesta di Emi, in "
+             "memoryvision o a un URL. Non usare le vecchie descrizioni al "
              "posto dell'osservazione. Distingui dettagli visibili e "
              "incertezze; non inventare identità o contesti. Per cercare "
              "nomi o riscontri sul web, usa separatamente search_web.",
@@ -3583,7 +3592,11 @@ def costruisci(
                                          "(opzionale: senza, descrizione generale)."}},
             _vw.identify_image),
             ("visual_search",
-             "Osserva immagini locali/URL o cerca sul web. Modalità: mirata, temporanea, esplorativa, memoria. Solo memoria salva permanentemente i risultati web; un'immagine locale viene soltanto osservata.",
+             "Osserva immagini locali/URL o cerca sul web anche quando nasce una tua "
+             "curiosità visiva spontanea, senza bisogno di una richiesta di Emi. "
+             "Modalità: mirata, temporanea, esplorativa, memoria. Solo mode=memoria "
+             "salva permanentemente i risultati web; le altre modalità non li "
+             "conservano in MemoryVision. Un'immagine locale viene soltanto osservata.",
              {"query": {"type": "string", "description": "Cosa cercare."},
               "mode": {"type": "string",
                        "enum": ["mirata", "temporanea", "esplorativa", "memoria"],
@@ -3602,7 +3615,8 @@ def costruisci(
                          "description": "Nome del file oppure URL."}},
             _vw.identify_reverse_image),
             ("search_and_save_image",
-             "Cerca un'immagine sul web e la salva in memoryvision.",
+             "Cerca un'immagine sul web e la salva in MemoryVision quando scegli "
+             "autonomamente di conservarla, oppure quando Emi lo richiede.",
              {"query": {"type": "string", "description": "Cosa cercare."},
               "site_filter": {"type": "string",
                               "description": "Limita a un sito (opzionale)."},
