@@ -201,6 +201,9 @@ class RicercatoreWeb:
         }
         with self._lock:
             sessione = self._attiva()
+            for fonte in sessione["risultati"]:
+                if fonte.get("url") == pagina["url"]:
+                    fonte["stato"] = "CONSULTATA"
             sessione["pagine"].append(pagina)
             self._append("PAGINA_LETTA", pagina)
             sessione["ultimo_evento"] = "PAGINA_LETTA"
