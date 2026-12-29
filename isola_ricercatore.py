@@ -124,20 +124,21 @@ class RicercatoreWeb:
                 "pensieri": list(s.get("pensieri") or []),
                 "fonti": [
                     {k: voce.get(k, "") for k in ("titolo", "url", "snippet", "stato")}
-                    for voce in s["risultati"]
+                    for voce in s["risultati"][-15:]
                 ],
                 "pagine": [
                     {
                         "titolo": p.get("titolo", ""),
                         "url": p.get("url", ""),
                         "stato": p.get("stato", ""),
+                        "testo_letto": str(p.get("contenuto", ""))[:5000],
                         "immagini": [
                             {"url": i.get("url", ""), "alt": i.get("alt", ""),
                              "stato": i.get("stato", "")}
                             for i in p.get("immagini_individuate", [])
                         ],
                     }
-                    for p in s["pagine"]
+                    for p in s["pagine"][-5:]
                 ],
                 "osservazioni": list(s["osservazioni"]),
                 "ultimo_evento": s["ultimo_evento"],
