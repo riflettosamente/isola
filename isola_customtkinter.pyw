@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.79
+version: 1.8.80
 
-1.8.79 — CONTROLLO PERSISTENTE DI MEMORYVISION
+1.8.80 — REPORT AFK SOLO NEGLI ARCHIVI OPERATIVI
   Esegue un inventario all'avvio, informa Isola al primo turno e registra
   lo strumento dedicato al controllo esplicito richiesto da Emi.
 
@@ -3167,13 +3167,12 @@ class CicloPonte:
 
             # 2) Registra la decisione soltanto dopo la conferma del motore.
             # Per il Giardino la registrazione precede il worker lungo:
-            # TAB AZIONI, memoria e report partono dallo stesso snapshot.
+            # TAB AZIONI e memoria partono dallo stesso snapshot.
             avviata = bool(event is not None and event.ok)
             motivo = ("" if avviata else
                       str(getattr(event, "reason", "") or "")
                       if event is not None else "")
             ctrl = getattr(self, "_controllore", None)
-            decisione_registrata = False
             if ctrl is not None and hasattr(ctrl, "registra_decisione_afk"):
                 try:
                     ctrl.registra_decisione_afk(
@@ -3187,7 +3186,6 @@ class CicloPonte:
                             str(getattr(event, "episode_id", "") or "")
                             if avviata else ""
                         ))
-                    decisione_registrata = True
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
@@ -3203,49 +3201,6 @@ class CicloPonte:
                     attivita=attivita, frase=frase, motivazione=motivazione,
                     giardino_intento=giardino_intento,
                 )
-
-            # Il passo Qt può essere terminato mentre il worker del Giardino
-            # sta ancora consultando il materiale. Dopo l'uscita dal contesto
-            # e la registrazione dello snapshot, riprova la consegna: il
-            # Controllore la accoda solo se l'episodio è davvero terminale.
-            if avviata and attivita_tipo == "giardino" and ctrl is not None:
-                try:
-                    episode_id_report = str(getattr(event, "episode_id", "") or "")
-                    episodio_report = getattr(self.azioni, "episode", None)
-                    if (episode_id_report
-                            and isinstance(episodio_report, dict)
-                            and str(episodio_report.get("id") or "") == episode_id_report):
-                        ctrl._pubblica_report_tempo_libero(episodio_report)
-                    else:
-                        LOGGER.warning(
-                            "Retry report Giardino ignorato: episodio corrente diverso "
-                            "(atteso=%s; corrente=%s)",
-                            episode_id_report[:12],
-                            str(episodio_report.get("id") or "")[:12]
-                            if isinstance(episodio_report, dict) else "assente",
-                        )
-                except Exception:  # noqa: BLE001 — il report non blocca AFK
-                    LOGGER.exception("Report Giardino post-consultazione non accodato")
-
-            # Una vera scelta di riposo non è un errore né un'attività
-            # condivisa già in corso: riusa la coda delle voci AFK e
-            # comunica a Emi la decisione già visibile nel TAB AZIONE.
-            riposo_autonomo = (
-                decisione_registrata
-                and decisione == "tempo_libero"
-                and esito.get("azione") is False
-                and esito.get("azione_originale") is False
-                and not causa_tecnica
-                and event is None
-                and not stato_corporeo_corrente.get("attiva")
-            )
-            if riposo_autonomo:
-                try:
-                    ctrl.registra_report_riposo_afk(
-                        frase=frase, motivazione=motivazione
-                    )
-                except Exception:  # noqa: BLE001 — il report non blocca AFK
-                    LOGGER.exception("Report del riposo autonomo AFK non accodato")
 
             if not avviata:
                 if causa_tecnica:
@@ -4078,7 +4033,6 @@ def costruisci(
     try:
         from isola_posizioni import (
             aggiorna_interazione_corporea,
-            leggi_interazione_corporea,
         )
 
         def _aggiorna_interazione(
@@ -4087,31 +4041,12 @@ def costruisci(
             tipo: str = "contatto", descrizione: str = "",
             partecipanti: str = "",
         ) -> str:
-            precedente = (
-                leggi_interazione_corporea(uploads)
-                if str(stato or "").strip().lower() == "termina"
-                else None
-            )
-            risultato = aggiorna_interazione_corporea(
+            return aggiorna_interazione_corporea(
                 uploads, stato=stato, chi=chi, azione=azione,
                 parte_corpo=parte_corpo, destinatario=destinatario,
                 tipo=tipo, descrizione=descrizione,
                 partecipanti=partecipanti,
             )
-            if (precedente and precedente.get("attiva")
-                    and risultato == "Attività corporea conclusa."):
-                ctrl = controllore
-                notifica = getattr(
-                    ctrl, "registra_conclusione_condivisa_afk", None
-                )
-                if callable(notifica):
-                    try:
-                        notifica(precedente)
-                    except Exception:  # noqa: BLE001 — non alterare l'esito dello strumento
-                        LOGGER.exception(
-                            "Notifica conclusione attività condivisa AFK fallita"
-                        )
-            return risultato
 
         conversazione.registra_strumento(
             "aggiorna_interazione_corporea",
