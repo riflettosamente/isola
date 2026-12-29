@@ -6,10 +6,10 @@ Versione: 4.98.0 — 29-12-2026
 ## Passaggio 202 — Inventario persistente di MemoryVision (29-12-2026)
 
 - `isola_strumento_memoria_visiva.py` **0.7.0**: aggiunto `controlla_nuove_immagini()`. Calcola SHA-256 e dimensione dei file immagine, confronta l'inventario corrente con l'ultimo snapshot valido e rileva aggiunte, rimozioni e modifiche/sostituzioni anche quando il nome resta uguale.
-- `memoryvision.jsonl` viene creato nella cartella uploads, accanto agli altri registri. Ogni controllo aggiunge una riga con timestamp, esito, variazioni e inventario completo. Le righe precedenti non vengono riscritte. Il primo controllo inizializza la base storica senza dichiarare nuove immagini che non è possibile datare.
+- `memoryvision.jsonl` viene creato nella cartella uploads, accanto agli altri registri. Ogni controllo aggiunge una riga con timestamp, esito, variazioni e inventario completo. Le righe precedenti non vengono riscritte. Il primo controllo inizializza la base storica senza dichiarare nuove immagini che non è possibile datare; comunica anche a Isola l'elenco iniziale dei file disponibili.
 - Il controllo non apre né analizza i pixel e non modifica immagini o note. Le immagini nuove/modificate restano disponibili per una successiva scelta autonoma di Isola.
 - `isola_customtkinter.pyw` **1.8.79**: esegue il controllo all'avvio, conserva il riepilogo per il primo turno con Emi e registra lo strumento `controlla_nuove_immagini_memoryvision`.
-- `isola_conversazione.py` **0.5.67**: forza lo strumento dedicato quando Emi chiede in linguaggio naturale se ci sono nuove immagini o chiede di controllarle. Il risultato torna a Gemma per formulare la risposta; non viene confuso con un'osservazione dei pixel.
+- `isola_conversazione.py` **0.5.67**: forza lo strumento dedicato quando Emi chiede in linguaggio naturale se ci sono nuove immagini o chiede di controllarle, evitando di attivare in parallelo il recupero mnemonico generico. Il risultato torna a Gemma per formulare la risposta; non viene confuso con un'osservazione dei pixel.
 - La normale osservazione delle immagini tramite `identify_image` e la consultazione delle note tramite `check_visual_memories` restano invariate.
 - Refetch GitHub e controlli statici testuali mirati su inventario, SHA-256, append-only, inizializzazione, avvio, tool e instradamento deterministico. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
