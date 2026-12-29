@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.77
+version: 1.8.78
+
+1.8.78 — PENSIERI EVOLUTIVI E RIPRESA DELLA RICERCA WEB
+  Aggiunti strumenti per aggiornare i pensieri autentici di Isola e
+  recuperare il contesto compatto della sessione; la chiusura automatica
+  al cambio stanza viene collegata al Controllore.
 
 1.8.77 — STRUMENTI DEDICATI ALLA RICERCA WEB IN BIBLIOTECA
   Isola può aprire una sessione di ricerca motivata, cercare, leggere pagine,
