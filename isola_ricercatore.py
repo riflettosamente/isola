@@ -1,5 +1,10 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.2
+version: 0.1.3
+
+0.1.3 — CAMPI COMPATIBILI CON LO STORICO JSONL
+  I nuovi eventi mantengono anche i campi legacy source_file, query,
+  snippets e injected_context; il payload strutturato resta in data.
+
 
 Il modulo non decide cosa cercare: conserva le intenzioni espresse da Gemma4,
 i risultati realmente ottenuti, le pagine lette e le osservazioni dei pixel.
@@ -34,8 +39,17 @@ class RicercatoreWeb:
         return str(valore or "").strip()[:limite]
 
     def _append(self, evento: str, dati: dict[str, Any]) -> None:
+        fonti = dati.get("fonti") if isinstance(dati, dict) else []
         record = {
             "timestamp": self._ora(),
+            "source_file": "ricerca_web",
+            "query": str(dati.get("query") or "") if isinstance(dati, dict) else "",
+            "snippets": [
+                str(voce.get("snippet") or "")
+                for voce in (fonti if isinstance(fonti, list) else [])
+                if isinstance(voce, dict) and voce.get("snippet")
+            ],
+            "injected_context": "",
             "record_type": "ricerca_web_event",
             "session_id": self._sessione["id"] if self._sessione else "",
             "event_type": evento,
