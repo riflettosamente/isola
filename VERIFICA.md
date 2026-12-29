@@ -1,8 +1,16 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `35e48750b91a32e714403d6b5a77eb880e7dd46e` (Passaggio 202).
-**Ultimo passaggio codice:** Passaggio 202, Inventario persistente di MemoryVision.
+**Snapshot codice aggiornato:** `10d01194c17811cbf21218a64d24d6b13dd2194f` (Passaggio 203).
+**Ultimo passaggio codice:** Passaggio 203, Continuità tra narrazione e azioni fisiche.
+
+## Passaggio 203 — Continuità tra narrazione e azioni fisiche (29-12-2026)
+
+- `isola_conversazione.py` **0.5.68**: aggiunta una direttiva condizionata al system prompt delle sole chat ordinarie con handoff abilitato e strumento disponibile. Quando Isola sceglie davvero un'azione fisica concreta e immediata, deve invocare `richiedi_azione` prima di narrarla come avvenuta. Restano escluse azioni ipotetiche, future, immaginate, mentali, dialogiche, i piccoli gesti espressivi e le azioni compiute da Emi.
+- `isola_controllore.py` **1.8.33**: i rami Pianificatore assente e valutazione fallita comunicano esplicitamente che nessuna azione è stata avviata. Dopo l'avvio, Gemma deve distinguere `IN_CORSO` da `COMPLETATO` usando il registro aggiornato; la posizione cambia soltanto al completamento del passo `muovi`.
+- `isola_pianificatore.py` e `isola_customtkinter.pyw` non modificati: le istruzioni del Planner e lo schema già descrivono origine, immediatezza e intenzione concreta.
+- Nessun filtro sul testo, riconoscitore narrativo o nuova validazione Python. AFK, Giardino delle Possibilità, report AFK, avatar e Ricerca Web restano fuori dalla modifica.
+- Controlli statici mirati: guardia della direttiva, parametri già presenti nello schema dello strumento, esclusione dei turni senza handoff, contesti di mancato avvio, stati operativi e aggiornamento della posizione. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 202 — Inventario persistente di MemoryVision (29-12-2026)
 
