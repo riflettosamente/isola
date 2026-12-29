@@ -757,7 +757,9 @@ class Tools:
                                 record = json.loads(riga)
                             except (json.JSONDecodeError, TypeError):
                                 continue
-                            snapshot = record.get("images") if isinstance(record, dict) else None
+                            if not isinstance(record, dict):
+                                continue
+                            snapshot = record.get("images")
                             if (
                                 record.get("event") == "inventory_check"
                                 and isinstance(snapshot, dict)
