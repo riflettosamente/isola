@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.30
+version: 1.8.31
+
+
+1.8.31 — STANDBY LIMITATO AI SOLI PENSIERI ORDINARI
+  La ricerca Web sospende esclusivamente il flusso dei Pensieri; non cambia
+  la regola generale delle iniziative AFK, che resta indipendente.
 
 1.8.30 — CHIUSURA DELLA RICERCA ALL'USCITA DALLA BIBLIOTECA
   Il tick verifica la stanza effettiva: lasciando Biblioteca conclude la
@@ -3239,7 +3244,7 @@ class Controllore:
         La chat e gli altri gate del Controllore restano invariati.
         Nel Giardino non richiede nuove azioni autonome ordinarie.
         """
-        if self._nel_giardino_operativo() or self._nel_ricerca_web():
+        if self._nel_giardino_operativo():
             return False
         richiesta = getattr(self, "iniziativa", None)
         if richiesta is None or not self._afk_abilitato.is_set():
