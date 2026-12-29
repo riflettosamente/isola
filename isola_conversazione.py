@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.67
+version: 0.5.68
+
+0.5.68 — HANDOFF ESPLICITO DELLE AZIONI FISICHE IMMEDIATE
+  La conversazione distingue la scelta di agire dalla narrazione e passa
+  prima dal Controllore quando Isola decide un gesto fisico concreto.
 
 0.5.67 — INVENTARIO MEMORYVISION SU RICHIESTA E ALL'AVVIO
   Riceve il riepilogo del controllo iniziale nel primo turno e forza lo
@@ -1384,6 +1388,34 @@ class Conversazione:
                 "sempre chi ha scritto o compiuto qualcosa: resoconti di attività "
                 "e decisioni AFK sono registrazioni interne, non battute "
                 "pronunciate in chat."
+            )
+        if (
+            not solo_isola
+            and abilita_handoff_operativo
+            and TOOL_RICHIEDI_AZIONE in self.strumenti
+        ):
+            system += (
+                "\n\n[Azioni fisiche immediate: passaggio operativo]\n"
+                "La decisione di agire resta tua. Se scegli davvero di compiere "
+                "adesso un'azione fisica concreta nel mondo, in particolare uno "
+                "spostamento tra stanze, una sequenza corporea o la manipolazione "
+                "di oggetti, invoca prima lo strumento 'richiedi_azione' con "
+                "origine='isola', immediata=true e una descrizione concreta "
+                "dell'azione che hai scelto. La chiamata consegna una proposta: "
+                "non significa che il gesto sia stato accettato o avviato. "
+                "Non raccontare l'azione come già avvenuta prima di ricevere "
+                "l'esito operativo. Puoi esprimere la tua intenzione, senza "
+                "anticiparne il risultato. Non usare lo strumento per sorridere, "
+                "annuire o altri piccoli gesti espressivi della conversazione, "
+                "né per dialoghi, pensieri, emozioni, ricordi, ipotesi, desideri "
+                "futuri, scene immaginate o azioni che Emi compie da solo. "
+                "Nel turno successivo attieniti al contesto operativo e al "
+                "registro delle azioni: se il gesto non è stato avviato, dillo "
+                "senza fingere che sia avvenuto; se lo stato è IN_CORSO, puoi "
+                "dire che è stato accettato e avviato, ma non completato; "
+                "dichiara il completamento soltanto se il registro indica "
+                "COMPLETATO. La posizione cambia soltanto quando il relativo "
+                "passo 'muovi' risulta completato."
             )
         if autobiografia:
             system += "\n\n" + autobiografia
