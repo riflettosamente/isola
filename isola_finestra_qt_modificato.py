@@ -4326,7 +4326,16 @@ class FinestraQt(QMainWindow):
                 diretto = cartella / richiesto
                 if (Path(richiesto).name == richiesto
                         and diretto.is_file() and diretto.parent == cartella):
-                    self._avatar_fallback = diretto.stem.casefold() == "base"
+                    if diretto.name.casefold() == str(
+                            getattr(self, "_avatar_ultimo_file_tag", "")
+                    ).casefold():
+                        self._avatar_tag_riconosciuti = list(
+                            getattr(self, "_avatar_ultimi_tag", [])
+                        )
+                        self._avatar_fallback = False
+                    else:
+                        self._avatar_tag_riconosciuti = []
+                        self._avatar_fallback = diretto.stem.casefold() == "base"
                     return diretto
                 return None
 
@@ -4579,6 +4588,8 @@ class FinestraQt(QMainWindow):
             ) if len(pari) > 1 else classifiche[0]
             termini_riconosciuti = sorted(voce_scelta[7])
             self._avatar_tag_riconosciuti = termini_riconosciuti
+            self._avatar_ultimi_tag = list(termini_riconosciuti)
+            self._avatar_ultimo_file_tag = scelto.name
             self._avatar_fallback = False
             LOGGER.info(
                 "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
