@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `7bebd9a9906ea1543c0d1c211e99ea446df4f607` (Passaggio 201).
-**Ultimo passaggio codice:** Passaggio 201, Ricerca Web in Biblioteca.
+**Snapshot codice aggiornato:** `9719a56a84c187acb41b67664212616aaf906744` (Passaggio 202).
+**Ultimo passaggio codice:** Passaggio 202, Inventario persistente di MemoryVision.
+
+## Passaggio 202 — Inventario persistente di MemoryVision (29-12-2026)
+
+- `isola_strumento_memoria_visiva.py` **0.7.0**: aggiunto `controlla_nuove_immagini()`. Calcola SHA-256 e dimensione dei file immagine, confronta l'inventario corrente con l'ultimo snapshot valido e rileva aggiunte, rimozioni e modifiche/sostituzioni anche quando il nome resta uguale.
+- `memoryvision.jsonl`: registro append-only nella cartella uploads. Ogni controllo aggiunge timestamp, esito, variazioni e inventario completo. Il primo controllo crea una base storica senza classificare come nuove le immagini già presenti; le righe precedenti non vengono riscritte.
+- Il controllo non apre né analizza i pixel e non modifica immagini o note. Le immagini nuove o modificate restano disponibili per una successiva scelta autonoma di Isola.
+- `isola_customtkinter.pyw` **1.8.79**: esegue il controllo all'avvio, passa il riepilogo al primo turno ordinario con Emi e registra lo strumento `controlla_nuove_immagini_memoryvision`.
+- `isola_conversazione.py` **0.5.67**: riconosce deterministicamente le richieste esplicite di controllo in linguaggio naturale e forza lo strumento dedicato; Gemma riceve il risultato e formula la risposta. Non viene eseguita alcuna osservazione automatica dei pixel.
+- Restano invariati `identify_image`, `check_visual_memories`, il formato delle note .txt e il comportamento delle altre consultazioni visive.
+- Refetch GitHub e controlli statici testuali mirati su versioni, registro, SHA-256, confronto, append-only, primo avvio, consegna del riepilogo e instradamento. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 201 — Ricerca Web in Biblioteca (29-12-2026)
 
