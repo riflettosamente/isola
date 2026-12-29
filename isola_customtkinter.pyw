@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.76
+version: 1.8.77
+
+1.8.77 — STRUMENTI DEDICATI ALLA RICERCA WEB IN BIBLIOTECA
+  Isola può aprire una sessione di ricerca motivata, cercare, leggere pagine,
+  osservare immagini e concludere; ogni passaggio è registrato nell'archivio
+  JSONL esistente e la sessione governa lo standby dei Pensieri.
 
 1.8.76 — PIANI MULTI-PASSO PER LE ATTIVITÀ AFK GENERICHE
   La decisione AFK passa al motore la sequenza scelta da Gemma solo per
@@ -3646,6 +3651,9 @@ def costruisci(
     except Exception:  # noqa: BLE001 — senza strumenti la chat funziona
         LOGGER.exception("Strumento memoria_cognitiva non disponibile")
 
+    _ricercatore_web = None
+    _controllore_ricerca_ref: dict[str, Any] = {"value": None}
+
     # --- 5d. STRUMENTI (Isola — Visione e Web) ---
     # 7 funzioni, tutte SYNC. La ricerca web ha un doppio import
     # nel tool: prova `ddgs` e poi `duckduckgo_search`. Sul PC
@@ -3662,6 +3670,8 @@ def costruisci(
         _vw.valves.VISION_MODEL = llm.model
         # Le richieste multimodali passano dal worker unico, come MemoryVision.
         _vw.llm = llm
+        from isola_ricercatore import RicercatoreWeb
+        _ricercatore_web = RicercatoreWeb(uploads / "isola_web_searches.jsonl")
 
         _strumenti_vw = [
             ("search_web",
@@ -3749,6 +3759,121 @@ def costruisci(
             conversazione.registra_strumento(
                 nome, descrizione, parametri, handler
             )
+            strumenti_registrati.append(nome)
+
+        # La ricerca approfondita è una sessione esplicita, non una semplice
+        # query isolata. I tool dedicati registrano soltanto ciò che Gemma
+        # ha davvero richiesto e ciò che gli strumenti hanno restituito.
+        def _inizia_ricerca_web(motivazione: str, domande: str = "",
+                                utilizzo: str = "") -> str:
+            ctrl = _controllore_ricerca_ref.get("value")
+            if ctrl is None:
+                return "Ricerca Web non disponibile: Controllore non inizializzato."
+            try:
+                from isola_posizioni import leggi_presenza
+                presenza = leggi_presenza(uploads)
+                stanza = str(presenza.isola or "").strip()
+                if stanza.casefold() != "biblioteca":
+                    return (
+                        "Ricerca non avviata: per esplorare il Web devi trovarti "
+                        "fisicamente in Biblioteca. La posizione attuale non è "
+                        "Biblioteca o non è verificabile."
+                    )
+                if not ctrl.entra_ricerca_web():
+                    return "Ricerca non avviata: un altro contesto esclusivo è attivo."
+                try:
+                    stato = _ricercatore_web.inizia(
+                        motivazione, domande, utilizzo, stanza
+                    )
+                except Exception:
+                    ctrl.esci_ricerca_web()
+                    raise
+                return json.dumps(stato, ensure_ascii=False)
+            except Exception as errore:
+                return f"Impossibile avviare la ricerca web: {type(errore).__name__}: {errore}"
+
+        def _cerca_in_ricerca_web(query: str, site_filter: str = "",
+                                  depth: int = 3) -> str:
+            try:
+                if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
+                    return "Avvia prima una sessione con inizia_ricerca_web."
+                risultato = _vw.search_web(query, site_filter, depth, False)
+                _ricercatore_web.registra_ricerca(query, risultato)
+                return risultato
+            except Exception as errore:
+                return f"Ricerca web non riuscita: {type(errore).__name__}: {errore}"
+
+        def _leggi_in_ricerca_web(url: str, max_chars: int = 8000) -> str:
+            try:
+                if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
+                    return "Avvia prima una sessione con inizia_ricerca_web."
+                risultato = _vw.read_web_page(url, max_chars)
+                _ricercatore_web.registra_pagina(url, risultato)
+                return risultato
+            except Exception as errore:
+                return f"Lettura della pagina non riuscita: {type(errore).__name__}: {errore}"
+
+        def _osserva_immagine_ricerca(url: str, domanda: str = "") -> str:
+            try:
+                if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
+                    return "Avvia prima una sessione con inizia_ricerca_web."
+                risultato = _vw.identify_image(url, domanda)
+                _ricercatore_web.registra_osservazione(url, risultato)
+                return risultato
+            except Exception as errore:
+                return f"Osservazione non riuscita: {type(errore).__name__}: {errore}"
+
+        def _concludi_ricerca_web(motivo: str = "") -> str:
+            ctrl = _controllore_ricerca_ref.get("value")
+            try:
+                stato = _ricercatore_web.concludi(motivo)
+                if ctrl is not None:
+                    ctrl.esci_ricerca_web()
+                return json.dumps(stato, ensure_ascii=False)
+            except Exception as errore:
+                return f"Conclusione della ricerca non riuscita: {type(errore).__name__}: {errore}"
+
+        _strumenti_ricerca = [
+            ("inizia_ricerca_web",
+             "Inizia una sessione di esplorazione Web soltanto quando ti trovi "
+             "fisicamente in Biblioteca. Usalo quando hai una curiosità o una "
+             "domanda che vuoi davvero approfondire. I campi devono esprimere "
+             "i tuoi pensieri, non motivazioni ricostruite dal runtime. "
+             "Durante la sessione i Pensieri ordinari vanno automaticamente in standby.",
+             {"motivazione": {"type": "string", "description": "Perché vuoi fare questa ricerca, espresso in prima persona."},
+              "domande": {"type": "string", "description": "Le domande che vuoi esplorare (opzionale)."},
+              "utilizzo": {"type": "string", "description": "Come immagini di utilizzare ciò che scoprirai (opzionale)."}},
+             _inizia_ricerca_web),
+            ("cerca_in_ricerca_web",
+             "Esegue una ricerca all'interno della sessione attiva e registra "
+             "query, risultati, titoli, link e snippet nell'archivio della ricerca.",
+             {"query": {"type": "string", "description": "Cosa vuoi cercare."},
+              "site_filter": {"type": "string", "description": "Dominio opzionale."},
+              "depth": {"type": "integer", "description": "Numero di risultati da restituire."}},
+             _cerca_in_ricerca_web),
+            ("leggi_pagina_in_ricerca_web",
+             "Legge una pagina scelta da te, registra il testo effettivamente "
+             "recuperato e individua le immagini presenti. Le immagini individuate "
+             "non sono ancora osservate: scegli separatamente se analizzarle.",
+             {"url": {"type": "string", "description": "URL della pagina."},
+              "max_chars": {"type": "integer", "description": "Limite del testo (500-20000)."}},
+             _leggi_in_ricerca_web),
+            ("osserva_immagine_in_ricerca_web",
+             "Osserva i pixel di una singola immagine web scelta da te tramite "
+             "Gemma4. Registra come osservazione soltanto un'analisi riuscita. "
+             "Non chiamarlo per immagini soltanto individuate nell'HTML.",
+             {"url": {"type": "string", "description": "URL esatto dell'immagine da osservare."},
+              "domanda": {"type": "string", "description": "Domanda mirata (opzionale)."}},
+             _osserva_immagine_ricerca),
+            ("concludi_ricerca_web",
+             "Conclude la sessione quando hai terminato l'esplorazione o hai "
+             "deciso di fermarti. I Pensieri ordinari potranno riprendere se Emi "
+             "li aveva lasciati attivi.",
+             {"motivo": {"type": "string", "description": "Breve motivo della conclusione (opzionale)."}},
+             _concludi_ricerca_web),
+        ]
+        for nome, descrizione, parametri, handler in _strumenti_ricerca:
+            conversazione.registra_strumento(nome, descrizione, parametri, handler)
             strumenti_registrati.append(nome)
     except Exception:  # noqa: BLE001 — senza strumenti la chat funziona
         LOGGER.exception("Strumento visione_web non disponibile")
@@ -4099,6 +4224,7 @@ def costruisci(
     controllore = Controllore(
         cognizione, conversazione, memoria, azioni=azioni
     )
+    _controllore_ricerca_ref["value"] = controllore
 
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
     # I desideri restano parte della vita cognitiva di Isola:
@@ -4142,6 +4268,7 @@ def costruisci(
         "pianificatore": pianificatore,
         "strumenti": strumenti_registrati,
         "visione_web": _vw,
+        "ricercatore_web": _ricercatore_web,
         "ciclo_ponte": ciclo_ponte,
     }
 
