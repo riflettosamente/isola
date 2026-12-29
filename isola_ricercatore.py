@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.3
+version: 0.1.4
+
+0.1.4 — CONSISTENZA TRA ARCHIVIO E STATO IN MEMORIA
+  Le transizioni persistono l'evento prima di pubblicare il nuovo stato;
+  un errore di append non lascia una sessione bloccata o falsamente conclusa.
 
 0.1.3 — CAMPI COMPATIBILI CON LO STORICO JSONL
   I nuovi eventi mantengono anche i campi legacy source_file, query,
@@ -91,12 +95,16 @@ class RicercatoreWeb:
                 "osservazioni": [],
                 "ultimo_evento": "RICERCA_AVVIATA",
             }
-            self._append("RICERCA_AVVIATA", {
-                "motivazione": motivazione,
-                "domande": self._sessione["domande"],
-                "utilizzo_previsto": self._sessione["utilizzo"],
-                "stanza": self._sessione["stanza"],
-            })
+            try:
+                self._append("RICERCA_AVVIATA", {
+                    "motivazione": motivazione,
+                    "domande": self._sessione["domande"],
+                    "utilizzo_previsto": self._sessione["utilizzo"],
+                    "stanza": self._sessione["stanza"],
+                })
+            except Exception:
+                self._sessione = None
+                raise
             return self.snapshot()
 
     def aggiorna_pensieri(
@@ -113,6 +121,7 @@ class RicercatoreWeb:
             raise ValueError("Il nuovo pensiero della ricerca è vuoto.")
         with self._lock:
             sessione = self._attiva()
+            self._append("PENSIERO_AGGIORNATO", pensiero)
             sessione.setdefault("pensieri", []).append(pensiero)
             if pensiero["motivazione"]:
                 sessione["motivazione"] = pensiero["motivazione"]
@@ -121,7 +130,6 @@ class RicercatoreWeb:
             if pensiero["utilizzo"]:
                 sessione["utilizzo"] = pensiero["utilizzo"]
             sessione["ultimo_evento"] = "PENSIERO_AGGIORNATO"
-            self._append("PENSIERO_AGGIORNATO", pensiero)
             return self.snapshot()
 
     def riepilogo(self) -> dict[str, Any]:
@@ -189,15 +197,15 @@ class RicercatoreWeb:
                         "stato": "TROVATA",
                     }
                     fonti.append(fonte)
-                    sessione["risultati"].append(fonte)
             ricerca = {
                 "timestamp": self._ora(),
                 "query": query,
                 "risultato": risultato,
                 "fonti": fonti,
             }
-            sessione.setdefault("ricerche", []).append(ricerca)
             self._append("RICERCA_ESEGUITA", ricerca)
+            sessione.setdefault("ricerche", []).append(ricerca)
+            sessione["risultati"].extend(fonti)
             sessione["ultimo_evento"] = "RICERCA_ESEGUITA"
             return {"query": query, "fonti": fonti, "risultato": risultato}
 
@@ -228,11 +236,11 @@ class RicercatoreWeb:
         }
         with self._lock:
             sessione = self._attiva()
+            self._append("PAGINA_LETTA", pagina)
             for fonte in sessione["risultati"]:
                 if fonte.get("url") == pagina["url"]:
                     fonte["stato"] = "CONSULTATA"
             sessione["pagine"].append(pagina)
-            self._append("PAGINA_LETTA", pagina)
             sessione["ultimo_evento"] = "PAGINA_LETTA"
             return pagina
 
@@ -249,6 +257,7 @@ class RicercatoreWeb:
                 "descrizione": descrizione,
                 "stato": "OSSERVATA" if riuscita else "OSSERVAZIONE_NON_RIUSCITA",
             }
+            self._append("IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA", osservazione)
             if riuscita:
                 sessione["osservazioni"].append(osservazione)
                 for pagina in reversed(sessione["pagine"]):
@@ -256,25 +265,26 @@ class RicercatoreWeb:
                         if immagine["url"] == url:
                             immagine["stato"] = "OSSERVATA"
                             break
-            self._append("IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA", osservazione)
             sessione["ultimo_evento"] = "IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA"
             return osservazione
 
     def concludi(self, motivo: str = "") -> dict[str, Any]:
         with self._lock:
             sessione = self._attiva()
-            sessione["stato"] = "CONCLUSA"
-            sessione["conclusa_il"] = self._ora()
-            sessione["motivo_conclusione"] = self._testo(motivo, 1000)
-            sessione["ultimo_evento"] = "RICERCA_CONCLUSA"
+            conclusa_il = self._ora()
+            motivo_finale = self._testo(motivo, 1000)
             self._append("RICERCA_CONCLUSA", {
-                "motivo": sessione["motivo_conclusione"],
+                "motivo": motivo_finale,
                 "fonti_trovate": len(sessione["risultati"]),
                 "pagine_consultate": sum(
                     1 for pagina in sessione["pagine"] if pagina["stato"] == "CONSULTATA"
                 ),
                 "immagini_osservate": len(sessione["osservazioni"]),
             })
+            sessione["stato"] = "CONCLUSA"
+            sessione["conclusa_il"] = conclusa_il
+            sessione["motivo_conclusione"] = motivo_finale
+            sessione["ultimo_evento"] = "RICERCA_CONCLUSA"
             return self.snapshot()
 
     def snapshot(self) -> dict[str, Any]:
