@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `798b7ed98f177a79ab2b7eba018601ea6046324e` (Passaggio 204).
+**Snapshot codice aggiornato:** `f891a1564f548a93ab53262c6692aeb32f3fc067` (Passaggio 204).
 **Ultimo passaggio codice:** Passaggio 204, Separazione dei report AFK dalla chat.
 
 ## Passaggio 204 — Separazione dei report AFK dalla chat (29-12-2026)
