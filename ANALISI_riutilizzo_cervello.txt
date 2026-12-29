@@ -1,6 +1,18 @@
-version: 4.98.0
+version: 4.99.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.98.0 — 29-12-2026
+Versione: 4.99.0 — 29-12-2026
+==============================================================
+
+## Passaggio 203 — Continuità tra narrazione e azioni fisiche (29-12-2026)
+
+- `isola_conversazione.py` **0.5.68**: quando è una chat ordinaria, l'handoff operativo è abilitato e `richiedi_azione` è disponibile, il system prompt chiarisce che una scelta fisica concreta e immediata deve passare dallo strumento prima di essere narrata come compiuta. Sono esclusi dialoghi, pensieri, emozioni, ricordi, ipotesi, desideri futuri, scene immaginate, azioni di Emi e piccoli gesti espressivi. La direttiva non si applica ai turni isolati o alla risposta successiva all'handoff.
+- `isola_controllore.py` **1.8.33**: se il Pianificatore manca o la valutazione operativa fallisce, il secondo turno riceve un esito esplicito di mancato avvio. Quando il motore accetta l'attività, il contesto invita Gemma a verificare il registro aggiornato: `IN_CORSO` significa avviata ma non completata; `COMPLETATO` consente di riferire soltanto i passi registrati. La posizione cambia solo al completamento del passo `muovi`.
+- `isola_pianificatore.py` e lo schema dello strumento in `isola_customtkinter.pyw` non sono stati modificati: le istruzioni e i parametri già presenti coprono l'iniziativa fisica di Isola.
+- Nessun riconoscitore Python della narrazione, filtro lessicale o nuova categoria di validazione. Nessuna modifica ad AFK, Giardino delle Possibilità, report AFK, avatar o Ricerca Web.
+- Verificati staticamente il punto di inserimento condizionale, la corrispondenza tra direttiva e schema `richiedi_azione`, i rami di mancato avvio, gli stati `IN_CORSO`/`COMPLETATO` e il vincolo di aggiornamento posizione dopo `muovi`. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+
+==============================================================
+
 ==============================================================
 
 ## Passaggio 202 — Inventario persistente di MemoryVision (29-12-2026)
