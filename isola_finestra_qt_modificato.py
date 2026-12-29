@@ -4228,14 +4228,30 @@ class FinestraQt(QMainWindow):
             return
 
         import html
-        motivazione = html.escape(str(stato.get("motivazione") or ""))
-        domande = html.escape(str(stato.get("domande") or ""))
-        utilizzo = html.escape(str(stato.get("utilizzo") or ""))
+        pensieri_html = []
+        pensieri = stato.get("pensieri") or [{
+            "motivazione": stato.get("motivazione", ""),
+            "domande": stato.get("domande", ""),
+            "utilizzo": stato.get("utilizzo", ""),
+        }]
+        for indice, pensiero in enumerate(pensieri, 1):
+            motivazione = html.escape(str(pensiero.get("motivazione") or ""))
+            domande = html.escape(str(pensiero.get("domande") or ""))
+            utilizzo = html.escape(str(pensiero.get("utilizzo") or ""))
+            data_pensiero = html.escape(str(pensiero.get("timestamp") or ""))
+            blocco = [f"<h3>Riflessione {indice}</h3>"]
+            if motivazione:
+                blocco.append(f"<p><b>Perché sto cercando</b><br>{motivazione}</p>")
+            if domande:
+                blocco.append(f"<p><b>Domande che mi guidano</b><br>{domande}</p>")
+            if utilizzo:
+                blocco.append(f"<p><b>Cosa vorrei farne</b><br>{utilizzo}</p>")
+            if data_pensiero:
+                blocco.append(f"<p><small>{data_pensiero}</small></p>")
+            pensieri_html.append("".join(blocco))
         self.ricerca_pensieri.setHtml(
-            f"<h3>Perché sto cercando</h3><p>{motivazione or '—'}</p>"
-            f"<h3>Domande che mi guidano</h3><p>{domande or '—'}</p>"
-            f"<h3>Cosa vorrei farne</h3><p>{utilizzo or '—'}</p>"
-            f"<p><small>Avviata: {html.escape(str(stato.get('iniziata_il') or ''))}</small></p>"
+            "".join(pensieri_html) if pensieri_html else
+            "<p>Isola non ha ancora registrato una riflessione.</p>"
         )
 
         parti = []
@@ -4259,9 +4275,13 @@ class FinestraQt(QMainWindow):
             for immagine in pagina.get("immagini_individuate") or []:
                 stato_img = str(immagine.get("stato") or "")
                 etichetta_img = "osservata da Gemma4" if stato_img == "OSSERVATA" else "individuata, non ancora osservata"
+                url_immagine = html.escape(str(immagine.get("url") or ""), quote=True)
+                descrizione_immagine = html.escape(str(
+                    immagine.get("alt") or immagine.get("caption") or immagine.get("url") or ""
+                ))
                 parti.append(
                     f"<p><b>Immagine {html.escape(etichetta_img)}</b>: "
-                    f"{html.escape(str(immagine.get('alt') or immagine.get('caption') or immagine.get('url') or ''))}</p>"
+                    f"<a href=\"{url_immagine}\">{descrizione_immagine}</a></p>"
                 )
         for indice, osservazione in enumerate(stato.get("osservazioni") or [], 1):
             url = html.escape(str(osservazione.get("url") or ""), quote=True)
@@ -4285,7 +4305,7 @@ class FinestraQt(QMainWindow):
             viste.add(url)
             titolo_fonte = html.escape(str(voce.get("titolo") or url))
             safe_url = html.escape(url, quote=True)
-            fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>Trovata nei risultati</small></p>")
+            fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>{html.escape(str(voce.get('stato') or 'TROVATA'))}</small></p>")
         for voce in stato.get("pagine") or []:
             url = str(voce.get("url") or "").strip()
             if not url or url in viste:
