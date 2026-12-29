@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.66
+version: 0.5.67
+
+0.5.67 — INVENTARIO MEMORYVISION SU RICHIESTA E ALL'AVVIO
+  Riceve il riepilogo del controllo iniziale nel primo turno e forza lo
+  strumento di inventario quando Emi chiede esplicitamente se ci sono
+  nuove immagini, senza affidarsi alla scelta spontanea di Gemma.
 
 0.5.66 — RITRATTO DEDICATO AI RESOCONTI AFK
   I turni report_afk possono chiamare seleziona_ritratto nella stessa
@@ -546,6 +551,9 @@ class Conversazione:
         # Riferimento volatile all'ultima immagine MemoryVision osservata
         # con successo. Si conserva solo il nome, mai i byte dell'immagine.
         self._ultima_immagine_memoryvision: Optional[str] = None
+        # Riepilogo dell'inventario eseguito all'avvio: viene consegnato
+        # a Isola una sola volta, nel primo turno ordinario con Emi.
+        self.contesto_memoryvision_avvio = ""
 
         # O3: disattivata di default. OWUI Function scrive ancora il file.
         self._proiezione_attiva = bool(proiezione_attiva)
@@ -1343,6 +1351,17 @@ class Conversazione:
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
         )
+        if not solo_isola and self.contesto_memoryvision_avvio:
+            system += (
+                "\n\n[Controllo MemoryVision eseguito all'avvio]\n"
+                + str(self.contesto_memoryvision_avvio).strip()
+                + "\nQueste informazioni descrivono soltanto l'inventario "
+                  "dei file. Non hai ancora osservato le immagini nuove o "
+                  "modificate: puoi scegliere autonomamente se e quali "
+                  "osservare in seguito. Non dichiarare di conoscere il "
+                  "contenuto di immagini non ancora viste."
+            )
+            self.contesto_memoryvision_avvio = ""
         if not solo_isola:
             # Le regole stabili precedono i dati autobiografici variabili:
             # favorisce il riuso del prefisso del prompt tra turni consecutivi.
@@ -1871,6 +1890,30 @@ class Conversazione:
                 target_immagine_turno,
                 "nome esplicito" if immagine_menzionata else "follow-up visivo",
             )
+
+        richiesta_controllo_nuove_immagini = (
+            not solo_isola
+            and "controlla_nuove_immagini_memoryvision" in self.strumenti
+            and bool(re.search(
+                r"\\b(?:controlla|controllare|verifica|verificare|guarda|"
+                r"puoi\\s+controllare|puoi\\s+verificare)\\b"
+                r".{0,100}\\bnuov\\w*\\s+immagin\\w*"
+                r"|\\bci\\s+sono\\b.{0,60}\\bnuov\\w*\\s+immagin\\w*"
+                r"|\\bnuov\\w*\\s+immagin\\w*.{0,50}\\b"
+                r"(?:memoryvision|memoria)\\b",
+                testo, re.IGNORECASE,
+            ))
+        )
+        if richiesta_controllo_nuove_immagini and not target_immagine_turno:
+            richiesta_immagine_forzata = [{
+                "id": f"memoryvision-check-{time.time_ns()}",
+                "type": "function",
+                "function": {
+                    "name": "controlla_nuove_immagini_memoryvision",
+                    "arguments": "{}",
+                },
+            }]
+            LOGGER.info("Controllo esplicito dell'inventario MemoryVision richiesto da Emi")
 
         while tentativi <= MAX_GIRI_STRUMENTI + 1:
             tentativi += 1
