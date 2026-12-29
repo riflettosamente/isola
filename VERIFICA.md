@@ -1,8 +1,16 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `2b65d28578f82c15f4e9654a86ce887489be2f63` (Passaggio 199).
-**Ultimo passaggio codice:** Passaggio 199, dettagli del ritratto nei blob della chat.
+**Snapshot codice aggiornato:** `083932498a9992b7f905e1bd10f29a7a0891f10b` (Passaggio 200).
+**Ultimo passaggio codice:** Passaggio 200, individuazione delle immagini nelle pagine web.
+
+## Passaggio 200 — individuazione delle immagini nelle pagine web (29-12-2026)
+
+- `isola_strumento_visione_web.py` **0.3.8**: aggiunto `_html_extract_images()`, che individua fino a 20 immagini nell'area principale della pagina tramite `src`, `data-src`, `data-original`, `srcset`, ALT e didascalia `figure/figcaption`. Risolve gli URL relativi rispetto alla destinazione finale e deduplica i riferimenti.
+- `read_web_page()` aggiunge una sezione esplicita «IMMAGINI INDIVIDUATE NELLA PAGINA (non ancora osservate)». Non scarica né analizza automaticamente i candidati. Isola può scegliere un URL e passarlo a `identify_image()`; il download mantiene i controlli URL pubblici, redirect, MIME e dimensione già presenti.
+- Compatibilità: la funzione continua a restituire testo; le pagine prive di testo ma con immagini individuabili restituiscono comunque i candidati. Non sono stati modificati gli strumenti MemoryVision né il comportamento delle altre funzioni web.
+- Refetch GitHub del sorgente aggiornato e controlli statici testuali su versione, estrazione, deduplicazione, URL relativi, distinzione individuata/osservata e riuso di `identify_image()`: 8/8 superati.
+- Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio. Il pannello Qt, il coordinatore di ricerca, la registrazione strutturata degli eventi e lo standby dei Pensieri durante la sessione non sono ancora implementati e restano nel seguito del lavoro.
 
 ## Passaggio 199 — dettagli del ritratto nei blob della chat (29-12-2026)
 
