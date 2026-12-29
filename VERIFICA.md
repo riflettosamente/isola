@@ -2,7 +2,14 @@
 
 **Branch:** `main`
 **Snapshot codice aggiornato:** `7322e3b24ad59e9436068065edd494825a6e1e56` (Passaggio 198).
-**Ultimo passaggio codice:** Passaggio 198, piani multi-passo e resoconti AFK generici.
+**Ultimo passaggio codice:** Passaggio 199, dettagli del ritratto nei blob della chat.
+
+## Passaggio 199 — dettagli del ritratto nei blob della chat (29-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.71**: sotto ogni ritratto di Isola vengono mostrati il nome effettivo del file e i termini che il resolver ha realmente riconosciuto nel nome. Nome e tag usano lo stesso verde chiaro `QT_VERDE`; il nome usa un carattere monospace distinto e i tag una resa più compatta.
+- La diagnostica distingue i fallback: quando viene usata l'immagine base o non c'è una corrispondenza sufficiente, l'interfaccia mostra `fallback` e non inventa tag riconosciuti.
+- Le informazioni vengono aggiornate anche quando il ritratto viene deciso dopo l'inizio dello streaming. La selezione, i punteggi, le soglie, la rotazione delle varianti e i nomi file usati dal resolver restano invariati. Nessuna modifica a Gemma4, prompt o archivio immagini.
+- Verifiche statiche testuali e refetch GitHub dopo il commit; non eseguiti test Python, UI o runtime Windows/LM Studio. La resa grafica resta da confermare nell'app locale.
 
 ## Passaggio 198 — piani multi-passo e resoconti AFK generici (29-12-2026)
 
