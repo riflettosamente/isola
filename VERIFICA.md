@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `7322e3b24ad59e9436068065edd494825a6e1e56` (Passaggio 198).
+**Snapshot codice aggiornato:** `fce5f88f97f80537f31c756845567f513efe480a` (Passaggio 199).
 **Ultimo passaggio codice:** Passaggio 199, dettagli del ritratto nei blob della chat.
 
 ## Passaggio 199 — dettagli del ritratto nei blob della chat (29-12-2026)
