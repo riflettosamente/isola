@@ -3830,6 +3830,27 @@ def costruisci(
             except Exception as errore:
                 return f"Osservazione non riuscita: {type(errore).__name__}: {errore}"
 
+        def _aggiorna_pensieri_ricerca_web(
+            motivazione: str = "", domande: str = "", utilizzo: str = ""
+        ) -> str:
+            try:
+                stato = _ricercatore_web.aggiorna_pensieri(
+                    motivazione, domande, utilizzo
+                )
+                return json.dumps({
+                    "stato": stato.get("stato"),
+                    "pensieri": stato.get("pensieri", []),
+                    "ultimo_evento": stato.get("ultimo_evento"),
+                }, ensure_ascii=False)
+            except Exception as errore:
+                return f"Aggiornamento dei pensieri non riuscito: {type(errore).__name__}: {errore}"
+
+        def _stato_ricerca_web() -> str:
+            try:
+                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
+            except Exception as errore:
+                return f"Stato della ricerca non disponibile: {type(errore).__name__}: {errore}"
+
         def _concludi_ricerca_web(motivo: str = "") -> str:
             ctrl = _controllore_ricerca_ref.get("value")
             try:
@@ -3841,6 +3862,21 @@ def costruisci(
                 return f"Conclusione della ricerca non riuscita: {type(errore).__name__}: {errore}"
 
         _strumenti_ricerca = [
+            ("stato_ricerca_web",
+             "Recupera lo stato compatto della sessione attiva o dell'ultima "
+             "ricerca: pensieri espressi, fonti, pagine consultate, immagini "
+             "individuate e osservazioni realmente eseguite. Usalo per riprendere "
+             "un'esplorazione senza ripetere passaggi già svolti.",
+             {}, _stato_ricerca_web),
+            ("aggiorna_pensieri_ricerca_web",
+             "Registra una nuova riflessione autentica che hai formulato durante "
+             "l'esplorazione. Usalo quando cambiano le tue domande, la motivazione "
+             "o il modo in cui vorresti utilizzare ciò che stai scoprendo. Non "
+             "riempire i campi con deduzioni del runtime.",
+             {"motivazione": {"type": "string", "description": "Nuova motivazione o riflessione (opzionale)."},
+              "domande": {"type": "string", "description": "Nuove domande o curiosità (opzionale)."},
+              "utilizzo": {"type": "string", "description": "Nuovo possibile utilizzo delle scoperte (opzionale)."}},
+             _aggiorna_pensieri_ricerca_web),
             ("inizia_ricerca_web",
              "Inizia una sessione di esplorazione Web soltanto quando ti trovi "
              "fisicamente in Biblioteca. Usalo quando hai una curiosità o una "
