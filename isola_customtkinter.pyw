@@ -4268,6 +4268,8 @@ def costruisci(
         cognizione, conversazione, memoria, azioni=azioni
     )
     _controllore_ricerca_ref["value"] = controllore
+    if _ricercatore_web is not None:
+        controllore.chiudi_ricerca_web = _concludi_ricerca_web
 
     # --- 5g. DESIDERI: PUBBLICAZIONE AUTOMATICA IN CHAT RIMOSSA ---
     # I desideri restano parte della vita cognitiva di Isola:
