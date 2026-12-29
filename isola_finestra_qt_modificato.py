@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.74
+version: 1.8.75
+
+1.8.75 — RIFERIMENTI DIRETTI ALLE IMMAGINI NEL PANNELLO FONTI
+  Le immagini individuate nelle pagine compaiono anche tra i riferimenti,
+  con stato distinto tra semplice individuazione e osservazione dei pixel.
 
 1.8.74 — STORICO DEI PENSIERI E QUERY NELLA RICERCA WEB
   Il pannello mostra le riflessioni successive, le query effettive e gli
@@ -4317,6 +4321,22 @@ class FinestraQt(QMainWindow):
             titolo_fonte = html.escape(str(voce.get("titolo") or url))
             safe_url = html.escape(url, quote=True)
             fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>{html.escape(str(voce.get('stato') or 'consultazione registrata'))}</small></p>")
+        for pagina in stato.get("pagine") or []:
+            for immagine in pagina.get("immagini_individuate") or []:
+                url = str(immagine.get("url") or "").strip()
+                if not url or url in viste:
+                    continue
+                viste.add(url)
+                safe_url = html.escape(url, quote=True)
+                stato_immagine = (
+                    "Immagine osservata da Gemma4"
+                    if immagine.get("stato") == "OSSERVATA"
+                    else "Immagine individuata, non ancora osservata"
+                )
+                fonti.append(
+                    f"<p><a href=\"{safe_url}\">Immagine della pagina</a>"
+                    f"<br><small>{html.escape(stato_immagine)}</small></p>"
+                )
         self.ricerca_fonti.setHtml(
             "".join(fonti) if fonti else "<p>Nessuna fonte registrata finora.</p>"
         )
