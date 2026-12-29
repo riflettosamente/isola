@@ -13,8 +13,6 @@ Versione: 4.99.0 — 29-12-2026
 
 ==============================================================
 
-==============================================================
-
 ## Passaggio 202 — Inventario persistente di MemoryVision (29-12-2026)
 
 - `isola_strumento_memoria_visiva.py` **0.7.0**: aggiunto `controlla_nuove_immagini()`. Calcola SHA-256 e dimensione dei file immagine, confronta l'inventario corrente con l'ultimo snapshot valido e rileva aggiunte, rimozioni e modifiche/sostituzioni anche quando il nome resta uguale.
