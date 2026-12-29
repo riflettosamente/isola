@@ -1,4 +1,5 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
+version: 0.1.1
 
 Il modulo non decide cosa cercare: conserva le intenzioni espresse da Gemma4,
 i risultati realmente ottenuti, le pagine lette e le osservazioni dei pixel.
@@ -64,6 +65,12 @@ class RicercatoreWeb:
                 "domande": self._testo(domande, 3000),
                 "utilizzo": self._testo(utilizzo, 2000),
                 "stanza": self._testo(stanza, 80) or "Biblioteca",
+                "pensieri": [{
+                    "timestamp": self._ora(),
+                    "motivazione": motivazione,
+                    "domande": self._testo(domande, 3000),
+                    "utilizzo": self._testo(utilizzo, 2000),
+                }],
                 "risultati": [],
                 "pagine": [],
                 "osservazioni": [],
@@ -76,6 +83,65 @@ class RicercatoreWeb:
                 "stanza": self._sessione["stanza"],
             })
             return self.snapshot()
+
+    def aggiorna_pensieri(
+        self, motivazione: str = "", domande: str = "", utilizzo: str = ""
+    ) -> dict[str, Any]:
+        """Registra un nuovo pensiero espresso da Isola durante l'esplorazione."""
+        pensiero = {
+            "timestamp": self._ora(),
+            "motivazione": self._testo(motivazione, 2000),
+            "domande": self._testo(domande, 3000),
+            "utilizzo": self._testo(utilizzo, 2000),
+        }
+        if not any(pensiero[k] for k in ("motivazione", "domande", "utilizzo")):
+            raise ValueError("Il nuovo pensiero della ricerca è vuoto.")
+        with self._lock:
+            sessione = self._attiva()
+            sessione.setdefault("pensieri", []).append(pensiero)
+            if pensiero["motivazione"]:
+                sessione["motivazione"] = pensiero["motivazione"]
+            if pensiero["domande"]:
+                sessione["domande"] = pensiero["domande"]
+            if pensiero["utilizzo"]:
+                sessione["utilizzo"] = pensiero["utilizzo"]
+            sessione["ultimo_evento"] = "PENSIERO_AGGIORNATO"
+            self._append("PENSIERO_AGGIORNATO", pensiero)
+            return self.snapshot()
+
+    def riepilogo(self) -> dict[str, Any]:
+        """Restituisce il contesto compatto necessario a riprendere la sessione."""
+        with self._lock:
+            if self._sessione is None:
+                return {"stato": "INATTIVA"}
+            s = self._sessione
+            return {
+                "id": s["id"],
+                "stato": s["stato"],
+                "motivazione": s["motivazione"],
+                "domande": s["domande"],
+                "utilizzo": s["utilizzo"],
+                "pensieri": list(s.get("pensieri") or []),
+                "fonti": [
+                    {k: voce.get(k, "") for k in ("titolo", "url", "snippet", "stato")}
+                    for voce in s["risultati"]
+                ],
+                "pagine": [
+                    {
+                        "titolo": p.get("titolo", ""),
+                        "url": p.get("url", ""),
+                        "stato": p.get("stato", ""),
+                        "immagini": [
+                            {"url": i.get("url", ""), "alt": i.get("alt", ""),
+                             "stato": i.get("stato", "")}
+                            for i in p.get("immagini_individuate", [])
+                        ],
+                    }
+                    for p in s["pagine"]
+                ],
+                "osservazioni": list(s["osservazioni"]),
+                "ultimo_evento": s["ultimo_evento"],
+            }
 
     def _attiva(self) -> dict[str, Any]:
         if not self._sessione or self._sessione.get("stato") != "IN_CORSO":
