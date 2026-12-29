@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.27
+version: 1.8.28
+
+1.8.28 — STANDBY DEI PENSIERI DURANTE LA RICERCA WEB
+  Il contesto di ricerca in Biblioteca sospende i Pensieri ordinari,
+  preservando la preferenza manuale ON/OFF e riattivandoli all'uscita.
 
 1.8.27 — RESOCONTI FEDELI DEI PIANI AFK MULTI-PASSO
   I report generici distinguono i passi completati da quelli non eseguiti.
@@ -1030,6 +1034,9 @@ class Controllore:
         # Giardino, indipendente dagli episodi AFK del motore delle azioni.
         # Resta impostato anche quando il racconto viene messo in pausa.
         self._contesto_giardino = threading.Event()
+        # Contesto esclusivo della ricerca web in Biblioteca: non dipende
+        # dalla pagina Qt e conserva separata la preferenza manuale dei Pensieri.
+        self._contesto_ricerca_web = threading.Event()
         self._mx_attivita_giardino = threading.Lock()
         # Serializza l'autorizzazione delle scritture del Giardino con
         # la pubblicazione dell'arrivo di un messaggio di Emi.
@@ -3033,7 +3040,7 @@ class Controllore:
         # AFK di Isola resta attivo, il flusso ordinario dei Pensieri è
         # sospeso. Il controllo usa lo stato reale del motore, non la pagina
         # Qt selezionata né il solo stato del racconto.
-        if self._nel_giardino_operativo():
+        if self._nel_giardino_operativo() or self._nel_ricerca_web():
             return False
         # --- PENSIERO AUTONOMO ---
         # Questi due gate riguardano SOLO la generazione dei Pensieri.
@@ -3359,6 +3366,7 @@ class Controllore:
             self._chiuso.is_set()
             or not self._pensieri_richiesti.is_set()
             or self._nel_giardino_operativo()
+            or self._nel_ricerca_web()
         ):
             self._pensieri_abilitati.clear()
             return
@@ -3396,6 +3404,29 @@ class Controllore:
             not in {"COMPLETATO", "ANNULLATO"}
         )
 
+    @property
+    def ricerca_web_operativa(self) -> bool:
+        """True per tutta la durata della sessione di ricerca in Biblioteca."""
+        return self._nel_ricerca_web()
+
+    def _nel_ricerca_web(self) -> bool:
+        return self._contesto_ricerca_web.is_set()
+
+    def entra_ricerca_web(self) -> bool:
+        """Sospende i Pensieri senza modificare la preferenza manuale di Emi."""
+        with self._mx_attivita_giardino:
+            if self._chiuso.is_set() or self._nel_giardino_operativo():
+                return False
+            self._contesto_ricerca_web.set()
+            self._pensieri_abilitati.clear()
+            return True
+
+    def esci_ricerca_web(self) -> None:
+        """Rilascia il contesto di ricerca e ripristina i Pensieri se richiesti."""
+        with self._mx_attivita_giardino:
+            self._contesto_ricerca_web.clear()
+            self._riattiva_pensieri_se_consentito()
+
     def imposta_pensieri_abilitati(self, abilitati: bool) -> None:
         """Imposta la preferenza manuale e aggiorna lo stato effettivo."""
         # La stessa sezione critica protegge ON/OFF manuale e le transizioni
@@ -3426,6 +3457,7 @@ class Controllore:
             not self._pensieri_abilitati.is_set()
             or self.cognizione.chat_attiva
             or self._nel_giardino_operativo()
+            or self._nel_ricerca_web()
         )
 
     def _prossimo_trigger(self) -> tuple[str, Optional[int]]:
@@ -3459,7 +3491,8 @@ class Controllore:
                 cancel_check=self._annulla,
             )
             if (esito and self._pensieri_abilitati.is_set()
-                    and not self._nel_giardino_operativo()):
+                    and not self._nel_giardino_operativo()
+                    and not self._nel_ricerca_web()):
                 self._coda_pensieri.put(esito)
                 self._conferma_trigger_ripresa(sequenza_ripresa)
         except Exception:  # noqa: BLE001
@@ -3473,7 +3506,7 @@ class Controllore:
         presi: list[tuple] = []
         # Durante il Giardino i pensieri già pronti restano in coda:
         # non vengono mostrati né consumati, e tornano disponibili all'uscita.
-        if self._nel_giardino_operativo():
+        if self._nel_giardino_operativo() or self._nel_ricerca_web():
             return presi
         if not self._pensieri_abilitati.is_set():
             while True:
@@ -4643,6 +4676,7 @@ class Controllore:
             "pensieri_abilitati": self._pensieri_abilitati.is_set(),
             "pensieri_richiesti": self._pensieri_richiesti.is_set(),
             "giardino_operativo": self._nel_giardino_operativo(),
+            "ricerca_web_operativa": self._nel_ricerca_web(),
             "in_coda": self._coda_pensieri.qsize(),
             "attesa_riposo_s": round(self._attesa_riposo, 1),
             "pausa_pensiero_ms": list(self._pausa),
