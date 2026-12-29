@@ -802,12 +802,21 @@ class Tools:
                     os.fsync(archivio.fileno())
 
             if inizializzazione:
+                nomi = sorted(immagini, key=str.casefold)
+                elenco = ", ".join(nomi[:60])
+                if len(nomi) > 60:
+                    elenco += f", ... e altre {len(nomi) - 60}"
+                dettaglio = (
+                    f" File disponibili: {elenco}."
+                    if elenco else " L'archivio è attualmente vuoto."
+                )
                 return (
                     "MEMORYVISION: inventario iniziale registrato. "
                     f"Sono presenti {len(immagini)} immagini. "
                     "Non esisteva un inventario precedente, quindi non è possibile "
-                    "stabilire quali fossero state aggiunte prima di questo primo controllo. "
-                    "Nessuna immagine è stata osservata durante la verifica."
+                    "stabilire quali fossero state aggiunte prima di questo primo controllo."
+                    + dettaglio
+                    + " Nessuna immagine è stata osservata durante la verifica."
                 )
 
             parti = [
