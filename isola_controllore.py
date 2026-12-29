@@ -1,9 +1,9 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.33
+version: 1.8.34
 
 
-1.8.33 — ESITO ESPLICITO DEGLI HANDOFF NON AVVIATI
+1.8.34 — SOPPRESSIONE DEI REPORT AUTOMATICI AFK
   La chat riceve un esito chiaro quando manca il Pianificatore o la
   valutazione operativa fallisce; l'avvio non viene confuso col completamento.
 
@@ -671,7 +671,6 @@ from isola_posizioni import (
     avviso_blocco,
     leggi_presenza,
     contesto_presenza,
-    leggi_interazione_corporea,
 )
 # 0.8.0 — stato residuo dell'attivita' condivisa: il file e' scritto dal
 # motore azioni, qui si legge e si toglie la chiave. Un solo
@@ -1131,12 +1130,6 @@ class Controllore:
         # Una sola voce alla volta: controllo e prenotazione atomici.
         self._mx_voce = threading.Lock()
         self._voce_in_corso = threading.Event()
-        # Coda e prenotazioni condivise fra tick, thread chat e worker voce.
-        self._mx_report = threading.Lock()
-        self._report_tempo_libero_pendenti: dict[str, str] = {}
-        self._report_tempo_libero_in_corso: set[str] = set()
-        # La rimozione dalla coda non deve cancellare la prova della consegna.
-        self._report_tempo_libero_consegnati: set[str] = set()
         self.afk: Optional[dict] = None
         self.prenota_pianificatore: Optional[Callable[[], bool]] = None
         self.rilascia_pianificatore: Optional[Callable[[], None]] = None
@@ -1547,7 +1540,7 @@ class Controllore:
 
         if not sola_consultazione:
             self._salva_resoconto(episodio_finale)
-        self._aggiorna_stato_afk_report(identificativo, "interrotta")
+        self._aggiorna_stato_afk(identificativo, "interrotta")
         LOGGER.info("consultazione AFK Giardino %s interrotta: %s",
                     identificativo[:12], str(reason or "")[:120])
         return True
@@ -1829,9 +1822,8 @@ class Controllore:
         #     ne' la generazione della voce.
         if evento is None or not evento.ok:
             return
-        # Gli avvii e i passi intermedi delle iniziative autonome
-        # restano silenti. Alla conclusione, gli episodi AFK hanno invece
-        # un resoconto dedicato, accodato da _salva_resoconto().
+        # Le iniziative autonome restano silenti in chat. Gli esiti reali
+        # sono conservati nel resoconto operativo SQLite e nel TAB AZIONI.
         parla = self._parla_in_chat(episodio)
         episode_id = str((episodio or {}).get("id") or "")
         episodi_memoryvision = self.__dict__.get("_episodi_memoryvision", set())
@@ -1976,20 +1968,8 @@ class Controllore:
                 "episode_id": str(episode_id or ""),
                 "precedente_episode_id": precedente_id,
             }
-            # Congela i dati mostrati nel TAB AZIONE sullo stesso episodio.
-            # Il report non potrà leggere una decisione AFK successiva.
-            if episode_id:
-                episodio_report = getattr(
-                    getattr(self, "azioni", None), "episode", None
-                )
-                if (isinstance(episodio_report, dict)
-                        and str(episodio_report.get("id") or "") == str(episode_id)):
-                    episodio_report["report_afk_decisione"] = str(decisione or "")
-                    episodio_report["report_afk_attivita"] = str(attivita or "")
-                    episodio_report["report_afk_frase"] = str(frase or "")
-                    episodio_report["report_afk_motivazione"] = str(motivazione or "")
-                    episodio_report["report_afk_stato_avvio"] = stato
-                    episodio_report["report_afk_causa_tecnica"] = str(causa_tecnica or "")
+            # La decisione mostrata nel TAB AZIONE resta nello stato AFK
+            # e nel record operativo, senza preparare un messaggio di report.
 
     def _risposte(self) -> set:
         """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
@@ -2238,7 +2218,7 @@ class Controllore:
                 label="Isola", testo=testo, origine="azione", riga=None,
             )
             if str(episodio.get("type") or "").upper() == "AFK":
-                self._aggiorna_stato_afk_report(
+                self._aggiorna_stato_afk(
                     episode_id,
                     "attività completata" if stato == "COMPLETATO"
                     else "attività interrotta",
@@ -2252,444 +2232,7 @@ class Controllore:
                         str(episodio.get("id") or "")[:12], stato)
         except Exception:  # noqa: BLE001 — mai bloccare il ciclo azioni
             LOGGER.exception("Resoconto azione non salvato")
-        finally:
-            # La consegna in chat è indipendente dalla persistenza SQLite:
-            # un errore di archivio non deve cancellare il racconto dell'esito
-            # che il motore ha comunque registrato nell'episodio.
-            try:
-                self._pubblica_report_tempo_libero(episodio)
-            except Exception:  # noqa: BLE001 — il report non blocca le azioni
-                LOGGER.exception("Pubblicazione report Tempo Libero fallita")
 
-    def _pubblica_report_tempo_libero(self, episodio: dict) -> None:
-        """Accoda una sintesi della decisione del TAB AZIONE e dell'esito reale."""
-        if not isinstance(episodio, dict):
-            return
-        if (str(episodio.get("type") or "").upper() != "AFK"
-                or str(episodio.get("requester") or "").lower() != "isola"):
-            return
-        stato = str(episodio.get("status") or "")
-        if stato not in ("COMPLETATO", "ANNULLATO"):
-            return
-        episode_id = str(episodio.get("id") or "")
-        if not episode_id or episodio.get("_report_tempo_libero_avviato"):
-            return
-        if self._chiuso.is_set():
-            return
-        if episodio.get("consultazione_giardino_interrotta"):
-            risultato_persistito = episodio.get("risultato_giardino")
-            if not (
-                isinstance(risultato_persistito, dict)
-                and risultato_persistito.get("completata") is True
-            ):
-                LOGGER.info(
-                    "Report AFK Giardino omesso: consultazione interrotta senza risultato persistito (%s)",
-                    episode_id[:12],
-                )
-                return
-        # Un episodio Giardino può terminare il passo Qt prima che il
-        # worker abbia finito la lettura. Non accodare il report finché
-        # il contesto è aperto o la decisione non è stata congelata.
-        if str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino":
-            contesto_giardino = getattr(self, "_contesto_giardino", None)
-            if contesto_giardino is not None and contesto_giardino.is_set():
-                return
-        piano = episodio.get("plan") or []
-        primo_passo = piano[0] if piano and isinstance(piano[0], dict) else {}
-        # La fonte primaria è lo snapshot della decisione già mostrata nel
-        # TAB AZIONE, non una ricostruzione indipendente dai soli metadati
-        # dell'episodio. I fallback mantengono leggibili gli episodi storici.
-        obiettivo = _clip_testo(
-            episodio.get("report_afk_attivita")
-            or episodio.get("goal")
-            or primo_passo.get("display"),
-            1200,
-        )
-        frase = _clip_testo(
-            episodio.get("report_afk_frase")
-            or episodio.get("frase_afk") or primo_passo.get("display") or "",
-            1200,
-        )
-        motivazione = _clip_testo(
-            episodio.get("report_afk_motivazione") or "", 1200
-        )
-        stato_avvio = _clip_testo(
-            episodio.get("report_afk_stato_avvio") or "attività avviata", 160
-        )
-        if not obiettivo:
-            if str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino":
-                LOGGER.warning(
-                    "Report Giardino non accodato: episodio %s privo di obiettivo "
-                    "e di passi descrittivi",
-                    episode_id[:12],
-                )
-            return
-        decisione = str(
-            episodio.get("report_afk_decisione")
-            or episodio.get("decisione_afk")
-            or ("condivisa" if episodio.get("condivisa") else "tempo_libero")
-        )
-        esito = "completata" if stato == "COMPLETATO" else "interrotta"
-        stato_giardino_iniziale = episodio.get("consultazione_giardino")
-        stato_giardino_iniziale = (
-            str(stato_giardino_iniziale.get("stato") or "").upper()
-            if isinstance(stato_giardino_iniziale, dict) else ""
-        )
-        lavoro_giardino_fallito = stato_giardino_iniziale in {
-            "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE",
-            "CONSULTAZIONE_NON_DISPONIBILE",
-            "VALUTAZIONE_NON_DISPONIBILE",
-            "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE",
-            "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE",
-            "AUTOVALUTAZIONE_NON_DISPONIBILE",
-            "RIELABORAZIONE_NON_VALIDATA",
-            "RIELABORAZIONE_NON_DISPONIBILE",
-            "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE",
-            "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE",
-            "REVISIONE_MANOSCRITTO_NON_DISPONIBILE",
-            "IDEAZIONE_RACCONTO_NON_DISPONIBILE",
-            "VALIDAZIONE_FINALE_NON_DISPONIBILE",
-            "PRIMO_PASSAGGIO_NON_DISPONIBILE",
-            "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE",
-            "AUTORILETTURA_RACCONTO_NON_DISPONIBILE",
-            "SCRITTURA_NON_VALIDATA",
-        }
-        parti = [
-            "[Decisione autonoma già registrata e mostrata nel TAB AZIONE]",
-            "Tipo di decisione: "
-            + ("attività condivisa" if decisione == "condivisa"
-               else "tempo libero") + ".",
-            "Attività scelta: " + obiettivo + ".",
-            "Stato di avvio mostrato nel TAB AZIONE: " + stato_avvio + ".",
-        ]
-        if frase:
-            parti.append("Frase di Isola mostrata nel TAB AZIONE: " + frase)
-        if motivazione:
-            parti.append("Motivazione registrata per la decisione: " + motivazione)
-        if str(episodio.get("attivita_tipo") or "").strip().lower() != "giardino":
-            passi_piano = episodio.get("plan") or []
-            indice_corrente = episodio.get("current_index", 0)
-            if not isinstance(indice_corrente, int) or isinstance(indice_corrente, bool):
-                indice_corrente = 0
-            indice_corrente = max(0, min(indice_corrente, len(passi_piano)))
-            def _descrizioni_passi(voci):
-                descrizioni = []
-                for voce in voci:
-                    if not isinstance(voce, dict):
-                        continue
-                    testo_passo = _clip_testo(voce.get("display"), 280)
-                    if testo_passo:
-                        descrizioni.append(testo_passo)
-                return descrizioni
-            completati = _descrizioni_passi(passi_piano[:indice_corrente])
-            non_eseguiti = _descrizioni_passi(passi_piano[indice_corrente:])
-            if completati:
-                parti.append(
-                    "Passi effettivamente completati dal motore, nell'ordine:\n- "
-                    + "\n- ".join(completati)
-                )
-            if non_eseguiti:
-                parti.append(
-                    "Passi rimasti non eseguiti, da non raccontare come fatti:\n- "
-                    + "\n- ".join(non_eseguiti)
-                )
-            if not completati and stato == "COMPLETATO":
-                parti.append(
-                    "Il motore ha concluso l'episodio senza registrare passi completati."
-                )
-        if lavoro_giardino_fallito:
-            parti.append(
-                "Il passo operativo è terminato, ma il lavoro nel Giardino non è stato completato."
-            )
-        else:
-            parti.append(f"Esito effettivo dell'episodio: {esito}.")
-        # Il risultato del worker distingue una nuova suggestione salvata
-        # dalla lettura di un materiale già presente nell'archivio.
-        consultazione = episodio.get("risultato_giardino")
-        if (isinstance(consultazione, dict)
-                and consultazione.get("completata") is True):
-            tipo_risultato = str(consultazione.get("tipo_risultato") or "").upper()
-            titolo_materiale = _clip_testo(consultazione.get("titolo"), 240)
-            if tipo_risultato == "SUGGESTIONE_CREATA":
-                parti.append(
-                    "Nuova suggestione effettivamente creata e salvata nel Giardino"
-                    + (f": {titolo_materiale}" if titolo_materiale else "")
-                    + "."
-                )
-            elif tipo_risultato in {"CREAZIONE_SENSAZIONE", "AGGIORNAMENTO_SENSAZIONE"}:
-                azione_appunto = (
-                    "aggiornato" if tipo_risultato == "AGGIORNAMENTO_SENSAZIONE"
-                    else "creato"
-                )
-                parti.append(
-                    f"Appunto personale {azione_appunto} e conservato nel Registro delle Sensazioni"
-                    + (f": {titolo_materiale}" if titolo_materiale else "")
-                    + "."
-                )
-            elif tipo_risultato == "IMMAGINE_ANNOTATA":
-                parti.append(
-                    "Immagine osservata e annotata; descrizione visiva e impressione personale"
-                    " sono state conservate"
-                    + (f": {titolo_materiale}" if titolo_materiale else "")
-                    + "."
-                )
-            elif tipo_risultato == "LAVORO_NARRATIVO":
-                parti.append(
-                    "Lavoro narrativo effettivamente salvato nel Giardino"
-                    + (f": {titolo_materiale}" if titolo_materiale else "")
-                    + "."
-                )
-            else:
-                tipo_materiale = _clip_testo(consultazione.get("materiale"), 40)
-                estratto = _clip_testo_multilinea(
-                    consultazione.get("dettagli") or consultazione.get("contenuto"), 1600
-                )
-                if tipo_materiale or titolo_materiale or estratto:
-                    parti.append(
-                        "Materiale effettivamente letto nel Giardino: "
-                        + (tipo_materiale or "materiale testuale")
-                        + (f" — {titolo_materiale}" if titolo_materiale else "")
-                        + "."
-                    )
-                    if estratto:
-                        parti.append(
-                            "Estratto del contenuto realmente consultato:\n" + estratto
-                        )
-            lavoro_narrativo = _clip_testo_multilinea(
-                consultazione.get("lavoro_narrativo"), 2000
-            )
-            if lavoro_narrativo:
-                parti.append(
-                    "Lavoro narrativo effettivamente svolto nel Giardino, "
-                    "distinto dal materiale letto e dalla decisione iniziale:\n"
-                    + lavoro_narrativo
-                )
-        else:
-            stato_giardino = episodio.get("consultazione_giardino")
-            if isinstance(stato_giardino, dict):
-                stato_consultazione = str(stato_giardino.get("stato") or "").upper()
-                if stato_consultazione in {
-                    "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE",
-                    "CONSULTAZIONE_NON_DISPONIBILE",
-                    "VALUTAZIONE_NON_DISPONIBILE",
-                    "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE",
-                    "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE",
-                    "AUTOVALUTAZIONE_NON_DISPONIBILE",
-                    "RIELABORAZIONE_NON_VALIDATA",
-                    "RIELABORAZIONE_NON_DISPONIBILE",
-                    "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE",
-                    "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE",
-                    "REVISIONE_MANOSCRITTO_NON_DISPONIBILE",
-                    "IDEAZIONE_RACCONTO_NON_DISPONIBILE",
-                    "VALIDAZIONE_FINALE_NON_DISPONIBILE",
-                    "PRIMO_PASSAGGIO_NON_DISPONIBILE",
-                    "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE",
-                    "AUTORILETTURA_RACCONTO_NON_DISPONIBILE",
-                    "SCRITTURA_NON_VALIDATA",
-                }:
-                    dettaglio_giardino = _clip_testo(
-                        stato_giardino.get("dettaglio"), 700
-                    )
-                    messaggi_fallimento = {
-                        "CREAZIONE_SUGGESTIONE_NON_DISPONIBILE":
-                            "La creazione della nuova suggestione nel Giardino non è stata completata.",
-                        "CONSULTAZIONE_NON_DISPONIBILE":
-                            "La consultazione del materiale nel Giardino non è stata completata.",
-                        "VALUTAZIONE_NON_DISPONIBILE":
-                            "La valutazione del materiale nel Giardino non è stata completata.",
-                        "ANNOTAZIONE_SENSAZIONE_NON_DISPONIBILE":
-                            "L'annotazione nel Registro delle Sensazioni non è stata completata.",
-                        "OSSERVAZIONE_IMMAGINE_NON_DISPONIBILE":
-                            "L'osservazione dell'immagine nel Giardino non è stata completata.",
-                        "AUTOVALUTAZIONE_NON_DISPONIBILE":
-                            "L'autovalutazione del manoscritto non è stata completata.",
-                        "RIELABORAZIONE_NON_VALIDATA":
-                            "La rielaborazione della suggestione non ha superato la validazione.",
-                        "RIELABORAZIONE_NON_DISPONIBILE":
-                            "La rielaborazione della suggestione non è stata completata.",
-                        "VALUTAZIONE_NOTA_EMI_NON_DISPONIBILE":
-                            "La valutazione della nota di Emi non è stata completata.",
-                        "RILETTURA_COMPARATIVA_RACCONTO_NON_DISPONIBILE":
-                            "La rilettura comparativa del racconto non è stata completata.",
-                        "REVISIONE_MANOSCRITTO_NON_DISPONIBILE":
-                            "La revisione del manoscritto non è stata completata.",
-                        "IDEAZIONE_RACCONTO_NON_DISPONIBILE":
-                            "L'ideazione del racconto non è stata completata.",
-                        "VALIDAZIONE_FINALE_NON_DISPONIBILE":
-                            "La validazione finale del racconto non è stata completata.",
-                        "PRIMO_PASSAGGIO_NON_DISPONIBILE":
-                            "La scrittura del primo passaggio non è stata completata.",
-                        "RIFLESSIONE_AUTORIALE_NON_DISPONIBILE":
-                            "La riflessione autoriale non è stata completata.",
-                        "AUTORILETTURA_RACCONTO_NON_DISPONIBILE":
-                            "L'autorilettura del racconto non è stata completata.",
-                        "SCRITTURA_NON_VALIDATA":
-                            "Il passaggio narrativo non ha superato i controlli.",
-                    }
-                    parti.append(messaggi_fallimento[stato_consultazione])
-                    if dettaglio_giardino:
-                        parti.append("Motivo registrato: " + dettaglio_giardino)
-        parti.append(
-            "Scrivi a Emi una sintesi colloquiale in prima persona di questa "
-            "decisione, come un breve messaggio di chat. La sintesi deve "
-            "rispecchiare la scelta, l'attività, la frase e la motivazione "
-            "registrate nel TAB AZIONE. Se è presente il materiale del Giardino, "
-            "menziona il tipo, il titolo e il contenuto effettivamente letto soltanto "
-            "quando è stato davvero consultato; se è stato conservato un appunto personale "
-            "o annotata un'immagine, riferisci quel risultato come lavoro svolto, non come "
-            "materiale letto. Se invece è stata creata una nuova suggestione, riferisci "
-            "che è stata salvata, senza confonderla con la decisione iniziale e senza "
-            "attribuire a Isola contenuti non presenti nei dati registrati. Se è presente un lavoro narrativo "
-            "effettivamente svolto, riferisci anche progetto creato, ideazione salvata "
-            "e primo passaggio scritto soltanto quando risultano registrati. "
-            "Mantieni distinto il lavoro svolto dal materiale letto. Non formulare una nuova decisione "
-            "e non aggiungere fatti, motivazioni, emozioni o dettagli assenti. "
-            "Distingui lo stato di avvio dall'esito finale. L'episodio è un avanzamento narrativo "
-            "simulato: non presentarlo come prova di movimento fisico, cambio "
-            "di stanza o contatto corporeo."
-        )
-        contesto = "\n".join(parti)
-        with self._mx_report:
-            if (episode_id in self._report_tempo_libero_consegnati
-                    or episode_id in self._report_tempo_libero_pendenti
-                    or episode_id in self._report_tempo_libero_in_corso):
-                return
-            self._report_tempo_libero_pendenti[episode_id] = contesto
-        self._aggiorna_stato_afk_report(episode_id, "report in attesa")
-        avviato_id = self._invia_report_tempo_libero_pendenti()
-        if avviato_id == episode_id:
-            episodio["_report_tempo_libero_avviato"] = True
-
-    def registra_report_riposo_afk(
-        self, *, frase: str = "", motivazione: str = ""
-    ) -> bool:
-        """Accoda il racconto colloquiale di una scelta autonoma di riposo.
-
-        Riutilizza la voce e la coda dei report AFK. Non decide nuovamente
-        cosa fare: trasmette soltanto a Emi la decisione già registrata nel
-        TAB AZIONE. La chiave temporale rende l'accodamento idempotente.
-        """
-        decisione = getattr(self, "afk", None)
-        if (not isinstance(decisione, dict)
-                or decisione.get("decisione") != "tempo_libero"
-                or decisione.get("stato") != "riposo scelto"):
-            return False
-        quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
-        chiave = "riposo-afk-" + quando.replace(":", "").replace(" ", "-")
-        parti = [
-            "[Decisione AFK di non avviare un'attività, già registrata nel TAB AZIONE]",
-            "Hai scelto autonomamente di non avviare un'altra attività in questo momento.",
-        ]
-        frase = _clip_testo(frase, 1200)
-        motivazione = _clip_testo(motivazione, 1200)
-        if frase:
-            parti.append("Decisione già mostrata nel TAB AZIONE: " + frase)
-        if motivazione:
-            parti.append("Motivazione già mostrata nel TAB AZIONE: " + motivazione)
-        parti.append(
-            "Scrivi a Emi una breve sintesi colloquiale in prima persona, "
-            "come una normale battuta di chat. Riassumi fedelmente la scelta "
-            "di non avviare un'attività e la frase e la motivazione già "
-            "registrate nel TAB AZIONE. Non presumere dove si trovi Emi o "
-            "che sia presente. Non formulare una nuova valutazione e non "
-            "aggiungere motivazioni, sensazioni o dettagli non presenti. Non usare "
-            "etichette tecniche, non parlare di AFK o di report e non dire "
-            "di aver svolto un'attività."
-        )
-        with self._mx_report:
-            if (chiave in self._report_tempo_libero_pendenti
-                    or chiave in self._report_tempo_libero_in_corso):
-                return False
-            self._report_tempo_libero_pendenti[chiave] = "\n".join(parti)
-        self._aggiorna_stato_afk_report(chiave, "report in attesa")
-        LOGGER.info("report riposo AFK accodato: %s", chiave[-16:])
-        try:
-            self._invia_report_tempo_libero_pendenti()
-        except Exception:  # noqa: BLE001 — resta pendente per il tick
-            LOGGER.exception("Invio report riposo AFK fallito")
-        return True
-
-    def _aggiorna_stato_afk_report(self, episode_id: str, stato: str) -> None:
-        """Aggiorna la scheda AFK solo se riguarda ancora la stessa decisione."""
-        decisione = getattr(self, "afk", None)
-        if not isinstance(decisione, dict):
-            return
-        id_episodio = str(decisione.get("episode_id") or "")
-        quando = str(decisione.get("quando") or "")
-        chiavi_contatto = set()
-        if quando:
-            suffisso = quando.replace(":", "").replace(" ", "-")
-            chiavi_contatto = {
-                "contatto-afk-" + suffisso,
-                "contatto-afk-fine-" + suffisso,
-                "riposo-afk-" + suffisso,
-            }
-        if str(episode_id) == id_episodio or str(episode_id) in chiavi_contatto:
-            decisione["stato"] = str(stato)
-
-    def _invia_report_tempo_libero_pendenti(self) -> Optional[str]:
-        """Prenota un report e avvia una sola voce; resta pendente se fallisce."""
-        # I controlli esterni evitano lavoro inutile; la prenotazione sotto
-        # _mx_report decide atomicamente chi può usare il report.
-        voce = getattr(self, "_voce_in_corso", None)
-        if (self.sta_scrivendo or self.cognizione.chat_attiva
-                or (voce is not None and voce.is_set())):
-            return None
-        with self._mx_report:
-            pendenti = self._report_tempo_libero_pendenti
-            in_corso = self._report_tempo_libero_in_corso
-            consegnati = self._report_tempo_libero_consegnati
-            episode_id = next(
-                (key for key in pendenti
-                 if key not in in_corso and key not in consegnati), None)
-            if episode_id is None:
-                return None
-            contesto = pendenti.get(episode_id) or ""
-            if not contesto:
-                pendenti.pop(episode_id, None)
-                return None
-            in_corso.add(episode_id)
-
-        def concluso(riuscito: bool) -> None:
-            with self._mx_report:
-                self._report_tempo_libero_in_corso.discard(episode_id)
-                if riuscito:
-                    self._report_tempo_libero_consegnati.add(episode_id)
-                    self._report_tempo_libero_pendenti.pop(episode_id, None)
-            if riuscito:
-                self._aggiorna_stato_afk_report(
-                    episode_id, "report consegnato"
-                )
-                LOGGER.info("report Tempo Libero consegnato: %s",
-                            episode_id[:12])
-                # Prosegue subito con il report successivo, mantenendo
-                # l'ordine della coda. Se Emi ha ripreso a scrivere, il
-                # dispatcher lo lascia pendente fino al prossimo tick.
-                try:
-                    self._invia_report_tempo_libero_pendenti()
-                except Exception:  # noqa: BLE001 — la coda non blocca la voce
-                    LOGGER.exception("Invio del report successivo fallito")
-            else:
-                LOGGER.warning(
-                    "report Tempo Libero non generato; resta in coda: %s",
-                    episode_id[:12])
-
-        try:
-            avvio = self._voce_isola(
-                contesto, on_complete=concluso, origine="report_afk"
-            )
-        except Exception:  # noqa: BLE001 — il resoconto non blocca il motore
-            LOGGER.exception("Avvio report Tempo Libero fallito")
-            concluso(False)
-            return None
-        if not avvio.get("eseguito"):
-            concluso(False)
-            return None
-        return episode_id
-
-    # ------------------------------------------------------------------
-    # H24 FASE 2, PASSO 3 — RIPRESA / ABBANDONO DI UN'ATTIVITA' SOSPESA
-    # ------------------------------------------------------------------
     def _libera_sospensione(
         self, *, verifica_messaggio: bool = False,
         episodio_id: Optional[str] = None,
@@ -3050,14 +2593,6 @@ class Controllore:
             if time.monotonic() - self._ultimo_messaggio >= self._attesa_riposo:
                 self.segnala_riposo_chat()
             return False
-        # I report AFK in coda vengono inviati appena la chat e le
-        # altre voci sono libere; non restano in attesa del prossimo
-        # messaggio di Emi.
-        try:
-            if self._invia_report_tempo_libero_pendenti():
-                return False
-        except Exception:  # noqa: BLE001 — il report non deve fermare H24
-            LOGGER.exception("Invio report Tempo Libero pendente fallito")
         # H24 Fase 2, passo 3 — RIPRESA. Si entra qui solo con
         # chat_attiva False (cioe' almeno ATTESA_RIPOSO dall'ultimo
         # messaggio): la soglia vera e' ATTESA_RIPRESA_S, dentro.
@@ -3112,7 +2647,7 @@ class Controllore:
                 if not self._afk_abilitato.is_set():
                     self._afk_attivo_da = time.monotonic()
                     # Una nuova finestra AFK parte da una decisione nuova:
-                    # la decisione precedente resta nello storico/report.
+                    # la decisione precedente resta nello storico operativo.
                     self.afk = None
                     # Il primo tentativo è ammesso appena scadono i 30 s,
                     # senza dipendere dal tempo trascorso dall'avvio di Windows.
@@ -3122,103 +2657,16 @@ class Controllore:
                     self._afk_abilitato.set()
             else:
                 if self._afk_abilitato.is_set():
-                    self._accoda_report_contatto_afk()
                 self._afk_abilitato.clear()
                 self._afk_attivo_da = 0.0
 
-    def _accoda_report_contatto_afk(self) -> None:
-        """Accoda una sola sintesi se AFK termina mentre il contatto è ancora attivo."""
+    def _aggiorna_stato_afk(self, episode_id: str, stato: str) -> None:
+        """Aggiorna lo stato AFK mostrato nel TAB AZIONE per l'episodio corrente."""
         decisione = getattr(self, "afk", None)
-        if not isinstance(decisione, dict) or decisione.get("decisione") != "condivisa":
+        if not isinstance(decisione, dict):
             return
-        try:
-            uploads = getattr(getattr(self, "cognizione", None), "uploads_dir", None)
-            stato = leggi_interazione_corporea(uploads)
-        except Exception:
-            LOGGER.debug("Stato corporeo non leggibile al termine AFK", exc_info=True)
-            return
-        if not stato.get("attiva"):
-            return
-        descrizione = str(stato.get("descrizione") or decisione.get("attivita") or "").strip()
-        frase = str(decisione.get("frase") or "").strip()
-        quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
-        chiave = "contatto-afk-" + quando.replace(":", "").replace(" ", "-")
-        with self._mx_report:
-            pendenti = self._report_tempo_libero_pendenti
-            if chiave in pendenti:
-                return
-        parti = [
-            "[Esperienza condivisa da raccontare a Emi]",
-            f"Durante AFK hai scelto di mantenere questa attività: {descrizione or 'il contatto già in corso'}.",
-        ]
-        if frase:
-            parti.append("La tua decisione: " + frase)
-        parti.append(
-            "Racconta in prima persona, con naturalezza e senza formule introduttive, "
-            "che hai scelto di restare in questa attività fino alla disattivazione di AFK. "
-            "Non inventare gesti, durata precisa, sensazioni o dettagli non registrati."
-        )
-        with self._mx_report:
-            pendenti = self._report_tempo_libero_pendenti
-            if chiave not in pendenti:
-                pendenti[chiave] = "\n".join(parti)
-        self._aggiorna_stato_afk_report(chiave, "report in attesa")
-
-    def registra_conclusione_condivisa_afk(self, precedente: dict) -> None:
-        """Accoda il resoconto di un'attività condivisa mantenuta in AFK.
-
-        È chiamato solo dopo la transizione verificata attiva -> conclusa.
-        Non crea episodi nel motore Azioni.
-        """
-        if not self._afk_abilitato.is_set() or not isinstance(precedente, dict):
-            return
-        decisione = getattr(self, "afk", None)
-        if (not isinstance(decisione, dict)
-                or decisione.get("decisione") != "condivisa"
-                or decisione.get("stato") != "attività condivisa mantenuta"):
-            return
-        if not precedente.get("attiva"):
-            return
-        partecipanti = {
-            str(nome).strip().lower()
-            for nome in (precedente.get("partecipanti") or [])
-        }
-        if not {"emi", "isola"}.issubset(partecipanti):
-            return
-
-        descrizione = str(
-            precedente.get("descrizione") or decisione.get("attivita") or ""
-        ).strip()
-        frase = str(decisione.get("frase") or "").strip()
-        quando = str(decisione.get("quando") or time.strftime("%Y-%m-%d %H:%M:%S"))
-        chiave = "contatto-afk-fine-" + quando.replace(":", "").replace(" ", "-")
-        parti = [
-            "[Attività condivisa mantenuta durante AFK, ora conclusa]",
-            "Durante AFK avevi scelto di mantenere questa attività condivisa: "
-            + (descrizione or "il contatto già in corso") + ".",
-        ]
-        if frase:
-            parti.append("La decisione che avevi espresso: " + frase)
-        parti.append(
-            "Lo stato corporeo è stato poi aggiornato dallo strumento come "
-            "attività conclusa. Racconta a Emi in prima persona, con tono "
-            "naturale, che hai mantenuto l'attività e che ora è terminata. "
-            "Non inventare gesti, durata, sensazioni o dettagli ulteriori."
-        )
-        with self._mx_report:
-            registrati = self.__dict__.setdefault(
-                "_report_condivisa_afk_registrati", set()
-            )
-            if chiave in registrati:
-                return
-            registrati.add(chiave)
-            self._report_tempo_libero_pendenti[chiave] = "\n".join(parti)
-        self._aggiorna_stato_afk_report(chiave, "report in attesa")
-        LOGGER.info("resoconto attività condivisa AFK accodato: %s", chiave[-16:])
-        try:
-            self._invia_report_tempo_libero_pendenti()
-        except Exception:  # noqa: BLE001 — il report non blocca il tool
-            LOGGER.exception("Invio resoconto attività condivisa AFK fallito")
+        if str(decisione.get("episode_id") or "") == str(episode_id):
+            decisione["stato"] = str(stato)
 
     def afk_abilitato(self) -> bool:
         return self._afk_abilitato.is_set()
@@ -3365,34 +2813,10 @@ class Controllore:
 
     def esci_giardino(self) -> None:
         """Dichiara conclusa la presenza operativa nel Giardino."""
-        episodio_atteso = getattr(getattr(self, "azioni", None), "episode", None)
         with self._mx_attivita_giardino:
             self._contesto_giardino.clear()
             self._attivita_giardino = None
             self._riattiva_pensieri_se_consentito()
-
-        # Il primo tentativo può essere avvenuto mentre il worker era ancora
-        # nel contesto operativo: in quel caso il report resta correttamente
-        # bloccato. Dopo l'uscita riproviamo sullo stesso episodio terminale.
-        if self._chiuso.is_set():
-            return
-        episodio_corrente = getattr(getattr(self, "azioni", None), "episode", None)
-        if episodio_corrente is not episodio_atteso:
-            return
-        episodio = episodio_corrente
-        if (
-            isinstance(episodio, dict)
-            and str(episodio.get("type") or "").upper() == "AFK"
-            and str(episodio.get("requester") or "").strip().lower() == "isola"
-            and str(episodio.get("attivita_tipo") or "").strip().lower() == "giardino"
-            and str(episodio.get("status") or "") in {"COMPLETATO", "ANNULLATO"}
-        ):
-            try:
-                self._pubblica_report_tempo_libero(episodio)
-            except Exception:  # noqa: BLE001 — il report non blocca l'uscita
-                LOGGER.exception(
-                    "Retry pubblicazione report AFK Giardino dopo l'uscita fallito"
-                )
 
     def _riattiva_pensieri_se_consentito(self) -> None:
         """Ripristina i Pensieri solo fuori dal Giardino e se Emi li vuole."""
@@ -3866,48 +3290,15 @@ class Controllore:
         contesto_autobiografico_override: Optional[str] = None,
     ) -> dict[str, Any]:
         """Turno ordinario: Isola formula la risposta usando il contesto interno."""
-        # H24 Fase 2, passo 5 — il contesto dell'assenza entra SOLO nel
-        # turno normale: con contesto_decisione (messaggi di servizio,
-        # planner occupato, errore) non ha senso e non va inquinato.
+        # I dati dell'assenza restano contesto interno per una
+        # risposta pertinente; non esiste più una coda di report da pubblicare.
         assenza = ""
-        # Snapshot dei report pendenti prima di comporre il contesto:
-        # se un episodio verrà raccontato come report in questo turno,
-        # non deve comparire anche nei resoconti dell'assenza.
-        with self._mx_report:
-            report_da_escludere = set(self._report_tempo_libero_pendenti)
         if not contesto_decisione.strip():
             try:
-                assenza = self.contesto_assenza(
-                    *self._finestra_assenza,
-                    escludi_episode_ids=report_da_escludere,
-                )
-            except Exception:  # noqa: BLE001 — il contesto e' opzionale
+                assenza = self.contesto_assenza(*self._finestra_assenza)
+            except Exception:  # noqa: BLE001 — il contesto è opzionale
                 LOGGER.exception("Contesto dell'assenza non disponibile")
                 assenza = ""
-        # Un report maturato mentre Emi scriveva viene incorporato nel
-        # prossimo turno, senza avviare una seconda voce concorrente.
-        report_ids = []
-        with self._mx_report:
-            report_pendenti = self._report_tempo_libero_pendenti
-            report_in_corso = self._report_tempo_libero_in_corso
-            report_ids = [
-                key for key in report_pendenti if key not in report_in_corso
-            ]
-            # La chat prenota gli stessi ID usati dalla voce autonoma:
-            # nessun altro percorso può selezionarli durante la generazione.
-            report_in_corso.update(report_ids)
-            report_testi = [report_pendenti[key] for key in report_ids]
-        if report_ids:
-            blocco_report = (
-                "[Esperienza di Isola da raccontare a Emi in questo turno]\n"
-                + "\n\n".join(report_testi)
-                + "\nRaccontala brevemente e in modo colloquiale, senza "
-                  "formule da relazione; poi rispondi al messaggio di Emi."
-            )
-            base = contesto_decisione.strip()
-            if not base and assenza:
-                base = "[Contesto dell'assenza]\n" + assenza
-            contesto_decisione = (base + "\n\n" + blocco_report).strip()
 
         callback_tool = None
         if episode_id:
@@ -3942,26 +3333,11 @@ class Controllore:
             )
         except Exception:
             self._reset_stream()
-            # Se la generazione solleva un'eccezione, i report restano
-            # pendenti e tornano selezionabili al prossimo tentativo.
-            if report_ids:
-                with self._mx_report:
-                    self._report_tempo_libero_in_corso.difference_update(report_ids)
             raise
         LOGGER.info(
             "LATENZA Conversazione (recupero, strumenti e Gemma): %.2fs",
             time.perf_counter() - inizio_conversazione,
         )
-        if report_ids:
-            with self._mx_report:
-                if esito.get("eseguito"):
-                    for report_id in report_ids:
-                        self._report_tempo_libero_consegnati.add(report_id)
-                        self._report_tempo_libero_pendenti.pop(report_id, None)
-                        self._aggiorna_stato_afk_report(
-                            report_id, "report consegnato"
-                        )
-                self._report_tempo_libero_in_corso.difference_update(report_ids)
         if esito.get("handoff_operativo"):
             # Il turno non è una risposta da mostrare: la proposta passa
             # a _inoltra(), che coinvolgerà il Pianificatore.
@@ -4130,7 +3506,7 @@ class Controllore:
                     episodio["consultazione_giardino_interrotta"] = True
                     episodio["consultazione_giardino_interrotta_motivo"] = "Annullamento esplicito richiesto da Emi dalla chat"
                     episodio["consultazione_giardino_interrotta_il"] = time.strftime("%Y-%m-%d %H:%M:%S")
-                    self._aggiorna_stato_afk_report(
+                    self._aggiorna_stato_afk(
                         str(episodio.get("id") or ""), "interrotta"
                     )
             frase = (event.display if event is not None and event.ok
