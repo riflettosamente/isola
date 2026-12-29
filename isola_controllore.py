@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.29
+version: 1.8.30
+
+1.8.30 — CHIUSURA DELLA RICERCA ALL'USCITA DALLA BIBLIOTECA
+  Il tick verifica la stanza effettiva: lasciando Biblioteca conclude la
+  sessione e libera lo standby, senza dipendere dalla pagina Qt selezionata.
 
 1.8.29 — ESCLUSIVITÀ DELLA SESSIONE WEB RISPETTO AD AFK
   Durante la ricerca in Biblioteca non partono nuove iniziative AFK; un
@@ -3007,6 +3011,22 @@ class Controllore:
             self._saluta_ricongiungimento()
         except Exception:  # noqa: BLE001 — mai fermare il tick
             LOGGER.exception("Saluto di ricongiungimento fallito")
+
+        # La sessione Web appartiene alla Biblioteca fisica, non al tab Qt.
+        # Se Isola si sposta altrove (o la posizione diventa non verificabile),
+        # chiude la ricerca prima di proseguire con altri contesti autonomi.
+        if self._nel_ricerca_web():
+            try:
+                presenza_web = leggi_presenza(self.cognizione.uploads_dir)
+                stanza_web = str(presenza_web.isola or "").strip()
+                if stanza_web.casefold() != "biblioteca":
+                    chiudi_ricerca = getattr(self, "chiudi_ricerca_web", None)
+                    if callable(chiudi_ricerca):
+                        chiudi_ricerca("Sessione conclusa all'uscita dalla Biblioteca.")
+                    else:
+                        self.esci_ricerca_web()
+            except Exception:  # noqa: BLE001 — un errore di lettura non ferma H24
+                LOGGER.exception("Verifica della stanza durante la ricerca Web fallita")
         # --- ISOLA STA SCRIVENDO: niente pensieri.
         # Prima dei controlli di riposo, perche' chat_attiva si spegne
         # dopo 8 s anche se la risposta e' ancora in corso.
