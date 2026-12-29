@@ -1,8 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.68
+version: 0.5.69
 
-0.5.68 — HANDOFF ESPLICITO DELLE AZIONI FISICHE IMMEDIATE
+0.5.69 — BLOCCO DEI TURNI REPORT AFK
   La conversazione distingue la scelta di agire dalla narrazione e passa
   prima dal Controllore quando Isola decide un gesto fisico concreto.
 
@@ -1298,6 +1298,12 @@ class Conversazione:
             "prompt_file": 0,
             "storia": 0,
         }
+
+        # I resoconti AFK sono disabilitati come messaggi: gli esiti
+        # verificabili restano negli archivi operativi, non nella chat.
+        if origine == "report_afk":
+            out["motivo"] = "report AFK disabilitato"
+            return out
 
         testo = (testo_utente or "").strip()
         if not testo and not solo_isola:
