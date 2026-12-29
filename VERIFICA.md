@@ -1,17 +1,18 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `e7d1ef7fdca288f52f9873f7adc017af54d8e47c` (Passaggio 201).
+**Snapshot codice aggiornato:** `7bebd9a9906ea1543c0d1c211e99ea446df4f607` (Passaggio 201).
 **Ultimo passaggio codice:** Passaggio 201, Ricerca Web in Biblioteca.
 
 ## Passaggio 201 — Ricerca Web in Biblioteca (29-12-2026)
 
-- `isola_ricercatore.py` **0.1.3**: nuovo coordinatore leggero con sessione attiva, riflessioni aggiornabili, riepilogo per ripresa, risultati di ricerca, pagine lette, immagini individuate e osservazioni. I nuovi eventi vengono aggiunti al JSONL in append; i campi legacy restano presenti nei nuovi record. Le vecchie righe non vengono riscritte.
+- `isola_ricercatore.py` **0.1.4**: nuovo coordinatore leggero con sessione attiva, riflessioni aggiornabili, riepilogo per ripresa, risultati di ricerca, pagine lette, immagini individuate e osservazioni. I nuovi eventi vengono aggiunti al JSONL in append; i campi legacy restano presenti nei nuovi record. Le vecchie righe non vengono riscritte.
 - `isola_customtkinter.pyw` **1.8.78**: registrati i tool `inizia_ricerca_web`, `stato_ricerca_web`, `aggiorna_pensieri_ricerca_web`, `cerca_in_ricerca_web`, `leggi_pagina_in_ricerca_web`, `osserva_immagine_in_ricerca_web`, `concludi_ricerca_web`. L'avvio controlla `leggi_presenza()` e richiede la stanza fisica Biblioteca. Le osservazioni passano da `_vw.identify_image()`; non sono descrizioni dedotte da ALT o didascalie.
 - `isola_controllore.py` **1.8.32**: aggiunto il contesto `_contesto_ricerca_web`. L'ingresso sospende i Pensieri senza modificare `_pensieri_richiesti`; il tick, la generazione e lo svuotamento coda rispettano lo standby. All'uscita dalla ricerca o dalla Biblioteca, i Pensieri riprendono soltanto se la preferenza manuale è ON. Le iniziative AFK restano indipendenti.
 - `isola_finestra_qt_modificato.py` **1.8.76**: sostituito il segnaposto della pagina Web con tre pannelli: PENSIERI DI ISOLA, ESPLORAZIONE, FONTI E RIFERIMENTI. Il pannello Pensieri mostra le riflessioni dichiarate da Gemma; Esplorazione mostra query, risultati, contenuti letti e osservazioni visive; Fonti espone link esterni cliccabili, compresi quelli delle immagini. Il tab Pensieri segnala e mostra lo standby automatico.
 - `isola_strumento_visione_web.py` **0.3.8**: riutilizzata la raccolta dei riferimenti HTML alle immagini introdotta nel Passaggio 200.
 - `isola_web_searches.jsonl`: refetch SHA invariato rispetto allo snapshot storico `a73a413f2325ccf3d45a2c3173689bcb2d12e415`; i 100 record precedenti non sono stati modificati.
+- Consistenza del coordinatore: append dell'evento prima della transizione in memoria per avvio, pensieri, ricerca, pagina, osservazione e conclusione; se la prima scrittura fallisce l'avvio ripristina lo stato inattivo.
 - Refetch GitHub dei sei sorgenti/documenti pertinenti e 18 controlli statici testuali mirati: **18/18 superati**. Confronto da Passaggio 199: nessun commit divergente da `main`; il file JSONL storico compare come file già aggiunto nel confronto dal Passaggio 199, ma non è stato modificato nel Passaggio 201.
 - Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La compilazione e il comportamento effettivo restano da verificare nell'ambiente locale.
 
