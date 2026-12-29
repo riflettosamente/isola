@@ -1,5 +1,5 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.1
+version: 0.1.2
 
 Il modulo non decide cosa cercare: conserva le intenzioni espresse da Gemma4,
 i risultati realmente ottenuti, le pagine lette e le osservazioni dei pixel.
@@ -71,6 +71,7 @@ class RicercatoreWeb:
                     "domande": self._testo(domande, 3000),
                     "utilizzo": self._testo(utilizzo, 2000),
                 }],
+                "ricerche": [],
                 "risultati": [],
                 "pagine": [],
                 "osservazioni": [],
@@ -122,8 +123,13 @@ class RicercatoreWeb:
                 "domande": s["domande"],
                 "utilizzo": s["utilizzo"],
                 "pensieri": list(s.get("pensieri") or []),
+                "ricerche": [
+                    {"query": r.get("query", ""), "risultato": str(r.get("risultato", ""))[:2500],
+                     "timestamp": r.get("timestamp", "")}
+                    for r in s.get("ricerche", [])[-8:]
+                ],
                 "fonti": [
-                    {k: voce.get(k, "") for k in ("titolo", "url", "snippet", "stato")}
+                    {k: voce.get(k, "") for k in ("query", "titolo", "url", "snippet", "stato")}
                     for voce in s["risultati"][-15:]
                 ],
                 "pagine": [
@@ -162,6 +168,7 @@ class RicercatoreWeb:
                 snippet = re.search(r"Snippet:\s*(.*)", blocco)
                 if link:
                     fonte = {
+                        "query": query,
                         "titolo": self._testo(titolo.group(1), 500) if titolo else "",
                         "url": link.group(1).strip(),
                         "snippet": self._testo(snippet.group(1), 1500) if snippet else "",
@@ -169,9 +176,14 @@ class RicercatoreWeb:
                     }
                     fonti.append(fonte)
                     sessione["risultati"].append(fonte)
-            self._append("RICERCA_ESEGUITA", {
-                "query": query, "risultato_integrale": risultato, "fonti": fonti,
-            })
+            ricerca = {
+                "timestamp": self._ora(),
+                "query": query,
+                "risultato": risultato,
+                "fonti": fonti,
+            }
+            sessione.setdefault("ricerche", []).append(ricerca)
+            self._append("RICERCA_ESEGUITA", ricerca)
             sessione["ultimo_evento"] = "RICERCA_ESEGUITA"
             return {"query": query, "fonti": fonti, "risultato": risultato}
 
@@ -198,7 +210,7 @@ class RicercatoreWeb:
             "url": url_match.group(1).strip() if url_match else url_richiesto,
             "contenuto": contenuto,
             "immagini_individuate": immagini,
-            "stato": "CONSULTATA" if not contenuto.lower().startswith(("download non riuscito", "indirizzo non consentito", "la pagina ha risposto", "formato non leggibile")) else "NON_CONSULTATA",
+            "stato": "CONSULTATA" if not contenuto.lower().startswith(("download non riuscito", "indirizzo non consentito", "la pagina ha risposto", "formato non leggibile", "pagina vuota", "troppi redirect", "redirect senza destinazione")) else "NON_CONSULTATA",
         }
         with self._lock:
             sessione = self._attiva()
