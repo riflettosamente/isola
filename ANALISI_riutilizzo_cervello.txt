@@ -17,8 +17,6 @@ Versione: 4.98.0 — 29-12-2026
 
 ## Passaggio 201 — Ricerca Web in Biblioteca (29-12-2026)
 
-## Passaggio 201 — Ricerca Web in Biblioteca (29-12-2026)
-
 - `isola_ricercatore.py` **0.1.4**: nuovo coordinatore leggero delle sessioni. Conserva motivazione, domande, utilizzo previsto, riflessioni successive, query, risultati, pagine effettivamente lette, immagini individuate e osservazioni dei pixel. Il contesto compatto può essere recuperato con `stato_ricerca_web` per proseguire senza ripetere i passaggi.
 - `isola_web_searches.jsonl`: i record storici restano invariati. I nuovi eventi vengono aggiunti in append, con `record_type`, `session_id`, `event_type` e `data`, mantenendo anche i campi legacy `source_file`, `query`, `snippets`, `injected_context`. Nessun dato binario viene archiviato.
 - `isola_customtkinter.pyw` **1.8.78**: registra i tool dedicati per avvio, stato/ripresa, aggiornamento dei pensieri, ricerca, lettura, osservazione di immagini e conclusione. L'avvio è consentito soltanto se lo stato corporeo autorevole indica che Isola si trova fisicamente in Biblioteca. Le osservazioni usano `identify_image()` e Gemma4 sui pixel; nessuna immagine è analizzata automaticamente.
