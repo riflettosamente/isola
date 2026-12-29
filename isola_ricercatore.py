@@ -88,11 +88,11 @@ class RicercatoreWeb:
         with self._lock:
             sessione = self._attiva()
             fonti = []
-            blocchi = re.split(r"(?=Titolo:\\s*)", risultato)
+            blocchi = re.split(r"(?=Titolo:\s*)", risultato)
             for blocco in blocchi:
-                titolo = re.search(r"Titolo:\\s*(.+)", blocco)
-                link = re.search(r"Link:\\s*(https?://\\S+)", blocco)
-                snippet = re.search(r"Snippet:\\s*(.*)", blocco)
+                titolo = re.search(r"Titolo:\s*(.+)", blocco)
+                link = re.search(r"Link:\s*(https?://\S+)", blocco)
+                snippet = re.search(r"Snippet:\s*(.*)", blocco)
                 if link:
                     fonte = {
                         "titolo": self._testo(titolo.group(1), 500) if titolo else "",
@@ -111,15 +111,15 @@ class RicercatoreWeb:
     def registra_pagina(self, url_richiesto: str, contenuto: str) -> dict[str, Any]:
         url_richiesto = self._testo(url_richiesto, 2000)
         contenuto = self._testo(contenuto, 24000)
-        titolo_match = re.search(r"(?m)^PAGINA:\\s*(.+)$", contenuto)
-        url_match = re.search(r"(?m)^URL:\\s*(https?://\\S+)", contenuto)
+        titolo_match = re.search(r"(?m)^PAGINA:\s*(.+)$", contenuto)
+        url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", contenuto)
         immagini = []
         for match in re.finditer(
-            r"(?m)^\\d+\\. URL:\\s*(https?://\\S+)(.*)$", contenuto
+            r"(?m)^\d+\\. URL:\s*(https?://\S+)(.*)$", contenuto
         ):
             extra = match.group(2)
-            alt = re.search(r"\\bALT:\\s*(.*?)(?=\\s\\|\\sDIDASCALIA:|$)", extra)
-            didascalia = re.search(r"\\bDIDASCALIA:\\s*(.*)$", extra)
+            alt = re.search(r"\bALT:\s*(.*?)(?=\s\|\sDIDASCALIA:|$)", extra)
+            didascalia = re.search(r"\bDIDASCALIA:\s*(.*)$", extra)
             immagini.append({
                 "url": match.group(1).strip(),
                 "alt": self._testo(alt.group(1), 300) if alt else "",
