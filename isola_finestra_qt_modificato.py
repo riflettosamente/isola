@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.72
+version: 1.8.73
+
+1.8.73 — TRE PANNELLI OPERATIVI PER LA RICERCA WEB
+  La pagina Web mostra pensieri dichiarati da Isola, contenuti effettivamente
+  letti/osservati e fonti cliccabili; aggiorna lo snapshot della sessione.
+  I Pensieri segnalano lo standby automatico durante la ricerca in Biblioteca.
 
 1.8.72 — ETICHETTE VERDI PER I TAG DEL RITRATTO NEI BLOB
   Sotto ogni immagine Isola mostra il nome del file e i termini realmente
@@ -1195,9 +1200,11 @@ class FinestraQt(QMainWindow):
     segnale_stato = Signal(str)                            # riga di servizio
     segnale_tool = Signal(object)                           # evento tool minimale
 
-    def __init__(self, controllore: Any) -> None:
+    def __init__(self, controllore: Any, ricercatore_web: Any = None) -> None:
         super().__init__()
         self.ctrl = controllore
+        self.ricercatore_web = ricercatore_web
+        self._firma_ricerca_web = None
         self._archivio_giardino = ArchivioGiardino()
         self._racconto_corrente = None
         self._provenienza_mostrata: Any = None
@@ -1877,6 +1884,8 @@ class FinestraQt(QMainWindow):
     def _sincronizza_interruttore_pensieri(self, stato: dict) -> None:
         """Mostra lo stato effettivo, distinto dalla preferenza manuale."""
         giardino = bool(stato.get("giardino_operativo"))
+        ricerca_web = bool(stato.get("ricerca_web_operativa"))
+        sospensione_automatica = giardino or ricerca_web
         abilitati = bool(stato.get("pensieri_abilitati"))
         pulsante = getattr(self, "interruttore_pensieri", None)
         if pulsante is None:
@@ -1884,11 +1893,13 @@ class FinestraQt(QMainWindow):
         pulsante.blockSignals(True)
         pulsante.setChecked(abilitati)
         pulsante.setText("ON" if abilitati else "OFF")
-        pulsante.setEnabled(not giardino)
+        pulsante.setEnabled(not sospensione_automatica)
         pulsante.blockSignals(False)
         pulsante.setToolTip(
-            "Pensieri sospesi automaticamente: Isola sta lavorando nel Giardino"
+            "Pensieri in standby: Isola sta lavorando nel Giardino"
             if giardino else
+            "Pensieri in standby: Isola sta facendo ricerche in Biblioteca"
+            if ricerca_web else
             "Pensieri autonomi attivi" if abilitati else
             "Pensieri autonomi sospesi manualmente; chat e iniziative restano attive"
         )
@@ -1905,7 +1916,9 @@ class FinestraQt(QMainWindow):
             return
         self._sincronizza_interruttore_pensieri(stato)
         if stato.get("giardino_operativo"):
-            self.barra.setText("Pensieri OFF durante il lavoro nel Giardino")
+            self.barra.setText("Pensieri in standby durante il lavoro nel Giardino")
+        elif stato.get("ricerca_web_operativa"):
+            self.barra.setText("Pensieri in standby durante la ricerca in Biblioteca")
         else:
             self.barra.setText(
                 "Pensieri autonomi riattivati" if stato.get("pensieri_abilitati")
@@ -1989,9 +2002,7 @@ class FinestraQt(QMainWindow):
         self.pagine_principali.addWidget(self._pagina_attivita(
             "Codice", "Studio",
             "Spazio dedicato alla lettura e all'autoverifica dei file Python."))
-        self.pagine_principali.addWidget(self._pagina_attivita(
-            "Web", "Biblioteca",
-            "Spazio dedicato alle ricerche e agli approfondimenti autonomi."))
+        self.pagine_principali.addWidget(self._pagina_ricerca_web())
         root.addWidget(self.pagine_principali, 1)
 
         corpo_w = QWidget()
@@ -4118,6 +4129,175 @@ class FinestraQt(QMainWindow):
         except (OSError, ValueError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Nota per Isola", f"Salvataggio non riuscito: {errore}")
 
+    def _pagina_ricerca_web(self) -> QWidget:
+        """Tre pannelli: pensieri autentici, esplorazione verificata e fonti."""
+        pagina = QWidget()
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(12)
+
+        intestazione = QHBoxLayout()
+        titolo = QLabel("RICERCA WEB")
+        titolo.setStyleSheet(
+            f"font-size: 22px; font-weight: 700; color: {QT_ACCENTO};")
+        intestazione.addWidget(titolo)
+        intestazione.addStretch()
+        self.stato_ricerca_web = QLabel("In attesa di una ricerca")
+        self.stato_ricerca_web.setObjectName("nota_card")
+        intestazione.addWidget(self.stato_ricerca_web)
+        layout.addLayout(intestazione)
+
+        colonne = QSplitter(Qt.Orientation.Horizontal)
+        colonne.setChildrenCollapsible(False)
+
+        sinistra = QFrame()
+        sinistra.setObjectName("card")
+        sl = QVBoxLayout(sinistra)
+        etichetta = QLabel("PENSIERI DI ISOLA")
+        etichetta.setObjectName("titolo_card")
+        sl.addWidget(etichetta)
+        self.ricerca_pensieri = QTextBrowser()
+        self.ricerca_pensieri.setOpenExternalLinks(False)
+        self.ricerca_pensieri.setPlaceholderText(
+            "Qui compariranno le motivazioni, le domande e le intenzioni "
+            "che Isola avrà espresso all'avvio della ricerca.")
+        sl.addWidget(self.ricerca_pensieri, 1)
+
+        centro = QFrame()
+        centro.setObjectName("card")
+        cl = QVBoxLayout(centro)
+        etichetta = QLabel("ESPLORAZIONE")
+        etichetta.setObjectName("titolo_card")
+        cl.addWidget(etichetta)
+        self.ricerca_esplorazione = QTextBrowser()
+        self.ricerca_esplorazione.setOpenExternalLinks(True)
+        self.ricerca_esplorazione.setPlaceholderText(
+            "Qui appariranno i risultati, il testo delle pagine lette e "
+            le osservazioni delle immagini analizzate da Gemma4.")
+        cl.addWidget(self.ricerca_esplorazione, 1)
+
+        destra = QFrame()
+        destra.setObjectName("card")
+        dl = QVBoxLayout(destra)
+        etichetta = QLabel("FONTI E RIFERIMENTI")
+        etichetta.setObjectName("titolo_card")
+        dl.addWidget(etichetta)
+        self.ricerca_fonti = QTextBrowser()
+        self.ricerca_fonti.setOpenExternalLinks(True)
+        self.ricerca_fonti.setPlaceholderText(
+            "Le fonti trovate e consultate appariranno qui come link "
+            "apribili nel browser.")
+        dl.addWidget(self.ricerca_fonti, 1)
+
+        colonne.addWidget(sinistra)
+        colonne.addWidget(centro)
+        colonne.addWidget(destra)
+        colonne.setStretchFactor(0, 2)
+        colonne.setStretchFactor(1, 5)
+        colonne.setStretchFactor(2, 2)
+        layout.addWidget(colonne, 1)
+        return pagina
+
+    def _aggiorna_ricerca_web(self) -> None:
+        """Aggiorna i tre pannelli solo quando cambia lo snapshot registrato."""
+        ricercatore = getattr(self, "ricercatore_web", None)
+        if ricercatore is None:
+            return
+        try:
+            stato = ricercatore.snapshot()
+            firma = json.dumps(stato, ensure_ascii=False, sort_keys=True)
+        except Exception:
+            return
+        if firma == self._firma_ricerca_web:
+            return
+        self._firma_ricerca_web = firma
+        stato_sessione = str(stato.get("stato") or "INATTIVA")
+        self.stato_ricerca_web.setText(
+            "RICERCA IN CORSO" if stato_sessione == "IN_CORSO"
+            else "RICERCA CONCLUSA" if stato_sessione == "CONCLUSA"
+            else "In attesa di una ricerca"
+        )
+        if stato_sessione == "INATTIVA":
+            self.ricerca_pensieri.setHtml(
+                "<p>Isola non ha ancora avviato una sessione di ricerca.</p>"
+                "<p>Quando sarà in Biblioteca e deciderà di approfondire "
+                "qualcosa, qui compariranno le sue motivazioni e le sue domande.</p>"
+            )
+            self.ricerca_esplorazione.clear()
+            self.ricerca_fonti.clear()
+            return
+
+        import html
+        motivazione = html.escape(str(stato.get("motivazione") or ""))
+        domande = html.escape(str(stato.get("domande") or ""))
+        utilizzo = html.escape(str(stato.get("utilizzo") or ""))
+        self.ricerca_pensieri.setHtml(
+            f"<h3>Perché sto cercando</h3><p>{motivazione or '—'}</p>"
+            f"<h3>Domande che mi guidano</h3><p>{domande or '—'}</p>"
+            f"<h3>Cosa vorrei farne</h3><p>{utilizzo or '—'}</p>"
+            f"<p><small>Avviata: {html.escape(str(stato.get('iniziata_il') or ''))}</small></p>"
+        )
+
+        parti = []
+        for indice, risultato in enumerate(stato.get("risultati") or [], 1):
+            nome = html.escape(str(risultato.get("titolo") or risultato.get("url") or f"Risultato {indice}"))
+            snippet = html.escape(str(risultato.get("snippet") or ""))
+            url = html.escape(str(risultato.get("url") or ""), quote=True)
+            parti.append(
+                f"<h3>Risultato {indice}: {nome}</h3><p>{snippet}</p>"
+                f"<p><a href=\"{url}\">Apri fonte</a></p>"
+            )
+        for indice, pagina in enumerate(stato.get("pagine") or [], 1):
+            nome = html.escape(str(pagina.get("titolo") or f"Pagina {indice}"))
+            url = html.escape(str(pagina.get("url") or ""), quote=True)
+            contenuto = html.escape(str(pagina.get("contenuto") or ""))
+            parti.append(
+                f"<hr><h3>Pagina letta: {nome}</h3>"
+                f"<p><a href=\"{url}\">{url}</a></p>"
+                f"<pre style=\"white-space:pre-wrap\">{contenuto}</pre>"
+            )
+            for immagine in pagina.get("immagini_individuate") or []:
+                stato_img = str(immagine.get("stato") or "")
+                etichetta_img = "osservata da Gemma4" if stato_img == "OSSERVATA" else "individuata, non ancora osservata"
+                parti.append(
+                    f"<p><b>Immagine {html.escape(etichetta_img)}</b>: "
+                    f"{html.escape(str(immagine.get('alt') or immagine.get('caption') or immagine.get('url') or ''))}</p>"
+                )
+        for indice, osservazione in enumerate(stato.get("osservazioni") or [], 1):
+            url = html.escape(str(osservazione.get("url") or ""), quote=True)
+            descrizione = html.escape(str(osservazione.get("descrizione") or ""))
+            parti.append(
+                f"<hr><h3>Osservazione visiva {indice}</h3>"
+                f"<p><a href=\"{url}\">Immagine originale</a></p>"
+                f"<p>{descrizione}</p>"
+            )
+        self.ricerca_esplorazione.setHtml(
+            "".join(parti) if parti else
+            "<p>La sessione è iniziata. Isola non ha ancora registrato risultati.</p>"
+        )
+
+        fonti = []
+        viste = set()
+        for voce in stato.get("risultati") or []:
+            url = str(voce.get("url") or "").strip()
+            if not url or url in viste:
+                continue
+            viste.add(url)
+            titolo_fonte = html.escape(str(voce.get("titolo") or url))
+            safe_url = html.escape(url, quote=True)
+            fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>Trovata nei risultati</small></p>")
+        for voce in stato.get("pagine") or []:
+            url = str(voce.get("url") or "").strip()
+            if not url or url in viste:
+                continue
+            viste.add(url)
+            titolo_fonte = html.escape(str(voce.get("titolo") or url))
+            safe_url = html.escape(url, quote=True)
+            fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>{html.escape(str(voce.get('stato') or 'consultazione registrata'))}</small></p>")
+        self.ricerca_fonti.setHtml(
+            "".join(fonti) if fonti else "<p>Nessuna fonte registrata finora.</p>"
+        )
+
     def _pagina_attivita(self, titolo: str, stanza: str,
                          descrizione: str) -> QWidget:
         """Contenitore iniziale di un'attività autonoma, senza worker."""
@@ -5240,6 +5420,7 @@ class FinestraQt(QMainWindow):
         except Exception:  # noqa: BLE001
             return
         self._sincronizza_interruttore_pensieri(s)
+        self._aggiorna_ricerca_web()
         parti = []
         if s.get("chat_attiva"):
             parti.append("chat attiva")
@@ -6046,7 +6227,9 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
     app.setStyle("Fusion")
     app.setApplicationName("Isola")
     controllore = pezzi["controllore"]
-    finestra = FinestraQt(controllore)      # installa i callback _mostra_*
+    finestra = FinestraQt(
+        controllore, ricercatore_web=pezzi.get("ricercatore_web")
+    )      # installa i callback _mostra_*
     finestra.show()
 
     try:
