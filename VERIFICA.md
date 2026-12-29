@@ -1,8 +1,20 @@
 # VERIFICA — Stato aggiornato (29-12-2026)
 
 **Branch:** `main`
-**Snapshot codice aggiornato:** `10d01194c17811cbf21218a64d24d6b13dd2194f` (Passaggio 203).
-**Ultimo passaggio codice:** Passaggio 203, Continuità tra narrazione e azioni fisiche.
+**Snapshot codice aggiornato:** `798b7ed98f177a79ab2b7eba018601ea6046324e` (Passaggio 204).
+**Ultimo passaggio codice:** Passaggio 204, Separazione dei report AFK dalla chat.
+
+## Passaggio 204 — Separazione dei report AFK dalla chat (29-12-2026)
+
+- isola_controllore.py **1.8.34**: rimossi la coda dei report AFK, la generazione automatica delle voci report_afk, il loro invio al tick successivo e l'inserimento forzato nel primo turno di chat. Eliminati anche i report automatici di riposo e delle attività condivise mantenute o concluse durante AFK. Conservato un aggiornamento minimo dello stato AFK per il TAB AZIONE.
+- isola_customtkinter.pyw **1.8.80**: rimossi i richiami di pubblicazione post-Giardino, riposo AFK e conclusione dell'attività condivisa. La registrazione delle decisioni AFK e dei risultati operativi resta invariata.
+- isola_conversazione.py **0.5.69**: rifiuta in ingresso l'eventuale origine report_afk prima di leggere memoria, generare testo o salvare messaggi. La protezione impedisce anche l'uso accidentale del vecchio percorso.
+- Le decisioni continuano a essere salvate con origine decisione_afk; gli episodi terminali continuano a produrre un resoconto verificabile con origine azione. Questi record restano consultabili dal contesto dell'assenza, ma non vengono trasformati automaticamente in messaggi.
+- La normale chat e le eventuali comunicazioni spontanee non classificate come report AFK restano indipendenti. Nessuna modifica a Pensieri, GdP, strumenti corporei, stato AFK o ciclo delle Azioni.
+- Snapshot sorgenti: commit `798b7ed98f177a79ab2b7eba018601ea6046324e`.
+- Refetch GitHub e controlli statici mirati sui produttori di report, sul dispatcher, sul percorso di consegna nella chat, sul Giardino, sul riposo e sulle attività condivise. Non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
+
+==============================================================
 
 ## Passaggio 203 — Continuità tra narrazione e azioni fisiche (29-12-2026)
 
