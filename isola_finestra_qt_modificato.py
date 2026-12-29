@@ -4173,7 +4173,7 @@ class FinestraQt(QMainWindow):
         self.ricerca_esplorazione.setOpenExternalLinks(True)
         self.ricerca_esplorazione.setPlaceholderText(
             "Qui appariranno i risultati, il testo delle pagine lette e "
-            le osservazioni delle immagini analizzate da Gemma4.")
+            "le osservazioni delle immagini analizzate da Gemma4.")
         cl.addWidget(self.ricerca_esplorazione, 1)
 
         destra = QFrame()
