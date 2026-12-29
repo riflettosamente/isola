@@ -11,7 +11,7 @@
 - isola_conversazione.py **0.5.69**: rifiuta in ingresso l'eventuale origine report_afk prima di leggere memoria, generare testo o salvare messaggi. La protezione impedisce anche l'uso accidentale del vecchio percorso.
 - Le decisioni continuano a essere salvate con origine decisione_afk; gli episodi terminali continuano a produrre un resoconto verificabile con origine azione. Questi record restano consultabili dal contesto dell'assenza, ma non vengono trasformati automaticamente in messaggi.
 - La normale chat e le eventuali comunicazioni spontanee non classificate come report AFK restano indipendenti. Nessuna modifica a Pensieri, GdP, strumenti corporei, stato AFK o ciclo delle Azioni.
-- Snapshot sorgenti: commit `798b7ed98f177a79ab2b7eba018601ea6046324e`.
+- Snapshot sorgenti: commit `f891a1564f548a93ab53262c6692aeb32f3fc067`.
 - Refetch GitHub e controlli statici mirati sui produttori di report, sul dispatcher, sul percorso di consegna nella chat, sul Giardino, sul riposo e sulle attività condivise. Non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
 
 ==============================================================
