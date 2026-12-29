@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.32
+version: 1.8.33
+
+
+1.8.33 — ESITO ESPLICITO DEGLI HANDOFF NON AVVIATI
+  La chat riceve un esito chiaro quando manca il Pianificatore o la
+  valutazione operativa fallisce; l'avvio non viene confuso col completamento.
 
 
 1.8.32 — STANDBY LIMITATO AI SOLI PENSIERI ORDINARI
@@ -4316,9 +4321,14 @@ class Controllore:
                 contesto_decisione=(
                     "Il motore delle azioni ha accettato e avviato l'attività. "
                     "Obiettivo: " + str(outcome.get("obiettivo") or "") + ". "
-                    "L'attività è stata accettata e compare nel pannello AZIONI. "
-                    "Rispondi a Emi con parole tue, senza dire che l'attività è "
-                    "già terminata." + nota_passaggio
+                    "L'attività compare nel pannello AZIONI. Prima di descriverne "
+                    "l'esito, consulta il registro delle azioni aggiornato: se "
+                    "lo stato è IN_CORSO, riferisci soltanto che è stata avviata "
+                    "e non dichiararla completata; se lo stato è COMPLETATO, "
+                    "puoi riferire il completamento e soltanto i passi registrati. "
+                    "La posizione cambia solo quando il relativo passo muovi "
+                    "risulta completato. Non dedurre l'esito dal piano o dalla "
+                    "frase iniziale." + nota_passaggio
                 ),
             )
             esito_chat.update({
@@ -4491,7 +4501,15 @@ class Controllore:
             LOGGER.warning(
                 "Pianificatore assente: handoff operativo instradato direttamente alla chat"
             )
-            return _chat_finale()      # nessun pianificatore: chat
+            return _chat_finale(
+                contesto_decisione=(
+                    "Il Pianificatore non è disponibile: nessuna azione "
+                    "operativa è stata avviata. Spiega a Emi con naturalezza "
+                    "che non hai iniziato il gesto; non dichiarare movimenti "
+                    "o azioni fisiche come già eseguiti."
+                )
+            ) | {"tipo": "azione_non_avviata",
+                 "motivo": "pianificatore assente"}
 
         pos, contesto_posizioni, contesto, contesto_attivita = (
             self._prepara_contesto_planner(attivita)
@@ -4600,12 +4618,13 @@ class Controllore:
                 self._libera_sospensione()
             return _chat_finale(
                 contesto_decisione=(
-                    "La valutazione operativa non è riuscita. Non dichiarare "
-                    "né narrare come compiuto il gesto fisico proposto; spiega "
-                    "a Emi che non sei riuscita ad avviarlo."
-                    if origine_pianificazione == "iniziativa_chat" else ""
+                    "La valutazione operativa non è riuscita: nessuna azione "
+                    "è stata avviata. Non dichiarare né narrare come compiuto "
+                    "il gesto fisico proposto; spiega a Emi con naturalezza "
+                    "che non sei riuscita a iniziarlo."
                 )
-            )
+            ) | {"tipo": "azione_non_avviata",
+                 "motivo": "valutazione operativa non riuscita"}
 
         return self._applica_esito_pianificatore(
             testo, outcome, attivita, episodio_aperto, pos,
