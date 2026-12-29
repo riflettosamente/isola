@@ -1990,9 +1990,9 @@ class Controllore:
 
         L'origine e' il campo `requester` dell'episodio, non il testo del
         messaggio: gli episodi con requester="isola" restano silenti
-        all'avvio e nei passi intermedi. La conclusione delle iniziative
-        AFK viene raccontata separatamente dal dispatcher dei resoconti;
-        il TAB AZIONE continua a leggere lo stato reale del motore.
+        all'avvio e nei passi intermedi. Gli esiti delle iniziative AFK
+        restano nel resoconto operativo e nel TAB AZIONE, senza generare
+        messaggi automatici di chat.
         Gli episodi con requester="emi" (richieste di Emi) e quelli senza
         campo (casi precedenti) mantengono il comportamento di sempre.
         """
@@ -2656,7 +2656,6 @@ class Controllore:
                     )
                     self._afk_abilitato.set()
             else:
-                if self._afk_abilitato.is_set():
                 self._afk_abilitato.clear()
                 self._afk_attivo_da = 0.0
 
