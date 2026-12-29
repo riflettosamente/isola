@@ -1,8 +1,8 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.71
+version: 1.8.72
 
-1.8.71 — DETTAGLI VISIBILI DEL RITRATTO NEI BLOB
+1.8.72 — ETICHETTE VERDI PER I TAG DEL RITRATTO NEI BLOB
   Sotto ogni immagine Isola mostra il nome del file e i termini realmente
   riconosciuti dal resolver. Nome e tag usano QT_VERDE; il matching resta
   invariato. I fallback sono indicati senza attribuire loro tag inesistenti.
@@ -4652,6 +4652,26 @@ class FinestraQt(QMainWindow):
         )
         return avatar
 
+    @staticmethod
+    def _riempi_tag_avatar(layout: FlowLayout, termini: list,
+                           fallback: bool = False) -> None:
+        """Crea una piccola etichetta verde per ogni termine riconosciuto."""
+        while layout.count():
+            elemento = layout.takeAt(0)
+            widget = elemento.widget() if elemento is not None else None
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        valori = (["fallback"] if fallback else []) + list(termini or [])
+        for termine in valori:
+            etichetta = QLabel(str(termine))
+            etichetta.setStyleSheet(
+                f"color: {QT_VERDE}; border: 1px solid {QT_VERDE}; "
+                "border-radius: 5px; padding: 1px 5px; "
+                "font-size: 10px; background: transparent;"
+            )
+            layout.addWidget(etichetta)
+
     def _colonna_avatar(self, avatar: Optional[QLabel]) -> QWidget:
         """Ritratto e dettagli leggibili, senza modificare il matching."""
         colonna = QWidget()
@@ -4679,28 +4699,24 @@ class FinestraQt(QMainWindow):
         )
         layout.addWidget(nome)
 
-        tag_testo = "  ·  ".join(
-            getattr(avatar, "_avatar_tag_riconosciuti", [])
-        )
-        if getattr(avatar, "_avatar_fallback", False):
-            tag_testo = "fallback" + (f"  ·  {tag_testo}" if tag_testo else "")
-        tags = QLabel(tag_testo)
+        tags = QWidget()
         tags.setObjectName("avatar_tag_riconosciuti")
-        tags.setWordWrap(True)
-        tags.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse)
-        tags.setStyleSheet(
-            f"color: {QT_VERDE}; font-size: 10px; background: transparent;"
+        tags.setFixedWidth(CHAT_AVATAR_SIZE)
+        tags_layout = FlowLayout(tags, 4, 3)
+        self._riempi_tag_avatar(
+            tags_layout,
+            getattr(avatar, "_avatar_tag_riconosciuti", []),
+            bool(getattr(avatar, "_avatar_fallback", False)),
         )
         layout.addWidget(tags)
 
         colonna._avatar_immagine = immagine
         colonna._avatar_nome = nome
         colonna._avatar_tags = tags
+        colonna._avatar_tags_layout = tags_layout
         return colonna
 
-    @staticmethod
-    def _aggiorna_colonna_avatar(colonna: QWidget, nuovo: QLabel) -> None:
+    def _aggiorna_colonna_avatar(self, colonna: QWidget, nuovo: QLabel) -> None:
         """Aggiorna immagine, nome e tag nel fumetto già in streaming."""
         if colonna is None:
             return
@@ -4710,14 +4726,13 @@ class FinestraQt(QMainWindow):
         nome = getattr(colonna, "_avatar_nome", None)
         if nome is not None:
             nome.setText(getattr(nuovo, "_avatar_nome_file", ""))
-        tags = getattr(colonna, "_avatar_tags", None)
-        if tags is not None:
-            testo = "  ·  ".join(
-                getattr(nuovo, "_avatar_tag_riconosciuti", [])
+        tags_layout = getattr(colonna, "_avatar_tags_layout", None)
+        if tags_layout is not None:
+            self._riempi_tag_avatar(
+                tags_layout,
+                getattr(nuovo, "_avatar_tag_riconosciuti", []),
+                bool(getattr(nuovo, "_avatar_fallback", False)),
             )
-            if getattr(nuovo, "_avatar_fallback", False):
-                testo = "fallback" + (f"  ·  {testo}" if testo else "")
-            tags.setText(testo)
 
     def _aggiungi_fumetto(self, testo: str, tu: bool,
                           anima: bool = False) -> Optional[QLabel]:
