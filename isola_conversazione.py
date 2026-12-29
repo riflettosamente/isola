@@ -1895,12 +1895,7 @@ class Conversazione:
             not solo_isola
             and "controlla_nuove_immagini_memoryvision" in self.strumenti
             and bool(re.search(
-                r"\b(?:controlla|controllare|verifica|verificare|guarda|"
-                r"puoi\\s+controllare|puoi\\s+verificare )\b"
-                r".{0,100}\\bnuov\\w*\\s+immagin\\w*"
-                r"|\\bci\\s+sono\\b.{0,60}\\bnuov\\w*\\s+immagin\\w*"
-                r"|\\bnuov\\w*\\s+immagin\\w*.{0,50}\\b"
-                r"(?:memoryvision|memoria )\b",
+                r"\b(?:(?:controlla|controllare|verifica|verificare|guarda|puoi\s+controllare|puoi\s+verificare)\b.{0,100}\bnuov\w*\s+immagin\w*|\bci\s+sono\b.{0,60}\bnuov\w*\s+immagin\w*|\bnuov\w*\s+immagin\w*.{0,50}\b(?:memoryvision|memoria)\b)",
                 testo, re.IGNORECASE,
             ))
         )
