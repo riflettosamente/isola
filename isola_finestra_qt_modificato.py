@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.75
+version: 1.8.76
+
+1.8.76 — STATO DELLA RICERCA VISIBILE NEL MOTORE COGNITIVO
+  L'header della pagina indica la Biblioteca e lo stato operativo compare
+  anche nella barra di stato generale.
+
 
 1.8.75 — RIFERIMENTI DIRETTI ALLE IMMAGINI NEL PANNELLO FONTI
   Le immagini individuate nelle pagine compaiono anche tra i riferimenti,
@@ -4145,7 +4150,7 @@ class FinestraQt(QMainWindow):
         layout.setSpacing(12)
 
         intestazione = QHBoxLayout()
-        titolo = QLabel("RICERCA WEB")
+        titolo = QLabel("RICERCA WEB · BIBLIOTECA")
         titolo.setStyleSheet(
             f"font-size: 22px; font-weight: 700; color: {QT_ACCENTO};")
         intestazione.addWidget(titolo)
@@ -5465,6 +5470,8 @@ class FinestraQt(QMainWindow):
         self._sincronizza_interruttore_pensieri(s)
         self._aggiorna_ricerca_web()
         parti = []
+        if s.get("ricerca_web_operativa"):
+            parti.append("ricerca web in Biblioteca")
         if s.get("chat_attiva"):
             parti.append("chat attiva")
         if s.get("pensiero_in_corso"):
