@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.73
+version: 1.8.74
+
+1.8.74 — STORICO DEI PENSIERI E QUERY NELLA RICERCA WEB
+  Il pannello mostra le riflessioni successive, le query effettive e gli
+  esiti, distingue immagini individuate/osservate e fonti trovate/consultate.
 
 1.8.73 — TRE PANNELLI OPERATIVI PER LA RICERCA WEB
   La pagina Web mostra pensieri dichiarati da Isola, contenuti effettivamente
