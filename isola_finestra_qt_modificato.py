@@ -4255,13 +4255,12 @@ class FinestraQt(QMainWindow):
         )
 
         parti = []
-        for indice, risultato in enumerate(stato.get("risultati") or [], 1):
-            nome = html.escape(str(risultato.get("titolo") or risultato.get("url") or f"Risultato {indice}"))
-            snippet = html.escape(str(risultato.get("snippet") or ""))
-            url = html.escape(str(risultato.get("url") or ""), quote=True)
+        for indice, ricerca in enumerate(stato.get("ricerche") or [], 1):
+            query = html.escape(str(ricerca.get("query") or ""))
+            risultato_testo = html.escape(str(ricerca.get("risultato") or ""))
             parti.append(
-                f"<h3>Risultato {indice}: {nome}</h3><p>{snippet}</p>"
-                f"<p><a href=\"{url}\">Apri fonte</a></p>"
+                f"<h3>Ricerca {indice}: {query}</h3>"
+                f"<pre style=\"white-space:pre-wrap\">{risultato_testo}</pre>"
             )
         for indice, pagina in enumerate(stato.get("pagine") or [], 1):
             nome = html.escape(str(pagina.get("titolo") or f"Pagina {indice}"))
