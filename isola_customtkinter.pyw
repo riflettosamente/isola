@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.78
+version: 1.8.79
+
+1.8.79 — CONTROLLO PERSISTENTE DI MEMORYVISION
+  Esegue un inventario all'avvio, informa Isola al primo turno e registra
+  lo strumento dedicato al controllo esplicito richiesto da Emi.
 
 1.8.78 — PENSIERI EVOLUTIVI E RIPRESA DELLA RICERCA WEB
   Aggiunti strumenti per aggiornare i pensieri autentici di Isola e
@@ -3436,6 +3440,16 @@ def costruisci(
         # a isola_llm.py. Senza questa iniezione il tool resta standalone.
         _memoria_visiva.llm = llm
         cognizione.analizzatore_visivo = _memoria_visiva
+        try:
+            conversazione.contesto_memoryvision_avvio = (
+                _memoria_visiva.controlla_nuove_immagini()
+            )
+            LOGGER.info(
+                "Controllo MemoryVision all'avvio: %s",
+                conversazione.contesto_memoryvision_avvio[:500],
+            )
+        except Exception:  # noqa: BLE001 — la chat resta disponibile
+            LOGGER.exception("Controllo MemoryVision all'avvio non riuscito")
 
         _elenco = [
             (
@@ -3531,6 +3545,16 @@ def costruisci(
                     },
                 },
                 _memoria_visiva.rename_visual_memory,
+            ),
+            (
+                "controlla_nuove_immagini_memoryvision",
+                "Controlla l'inventario di MemoryVision confrontandolo con "
+                "l'ultimo controllo registrato. Rileva immagini aggiunte, "
+                "rimosse o modificate tramite impronta SHA-256. È un controllo "
+                "dei file: NON apre, osserva o descrive i pixel. Usalo quando "
+                "Emi chiede se ci sono nuove immagini o ti chiede di controllarle.",
+                {},
+                _memoria_visiva.controlla_nuove_immagini,
             ),
         ]
 
