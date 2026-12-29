@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.6.8
+version: 0.7.0
+
+0.7.0 — INVENTARIO PERSISTENTE DELLE IMMAGINI MEMORYVISION
+  Registra in memoryvision.jsonl gli inventari append-only, confronta
+  avvii e controlli espliciti, rileva aggiunte, rimozioni e sostituzioni
+  tramite SHA-256 senza osservare automaticamente i pixel.
 
 0.6.8 — OSSERVAZIONE DIRETTA DELLE IMMAGINI DEL GIARDINO
   Aggiunge un percorso senza scritture: prepara i pixel con il normalizzatore
@@ -95,11 +100,15 @@ requirements: pydantic, requests, pillow
 """
 
 import base64
+import hashlib
+import json
 import os
+from datetime import datetime
 from pathlib import Path
 import re
 import shutil
 import tempfile
+import threading
 import requests
 from pydantic import BaseModel, Field
 
@@ -107,6 +116,7 @@ from pydantic import BaseModel, Field
 VALID_EXTENSIONS = frozenset({".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif"})
 MAX_NUOVE_ANALISI_PER_CHIAMATA = 3
 MAX_BACKUP_NOTA = 3
+_MEMORYVISION_LOCK = threading.RLock()
 
 
 def _percorso_figlio_sicuro(cartella: Path, nome: str) -> Path:
@@ -700,6 +710,132 @@ class Tools:
 
         except Exception as e:
             return f"Errore critico durante la rinomina: {str(e)}"
+
+    def controlla_nuove_immagini(self) -> str:
+        """Confronta l'archivio corrente con l'ultimo inventario persistito.
+
+        Il registro memoryvision.jsonl si trova nella cartella uploads,
+        accanto agli altri registri di Isola. Ogni controllo aggiunge una
+        fotografia dell'inventario; non legge né analizza i pixel.
+        """
+        try:
+            cartella = Path(self.valves.VISUAL_DIR).expanduser().resolve()
+            cartella.mkdir(parents=True, exist_ok=True)
+            registro = cartella.parent / "memoryvision.jsonl"
+
+            immagini = {}
+            for percorso in sorted(cartella.iterdir(), key=lambda p: p.name.casefold()):
+                if (
+                    not percorso.is_file()
+                    or percorso.is_symlink()
+                    or percorso.suffix.lower() not in VALID_EXTENSIONS
+                ):
+                    continue
+                prima = percorso.stat()
+                digest = hashlib.sha256()
+                with percorso.open("rb") as sorgente:
+                    for blocco in iter(lambda: sorgente.read(1024 * 1024), b""):
+                        digest.update(blocco)
+                dopo = percorso.stat()
+                if (prima.st_size, prima.st_mtime_ns) != (
+                    dopo.st_size, dopo.st_mtime_ns
+                ):
+                    raise OSError(
+                        f"Il file '{percorso.name}' è cambiato durante il controllo."
+                    )
+                immagini[percorso.name] = {
+                    "sha256": digest.hexdigest(),
+                    "size": dopo.st_size,
+                }
+
+            with _MEMORYVISION_LOCK:
+                precedente = None
+                if registro.is_file():
+                    with registro.open("r", encoding="utf-8") as archivio:
+                        for riga in archivio:
+                            try:
+                                record = json.loads(riga)
+                            except (json.JSONDecodeError, TypeError):
+                                continue
+                            snapshot = record.get("images") if isinstance(record, dict) else None
+                            if (
+                                record.get("event") == "inventory_check"
+                                and isinstance(snapshot, dict)
+                            ):
+                                precedente = snapshot
+
+                inizializzazione = precedente is None
+                if inizializzazione:
+                    aggiunte = []
+                    rimosse = []
+                    modificate = []
+                else:
+                    nomi_precedenti = set(precedente)
+                    nomi_attuali = set(immagini)
+                    aggiunte = sorted(nomi_attuali - nomi_precedenti, key=str.casefold)
+                    rimosse = sorted(nomi_precedenti - nomi_attuali, key=str.casefold)
+                    modificate = sorted(
+                        (
+                            nome for nome in nomi_attuali & nomi_precedenti
+                            if str((precedente.get(nome) or {}).get("sha256") or "")
+                            != immagini[nome]["sha256"]
+                        ),
+                        key=str.casefold,
+                    )
+
+                record = {
+                    "event": "inventory_check",
+                    "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "status": "initialized" if inizializzazione else "checked",
+                    "total_images": len(immagini),
+                    "added": aggiunte,
+                    "removed": rimosse,
+                    "modified": modificate,
+                    "images": immagini,
+                }
+                registro.parent.mkdir(parents=True, exist_ok=True)
+                with registro.open("a", encoding="utf-8", newline="\n") as archivio:
+                    archivio.write(json.dumps(record, ensure_ascii=False) + "\n")
+                    archivio.flush()
+                    os.fsync(archivio.fileno())
+
+            if inizializzazione:
+                return (
+                    "MEMORYVISION: inventario iniziale registrato. "
+                    f"Sono presenti {len(immagini)} immagini. "
+                    "Non esisteva un inventario precedente, quindi non è possibile "
+                    "stabilire quali fossero state aggiunte prima di questo primo controllo. "
+                    "Nessuna immagine è stata osservata durante la verifica."
+                )
+
+            parti = [
+                "CONTROLLO MEMORYVISION COMPLETATO.",
+                f"Immagini attualmente presenti: {len(immagini)}.",
+                f"Nuove immagini: {len(aggiunte)}.",
+                f"Immagini rimosse: {len(rimosse)}.",
+                f"Immagini sostituite o modificate: {len(modificate)}.",
+            ]
+            for etichetta, nomi in (
+                ("NUOVE", aggiunte), ("RIMOSSE", rimosse),
+                ("MODIFICATE", modificate),
+            ):
+                if nomi:
+                    parti.append(etichetta + ": " + ", ".join(nomi[:80]))
+                    if len(nomi) > 80:
+                        parti.append(f"... e altre {len(nomi) - 80}.")
+            if not (aggiunte or rimosse or modificate):
+                parti.append("Nessuna variazione rispetto all'ultimo controllo.")
+            parti.append(
+                "Il controllo ha verificato nomi e impronte SHA-256, "
+                "ma NON ha aperto né osservato i pixel. Le immagini nuove "
+                "o modificate sono disponibili per una tua eventuale osservazione."
+            )
+            return "\n".join(parti)
+        except Exception as exc:
+            return (
+                "ERRORE: non è stato possibile completare il controllo MemoryVision. "
+                f"{type(exc).__name__}: {exc}. L'inventario precedente è rimasto invariato."
+            )
 
     def check_visual_memories(self, query_topic: str = "") -> str:
         """
