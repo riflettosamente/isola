@@ -1,0 +1,188 @@
+"""Coordinamento leggero delle sessioni di Ricerca Web di Isola.
+
+Il modulo non decide cosa cercare: conserva le intenzioni espresse da Gemma4,
+i risultati realmente ottenuti, le pagine lette e le osservazioni dei pixel.
+I nuovi record vengono aggiunti a isola_web_searches.jsonl senza riscrivere
+né migrare i record storici.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+class RicercatoreWeb:
+    """Stato operativo e archivio append-only di una sessione di ricerca."""
+
+    def __init__(self, archivio: str | Path) -> None:
+        self.archivio = Path(archivio)
+        self._lock = threading.RLock()
+        self._sessione: dict[str, Any] | None = None
+
+    @staticmethod
+    def _ora() -> str:
+        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    @staticmethod
+    def _testo(valore: Any, limite: int = 12000) -> str:
+        return str(valore or "").strip()[:limite]
+
+    def _append(self, evento: str, dati: dict[str, Any]) -> None:
+        record = {
+            "timestamp": self._ora(),
+            "record_type": "ricerca_web_event",
+            "session_id": self._sessione["id"] if self._sessione else "",
+            "event_type": evento,
+            "data": dati,
+        }
+        self.archivio.parent.mkdir(parents=True, exist_ok=True)
+        with self.archivio.open("a", encoding="utf-8", newline="\n") as file:
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+            file.flush()
+
+    def inizia(
+        self, motivazione: str, domande: str = "", utilizzo: str = "",
+        stanza: str = "Biblioteca",
+    ) -> dict[str, Any]:
+        motivazione = self._testo(motivazione, 2000)
+        if not motivazione:
+            raise ValueError("La motivazione della ricerca non può essere vuota.")
+        with self._lock:
+            if self._sessione and self._sessione.get("stato") == "IN_CORSO":
+                raise RuntimeError("Esiste già una ricerca web in corso.")
+            self._sessione = {
+                "id": uuid.uuid4().hex,
+                "stato": "IN_CORSO",
+                "iniziata_il": self._ora(),
+                "conclusa_il": "",
+                "motivazione": motivazione,
+                "domande": self._testo(domande, 3000),
+                "utilizzo": self._testo(utilizzo, 2000),
+                "stanza": self._testo(stanza, 80) or "Biblioteca",
+                "risultati": [],
+                "pagine": [],
+                "osservazioni": [],
+                "ultimo_evento": "RICERCA_AVVIATA",
+            }
+            self._append("RICERCA_AVVIATA", {
+                "motivazione": motivazione,
+                "domande": self._sessione["domande"],
+                "utilizzo_previsto": self._sessione["utilizzo"],
+                "stanza": self._sessione["stanza"],
+            })
+            return self.snapshot()
+
+    def _attiva(self) -> dict[str, Any]:
+        if not self._sessione or self._sessione.get("stato") != "IN_CORSO":
+            raise RuntimeError("Non c'è una sessione di ricerca web attiva.")
+        return self._sessione
+
+    def registra_ricerca(self, query: str, risultato: str) -> dict[str, Any]:
+        query = self._testo(query, 1000)
+        risultato = self._testo(risultato, 16000)
+        with self._lock:
+            sessione = self._attiva()
+            fonti = []
+            blocchi = re.split(r"(?=Titolo:\\s*)", risultato)
+            for blocco in blocchi:
+                titolo = re.search(r"Titolo:\\s*(.+)", blocco)
+                link = re.search(r"Link:\\s*(https?://\\S+)", blocco)
+                snippet = re.search(r"Snippet:\\s*(.*)", blocco)
+                if link:
+                    fonte = {
+                        "titolo": self._testo(titolo.group(1), 500) if titolo else "",
+                        "url": link.group(1).strip(),
+                        "snippet": self._testo(snippet.group(1), 1500) if snippet else "",
+                        "stato": "TROVATA",
+                    }
+                    fonti.append(fonte)
+                    sessione["risultati"].append(fonte)
+            self._append("RICERCA_ESEGUITA", {
+                "query": query, "risultato_integrale": risultato, "fonti": fonti,
+            })
+            sessione["ultimo_evento"] = "RICERCA_ESEGUITA"
+            return {"query": query, "fonti": fonti, "risultato": risultato}
+
+    def registra_pagina(self, url_richiesto: str, contenuto: str) -> dict[str, Any]:
+        url_richiesto = self._testo(url_richiesto, 2000)
+        contenuto = self._testo(contenuto, 24000)
+        titolo_match = re.search(r"(?m)^PAGINA:\\s*(.+)$", contenuto)
+        url_match = re.search(r"(?m)^URL:\\s*(https?://\\S+)", contenuto)
+        immagini = []
+        for match in re.finditer(
+            r"(?m)^\\d+\\. URL:\\s*(https?://\\S+)(.*)$", contenuto
+        ):
+            extra = match.group(2)
+            alt = re.search(r"\\bALT:\\s*(.*?)(?=\\s\\|\\sDIDASCALIA:|$)", extra)
+            didascalia = re.search(r"\\bDIDASCALIA:\\s*(.*)$", extra)
+            immagini.append({
+                "url": match.group(1).strip(),
+                "alt": self._testo(alt.group(1), 300) if alt else "",
+                "caption": self._testo(didascalia.group(1), 300) if didascalia else "",
+                "stato": "INDIVIDUATA_NON_OSservata",
+            })
+        pagina = {
+            "titolo": self._testo(titolo_match.group(1), 500) if titolo_match else "",
+            "url": url_match.group(1).strip() if url_match else url_richiesto,
+            "contenuto": contenuto,
+            "immagini_individuate": immagini,
+            "stato": "CONSULTATA" if not contenuto.lower().startswith(("download non riuscito", "indirizzo non consentito", "la pagina ha risposto", "formato non leggibile")) else "NON_CONSULTATA",
+        }
+        with self._lock:
+            sessione = self._attiva()
+            sessione["pagine"].append(pagina)
+            self._append("PAGINA_LETTA", pagina)
+            sessione["ultimo_evento"] = "PAGINA_LETTA"
+            return pagina
+
+    def registra_osservazione(self, url: str, descrizione: str) -> dict[str, Any]:
+        url = self._testo(url, 2000)
+        descrizione = self._testo(descrizione, 6000)
+        riuscita = bool(descrizione) and not descrizione.lower().startswith(
+            ("impossibile", "analisi visiva non riuscita", "errore")
+        )
+        with self._lock:
+            sessione = self._attiva()
+            osservazione = {
+                "url": url,
+                "descrizione": descrizione,
+                "stato": "OSSERVATA" if riuscita else "OSSERVAZIONE_NON_RIUSCITA",
+            }
+            if riuscita:
+                sessione["osservazioni"].append(osservazione)
+                for pagina in reversed(sessione["pagine"]):
+                    for immagine in pagina["immagini_individuate"]:
+                        if immagine["url"] == url:
+                            immagine["stato"] = "OSSERVATA"
+                            break
+            self._append("IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA", osservazione)
+            sessione["ultimo_evento"] = "IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA"
+            return osservazione
+
+    def concludi(self, motivo: str = "") -> dict[str, Any]:
+        with self._lock:
+            sessione = self._attiva()
+            sessione["stato"] = "CONCLUSA"
+            sessione["conclusa_il"] = self._ora()
+            sessione["motivo_conclusione"] = self._testo(motivo, 1000)
+            sessione["ultimo_evento"] = "RICERCA_CONCLUSA"
+            self._append("RICERCA_CONCLUSA", {
+                "motivo": sessione["motivo_conclusione"],
+                "fonti_trovate": len(sessione["risultati"]),
+                "pagine_consultate": sum(
+                    1 for pagina in sessione["pagine"] if pagina["stato"] == "CONSULTATA"
+                ),
+                "immagini_osservate": len(sessione["osservazioni"]),
+            })
+            return self.snapshot()
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            if self._sessione is None:
+                return {"stato": "INATTIVA"}
+            return json.loads(json.dumps(self._sessione, ensure_ascii=False))
