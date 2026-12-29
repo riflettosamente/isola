@@ -1,7 +1,15 @@
-version: 4.94.0
+version: 4.95.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.94.0 — 29-12-2026
+Versione: 4.95.0 — 29-12-2026
 ==============================================================
+
+## Passaggio 200 — individuazione delle immagini nelle pagine web (29-12-2026)
+
+- `isola_strumento_visione_web.py` **0.3.8**: `read_web_page()` individua fino a 20 riferimenti immagine nell'area principale della pagina, leggendo `src`, `data-src`, `data-original`, `srcset`, testo ALT e didascalia della figura. I riferimenti relativi vengono risolti rispetto all'URL finale della pagina e i duplicati vengono eliminati.
+- I candidati sono restituiti come **immagini individuate, non ancora osservate**. Non vengono scaricati né inviati a Gemma durante la lettura della pagina. L'osservazione resta una scelta successiva di Isola tramite `identify_image()`, che conserva i controlli di sicurezza e l'analisi dei pixel già esistenti.
+- Il formato testuale storico di `read_web_page()` resta compatibile; viene aggiunta una sezione finale esplicita con i riferimenti HTML. Le pagine senza testo ma con immagini individuabili non vengono più scartate.
+- Questa è la base tecnica per il pannello Esplorazione. Non sono ancora implementati il coordinatore di sessione, i tre pannelli Qt, la persistenza strutturata degli eventi di ricerca nel JSONL o lo standby dei Pensieri durante una sessione: restano il lavoro successivo.
+- Verifiche: refetch GitHub e controlli statici testuali sui nuovi punti d'innesto. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 199 — dettagli del ritratto nei blob della chat (29-12-2026)
 
