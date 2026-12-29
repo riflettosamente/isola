@@ -1,7 +1,14 @@
-version: 4.92.0
+version: 4.93.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.92.0 — 29-12-2026
+Versione: 4.93.0 — 29-12-2026
 ==============================================================
+
+## Passaggio 199 — dettagli del ritratto nei blob della chat (29-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.71**: sotto ogni ritratto di Isola vengono mostrati il nome effettivo del file e i termini che il resolver ha realmente riconosciuto nel nome. Nome e tag usano lo stesso verde chiaro `QT_VERDE`; il nome usa un carattere monospace distinto e i tag una resa più compatta.
+- La diagnostica distingue i fallback: quando viene usata l'immagine base o non c'è una corrispondenza sufficiente, l'interfaccia mostra `fallback` e non inventa tag riconosciuti.
+- Le informazioni vengono aggiornate anche quando il ritratto viene deciso dopo l'inizio dello streaming. La selezione, i punteggi, le soglie, la rotazione delle varianti e i nomi file usati dal resolver restano invariati. Nessuna modifica a Gemma4, prompt o archivio immagini.
+- Verifiche statiche testuali e refetch GitHub dopo il commit; non eseguiti test Python, UI o runtime Windows/LM Studio. La resa grafica resta da confermare nell'app locale.
 
 AVVISO DI ALLINEAMENTO
 
