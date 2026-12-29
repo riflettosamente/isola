@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.70
+version: 1.8.71
+
+1.8.71 — DETTAGLI VISIBILI DEL RITRATTO NEI BLOB
+  Sotto ogni immagine Isola mostra il nome del file e i termini realmente
+  riconosciuti dal resolver. Nome e tag usano QT_VERDE; il matching resta
+  invariato. I fallback sono indicati senza attribuire loro tag inesistenti.
 
 1.8.70 — MATCHING DEI RITRATTI PER CARATTERISTICHE DISTINTE
   Le immagini composte richiedono almeno due caratteristiche riconosciute;
@@ -1521,9 +1526,10 @@ class FinestraQt(QMainWindow):
                             self._avatar_selezionato_turno
                         )
                         if avatar_nuovo is not None:
-                            pixmap = avatar_nuovo.pixmap()
-                            if pixmap is not None and not pixmap.isNull():
-                                avatar_corrente.setPixmap(pixmap)
+                            self._aggiorna_colonna_avatar(
+                                getattr(fumetto, "_avatar_colonna", None),
+                                avatar_nuovo,
+                            )
                             avatar_nuovo.deleteLater()
             else:
                 # Conserva la coda necessaria a riconoscere il marcatore
@@ -1568,16 +1574,14 @@ class FinestraQt(QMainWindow):
             else:
                 # Riserva subito la colonna del volto senza mostrare il
                 # fallback base prima che Gemma abbia scelto il ritratto.
-                avatar = QLabel()
-                avatar.setObjectName("avatar_isola")
-                avatar.setFixedSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE)
-                avatar.setAlignment(
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-            if avatar is not None:
-                f._avatar_widget = avatar
+                avatar = None
+            if avatar is not None or not self._avatar_marker_deciso:
+                colonna_avatar = self._colonna_avatar(avatar)
+                f._avatar_widget = getattr(colonna_avatar, "_avatar_immagine")
+                f._avatar_colonna = colonna_avatar
                 f._con_avatar = True
                 riga.addWidget(
-                    avatar, alignment=Qt.AlignmentFlag.AlignTop)
+                    colonna_avatar, alignment=Qt.AlignmentFlag.AlignTop)
             else:
                 f._con_avatar = False
             riga.addWidget(f)
@@ -1691,9 +1695,10 @@ class FinestraQt(QMainWindow):
                 if avatar_corrente is not None:
                     avatar_nuovo = self._avatar_isola(percorso_fallback.name)
                     if avatar_nuovo is not None:
-                        pixmap = avatar_nuovo.pixmap()
-                        if pixmap is not None and not pixmap.isNull():
-                            avatar_corrente.setPixmap(pixmap)
+                        self._aggiorna_colonna_avatar(
+                            getattr(fumetto_corrente, "_avatar_colonna", None),
+                            avatar_nuovo,
+                        )
                         avatar_nuovo.deleteLater()
 
         # Se il marker manca o il fallback non trova una variante specifica,
@@ -1709,9 +1714,10 @@ class FinestraQt(QMainWindow):
                 avatar_nuovo = self._avatar_isola(
                     self._avatar_selezionato_turno or "base.jpg")
                 if avatar_nuovo is not None:
-                    pixmap = avatar_nuovo.pixmap()
-                    if pixmap is not None and not pixmap.isNull():
-                        avatar_corrente.setPixmap(pixmap)
+                    self._aggiorna_colonna_avatar(
+                        getattr(fumetto_corrente, "_avatar_colonna", None),
+                        avatar_nuovo,
+                    )
                     avatar_nuovo.deleteLater()
 
         motivo_fallback = (
@@ -4297,6 +4303,8 @@ class FinestraQt(QMainWindow):
         """Abbina la descrizione ai nomi immagine con caratteristiche distinte."""
         caratteri_input = len(nome) if isinstance(nome, str) else 0
         parole_input = len(nome.split()) if isinstance(nome, str) else 0
+        self._avatar_tag_riconosciuti = []
+        self._avatar_fallback = True
         try:
             if (
                 not isinstance(nome, str) or not nome.strip()
@@ -4316,11 +4324,11 @@ class FinestraQt(QMainWindow):
             # Compatibilità con i vecchi marcatori che contenevano un nome file.
             if Path(richiesto).suffix.lower() in estensioni:
                 diretto = cartella / richiesto
-                return (
-                    diretto if Path(richiesto).name == richiesto
-                    and diretto.is_file() and diretto.parent == cartella
-                    else None
-                )
+                if (Path(richiesto).name == richiesto
+                        and diretto.is_file() and diretto.parent == cartella):
+                    self._avatar_fallback = diretto.stem.casefold() == "base"
+                    return diretto
+                return None
 
             stop = {
                 "una", "uno", "un", "con", "che", "per", "del", "della",
@@ -4506,6 +4514,7 @@ class FinestraQt(QMainWindow):
                     candidati_scartati_soglia,
                     scelto.name if scelto else "assente", len(candidati),
                 )
+                self._avatar_fallback = True
                 return scelto
 
             classifiche.sort(
@@ -4530,6 +4539,7 @@ class FinestraQt(QMainWindow):
                     punteggio_netto, penalita,
                     scelto.name if scelto else "assente", len(candidati),
                 )
+                self._avatar_fallback = True
                 return scelto
 
             chiave_classifica = classifiche[0][:5]
@@ -4568,6 +4578,8 @@ class FinestraQt(QMainWindow):
                 if voce[5].name.casefold() == scelto.name.casefold()
             ) if len(pari) > 1 else classifiche[0]
             termini_riconosciuti = sorted(voce_scelta[7])
+            self._avatar_tag_riconosciuti = termini_riconosciuti
+            self._avatar_fallback = False
             LOGGER.info(
                 "Ritratto Isola diagnostica: origine=%s input_caratteri=%d "
                 "input_parole=%d termini_utili=%d termini_riconosciuti=%d "
@@ -4587,15 +4599,19 @@ class FinestraQt(QMainWindow):
             return None
 
     def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
-        """Carica il ritratto scelto da Gemma; usa base.jpg come fallback."""
+        """Carica il ritratto e conserva i metadati reali del matching."""
         try:
-            scelto = str(nome or self._avatar_selezionato_turno or "base.jpg")
-            percorso = (
-                self._percorso_avatar_locale(scelto)
-                or self._percorso_avatar_locale("base.jpg")
-            )
+            richiesto = str(nome or self._avatar_selezionato_turno or "base.jpg")
+            percorso = self._percorso_avatar_locale(richiesto)
+            if percorso is None:
+                self._avatar_tag_riconosciuti = []
+                self._avatar_fallback = True
+                percorso = self._percorso_avatar_locale("base.jpg")
             if percorso is None:
                 return None
+            if percorso.stem.casefold() == "base":
+                self._avatar_tag_riconosciuti = []
+                self._avatar_fallback = True
             chiave = percorso.name.casefold()
             pixmap = self._avatar_pixmap_cache.get(chiave)
             if pixmap is None:
@@ -4603,7 +4619,7 @@ class FinestraQt(QMainWindow):
                 if pixmap.isNull():
                     return None
                 self._avatar_pixmap_cache[chiave] = pixmap
-        except Exception:  # noqa: BLE001 — il ritratto non deve bloccare la chat
+        except Exception:  # noqa: BLE001 — un ritratto non deve bloccare la chat
             return None
 
         avatar = QLabel()
@@ -4616,7 +4632,81 @@ class FinestraQt(QMainWindow):
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         ))
+        avatar._avatar_nome_file = percorso.name
+        avatar._avatar_tag_riconosciuti = list(
+            getattr(self, "_avatar_tag_riconosciuti", [])
+        )
+        avatar._avatar_fallback = bool(
+            getattr(self, "_avatar_fallback", False)
+        )
         return avatar
+
+    def _colonna_avatar(self, avatar: Optional[QLabel]) -> QWidget:
+        """Ritratto e dettagli leggibili, senza modificare il matching."""
+        colonna = QWidget()
+        colonna.setObjectName("colonna_avatar_isola")
+        colonna.setFixedWidth(CHAT_AVATAR_SIZE)
+        layout = QVBoxLayout(colonna)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+
+        immagine = avatar or QLabel()
+        immagine.setObjectName("avatar_isola")
+        immagine.setFixedSize(CHAT_AVATAR_SIZE, CHAT_AVATAR_SIZE)
+        immagine.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(immagine, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        nome = QLabel(str(getattr(avatar, "_avatar_nome_file", "")))
+        nome.setObjectName("avatar_nome_file")
+        nome.setWordWrap(True)
+        nome.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        nome.setStyleSheet(
+            f"color: {QT_VERDE}; font-family: 'Consolas'; font-size: 11px; "
+            "font-weight: 600; background: transparent;"
+        )
+        layout.addWidget(nome)
+
+        tag_testo = "  ·  ".join(
+            getattr(avatar, "_avatar_tag_riconosciuti", [])
+        )
+        if getattr(avatar, "_avatar_fallback", False):
+            tag_testo = "fallback" + (f"  ·  {tag_testo}" if tag_testo else "")
+        tags = QLabel(tag_testo)
+        tags.setObjectName("avatar_tag_riconosciuti")
+        tags.setWordWrap(True)
+        tags.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse)
+        tags.setStyleSheet(
+            f"color: {QT_VERDE}; font-size: 10px; background: transparent;"
+        )
+        layout.addWidget(tags)
+
+        colonna._avatar_immagine = immagine
+        colonna._avatar_nome = nome
+        colonna._avatar_tags = tags
+        return colonna
+
+    @staticmethod
+    def _aggiorna_colonna_avatar(colonna: QWidget, nuovo: QLabel) -> None:
+        """Aggiorna immagine, nome e tag nel fumetto già in streaming."""
+        if colonna is None:
+            return
+        immagine = getattr(colonna, "_avatar_immagine", None)
+        if immagine is not None:
+            immagine.setPixmap(nuovo.pixmap())
+        nome = getattr(colonna, "_avatar_nome", None)
+        if nome is not None:
+            nome.setText(getattr(nuovo, "_avatar_nome_file", ""))
+        tags = getattr(colonna, "_avatar_tags", None)
+        if tags is not None:
+            testo = "  ·  ".join(
+                getattr(nuovo, "_avatar_tag_riconosciuti", [])
+            )
+            if getattr(nuovo, "_avatar_fallback", False):
+                testo = "fallback" + (f"  ·  {testo}" if testo else "")
+            tags.setText(testo)
 
     def _aggiungi_fumetto(self, testo: str, tu: bool,
                           anima: bool = False) -> Optional[QLabel]:
@@ -4662,10 +4752,12 @@ class FinestraQt(QMainWindow):
         else:
             avatar = self._avatar_isola()
             if avatar is not None:
+                colonna_avatar = self._colonna_avatar(avatar)
                 f._avatar_widget = avatar
+                f._avatar_colonna = colonna_avatar
                 f._con_avatar = True
                 riga.addWidget(
-                    avatar, alignment=Qt.AlignmentFlag.AlignTop)
+                    colonna_avatar, alignment=Qt.AlignmentFlag.AlignTop)
             else:
                 f._con_avatar = False
             riga.addWidget(f)
