@@ -3675,7 +3675,10 @@ def costruisci(
 
         _strumenti_vw = [
             ("search_web",
-             "Cerca sul web e restituisce i risultati in testo.",
+             "Cerca sul web e restituisce i risultati in testo. Per un'esplorazione "
+             "continuativa in Biblioteca, avvia prima inizia_ricerca_web e usa "
+             "cerca_in_ricerca_web: solo il percorso dedicato aggiorna il pannello "
+             "Ricerca Web e registra la sessione.",
              {"query": {"type": "string", "description": "La ricerca."},
               "site_filter": {"type": "string",
                               "description": "Limita a un sito (opzionale)."},
@@ -3685,8 +3688,10 @@ def costruisci(
                                  "description": "Salva in memoria (opzionale)."}},
             _vw.search_web),
             ("read_web_page",
-             "Scarica una pagina web e ne restituisce il TESTO "
-             "(titolo + paragrafi).",
+             "Scarica una pagina web e ne restituisce il TESTO (titolo + paragrafi) "
+             "e i riferimenti alle immagini individuate. Per una sessione in "
+             "Biblioteca usa leggi_pagina_in_ricerca_web, così la lettura viene "
+             "registrata nel pannello e nell'archivio della ricerca.",
              {"url": {"type": "string", "description": "L'indirizzo http/https."},
               "max_chars": {"type": "integer",
                             "description": "Quanti caratteri (default 8000)."}},
@@ -3713,7 +3718,9 @@ def costruisci(
              "memoryvision o a un URL. Non usare le vecchie descrizioni al "
              "posto dell'osservazione. Distingui dettagli visibili e "
              "incertezze; non inventare identità o contesti. Per cercare "
-             "nomi o riscontri sul web, usa separatamente search_web.",
+             "nomi o riscontri sul web, usa separatamente search_web. Se stai "
+             "svolgendo una sessione in Biblioteca, osserva le immagini delle "
+             "pagine con osserva_immagine_in_ricerca_web per registrare l'esito.",
              {"target": {"type": "string",
                          "description": "Nome del file oppure URL."},
               "domanda": {"type": "string",
