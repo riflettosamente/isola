@@ -1516,11 +1516,20 @@ class Conversazione:
         strumento_non_visivo_richiesto = False
         nomi_strumenti_visivi = _STRUMENTI_VISIVI
 
+        richiesta_controllo_nuove_immagini = (
+            not solo_isola
+            and "controlla_nuove_immagini_memoryvision" in self.strumenti
+            and bool(re.search(
+                r"\b(?:(?:controlla|controllare|verifica|verificare|guarda|puoi\s+controllare|puoi\s+verificare)\b.{0,100}\bnuov\w*\s+immagin\w*|\bci\s+sono\b.{0,60}\bnuov\w*\s+immagin\w*|\bnuov\w*\s+immagin\w*.{0,50}\b(?:memoryvision|memoria)\b)",
+                testo, re.IGNORECASE,
+            ))
+        )
         # Le richieste autobiografiche attivano una ricerca deterministica.
         # Le parole chiave sono cercate separatamente: gli archivi usano
         # ricerche per sottostringa e non supportano una query AND semantica.
         richiesta_memoria = (
             not solo_isola
+            and not richiesta_controllo_nuove_immagini
             and bool(re.search(
                 r"\b(?:ti\s+ricordi|te\s+lo\s+ricordi|non\s+ricordi|"
                 r"ricord(?:i|o|ami|armi)|ti\s+viene\s+in\s+mente|"
@@ -1891,14 +1900,6 @@ class Conversazione:
                 "nome esplicito" if immagine_menzionata else "follow-up visivo",
             )
 
-        richiesta_controllo_nuove_immagini = (
-            not solo_isola
-            and "controlla_nuove_immagini_memoryvision" in self.strumenti
-            and bool(re.search(
-                r"\b(?:(?:controlla|controllare|verifica|verificare|guarda|puoi\s+controllare|puoi\s+verificare)\b.{0,100}\bnuov\w*\s+immagin\w*|\bci\s+sono\b.{0,60}\bnuov\w*\s+immagin\w*|\bnuov\w*\s+immagin\w*.{0,50}\b(?:memoryvision|memoria)\b)",
-                testo, re.IGNORECASE,
-            ))
-        )
         if richiesta_controllo_nuove_immagini and not target_immagine_turno:
             richiesta_immagine_forzata = [{
                 "id": f"memoryvision-check-{time.time_ns()}",
