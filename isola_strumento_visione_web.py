@@ -1,6 +1,11 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.7
+version: 0.3.8
+
+0.3.8 — IMMAGINI INDIVIDUATE NELLE PAGINE WEB
+  La lettura delle pagine restituisce anche i riferimenti alle immagini
+  presenti nell'area principale, senza scaricarle né analizzarle. Ogni
+  riferimento è esplicitamente distinto da un'osservazione dei pixel.
 
 0.3.7 — CACHE E SESSIONE HTTP
   La cache web è limitata (LRU + TTL) e distingue la profondità dei risultati.
@@ -1022,6 +1027,64 @@ class Tools:
             txt = re.sub(r"\n{3,}", "\n\n", txt).strip()
             return txt, titolo
 
+    def _html_extract_images(self, html: str, page_url: str, limit: int = 20) -> list:
+        """Individua immagini nell'area principale senza scaricarle o osservarle.
+
+        I riferimenti sono candidati: la sicurezza dell'host e il download
+        vengono verificati soltanto quando Isola sceglie identify_image().
+        """
+        try:
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(html, "html.parser")
+            for tag in soup(["script", "style", "noscript", "nav", "footer",
+                             "header", "aside", "form"]):
+                tag.decompose()
+            main = soup.find("article") or soup.find("main") or soup.body or soup
+            trovate = []
+            viste = set()
+
+            def aggiungi(raw_url, alt="", didascalia=""):
+                valore = str(raw_url or "").strip()
+                if not valore or valore.startswith(("data:", "javascript:", "blob:")):
+                    return
+                assoluto = urljoin(page_url, valore).split("#", 1)[0]
+                parsed = urlparse(assoluto)
+                if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                        or parsed.username or parsed.password):
+                    return
+                chiave = assoluto.casefold()
+                if chiave in viste:
+                    return
+                viste.add(chiave)
+                trovate.append({
+                    "url": assoluto,
+                    "alt": " ".join(str(alt or "").split())[:300],
+                    "caption": " ".join(str(didascalia or "").split())[:300],
+                })
+
+            for img in main.find_all("img"):
+                figure = img.find_parent("figure")
+                didascalia = ""
+                if figure:
+                    cap = figure.find("figcaption")
+                    if cap:
+                        didascalia = cap.get_text(" ", strip=True)
+                aggiungi(
+                    img.get("src") or img.get("data-src") or img.get("data-original"),
+                    img.get("alt", ""),
+                    didascalia,
+                )
+                srcset = img.get("srcset") or img.get("data-srcset") or ""
+                for voce in str(srcset).split(","):
+                    candidato = voce.strip().split()
+                    if candidato:
+                        aggiungi(candidato[0], img.get("alt", ""), didascalia)
+                if len(trovate) >= limit:
+                    break
+            return trovate[:max(1, int(limit))]
+        except Exception:
+            return []
+
     def read_web_page(self, url: str, max_chars: int = 8000) -> str:
         """
         Scarica una pagina web e ne restituisce il TESTO (titolo + paragrafi).
@@ -1092,10 +1155,11 @@ class Tools:
             return "Pagina vuota."
         corpo = b"".join(pezzi).decode("utf-8", errors="replace")
         testo, titolo = self._html_to_text(corpo)
-        if not testo:
+        immagini = self._html_extract_images(corpo, destinazione)
+        if not testo and not immagini:
             return (
-                "La pagina non contiene testo leggibile (forse contiene solo "
-                "JavaScript o è un file non testuale)."
+                "La pagina non contiene testo leggibile né immagini individuabili "
+                "(forse contiene solo JavaScript o è un file non testuale)."
             )
         totale = len(testo)
         troncato = totale > max_chars
@@ -1109,7 +1173,23 @@ class Tools:
                 f"[TESTO TRONCATO: primi {len(testo)} di {totale} caratteri. "
                 "Se serve il seguito, chiedilo esplicitamente.]\n"
             )
-        return testa + "\n" + testo
+        risultato = testa + "\n" + testo
+        if immagini:
+            righe = [
+                "",
+                "IMMAGINI INDIVIDUATE NELLA PAGINA (non ancora osservate):",
+                "Questi sono soltanto riferimenti HTML. Non descrivere il contenuto "
+                "delle immagini finché identify_image non ha analizzato i pixel.",
+            ]
+            for indice, immagine in enumerate(immagini, 1):
+                riga = f"{indice}. URL: {immagine['url']}"
+                if immagine["alt"]:
+                    riga += f" | ALT: {immagine['alt']}"
+                if immagine["caption"]:
+                    riga += f" | DIDASCALIA: {immagine['caption']}"
+                righe.append(riga)
+            risultato += "\n" + "\n".join(righe)
+        return risultato
 
     def _is_public_http_url(self, url: str) -> bool:
         try:
