@@ -124,7 +124,7 @@ class RicercatoreWeb:
                 "url": match.group(1).strip(),
                 "alt": self._testo(alt.group(1), 300) if alt else "",
                 "caption": self._testo(didascalia.group(1), 300) if didascalia else "",
-                "stato": "INDIVIDUATA_NON_OSservata",
+                "stato": "INDIVIDUATA_NON_OSSERVATA",
             })
         pagina = {
             "titolo": self._testo(titolo_match.group(1), 500) if titolo_match else "",
