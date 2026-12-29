@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.28
+version: 1.8.29
+
+1.8.29 — ESCLUSIVITÀ DELLA SESSIONE WEB RISPETTO AD AFK
+  Durante la ricerca in Biblioteca non partono nuove iniziative AFK; un
+  secondo avvio di ricerca non può rilasciare per errore lo standby attivo.
 
 1.8.28 — STANDBY DEI PENSIERI DURANTE LA RICERCA WEB
   Il contesto di ricerca in Biblioteca sospende i Pensieri ordinari,
@@ -3215,7 +3219,7 @@ class Controllore:
         La chat e gli altri gate del Controllore restano invariati.
         Nel Giardino non richiede nuove azioni autonome ordinarie.
         """
-        if self._nel_giardino_operativo():
+        if self._nel_giardino_operativo() or self._nel_ricerca_web():
             return False
         richiesta = getattr(self, "iniziativa", None)
         if richiesta is None or not self._afk_abilitato.is_set():
@@ -3415,7 +3419,11 @@ class Controllore:
     def entra_ricerca_web(self) -> bool:
         """Sospende i Pensieri senza modificare la preferenza manuale di Emi."""
         with self._mx_attivita_giardino:
-            if self._chiuso.is_set() or self._nel_giardino_operativo():
+            if (
+                self._chiuso.is_set()
+                or self._nel_giardino_operativo()
+                or self._nel_ricerca_web()
+            ):
                 return False
             self._contesto_ricerca_web.set()
             self._pensieri_abilitati.clear()
