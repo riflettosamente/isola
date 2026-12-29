@@ -1,7 +1,18 @@
-version: 4.95.0
+version: 4.96.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.95.0 — 29-12-2026
+Versione: 4.96.0 — 29-12-2026
 ==============================================================
+
+## Passaggio 201 — Ricerca Web in Biblioteca (29-12-2026)
+
+- `isola_ricercatore.py` **0.1.3**: nuovo coordinatore leggero delle sessioni. Conserva motivazione, domande, utilizzo previsto, riflessioni successive, query, risultati, pagine effettivamente lette, immagini individuate e osservazioni dei pixel. Il contesto compatto può essere recuperato con `stato_ricerca_web` per proseguire senza ripetere i passaggi.
+- `isola_web_searches.jsonl`: i record storici restano invariati. I nuovi eventi vengono aggiunti in append, con `record_type`, `session_id`, `event_type` e `data`, mantenendo anche i campi legacy `source_file`, `query`, `snippets`, `injected_context`. Nessun dato binario viene archiviato.
+- `isola_customtkinter.pyw` **1.8.78**: registra i tool dedicati per avvio, stato/ripresa, aggiornamento dei pensieri, ricerca, lettura, osservazione di immagini e conclusione. L'avvio è consentito soltanto se lo stato corporeo autorevole indica che Isola si trova fisicamente in Biblioteca. Le osservazioni usano `identify_image()` e Gemma4 sui pixel; nessuna immagine è analizzata automaticamente.
+- `isola_controllore.py` **1.8.32**: il contesto di ricerca sospende esclusivamente i Pensieri ordinari. La preferenza manuale ON/OFF di Emi resta distinta e viene rispettata alla conclusione. La sessione termina anche quando Isola lascia Biblioteca; il controllo non dipende dal tab Qt. Le iniziative AFK restano indipendenti.
+- `isola_finestra_qt_modificato.py` **1.8.76**: la pagina Web mantiene la navigazione esistente e mostra tre pannelli: Pensieri di Isola, Esplorazione, Fonti e riferimenti. Sono visibili query e risultati effettivi, testo delle pagine lette, immagini individuate rispetto a quelle osservate e descrizioni visive. I link di fonti e immagini si aprono nel browser.
+- `isola_strumento_visione_web.py` **0.3.8**: riutilizzato l'estrattore di immagini introdotto nel Passaggio 200 e il controllo di sicurezza già presente in `identify_image()`.
+- Compatibilità: nessuna riscrittura dei 100 record storici del JSONL; nessuna modifica al formato dei record precedenti, alla memoria SQLite, al Giardino o al comportamento generale della chat.
+- Verifiche statiche via refetch GitHub: 18/18 controlli testuali mirati superati su versioni, tool, vincolo Biblioteca, standby, preferenza manuale, distinzione immagini, link e integrità del JSONL. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 200 — individuazione delle immagini nelle pagine web (29-12-2026)
 
