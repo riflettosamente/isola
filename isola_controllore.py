@@ -1,9 +1,9 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.31
+version: 1.8.32
 
 
-1.8.31 — STANDBY LIMITATO AI SOLI PENSIERI ORDINARI
+1.8.32 — STANDBY LIMITATO AI SOLI PENSIERI ORDINARI
   La ricerca Web sospende esclusivamente il flusso dei Pensieri; non cambia
   la regola generale delle iniziative AFK, che resta indipendente.
 
@@ -11,9 +11,9 @@ version: 1.8.31
   Il tick verifica la stanza effettiva: lasciando Biblioteca conclude la
   sessione e libera lo standby, senza dipendere dalla pagina Qt selezionata.
 
-1.8.29 — ESCLUSIVITÀ DELLA SESSIONE WEB RISPETTO AD AFK
-  Durante la ricerca in Biblioteca non partono nuove iniziative AFK; un
-  secondo avvio di ricerca non può rilasciare per errore lo standby attivo.
+1.8.29 — PROTEZIONE DAL DOPPIO AVVIO DELLA RICERCA WEB
+  Un secondo avvio non può rilasciare per errore lo standby della sessione
+  già attiva. Le iniziative AFK restano indipendenti.
 
 1.8.28 — STANDBY DEI PENSIERI DURANTE LA RICERCA WEB
   Il contesto di ricerca in Biblioteca sospende i Pensieri ordinari,
