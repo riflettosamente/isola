@@ -181,7 +181,7 @@ class RicercatoreWeb:
         url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", contenuto)
         immagini = []
         for match in re.finditer(
-            r"(?m)^\d+\\. URL:\s*(https?://\S+)(.*)$", contenuto
+            r"(?m)^\d+\. URL:\s*(https?://\S+)(.*)$", contenuto
         ):
             extra = match.group(2)
             alt = re.search(r"\bALT:\s*(.*?)(?=\s\|\sDIDASCALIA:|$)", extra)
