@@ -1,8 +1,8 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.36
+version: 1.8.37
 
-1.8.36 — STANZA DELLE ATTIVITÀ GENERICHE AFK
+1.8.37 — REGISTRAZIONE DELLE SCELTE AFK LIBERE
   Al completamento di un'attività generica, registra in modo atomico il
   totale e la stanza finale letta dalla presenza corporea autorevole.
   Se la posizione non è disponibile, conserva il conteggio senza stanza.
@@ -1931,8 +1931,8 @@ class Controllore:
         da rigenera_proiezione(). Un'attività non avviata NON viene
         registrata come eseguita: il resoconto lo scrive solo il motore.
         """
-        etichetta = ("attivita' condivisa" if str(decisione) == "condivisa"
-                     else "tempo libero")
+        etichetta = ("attivita' condivisa" if mantenuta
+                     else "scelta autonoma")
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
         # STATO coerente con il motore, mai anticipato: "si" SOLO dopo
         # event.ok. Se l'avvio e' stato rifiutato lo si DICE.
@@ -1943,8 +1943,12 @@ class Controllore:
         elif motivo:
             stato, riga_avvio = ("attività non partita",
                                  f"non partita ({str(motivo)[:60]})")
-        elif not azione_richiesta:
+        elif categoria == "riposo":
             stato, riga_avvio = "riposo scelto", "non avviata (scelta autonoma)"
+        elif categoria == "nessuna_iniziativa":
+            stato, riga_avvio = "nessuna iniziativa", "non avviata (scelta autonoma)"
+        elif not azione_richiesta:
+            stato, riga_avvio = "scelta autonoma", "non avviata (scelta autonoma)"
         else:
             stato, riga_avvio = "attività non partita", "non partita (condizione operativa)"
         righe_decisione = [
