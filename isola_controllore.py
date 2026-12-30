@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.41
+version: 1.8.42
+
+1.8.42 — CATEGORIA ESPLICITA NEI RECORD DELLE DECISIONI AFK
+  Ogni nuovo record decisione_afk conserva il codice categoria nel testo,
+  così il rapporto del Motore Cognitivo non deve inferirlo dalle descrizioni.
 
 1.8.41 — CONTATORI AFK SEPARATI PER CATEGORIA
   Ogni decisione registrata durante AFK incrementa soltanto il contatore
@@ -2007,6 +2011,7 @@ class Controllore:
         righe_decisione = [
             f"Decisione AFK: {etichetta}",
             f"Attivita': {str(attivita or 'nessuna').strip()}",
+            f"Categoria: {categoria_contata if categoria_contata in _CATEGORIE_AFK_SESSIONE else 'non specificata'}",
             f"Isola: {str(frase or '').strip()}",
             f"Motivazione: {str(motivazione or 'non fornita').strip()}",
             f"Avvio: {riga_avvio}",
