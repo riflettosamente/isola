@@ -1262,6 +1262,7 @@ class IsolaCognitiveEngine:
             open_traces = [
                 r for r in records
                 if str(r.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
+                and not str(r.get("archived_at") or "").strip()
                 and str(r.get("intuition_desire") or "").strip()
             ]
             if not open_traces:
