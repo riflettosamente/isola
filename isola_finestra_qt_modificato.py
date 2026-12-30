@@ -6019,11 +6019,19 @@ class FinestraQt(QMainWindow):
 
     def _alterna_archiviate(self, _event=None) -> None:
         self._mostra_archiviate = not self._mostra_archiviate
-        self._aggiorna_intuizioni(self._records_intuizioni, forza=True)
+        aggiorna = (
+            self._aggiorna_dubbi if self.tab.currentIndex() == 2
+            else self._aggiorna_intuizioni
+        )
+        aggiorna(self._records_intuizioni, forza=True)
 
     def _alterna_esplorate(self, _event=None) -> None:
         self._mostra_esplorate = not self._mostra_esplorate
-        self._aggiorna_intuizioni(self._records_intuizioni, forza=True)
+        aggiorna = (
+            self._aggiorna_dubbi if self.tab.currentIndex() == 2
+            else self._aggiorna_intuizioni
+        )
+        aggiorna(self._records_intuizioni, forza=True)
 
     # ------------------------------------------------------------------
     # SEZ-09 DESIDERI — stesse regole della CTk
