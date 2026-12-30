@@ -1,5 +1,5 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.9
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.10
 # =====================================================================
 # 0.19.9 — PIANI MULTI-PASSO PER LE ATTIVITÀ AFK GENERICHE
 #   Gemma può descrivere una sequenza operativa; Giardino resta sul worker dedicato.
@@ -197,7 +197,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.9"
+PLANNER_VERSION = "v0.19.10"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -478,7 +478,7 @@ Valuta lo STATO CORPOREO VERIFICATO insieme alla sua stanza d'origine e al times
 - Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
 
 GIARDINO E LAVORO CREATIVO
-Il riepilogo del Giardino mostra suggestioni che puoi sviluppare, racconti che puoi proseguire e immagini che puoi osservare e annotare. Consideralo una possibilità concreta, non una semplice informazione decorativa. Se trovi un'idea che ti interessa o un progetto che attende un tuo intervento, valuta liberamente se dedicarci questo tempo AFK. Non ignorare automaticamente il lavoro narrativo in favore di una piccola attività domestica, ma non sentirti obbligata a scrivere: puoi scegliere un'altra attività o il riposo se è davvero ciò che preferisci. Se scegli di lavorare a un racconto, un'ideazione o una suggestione, imposta sempre "attivita_tipo": "giardino".
+Il riepilogo del Giardino mostra suggestioni che puoi sviluppare, racconti che puoi proseguire e immagini che puoi osservare e annotare. Consideralo una possibilità concreta, non una semplice informazione decorativa. Se trovi un'idea che ti interessa o un progetto che attende un tuo intervento, valuta liberamente se dedicarci questo tempo AFK. Non ignorare automaticamente il lavoro narrativo in favore di una piccola attività domestica, ma non sentirti obbligata a scrivere: puoi scegliere un'altra attività o il riposo se è davvero ciò che preferisci. Se scegli di lavorare a un racconto, un'ideazione o una suggestione, imposta sempre "attivita_tipo": "giardino". Se scegli una ricerca Web, imposta "attivita_tipo": "ricerca_web"; se scegli di esplorare i ricordi visivi locali, imposta "attivita_tipo": "memoryvision".
 Quando l'attività è nel Giardino, scegli anche "giardino_intento":
 - "crea_suggestione" soltanto se intendi formulare e conservare una nuova idea autonoma, non ancora presente nell'archivio. Puoi farlo anche partendo da un'esplorazione interiore, un'associazione o una ricerca di una parola/immagine, se il tuo intento è davvero trasformarne il risultato in una nuova suggestione.
 - "annota_sensazione" se vuoi conservare un’impressione, un’atmosfera, una percezione, un’emozione, un’immagine mentale o un frammento interiore come appunto personale. Puoi creare una nuova scheda oppure aggiungere un frammento a una sensazione esistente. Non devi trasformarlo in una suggestione o in un racconto.
@@ -486,6 +486,10 @@ Quando l'attività è nel Giardino, scegli anche "giardino_intento":
 - "crea_racconto" se scegli di avviare un nuovo progetto narrativo a partire dai tuoi pensieri, desideri, intuizioni e documenti pertinenti. Non serve che esista prima una suggestione: il progetto nasce direttamente dalla tua iniziativa. Sceglilo soltanto quando vuoi davvero iniziare un nuovo racconto, non per una semplice esplorazione o per una suggestione ancora provvisoria.
 - "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti senza creare un nuovo appunto. La consultazione può già portare a una rielaborazione o allo sviluppo di un racconto.
 Per tutte le attività non appartenenti al Giardino usa "consulta": il campo non produce effetti fuori dal Giardino.
+
+RICERCA WEB E MEMORYVISION
+La Ricerca Web è una vera attività autonoma: se la scegli, specifica un argomento o una domanda concreta in "attivita", imposta "attivita_tipo": "ricerca_web" e "categoria": "ricerca_web". Il runtime ti farà raggiungere fisicamente la Biblioteca prima di aprire la sessione Web. Non simulare la ricerca con un'attività domestica.
+MemoryVision è l'esplorazione dei ricordi visivi locali: se la scegli, specifica in "attivita" un tema o una curiosità da cercare nelle immagini, imposta "attivita_tipo": "memoryvision" e "categoria": "memoryvision". Il runtime consulterà l'inventario e userà la capacità visiva per le immagini senza osservazione già registrata. Non inventare ciò che contengono le immagini.
 Non scegliere "crea_suggestione" soltanto perché l'attività è creativa o introspettiva: deve esserci l'intenzione di conservare una nuova idea nel Giardino. Se non è chiaro, scegli "consulta". Se il riepilogo segnala un racconto già COMPLETATO, non proporlo come progetto da proseguire o riavviare; puoi comunque scegliere un nuovo racconto con un nucleo distinto.
 
 MOVIMENTO E POSIZIONE
@@ -505,7 +509,8 @@ Rispondi SOLO con questo JSON:
  "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
  "passi": [{"testo": "descrizione concreta", "durata": 3, "intent": "altro", "oggetto": "", "luogo": "", "con_emi": false}],
- "azione": true | false}
+ "azione": true | false,
+ "categoria": "una delle undici categorie: attivita_generica, riposo, mantenimento_attivita_condivisa, creazione_suggestione, annotazione_sensazione, osservazione_immagine_gdp, creazione_racconto, consultazione_gdp, ricerca_web, memoryvision, nessuna_iniziativa"}
 
 Regole:
 - "frase" è formulata DA TE: un intero periodo naturale, non un'etichetta, non un elenco, non un template. È la frase che finirà nel pannello delle azioni.
@@ -553,13 +558,41 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         azione = False
         causa_tecnica = "attivita_vuota"
     attivita_tipo = _clip(raw.get("attivita_tipo"), 24).lower()
-    if attivita_tipo not in ("giardino", "generica"):
+    if attivita_tipo not in ("giardino", "generica", "ricerca_web", "memoryvision"):
         attivita_tipo = "generica"
     giardino_intento = _clip(raw.get("giardino_intento"), 32).lower()
     if giardino_intento not in ("crea_suggestione", "crea_racconto", "annota_sensazione", "osserva_immagine", "consulta"):
         giardino_intento = "consulta"
     if attivita_tipo != "giardino":
         giardino_intento = "consulta"
+    categorie = {
+        "attivita_generica", "riposo", "mantenimento_attivita_condivisa",
+        "creazione_suggestione", "annotazione_sensazione",
+        "osservazione_immagine_gdp", "creazione_racconto",
+        "consultazione_gdp", "ricerca_web", "memoryvision",
+        "nessuna_iniziativa",
+    }
+    categoria = _clip(raw.get("categoria"), 48).lower()
+    if attivita_tipo == "ricerca_web":
+        categoria = "ricerca_web"
+    elif attivita_tipo == "memoryvision":
+        categoria = "memoryvision"
+    elif attivita_tipo == "giardino":
+        categoria = {
+            "crea_suggestione": "creazione_suggestione",
+            "crea_racconto": "creazione_racconto",
+            "annota_sensazione": "annotazione_sensazione",
+            "osserva_immagine": "osservazione_immagine_gdp",
+            "consulta": "consultazione_gdp",
+        }[giardino_intento]
+    elif not azione and decisione == "condivisa":
+        categoria = "mantenimento_attivita_condivisa"
+    elif not azione and categoria not in ("riposo", "nessuna_iniziativa"):
+        categoria = "riposo"
+    elif azione:
+        categoria = "attivita_generica"
+    if categoria not in categorie:
+        categoria = "riposo" if not azione else "attivita_generica"
     passi = []
     raw_passi = raw.get("passi")
     if azione and attivita_tipo == "generica" and isinstance(raw_passi, list):
@@ -573,6 +606,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "attivita": attivita,
         "attivita_tipo": attivita_tipo,
         "giardino_intento": giardino_intento,
+        "categoria": categoria,
         "frase": frase,
         "motivazione": motivazione,
         "azione_originale": azione_originale,
@@ -714,7 +748,8 @@ AFK_RESPONSE_SCHEMA = {
         "azione": {"type": "boolean"},
         "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
-        "attivita_tipo": {"type": "string", "enum": ["giardino", "generica"]},
+        "attivita_tipo": {"type": "string", "enum": ["giardino", "generica", "ricerca_web", "memoryvision"]},
+        "categoria": {"type": "string", "enum": ["attivita_generica", "riposo", "mantenimento_attivita_condivisa", "creazione_suggestione", "annotazione_sensazione", "osservazione_immagine_gdp", "creazione_racconto", "consultazione_gdp", "ricerca_web", "memoryvision", "nessuna_iniziativa"]},
         "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "crea_racconto", "annota_sensazione", "osserva_immagine", "consulta"]},
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"},
@@ -734,7 +769,7 @@ AFK_RESPONSE_SCHEMA = {
             }
         }
     },
-    "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione"]
+    "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "categoria", "motivazione"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
