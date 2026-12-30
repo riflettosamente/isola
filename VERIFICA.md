@@ -1,8 +1,19 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 217, ultimo commit sorgenti `70c2712cc4518f39f68980d310430a68a41d7d5e`.
-**Ultimo passaggio codice:** Passaggio 217, memoria autobiografica recente e motivazioni AFK.
+**Snapshot sorgenti:** Passaggio 218, ultimo commit sorgenti `db1fc32a4667ec39f2042a1a7b57d4cd7fd3cc86`.
+**Ultimo passaggio codice:** Passaggio 218, TAB Memoria aggiornato con la disponibilità autobiografica recente.
+
+## Passaggio 218 — aggiornamento del TAB Memoria (30-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.84**:
+  - Il TAB Memoria mostra una sezione dedicata alla memoria autobiografica recente, con conteggi distinti di conversazioni reali (Emi/Isola) ed eventi interni (azioni concluse e decisioni AFK) disponibili tra ieri e oggi.
+  - I conteggi sono letti in sola lettura da `isola.db`. La cache è legata alla revisione SQLite e viene ricalcolata quando cambia il database.
+  - La UI chiarisce che si tratta di record disponibili, non della selezione esatta inviata a ogni singolo prompt. Mostra inoltre il criterio di priorità ai record recenti, la ripartizione del budget quando sono presenti entrambi i gruppi e il limite autobiografico di 2.000 caratteri.
+  - Nessuna modifica alla selezione dei ricordi, ai prompt, alla persistenza o al comportamento del Motore Cognitivo.
+- Commit sorgente: `db1fc32a4667ec39f2042a1a7b57d4cd7fd3cc86`.
+- Verifiche previste: refetch GitHub, controllo versione, presenza del conteggio per origine, finestra ieri/oggi, cache per revisione e dichiarazione esplicita che i conteggi non equivalgono al prompt effettivo.
+- Non eseguiti: `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/PySide6. La resa grafica resta da verificare nell'app locale.
 
 ## Passaggio 217 — Memoria recente e motivazioni nelle decisioni AFK (30-12-2026)
 
