@@ -1,5 +1,5 @@
 """Statistiche AFK cumulative, senza cronologia delle singole attività.
-version: 0.1.0
+version: 0.2.0
 """
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ class StatisticheAFK:
             "tempo_afk_totale_secondi": 0,
             "azioni": {chiave: 0 for chiave in CATEGORIE},
             "stanze_visitate": {chiave: 0 for chiave in STANZE},
+            "attivita_generica_per_stanza": {chiave: 0 for chiave in STANZE},
         }
 
     def _carica(self) -> dict[str, Any]:
@@ -49,7 +50,10 @@ class StatisticheAFK:
                     dati["tempo_afk_totale_secondi"] = max(
                         0, int(esistente.get("tempo_afk_totale_secondi", 0))
                     )
-                    for gruppo in ("azioni", "stanze_visitate"):
+                    for gruppo in (
+                        "azioni", "stanze_visitate",
+                        "attivita_generica_per_stanza",
+                    ):
                         valori = esistente.get(gruppo)
                         if isinstance(valori, dict):
                             for chiave in dati[gruppo]:
@@ -87,6 +91,15 @@ class StatisticheAFK:
             return
         with self._lock:
             self._dati["azioni"][chiave] += 1
+            self._salva()
+
+    def incrementa_attivita_generica(self, stanza: str = "") -> None:
+        """Conta un'attività generica e, se nota, la stanza finale in un'unica scrittura."""
+        chiave = str(stanza or "").strip().lower()
+        with self._lock:
+            self._dati["azioni"]["attivita_generica"] += 1
+            if chiave in STANZE:
+                self._dati["attivita_generica_per_stanza"][chiave] += 1
             self._salva()
 
     def incrementa_stanza(self, stanza: str) -> None:
