@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.82
+version: 1.8.83
+
+1.8.83 — TAB DUBBI NEL MOTORE COGNITIVO
+  Nuova raccolta dei dubbi separata da intuizioni e desideri, con stati,
+  archivio e limite di 25 voci aperte gestito dal motore cognitivo.
 
 1.8.82 — PRESENTAZIONE DELLA SCELTA AFK SENZA BINARIO CONDIVISA/TEMPO LIBERO
   Il cambio posizione usa l’helper condiviso che ricava entrambe le stanze
@@ -572,6 +576,7 @@ SINTESI_RIGHE = 4
 ANIMA_RISPOSTE = True
 MOSTRA_TONALITA_PENSIERI = False
 MAX_SCHEDE_INTUIZIONI = 12
+MAX_DUBBI_APERTI = 25
 CHIAVI_PROVENIENZA = (
     "dna", "chat", "visione", "web", "memoria",
     "traccia", "azione", "tema", "corpo", "giardino",
@@ -1225,6 +1230,7 @@ class FinestraQt(QMainWindow):
         self._firma_file_intuizioni = object()
         self._firma_intuizioni = object()
         self._firma_desideri = object()
+        self._firma_dubbi = object()
         self._tick_n = 0
         self._chiuso = False
         self._fumetti: list = []
@@ -2208,11 +2214,13 @@ class FinestraQt(QMainWindow):
         self._gruppo_tab = QButtonGroup(self)
         self.lista_intuizioni = self._lista()
         self.lista_desideri = self._lista()
+        self.lista_dubbi = self._lista()
         self.lista_memoria = self._lista()
         self.lista_azione = self._lista()
         for i, (nome, pagina) in enumerate((
                 ("Intuizioni", self.lista_intuizioni),
                 ("Desideri", self.lista_desideri),
+                ("Dubbi", self.lista_dubbi),
                 ("Memoria", self.lista_memoria),
                 ("Azione", self.lista_azione))):
             b = QPushButton(nome)
@@ -5420,7 +5428,7 @@ class FinestraQt(QMainWindow):
         # JSONL non cambia, si riusa la lista in memoria senza riaprire il
         # file né acquisire nuovamente LOCK_INTUIZIONI.
         indice = self.tab.currentIndex()
-        if indice not in (0, 1, 2):
+        if indice not in (0, 1, 2, 3):
             return
         try:
             percorso = self.ctrl.cognizione.intuitions_file
@@ -5439,6 +5447,8 @@ class FinestraQt(QMainWindow):
                 self._aggiorna_intuizioni(records, forza=forza)
             elif indice == 1:
                 self._aggiorna_desideri(records, forza=forza)
+            elif indice == 2:
+                self._aggiorna_dubbi(records, forza=forza)
             else:
                 self._aggiorna_memoria(records, forza=forza)
         except Exception:  # noqa: BLE001 — un pannello non blocca gli altri
@@ -5777,11 +5787,20 @@ class FinestraQt(QMainWindow):
     @staticmethod
     def _e_desiderio(record: dict) -> bool:
         tipo = str(record.get("trace_type") or "").strip().upper()
-        if tipo in ("INTUIZIONE", "DESIDERIO"):
+        if tipo in ("INTUIZIONE", "DESIDERIO", "DUBBIO"):
             return tipo == "DESIDERIO"
         categoria = str(record.get("category") or "").strip().upper()
         libero = str(record.get("category_free") or "").strip().upper()
         return categoria == "DESIDERIO" or libero == "DESIDERIO"
+
+    @staticmethod
+    def _e_dubbio(record: dict) -> bool:
+        tipo = str(record.get("trace_type") or "").strip().upper()
+        if tipo in ("INTUIZIONE", "DESIDERIO", "DUBBIO"):
+            return tipo == "DUBBIO"
+        categoria = str(record.get("category") or "").strip().upper()
+        libero = str(record.get("category_free") or "").strip().upper()
+        return categoria == "DUBBIO" or libero == "DUBBIO"
 
     def _aggiorna_intuizioni(
         self, records: Optional[list[dict]] = None, forza: bool = False
@@ -5810,7 +5829,7 @@ class FinestraQt(QMainWindow):
             ),
         )
         for r in ordinati:
-            if self._e_desiderio(r):
+            if self._e_desiderio(r) or self._e_dubbio(r):
                 continue
             stato = str(r.get("status") or "AVAILABLE").strip().upper()
             if stato not in gruppi:
@@ -5885,6 +5904,115 @@ class FinestraQt(QMainWindow):
             omesse = len(voci) - len(mostrate)
             if omesse:
                 nota = QLabel(f"...e altre {omesse} non mostrate")
+                nota.setObjectName("nota_lista")
+                lay.addWidget(nota)
+        lay.addStretch()
+
+    def _aggiorna_dubbi(
+        self, records: Optional[list[dict]] = None, forza: bool = False
+    ) -> None:
+        """Mostra i dubbi aperti e archiviati, separati dalle altre tracce."""
+        if records is None:
+            records = self._records_intuizioni
+        if records is None:
+            return
+        self._records_intuizioni = records
+        firma = self._firma_file(self.ctrl.cognizione.intuitions_file)
+        if not forza and firma == self._firma_dubbi:
+            return
+        self._firma_dubbi = firma
+
+        lay = self.lista_dubbi.widget()._lay
+        self._svuota(lay)
+        gruppi: dict[str, list] = {s: [] for s in STATI_INTUIZIONE}
+        visti: set[str] = set()
+        ordinati = sorted(
+            records,
+            key=lambda item: (
+                str(item.get("status") or "AVAILABLE").strip().upper()
+                    in ("ARCHIVED", "EXPLORED"),
+                -self._timestamp_record(item),
+            ),
+        )
+        for record in ordinati:
+            if not self._e_dubbio(record):
+                continue
+            stato = str(record.get("status") or "AVAILABLE").strip().upper()
+            if stato not in gruppi:
+                gruppi[stato] = []
+            testo = " ".join(str(record.get("intuition_desire") or "").split())
+            chiave = testo.casefold()
+            if chiave and chiave in visti:
+                continue
+            if chiave:
+                visti.add(chiave)
+            gruppi[stato].append(record)
+
+        aperti = sum(
+            len(voci) for stato, voci in gruppi.items()
+            if stato not in ("ARCHIVED", "EXPLORED")
+        )
+        lay.addWidget(self._titolo_gruppo(
+            f"APERTI  ·  {aperti}/{MAX_DUBBI_APERTI}", QT_ACCENTO
+        ))
+        if not any(gruppi.values()):
+            vuoto = QLabel("(nessun dubbio aperto)")
+            vuoto.setObjectName("nota_lista")
+            lay.addWidget(vuoto)
+            lay.addStretch()
+            return
+
+        primo = True
+        for stato, voci in gruppi.items():
+            if not voci:
+                continue
+            colore, titolo = STILE_STATO_QT.get(stato, (QT_MUTED, stato))
+            chiuso = stato in ("ARCHIVED", "EXPLORED")
+            espanso = (
+                self._mostra_archiviate if stato == "ARCHIVED"
+                else self._mostra_esplorate if stato == "EXPLORED"
+                else True
+            )
+            testo_titolo = f"{titolo}  ·  {len(voci)}"
+            if chiuso:
+                testo_titolo += "   ▾" if espanso else "   ▸"
+            if not primo:
+                lay.addSpacing(8)
+            primo = False
+            et = self._titolo_gruppo(testo_titolo, colore)
+            if chiuso:
+                et.setCursor(Qt.CursorShape.PointingHandCursor)
+                et.mousePressEvent = (
+                    self._alterna_archiviate if stato == "ARCHIVED"
+                    else self._alterna_esplorate
+                )
+            lay.addWidget(et)
+            if chiuso and not espanso:
+                continue
+            mostrate = voci[:MAX_SCHEDE_INTUIZIONI]
+            for record in mostrate:
+                testo = " ".join(
+                    str(record.get("intuition_desire") or "").split()
+                )
+                categoria = str(record.get("category_free") or "DUBBIO").strip()
+                data = DATA_LEGGIBILE(
+                    record.get("updated_at") or record.get("timestamp")
+                )
+                dettagli = [categoria, data]
+                try:
+                    rinforzi = int(record.get("reinforcement_count") or 0)
+                except (TypeError, ValueError):
+                    rinforzi = 0
+                if rinforzi > 1:
+                    dettagli.append(f"{rinforzi} rinforzi")
+                lay.addWidget(self._scheda(
+                    testo or "(senza testo)", colore,
+                    "  ·  ".join(dettagli), spenta=chiuso,
+                    selezionabile=True
+                ))
+            omesse = len(voci) - len(mostrate)
+            if omesse:
+                nota = QLabel(f"...e altri {omesse} non mostrati")
                 nota.setObjectName("nota_lista")
                 lay.addWidget(nota)
         lay.addStretch()
