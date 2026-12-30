@@ -1,8 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.89
+version: 1.8.90
 
-1.8.89 — RAPPORTO AFK NEL NUOVO TAB STATISTICHE
+1.8.90 — PRIORITÀ ALLA CONSULTAZIONE NELLA CLASSIFICAZIONE STORICA
+  Il rapporto riconosce prima la consultazione delle suggestioni nel GdP,
+  evitando di confonderla con la creazione di una nuova suggestione.
   Il Motore Cognitivo genera su richiesta un confronto in sola lettura
   tra decisioni AFK, resoconti SQLite e statistiche cumulative.
   Le categorie storiche vengono inferite in modo prudente; le nuove
@@ -6442,22 +6444,22 @@ class FinestraQt(QMainWindow):
                 and "mantenut" in normalizza(avvio)
             ):
                 return "mantenimento_attivita_condivisa", "inferita"
-            if any(x in unito for x in ("memoryvision", "memoria visiva", "ricordi visivi")):
+            if any(x in unito for x in ("memoryvision", "memoria visiva", "ricordi visivi", "check visual memories")):
                 return "memoryvision", "inferita"
             if any(x in unito for x in ("ricerca web", "cercare sul web", "navigare sul web", "browser web")):
                 return "ricerca_web", "inferita"
             if "immagin" in unito and any(x in unito for x in ("osserv", "guard", "analizz", "gdp", "giardino")):
                 return "osservazione_immagine_gdp", "inferita"
+            if any(x in unito for x in ("consult", "sfogliare", "esplorare")) and any(
+                x in unito for x in ("giardino", "gdp", "suggestion", "manoscritt", "immagin")
+            ):
+                return "consultazione_gdp", "inferita"
             if "suggestion" in unito:
                 return "creazione_suggestione", "inferita"
             if any(x in unito for x in ("sensazion", "registro delle sensazioni", "annotare la sensazione")):
                 return "annotazione_sensazione", "inferita"
             if any(x in unito for x in ("racconto", "manoscritto", "scrivere una storia", "scrittura narrativa")):
                 return "creazione_racconto", "inferita"
-            if any(x in unito for x in ("consult", "sfogliare", "esplorare")) and any(
-                x in unito for x in ("giardino", "gdp", "suggestion", "manoscritt", "immagin")
-            ):
-                return "consultazione_gdp", "inferita"
             if any(x in unito for x in ("riposo", "riposare", "dormire", "sdraiarsi", "rilassarsi")):
                 return "riposo", "inferita"
             if attivita and attivita.casefold() not in ("nessuna", "non specificata"):
