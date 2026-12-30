@@ -1,7 +1,17 @@
-version: 4.114.0
+version: 4.115.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.114.0 — 30-12-2026
+Versione: 4.115.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 219 — contatore delle decisioni AFK nel TAB Azione (30-12-2026)
+
+Il Controllore mantiene un contatore in memoria del processo per la sessione AFK corrente. Viene azzerato alla transizione OFF→ON e incrementato da `registra_decisione_afk()` per ogni decisione registrata mentre AFK è ON, senza distinguere tra scelte che avviano un'attività e scelte di riposo o nessuna iniziativa. Il valore viene esposto da `stato_afk()` e non genera nuove scritture SQLite né un archivio storico.
+
+Il TAB Azione mostra il totale della sessione e mette in evidenza nell'elenco delle categorie l'ultima categoria selezionata. Il valore del contatore e lo stato della categoria fanno parte della firma UI, così il pannello si aggiorna quando cambia la decisione. La dicitura del prossimo intervallo decisionale è stata riallineata a 60 secondi.
+
+File: `isola_controllore.py` **1.8.40**, `isola_finestra_qt_modificato.py` **1.8.85**. Commit sorgente Controllore `5798092fae8c1b2ac650e6e375b7f042727999d4`; commit UI `773a2cbf2843dd93a507fe38541153ca6418cea6`.
+
+Verifiche statiche: refetch GitHub, versioni, inizializzazione e reset contatore, incremento solo durante AFK ON, esposizione in `stato_afk()`, visualizzazione del numero e mappatura delle categorie. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove concorrenza, UI o runtime Windows/PySide6.
 
 ## Passaggio 218 — aggiornamento del TAB Memoria (30-12-2026)
 
