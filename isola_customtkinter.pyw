@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.80
+version: 1.8.81
+
+1.8.81 — DISPATCH AFK DI WEB E MEMORYVISION
+  Le decisioni AFK possono avviare Ricerca Web con arrivo in Biblioteca,
+  sessione e consultazione di una pagina, oppure esplorare MemoryVision
+  tramite inventario e VLM locale. La categoria accompagna l'episodio.
 
 1.8.80 — REPORT AFK SOLO NEGLI ARCHIVI OPERATIVI
   Esegue un inventario all'avvio, informa Isola al primo turno e registra
