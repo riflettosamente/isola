@@ -1,14 +1,14 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 216, ultimo commit sorgenti `3394c4a62b18271fe7678300e0525cbd53b2d9b1`.
+**Snapshot sorgenti:** Passaggio 216, ultimo commit sorgenti `3c9171d2ce237526fb3e10aed597244c107a5969`.
 **Ultimo passaggio codice:** Passaggio 216, robustezza archivio dubbi e prompt JSON.
 
 ## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
 
 - `isola_cognitive_engine.py` **0.9.73**: corretta la list comprehension di `write_interior_state()`, ripristinando la parentesi quadra di apertura mancante nella definizione di `open_traces`. Era la causa del `SyntaxError: unmatched ']'` durante l'import del modulo.
 - La modifica non cambia la selezione delle tracce, il limite dei dubbi, la persistenza JSONL o il comportamento cognitivo: ripristina soltanto la sintassi prevista.
-- Commit sorgente: `3394c4a62b18271fe7678300e0525cbd53b2d9b1`.
+- Commit sorgente: `3c9171d2ce237526fb3e10aed597244c107a5969`.
 
 **Verifiche effettuate:** refetch del sorgente da GitHub `main`; confronto del blocco corretto e controllo della versione. La correzione rimuove la parentesi non bilanciata segnalata alla riga 1269.
 
