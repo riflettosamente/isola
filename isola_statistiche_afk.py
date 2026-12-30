@@ -1,5 +1,5 @@
 """Statistiche AFK cumulative, senza cronologia delle singole attività.
-version: 0.2.0
+version: 0.3.0
 """
 from __future__ import annotations
 
@@ -35,6 +35,8 @@ class StatisticheAFK:
         return {
             "versione": 1,
             "tempo_afk_totale_secondi": 0,
+            "memoryvision_osservazioni_pixel": 0,
+            "memoryvision_note_testuali_consultate": 0,
             "azioni": {chiave: 0 for chiave in CATEGORIE},
             "stanze_visitate": {chiave: 0 for chiave in STANZE},
             "attivita_generica_per_stanza": {chiave: 0 for chiave in STANZE},
@@ -50,6 +52,14 @@ class StatisticheAFK:
                     dati["tempo_afk_totale_secondi"] = max(
                         0, int(esistente.get("tempo_afk_totale_secondi", 0))
                     )
+                    for chiave in (
+                        "memoryvision_osservazioni_pixel",
+                        "memoryvision_note_testuali_consultate",
+                    ):
+                        try:
+                            dati[chiave] = max(0, int(esistente.get(chiave, 0)))
+                        except (TypeError, ValueError):
+                            pass
                     for gruppo in (
                         "azioni", "stanze_visitate",
                         "attivita_generica_per_stanza",
@@ -100,6 +110,19 @@ class StatisticheAFK:
             self._dati["azioni"]["attivita_generica"] += 1
             if chiave in STANZE:
                 self._dati["attivita_generica_per_stanza"][chiave] += 1
+            self._salva()
+
+    def incrementa_memoryvision_dettagli(
+        self, osservazioni_pixel: int = 0, note_testuali_consultate: int = 0
+    ) -> None:
+        """Accumula separatamente le nuove analisi pixel e le note consultate."""
+        pixel = max(0, int(osservazioni_pixel))
+        note = max(0, int(note_testuali_consultate))
+        if not pixel and not note:
+            return
+        with self._lock:
+            self._dati["memoryvision_osservazioni_pixel"] += pixel
+            self._dati["memoryvision_note_testuali_consultate"] += note
             self._salva()
 
     def incrementa_stanza(self, stanza: str) -> None:
