@@ -9,9 +9,9 @@ Il Motore Cognitivo Qt aggiunge il TAB Statistiche con un rapporto AFK generato 
 
 Il Controllore aggiunge il codice categoria al testo dei nuovi record `decisione_afk`, senza cambiare schema SQLite o semantica delle decisioni. Per i record storici il rapporto tenta una classificazione euristica, separando le voci inferite da quelle non classificabili. I resoconti vengono associati solo tramite ID episodio e origine autonoma esplicita; le decisioni senza ID restano senza collegamento certo. Il rapporto chiarisce che i contatori cumulativi hanno regole differenti: attività operative al completamento, riposo/mantenimento condiviso/nessuna iniziativa al momento della decisione. Alcuni percorsi digitali possono non produrre un resoconto azione associabile, quindi lo scarto è diagnostico e non prova automatica di errore.
 
-Sono disponibili esportazioni TXT e CSV. La generazione è manuale e non introduce scansioni periodiche, worker, dipendenze o scritture negli archivi sorgente.
+Sono disponibili esportazioni TXT e CSV. La classificazione storica dà precedenza alla consultazione del GdP rispetto alla creazione di suggestioni e riconosce il riferimento legacy `check_visual_memories` come MemoryVision. La generazione è manuale e non introduce scansioni periodiche, worker, dipendenze o scritture negli archivi sorgente.
 
-File e versioni: `isola_controllore.py` **1.8.42**, `isola_finestra_qt_modificato.py` **1.8.89**. Commit Controllore `32b8436496195c49cb84ebb1040fad3cc8386389`; commit UI `a6e498fb5826f0e41ced20b28dc1667e775e888a`.
+File e versioni: `isola_controllore.py` **1.8.42**, `isola_finestra_qt_modificato.py` **1.8.90**. Commit Controllore `32b8436496195c49cb84ebb1040fad3cc8386389`; commit UI `a6e498fb5826f0e41ced20b28dc1667e775e888a`, affinamento `73feaa28161c9b49890ff146621fe5abd08f8e18`.
 
 Verifiche: refetch GitHub e controlli statici testuali su campo categoria, TAB, pulsante, letture SQLite/JSON, associazione per ID, categorie storiche inferite e salvataggi TXT/CSV. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6.
 
