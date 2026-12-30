@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 212, ultimo commit sorgenti `12b7b5525fa86c369a38726e4f2c5e496ded99f8`.
+**Snapshot sorgenti:** Passaggio 212, ultimo commit sorgenti `b1b3a3884f6482b3d6e7c313a20be580b2b82093`.
 **Ultimo passaggio codice:** Passaggio 212, maggiore libertà nelle decisioni autonome AFK.
 
 ## Passaggio 212 — Maggiore libertà nelle decisioni autonome AFK (30-12-2026)
@@ -12,7 +12,7 @@
 - `isola_finestra_qt_modificato.py` **1.8.82**: il pannello Azioni mostra la scelta autonoma, il riposo, la nessuna iniziativa o il mantenimento condiviso in base allo stato effettivamente registrato, senza ricavare una falsa dicotomia dal campo legacy.
 - Nessuna modifica alle regole AFK ON/OFF, al Giardino delle Possibilità, ai gate di sicurezza del motore operativo o alla gestione dell'interruzione quando Emi torna.
 
-Commit sorgenti: Pianificatore `3868ddc9e126fedcfb5cd306954dc492537603c7` e successivi aggiornamenti dello stesso file; Shell `83229188f05e88b38f25afef9b90a33a823e4bdd`; Controllore `2c1beb3f1e0c082919be8eed3afb53569ae56f82`; Qt `b0960590a532326fa3a1bead1139653f8e4ea178`; ultimo aggiornamento Pianificatore `12b7b5525fa86c369a38726e4f2c5e496ded99f8`.
+Commit sorgenti: Pianificatore `3868ddc9e126fedcfb5cd306954dc492537603c7` e successivi aggiornamenti dello stesso file; Shell `83229188f05e88b38f25afef9b90a33a823e4bdd`; Controllore `2c1beb3f1e0c082919be8eed3afb53569ae56f82`; Qt `b0960590a532326fa3a1bead1139653f8e4ea178`; ultimo aggiornamento Pianificatore `b1b3a3884f6482b3d6e7c313a20be580b2b82093`.
 
 Verifiche statiche testuali su schema, sanitizer, prompt, consumer, rimozione dei gate corporei e presentazione UI. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows. La libertà della scelta e la coerenza del comportamento richiedono ancora una verifica nel runtime locale.
 
