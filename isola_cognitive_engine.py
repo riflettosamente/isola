@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.72
+version: 0.9.73
+
+0.9.73 — CORREZIONE SINTASSI STATO INTERIORE
+  Ripristinata la parentesi quadra di apertura nella list comprehension
+  di write_interior_state(), così il modulo può essere importato.
 
 0.9.72 — RACCOLTA AUTONOMA DEI DUBBI
   L'interprete distingue domande aperte e incertezze da intuizioni e desideri.
