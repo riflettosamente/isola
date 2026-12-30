@@ -5599,6 +5599,13 @@ class FinestraQt(QMainWindow):
             attivita_afk = str(afk.get("attivita") or "nessuna attività")
             frase_afk = str(afk.get("frase") or "").strip()
             stato_afk = str(afk.get("stato") or stato_leggibile)
+            luogo_afk = str(afk.get("luogo") or "").strip() or "non specificato"
+            categoria_afk = str(afk.get("categoria") or "").strip() or "non classificata"
+            try:
+                timer_afk = self.ctrl.stato_afk()
+                secondi_prossima_decisione = int(timer_afk.get("secondi_rimanenti") or 0)
+            except Exception:
+                secondi_prossima_decisione = 0
             self.etichetta_azione_stato.setText(stato_afk)
             self.etichetta_azione.setText(frase_afk or attivita_afk)
             uploads = getattr(getattr(self.ctrl, "cognizione", None),
@@ -5618,6 +5625,7 @@ class FinestraQt(QMainWindow):
                 corporeo = {"attiva": False}
             firma_afk = (
                 "afk", decisione, attivita_afk, frase_afk, stato_afk,
+                luogo_afk, categoria_afk, secondi_prossima_decisione,
                 bool(corporeo.get("attiva")), str(corporeo.get("descrizione") or ""),
             )
             if forza or getattr(self, "_firma_azione", None) != firma_afk:
@@ -5629,11 +5637,36 @@ class FinestraQt(QMainWindow):
                     "Decisione", decisione, stato_afk, QT_OFF,
                     selezionabile=True))
                 lay.addWidget(self._riga_memoria(
+                    "Prossima decisione possibile",
+                    f"tra {secondi_prossima_decisione} secondi",
+                    "30 secondi iniziali, poi intervalli di 240 secondi",
+                    QT_ACCENTO, selezionabile=True))
+                lay.addWidget(self._riga_memoria(
+                    "Luogo scelto", luogo_afk, categoria_afk,
+                    QT_OFF, selezionabile=True))
+                lay.addWidget(self._riga_memoria(
                     "Attività scelta", attivita_afk,
                     str(afk.get("quando") or ""), QT_OFF,
                     selezionabile=True))
                 lay.addWidget(self._scheda_frase_afk(
                     frase_afk or "—", QT_ACCENTO))
+                lay.addWidget(self._titolo_gruppo("CATEGORIE DELLE INIZIATIVE AFK", QT_OFF))
+                for nome_categoria, stato_categoria in (
+                    ("Attività generica", "integrata"),
+                    ("Riposo", "integrata"),
+                    ("Mantenimento attività condivisa", "integrata"),
+                    ("Creazione suggestione", "integrata"),
+                    ("Annotazione sensazione", "integrata"),
+                    ("Osservazione immagine GdP", "integrata"),
+                    ("Creazione racconto", "integrata"),
+                    ("Consultazione GdP", "integrata"),
+                    ("Ricerca Web in Biblioteca", "integrata"),
+                    ("MemoryVision", "integrata"),
+                    ("Nessuna iniziativa", "integrata"),
+                ):
+                    lay.addWidget(self._riga_memoria(
+                        nome_categoria, stato_categoria, "", QT_OFF,
+                        selezionabile=True))
                 if corporeo.get("attiva"):
                     descrizione_corporea = str(corporeo.get("descrizione") or "Attività corporea in corso")
                     partecipanti = ", ".join(corporeo.get("partecipanti") or [])
