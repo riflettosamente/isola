@@ -664,6 +664,7 @@ from isola_memoria import (
     leggi_ultimi_jsonl,
     conta_jsonl,
 )
+from isola_statistiche_afk import StatisticheAFK
 from isola_posizioni import (
     CONSENTITA,
     FILE_STATO,
@@ -1015,6 +1016,12 @@ class Controllore:
         self.cognizione = cognizione
         self.conversazione = conversazione
         self.memoria = memoria
+        self.statistiche_afk = StatisticheAFK(
+            Path(cognizione.uploads_dir) / "isola_statistiche_afk.jsonl"
+        )
+        self._afk_ultimo_flush = 0.0
+        if azioni is not None:
+            azioni.statistiche_afk = self.statistiche_afk
         # Il motore delle azioni (fase 6). Opzionale: se manca, SEZ-07
         # mostra "modulo assente" invece di esplodere (isola_azioni.py
         # e' un componente opzionale anche nello shell).
@@ -1904,7 +1911,8 @@ class Controllore:
                                causa_tecnica: str = "",
                                azione_richiesta: bool = False,
                                mantenuta: bool = False,
-                               episode_id: str = "") -> None:
+                               episode_id: str = "",
+                               categoria: str = "") -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
 
         Conserva: decisione (condivisa | tempo libero), attivita' scelta,
@@ -1946,6 +1954,10 @@ class Controllore:
                                   origine=ORIGINE_AFK, riga=None)
         except Exception:  # noqa: BLE001 — la memoria non blocca H24
             LOGGER.exception("Decisione AFK non salvata")
+        if not avviata and categoria in (
+            "riposo", "mantenimento_attivita_condivisa", "nessuna_iniziativa"
+        ):
+            self.registra_categoria_afk(categoria)
         # Stato corrente per il TAB AZIONI e snapshot dell'episodio:
         # lettura e scrittura condividono il lock con il tick Qt.
         with self._mx_avanzamento:
@@ -2226,6 +2238,18 @@ class Controllore:
             # La chiamata e' idempotente per la vita dell'episodio:
             # anche se SQLite segnala un duplicato, non si ritenta a ogni tick.
             episodio["_resoconto_salvato"] = True
+            if (
+                stato == "COMPLETATO"
+                and str(episodio.get("requester") or "").strip().lower() == "isola"
+                and str(episodio.get("type") or "").upper() == "AFK"
+            ):
+                categoria_afk = str(episodio.get("categoria_afk") or "").strip()
+                if categoria_afk in (
+                    "attivita_generica", "creazione_suggestione",
+                    "annotazione_sensazione", "osservazione_immagine_gdp",
+                    "creazione_racconto", "consultazione_gdp",
+                ):
+                    self.registra_categoria_afk(categoria_afk)
             if salvato and getattr(self.conversazione, "proiezione_attiva", False):
                 self.memoria.rigenera_proiezione()
             LOGGER.info("resoconto episodio %s salvato: %s",
@@ -2646,6 +2670,7 @@ class Controllore:
             if abilitato:
                 if not self._afk_abilitato.is_set():
                     self._afk_attivo_da = time.monotonic()
+                    self._afk_ultimo_flush = self._afk_attivo_da
                     # Una nuova finestra AFK parte da una decisione nuova:
                     # la decisione precedente resta nello storico operativo.
                     self.afk = None
@@ -2656,8 +2681,29 @@ class Controllore:
                     )
                     self._afk_abilitato.set()
             else:
+                if self._afk_abilitato.is_set():
+                    self._persisti_tempo_afk_locked(time.monotonic(), forza=True)
                 self._afk_abilitato.clear()
                 self._afk_attivo_da = 0.0
+                self._afk_ultimo_flush = 0.0
+
+    def _persisti_tempo_afk_locked(self, adesso: float, *, forza: bool = False) -> None:
+        """Persiste il tempo trascorso a intervalli, senza scritture a ogni tick."""
+        if not self._afk_abilitato.is_set() or not self._afk_ultimo_flush:
+            return
+        delta = max(0.0, adesso - self._afk_ultimo_flush)
+        if delta < 60.0 and not forza:
+            return
+        secondi = int(delta)
+        if secondi:
+            self.statistiche_afk.aggiungi_tempo(secondi)
+            self._afk_ultimo_flush += secondi
+
+    def registra_categoria_afk(self, categoria: str) -> None:
+        self.statistiche_afk.incrementa_azione(categoria)
+
+    def registra_stanza_afk(self, stanza: str) -> None:
+        self.statistiche_afk.incrementa_stanza(stanza)
 
     def _aggiorna_stato_afk(self, episode_id: str, stato: str) -> None:
         """Aggiorna lo stato AFK mostrato nel TAB AZIONE per l'episodio corrente."""
@@ -2671,16 +2717,24 @@ class Controllore:
         return self._afk_abilitato.is_set()
 
     def stato_afk(self) -> dict:
-        """Stato per il pulsante Qt, incluso il conto alla rovescia iniziale."""
+        """Stato AFK e conto alla rovescia fino al prossimo tentativo."""
         with self._afk_lock:
             abilitato = self._afk_abilitato.is_set()
-            trascorsi = (time.monotonic() - self._afk_attivo_da
-                         if abilitato and self._afk_attivo_da else 0.0)
-        rimanenti = max(0.0, 30.0 - trascorsi) if abilitato else 0.0
-        return {
-            "abilitato": abilitato,
-            "secondi_rimanenti": int(rimanenti + 0.999),
-        }
+            adesso = time.monotonic()
+            trascorsi = adesso - self._afk_attivo_da if abilitato and self._afk_attivo_da else 0.0
+            self._persisti_tempo_afk_locked(adesso)
+            if not abilitato:
+                rimanenti = 0.0
+            elif trascorsi < 30.0:
+                rimanenti = 30.0 - trascorsi
+            else:
+                rimanenti = max(0.0, INIZIATIVA_INTERVALLO_S - (adesso - self._ultima_iniziativa))
+            return {
+                "abilitato": abilitato,
+                "secondi_rimanenti": int(rimanenti + 0.999),
+                "intervallo_secondi": INIZIATIVA_INTERVALLO_S,
+                "attesa_iniziale_secondi": 30,
+            }
 
     def avvia_afk_se_abilitato(self, avvio: Callable[[], Any]) -> Any:
         """Serializza OFF con l'avvio: se OFF arriva prima, non parte."""
