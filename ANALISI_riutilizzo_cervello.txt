@@ -13,7 +13,7 @@ Il residuo di un'attività condivisa ricava la stanza dalla posizione di Isola l
 
 La composizione dello stato corporeo preserva anche la frase di attività interrotta per cambio stanza, insieme alla frase di inattività. La scrittura della matrice successiva al cambio posizione resta non bloccante, ma gli errori vengono registrati.
 
-File e versioni: `isola_customtkinter.pyw` 1.8.82; `isola_azioni.py` 0.12.11; `isola_finestra_qt_modificato.py` 1.8.78. Snapshot sorgenti: commit `ebd147df321a8bdb7f060d7e1119a33df0e559ea`.
+File e versioni: `isola_customtkinter.pyw` 1.8.82; `isola_azioni.py` 0.12.11; `isola_finestra_qt_modificato.py` 1.8.78. Snapshot sorgenti: commit `362133f4c98a6a97482cb323ca4fe31fe178309a`.
 
 Verifiche statiche testuali: refetch GitHub e cinque controlli strutturali mirati sui nuovi contratti. Non eseguiti `py_compile`, `ast.parse`, test unitari/automatici, test multi-thread, UI, LM Studio o runtime Windows. La protezione concorrente della matrice e il refresh più frequente restano fuori da questo passaggio.
 
