@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.77
+version: 1.8.78
+
+1.8.78 — PRESERVA LO STATO CORPOREO INTERROTTO E REGISTRA GLI ERRORI MATRICE
+  Il cambio stanza conserva la frase dell'attività corporea interrotta;
+  gli errori di allineamento della matrice vengono registrati senza
+  bloccare l'aggiornamento della posizione autorevole.
 
 1.8.77 — CRUSCOTTO DELLE INIZIATIVE AFK
   Il TAB Azioni mostra countdown, attività scelta, luogo, categoria e
@@ -1113,6 +1118,11 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
     m_isola = re.search(r"Isola si trova in ([^.]+)\.", letto or "")
     m_emi = re.search(r"Emi si trova in ([^.]+)\.", letto or "")
     m_stato = re.search(r"(Non sta compiendo[^.]*\.)", letto or "")
+    m_interrotta = re.search(
+        r"(Attività corporea interrotta per cambio stanza \[[^]]+\] "
+        r"\([^)]*\): [^.]*\.)",
+        letto or "",
+    )
     m_attivita = re.search(
         r"(Attività corporea in corso \[(?:individuale|contatto|reciproca|condivisa)\] \((?:Emi(?:, Isola)?|Isola)\): [^.]*\.)",
         letto or "",
@@ -1136,6 +1146,10 @@ def componi_stato(letto: str, chi: str, stanza_nuova: str) -> str:
         parti.append(m_attivita.group(1).strip())
     elif m_interazione_legacy:
         parti.append(m_interazione_legacy.group(1).strip())
+    elif m_interrotta:
+        parti.append(m_interrotta.group(1).strip())
+        if m_stato:
+            parti.append(m_stato.group(1).strip())
     elif m_stato:
         parti.append(m_stato.group(1).strip())
     return " ".join(parti)
@@ -1197,7 +1211,7 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
                         pass
                 raise
     except Exception:  # noqa: BLE001 — la matrice non blocca la UI
-        pass
+        LOGGER.exception("Allineamento matrice dopo cambio posizione fallito")
     return nuovo
 
 
