@@ -3189,7 +3189,11 @@ class CicloPonte:
                                 ("ricerca non riuscita", "errore", "impossibile")
                             )
                         finally:
-                            ctrl.esci_ricerca_web()
+                            try:
+                                if ricercatore.snapshot().get("stato") == "IN_CORSO":
+                                    ricercatore.concludi("Sessione interrotta prima della conclusione.")
+                            finally:
+                                ctrl.esci_ricerca_web()
                     if completata:
                         ctrl.registra_categoria_afk(categoria)
                         LOGGER.info("AFK digitale completata (%s): %s", attivita_tipo, attivita[:100])
