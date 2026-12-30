@@ -1259,7 +1259,9 @@ class IsolaCognitiveEngine:
                 records = self._read_jsonl(
                     self.intuitions_file, copy_records=True
                 )
-            open_traces = [
+                if self._enforce_doubt_limit(records):
+                    self._atomic_write_jsonl(self.intuitions_file, records)
+            open_traces = 
                 r for r in records
                 if str(r.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
                 and not str(r.get("archived_at") or "").strip()
@@ -4328,6 +4330,38 @@ class IsolaCognitiveEngine:
         unione = parole_a | parole_b
         return len(parole_a & parole_b) / len(unione) if unione else 0.0
 
+    def _enforce_doubt_limit(
+        self, records: list[dict], *, limite: int = MAX_DUBBI_APERTI,
+        now_iso: Optional[str] = None,
+    ) -> bool:
+        """Archivia i dubbi aperti meno rilevanti finché rientrano nel limite."""
+        limite = max(0, int(limite))
+        timestamp_archiviazione = now_iso or datetime.now().isoformat()
+        dubbi_aperti = [
+            item for item in records
+            if self._trace_type(item) == "DUBBIO"
+            and str(item.get("status") or "AVAILABLE").upper()
+                not in ("ARCHIVED", "EXPLORED")
+            and not str(item.get("archived_at") or "").strip()
+        ]
+        modificati = False
+        while len(dubbi_aperti) > limite:
+            def _chiave_dubbio(item):
+                try:
+                    punteggio = float(item.get("score") or 0)
+                except (TypeError, ValueError):
+                    punteggio = 0.0
+                return punteggio, self._record_timestamp(item)
+
+            da_archiviare = min(dubbi_aperti, key=_chiave_dubbio)
+            da_archiviare["status"] = "ARCHIVED"
+            da_archiviare["archived_at"] = timestamp_archiviazione
+            da_archiviare["archived_reason"] = "limite_dubbi_25"
+            da_archiviare["updated_at"] = timestamp_archiviazione
+            dubbi_aperti.remove(da_archiviare)
+            modificati = True
+        return modificati
+
     def _save_or_consolidate_intuition(
         self,
         thought: str,
@@ -4431,27 +4465,9 @@ class IsolaCognitiveEngine:
                 return True
 
             if tipo_traccia == "DUBBIO":
-                dubbi_aperti = [
-                    item for item in records
-                    if self._trace_type(item) == "DUBBIO"
-                    and str(item.get("status") or "AVAILABLE").upper()
-                        not in ("ARCHIVED", "EXPLORED")
-                    and not str(item.get("archived_at") or "").strip()
-                ]
-                while len(dubbi_aperti) >= MAX_DUBBI_APERTI:
-                    def _chiave_dubbio(item):
-                        try:
-                            punteggio = float(item.get("score") or 0)
-                        except (TypeError, ValueError):
-                            punteggio = 0.0
-                        return punteggio, self._record_timestamp(item)
-
-                    da_archiviare = min(dubbi_aperti, key=_chiave_dubbio)
-                    da_archiviare["status"] = "ARCHIVED"
-                    da_archiviare["archived_at"] = now_iso
-                    da_archiviare["archived_reason"] = "limite_dubbi_25"
-                    da_archiviare["updated_at"] = now_iso
-                    dubbi_aperti.remove(da_archiviare)
+                self._enforce_doubt_limit(
+                    records, limite=MAX_DUBBI_APERTI - 1, now_iso=now_iso
+                )
 
             record = {
                 "id": uuid.uuid4().hex,
