@@ -3156,7 +3156,7 @@ class CicloPonte:
                             risultato_web = str(visione.search_web(attivita, "", 3, False) or "")
                             ricercatore.registra_ricerca(attivita, risultato_web)
                             import re
-                            collegamento = re.search(r"(?m)^Link:\\s*(https?://\\S+)", risultato_web)
+                            collegamento = re.search(r"(?m)^Link:\s*(https?://\S+)", risultato_web)
                             if collegamento:
                                 pagina_web = str(visione.read_web_page(collegamento.group(1), 8000) or "")
                                 ricercatore.registra_pagina(collegamento.group(1), pagina_web)
