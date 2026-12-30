@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** `ebd147df321a8bdb7f060d7e1119a33df0e559ea` (Passaggio 207).
+**Snapshot sorgenti:** `362133f4c98a6a97482cb323ca4fe31fe178309a` (Passaggio 207).
 **Ultimo passaggio codice:** Passaggio 207, coerenza della posizione e diagnostica.
 
 ## Passaggio 207 — Coerenza della posizione e diagnostica (30-12-2026)
@@ -15,7 +15,7 @@
 
 **Non eseguiti:** `py_compile`, `ast.parse`, test unitari/automatici, test multi-thread, UI Qt o runtime Windows/LM Studio. La correttezza operativa deve ancora essere verificata nel runtime locale.
 
-Snapshot sorgenti: commit `ebd147df321a8bdb7f060d7e1119a33df0e559ea`.
+Snapshot sorgenti: commit `362133f4c98a6a97482cb323ca4fe31fe178309a`.
 
 ==============================================================
 
