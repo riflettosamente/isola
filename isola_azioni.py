@@ -1,5 +1,5 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.11
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.12
 version: 0.12.12
 
 0.12.12 — MATRICE CONDIVISA AGGIORNATA CON TRANSAZIONI SERIALIZZATE
