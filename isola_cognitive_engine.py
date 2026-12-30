@@ -1746,7 +1746,7 @@ class IsolaCognitiveEngine:
                             record = json.loads(line)
                         except json.JSONDecodeError as exc:
                             if strict:
-                                raise ValueError(
+                                raise OSError(
                                     f"Record JSONL non valido in {path.name}, "
                                     f"riga {line_number}"
                                 ) from exc
@@ -1757,7 +1757,7 @@ class IsolaCognitiveEngine:
                             )
                             continue
                         if strict and not isinstance(record, dict):
-                            raise ValueError(
+                            raise OSError(
                                 f"Record JSONL non-oggetto in {path.name}, "
                                 f"riga {line_number}"
                             )
