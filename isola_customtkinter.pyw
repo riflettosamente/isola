@@ -2967,6 +2967,30 @@ class CicloPonte:
             )
             LOGGER.exception("Consultazione/valutazione autonoma del Giardino fallita")
         finally:
+            # Le categorie del Giardino si contano sul risultato documentale
+            # realmente conservato, non sul solo completamento del passo Qt.
+            episodio_finale = getattr(self.azioni, "episode", None)
+            risultato_finale = (
+                episodio_finale.get("risultato_giardino")
+                if isinstance(episodio_finale, dict)
+                and str(episodio_finale.get("id") or "") == str(episode_id or "")
+                else None
+            )
+            if (
+                isinstance(risultato_finale, dict)
+                and risultato_finale.get("completata") is True
+                and not episodio_finale.get("_categoria_afk_contata")
+            ):
+                categoria_giardino = {
+                    "crea_suggestione": "creazione_suggestione",
+                    "annota_sensazione": "annotazione_sensazione",
+                    "osserva_immagine": "osservazione_immagine_gdp",
+                    "crea_racconto": "creazione_racconto",
+                    "consulta": "consultazione_gdp",
+                }.get(str(giardino_intento or "").strip().casefold())
+                if categoria_giardino:
+                    ctrl.registra_categoria_afk(categoria_giardino)
+                    episodio_finale["_categoria_afk_contata"] = True
             # La presenza nel Giardino copre anche il lavoro cognitivo che
             # può proseguire dopo il completamento del passo fisico Qt.
             try:
