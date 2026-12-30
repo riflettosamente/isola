@@ -1,5 +1,5 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.9
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.10
 version: 0.12.10
 
 0.12.10 — CONTEGGIO DEGLI INGRESSI AFK NELLE STANZE
