@@ -1,0 +1,98 @@
+"""Statistiche AFK cumulative, senza cronologia delle singole attività.
+version: 0.1.0
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+from typing import Any
+
+CATEGORIE = (
+    "attivita_generica", "riposo", "mantenimento_attivita_condivisa",
+    "creazione_suggestione", "annotazione_sensazione",
+    "osservazione_immagine_gdp", "creazione_racconto",
+    "consultazione_gdp", "ricerca_web", "memoryvision",
+    "nessuna_iniziativa",
+)
+STANZE = (
+    "soggiorno", "cucina", "bagno", "camera", "studio",
+    "biblioteca", "giardino", "ingresso",
+)
+
+
+class StatisticheAFK:
+    """Un solo oggetto JSON su una sola riga, aggiornato atomicamente."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._lock = threading.RLock()
+        self._dati = self._carica()
+
+    @staticmethod
+    def _vuoto() -> dict[str, Any]:
+        return {
+            "versione": 1,
+            "tempo_afk_totale_secondi": 0,
+            "azioni": {chiave: 0 for chiave in CATEGORIE},
+            "stanze_visitate": {chiave: 0 for chiave in STANZE},
+        }
+
+    def _carica(self) -> dict[str, Any]:
+        dati = self._vuoto()
+        try:
+            righe = self.path.read_text(encoding="utf-8").splitlines()
+            if righe:
+                esistente = json.loads(righe[0])
+                if isinstance(esistente, dict):
+                    dati["tempo_afk_totale_secondi"] = max(
+                        0, int(esistente.get("tempo_afk_totale_secondi", 0))
+                    )
+                    for gruppo in ("azioni", "stanze_visitate"):
+                        valori = esistente.get(gruppo)
+                        if isinstance(valori, dict):
+                            for chiave in dati[gruppo]:
+                                try:
+                                    dati[gruppo][chiave] = max(
+                                        0, int(valori.get(chiave, 0))
+                                    )
+                                except (TypeError, ValueError):
+                                    pass
+        except (OSError, ValueError, TypeError):
+            pass
+        return dati
+
+    def _salva(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporaneo = self.path.with_name(self.path.name + ".tmp")
+        testo = json.dumps(self._dati, ensure_ascii=False, separators=(",", ":"))
+        with temporaneo.open("w", encoding="utf-8", newline="\n") as file:
+            file.write(testo + "\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporaneo, self.path)
+
+    def aggiungi_tempo(self, secondi: int) -> None:
+        valore = max(0, int(secondi))
+        if not valore:
+            return
+        with self._lock:
+            self._dati["tempo_afk_totale_secondi"] += valore
+            self._salva()
+
+    def incrementa_azione(self, categoria: str) -> None:
+        chiave = str(categoria or "").strip().lower()
+        if chiave not in CATEGORIE:
+            return
+        with self._lock:
+            self._dati["azioni"][chiave] += 1
+            self._salva()
+
+    def incrementa_stanza(self, stanza: str) -> None:
+        chiave = str(stanza or "").strip().lower()
+        if chiave not in STANZE:
+            return
+        with self._lock:
+            self._dati["stanze_visitate"][chiave] += 1
+            self._salva()
