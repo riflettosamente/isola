@@ -1,6 +1,10 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.9
-version: 0.12.9
+version: 0.12.10
+
+0.12.10 — CONTEGGIO DEGLI INGRESSI AFK NELLE STANZE
+  Conta soltanto gli spostamenti completati durante episodi AFK di Isola,
+  quando la stanza d'origine è nota e diversa dalla destinazione.
 
 0.12.9 — PIANI MULTI-PASSO AFK GENERICI
   start_afk conserva i passi scelti da Isola nell'episodio AFK.
