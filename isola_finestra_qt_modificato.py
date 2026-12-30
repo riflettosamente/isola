@@ -5938,6 +5938,8 @@ class FinestraQt(QMainWindow):
             if not self._e_dubbio(record):
                 continue
             stato = str(record.get("status") or "AVAILABLE").strip().upper()
+            if str(record.get("archived_at") or "").strip():
+                stato = "ARCHIVED"
             if stato not in gruppi:
                 gruppi[stato] = []
             testo = " ".join(str(record.get("intuition_desire") or "").split())
