@@ -3088,8 +3088,96 @@ class CicloPonte:
             frase = str(esito.get("frase") or "").strip() or attivita
             motivazione = str(esito.get("motivazione") or "").strip()
             causa_tecnica = str(esito.get("causa_tecnica") or "").strip()
+            categoria = str(esito.get("categoria") or "").strip()
             if esito.get("azione_originale") is True and not attivita and not causa_tecnica:
                 causa_tecnica = "attivita_vuota"
+
+            # Le attività digitali riusano i motori già collegati alla chat.
+            if attivita_tipo in ("ricerca_web", "memoryvision"):
+                if not esito.get("azione") or not attivita:
+                    return
+                completata = False
+                luogo_effettivo = ""
+                try:
+                    if attivita_tipo == "memoryvision":
+                        visore = getattr(self, "_memoria_visiva", None)
+                        if visore is None:
+                            raise RuntimeError("Strumento MemoryVision non disponibile.")
+                        inventario = str(visore.controlla_nuove_immagini() or "")
+                        if inventario.startswith("ERRORE:"):
+                            raise RuntimeError(inventario[:500])
+                        risultato = str(visore.check_visual_memories(attivita) or "")
+                        if risultato.startswith("ERRORE:"):
+                            raise RuntimeError(risultato[:500])
+                        completata = True
+                    else:
+                        from isola_posizioni import leggi_presenza
+                        presenza_web = leggi_presenza(self.cognizione.uploads_dir)
+                        stanza_web = str(presenza_web.isola or "").strip()
+                        if stanza_web.casefold() != "biblioteca":
+                            evento_movimento = ctrl.avvia_afk_se_abilitato(
+                                lambda: self.azioni.start_afk(
+                                    attivita, descrizione=frase,
+                                    luogo="biblioteca", attivita_tipo="generica",
+                                )
+                            )
+                            if evento_movimento is None or not evento_movimento.ok:
+                                return
+                            id_movimento = str(getattr(evento_movimento, "episode_id", "") or "")
+                            scadenza_movimento = time.monotonic() + 300.0
+                            while time.monotonic() < scadenza_movimento:
+                                episodio_movimento = getattr(self.azioni, "episode", None)
+                                if (not isinstance(episodio_movimento, dict)
+                                        or str(episodio_movimento.get("id") or "") != id_movimento):
+                                    return
+                                stato_movimento = str(episodio_movimento.get("status") or "")
+                                if stato_movimento in ("COMPLETATO", "ANNULLATO"):
+                                    break
+                                if self._emi_attivo():
+                                    return
+                                time.sleep(0.25)
+                            episodio_movimento = getattr(self.azioni, "episode", None)
+                            if (not isinstance(episodio_movimento, dict)
+                                    or str(episodio_movimento.get("id") or "") != id_movimento
+                                    or str(episodio_movimento.get("status") or "") != "COMPLETATO"):
+                                return
+                        ricercatore = getattr(self, "_ricercatore_web", None)
+                        visione = getattr(self, "_visione_web", None)
+                        if ricercatore is None or visione is None:
+                            raise RuntimeError("Motore Ricerca Web non disponibile.")
+                        if not ctrl.entra_ricerca_web():
+                            raise RuntimeError("Ingresso nel contesto Ricerca Web rifiutato.")
+                        luogo_effettivo = "biblioteca"
+                        try:
+                            ricercatore.inizia(
+                                motivazione or attivita, attivita,
+                                "Esplorazione autonoma scelta da Isola.", "Biblioteca",
+                            )
+                            risultato_web = str(visione.search_web(attivita, "", 3, False) or "")
+                            ricercatore.registra_ricerca(attivita, risultato_web)
+                            import re
+                            collegamento = re.search(r"(?m)^Link:\\s*(https?://\\S+)", risultato_web)
+                            if collegamento:
+                                pagina_web = str(visione.read_web_page(collegamento.group(1), 8000) or "")
+                                ricercatore.registra_pagina(collegamento.group(1), pagina_web)
+                            ricercatore.concludi("Esplorazione autonoma completata.")
+                            completata = not risultato_web.lower().startswith(
+                                ("ricerca non riuscita", "errore", "impossibile")
+                            )
+                        finally:
+                            ctrl.esci_ricerca_web()
+                    if completata:
+                        ctrl.registra_decisione_afk(
+                            decisione, attivita, frase, avviata=True,
+                            motivazione=motivazione, categoria=categoria,
+                            luogo=luogo_effettivo,
+                        )
+                        ctrl.registra_categoria_afk(categoria)
+                        LOGGER.info("AFK digitale completata (%s): %s", attivita_tipo, attivita[:100])
+                except Exception:
+                    LOGGER.exception("Attività AFK digitale non completata (%s)", attivita_tipo)
+                return
+
             attivita_corporea_coerente = bool(
                 stato_corporeo_corrente.get("attiva")
                 and not stato_corporeo_corrente.get("incoerente_spaziale")
@@ -3185,7 +3273,8 @@ class CicloPonte:
                         episode_id=(
                             str(getattr(event, "episode_id", "") or "")
                             if avviata else ""
-                        ))
+                        ), categoria=categoria,
+                        luogo=str(esito.get("luogo") or ""))
                 except Exception:  # noqa: BLE001 — la memoria non blocca
                     LOGGER.exception("Decisione AFK non registrata in memoria")
 
@@ -3201,6 +3290,11 @@ class CicloPonte:
                     attivita=attivita, frase=frase, motivazione=motivazione,
                     giardino_intento=giardino_intento,
                 )
+
+            if avviata and isinstance(getattr(self.azioni, "episode", None), dict):
+                episodio_afk_corrente = self.azioni.episode
+                if str(episodio_afk_corrente.get("id") or "") == str(getattr(event, "episode_id", "") or ""):
+                    episodio_afk_corrente["categoria_afk"] = categoria
 
             if not avviata:
                 if causa_tecnica:
@@ -3376,6 +3470,7 @@ def costruisci(
     # I nomi dei parametri sono quelli REALI delle funzioni: il
     # modello li deve riconoscere, quindi non vanno rinominati.
     strumenti_registrati: list[str] = []
+    _memoria_visiva = None
     try:
         # FASE 4-C: il modulo e' nostro, non piu' owui_*
         from isola_strumento_memoria_visiva import Tools as _MemoriaVisiva
@@ -4246,6 +4341,9 @@ def costruisci(
         autobiografia=conversazione._contesto_autobiografico,
     )
     ciclo_ponte._controllore = controllore
+    ciclo_ponte._visione_web = _vw
+    ciclo_ponte._ricercatore_web = _ricercatore_web
+    ciclo_ponte._memoria_visiva = _memoria_visiva
     controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
     controllore.rilascia_pianificatore = ciclo_ponte.rilascia_pianificatore
 
