@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 215, ultimo commit sorgenti `ce45377262d9a34db49f716f70639cf0d0be76b7`.
-**Ultimo passaggio codice:** Passaggio 215, correzione sintassi del Motore Cognitivo.
+**Snapshot sorgenti:** Passaggio 216, ultimo commit sorgenti `aaa31974bdfe3a2df1c313e68f84a71616060b4d`.
+**Ultimo passaggio codice:** Passaggio 216, robustezza archivio dubbi e prompt JSON.
 
 ## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
 
@@ -4544,3 +4544,14 @@ PASSAGGIO 191 — CORREZIONE SINTASSI DEL PROMPT DI IDEAZIONE (27-12-2026)
 In `isola_cognitive_engine.py` 0.9.68 è stata corretta una stringa non terminata nel prompt di `idea_progetto_racconto()`: il testo relativo a personaggi, ambientazione, punto di vista, voce e tono prosegue ora tramite due stringhe adiacenti correttamente delimitate. La modifica non cambia il contenuto né il comportamento previsto del prompt.
 
 Verifica iniziale: refetch GitHub di `main`, individuata una sola occorrenza del frammento sintatticamente errato. La compilazione Python e i controlli successivi saranno registrati dopo il refetch del commit.
+
+
+## Passaggio 216 — robustezza archivio dubbi e prompt JSON (30-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.74**:
+  - La potatura dell'archivio condiviso normalizza gli score non numerici, nulli o non finiti. In caso di superamento del limite complessivo, conserva prioritariamente tutti i dubbi aperti (entro il loro limite dedicato di 25), poi le altre tracce aperte e infine quelle archiviate.
+  - `_enforce_doubt_limit()` registra il limite effettivo nel campo `archived_reason`. Il percorso che prepara l'inserimento del venticinquesimo dubbio conserva come motivo il limite finale 25, pur portando temporaneamente gli esistenti a 24.
+  - Le letture JSONL con `strict=True` ignorano la cache, verificano il file completo e sollevano un errore per righe JSON malformate o record che non siano oggetti. `write_interior_state()` usa la lettura strict: in presenza di dati incompleti interrompe l'aggiornamento senza riscrivere né scartare righe.
+  - L'esempio JSON dell'interprete viene chiuso dopo i campi base e gli eventuali campi contestuali, anche quando non è presente alcun contesto aggiuntivo.
+- Commit sorgente: `aaa31974bdfe3a2df1c313e68f84a71616060b4d`.
+- Verifiche: refetch GitHub del sorgente e controlli statici testuali sui percorsi strict, gestione score, priorità di conservazione, motivo di archiviazione e chiusura del prompt. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di corruzione JSONL, UI o runtime Windows/LM Studio.
