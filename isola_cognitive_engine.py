@@ -5866,7 +5866,7 @@ class Cognizione(IsolaCognitiveEngine):
             "non ovvio, un'ipotesi o una domanda che porta a una nuova "
             "comprensione. Non usare questa categoria per una semplice "
             "incertezza ancora aperta: quella, se autentica, appartiene ai "
-            "dubbi. Formula la sintesi in una sola frase completa e comprensibile, di 
+            "dubbi. Formula la sintesi in una sola frase completa e comprensibile, di "
             "18-30 parole. Deve chiarire che cosa hai "
             "colto, quale collegamento o relazione hai riconosciuto e quale "
             "significato assume per la comprensione, quando questi elementi "
