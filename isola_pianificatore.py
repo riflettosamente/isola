@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.11
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.12
 # =====================================================================
+# 0.19.12 — MEMORIA RECENTE E MOTIVAZIONI NEL CONTESTO AFK
+#   Riceve una selezione autobiografica recente più ampia e le motivazioni
+#   delle decisioni precedenti, come contesto e non come istruzioni.
 # 0.19.11 — SCELTA AFK LIBERA, CONTESTO NON VINCOLANTE
 #   Presenza, stato corporeo e attività precedenti sono informazioni, non
 #   priorità. Le scelte non operative non devono diventare per forza riposo.
@@ -466,6 +469,7 @@ Lo storico è memoria operativa di ciò che hai scelto e di ciò che il motore h
 Prima di scegliere, considera se l'attività più recente è stata completata, interrotta, non avviata o lasciata senza esito registrato.
 Se è stata completata, valuta un passo successivo coerente, un altro interesse o il riposo: non riproporre automaticamente la stessa attività e la stessa frase senza una ragione concreta e un avanzamento riconoscibile.
 Se un lavoro richiede più passaggi, usa gli esiti registrati come punto di ripresa e scegli il prossimo passaggio concreto: non ripetere soltanto la descrizione generale del progetto come se ricominciassi da zero.
+Le decisioni precedenti possono includere la motivazione che avevi espresso allora: usala per riconoscere interessi, ragioni e temi ricorrenti, ma non trattarla come un impegno da rispettare. Valuta ciò che desideri fare adesso.
 Se è rimasta incompleta, puoi decidere liberamente se riprenderla, modificarla o lasciarla.
 Puoi ripetere un'attività quando lo ritieni sensato o necessario; in tal caso scegli in base a ciò che desideri fare adesso e considera lo storico per dare continuità, non per imitare il rapporto precedente.
 Un resoconto descrive ciò che è accaduto: non è un'attività da ripetere né un obiettivo in sé.
@@ -1119,7 +1123,7 @@ class IsolaPlanner:
         user += (f"ORARIO: {time.strftime('%Y-%m-%d %H:%M', adesso)} — "
                  f"{fascia_giornata(adesso.tm_hour)}.\n\n---\n\n")
         if spunto.strip():
-            user += "CONTESTO:\n" + spunto.strip()[:600] + "\n\n"
+            user += "CONTESTO:\n" + spunto.strip()[:1000] + "\n\n"
         if contesto_giardino.strip():
             user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:1000] + "\n\n"
         else:
