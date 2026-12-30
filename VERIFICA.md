@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 220, ultimo commit sorgenti `a6e498fb5826f0e41ced20b28dc1667e775e888a`.
+**Snapshot sorgenti:** Passaggio 220, ultimo commit sorgenti `73feaa28161c9b49890ff146621fe5abd08f8e18`.
 **Ultimo passaggio codice:** Passaggio 220, rapporto AFK nel TAB Statistiche del Motore Cognitivo.
 
 ## Passaggio 220 — rapporto AFK nel TAB Statistiche (30-12-2026)
@@ -9,15 +9,16 @@
 - `isola_controllore.py` **1.8.42**:
   - I nuovi record `decisione_afk` includono il campo `Categoria:` con il codice normalizzato della categoria, oppure `non specificata`.
   - Non cambia il conteggio delle decisioni, il flusso AFK o la struttura SQLite: il campo è aggiunto al testo già conservato.
-- `isola_finestra_qt_modificato.py` **1.8.89**:
+- `isola_finestra_qt_modificato.py` **1.8.90**:
   - Aggiunto il TAB **Statistiche** nel Motore Cognitivo.
   - Il pulsante **Genera rapporto AFK** legge in sola lettura i record `decisione_afk`, i resoconti `azione` e `isola_statistiche_afk.jsonl`.
   - Il rapporto mostra per ciascuna delle undici categorie decisioni, avvii, mancate partenze, esiti terminali collegati tramite ID episodio, conteggio cumulativo e scarto diagnostico.
   - Le decisioni storiche prive del campo categoria vengono classificate con euristiche conservative e contrassegnate come inferite; quelle non riconoscibili restano separate.
   - Sono disponibili esportazioni TXT e CSV. La generazione avviene soltanto su richiesta; nessuna scrittura negli archivi sorgente.
+  - La classificazione storica dà precedenza alla consultazione del GdP rispetto alle parole relative alle suggestioni; riconosce inoltre il riferimento legacy `check_visual_memories` come MemoryVision.
 - Limiti: gli esiti sono collegabili con certezza soltanto quando il record decisione contiene un ID episodio presente anche nel resoconto. Alcuni percorsi digitali possono incrementare le statistiche senza un resoconto `azione` associabile; lo scarto non costituisce da solo prova di errore.
 - Commit Controllore: `32b8436496195c49cb84ebb1040fad3cc8386389`.
-- Commit UI: `a6e498fb5826f0e41ced20b28dc1667e775e888a`.
+- Commit UI iniziale: `a6e498fb5826f0e41ced20b28dc1667e775e888a`; affinamento classificazione: `73feaa28161c9b49890ff146621fe5abd08f8e18`.
 - Refetch GitHub effettuato dopo i commit. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6.
 
 ## Passaggio 219 — contatori per categoria AFK nel TAB Azione (30-12-2026)
