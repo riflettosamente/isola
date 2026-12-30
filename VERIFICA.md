@@ -1,4 +1,25 @@
-# VERIFICA — Stato aggiornato (29-12-2026)
+# VERIFICA — Stato aggiornato (30-12-2026)
+
+**Branch:** `main`
+**Snapshot sorgenti:** `e0bef4f35c729f4e0ea08b044c666dfd55e3b7e4` (Passaggio 206).
+**Ultimo passaggio codice:** Passaggio 206, categorie, statistiche e dispatch AFK.
+
+## Passaggio 206 — Categorie, statistiche e attività digitali AFK (30-12-2026)
+
+- `isola_statistiche_afk.py` **0.1.0**: nuovo archivio cumulativo `isola_statistiche_afk.jsonl`. Mantiene una sola riga JSON aggiornata atomicamente, con tempo AFK totale in secondi, contatori delle undici categorie e ingressi nelle otto stanze. Non conserva nomi di attività né cronologia.
+- `isola_controllore.py` **1.8.35**: il timer espone i 30 secondi iniziali e il countdown del successivo intervallo di 240 secondi. Il tempo AFK viene accumulato con scritture periodiche a intervalli di almeno 60 secondi e flush alla disattivazione. Gli errori del file statistiche non bloccano l'interruttore o il ciclo AFK.
+- `isola_pianificatore.py` **0.19.10**: schema e sanitizzazione espongono la categoria esplicita: attività generica, riposo, mantenimento condiviso, cinque intenti del Giardino, Ricerca Web, MemoryVision e nessuna iniziativa. Le attività domestiche generiche restano aperte e non dipendono da un elenco di esempi. Ricerca Web e MemoryVision hanno tipi di attività distinti.
+- `isola_azioni.py` **0.12.10**: registra un ingresso stanza soltanto dopo l'aggiornamento riuscito della posizione, durante un episodio AFK di Isola e quando la stanza precedente è nota e diversa dalla destinazione. Le posizioni ignote non generano cambi presunti.
+- `isola_customtkinter.pyw` **1.8.81**: il ciclo AFK instrada Ricerca Web e MemoryVision ai motori già esistenti. Ricerca Web raggiunge prima la Biblioteca tramite il motore delle azioni, apre la sessione esistente, registra la ricerca e legge la prima pagina risultante quando disponibile. MemoryVision controlla l'inventario e usa `check_visual_memories` con il VLM locale. Il ritorno di Emi impedisce nuove registrazioni e scritture successive; l'analisi VLM già in corso non viene interrotta a livello di richiesta, ma il suo risultato non viene salvato se Emi è tornato.
+- `isola_strumento_memoria_visiva.py` **0.7.1**: `check_visual_memories` accetta un controllo di annullamento e non salva la nota dell'immagine corrente quando il ritorno di Emi viene rilevato dopo l'analisi.
+- `isola_finestra_qt_modificato.py` **1.8.77**: il TAB Azioni mostra countdown, attività scelta, luogo, categoria e catalogo delle undici categorie. I contatori e il tempo cumulativo restano esclusivamente nel JSONL.
+
+**Verifiche statiche effettuate tramite refetch GitHub:** presenza dei contratti di categoria nello schema e nel sanitizer; instradamento dei due tipi digitali; arrivo in Biblioteca prima dell'apertura Web; uso degli oggetti Ricercatore Web e Visione Web già esistenti; passaggio del controllo di annullamento a MemoryVision; aggiornamento atomico del JSONL; flush temporale e timer; conteggio stanza dopo aggiornamento riuscito; presenza delle undici categorie nella UI; versioni e collegamenti tra moduli.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, prove di concorrenza, UI Qt, LM Studio/Gemma4 o runtime Windows. La corretta esecuzione dei percorsi Web e MemoryVision deve ancora essere confermata nel runtime locale.
+
+==============================================================
+
 
 **Branch:** `main`
 **Snapshot codice aggiornato:** `f891a1564f548a93ab53262c6692aeb32f3fc067` (Passaggio 204).
