@@ -1,7 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.34
+version: 1.8.35
 
+1.8.35 — STATISTICHE E TIMER AFK
+  Il countdown mostra i 30 secondi iniziali e il successivo intervallo di
+  240 secondi. Il tempo AFK cumulativo viene salvato periodicamente e a OFF;
+  le categorie sono conteggiate sugli esiti operativi effettivi.
 
 1.8.34 — SOPPRESSIONE DEI REPORT AUTOMATICI AFK
   La chat riceve un esito chiaro quando manca il Pianificatore o la
