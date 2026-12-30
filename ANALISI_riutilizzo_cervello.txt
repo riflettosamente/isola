@@ -1,6 +1,20 @@
-version: 4.110.0
+## Passaggio 216 — Robustezza archivio dubbi e prompt JSON (30-12-2026)
+
+`isola_cognitive_engine.py` passa alla versione **0.9.74**.
+
+La potatura dell'archivio condiviso tratta in modo difensivo gli score nulli, non numerici o non finiti. Quando il limite complessivo viene superato, i dubbi aperti entro il tetto dedicato di 25 hanno priorità di conservazione sulle altre tracce aperte; seguono le altre tracce aperte e infine quelle archiviate. Questo impedisce che la retention generale elimini un dubbio ancora aperto mentre il suo limite specifico non è stato raggiunto.
+
+`_enforce_doubt_limit()` registra nel motivo di archiviazione il limite effettivo. Il percorso di inserimento di un nuovo dubbio distingue il limite temporaneo di 24 dal tetto finale di 25.
+
+Le letture JSONL con `strict=True` non si affidano alla cache: verificano il contenuto completo e segnalano righe malformate o record non-oggetto. `write_interior_state()` usa questa modalità e, se l'archivio non è integro, non procede alla riscrittura atomica. Le righe non valide non vengono quindi eliminate accidentalmente durante l'aggiornamento dello stato interiore.
+
+L'esempio JSON dell'interprete viene chiuso correttamente dopo i campi base e gli eventuali campi contestuali.
+
+Commit sorgente: `aaa31974bdfe3a2df1c313e68f84a71616060b4d`. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di corruzione JSONL, UI o runtime Windows/LM Studio.
+
+version: 4.111.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.110.0 — 30-12-2026
+Versione: 4.111.0 — 30-12-2026
 ==============================================================
 
 ## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
