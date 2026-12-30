@@ -1,7 +1,15 @@
-version: 4.109.0
+version: 4.110.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.109.0 — 30-12-2026
+Versione: 4.110.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
+
+Il modulo `isola_cognitive_engine.py` passa alla versione 0.9.73. In `write_interior_state()` è stata ripristinata la parentesi quadra di apertura della list comprehension che costruisce `open_traces`. La parentesi mancante causava `SyntaxError: unmatched ']'` durante l'import e impediva l'avvio della Shell. La correzione non modifica la logica di selezione, il limite dei dubbi o la persistenza: rende sintatticamente completa la lista prevista.
+
+Commit sorgente: `ce45377262d9a34db49f716f70639cf0d0be76b7`.
+
+Refetch GitHub e controllo testuale del blocco e della versione. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio; la compilazione completa deve ancora essere confermata nell'ambiente Python 3.14 locale.
 
 ## Passaggio 214 — Nuovo tab Dubbi e raccolta cognitiva limitata (30-12-2026)
 
