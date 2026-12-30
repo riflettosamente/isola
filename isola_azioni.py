@@ -1,6 +1,10 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.12
-version: 0.12.12
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.13
+version: 0.12.13
+
+0.12.13 — MATRICE ALLINEATA DALLO STATO CORPOREO COMPLETO
+  Dopo un movimento riuscito sincronizza insieme room ed emi_room dalla
+  fonte autorevole, senza lasciare invariata una posizione già obsoleta.
 
 0.12.12 — MATRICE CONDIVISA AGGIORNATA CON TRANSAZIONI SERIALIZZATE
   Chiusura, passaggio, aggiornamento stanza e salvataggio del residuo
@@ -266,7 +270,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.12"
+ACTION_ENGINE_VERSION = "v0.12.13"
 
 
 def utc_now() -> str:
@@ -727,6 +731,7 @@ class IsolaActionEngine:
         try:
             from isola_posizioni import (
                 modifica_stato_corporeo,
+                sincronizza_matrice_da_stato_corporeo,
                 interrompi_interazione_corporea_per_spostamento,
             )
 
@@ -759,7 +764,11 @@ class IsolaActionEngine:
         if nuovo is None:
             return
         LOGGER.info("Isola spostata in %s (azione; con_emi=%s)", etichetta, con_emi)
-        self._aggiorna_matrice(stanza, con_emi=con_emi)
+        if not sincronizza_matrice_da_stato_corporeo(self.uploads_dir):
+            LOGGER.error(
+                "Matrice non sincronizzata dopo lo spostamento in %s",
+                etichetta,
+            )
         episodio = getattr(self, "_episode", None)
         statistiche = getattr(self, "statistiche_afk", None)
         if (
@@ -793,23 +802,6 @@ class IsolaActionEngine:
             )
         except Exception:  # noqa: BLE001 — il movimento resta valido
             LOGGER.exception("Riconciliazione attività dopo il movimento fallita")
-
-    def _aggiorna_matrice(self, stanza: str, *, con_emi: bool = False) -> None:
-        """Aggiorna solo room/emi_room senza sovrascrivere campi concorrenti."""
-        if self.uploads_dir is None:
-            return
-
-        def aggiorna(dati):
-            invariata = str(dati.get("room") or "") == stanza
-            emi_invariata = str(dati.get("emi_room") or "") == stanza
-            if invariata and (not con_emi or emi_invariata):
-                return False
-            dati["room"] = stanza
-            if con_emi:
-                dati["emi_room"] = stanza
-            return True
-
-        modifica_matrice(self.uploads_dir, aggiorna)
 
     def complete_current_step(self) -> ActionEvent:
         episode = self._episode
