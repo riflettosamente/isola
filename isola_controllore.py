@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.37
+version: 1.8.38
+
+1.8.38 — RIVALUTAZIONE DELLE INIZIATIVE AFK OGNI 60 SECONDI
+  L'intervallo tra i tentativi decisionali autonomi passa da 240 a 60
+  secondi. Restano invariati i 30 secondi di attesa iniziale dopo AFK ON.
 
 1.8.37 — REGISTRAZIONE DELLE SCELTE AFK LIBERE
   Al completamento di un'attività generica, registra in modo atomico il
@@ -835,7 +839,7 @@ ATTESA_RIPOSO_MS = 8_000
 INIZIATIVA_RIPOSO_S = 300
 # Minimo fra due richieste: evita di interpellare il pianificatore a
 # ogni tick (il tick gira ogni 500 ms).
-INIZIATIVA_INTERVALLO_S = 240
+INIZIATIVA_INTERVALLO_S = 60
 
 # H24 Fase 2, passo 3 — silenzio continuo di Emi prima di valutare la
 # ripresa di un'attivita' autonoma sospesa. 60 s e' un valore INIZIALE,
