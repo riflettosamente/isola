@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.71
+version: 0.9.72
+
+0.9.72 — RACCOLTA AUTONOMA DEI DUBBI
+  L'interprete distingue domande aperte e incertezze da intuizioni e desideri.
+  I dubbi sono tracce DUBBIO, con massimo 25 voci aperte; le meno rilevanti
+  vengono archiviate al superamento del limite, senza cancellare la cronologia.
 
 0.9.71 — LIBERTÀ DI SVILUPPO DEL PENSIERO
   La direttiva temporale non impone più novità tematica, un solo nucleo,
@@ -471,6 +476,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from isola_memoria import LOCK_INTUIZIONI, LOCK_THOUGHTS
+
+MAX_DUBBI_APERTI = 25
 
 
 _DISCUSSION_TIMESTAMP_ONLY_RE = re.compile(
@@ -1991,7 +1998,10 @@ class IsolaCognitiveEngine:
         candidati_tracce.sort(key=lambda x: (x[0], x[1]), reverse=True)
         for score, _ts, record in candidati_tracce[:limite_intuizioni]:
             tipo_traccia = self._trace_type(record)
-            etichetta_traccia = "Desiderio" if tipo_traccia == "DESIDERIO" else "Intuizione"
+            etichetta_traccia = {
+                "DESIDERIO": "Desiderio",
+                "DUBBIO": "Dubbio",
+            }.get(tipo_traccia, "Intuizione")
             voce = {
                 "id": str(self._intuition_id(record) or ""),
                 "timestamp": str(record.get("timestamp") or ""),
@@ -2011,7 +2021,10 @@ class IsolaCognitiveEngine:
             sezioni.append(blocco)
             residuo -= len(blocco) + 2
             fonti.append({
-                "tipo": "desiderio" if tipo_traccia == "DESIDERIO" else "intuizione",
+                "tipo": {
+                    "DESIDERIO": "desiderio",
+                    "DUBBIO": "dubbio",
+                }.get(tipo_traccia, "intuizione"),
                 "id": voce["id"],
             })
 
@@ -4339,15 +4352,15 @@ class IsolaCognitiveEngine:
                         summary=summary, theme=theme, trace_type=trace_type,
                     )
             tipo_traccia = str(trace_type or "INTUIZIONE").strip().upper()
-            if tipo_traccia not in ("INTUIZIONE", "DESIDERIO"):
+            if tipo_traccia not in ("INTUIZIONE", "DESIDERIO", "DUBBIO"):
                 return False
             now_iso = datetime.now().isoformat()
             now_timestamp = time.time()
             testo_traccia = " ".join(str(summary or "").split())
             validatore = (
-                self._is_micro_desire
-                if tipo_traccia == "DESIDERIO"
-                else self._is_micro_intuition
+                self._is_micro_intuition
+                if tipo_traccia == "INTUIZIONE"
+                else self._is_micro_desire
             )
             if not validatore(testo_traccia):
                 return False
@@ -4415,6 +4428,29 @@ class IsolaCognitiveEngine:
                 if persist and (owns_records or records is not None):
                     self._atomic_write_jsonl(self.intuitions_file, records)
                 return True
+
+            if tipo_traccia == "DUBBIO":
+                dubbi_aperti = [
+                    item for item in records
+                    if self._trace_type(item) == "DUBBIO"
+                    and str(item.get("status") or "AVAILABLE").upper()
+                        not in ("ARCHIVED", "EXPLORED")
+                    and not str(item.get("archived_at") or "").strip()
+                ]
+                while len(dubbi_aperti) >= MAX_DUBBI_APERTI:
+                    def _chiave_dubbio(item):
+                        try:
+                            punteggio = float(item.get("score") or 0)
+                        except (TypeError, ValueError):
+                            punteggio = 0.0
+                        return punteggio, self._record_timestamp(item)
+
+                    da_archiviare = min(dubbi_aperti, key=_chiave_dubbio)
+                    da_archiviare["status"] = "ARCHIVED"
+                    da_archiviare["archived_at"] = now_iso
+                    da_archiviare["archived_reason"] = "limite_dubbi_25"
+                    da_archiviare["updated_at"] = now_iso
+                    dubbi_aperti.remove(da_archiviare)
 
             record = {
                 "id": uuid.uuid4().hex,
@@ -4582,12 +4618,14 @@ class IsolaCognitiveEngine:
     def _trace_type(record: dict) -> str:
         """Tipo esplicito della traccia; riconosce i record storici senza tipo."""
         tipo = str(record.get("trace_type") or "").strip().upper()
-        if tipo in ("INTUIZIONE", "DESIDERIO"):
+        if tipo in ("INTUIZIONE", "DESIDERIO", "DUBBIO"):
             return tipo
         categoria = str(record.get("category") or "").strip().upper()
         libera = str(record.get("category_free") or "").strip().upper()
         if categoria == "DESIDERIO" or libera == "DESIDERIO":
             return "DESIDERIO"
+        if categoria == "DUBBIO" or libera == "DUBBIO":
+            return "DUBBIO"
         return "INTUIZIONE"
 
     @staticmethod
@@ -4814,10 +4852,13 @@ class IsolaCognitiveEngine:
             for r in reversed(aperte_recenti):
                 tipo = self._trace_type(r)
                 categoria = (
-                    "DESIDERIO" if tipo == "DESIDERIO"
+                    tipo if tipo in ("DESIDERIO", "DUBBIO")
                     else str(r.get("category") or r.get("category_free") or "").strip()
                 )
-                etichetta = "Desiderio aperto" if tipo == "DESIDERIO" else "Intuizione aperta"
+                etichetta = {
+                    "DESIDERIO": "Desiderio aperto",
+                    "DUBBIO": "Dubbio aperto",
+                }.get(tipo, "Intuizione aperta")
                 testo = primo([r])
                 if categoria and testo:
                     testo = f"{categoria}: {testo}"
@@ -5230,6 +5271,13 @@ class IsolaCognitiveEngine:
             ).strip()
             ha_intuizione = (interpretation or {}).get("has_intuition") is True
             ha_desiderio = (interpretation or {}).get("has_desire") is True
+            ha_dubbio = (interpretation or {}).get("has_doubt") is True
+            sintesi_dubbio = str(
+                (interpretation or {}).get("doubt_summary") or ""
+            ).strip()
+            salva_dubbio = bool(
+                ha_dubbio and self._is_micro_desire(sintesi_dubbio)
+            )
             sintesi_desiderio = str(
                 (interpretation or {}).get("desire_summary") or ""
             ).strip()
@@ -5248,7 +5296,7 @@ class IsolaCognitiveEngine:
             )
             intuition_records = None
             intuition_changed = False
-            if intuition_id or salva_traccia or salva_desiderio:
+            if intuition_id or salva_traccia or salva_desiderio or salva_dubbio:
                 intuition_records = self._read_jsonl(
                     self.intuitions_file, strict=True
                 )
@@ -5301,6 +5349,25 @@ class IsolaCognitiveEngine:
                 LOGGER.info(
                     "Pensiero non archiviato come intuizione: nessun nucleo intuitivo "
                     "riconosciuto (%s)",
+                    thought_text[:80],
+                )
+
+            if salva_dubbio:
+                intuition_changed |= self._save_or_consolidate_intuition(
+                    thought_text,
+                    emotion,
+                    trigger_source,
+                    "DUBBIO",
+                    category_free="DUBBIO",
+                    records=intuition_records,
+                    persist=False,
+                    summary=sintesi_dubbio,
+                    theme=(interpretation or {}).get("theme", ""),
+                    trace_type="DUBBIO",
+                )
+            elif ha_dubbio:
+                LOGGER.info(
+                    "Dubbio non archiviato: sintesi assente (%s)",
                     thought_text[:80],
                 )
 
@@ -5777,6 +5844,8 @@ class Cognizione(IsolaCognitiveEngine):
             ' "sintesi": "se ha_intuizione=true: frase completa e chiara di 18-30 parole; altrimenti stringa vuota",\n'
             ' "ha_desiderio": false,\n'
             ' "desiderio": "se ha_desiderio=true: esprimi fedelmente il desiderio in prima persona, senza limiti artificiali di lunghezza; altrimenti stringa vuota",\n'
+            ' "ha_dubbio": false,\n'
+            ' "dubbio": "se ha_dubbio=true: domanda o incertezza ancora aperta, fedele e naturale; altrimenti stringa vuota",\n'
             ' "corpo": "no",\n'
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
@@ -5785,10 +5854,10 @@ class Cognizione(IsolaCognitiveEngine):
             + "\n"
             f"Tonalita note: {emozioni}.\n"
             f"Spinte note: {spinte}.\n"
-            "I due riconoscimenti sono INDIPENDENTI: ha_intuizione e "
-            "ha_desiderio possono essere entrambi true, uno solo oppure "
-            "entrambi false. Non dedurre un desiderio dalla spinta o dalla "
-            "categoria e non dedurre un'intuizione dalla presenza di un desiderio.\n"
+            "I tre riconoscimenti sono INDIPENDENTI: ha_intuizione, ha_desiderio e "
+            "ha_dubbio possono essere veri insieme, uno solo oppure falsi. "
+            "Non dedurre un desiderio dalla spinta o dalla categoria, né "
+            "un'intuizione o un dubbio dagli altri segnali.\n"
             "Dichiara ha_intuizione=false se il pensiero è soltanto una "
             "percezione, una descrizione della stanza, un fatto sensoriale, "
             "una cronaca o una riformulazione di ciò che è già noto. Non "
@@ -5819,6 +5888,15 @@ class Cognizione(IsolaCognitiveEngine):
             "aggiungere motivazioni, bisogni o intenzioni che non emergono dal "
             "pensiero e non allungare artificialmente la frase. Se non emerge "
             "una volontà autentica, usa false e stringa vuota.\n"
+            "Dichiara ha_dubbio=true soltanto quando resta una domanda reale "
+            "a cui Isola non sa ancora rispondere, un'incertezza significativa "
+            "o qualcosa che desidera capire meglio. Il dubbio non è un'intuizione: "
+            "non archiviarlo come tale solo perché è formulato come domanda. "
+            "Scrivi in dubbio la domanda aperta in prima persona o una frase "
+            "interrogativa fedele, senza inventare risposte, cause o preoccupazioni. "
+            "Non conservare domande retoriche, richieste pratiche momentanee o "
+            "semplici domande rivolte a Emi. Se non c'è un'incertezza autentica, "
+            "usa false e stringa vuota.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
@@ -5929,6 +6007,16 @@ class Cognizione(IsolaCognitiveEngine):
             sintesi = ""
             ha_intuizione = False
             spinta_free = ""
+        ha_dubbio = raw.get("ha_dubbio") is True
+        sintesi_dubbio = (
+            " ".join(str(raw.get("dubbio") or "").split())
+            if ha_dubbio else ""
+        )
+        if not self._is_micro_desire(sintesi_dubbio):
+            if ha_dubbio:
+                LOGGER_COGNIZIONE.info("Dubbio semantico scartato: sintesi assente")
+            sintesi_dubbio = ""
+            ha_dubbio = False
         ha_desiderio = raw.get("ha_desiderio") is True
         sintesi_desiderio = (
             " ".join(str(raw.get("desiderio") or "").split())
@@ -5975,6 +6063,8 @@ class Cognizione(IsolaCognitiveEngine):
             "has_intuition": ha_intuizione,
             "has_desire": ha_desiderio,
             "desire_summary": sintesi_desiderio,
+            "has_doubt": ha_dubbio,
+            "doubt_summary": sintesi_dubbio,
             "emotion": canon_emotion,          # canonica: non viene sovrascritta
             "category": canon_category,        # canonica: non viene sovrascritta
             "emotion_free": tonalita_free or (canon_emotion or ""),
