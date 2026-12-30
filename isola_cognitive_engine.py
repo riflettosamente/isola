@@ -14,6 +14,8 @@ version: 0.9.75
   preserva prima i dubbi aperti, normalizza gli score anomali e registra
   il limite effettivo nell'archiviazione. L'esempio JSON dell'interprete
   viene chiuso correttamente anche senza campi contestuali.
+
+0.9.73 — CORREZIONE SINTASSI STATO INTERIORE
   Ripristinata la parentesi quadra di apertura nella list comprehension
   di write_interior_state(), così il modulo può essere importato.
 
