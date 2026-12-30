@@ -1,6 +1,12 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.10.0
+version: 0.11.0
+
+0.11.0 — SINCRONIZZAZIONE COMPLETA DELLA MATRICE DALLA POSIZIONE AUTOREVOLE
+  Un unico helper legge entrambe le posizioni corporee sotto il lock
+  dello stato e aggiorna insieme room/emi_room nella matrice. Etichette
+  mancanti o non riconosciute interrompono la sincronizzazione senza
+  cancellare o inventare dati.
 
 0.10.0 — AGGIORNAMENTO SERIALIZZATO DELLA MATRICE CONDIVISA
   Un solo helper coordina le modifiche read-modify-write con lock,
@@ -80,7 +86,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 LOGGER = logging.getLogger("isola.posizioni")
 
 FILE_STATO = "isola_stato_corporeo.txt"
@@ -177,6 +183,64 @@ def modifica_stato_corporeo(uploads_dir, modificatore):
             except OSError:
                 pass
             return None
+
+
+
+def sincronizza_matrice_da_stato_corporeo(uploads_dir) -> bool:
+    """Allinea room ed emi_room alle due posizioni corporee correnti.
+
+    Il lock dello stato resta acquisito durante la lettura e l'aggiornamento
+    della matrice: un altro movimento non può inserirsi tra lo snapshot
+    autorevole e la sua pubblicazione. Le posizioni mancanti o non valide
+    non vengono indovinate e non provocano la cancellazione di campi.
+    """
+    if uploads_dir is None:
+        return False
+
+    percorso = Path(uploads_dir) / FILE_STATO
+    with _STATO_LOCK:
+        try:
+            testo = percorso.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            LOGGER.exception("Impossibile leggere lo stato corporeo per la matrice: %s", percorso)
+            return False
+
+        match_isola = _P_ISOLA.search(testo)
+        match_emi = _P_EMI.search(testo)
+        etichetta_isola = match_isola.group(1).strip() if match_isola else ""
+        etichetta_emi = match_emi.group(1).strip() if match_emi else ""
+        if not etichetta_isola or not etichetta_emi:
+            LOGGER.error(
+                "Sincronizzazione matrice interrotta: posizione mancante "
+                "(Isola=%r, Emi=%r)", etichetta_isola, etichetta_emi,
+            )
+            return False
+
+        try:
+            from isola_cognitive_engine import HOUSE_ROOM_NAMES
+            id_per_label = {
+                str(label).strip().casefold(): str(room_id)
+                for room_id, label in HOUSE_ROOM_NAMES.items()
+            }
+        except Exception:  # noqa: BLE001 — senza elenco non si inventano ID
+            LOGGER.exception("Elenco stanze non disponibile per la sincronizzazione matrice")
+            return False
+
+        room = id_per_label.get(etichetta_isola.casefold())
+        emi_room = id_per_label.get(etichetta_emi.casefold())
+        if not room or not emi_room:
+            LOGGER.error(
+                "Sincronizzazione matrice interrotta: etichetta non valida "
+                "(Isola=%r, Emi=%r)", etichetta_isola, etichetta_emi,
+            )
+            return False
+
+        def aggiorna(dati):
+            dati["room"] = room
+            dati["emi_room"] = emi_room
+            return True
+
+        return modifica_matrice(uploads_dir, aggiorna)
 
 
 
