@@ -1261,7 +1261,7 @@ class IsolaCognitiveEngine:
                 )
                 if self._enforce_doubt_limit(records):
                     self._atomic_write_jsonl(self.intuitions_file, records)
-            open_traces = 
+            open_traces = [
                 r for r in records
                 if str(r.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
                 and not str(r.get("archived_at") or "").strip()
