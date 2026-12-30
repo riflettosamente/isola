@@ -1021,7 +1021,7 @@ class Controllore:
         self.conversazione = conversazione
         self.memoria = memoria
         self.statistiche_afk = StatisticheAFK(
-            Path(cognizione.uploads_dir) / "isola_statistiche_afk.jsonl"
+            Path(getattr(cognizione, "uploads_dir", None) or Path(".")) / "isola_statistiche_afk.jsonl"
         )
         self._afk_ultimo_flush = 0.0
         if azioni is not None:
@@ -2703,14 +2703,23 @@ class Controllore:
             return
         secondi = int(delta)
         if secondi:
-            self.statistiche_afk.aggiungi_tempo(secondi)
-            self._afk_ultimo_flush += secondi
+            try:
+                self.statistiche_afk.aggiungi_tempo(secondi)
+                self._afk_ultimo_flush += secondi
+            except Exception:  # noqa: BLE001 — le statistiche non governano AFK
+                LOGGER.exception("Persistenza del tempo AFK non riuscita")
 
     def registra_categoria_afk(self, categoria: str) -> None:
-        self.statistiche_afk.incrementa_azione(categoria)
+        try:
+            self.statistiche_afk.incrementa_azione(categoria)
+        except Exception:  # noqa: BLE001 — le statistiche non governano AFK
+            LOGGER.exception("Conteggio della categoria AFK non riuscito: %s", categoria)
 
     def registra_stanza_afk(self, stanza: str) -> None:
-        self.statistiche_afk.incrementa_stanza(stanza)
+        try:
+            self.statistiche_afk.incrementa_stanza(stanza)
+        except Exception:  # noqa: BLE001 — le statistiche non governano i movimenti
+            LOGGER.exception("Conteggio della stanza AFK non riuscito: %s", stanza)
 
     def _aggiorna_stato_afk(self, episode_id: str, stato: str) -> None:
         """Aggiorna lo stato AFK mostrato nel TAB AZIONE per l'episodio corrente."""
