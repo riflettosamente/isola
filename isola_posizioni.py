@@ -1,6 +1,12 @@
 """
 isola_posizioni.py — presenza (FASE 1) + percezioni locali (FASE 3)
-version: 0.9.1
+version: 0.10.0
+
+0.10.0 — AGGIORNAMENTO SERIALIZZATO DELLA MATRICE CONDIVISA
+  Un solo helper coordina le modifiche read-modify-write con lock,
+  lettura fail-safe, temporaneo univoco, flush/fsync e os.replace.
+  File JSON assente = matrice nuova; file illeggibile/corrotto = nessuna
+  scrittura, per evitare di cancellare dati che non si sono potuti leggere.
 
 0.9.1 — STATO CORPOREO ANCORATO ALLA STANZA E AL TEMPO
   Registra stanza d'avvio e timestamp nella matrice persistente; segnala
@@ -67,17 +73,77 @@ import logging
 import os
 import re
 import threading
+import tempfile
 from datetime import datetime, timezone
 from uuid import uuid4
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-VERSION = "0.9.1"
+VERSION = "0.10.0"
 LOGGER = logging.getLogger("isola.posizioni")
 
 FILE_STATO = "isola_stato_corporeo.txt"
 _STATO_LOCK = threading.RLock()
+_MATRICE_LOCK = threading.RLock()
+FILE_MATRICE = "isola_azione_stato.json"
+
+
+def modifica_matrice(uploads_dir, modificatore) -> bool:
+    """Esegue una modifica read-modify-write serializzata della matrice.
+
+    Il file assente equivale a una matrice nuova. Errori di lettura, JSON
+    corrotto o struttura diversa da un oggetto JSON interrompono la
+    transazione senza sovrascrivere il contenuto esistente.
+    Il callback riceve un dict indipendente, lo modifica e restituisce
+    True per confermare la modifica oppure False per non scrivere.
+    """
+    if uploads_dir is None or not callable(modificatore):
+        return False
+    percorso = Path(uploads_dir) / FILE_MATRICE
+    temporaneo = None
+    with _MATRICE_LOCK:
+        try:
+            try:
+                testo = percorso.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                dati = {}
+            else:
+                try:
+                    dati = json.loads(testo)
+                except (ValueError, TypeError):
+                    LOGGER.error("Matrice JSON non valida: %s", percorso)
+                    return False
+                if not isinstance(dati, dict):
+                    LOGGER.error("Matrice con struttura non valida: %s", percorso)
+                    return False
+            originale = dict(dati)
+            risultato = modificatore(dati)
+            if risultato is False:
+                return False
+            if dati == originale:
+                return True
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=percorso.parent,
+                prefix=f".{percorso.name}.", suffix=".tmp", delete=False,
+            ) as handle:
+                temporaneo = handle.name
+                json.dump(dati, handle, ensure_ascii=False)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporaneo, percorso)
+            temporaneo = None
+            return True
+        except Exception:  # noqa: BLE001 — la matrice non deve essere corrotta
+            LOGGER.exception("Aggiornamento matrice fallito: %s", percorso)
+            return False
+        finally:
+            if temporaneo:
+                try:
+                    Path(temporaneo).unlink(missing_ok=True)
+                except OSError:
+                    LOGGER.warning("Temporaneo matrice non eliminato: %s", temporaneo)
 
 
 def modifica_stato_corporeo(uploads_dir, modificatore):
@@ -125,27 +191,14 @@ def _leggi_meta_attivita_corporea(uploads_dir) -> dict:
 
 
 def _scrivi_meta_attivita_corporea(uploads_dir, meta) -> bool:
-    try:
-        percorso = Path(uploads_dir) / "isola_azione_stato.json"
-        dati = json.loads(percorso.read_text(encoding="utf-8")) if percorso.exists() else {}
-        if not isinstance(dati, dict):
-            dati = {}
+    def aggiorna(dati):
         if isinstance(meta, dict) and meta:
             dati["attivita_corporea"] = dict(meta)
         else:
             dati.pop("attivita_corporea", None)
-        percorso.parent.mkdir(parents=True, exist_ok=True)
-        tmp = percorso.with_name(percorso.name + ".tmp")
-        tmp.write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, percorso)
         return True
-    except (OSError, ValueError, TypeError):
-        LOGGER.exception("Metadati attività corporea non aggiornati")
-        try:
-            tmp.unlink(missing_ok=True)
-        except (OSError, UnboundLocalError):
-            pass
-        return False
+
+    return modifica_matrice(uploads_dir, aggiorna)
 
 
 def leggi_interazione_corporea(uploads_dir) -> dict:
