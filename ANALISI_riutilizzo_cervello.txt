@@ -1,7 +1,19 @@
-version: 4.118.0
+version: 4.119.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.118.0 — 30-12-2026
+Versione: 4.119.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 220 — rapporto AFK nel TAB Statistiche (30-12-2026)
+
+Il Motore Cognitivo Qt aggiunge il TAB Statistiche con un rapporto AFK generato su richiesta. La UI legge i record `decisione_afk`, i resoconti `azione` e il file cumulativo `isola_statistiche_afk.jsonl` senza modificarli. Per ogni categoria presenta decisioni, avvii, mancate partenze, esiti terminali associati tramite ID episodio, valore cumulativo e scarto diagnostico.
+
+Il Controllore aggiunge il codice categoria al testo dei nuovi record `decisione_afk`, senza cambiare schema SQLite o semantica delle decisioni. Per i record storici il rapporto tenta una classificazione euristica, separando le voci inferite da quelle non classificabili. I resoconti vengono associati solo tramite ID episodio e origine autonoma esplicita; le decisioni senza ID restano senza collegamento certo. Il rapporto chiarisce che i contatori cumulativi hanno regole differenti: attività operative al completamento, riposo/mantenimento condiviso/nessuna iniziativa al momento della decisione. Alcuni percorsi digitali possono non produrre un resoconto azione associabile, quindi lo scarto è diagnostico e non prova automatica di errore.
+
+Sono disponibili esportazioni TXT e CSV. La generazione è manuale e non introduce scansioni periodiche, worker, dipendenze o scritture negli archivi sorgente.
+
+File e versioni: `isola_controllore.py` **1.8.42**, `isola_finestra_qt_modificato.py` **1.8.89**. Commit Controllore `32b8436496195c49cb84ebb1040fad3cc8386389`; commit UI `a6e498fb5826f0e41ced20b28dc1667e775e888a`.
+
+Verifiche: refetch GitHub e controlli statici testuali su campo categoria, TAB, pulsante, letture SQLite/JSON, associazione per ID, categorie storiche inferite e salvataggi TXT/CSV. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6.
 
 ## Passaggio 219 — contatori per categoria AFK nel TAB Azione (30-12-2026)
 
