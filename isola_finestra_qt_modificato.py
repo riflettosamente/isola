@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.79
+version: 1.8.80
+
+1.8.80 — LUOGO AFK DALLA POSIZIONE CORRENTE E PANNELLO AZIONI PIÙ LARGO
+  Se la decisione AFK non specifica un luogo, il TAB Azioni mostra la stanza
+  corrente letta dalla presenza corporea autorevole. Il pannello destro passa
+  a 360 px minimi e 450 px massimi.
 
 1.8.79 — SCRITTURE MATRICE SERIALIZZATE CON IL LOCK CONDIVISO
   L'allineamento dopo uno spostamento usa modifica_matrice(), come gli
@@ -694,8 +699,8 @@ QT_SCHEDA = "#1d232b"
 
 COLONNA_SX = 500            # larghezza massima della colonna sinistra
 COLONNA_SX_MIN = 400        # ...e minima, quando la finestra e' stretta
-COLONNA_DX = 370            # larghezza massima del pannello a tab
-COLONNA_DX_MIN = 300
+COLONNA_DX = 450            # larghezza massima del pannello a tab
+COLONNA_DX_MIN = 360
 CHAT_MIN = 380              # la chat non scende sotto questa larghezza
 FUMETTO_LARGHEZZA = 0.72    # frazione massima della larghezza della chat
 
@@ -5599,7 +5604,7 @@ class FinestraQt(QMainWindow):
             attivita_afk = str(afk.get("attivita") or "nessuna attività")
             frase_afk = str(afk.get("frase") or "").strip()
             stato_afk = str(afk.get("stato") or stato_leggibile)
-            luogo_afk = str(afk.get("luogo") or "").strip() or "non specificato"
+            luogo_afk = str(afk.get("luogo") or "").strip()
             categoria_afk = str(afk.get("categoria") or "").strip() or "non classificata"
             try:
                 timer_afk = self.ctrl.stato_afk()
@@ -5610,6 +5615,13 @@ class FinestraQt(QMainWindow):
             self.etichetta_azione.setText(frase_afk or attivita_afk)
             uploads = getattr(getattr(self.ctrl, "cognizione", None),
                               "uploads_dir", None)
+            if not luogo_afk:
+                try:
+                    presenza = leggi_presenza(uploads) if uploads else None
+                    luogo_afk = str(getattr(presenza, "isola", "") or "").strip()
+                except Exception:  # noqa: BLE001
+                    luogo_afk = ""
+            luogo_afk = luogo_afk or "non specificato"
             percorso_corporeo = (Path(uploads) / "isola_stato_corporeo.txt"
                                  if uploads else None)
             try:
