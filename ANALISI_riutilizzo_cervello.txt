@@ -1,7 +1,17 @@
-version: 4.105.0
+version: 4.106.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.105.0 — 30-12-2026
+Versione: 4.106.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 211 — Sincronizzazione completa della matrice delle posizioni (30-12-2026)
+
+`isola_posizioni.py` 0.11.0 introduce `sincronizza_matrice_da_stato_corporeo()`: mantiene il lock dello stato corporeo durante la lettura delle posizioni correnti di Isola ed Emi e durante l'aggiornamento della matrice. Le due etichette vengono validate usando `HOUSE_ROOM_NAMES`; `room` ed `emi_room` sono aggiornati insieme attraverso la transazione già esistente `modifica_matrice()`. Se il file non è leggibile, una posizione manca/non è riconosciuta o la matrice non è aggiornabile, la funzione restituisce `False`, registra il problema e non cancella o inventa valori.
+
+`isola_azioni.py` 0.12.13 richiama l'helper dopo il movimento corporeo riuscito, invece di aggiornare soltanto la stanza di Isola e modificare Emi in modo condizionale. `isola_finestra_qt_modificato.py` 1.8.81 usa lo stesso percorso dopo uno spostamento dalla UI. Entrambi registrano il fallimento senza annullare uno spostamento già scritto nello stato corporeo.
+
+Il lock corporeo resta acquisito anche mentre viene aggiornata la matrice, così un altro writer dello stato non può inserirsi tra la lettura della posizione autorevole e la pubblicazione dei due campi. Il formato della matrice, le altre chiavi, le regole di movimento, la chat e le statistiche restano invariati.
+
+File e versioni: `isola_posizioni.py` 0.11.0; `isola_azioni.py` 0.12.13; `isola_finestra_qt_modificato.py` 1.8.81. Refetch GitHub e controlli statici testuali. Non eseguiti `py_compile`, `ast.parse`, test automatici, concorrenza/fault-injection, UI o runtime Windows/LM Studio.
 
 ## Passaggio 210 — Stanza finale delle attività generiche AFK (30-12-2026)
 
