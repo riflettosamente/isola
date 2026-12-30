@@ -1,7 +1,25 @@
-version: 4.100.0
+version: 4.101.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.100.0 — 29-12-2026
+Versione: 4.101.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 206 — Categorie, statistiche e attività digitali AFK (30-12-2026)
+
+- `isola_statistiche_afk.py` **0.1.0** introduce un archivio cumulativo minimo: una sola riga JSON in `isola_statistiche_afk.jsonl`, sostituita atomicamente. Contiene il tempo AFK cumulativo in secondi, undici contatori di categoria e otto contatori di stanza. Non è un registro degli episodi: nessun nome attività, testo, timestamp o cronologia.
+- `isola_controllore.py` **1.8.35** calcola il countdown iniziale di 30 secondi e quello successivo di 240 secondi. Il tempo AFK viene persistito ogni 60 secondi circa e alla transizione OFF, evitando scritture a ogni tick. Un errore di persistenza non deve impedire OFF o bloccare il runtime.
+- `isola_pianificatore.py` **0.19.10** richiede una categoria esplicita e distingue i due tipi digitali dagli episodi fisici generici e dal worker del Giardino. La categoria generica non è un catalogo chiuso: lavarsi i denti, preparare un tè, scegliere un vestito e altre iniziative domestiche restano esempi, non valori separati.
+- `isola_azioni.py` **0.12.10** conta gli ingressi stanza nel punto in cui la posizione è stata aggiornata con successo. Il conteggio è limitato agli episodi AFK di Isola e richiede una stanza d'origine verificata e diversa dalla destinazione.
+- `isola_customtkinter.pyw` **1.8.81** esegue le scelte Web e MemoryVision nel ciclo AFK. Web usa il movimento fisico già gestito da ActionEngine per raggiungere la Biblioteca, quindi RicercatoreWeb e strumenti di ricerca già registrati. MemoryVision riutilizza inventario e VLM locale, senza creare un secondo motore. I risultati digitali sono conteggiati soltanto quando il lavoro si conclude; le attività fisiche e del Giardino sono conteggiate sul completamento dell'episodio.
+- `isola_strumento_memoria_visiva.py` **0.7.1** aggiunge un controllo di annullamento tra immagini e dopo la risposta VLM, così una nota non viene salvata se Emi torna durante l'analisi. La richiesta VLM già avviata non è cancellabile a metà.
+- `isola_finestra_qt_modificato.py` **1.8.77** presenta nel TAB Azioni il timer, la scelta corrente, il luogo, la categoria e il catalogo di disponibilità. Il pannello non mostra statistiche cumulative e non governa l'esecuzione.
+
+L'implementazione riusa Controllore, Pianificatore, ActionEngine, RicercatoreWeb, VisioneWeb, MemoryVision e il worker del Giardino. Non introduce un secondo decisore, un nuovo planner, un archivio storico delle attività o un sistema di statistiche per singolo evento.
+
+Refetch GitHub dei sorgenti e controlli statici testuali eseguiti. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di concorrenza, UI Qt, chiamate LM Studio/Gemma4 o runtime Windows. L'effettiva esecuzione locale e la resa del TAB Azioni restano da verificare.
+
+==============================================================
+
+
 
 ## Passaggio 204 — Separazione dei report AFK dalla chat (29-12-2026)
 
