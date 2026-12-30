@@ -15,7 +15,7 @@ Le letture JSONL con `strict=True` non si affidano alla cache: verificano il con
 
 L'esempio JSON dell'interprete viene chiuso subito dopo i campi base quando non ci sono campi contestuali; se presenti, la chiusura segue l'ultimo campo aggiuntivo. La conversione degli score gestisce anche overflow numerici.
 
-Commit sorgente: `3394c4a62b18271fe7678300e0525cbd53b2d9b1`. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di corruzione JSONL, UI o runtime Windows/LM Studio.
+Commit sorgente: `3c9171d2ce237526fb3e10aed597244c107a5969`. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di corruzione JSONL, UI o runtime Windows/LM Studio.
 
 
 ## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
