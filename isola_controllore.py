@@ -1912,7 +1912,8 @@ class Controllore:
                                azione_richiesta: bool = False,
                                mantenuta: bool = False,
                                episode_id: str = "",
-                               categoria: str = "") -> None:
+                               categoria: str = "",
+                               luogo: str = "") -> None:
         """Memoria breve della decisione AFK (0.9.0), origine propria.
 
         Conserva: decisione (condivisa | tempo libero), attivita' scelta,
@@ -1975,6 +1976,8 @@ class Controllore:
                 "frase": str(frase or ""),
                 "motivazione": str(motivazione or ""),
                 "causa_tecnica": str(causa_tecnica or ""),
+                "categoria": str(categoria or ""),
+                "luogo": str(luogo or ""),
                 "stato": stato,
                 "quando": ts,
                 "episode_id": str(episode_id or ""),
