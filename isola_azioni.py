@@ -1,6 +1,10 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.10
-version: 0.12.10
+version: 0.12.11
+
+0.12.11 — RESIDUO CONDIVISO DALLA POSIZIONE AUTOREVOLE
+  La stanza del residuo viene ricavata dallo stato corporeo, senza
+  riutilizzare una posizione potenzialmente stantia nella matrice.
 
 0.12.10 — CONTEGGIO DEGLI INGRESSI AFK NELLE STANZE
   Conta soltanto gli spostamenti completati durante episodi AFK di Isola,
@@ -139,7 +143,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from isola_cognitive_engine import resolve_house_room, room_chat_label
+from isola_cognitive_engine import HOUSE_ROOM_NAMES, resolve_house_room, room_chat_label
+from isola_posizioni import leggi_presenza
 
 # ---------------------------------------------------------------------
 # ATTIVITA' CONDIVISA — stato residuo in isola_azione_stato.json
@@ -267,7 +272,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.8"
+ACTION_ENGINE_VERSION = "v0.12.11"
 
 
 def utc_now() -> str:
@@ -926,8 +931,17 @@ class IsolaActionEngine:
             "inizio": str(episode.get("created_at") or ""),
             "ultimo": utc_now(),
         }
+        # La stanza del residuo proviene dalla fonte autorevole. Se la
+        # posizione non è registrata o valida, resta vuota: la matrice
+        # secondaria non viene usata come fallback per inventare lo stato.
+        presenza = leggi_presenza(self.uploads_dir)
+        etichetta = str(presenza.isola or "").strip()
+        id_per_label = {
+            str(label).strip().casefold(): room_id
+            for room_id, label in HOUSE_ROOM_NAMES.items()
+        }
+        residuo["stanza"] = id_per_label.get(etichetta.casefold(), "")
         dati = _leggi_matrice(percorso)
-        residuo["stanza"] = str(dati.get("room") or "")
         residuo["stato"] = "attiva"
         dati[CHIAVE_ATTIVITA_CONDIVISA] = residuo
         return _scrivi_matrice(percorso, dati)
