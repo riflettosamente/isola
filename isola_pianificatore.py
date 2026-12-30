@@ -1,9 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.10
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.11
 # =====================================================================
-# 0.19.10 — CATEGORIE AFK E ATTIVITÀ DIGITALI
-#   Lo schema espone undici categorie e distingue Ricerca Web e MemoryVision
-#   dalle attività generiche e dal lavoro nel Giardino.
+# 0.19.11 — SCELTA AFK LIBERA, CONTESTO NON VINCOLANTE
+#   Presenza, stato corporeo e attività precedenti sono informazioni, non
+#   priorità. Le scelte non operative non devono diventare per forza riposo.
 # 0.19.9 — PIANI MULTI-PASSO PER LE ATTIVITÀ AFK GENERICHE
 #   Gemma può descrivere una sequenza operativa; Giardino resta sul worker dedicato.
 # 0.19.8 — STORICO OPERATIVO NELLE DECISIONI AFK
@@ -200,7 +200,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.10"
+PLANNER_VERSION = "v0.19.11"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -470,15 +470,8 @@ Se è rimasta incompleta, puoi decidere liberamente se riprenderla, modificarla 
 Puoi ripetere un'attività quando lo ritieni sensato o necessario; in tal caso scegli in base a ciò che desideri fare adesso e considera lo storico per dare continuità, non per imitare il rapporto precedente.
 Un resoconto descrive ciò che è accaduto: non è un'attività da ripetere né un obiettivo in sé.
 
-Valuta lo STATO CORPOREO VERIFICATO insieme alla sua stanza d'origine e al timestamp:
-- Consideralo prioritario soltanto se la stanza d'origine coincide con la posizione attuale di Isola e le battute successive non descrivono un cambio di situazione incompatibile.
-- Se il dato segnala un'incoerenza spaziale, oppure le battute successive mostrano che l'attività è stata superata, non mantenerla automaticamente: rivaluta la situazione e puoi scegliere una nuova attività.
-- Se registra un contatto o un'attività condivisa ancora coerente, decidi liberamente se mantenerlo oppure concluderlo.
-- Se scegli di mantenerlo, rispondi "decisione": "condivisa", descrivi fedelmente ciò che stai continuando e imposta "azione": false: non creare un episodio operativo e non aprire un'attività estranea.
-- Il contatto già in corso non è consenso permanente e non autorizza escalation o nuove iniziative intime. Puoi mantenerlo solo come tua scelta libera; puoi anche interromperlo.
-- Se non c'è attività corporea attiva ma dalle battute risulta un'attività condivisa aperta e non interrotta, continua quella senza aprirne una estranea.
-- Considera i timestamp di registrazione e di ultimo aggiornamento: uno stato persistente precedente a una battuta successiva che descrive un cambio reale non prevale automaticamente sulla conversazione.
-- Solo se non c'è né contatto corporeo né attività condivisa da proseguire, valuta il normale tempo libero e scegli liberamente in coerenza con orario, memorie, desideri e interessi. Anche non fare nulla è una risposta valida.
+Valuta lo STATO CORPOREO VERIFICATO come informazione fattuale insieme alla stanza d'origine e al timestamp. Non è un ordine e non prevale sulla tua scelta. Puoi mantenerlo, concluderlo o passare ad altro secondo ciò che desideri davvero. Non dichiarare cambiamenti non avvenuti.
+Un'attività condivisa aperta o interrotta è un elemento del contesto, non un obbligo di prosecuzione. Se Emi è presente, puoi guardarlo, ascoltarlo, osservarlo, goderti la sua presenza, restare in silenzio, iniziare spontaneamente qualcosa insieme, continuare ciò che facevi, dedicarti ad altro o non fare nulla. Nessuna di queste possibilità ha priorità automatica sulle altre.
 
 GIARDINO E LAVORO CREATIVO
 Il riepilogo del Giardino mostra suggestioni che puoi sviluppare, racconti che puoi proseguire e immagini che puoi osservare e annotare. Consideralo una possibilità concreta, non una semplice informazione decorativa. Se trovi un'idea che ti interessa o un progetto che attende un tuo intervento, valuta liberamente se dedicarci questo tempo AFK. Non ignorare automaticamente il lavoro narrativo in favore di una piccola attività domestica, ma non sentirti obbligata a scrivere: puoi scegliere un'altra attività o il riposo se è davvero ciò che preferisci. Se scegli di lavorare a un racconto, un'ideazione o una suggestione, imposta sempre "attivita_tipo": "giardino". Se scegli una ricerca Web, imposta "attivita_tipo": "ricerca_web"; se scegli di esplorare i ricordi visivi locali, imposta "attivita_tipo": "memoryvision".
@@ -543,14 +536,9 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     """
     if not isinstance(raw, dict):
         return None
-    # DECISIONE: solo i due valori ammessi. Mancante o diversa -> None:
-    # una risposta malformata NON viene mai trasformata in tempo_libero.
-    decisione = raw.get("decisione")
-    if not isinstance(decisione, str):
-        return None
-    decisione = decisione.strip().lower()
-    if decisione not in ("condivisa", "tempo_libero"):
-        return None
+    # Campo legacy mantenuto per i consumer storici: non governa la scelta.
+    # Il modello non deve più comprimere la propria decisione in due opzioni.
+    decisione = "tempo_libero"
     # AZIONE: booleano JSON EFFETTIVO. "true"/"false"/1 non valgono:
     # bool("false") e' True e avvierebbe un'attivita' che il modello
     # aveva negato. Mancante o non booleano -> None.
@@ -586,6 +574,8 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "nessuna_iniziativa",
     }
     categoria = _clip(raw.get("categoria"), 48).lower()
+    if categoria not in categorie:
+        categoria = ""
     if attivita_tipo == "ricerca_web":
         categoria = "ricerca_web"
     elif attivita_tipo == "memoryvision":
@@ -598,14 +588,8 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
             "osserva_immagine": "osservazione_immagine_gdp",
             "consulta": "consultazione_gdp",
         }[giardino_intento]
-    elif not azione and decisione == "condivisa":
-        categoria = "mantenimento_attivita_condivisa"
-    elif not azione and categoria not in ("riposo", "nessuna_iniziativa"):
-        categoria = "riposo"
-    elif azione:
+    elif azione and not categoria:
         categoria = "attivita_generica"
-    if categoria not in categorie:
-        categoria = "riposo" if not azione else "attivita_generica"
     passi = []
     raw_passi = raw.get("passi")
     if azione and attivita_tipo == "generica" and isinstance(raw_passi, list):
@@ -759,10 +743,9 @@ AFK_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
         "azione": {"type": "boolean"},
-        "decisione": {"type": "string", "enum": ["condivisa", "tempo_libero"]},
         "attivita": {"type": "string"}, "frase": {"type": "string"},
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica", "ricerca_web", "memoryvision"]},
-        "categoria": {"type": "string", "enum": ["attivita_generica", "riposo", "mantenimento_attivita_condivisa", "creazione_suggestione", "annotazione_sensazione", "osservazione_immagine_gdp", "creazione_racconto", "consultazione_gdp", "ricerca_web", "memoryvision", "nessuna_iniziativa"]},
+        "categoria": {"type": "string"},
         "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "crea_racconto", "annota_sensazione", "osserva_immagine", "consulta"]},
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"},
@@ -782,7 +765,7 @@ AFK_RESPONSE_SCHEMA = {
             }
         }
     },
-    "required": ["azione", "decisione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "categoria", "motivazione"]
+    "required": ["azione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
