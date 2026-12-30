@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 212, ultimo commit sorgenti `b1b3a3884f6482b3d6e7c313a20be580b2b82093`.
-**Ultimo passaggio codice:** Passaggio 212, maggiore libertà nelle decisioni autonome AFK.
+**Snapshot sorgenti:** Passaggio 213, ultimo commit sorgenti `43b6f39bbc97ef14ed48379f9671f0498dcb683c`.
+**Ultimo passaggio codice:** Passaggio 213, intervallo delle iniziative AFK ridotto a 60 secondi.
+
+## Passaggio 213 — Intervallo delle iniziative AFK ridotto a 60 secondi (30-12-2026)
+
+- `isola_controllore.py` **1.8.38**: `INIZIATIVA_INTERVALLO_S` passa da 240 a 60 secondi. Il Controllore può quindi sottoporre a Gemma4 una nuova valutazione autonoma ogni minuto, nel rispetto dei controlli già esistenti.
+- Restano invariati i 30 secondi di attesa iniziale dopo AFK ON, la logica di scelta di Gemma4, la possibilità di confermare la decisione precedente e tutti i controlli su AFK, presenza di Emi, episodi attivi e Giardino. L'intervallo non è una durata obbligatoria dell'attività e non impone a Isola di cambiarla ogni minuto.
+- Nessuna modifica a Pianificatore, Shell, motore operativo, statistiche o formato dei dati persistenti.
+
+**Verifiche statiche effettuate:** refetch del sorgente e dei documenti da GitHub `main`; controllo della versione, della costante a 60 secondi, dell'uso della costante nel ciclo decisionale e della permanenza dell'attesa iniziale a 30 secondi.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows.
 
 ## Passaggio 212 — Maggiore libertà nelle decisioni autonome AFK (30-12-2026)
 
