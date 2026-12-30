@@ -1,8 +1,19 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 213, ultimo commit sorgenti `43b6f39bbc97ef14ed48379f9671f0498dcb683c`.
-**Ultimo passaggio codice:** Passaggio 213, intervallo delle iniziative AFK ridotto a 60 secondi.
+**Snapshot sorgenti:** Passaggio 214, ultimo commit sorgenti `0e3833ed0636f51ca10bda17dc1cea0767fb508a`.
+**Ultimo passaggio codice:** Passaggio 214, nuova raccolta autonoma dei dubbi con limite di 25 voci aperte.
+
+## Passaggio 214 — Nuovo tab Dubbi e raccolta cognitiva limitata (30-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.72**: l'interprete semantico riconosce `ha_dubbio` e `dubbio` indipendentemente da intuizioni e desideri. Le nuove tracce sono salvate nello stesso `isola_intuizioni.jsonl` con `trace_type=DUBBIO`; i record legacy con categoria `DUBBIO` sono riconosciuti. I dubbi simili vengono consolidati. Il limite è di **25 dubbi aperti**: quando arriva una nuova voce oltre soglia, viene archiviato il dubbio aperto con punteggio minore (a parità, il più vecchio), senza cancellarlo deliberatamente. Le voci archiviate restano soggette al limite generale preesistente di 50 record dell'archivio condiviso.
+- Lo stato interiore e i materiali di contesto distinguono esplicitamente i dubbi, senza presentarli come intuizioni. La raccolta non trasforma automaticamente le domande in compiti o obblighi.
+- `isola_finestra_qt_modificato.py` **1.8.83**: aggiunto il tab **Dubbi** tra Desideri e Memoria, con stati, archivio, deduplicazione visiva e conteggio `aperte/25`. I dubbi non vengono mostrati nel tab Intuizioni.
+- `isola_controllore.py` **1.8.39**: le statistiche della memoria escludono i dubbi dal conteggio delle intuizioni; il riconoscimento dei desideri resta separato.
+
+**Verifiche statiche effettuate:** refetch da GitHub `main`; controllo di versioni, campi semantici, indipendenza dei tre riconoscimenti, salvataggio/consolidamento DUBBIO, limite 25 e archiviazione della voce meno rilevante, compatibilità con categorie legacy, separazione delle tre raccolte nella UI e conteggio delle intuizioni nel Controllore.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows. Il comportamento effettivo di classificazione semantica dovrà essere verificato con Gemma4 nel runtime locale.
 
 ## Passaggio 213 — Intervallo delle iniziative AFK ridotto a 60 secondi (30-12-2026)
 
