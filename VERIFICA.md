@@ -1,8 +1,24 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** `362133f4c98a6a97482cb323ca4fe31fe178309a` (Passaggio 207).
-**Ultimo passaggio codice:** Passaggio 207, coerenza della posizione e diagnostica.
+**Snapshot sorgenti:** `6f46b5053abd053ff873f1c94cf388e1ac59a90a` (Passaggio 208).
+**Ultimo passaggio codice:** Passaggio 208, matrice condivisa con scritture serializzate.
+
+## Passaggio 208 — Matrice condivisa con scritture serializzate (30-12-2026)
+
+- `isola_posizioni.py` **0.10.0**: introduce `modifica_matrice()`, transazione condivisa con `threading.RLock`. La lettura, la modifica e la sostituzione avvengono sotto lo stesso lock. Il temporaneo è univoco nella cartella di destinazione; la scrittura esegue `flush()`, `os.fsync()` e `os.replace()`. Il file assente viene trattato come matrice nuova; errori di lettura, JSON non valido o struttura diversa da un oggetto JSON interrompono la transazione senza sovrascrivere il file. I temporanei residui vengono eliminati.
+- `isola_azioni.py` **0.12.12**: chiusura dell'attività condivisa, marcatura del passaggio, aggiornamento di `room`/`emi_room` e salvataggio del residuo modificano i dati letti dentro la transazione, conservando i campi aggiornati da altri writer. `_scrivi_matrice()` resta come wrapper di compatibilità e passa anch'esso dal lock condiviso. `ACTION_ENGINE_VERSION` e intestazione allineati a 0.12.12.
+- `isola_finestra_qt_modificato.py` **1.8.79**: l'allineamento della matrice dopo uno spostamento usa lo stesso helper; rimossa la scrittura temporanea locale con nome fisso.
+- I sei percorsi applicativi di modifica della matrice convergono sul medesimo lock: metadati corporei, chiusura, passaggio, aggiornamento stanza nel motore azioni, residuo condiviso e allineamento della posizione dalla UI. Anche il wrapper di compatibilità usa l'helper. La protezione è a livello di processo, coerente con il runtime Isola; non è un lock inter-processo.
+- I lettori possono ancora restituire un valore vuoto in caso di errore per compatibilità, ma nessun percorso di scrittura usa più quel risultato come base per sovrascrivere la matrice.
+
+**Verifiche statiche effettuate:** refetch GitHub dei tre sorgenti; controlli strutturali su lock comune, temporaneo univoco, flush/fsync/replace, gestione fail-safe di JSON corrotto, migrazione dei sei percorsi applicativi e rimozione del temporaneo locale Qt. Verificato che i riferimenti di scrittura interni passino da `modifica_matrice()`.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, stress test multi-thread, prove di crash durante `os.replace`, test UI o runtime Windows/LM Studio. Il repository non ha restituito workflow GitHub Actions o status CI associati al commit verificato. La serializzazione è implementata ma non ancora sottoposta a stress test nel runtime.
+
+Snapshot sorgenti: commit `6f46b5053abd053ff873f1c94cf388e1ac59a90a`.
+
+==============================================================
 
 ## Passaggio 207 — Coerenza della posizione e diagnostica (30-12-2026)
 
