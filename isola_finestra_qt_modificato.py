@@ -6243,7 +6243,7 @@ class FinestraQt(QMainWindow):
             stato = QLabel("ULTIMA SCELTA")
             stato.setStyleSheet(f"color: {QT_ON}; font-size: 9px; font-weight: 700;")
             riga.addWidget(stato)
-        numero = QLabel(str(conteggio) if abilitata else "—")
+        numero = QLabel(str(conteggio))
         numero.setObjectName("mem_valore")
         numero.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         riga.addWidget(numero)
