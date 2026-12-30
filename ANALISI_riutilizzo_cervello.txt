@@ -1,7 +1,17 @@
-version: 4.106.0
+version: 4.107.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.106.0 — 30-12-2026
+Versione: 4.107.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 212 — Maggiore libertà nelle decisioni autonome AFK (30-12-2026)
+
+Il Pianificatore 0.19.11 non chiede più a Isola di ridurre la propria scelta a `condivisa` oppure `tempo_libero`. Presenza di Emi, stato corporeo, attività condivise e storico sono elementi descrittivi: non impongono continuità, interazione o produttività. Isola può scegliere di guardare Emi, ascoltarlo, restare in silenzio, pensare, cambiare attività, riposare o non iniziare nulla. La categoria statistica è facoltativa e non governa il comportamento; il valore `decisione` resta soltanto come compatibilità interna legacy.
+
+La Shell 1.8.83 non sostituisce più la scelta del modello con la descrizione dell'attività corporea registrata, non forza `azione=False` e non blocca un'iniziativa nuova per il solo fatto che esiste uno stato corporeo coerente. Ricerca Web e MemoryVision non sono subordinate a tale stato. Il mantenimento viene descritto come effettivo soltanto quando la categoria scelta da Isola lo indica e il dato corporeo risulta attivo. Restano i controlli concreti su AFK ON/OFF, ritorno di Emi, episodio già attivo e validità dell'azione.
+
+Il Controllore 1.8.37 distingue una scelta autonoma non operativa dal riposo e dalla nessuna iniziativa. Qt 1.8.82 presenta la scelta senza ricavare una dicotomia artificiale dal campo legacy. AFK ON/OFF, Giardino, sicurezza operativa e interruzione per ritorno di Emi non sono stati modificati.
+
+Verifiche statiche testuali su prompt, schema, sanitizer, consumer, gate corporei e UI. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows. L'effetto comportamentale va ancora osservato nel runtime locale.
 
 ## Passaggio 211 — Sincronizzazione completa della matrice delle posizioni (30-12-2026)
 
