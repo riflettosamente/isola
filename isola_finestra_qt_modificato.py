@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.76
+version: 1.8.77
+
+1.8.77 — CRUSCOTTO DELLE INIZIATIVE AFK
+  Il TAB Azioni mostra countdown, attività scelta, luogo, categoria e
+  catalogo delle undici categorie. Non espone i contatori persistenti.
 
 1.8.76 — STATO DELLA RICERCA VISIBILE NEL MOTORE COGNITIVO
   L'header della pagina indica la Biblioteca e lo stato operativo compare
