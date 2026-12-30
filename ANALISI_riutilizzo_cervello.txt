@@ -1,7 +1,19 @@
-version: 4.113.0
+version: 4.114.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.113.0 — 30-12-2026
+Versione: 4.114.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 218 — aggiornamento del TAB Memoria (30-12-2026)
+
+Il TAB Memoria della finestra Qt mostra ora la disponibilità della memoria autobiografica recente. La sezione distingue i messaggi reali di Emi/Isola dagli eventi interni registrati come azioni concluse e decisioni AFK, contando i record disponibili tra ieri e oggi.
+
+I conteggi sono letti in sola lettura da `isola.db` e memorizzati nella UI in base alla revisione del database: non vengono rilette le stesse righe a ogni aggiornamento grafico. La presentazione specifica che i record disponibili non coincidono necessariamente con quelli selezionati nel singolo prompt. Riassume inoltre la priorità ai ricordi più recenti, la ripartizione del budget tra conversazioni ed eventi quando entrambi sono presenti e il limite di 2.000 caratteri del contesto autobiografico.
+
+La modifica è esclusivamente di presentazione: non cambia recupero, ordinamento, budget, prompt, archivio o decisioni di Isola. Non viene mostrato né ricostruito il testo autobiografico effettivamente inviato a Gemma4.
+
+`isola_finestra_qt_modificato.py` passa alla versione **1.8.84**. Commit sorgente: `db1fc32a4667ec39f2042a1a7b57d4cd7fd3cc86`.
+
+Verifiche statiche previste: refetch GitHub, versione, sorgenti dei conteggi, finestra temporale, cache per revisione e distinzione tra disponibilità e selezione effettiva. Non eseguiti `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/PySide6.
 
 ## Passaggio 217 — Memoria autobiografica recente e motivazioni AFK (30-12-2026)
 
