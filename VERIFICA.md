@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
-**Branch:** `main`
-**Snapshot sorgenti:** Passaggio 220, ultimo commit sorgenti `73feaa28161c9b49890ff146621fe5abd08f8e18`.
+**Snapshot sorgenti:** Passaggio 221, sorgenti aggiornati su `main`.
+**Ultimo passaggio codice:** Passaggio 221, avvio verificato e contatori distinti MemoryVision AFK.
 **Ultimo passaggio codice:** Passaggio 220, rapporto AFK nel TAB Statistiche del Motore Cognitivo.
+
+## Passaggio 221 — correzione esiti e contatori MemoryVision AFK (30-12-2026)
+
+- isola_strumento_memoria_visiva.py **0.7.2**: il risultato espone nuove osservazioni pixel, note testuali consultate ed elementi pertinenti; distingue NESSUN_RISULTATO dagli errori. Le note sono contate dopo lettura riuscita, le osservazioni dopo analisi valida e salvataggio.
+- isola_statistiche_afk.py **0.3.0**: migrazione dei dati cumulativi senza azzerare i contatori esistenti; aggiunge due totali separati e li aggiorna con una scrittura atomica.
+- isola_controllore.py **1.8.43**: espone il metodo per aggiornare i due contatori dettagliati.
+- isola_customtkinter.pyw **1.8.85**: MemoryVision viene registrato come avviato soltanto dopo disponibilità del tool, inventario riuscito e controllo di interruzione. I controlli preliminari falliti vengono registrati come non avviati con il motivo. Errori e assenza di risultati pertinenti non vengono contati come completamenti. Nessuna modifica al prompt o alla libertà decisionale di Isola; resta il limite di tre nuove analisi.
+- isola_finestra_qt_modificato.py **1.8.91**: il rapporto AFK mostra i due contatori nel riepilogo TXT, CSV e pannello Qt.
+- Commit sorgenti: 00f61493999a4662c728ce32ad5ba7f30cbed7b6; 359f59c688d8efaf9c027761760b2c4d97312880; a06c08ff17c0c4285b36832e5d0d562740a07dfd; 41b50be88f8cf0359e8becc3a4314380fa674615; d819ac9de9f21eeadf84cc95b3b7eb96edcb11bb.
+- Refetch e controlli statici finali in corso. Non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 220 — rapporto AFK nel TAB Statistiche (30-12-2026)
 
