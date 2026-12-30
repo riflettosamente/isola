@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.90
+version: 1.8.91
+
+1.8.91 — DETTAGLIO DELLE CONSULTAZIONI MEMORYVISION NEL RAPPORTO AFK
+  Il rapporto mostra separatamente nuove osservazioni sui pixel e note
+  testuali consultate, usando i contatori cumulativi migrabili.
 
 1.8.90 — PRIORITÀ ALLA CONSULTAZIONE NELLA CLASSIFICAZIONE STORICA
   Il rapporto riconosce prima la consultazione delle suggestioni nel GdP,
@@ -6482,6 +6486,10 @@ class FinestraQt(QMainWindow):
             statistiche = dati_stats.get("azioni", {})
             if not isinstance(statistiche, dict):
                 statistiche = {}
+            dettagli_memoryvision = {
+                "pixel": max(0, int(dati_stats.get("memoryvision_osservazioni_pixel", 0) or 0)),
+                "note": max(0, int(dati_stats.get("memoryvision_note_testuali_consultate", 0) or 0)),
+            }
         except Exception as exc:  # noqa: BLE001
             QMessageBox.warning(self, "Rapporto AFK non disponibile", str(exc))
             return
@@ -6555,6 +6563,8 @@ class FinestraQt(QMainWindow):
             f"Decisioni classificate: {sum(v['decisioni'] for v in per_categoria.values())}",
             f"Decisioni non classificate: {len(non_classificate)}",
             f"Categorie inferite da record storici: {totale_inferite}",
+            f"MemoryVision, nuove osservazioni sui pixel: {dettagli_memoryvision['pixel']}",
+            f"MemoryVision, note testuali consultate: {dettagli_memoryvision['note']}",
             "",
             "Categoria | Decisioni | Avviate | Non avviate | Completate collegate | Interrotte collegate | Senza esito collegato | Statistiche cumulative | Atteso | Scarto",
         ]
@@ -6573,6 +6583,8 @@ class FinestraQt(QMainWindow):
                 codice, nome, v["decisioni"], v["avviate"], v["non_avviate"],
                 v["completate"], v["interrotte"], v["senza_esito"],
                 v["cumulative"], atteso, scarto, v["inferite"],
+                dettagli_memoryvision["pixel"] if codice == "memoryvision" else 0,
+                dettagli_memoryvision["note"] if codice == "memoryvision" else 0,
             ])
         righe_testo.extend([
             "",
@@ -6600,6 +6612,7 @@ class FinestraQt(QMainWindow):
             "categoria", "nome", "decisioni", "avviate", "non_avviate",
             "completate_collegate", "interrotte_collegate", "senza_esito_collegato",
             "statistiche_cumulative", "atteso_secondo_regola", "scarto", "decisioni_inferite",
+            "memoryvision_nuove_osservazioni_pixel", "memoryvision_note_testuali_consultate",
         ])
         writer.writerows(righe_csv)
         self._rapporto_afk_txt = "\n".join(righe_testo)
@@ -6610,7 +6623,9 @@ class FinestraQt(QMainWindow):
             "<p style='color:" + QT_MUTED + "'>Decisioni SQLite: "
             + str(len(decisioni)) + " · Resoconti letti: " + str(len(resoconti))
             + " · Non classificate: " + str(len(non_classificate))
-            + " · Inferite: " + str(totale_inferite) + "</p>"
+            + " · Inferite: " + str(totale_inferite)
+            + " · MemoryVision pixel: " + str(dettagli_memoryvision["pixel"])
+            + " · note: " + str(dettagli_memoryvision["note"]) + "</p>"
         )
         tabella = (
             "<table width='100%' cellspacing='0' cellpadding='5' "
@@ -6636,7 +6651,8 @@ class FinestraQt(QMainWindow):
             + str(sum(v["senza_esito"] for v in per_categoria.values()))
             + "</p><p style='color:" + QT_MUTED + "'>Le categorie storiche inferite "
             "sono distinguibili nel TXT/CSV. Gli esiti sono collegati solo tramite "
-            "ID episodio; le statistiche cumulative hanno regole di conteggio diverse.</p>"
+            "ID episodio; le statistiche cumulative hanno regole di conteggio diverse. "
+            "MemoryVision separa nuove osservazioni dei pixel e note testuali consultate.</p>"
         )
         elenco_incerto = ""
         if non_classificate:
