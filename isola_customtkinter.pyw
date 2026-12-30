@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.84
+version: 1.8.85
+
+1.8.85 — ESITI VERIFICATI DELLE CONSULTAZIONI MEMORYVISION AFK
+  Registra l'avvio dopo i controlli preliminari, distingue l'assenza di
+  risultati da una consultazione riuscita e salva i conteggi pixel/note.
 
 1.8.84 — CONTESTO AUTOBIOGRAFICO E MOTIVAZIONI AFK RECENTI
   Le decisioni ricevono memoria recente in ordine inverso e le motivazioni
@@ -3184,30 +3188,63 @@ class CicloPonte:
                 if not esito.get("azione") or not attivita:
                     return
                 completata = False
+                stato_finale = "attività completata"
                 luogo_effettivo = "biblioteca" if attivita_tipo == "ricerca_web" else ""
-                ctrl.registra_decisione_afk(
-                    decisione, attivita, frase, avviata=True,
-                    motivazione=motivazione, categoria=categoria,
-                    luogo=luogo_effettivo,
-                )
+                decisione_registrata = False
                 try:
                     if attivita_tipo == "memoryvision":
                         visore = getattr(self, "_memoria_visiva", None)
                         if visore is None:
                             raise RuntimeError("Strumento MemoryVision non disponibile.")
                         inventario = str(visore.controlla_nuove_immagini() or "")
-                        if inventario.startswith("ERRORE:"):
+                        if inventario.startswith(("ERRORE:", "Errore")):
                             raise RuntimeError(inventario[:500])
                         if self._emi_attivo():
                             return
+
+                        # L'avvio viene registrato soltanto dopo inventario,
+                        # disponibilità del tool e controllo di interruzione.
+                        ctrl.registra_decisione_afk(
+                            decisione, attivita, frase, avviata=True,
+                            motivazione=motivazione, categoria=categoria,
+                            luogo="",
+                        )
+                        decisione_registrata = True
                         risultato = str(visore.check_visual_memories(
                             attivita, cancel_check=self._emi_attivo
                         ) or "")
-                        if risultato.startswith(("ERRORE:", "INTERROTTA:")):
-                            LOGGER.info("AFK MemoryVision non completata: %s", risultato[:300])
-                            return
-                        completata = not self._emi_attivo()
+                        if risultato.startswith(("ERRORE:", "Errore", "INTERROTTA:")):
+                            raise RuntimeError(risultato[:500])
+
+                        import re
+                        riepilogo = re.search(
+                            r"MEMORIA VISIVA:\s*(\d+) nuove osservazioni sui pixel;\s*"
+                            r"(\d+) note testuali consultate;\s*(\d+) elementi pertinenti",
+                            risultato,
+                            flags=re.IGNORECASE,
+                        )
+                        if riepilogo is None:
+                            raise RuntimeError(
+                                "MemoryVision non ha restituito un riepilogo verificabile."
+                            )
+                        nuove_osservazioni = int(riepilogo.group(1))
+                        note_consultate = int(riepilogo.group(2))
+                        elementi_pertinenti = int(riepilogo.group(3))
+                        ctrl.registra_dettagli_memoryvision_afk(
+                            nuove_osservazioni, note_consultate
+                        )
+                        if risultato.startswith("NESSUN_RISULTATO:") or not elementi_pertinenti:
+                            stato_finale = "consultazione senza risultati pertinenti"
+                            completata = False
+                        else:
+                            completata = not self._emi_attivo()
                     else:
+                        ctrl.registra_decisione_afk(
+                            decisione, attivita, frase, avviata=True,
+                            motivazione=motivazione, categoria=categoria,
+                            luogo=luogo_effettivo,
+                        )
+                        decisione_registrata = True
                         from isola_posizioni import leggi_presenza
                         presenza_web = leggi_presenza(self.cognizione.uploads_dir)
                         stanza_web = str(presenza_web.isola or "").strip()
@@ -3276,11 +3313,21 @@ class CicloPonte:
                     if completata:
                         ctrl.registra_categoria_afk(categoria)
                         LOGGER.info("AFK digitale completata (%s): %s", attivita_tipo, attivita[:100])
-                except Exception:
+                except Exception as exc:
+                    if attivita_tipo == "memoryvision" and not decisione_registrata:
+                        try:
+                            ctrl.registra_decisione_afk(
+                                decisione, attivita, frase, avviata=False,
+                                motivo=str(exc)[:100], motivazione=motivazione,
+                                categoria=categoria, luogo="",
+                            )
+                            decisione_registrata = True
+                        except Exception:
+                            LOGGER.exception("Decisione AFK MemoryVision non registrata")
                     LOGGER.exception("Attività AFK digitale non completata (%s)", attivita_tipo)
                 finally:
                     ctrl._aggiorna_stato_afk(
-                        "", "attività completata" if completata else "attività interrotta"
+                        "", "attività completata" if completata else stato_finale
                     )
                 return
 
