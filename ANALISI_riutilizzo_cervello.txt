@@ -1,7 +1,21 @@
-version: 4.112.0
+version: 4.113.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.112.0 — 30-12-2026
+Versione: 4.113.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 217 — Memoria autobiografica recente e motivazioni AFK (30-12-2026)
+
+La memoria autobiografica seleziona entro il budget prima i record più recenti, mantenendo l'ordine cronologico per la chat. Il parametro `recenti_prima=True` permette al CicloPonte di fornire al Pianificatore AFK gli stessi ricordi in ordine dal più nuovo al più vecchio, così il frammento iniziale non è occupato dagli eventi più remoti.
+
+`isola_customtkinter.pyw` 1.8.84 amplia il contesto della decisione AFK: fino a 420 caratteri di spunto cognitivo e 500 di memoria autobiografica, invece del precedente taglio a 300 caratteri per quest'ultima. Lo storico AFK include anche la motivazione originariamente registrata per ogni decisione recente, entro 180 caratteri.
+
+`isola_pianificatore.py` 0.19.12 accetta fino a 1000 caratteri nel campo CONTESTO e chiarisce che le motivazioni passate servono a riconoscere interessi e continuità, non a creare obblighi o attività da ripetere.
+
+`isola_conversazione.py` 0.5.70 conserva l'ordine cronologico della chat; la modalità inversa è esplicita e usata soltanto per AFK. Non vengono introdotti obiettivi obbligatori, rotazioni di stanza o alternanza forzata tra attività domestiche, Racconti e Ricerca Web.
+
+Commit sorgenti: `227213e80008f9490621c19cf1ce87f06fda7195`, `703978fcec2949167525b942ee330b65c9f7042c`, `70c2712cc4518f39f68980d310430a68a41d7d5e`. Snapshot finale: `70c2712cc4518f39f68980d310430a68a41d7d5e`.
+
+Refetch GitHub e 9 controlli statici testuali superati. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove su archivio SQLite reale, LM Studio/Gemma4, UI o runtime Windows.
 
 ## Passaggio 216 — Robustezza archivio dubbi e prompt JSON (30-12-2026)
 
