@@ -1,8 +1,22 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** `6f46b5053abd053ff873f1c94cf388e1ac59a90a` (Passaggio 208).
-**Ultimo passaggio codice:** Passaggio 208, matrice condivisa con scritture serializzate.
+**Snapshot sorgenti:** `355e79858bc0622c1c837b008828c922a187ffd9` (Passaggio 209).
+**Ultimo passaggio codice:** Passaggio 209, luogo AFK dalla presenza corrente e pannello Azioni ampliato.
+
+## Passaggio 209 — Luogo AFK dalla presenza corrente e pannello Azioni ampliato (30-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.80**: nel TAB Azioni, il luogo esplicito salvato nella decisione AFK mantiene la precedenza. Se è vuoto, la UI legge `leggi_presenza()` dal file corporeo autorevole e mostra la stanza corrente di Isola; se la lettura non è disponibile, conserva il fallback «non specificato». Nessuna scrittura o modifica al dato AFK persistente.
+- Il pannello destro passa da 300–370 px a 360–450 px. La chat mantiene la propria larghezza minima già esistente; il layout centrale redistribuisce lo spazio residuo.
+- Nessuna modifica al Controllore, al Pianificatore, al motore AFK, alla posizione persistente, al refresh o agli altri TAB.
+
+**Verifiche statiche effettuate:** refetch GitHub del sorgente e controllo dei blocchi modificati, precedenza del luogo esplicito, fallback tramite `leggi_presenza()`, valori min/max del pannello e aggiornamento della versione.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, prova grafica Qt o runtime Windows/LM Studio. La resa effettiva delle nuove proporzioni va confermata nell'app locale.
+
+Snapshot sorgente: commit `355e79858bc0622c1c837b008828c922a187ffd9`.
+
+==============================================================
 
 ## Passaggio 208 — Matrice condivisa con scritture serializzate (30-12-2026)
 
