@@ -773,7 +773,10 @@ class IsolaActionEngine:
         ):
             # Conta soltanto un ingresso AFK completato con stanza d'origine
             # verificata; una posizione ignota non produce un cambio presunto.
-            statistiche.incrementa_stanza(stanza)
+            try:
+                statistiche.incrementa_stanza(stanza)
+            except Exception:  # noqa: BLE001 — le statistiche non governano il movimento
+                LOGGER.exception("Conteggio della stanza AFK non riuscito: %s", stanza)
         try:
             if cambio_stanza:
                 residuo_condiviso = leggi_attivita_condivisa(self.uploads_dir)
