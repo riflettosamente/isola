@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.83
+version: 1.8.84
+
+1.8.84 — MEMORIA AUTOBIOGRAFICA RECENTE NEL TAB MEMORIA
+  Il pannello mostra i record disponibili tra ieri e oggi, distinguendo
+  conversazioni ed eventi interni. I conteggi sono in sola lettura e
+  vengono aggiornati quando cambia la revisione del database.
 
 1.8.83 — TAB DUBBI NEL MOTORE COGNITIVO
   Nuova raccolta dei dubbi separata da intuizioni e desideri, con stati,
@@ -520,7 +525,7 @@ import re
 import sys
 import unicodedata
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -6260,6 +6265,50 @@ class FinestraQt(QMainWindow):
         layout.addWidget(etichetta, 1)
         return frame
 
+    def _conteggi_autobiografia_recente(self) -> Optional[dict[str, int]]:
+        """Conta in sola lettura i ricordi disponibili tra ieri e oggi.
+
+        La revisione SQLite evita di rileggere i record a ogni aggiornamento
+        grafico. Questi conteggi descrivono ciò che è disponibile in archivio,
+        non garantiscono che ogni record entri nel singolo prompt.
+        """
+        memoria = getattr(self.ctrl, "memoria", None)
+        if memoria is None:
+            return None
+        try:
+            revisione = memoria.revisione()
+        except Exception:  # noqa: BLE001
+            revisione = None
+        cache = getattr(self, "_cache_autobiografia_memoria", None)
+        if (revisione is not None and cache
+                and cache[0] == revisione):
+            return dict(cache[1])
+
+        oggi = datetime.now().date()
+        giorni = ((oggi - timedelta(days=1)).isoformat(), oggi.isoformat())
+        conversazioni = 0
+        eventi = 0
+        try:
+            for giorno in giorni:
+                for record in memoria.messaggi(data=giorno):
+                    origine = str(record.get("origine") or "chat").strip().lower()
+                    ruolo = str(record.get("ruolo") or "").strip().lower()
+                    if origine in ("azione", "decisione_afk"):
+                        eventi += 1
+                    elif ruolo in ("emi", "isola"):
+                        conversazioni += 1
+        except Exception:  # noqa: BLE001
+            return None
+
+        risultato = {
+            "conversazioni": conversazioni,
+            "eventi": eventi,
+            "totale": conversazioni + eventi,
+        }
+        if revisione is not None:
+            self._cache_autobiografia_memoria = (revisione, risultato)
+        return risultato
+
     def _aggiorna_memoria(
         self, intuizioni: Optional[list[dict]] = None, forza: bool = False
     ) -> None:
@@ -6294,7 +6343,34 @@ class FinestraQt(QMainWindow):
                 lay.addWidget(self._riga_memoria(nome, descrizione,
                                                  stats.get(chiave)))
 
-        # INTUZIONI PER STATO: tre righe distinte, colore del gruppo
+        # MEMORIA AUTOBIOGRAFICA: disponibilità dei record di ieri e oggi.
+        # Non viene ricostruito né mostrato il prompt effettivamente inviato.
+        lay.addSpacing(4)
+        lay.addWidget(self._titolo_gruppo(
+            "MEMORIA AUTOBIOGRAFICA RECENTE", QT_ACCENTO))
+        recenti = self._conteggi_autobiografia_recente()
+        if recenti is None:
+            lay.addWidget(self._riga_memoria(
+                "Archivio recente", "conteggi non disponibili", "—",
+                QT_WARN))
+        else:
+            lay.addWidget(self._riga_memoria(
+                "Conversazioni", "messaggi di Emi e Isola · ieri e oggi",
+                recenti["conversazioni"], QT_OFF))
+            lay.addWidget(self._riga_memoria(
+                "Eventi interni", "azioni concluse e decisioni AFK · ieri e oggi",
+                recenti["eventi"], QT_OFF))
+            lay.addWidget(self._riga_memoria(
+                "Record disponibili", "totale nella finestra autobiografica",
+                recenti["totale"], QT_ACCENTO))
+        lay.addWidget(self._riga_memoria(
+            "Criterio di selezione",
+            "i record più recenti hanno precedenza; se sono presenti entrambi "
+            "i gruppi, il budget riserva spazio a conversazioni ed eventi. "
+            "Il contesto completo è limitato a 2.000 caratteri.",
+            "recenti prima", QT_MUTED))
+
+        # INTUIZIONI PER STATO: tre righe distinte, colore del gruppo
         per_stato = stats.get("per_stato")
         mostrate.add("per_stato")
         if isinstance(per_stato, dict):
