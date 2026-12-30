@@ -848,7 +848,9 @@ class Tools:
                 f"{type(exc).__name__}: {exc}. L'inventario precedente è rimasto invariato."
             )
 
-    def check_visual_memories(self, query_topic: str = "") -> str:
+    def check_visual_memories(
+        self, query_topic: str = "", cancel_check=None
+    ) -> str:
         """
         Consulta memoryvision distinguendo nuove osservazioni, note storiche
         ed errori parziali. Le note esistenti non vengono rianalizzate.
@@ -872,6 +874,8 @@ class Tools:
             query_lower = (query_topic or "").strip().casefold()
 
             for img in all_images:
+                if callable(cancel_check) and cancel_check():
+                    return "INTERROTTA: consultazione MemoryVision fermata prima dell'immagine successiva."
                 txt_path = img.with_suffix(".txt")
                 if txt_path.exists():
                     try:
@@ -911,6 +915,8 @@ class Tools:
                 analisi_avviate += 1
                 try:
                     description = self._analyze_image_in_background(img)
+                    if callable(cancel_check) and cancel_check():
+                        return "INTERROTTA: l'osservazione è terminata, ma Emi è tornato; la nuova nota non è stata salvata."
                     # L'analizzatore restituisce già testo normalizzato e formattato.
                     # Qui estraiamo i campi per applicare lo stesso filtro delle note esistenti.
                     nota = leggi_nota(description)
