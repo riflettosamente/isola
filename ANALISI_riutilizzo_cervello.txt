@@ -1,3 +1,8 @@
+version: 4.111.0
+ISOLA — ANALISI DEL PROGETTO
+Versione: 4.111.0 — 30-12-2026
+==============================================================
+
 ## Passaggio 216 — Robustezza archivio dubbi e prompt JSON (30-12-2026)
 
 `isola_cognitive_engine.py` passa alla versione **0.9.74**.
@@ -12,10 +17,6 @@ L'esempio JSON dell'interprete viene chiuso correttamente dopo i campi base e gl
 
 Commit sorgente: `aaa31974bdfe3a2df1c313e68f84a71616060b4d`. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di corruzione JSONL, UI o runtime Windows/LM Studio.
 
-version: 4.111.0
-ISOLA — ANALISI DEL PROGETTO
-Versione: 4.111.0 — 30-12-2026
-==============================================================
 
 ## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
 
