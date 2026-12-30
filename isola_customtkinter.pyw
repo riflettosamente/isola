@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.82
+version: 1.8.83
 
-1.8.82 — AUDIT POSIZIONE DISTINTO DALLE DICHIARAZIONI IN CHAT
+1.8.83 — SCELTA AFK NON VINCOLATA DALLO STATO CORPOREO
   Confronta entrambe le posizioni corporee con la matrice secondaria,
   registra gli stati mancanti/non validi e tratta la frase in chat
   soltanto come segnale euristico, mai come prova della posizione.
@@ -3147,9 +3147,7 @@ class CicloPonte:
             # RISPOSTA MALFORMATA: nessun avvio, nessuna registrazione.
             # (Doppia difesa rispetto a sanitize_afk: qui si controlla
             # anche il caso di un chiamante che bypassi il validatore.)
-            if (not isinstance(esito.get("azione"), bool)
-                    or str(esito.get("decisione") or "")
-                    not in ("condivisa", "tempo_libero")):
+            if not isinstance(esito.get("azione"), bool):
                 LOGGER.info("AFK: risposta malformata, nessun avvio")
                 return
             # EMI È TORNATA DURANTE L'ELABORAZIONE: nessuna attività
@@ -3175,10 +3173,7 @@ class CicloPonte:
                 causa_tecnica = "attivita_vuota"
 
             # Le attività digitali riusano i motori già collegati alla chat.
-            if (attivita_tipo in ("ricerca_web", "memoryvision")
-                    and not (stato_corporeo_corrente.get("attiva")
-                             and not stato_corporeo_corrente.get("incoerente_spaziale")
-                             and decisione == "condivisa")):
+            if attivita_tipo in ("ricerca_web", "memoryvision"):
                 if not esito.get("azione") or not attivita:
                     return
                 completata = False
@@ -3282,26 +3277,14 @@ class CicloPonte:
                     )
                 return
 
+            # Lo stato corporeo e l'attività condivisa restano contesto.
+            # Non sostituiscono la scelta di Isola né impediscono un'iniziativa
+            # nuova; i movimenti reali continuano a riconciliare lo stato.
             attivita_corporea_coerente = bool(
                 stato_corporeo_corrente.get("attiva")
                 and not stato_corporeo_corrente.get("incoerente_spaziale")
             )
-            if (esito.get("azione_originale") is True
-                    and attivita_corporea_coerente
-                    and decisione != "condivisa" and not causa_tecnica):
-                causa_tecnica = "attivita_corporea_gia_attiva"
-            # Un'attività corporea coerente può essere mantenuta; una
-            # registrata in un'altra stanza è stata segnata come interrotta.
-            if attivita_corporea_coerente and decisione == "condivisa":
-                attivita = str(stato_corporeo_corrente.get("descrizione") or attivita).strip()
-                frase = frase or "Scelgo di restare in questa attività condivisa."
-                esito["azione"] = False
-            # Un residuo corporeo coerente non viene sostituito; uno
-            # spazialmente superato non blocca l'avvio di una nuova attività.
-            vuole_avviare = (
-                esito.get("azione") is True and bool(attivita)
-                and not attivita_corporea_coerente
-            )
+            vuole_avviare = esito.get("azione") is True and bool(attivita)
 
             # 1) Rende visibile la decisione strutturata prima dell'avvio.
             # Il pannello Qt legge questo stato condiviso dal motore; la
@@ -3331,7 +3314,7 @@ class CicloPonte:
                     lambda: self.azioni.start_afk(
                         attivita,
                         descrizione=frase,
-                        condivisa=(decisione == "condivisa"),
+                        condivisa=False,
                         decisione=decisione,
                         luogo=str(esito.get("luogo") or ""),
                         attivita_tipo=attivita_tipo,
@@ -3372,8 +3355,8 @@ class CicloPonte:
                         avviata=avviata, motivo=motivo,
                         motivazione=motivazione, causa_tecnica=causa_tecnica,
                         azione_richiesta=bool(esito.get("azione_originale")),
-                        mantenuta=bool(stato_corporeo_corrente.get("attiva")
-                                       and decisione == "condivisa"),
+                        mantenuta=bool(attivita_corporea_coerente
+                                       and categoria == "mantenimento_attivita_condivisa"),
                         episode_id=(
                             str(getattr(event, "episode_id", "") or "")
                             if avviata else ""
@@ -3416,7 +3399,7 @@ class CicloPonte:
                         motivazione or "non fornita",
                     )
                 elif (stato_corporeo_corrente.get("attiva")
-                      and decisione == "condivisa"):
+                      and categoria == "mantenimento_attivita_condivisa"):
                     LOGGER.info(
                         "AFK: attività condivisa mantenuta (motivazione=%s)",
                         motivazione or "non fornita",
