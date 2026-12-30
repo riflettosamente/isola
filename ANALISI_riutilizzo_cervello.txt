@@ -11,6 +11,8 @@ La Shell 1.8.83 non sostituisce più la scelta del modello con la descrizione de
 
 Il Controllore 1.8.37 distingue una scelta autonoma non operativa dal riposo e dalla nessuna iniziativa. Qt 1.8.82 presenta la scelta senza ricavare una dicotomia artificiale dal campo legacy. AFK ON/OFF, Giardino, sicurezza operativa e interruzione per ritorno di Emi non sono stati modificati.
 
+Snapshot sorgenti: commit `b1b3a3884f6482b3d6e7c313a20be580b2b82093`.
+
 Verifiche statiche testuali su prompt, schema, sanitizer, consumer, gate corporei e UI. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows. L'effetto comportamentale va ancora osservato nel runtime locale.
 
 ## Passaggio 211 — Sincronizzazione completa della matrice delle posizioni (30-12-2026)
