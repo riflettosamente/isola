@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.1
+version: 0.7.2
+
+0.7.2 — ESITI E CONTATORI DELLE CONSULTAZIONI AFK
+  Distingue nuove osservazioni sui pixel, note testuali consultate e
+  corrispondenze pertinenti, anche quando il filtro non trova risultati.
 
 0.7.1 — CANCELLAZIONE DELLE OSSERVAZIONI AFK
   check_visual_memories accetta un controllo di annullamento e non salva
@@ -874,6 +878,8 @@ class Tools:
             note_storiche = []
             errori = []
             analisi_avviate = 0
+            nuove_osservazioni_pixel = 0
+            note_testuali_consultate = 0
             analisi_rinviate = 0
             query_lower = (query_topic or "").strip().casefold()
 
@@ -888,6 +894,7 @@ class Tools:
                         errori.append(f"{img.name}: nota non leggibile ({type(exc).__name__}).")
                         continue
                     nota = leggi_nota(description)
+                    note_testuali_consultate += 1
                     campi_ricerca = (
                         img.name, nota.get("titolo", ""),
                         nota.get("osservazione", ""), nota.get("impressione", ""),
@@ -927,6 +934,7 @@ class Tools:
                     if not nota["osservazione"].strip():
                         raise ValueError("osservazione vuota")
                     _scrivi_testo_atomico(txt_path, description)
+                    nuove_osservazioni_pixel += 1
                     campi_ricerca = (
                         img.name, nota.get("titolo", ""),
                         nota.get("osservazione", ""), nota.get("impressione", ""),
@@ -944,24 +952,27 @@ class Tools:
                         f"{img.name}: analisi non riuscita ({type(exc).__name__})."
                     )
 
-            totale_valido = len(osservazioni) + len(note_storiche)
-            if totale_valido == 0 and errori:
+            totale_pertinente = len(osservazioni) + len(note_storiche)
+            riepilogo = (
+                f"MEMORIA VISIVA: {nuove_osservazioni_pixel} nuove osservazioni sui pixel; "
+                f"{note_testuali_consultate} note testuali consultate; "
+                f"{totale_pertinente} elementi pertinenti."
+            )
+            if totale_pertinente == 0 and errori and not nuove_osservazioni_pixel:
                 return (
-                    "Errore durante l'analisi visiva: nessuna osservazione o nota "
-                    "utilizzabile è stata recuperata.\n" + "\n".join(errori[:8])
+                    "ERRORE: nessuna osservazione o nota utilizzabile è stata recuperata.\n"
+                    + riepilogo + "\n" + "\n".join(errori[:8])
                 )
-            if totale_valido == 0 and analisi_rinviate:
-                return (
-                    "Nessun ricordo visivo utilizzabile recuperato in questa chiamata. "
-                    f"{analisi_rinviate} immagini restano da analizzare nelle richieste successive."
+            if totale_pertinente == 0:
+                dettaglio = (
+                    f" {analisi_rinviate} immagini restano da analizzare."
+                    if analisi_rinviate else f" Nessuna corrispondenza per il tema: '{query_topic}'."
                 )
-            if totale_valido == 0:
-                return f"Nessun ricordo visivo trovato per il tema: '{query_topic}'."
+                return "NESSUN_RISULTATO: " + riepilogo + dettaglio
 
             sezioni = [
-                f"MEMORIA VISIVA: {len(osservazioni)} nuove osservazioni sui pixel; "
-                f"{len(note_storiche)} note testuali storiche; "
-                f"{analisi_avviate} nuove analisi avviate in questa chiamata."
+                riepilogo,
+                f"Nuove analisi multimodali avviate: {analisi_avviate}."
             ]
             if analisi_rinviate:
                 sezioni.append(
