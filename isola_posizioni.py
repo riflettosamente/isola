@@ -63,7 +63,7 @@ USO — FASE 3 (percezioni locali di Isola)
     vista  = percezione_visiva(uploads_dir)   # stessa stanza: vede Emi
     # nessuna delle due nomina Emi quando le stanze sono diverse
 
-NON MODIFICA: motore cognitivo, pianificatore, motore azioni, archivi.
+NON modifica le logiche del motore cognitivo, del pianificatore o delle azioni: espone soltanto la transazione condivisa per la matrice.
 """
 
 from __future__ import annotations
