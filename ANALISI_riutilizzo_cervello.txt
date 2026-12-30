@@ -1,6 +1,22 @@
-version: 4.101.0
+version: 4.102.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.101.0 — 30-12-2026
+Versione: 4.102.0 — 30-12-2026
+==============================================================
+
+## Passaggio 207 — Coerenza della posizione e diagnostica (30-12-2026)
+
+L'audit della posizione confronta ora entrambe le etichette del file corporeo con i due campi della matrice secondaria. Assenza, errore di lettura, JSON non valido, campi mancanti, etichette sconosciute e divergenze vengono distinti. La normalizzazione delle etichette è case-insensitive. La firma di deduplicazione comprende lo stato di entrambe le persone, i valori della matrice e la firma SHA-1 dell'ultimo messaggio di Isola.
+
+La chat non è una fonte di posizione fisica: `resolve_declared_room()` viene mantenuta soltanto come segnale linguistico euristico nel log e non produce da sola un esito INCOERENZA. In questo modo una menzione narrativa o un'ipotesi non viene scambiata per uno spostamento realmente completato.
+
+Il residuo di un'attività condivisa ricava la stanza dalla posizione di Isola letta tramite `leggi_presenza()` dal file corporeo. Se la posizione autorevole non è disponibile o valida, il residuo conserva una stanza vuota e non recupera il valore dalla matrice secondaria.
+
+La composizione dello stato corporeo preserva anche la frase di attività interrotta per cambio stanza, insieme alla frase di inattività. La scrittura della matrice successiva al cambio posizione resta non bloccante, ma gli errori vengono registrati.
+
+File e versioni: `isola_customtkinter.pyw` 1.8.82; `isola_azioni.py` 0.12.11; `isola_finestra_qt_modificato.py` 1.8.78. Snapshot sorgenti: commit `ebd147df321a8bdb7f060d7e1119a33df0e559ea`.
+
+Verifiche statiche testuali: refetch GitHub e cinque controlli strutturali mirati sui nuovi contratti. Non eseguiti `py_compile`, `ast.parse`, test unitari/automatici, test multi-thread, UI, LM Studio o runtime Windows. La protezione concorrente della matrice e il refresh più frequente restano fuori da questo passaggio.
+
 ==============================================================
 
 ## Passaggio 206 — Categorie, statistiche e attività digitali AFK (30-12-2026)
