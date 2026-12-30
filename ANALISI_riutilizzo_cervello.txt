@@ -1,7 +1,19 @@
-version: 4.108.0
+version: 4.109.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.108.0 — 30-12-2026
+Versione: 4.109.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 214 — Nuovo tab Dubbi e raccolta cognitiva limitata (30-12-2026)
+
+Il Motore Cognitivo ora distingue tre tracce indipendenti: intuizioni, desideri e dubbi. L'interprete semantico produce i campi `ha_dubbio` e `dubbio` separatamente dagli altri riconoscimenti. Una domanda autenticamente irrisolta viene conservata come `trace_type=DUBBIO`, non confusa con un'intuizione solo perché formulata in forma interrogativa. I tre segnali possono coesistere quando il pensiero contiene davvero più aspetti.
+
+I dubbi condividono il JSONL già usato per intuizioni e desideri. Le voci simili vengono consolidate. Il limite è di 25 dubbi aperti: al superamento della soglia viene archiviato il meno rilevante, con il più vecchio come spareggio. L'archivio generale conserva il precedente limite di 50 record complessivi, quindi la cronologia archiviata resta soggetta alla normale potatura già esistente. Lo stato interiore e i dossier di contesto etichettano i dubbi come tali; non diventano automaticamente attività o obblighi.
+
+Qt 1.8.83 aggiunge il tab Dubbi tra Desideri e Memoria, mostra stati e archivio e indica il conteggio aperte/25. Le schede Intuizioni e Desideri escludono i dubbi. Il Controllore 1.8.39 li esclude anche dalle statistiche delle intuizioni. Le categorie legacy `DUBBIO` sono riconosciute senza migrare o riscrivere i record esistenti.
+
+File e versioni: `isola_cognitive_engine.py` 0.9.72; `isola_finestra_qt_modificato.py` 1.8.83; `isola_controllore.py` 1.8.39. Snapshot sorgenti: commit `0e3833ed0636f51ca10bda17dc1cea0767fb508a`.
+
+Verifiche statiche tramite refetch GitHub: campi semantici, salvataggio e consolidamento, limite 25, archiviazione, compatibilità legacy, filtri UI e statistiche. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows.
 
 ## Passaggio 213 — Intervallo delle iniziative AFK ridotto a 60 secondi (30-12-2026)
 
