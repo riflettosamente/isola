@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.83
+version: 1.8.84
+
+1.8.84 — CONTESTO AUTOBIOGRAFICO E MOTIVAZIONI AFK RECENTI
+  Le decisioni ricevono memoria recente in ordine inverso e le motivazioni
+  delle scelte precedenti, senza trasformarle in vincoli.
 
 1.8.83 — SCELTA AFK NON VINCOLATA DALLO STATO CORPOREO
   Confronta entrambe le posizioni corporee con la matrice secondaria,
@@ -1208,6 +1212,7 @@ class CicloPonte:
             campi = righe_per_prefisso(record.get("testo") or "")
             attivita = campi.get("attivita'", campi.get("attivita", ""))
             decisione = campi.get("decisione afk", "")
+            motivazione = campi.get("motivazione", "")
             avvio = campi.get("avvio", "")
             identificativo = campi.get("id episodio", "")
             parti = []
@@ -1215,6 +1220,8 @@ class CicloPonte:
                 parti.append(decisione)
             if attivita:
                 parti.append("attività: " + attivita[:180])
+            if motivazione:
+                parti.append("motivazione: " + motivazione[:180])
             if avvio:
                 parti.append("avvio: " + avvio[:100])
             esito = esiti_per_id.get(identificativo, {})
@@ -3078,12 +3085,12 @@ class CicloPonte:
                     contesto = getattr(self.cognizione,
                                        "contesto_iniziativa_autonoma", None)
                     if callable(contesto):
-                        spunto = str(contesto() or "").strip()
+                        spunto = str(contesto(max_caratteri=420) or "").strip()
                 except Exception:  # noqa: BLE001 — una fonte che fallisce
                     LOGGER.debug("Contesto cognitivo non disponibile",
                                  exc_info=True)
-                # Riusa il recupero autobiografico della chat, senza duplicare
-                # query o logica. L'intero spunto AFK resta entro 600 caratteri.
+                # Riusa il recupero autobiografico, selezionando i record più
+                # recenti e presentandoli dal più nuovo al più vecchio.
                 try:
                     recupera = self.autobiografia
                     autobiografia = str(recupera() or "").strip() if callable(recupera) else ""
@@ -3092,9 +3099,9 @@ class CicloPonte:
                                  exc_info=True)
                     autobiografia = ""
                 if autobiografia:
-                    spunto = (spunto[:280].rstrip() + "\n" + autobiografia[:300]).strip()
+                    spunto = (spunto[:420].rstrip() + "\n" + autobiografia[:500]).strip()
                 else:
-                    spunto = spunto[:600]
+                    spunto = spunto[:420]
                 contesto_giardino = ""
                 try:
                     archivio = getattr(self, "archivio_giardino", None)
@@ -4425,7 +4432,7 @@ def costruisci(
 
     ciclo_ponte = CicloPonte(
         ponte, azioni, pianificatore, cognizione=cognizione,
-        autobiografia=conversazione._contesto_autobiografico,
+        autobiografia=lambda: conversazione._contesto_autobiografico(recenti_prima=True),
     )
     ciclo_ponte._controllore = controllore
     ciclo_ponte._visione_web = _vw
