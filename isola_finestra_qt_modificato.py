@@ -5633,6 +5633,8 @@ class FinestraQt(QMainWindow):
                 decisione = "riposo scelto"
             elif stato_decisione == "nessuna iniziativa":
                 decisione = "nessuna iniziativa"
+            elif not stato_decisione:
+                decisione = "in attesa della prima decisione"
             else:
                 decisione = "scelta autonoma"
             attivita_afk = str(afk.get("attivita") or "in attesa della prima decisione")
