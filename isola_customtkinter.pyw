@@ -3213,7 +3213,10 @@ class CicloPonte:
                         risultato = str(visore.check_visual_memories(
                             attivita, cancel_check=self._emi_attivo
                         ) or "")
-                        if risultato.startswith(("ERRORE:", "Errore", "INTERROTTA:")):
+                        if risultato.startswith("INTERROTTA:"):
+                            stato_finale = "attività interrotta"
+                            return
+                        if risultato.startswith(("ERRORE:", "Errore")):
                             raise RuntimeError(risultato[:500])
 
                         import re
@@ -3236,8 +3239,11 @@ class CicloPonte:
                         if risultato.startswith("NESSUN_RISULTATO:") or not elementi_pertinenti:
                             stato_finale = "consultazione senza risultati pertinenti"
                             completata = False
+                        elif self._emi_attivo():
+                            stato_finale = "attività interrotta"
+                            completata = False
                         else:
-                            completata = not self._emi_attivo()
+                            completata = True
                     else:
                         ctrl.registra_decisione_afk(
                             decisione, attivita, frase, avviata=True,
