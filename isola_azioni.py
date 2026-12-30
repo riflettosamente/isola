@@ -1,5 +1,5 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.10
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.11
 version: 0.12.11
 
 0.12.11 — RESIDUO CONDIVISO DALLA POSIZIONE AUTOREVOLE
