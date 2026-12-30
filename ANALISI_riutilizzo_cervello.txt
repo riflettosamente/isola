@@ -1,7 +1,21 @@
-version: 4.119.0
+version: 4.120.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.119.0 — 30-12-2026
+Versione: 4.120.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 221 — correzione esiti e contatori MemoryVision AFK (30-12-2026)
+
+Il dispatcher AFK non registra più MemoryVision come avviato prima di verificare la disponibilità dello strumento, l'inventario e l'eventuale ritorno di Emi. Se i controlli preliminari falliscono, la decisione è registrata come non avviata con il motivo; dopo i controlli, l'avvio è registrato prima della chiamata effettiva. Un errore del tool non viene considerato completamento.
+
+Il risultato di check_visual_memories() distingue ora assenza di risultati pertinenti ed errori, e riporta tre quantità: nuove osservazioni dei pixel salvate, note testuali consultate e contenuti pertinenti. Le note esistenti vengono contate dopo lettura riuscita; le osservazioni pixel dopo analisi valida e salvataggio della nota. Il limite di tre nuove analisi per chiamata e la consultazione delle note storiche restano invariati.
+
+isola_statistiche_afk.jsonl mantiene i contatori precedenti e migra senza perdita due nuovi totali: memoryvision_osservazioni_pixel e memoryvision_note_testuali_consultate. I due valori vengono aggiornati con una singola scrittura atomica. Il rapporto AFK Qt li espone nel riepilogo TXT, CSV e pannello. L'assenza di elementi pertinenti non incrementa il totale delle attività MemoryVision completate, anche se le nuove osservazioni e le note consultate vengono conteggiate separatamente quando il riepilogo è disponibile.
+
+La libertà decisionale di Isola e il prompt AFK non cambiano. Non viene aumentata la frequenza della categoria; non vengono forzate osservazioni multimodali e il tetto di tre analisi resta invariato.
+
+File e versioni: isola_strumento_memoria_visiva.py **0.7.2**; isola_statistiche_afk.py **0.3.0**; isola_controllore.py **1.8.43**; isola_customtkinter.pyw **1.8.85**; isola_finestra_qt_modificato.py **1.8.91**. Commit sorgenti: 00f61493999a4662c728ce32ad5ba7f30cbed7b6, 359f59c688d8efaf9c027761760b2c4d97312880, a06c08ff17c0c4285b36832e5d0d562740a07dfd, 41b50be88f8cf0359e8becc3a4314380fa674615, d819ac9de9f21eeadf84cc95b3b7eb96edcb11bb.
+
+Verifica statica e refetch GitHub da completare. Non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 220 — rapporto AFK nel TAB Statistiche (30-12-2026)
 
