@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** `e0bef4f35c729f4e0ea08b044c666dfd55e3b7e4` (Passaggio 206).
+**Snapshot sorgenti:** `a55870508315d19654e445389133acd8e70c0cef` (Passaggio 206).
 **Ultimo passaggio codice:** Passaggio 206, categorie, statistiche e dispatch AFK.
 
 ## Passaggio 206 — Categorie, statistiche e attività digitali AFK (30-12-2026)
