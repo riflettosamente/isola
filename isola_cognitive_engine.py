@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.74
+version: 0.9.75
+
+0.9.75 — CHIUSURA ESPLICITA DELL'ESEMPIO JSON
+  L'oggetto di esempio viene chiuso subito dopo i campi base quando non
+  ci sono campi contestuali; se presenti, viene chiuso dopo gli ultimi
+  campi aggiuntivi. La parentesi non resta separata dalle istruzioni.
 
 0.9.74 — ROBUSTEZZA ARCHIVIO DUBBI E PROMPT JSON
   Le letture JSONL strict rilevano righe malformate e record non-oggetto;
@@ -1291,7 +1296,7 @@ class IsolaCognitiveEngine:
                 # mai far fallire l'ordinamento.
                 try:
                     return float(record.get("score") or 0)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     return 0.0
 
             # Le piu' rilevanti: score memorizzato (rinforzi+tonalita+lunghezza)
@@ -4375,7 +4380,7 @@ class IsolaCognitiveEngine:
             def _chiave_dubbio(item):
                 try:
                     punteggio = float(item.get("score") or 0)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     punteggio = 0.0
                 return punteggio, self._record_timestamp(item)
 
@@ -4527,7 +4532,7 @@ class IsolaCognitiveEngine:
                 def _score_sicuro(item):
                     try:
                         score = float(item.get("score") or 0)
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, OverflowError):
                         return 0.0
                     return score if math.isfinite(score) else 0.0
 
@@ -5919,7 +5924,7 @@ class Cognizione(IsolaCognitiveEngine):
             ' "corpo_parola": "la parola o espressione del corpo che il '
             'pensiero richiama (parte, azione biologica o sensazione); '
             'stringa vuota se no"'
-            + ("," if (garden_reflection or story_context or trace_context) else "")
+            + ("," if (garden_reflection or story_context or trace_context) else "}")
             + "\n"
             f"Tonalita note: {emozioni}.\n"
             f"Spinte note: {spinte}.\n"
@@ -6016,8 +6021,10 @@ class Cognizione(IsolaCognitiveEngine):
                 "stata dichiarata irrisolvibile; margine = ha sfiorato il "
                 "tema senza muoverlo; nessuno = non l'ha toccata."
             )
+        if garden_reflection or story_context or trace_context:
+            system_prompt += "}"
         system_prompt += (
-            "}\nChiudi l'oggetto JSON dopo tutti i campi richiesti. "
+            "\nChiudi l'oggetto JSON dopo tutti i campi richiesti. "
             "Solo JSON, senza spiegazioni, senza markdown."
         )
         user_content = f"Pensiero di Isola:\n{text[:800]}"
