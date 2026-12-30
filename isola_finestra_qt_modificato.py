@@ -1,8 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.87
+version: 1.8.88
 
-1.8.87 — CONTATORE AFK ANCHE DOPO EPISODI PRECEDENTI
+1.8.88 — CONTATORI PER CATEGORIA CON BARRE NEL TAB AZIONE
+  Le undici categorie mostrano il proprio conteggio della sessione AFK
+  e una barra proporzionale alla categoria più frequente.
   Il pannello iniziale AFK resta visibile anche se il motore conserva
   un episodio non AFK già concluso, senza coprire un episodio attivo.
 
@@ -544,7 +546,7 @@ from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea,
+    QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea, QProgressBar,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
     QComboBox, QFileDialog, QTextBrowser,
@@ -5608,12 +5610,12 @@ class FinestraQt(QMainWindow):
             timer_afk = self.ctrl.stato_afk()
             afk_abilitato = bool(timer_afk.get("abilitato"))
             secondi_prossima_decisione = int(timer_afk.get("secondi_rimanenti") or 0)
-            decisioni_afk = int(timer_afk.get("decisioni") or 0)
+            decisioni_per_categoria = timer_afk.get("decisioni_per_categoria") or {}
         except Exception:
             timer_afk = {}
             afk_abilitato = False
             secondi_prossima_decisione = 0
-            decisioni_afk = 0
+            decisioni_per_categoria = {}
         decisione_afk_su_episodio_precedente = bool(
             isinstance(afk, dict)
             and afk.get("precedente_episode_id")
@@ -5680,7 +5682,8 @@ class FinestraQt(QMainWindow):
             firma_afk = (
                 "afk", decisione, attivita_afk, frase_afk, stato_afk,
                 luogo_afk, categoria_afk, secondi_prossima_decisione,
-                decisioni_afk, afk_abilitato,
+                tuple(sorted((str(k), int(v)) for k, v in decisioni_per_categoria.items())),
+                afk_abilitato,
                 bool(corporeo.get("attiva")), str(corporeo.get("descrizione") or ""),
             )
             if forza or getattr(self, "_firma_azione", None) != firma_afk:
@@ -5690,12 +5693,6 @@ class FinestraQt(QMainWindow):
                     "DECISIONE AUTONOMA (AFK)", QT_ON))
                 lay.addWidget(self._riga_memoria(
                     "Decisione", decisione, stato_afk, QT_OFF,
-                    selezionabile=True))
-                lay.addWidget(self._riga_memoria(
-                    "Decisioni prese in questa sessione",
-                    "tutte le scelte di Isola, anche riposo e nessuna iniziativa",
-                    str(decisioni_afk) if afk_abilitato else "AFK OFF",
-                    QT_ON if afk_abilitato else QT_MUTED,
                     selezionabile=True))
                 lay.addWidget(self._riga_memoria(
                     "Prossima decisione possibile",
@@ -5725,14 +5722,20 @@ class FinestraQt(QMainWindow):
                     ("memoryvision", "MemoryVision"),
                     ("nessuna_iniziativa", "Nessuna iniziativa"),
                 )
+                conteggi_afk = {
+                    codice: max(0, int(decisioni_per_categoria.get(codice, 0) or 0))
+                    for codice, _ in categorie_afk
+                }
+                massimo_categoria = max(conteggi_afk.values(), default=0)
                 for codice_categoria, nome_categoria in categorie_afk:
                     selezionata = bool(categoria_afk) and categoria_afk == codice_categoria
-                    lay.addWidget(self._riga_memoria(
+                    lay.addWidget(self._riga_categoria_afk(
                         nome_categoria,
-                        "SELEZIONATA" if selezionata else "integrata",
-                        "ultima decisione" if selezionata else "",
-                        QT_ON if selezionata else QT_OFF,
-                        selezionabile=True))
+                        conteggi_afk[codice_categoria],
+                        massimo_categoria,
+                        selezionata=selezionata,
+                        abilitata=afk_abilitato,
+                    ))
                 if corporeo.get("attiva"):
                     descrizione_corporea = str(corporeo.get("descrizione") or "Attività corporea in corso")
                     partecipanti = ", ".join(corporeo.get("partecipanti") or [])
@@ -6219,6 +6222,47 @@ class FinestraQt(QMainWindow):
     # ------------------------------------------------------------------
     # SEZ-10 MEMORIA
     # ------------------------------------------------------------------
+    def _riga_categoria_afk(
+        self, nome: str, conteggio: int, massimo: int, *,
+        selezionata: bool = False, abilitata: bool = False,
+    ) -> QFrame:
+        """Categoria AFK con conteggio e barra proporzionale alla più usata."""
+        scheda = QFrame()
+        scheda.setObjectName("scheda")
+        layout = QVBoxLayout(scheda)
+        layout.setContentsMargins(10, 7, 10, 8)
+        layout.setSpacing(5)
+
+        riga = QHBoxLayout()
+        riga.setContentsMargins(0, 0, 0, 0)
+        etichetta = QLabel(str(nome))
+        etichetta.setObjectName("scheda_testo")
+        etichetta.setWordWrap(True)
+        riga.addWidget(etichetta, 1)
+        if selezionata:
+            stato = QLabel("ULTIMA SCELTA")
+            stato.setStyleSheet(f"color: {QT_ON}; font-size: 9px; font-weight: 700;")
+            riga.addWidget(stato)
+        numero = QLabel(str(conteggio) if abilitata else "—")
+        numero.setObjectName("mem_valore")
+        numero.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        riga.addWidget(numero)
+        layout.addLayout(riga)
+
+        barra = QProgressBar()
+        barra.setTextVisible(False)
+        barra.setRange(0, max(1, int(massimo)))
+        barra.setValue(max(0, min(int(conteggio), int(massimo))))
+        barra.setFixedHeight(6)
+        barra.setStyleSheet(
+            f"QProgressBar {{ background: {QT_AREA}; border: 0; "
+            f"border-radius: 3px; }} "
+            f"QProgressBar::chunk {{ background: "
+            f"{QT_ACCENTO if abilitata else QT_BORDO}; border-radius: 3px; }}"
+        )
+        layout.addWidget(barra)
+        return scheda
+
     def _riga_memoria(self, nome: str, descrizione: str, valore: Any,
                       striscia: str = QT_BORDO,
                       selezionabile: bool = False) -> QFrame:
