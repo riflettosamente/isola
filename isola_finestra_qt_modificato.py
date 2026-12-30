@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.84
+version: 1.8.85
+
+1.8.85 — CONTATORE E CATEGORIA DELLE DECISIONI AFK
+  Il TAB Azione mostra quante decisioni Isola ha preso nella sessione AFK
+  corrente e mette in evidenza l'ultima categoria selezionata, incluse
+  le decisioni di riposo e nessuna iniziativa.
 
 1.8.84 — MEMORIA AUTOBIOGRAFICA RECENTE NEL TAB MEMORIA
   Il pannello mostra i record disponibili tra ieri e oggi, distinguendo
@@ -5622,8 +5627,12 @@ class FinestraQt(QMainWindow):
             try:
                 timer_afk = self.ctrl.stato_afk()
                 secondi_prossima_decisione = int(timer_afk.get("secondi_rimanenti") or 0)
+                decisioni_afk = int(timer_afk.get("decisioni") or 0)
+                afk_abilitato = bool(timer_afk.get("abilitato"))
             except Exception:
                 secondi_prossima_decisione = 0
+                decisioni_afk = 0
+                afk_abilitato = False
             self.etichetta_azione_stato.setText(stato_afk)
             self.etichetta_azione.setText(frase_afk or attivita_afk)
             uploads = getattr(getattr(self.ctrl, "cognizione", None),
@@ -5651,6 +5660,7 @@ class FinestraQt(QMainWindow):
             firma_afk = (
                 "afk", decisione, attivita_afk, frase_afk, stato_afk,
                 luogo_afk, categoria_afk, secondi_prossima_decisione,
+                decisioni_afk, afk_abilitato,
                 bool(corporeo.get("attiva")), str(corporeo.get("descrizione") or ""),
             )
             if forza or getattr(self, "_firma_azione", None) != firma_afk:
@@ -5662,9 +5672,15 @@ class FinestraQt(QMainWindow):
                     "Decisione", decisione, stato_afk, QT_OFF,
                     selezionabile=True))
                 lay.addWidget(self._riga_memoria(
+                    "Decisioni prese in questa sessione",
+                    "tutte le scelte di Isola, anche riposo e nessuna iniziativa",
+                    str(decisioni_afk) if afk_abilitato else "AFK OFF",
+                    QT_ON if afk_abilitato else QT_MUTED,
+                    selezionabile=True))
+                lay.addWidget(self._riga_memoria(
                     "Prossima decisione possibile",
                     f"tra {secondi_prossima_decisione} secondi",
-                    "30 secondi iniziali, poi intervalli di 240 secondi",
+                    "30 secondi iniziali, poi intervalli di 60 secondi",
                     QT_ACCENTO, selezionabile=True))
                 lay.addWidget(self._riga_memoria(
                     "Luogo scelto", luogo_afk, categoria_afk,
@@ -5676,21 +5692,26 @@ class FinestraQt(QMainWindow):
                 lay.addWidget(self._scheda_frase_afk(
                     frase_afk or "—", QT_ACCENTO))
                 lay.addWidget(self._titolo_gruppo("CATEGORIE DELLE INIZIATIVE AFK", QT_OFF))
-                for nome_categoria, stato_categoria in (
-                    ("Attività generica", "integrata"),
-                    ("Riposo", "integrata"),
-                    ("Mantenimento attività condivisa", "integrata"),
-                    ("Creazione suggestione", "integrata"),
-                    ("Annotazione sensazione", "integrata"),
-                    ("Osservazione immagine GdP", "integrata"),
-                    ("Creazione racconto", "integrata"),
-                    ("Consultazione GdP", "integrata"),
-                    ("Ricerca Web in Biblioteca", "integrata"),
-                    ("MemoryVision", "integrata"),
-                    ("Nessuna iniziativa", "integrata"),
-                ):
+                categorie_afk = (
+                    ("attivita_generica", "Attività generica"),
+                    ("riposo", "Riposo"),
+                    ("mantenimento_attivita_condivisa", "Mantenimento attività condivisa"),
+                    ("creazione_suggestione", "Creazione suggestione"),
+                    ("annotazione_sensazione", "Annotazione sensazione"),
+                    ("osservazione_immagine_gdp", "Osservazione immagine GdP"),
+                    ("creazione_racconto", "Creazione racconto"),
+                    ("consultazione_gdp", "Consultazione GdP"),
+                    ("ricerca_web", "Ricerca Web in Biblioteca"),
+                    ("memoryvision", "MemoryVision"),
+                    ("nessuna_iniziativa", "Nessuna iniziativa"),
+                )
+                for codice_categoria, nome_categoria in categorie_afk:
+                    selezionata = bool(categoria_afk) and categoria_afk == codice_categoria
                     lay.addWidget(self._riga_memoria(
-                        nome_categoria, stato_categoria, "", QT_OFF,
+                        nome_categoria,
+                        "SELEZIONATA" if selezionata else "integrata",
+                        "ultima decisione" if selezionata else "",
+                        QT_ON if selezionata else QT_OFF,
                         selezionabile=True))
                 if corporeo.get("attiva"):
                     descrizione_corporea = str(corporeo.get("descrizione") or "Attività corporea in corso")
