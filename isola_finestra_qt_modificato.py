@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.86
+version: 1.8.87
+
+1.8.87 — CONTATORE AFK ANCHE DOPO EPISODI PRECEDENTI
+  Il pannello iniziale AFK resta visibile anche se il motore conserva
+  un episodio non AFK già concluso, senza coprire un episodio attivo.
 
 1.8.86 — CONTATORE AFK VISIBILE FIN DALL'ATTIVAZIONE
   Il TAB Azione mostra il contatore anche prima della prima decisione
@@ -5618,12 +5622,19 @@ class FinestraQt(QMainWindow):
             and str(episodio.get("status") or "")
                 in ("COMPLETATO", "ANNULLATO")
         )
+        episodio_terminato = str(episodio.get("status") or "") in (
+            "COMPLETATO", "ANNULLATO"
+        )
         mostra_pannello_afk = (
             isinstance(afk, dict) and (
                 episodio_afk or not episodio
                 or decisione_afk_su_episodio_precedente
             )
-        ) or (afk_abilitato and (episodio_afk or not episodio))
+        ) or (
+            afk_abilitato and (
+                not episodio or episodio_afk or episodio_terminato
+            )
+        )
         if mostra_pannello_afk:
             afk = afk if isinstance(afk, dict) else {}
             stato_decisione = str(afk.get("stato") or "")
