@@ -503,7 +503,7 @@ Se "azione" è true e "attivita_tipo" è "generica", descrivi in "passi" la sequ
 
 Rispondi SOLO con questo JSON:
 {"attivita": "l'attività che intendi svolgere, o stringa vuota",
- "attivita_tipo": "giardino" | "generica",
+ "attivita_tipo": "giardino" | "generica" | "ricerca_web" | "memoryvision",
  "giardino_intento": "crea_suggestione" | "crea_racconto" | "annota_sensazione" | "osserva_immagine" | "consulta",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
  "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
