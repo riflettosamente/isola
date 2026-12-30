@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.39
+version: 1.8.40
+
+1.8.40 — CONTATORE DECISIONI DELLA SESSIONE AFK
+  Conta ogni decisione registrata mentre AFK è ON, incluse le scelte
+  di riposo e nessuna iniziativa. Il contatore riparte a ogni nuova
+  attivazione AFK ed è esposto in stato_afk() per la sola UI.
 
 1.8.39 — SEPARAZIONE DEI DUBBI DAL CONTEGGIO DELLE INTUIZIONI
   Le statistiche della memoria non includono più i record DUBBIO tra le
@@ -1108,6 +1113,7 @@ class Controllore:
         self._afk_lock = threading.Lock()
         self._afk_abilitato = threading.Event()
         self._afk_attivo_da = 0.0
+        self._afk_decisioni = 0
         self._riposo_da = 0.0
         self._thread: Optional[threading.Thread] = None
         self._thread_invio: Optional[threading.Thread] = None
@@ -1954,6 +1960,11 @@ class Controllore:
         """
         etichetta = ("attivita' condivisa" if mantenuta
                      else "scelta autonoma")
+        # Conta la decisione, non l'avvio operativo: riposo e nessuna
+        # iniziativa valgono quanto una scelta che avvia un'attività.
+        with self._afk_lock:
+            if self._afk_abilitato.is_set():
+                self._afk_decisioni = int(getattr(self, "_afk_decisioni", 0)) + 1
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
         # STATO coerente con il motore, mai anticipato: "si" SOLO dopo
         # event.ok. Se l'avvio e' stato rifiutato lo si DICE.
@@ -2724,6 +2735,7 @@ class Controllore:
             if abilitato:
                 if not self._afk_abilitato.is_set():
                     self._afk_attivo_da = time.monotonic()
+                    self._afk_decisioni = 0
                     self._afk_ultimo_flush = self._afk_attivo_da
                     # Una nuova finestra AFK parte da una decisione nuova:
                     # la decisione precedente resta nello storico operativo.
@@ -2794,6 +2806,7 @@ class Controllore:
                 rimanenti = max(0.0, INIZIATIVA_INTERVALLO_S - (adesso - self._ultima_iniziativa))
             return {
                 "abilitato": abilitato,
+                "decisioni": int(getattr(self, "_afk_decisioni", 0)),
                 "secondi_rimanenti": int(rimanenti + 0.999),
                 "intervallo_secondi": INIZIATIVA_INTERVALLO_S,
                 "attesa_iniziale_secondi": 30,
