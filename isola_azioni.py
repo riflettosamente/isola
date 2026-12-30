@@ -757,6 +757,19 @@ class IsolaActionEngine:
             return
         LOGGER.info("Isola spostata in %s (azione; con_emi=%s)", etichetta, con_emi)
         self._aggiorna_matrice(stanza, con_emi=con_emi)
+        episodio = getattr(self, "_episode", None)
+        statistiche = getattr(self, "statistiche_afk", None)
+        if (
+            isinstance(episodio, dict)
+            and str(episodio.get("type") or "").upper() == "AFK"
+            and str(episodio.get("requester") or "").strip().lower() == "isola"
+            and isola_precedente is not None
+            and isola_precedente.group(1).strip().casefold() != etichetta.casefold()
+            and statistiche is not None
+        ):
+            # Conta soltanto un ingresso AFK completato con stanza d'origine
+            # verificata; una posizione ignota non produce un cambio presunto.
+            statistiche.incrementa_stanza(stanza)
         try:
             if cambio_stanza:
                 residuo_condiviso = leggi_attivita_condivisa(self.uploads_dir)
