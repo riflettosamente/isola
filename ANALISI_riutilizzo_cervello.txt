@@ -11,7 +11,7 @@ I dubbi condividono il JSONL già usato per intuizioni e desideri. Le voci simil
 
 Qt 1.8.83 aggiunge il tab Dubbi tra Desideri e Memoria, mostra stati e archivio e indica il conteggio aperte/25. Le schede Intuizioni e Desideri escludono i dubbi. Il Controllore 1.8.39 li esclude anche dalle statistiche delle intuizioni. Le categorie legacy `DUBBIO` sono riconosciute senza migrare o riscrivere i record esistenti.
 
-File e versioni: `isola_cognitive_engine.py` 0.9.72; `isola_finestra_qt_modificato.py` 1.8.83; `isola_controllore.py` 1.8.39. Snapshot sorgenti: commit `df0fcef033c6729e371a1f1fc5d44fbc13720b6e`.
+File e versioni: `isola_cognitive_engine.py` 0.9.72; `isola_finestra_qt_modificato.py` 1.8.83; `isola_controllore.py` 1.8.39. Snapshot sorgenti: commit `f0ec078ed9a789a191c85120301b65ba96399622`.
 
 Verifiche statiche tramite refetch GitHub: campi semantici, salvataggio e consolidamento, limite 25, archiviazione, compatibilità legacy, filtri UI e statistiche. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows.
 
