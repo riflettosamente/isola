@@ -2251,11 +2251,7 @@ class Controllore:
                 and str(episodio.get("type") or "").upper() == "AFK"
             ):
                 categoria_afk = str(episodio.get("categoria_afk") or "").strip()
-                if categoria_afk in (
-                    "attivita_generica", "creazione_suggestione",
-                    "annotazione_sensazione", "osservazione_immagine_gdp",
-                    "creazione_racconto", "consultazione_gdp",
-                ):
+                if categoria_afk == "attivita_generica":
                     self.registra_categoria_afk(categoria_afk)
             if salvato and getattr(self.conversazione, "proiezione_attiva", False):
                 self.memoria.rigenera_proiezione()
