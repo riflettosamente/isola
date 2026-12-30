@@ -1,11 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.40
+version: 1.8.41
 
-1.8.40 — CONTATORE DECISIONI DELLA SESSIONE AFK
-  Conta ogni decisione registrata mentre AFK è ON, incluse le scelte
-  di riposo e nessuna iniziativa. Il contatore riparte a ogni nuova
-  attivazione AFK ed è esposto in stato_afk() per la sola UI.
+1.8.41 — CONTATORI AFK SEPARATI PER CATEGORIA
+  Ogni decisione registrata durante AFK incrementa soltanto il contatore
+  della propria categoria. Gli undici contatori ripartono a ogni sessione
+  e vengono esposti in stato_afk() per la UI.
 
 1.8.39 — SEPARAZIONE DEI DUBBI DAL CONTEGGIO DELLE INTUIZIONI
   Le statistiche della memoria non includono più i record DUBBIO tra le
@@ -850,6 +850,20 @@ INIZIATIVA_RIPOSO_S = 300
 # ogni tick (il tick gira ogni 500 ms).
 INIZIATIVA_INTERVALLO_S = 60
 
+_CATEGORIE_AFK_SESSIONE = (
+    "attivita_generica",
+    "riposo",
+    "mantenimento_attivita_condivisa",
+    "creazione_suggestione",
+    "annotazione_sensazione",
+    "osservazione_immagine_gdp",
+    "creazione_racconto",
+    "consultazione_gdp",
+    "ricerca_web",
+    "memoryvision",
+    "nessuna_iniziativa",
+)
+
 # H24 Fase 2, passo 3 — silenzio continuo di Emi prima di valutare la
 # ripresa di un'attivita' autonoma sospesa. 60 s e' un valore INIZIALE,
 # da tarare sui test di PC: deve restare maggiore del gap tipico fra due
@@ -1113,7 +1127,7 @@ class Controllore:
         self._afk_lock = threading.Lock()
         self._afk_abilitato = threading.Event()
         self._afk_attivo_da = 0.0
-        self._afk_decisioni = 0
+        self._afk_decisioni_per_categoria = {k: 0 for k in _CATEGORIE_AFK_SESSIONE}
         self._riposo_da = 0.0
         self._thread: Optional[threading.Thread] = None
         self._thread_invio: Optional[threading.Thread] = None
@@ -1960,11 +1974,18 @@ class Controllore:
         """
         etichetta = ("attivita' condivisa" if mantenuta
                      else "scelta autonoma")
-        # Conta la decisione, non l'avvio operativo: riposo e nessuna
-        # iniziativa valgono quanto una scelta che avvia un'attività.
+        # Conta la categoria scelta, non l'esito dell'avvio operativo.
+        # Anche riposo e nessuna iniziativa sono decisioni conteggiabili.
+        categoria_contata = str(categoria or "").strip().lower()
         with self._afk_lock:
-            if self._afk_abilitato.is_set():
-                self._afk_decisioni = int(getattr(self, "_afk_decisioni", 0)) + 1
+            if self._afk_abilitato.is_set() and categoria_contata in _CATEGORIE_AFK_SESSIONE:
+                conteggi = getattr(self, "_afk_decisioni_per_categoria", None)
+                if not isinstance(conteggi, dict):
+                    conteggi = {k: 0 for k in _CATEGORIE_AFK_SESSIONE}
+                    self._afk_decisioni_per_categoria = conteggi
+                conteggi[categoria_contata] = int(conteggi.get(categoria_contata, 0)) + 1
+            elif self._afk_abilitato.is_set():
+                LOGGER.warning("Decisione AFK senza categoria valida: %r", categoria_contata)
         ts = time.strftime("%Y-%m-%d %H:%M:%S")
         # STATO coerente con il motore, mai anticipato: "si" SOLO dopo
         # event.ok. Se l'avvio e' stato rifiutato lo si DICE.
@@ -2735,7 +2756,7 @@ class Controllore:
             if abilitato:
                 if not self._afk_abilitato.is_set():
                     self._afk_attivo_da = time.monotonic()
-                    self._afk_decisioni = 0
+                    self._afk_decisioni_per_categoria = {k: 0 for k in _CATEGORIE_AFK_SESSIONE}
                     self._afk_ultimo_flush = self._afk_attivo_da
                     # Una nuova finestra AFK parte da una decisione nuova:
                     # la decisione precedente resta nello storico operativo.
@@ -2806,7 +2827,9 @@ class Controllore:
                 rimanenti = max(0.0, INIZIATIVA_INTERVALLO_S - (adesso - self._ultima_iniziativa))
             return {
                 "abilitato": abilitato,
-                "decisioni": int(getattr(self, "_afk_decisioni", 0)),
+                "decisioni_per_categoria": dict(
+                    getattr(self, "_afk_decisioni_per_categoria", {})
+                ),
                 "secondi_rimanenti": int(rimanenti + 0.999),
                 "intervallo_secondi": INIZIATIVA_INTERVALLO_S,
                 "attesa_iniziale_secondi": 30,
