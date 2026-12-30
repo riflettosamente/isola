@@ -1249,8 +1249,8 @@ class IsolaCognitiveEngine:
             raise
 
     def write_interior_state(self) -> None:
-        """Stato interiore compatto: i2-3 dubbi/desideri aperti piu'
-        rilevanti, in forma di elenco. La Function lo inietta in chat con
+        """Stato interiore compatto: le tre tracce aperte piu' rilevanti,
+        siano esse intuizioni, desideri o dubbi, in forma di elenco. La Function lo inietta in chat con
         l'istruzione di sollevarli SE rilevanti: e' Isola a scegliere, non
         un obbligo. Scritto solo quando le tracce cambiano (nascita,
         chiusura), non a ogni pensiero."""
@@ -1293,7 +1293,7 @@ class IsolaCognitiveEngine:
                     continue
                 tipo = self._trace_type(record)
                 category = (
-                    "DESIDERIO" if tipo == "DESIDERIO"
+                    tipo if tipo in ("DESIDERIO", "DUBBIO")
                     else str(record.get("category") or "SCONOSCIUTA")
                 )
                 lines.append(f"[{category}] {text}")
@@ -5863,8 +5863,10 @@ class Cognizione(IsolaCognitiveEngine):
             "una cronaca o una riformulazione di ciò che è già noto. Non "
             "inventare una spinta per riempire il campo.\n"
             "Dichiara ha_intuizione=true soltanto se emerge un collegamento "
-            "non ovvio, un dubbio autentico, un'ipotesi o una domanda che "
-            "apre una comprensione. Formula la sintesi in una sola frase completa e comprensibile, di "
+            "non ovvio, un'ipotesi o una domanda che porta a una nuova "
+            "comprensione. Non usare questa categoria per una semplice "
+            "incertezza ancora aperta: quella, se autentica, appartiene ai "
+            "dubbi. Formula la sintesi in una sola frase completa e comprensibile, di 
             "18-30 parole. Deve chiarire che cosa hai "
             "colto, quale collegamento o relazione hai riconosciuto e quale "
             "significato assume per la comprensione, quando questi elementi "
