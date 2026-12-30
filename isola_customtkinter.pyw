@@ -3098,7 +3098,10 @@ class CicloPonte:
                 causa_tecnica = "attivita_vuota"
 
             # Le attività digitali riusano i motori già collegati alla chat.
-            if attivita_tipo in ("ricerca_web", "memoryvision"):
+            if (attivita_tipo in ("ricerca_web", "memoryvision")
+                    and not (stato_corporeo_corrente.get("attiva")
+                             and not stato_corporeo_corrente.get("incoerente_spaziale")
+                             and decisione == "condivisa")):
                 if not esito.get("azione") or not attivita:
                     return
                 completata = False
@@ -3111,10 +3114,15 @@ class CicloPonte:
                         inventario = str(visore.controlla_nuove_immagini() or "")
                         if inventario.startswith("ERRORE:"):
                             raise RuntimeError(inventario[:500])
-                        risultato = str(visore.check_visual_memories(attivita) or "")
-                        if risultato.startswith("ERRORE:"):
-                            raise RuntimeError(risultato[:500])
-                        completata = True
+                        if self._emi_attivo():
+                            return
+                        risultato = str(visore.check_visual_memories(
+                            attivita, cancel_check=self._emi_attivo
+                        ) or "")
+                        if risultato.startswith(("ERRORE:", "INTERROTTA:")):
+                            LOGGER.info("AFK MemoryVision non completata: %s", risultato[:300])
+                            return
+                        completata = not self._emi_attivo()
                     else:
                         from isola_posizioni import leggi_presenza
                         presenza_web = leggi_presenza(self.cognizione.uploads_dir)
@@ -3159,14 +3167,20 @@ class CicloPonte:
                                 "Esplorazione autonoma scelta da Isola.", "Biblioteca",
                             )
                             risultato_web = str(visione.search_web(attivita, "", 3, False) or "")
+                            if self._emi_attivo():
+                                ricercatore.concludi("Interrotta perché Emi è tornato.")
+                                return
                             ricercatore.registra_ricerca(attivita, risultato_web)
                             import re
                             collegamento = re.search(r"(?m)^Link:\s*(https?://\S+)", risultato_web)
                             if collegamento:
                                 pagina_web = str(visione.read_web_page(collegamento.group(1), 8000) or "")
+                                if self._emi_attivo():
+                                    ricercatore.concludi("Interrotta perché Emi è tornato durante la lettura.")
+                                    return
                                 ricercatore.registra_pagina(collegamento.group(1), pagina_web)
                             ricercatore.concludi("Esplorazione autonoma completata.")
-                            completata = not risultato_web.lower().startswith(
+                            completata = not self._emi_attivo() and not risultato_web.lower().startswith(
                                 ("ricerca non riuscita", "errore", "impossibile")
                             )
                         finally:
