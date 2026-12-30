@@ -1,8 +1,8 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.81
+version: 1.8.82
 
-1.8.81 — SINCRONIZZAZIONE COMPLETA DELLA MATRICE DOPO GLI SPOSTAMENTI
+1.8.82 — PRESENTAZIONE DELLA SCELTA AFK SENZA BINARIO CONDIVISA/TEMPO LIBERO
   Il cambio posizione usa l’helper condiviso che ricava entrambe le stanze
   dallo stato corporeo autorevole e registra un eventuale fallimento.
 
@@ -5590,9 +5590,15 @@ class FinestraQt(QMainWindow):
             episodio_afk or not episodio
             or decisione_afk_su_episodio_precedente
         ):
-            decisione = ("attività condivisa"
-                         if str(afk.get("decisione")) == "condivisa"
-                         else "tempo libero")
+            stato_decisione = str(afk.get("stato") or "")
+            if stato_decisione == "attività condivisa mantenuta":
+                decisione = "attività condivisa mantenuta"
+            elif stato_decisione == "riposo scelto":
+                decisione = "riposo scelto"
+            elif stato_decisione == "nessuna iniziativa":
+                decisione = "nessuna iniziativa"
+            else:
+                decisione = "scelta autonoma"
             attivita_afk = str(afk.get("attivita") or "nessuna attività")
             frase_afk = str(afk.get("frase") or "").strip()
             stato_afk = str(afk.get("stato") or stato_leggibile)
