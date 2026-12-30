@@ -1,17 +1,17 @@
-version: 4.117.0
+version: 4.118.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.117.0 — 30-12-2026
+Versione: 4.118.0 — 30-12-2026
 ==============================================================
 
-## Passaggio 219 — contatore delle decisioni AFK nel TAB Azione (30-12-2026)
+## Passaggio 219 — contatori per categoria AFK nel TAB Azione (30-12-2026)
 
-Il Controllore mantiene un contatore in memoria del processo per la sessione AFK corrente. Viene azzerato alla transizione OFF→ON e incrementato da `registra_decisione_afk()` per ogni decisione registrata mentre AFK è ON, senza distinguere tra scelte che avviano un'attività e scelte di riposo o nessuna iniziativa. Il valore viene esposto da `stato_afk()` e non genera nuove scritture SQLite né un archivio storico.
+Il precedente contatore generale della sessione AFK è stato sostituito da undici contatori indipendenti, corrispondenti alle categorie già esposte dal Pianificatore. Ogni chiamata a `registra_decisione_afk()`, mentre AFK è ON, incrementa esclusivamente la categoria valida scelta da Isola; l'incremento non dipende dall'avvio o dal completamento dell'attività. Riposo e nessuna iniziativa sono conteggiati come le altre categorie. Una categoria assente o non valida viene segnalata nel log, senza attribuzione arbitraria.
 
-Il TAB Azione mostra il totale della sessione già dall'attivazione AFK, inizialmente a zero; prima della prima scelta indica che è in attesa e non attribuisce una categoria inesistente. Dopo ogni decisione mette in evidenza nell'elenco delle categorie l'ultima categoria selezionata. Il valore del contatore e lo stato della categoria fanno parte della firma UI, così il pannello si aggiorna quando cambia la decisione. La dicitura del prossimo intervallo decisionale è stata riallineata a 60 secondi.
+Il dizionario è mantenuto in memoria dal Controllore, azzerato alla transizione OFF→ON ed esposto da `stato_afk()` come `decisioni_per_categoria`. Non viene introdotto uno storico né una scrittura persistente aggiuntiva. Il TAB Azione presenta per ciascuna categoria il numero di decisioni e una barra proporzionale alla categoria più frequente della sessione; evidenzia inoltre l'ultima categoria scelta. I conteggi rimangono visibili dopo AFK OFF fino alla sessione successiva. Il precedente totale generale non è più mostrato.
 
-File: `isola_controllore.py` **1.8.40**, `isola_finestra_qt_modificato.py` **1.8.87**. Commit sorgente Controllore `5798092fae8c1b2ac650e6e375b7f042727999d4`; commit UI finale `f4fc14a6dde909212e93a32484837aaa5bc62af6`.
+File: `isola_controllore.py` **1.8.41**, `isola_finestra_qt_modificato.py` **1.8.88**. Commit Controllore `5e19b57128324352af346b61caa8afd3c734972f`; commit UI `20910a5b61a895d0b55ed800970ac9a9e3b0c9dc`.
 
-Verifiche statiche: refetch GitHub, versioni, inizializzazione e reset contatore, incremento solo durante AFK ON, esposizione in `stato_afk()`, visualizzazione del numero e mappatura delle categorie. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove concorrenza, UI o runtime Windows/PySide6.
+Verifiche statiche: refetch GitHub, undici categorie, incremento per chiave, reset, esposizione dello stato, rimozione del contatore generale e costruzione delle barre Qt. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove concorrenza, UI o runtime Windows/PySide6.
 
 ## Passaggio 218 — aggiornamento del TAB Memoria (30-12-2026)
 
