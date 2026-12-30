@@ -1,9 +1,14 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.73
+version: 0.9.74
 
-0.9.73 — CORREZIONE SINTASSI STATO INTERIORE
+0.9.74 — ROBUSTEZZA ARCHIVIO DUBBI E PROMPT JSON
+  Le letture JSONL strict rilevano righe malformate e record non-oggetto;
+  lo stato interiore non riscrive archivi incompleti. Il limite condiviso
+  preserva prima i dubbi aperti, normalizza gli score anomali e registra
+  il limite effettivo nell'archiviazione. L'esempio JSON dell'interprete
+  viene chiuso correttamente anche senza campi contestuali.
   Ripristinata la parentesi quadra di apertura nella list comprehension
   di write_interior_state(), così il modulo può essere importato.
 
@@ -465,6 +470,7 @@ import sys
 import threading
 import json
 import logging
+import math
 import os
 import random
 import re
@@ -1261,7 +1267,7 @@ class IsolaCognitiveEngine:
         try:
             with LOCK_INTUIZIONI:
                 records = self._read_jsonl(
-                    self.intuitions_file, copy_records=True
+                    self.intuitions_file, strict=True, copy_records=True
                 )
                 if self._enforce_doubt_limit(records):
                     self._atomic_write_jsonl(self.intuitions_file, records)
@@ -1719,7 +1725,10 @@ class IsolaCognitiveEngine:
 
             signature = (stat.st_mtime_ns, stat.st_size)
             cached = self._jsonl_cache.get(cache_key)
-            if cached and cached[:2] == signature:
+            # Le letture strict ignorano la cache: devono verificare il file
+            # completo, anche se una lettura permissiva ne aveva memorizzato
+            # una versione parziale dopo aver saltato righe malformate.
+            if not strict and cached and cached[:2] == signature:
                 return copy.deepcopy(cached[2]) if copy_records else cached[2]
 
             records = []
@@ -1729,13 +1738,25 @@ class IsolaCognitiveEngine:
                         if not line.strip():
                             continue
                         try:
-                            records.append(json.loads(line))
-                        except json.JSONDecodeError:
+                            record = json.loads(line)
+                        except json.JSONDecodeError as exc:
+                            if strict:
+                                raise ValueError(
+                                    f"Record JSONL non valido in {path.name}, "
+                                    f"riga {line_number}"
+                                ) from exc
                             LOGGER.warning(
                                 "Record JSONL non valido in %s, riga %s",
                                 path.name,
                                 line_number,
                             )
+                            continue
+                        if strict and not isinstance(record, dict):
+                            raise ValueError(
+                                f"Record JSONL non-oggetto in {path.name}, "
+                                f"riga {line_number}"
+                            )
+                        records.append(record)
                 self._jsonl_cache[cache_key] = (*signature, records)
                 return copy.deepcopy(records) if copy_records else records
             except OSError:
@@ -4337,6 +4358,7 @@ class IsolaCognitiveEngine:
     def _enforce_doubt_limit(
         self, records: list[dict], *, limite: int = MAX_DUBBI_APERTI,
         now_iso: Optional[str] = None,
+        limite_archivio: Optional[int] = None,
     ) -> bool:
         """Archivia i dubbi aperti meno rilevanti finché rientrano nel limite."""
         limite = max(0, int(limite))
@@ -4360,7 +4382,13 @@ class IsolaCognitiveEngine:
             da_archiviare = min(dubbi_aperti, key=_chiave_dubbio)
             da_archiviare["status"] = "ARCHIVED"
             da_archiviare["archived_at"] = timestamp_archiviazione
-            da_archiviare["archived_reason"] = "limite_dubbi_25"
+            soglia_archivio = (
+                max(0, int(limite_archivio))
+                if limite_archivio is not None else limite
+            )
+            da_archiviare["archived_reason"] = (
+                f"limite_dubbi_{soglia_archivio}"
+            )
             da_archiviare["updated_at"] = timestamp_archiviazione
             dubbi_aperti.remove(da_archiviare)
             modificati = True
@@ -4470,7 +4498,10 @@ class IsolaCognitiveEngine:
 
             if tipo_traccia == "DUBBIO":
                 self._enforce_doubt_limit(
-                    records, limite=MAX_DUBBI_APERTI - 1, now_iso=now_iso
+                    records,
+                    limite=MAX_DUBBI_APERTI - 1,
+                    now_iso=now_iso,
+                    limite_archivio=MAX_DUBBI_APERTI,
                 )
 
             record = {
@@ -4493,15 +4524,32 @@ class IsolaCognitiveEngine:
             records.append(record)
 
             if len(records) > max_records:
-                records.sort(
-                    key=lambda item: (
-                        str(item.get("status") or "").upper() not in ("ARCHIVED", "EXPLORED")
-                        and not item.get("archived_at"),
-                        item.get("score", 0),
+                def _score_sicuro(item):
+                    try:
+                        score = float(item.get("score") or 0)
+                    except (TypeError, ValueError):
+                        return 0.0
+                    return score if math.isfinite(score) else 0.0
+
+                def _priorita_conservazione(item):
+                    aperta = (
+                        str(item.get("status") or "").upper()
+                        not in ("ARCHIVED", "EXPLORED")
+                        and not item.get("archived_at")
+                    )
+                    dubbio_aperto = (
+                        aperta and self._trace_type(item) == "DUBBIO"
+                    )
+                    # I dubbi hanno un tetto autonomo di 25: il limite
+                    # complessivo non deve espellerli prima delle altre tracce.
+                    return (
+                        dubbio_aperto,
+                        aperta,
+                        _score_sicuro(item),
                         self._record_timestamp(item),
-                    ),
-                    reverse=True,
-                )
+                    )
+
+                records.sort(key=_priorita_conservazione, reverse=True)
                 del records[max_records:]
             records.sort(key=self._record_timestamp)
             if persist and (owns_records or records is not None):
@@ -5968,7 +6016,10 @@ class Cognizione(IsolaCognitiveEngine):
                 "stata dichiarata irrisolvibile; margine = ha sfiorato il "
                 "tema senza muoverlo; nessuno = non l'ha toccata."
             )
-        system_prompt += "\nChiudi l'oggetto JSON con } dopo tutti i campi richiesti. Solo JSON, senza spiegazioni, senza markdown."
+        system_prompt += (
+            "}\nChiudi l'oggetto JSON dopo tutti i campi richiesti. "
+            "Solo JSON, senza spiegazioni, senza markdown."
+        )
         user_content = f"Pensiero di Isola:\n{text[:800]}"
         if story_context:
             user_content += (
