@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.80
+version: 1.8.81
+
+1.8.81 — SINCRONIZZAZIONE COMPLETA DELLA MATRICE DOPO GLI SPOSTAMENTI
+  Il cambio posizione usa l’helper condiviso che ricava entrambe le stanze
+  dallo stato corporeo autorevole e registra un eventuale fallimento.
 
 1.8.80 — LUOGO AFK DALLA POSIZIONE CORRENTE E PANNELLO AZIONI PIÙ LARGO
   Se la decisione AFK non specifica un luogo, il TAB Azioni mostra la stanza
@@ -535,6 +539,7 @@ from isola_posizioni import (
     leggi_presenza,
     modifica_stato_corporeo,
     modifica_matrice,
+    sincronizza_matrice_da_stato_corporeo,
     registra_spostamento_emi,
 )
 
@@ -1179,26 +1184,13 @@ def scrivi_posizione(uploads_dir, chi: str, stanza_nuova: str) -> str:
         except OSError:
             return ""
 
-    try:
-        def aggiorna(dati):
-            cambiato = False
-            for trovato, campo in (
-                    (re.search(r"Isola si trova in ([^.]+)\.", nuovo), "room"),
-                    (re.search(r"Emi si trova in ([^.]+)\.", nuovo), "emi_room")):
-                valore = trovato.group(1).strip() if trovato else ""
-                id_stanza = HOUSE_ROOM_ID_BY_LABEL.get(valore.lower())
-                if id_stanza:
-                    if dati.get(campo) != id_stanza:
-                        dati[campo] = id_stanza
-                        cambiato = True
-                elif campo in dati:
-                    del dati[campo]
-                    cambiato = True
-            return cambiato
-
-        modifica_matrice(uploads_dir, aggiorna)
-    except Exception:  # noqa: BLE001 — la matrice non blocca la UI
-        LOGGER.exception("Allineamento matrice dopo cambio posizione fallito")
+    if not sincronizza_matrice_da_stato_corporeo(uploads_dir):
+        LOGGER.error(
+            "Allineamento matrice dopo cambio posizione non riuscito "
+            "(soggetto=%s, stanza=%s)",
+            chi,
+            stanza_nuova,
+        )
     return nuovo
 
 
