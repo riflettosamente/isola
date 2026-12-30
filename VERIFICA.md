@@ -1,8 +1,20 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** `355e79858bc0622c1c837b008828c922a187ffd9` (Passaggio 209).
-**Ultimo passaggio codice:** Passaggio 209, luogo AFK dalla presenza corrente e pannello Azioni ampliato.
+**Snapshot sorgenti:** in aggiornamento (Passaggio 210).
+**Ultimo passaggio codice:** Passaggio 210, stanza finale delle attività generiche AFK.
+
+## Passaggio 210 — Stanza finale delle attività generiche AFK (30-12-2026)
+
+- `isola_statistiche_afk.py` **0.2.0**: aggiunge `attivita_generica_per_stanza`, con un contatore per ciascuna delle otto stanze. Il caricamento migra automaticamente i file esistenti, inizializzando a zero il nuovo gruppo e conservando i contatori precedenti. `incrementa_attivita_generica()` aggiorna totale e stanza in un'unica transazione e scrittura atomica; se la stanza non è valida, incrementa soltanto il totale.
+- `isola_controllore.py` **1.8.36**: al completamento verificato di un episodio AFK generico di Isola legge la stanza finale tramite `leggi_presenza()` dal file corporeo autorevole. Registra totale e stanza con un'unica chiamata. Se la posizione è assente/illeggibile o il valore non è tra le otto stanze, il totale viene comunque conservato senza attribuzione spaziale. La deduplicazione del resoconto resta invariata.
+- La statistica rappresenta la stanza finale al completamento, non le stanze attraversate durante l'attività. Non viene introdotta una cronologia e non cambiano le categorie o il ciclo AFK.
+
+**Verifiche statiche effettuate:** refetch GitHub dei sorgenti e controllo delle versioni, migrazione del JSON esistente, aggiornamento atomico del totale e del contatore spaziale, uso della presenza corporea autorevole e fallback senza stanza.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, prove di migrazione su un file reale, concorrenza, UI o runtime Windows/LM Studio.
+
+==============================================================
 
 ## Passaggio 209 — Luogo AFK dalla presenza corrente e pannello Azioni ampliato (30-12-2026)
 
