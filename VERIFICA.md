@@ -1,8 +1,23 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** `a55870508315d19654e445389133acd8e70c0cef` (Passaggio 206).
-**Ultimo passaggio codice:** Passaggio 206, categorie, statistiche e dispatch AFK.
+**Snapshot sorgenti:** `ebd147df321a8bdb7f060d7e1119a33df0e559ea` (Passaggio 207).
+**Ultimo passaggio codice:** Passaggio 207, coerenza della posizione e diagnostica.
+
+## Passaggio 207 — Coerenza della posizione e diagnostica (30-12-2026)
+
+- `isola_customtkinter.pyw` **1.8.82**: `_audit_posizione()` confronta entrambe le posizioni del file corporeo con `room` e `emi_room` della matrice. Distingue file/matrice assenti, illeggibili, JSON non valido, campi mancanti e stanze non valide. Il confronto delle etichette è case-insensitive. La firma di deduplicazione include entrambe le posizioni, i valori della matrice e la firma SHA-1 dell'ultimo messaggio di Isola. Il risultato lessicale ricavato dalla chat è registrato soltanto come segnale euristico e non determina l'incoerenza fisica.
+- `isola_azioni.py` **0.12.11**: il residuo di un'attività condivisa ricava la stanza dalla posizione di Isola letta con `leggi_presenza()`, cioè dalla fonte autorevole. Se la posizione non è disponibile o valida, il campo resta vuoto; la matrice non viene usata come fallback.
+- `isola_finestra_qt_modificato.py` **1.8.78**: `componi_stato()` conserva la frase «Attività corporea interrotta per cambio stanza» insieme allo stato inattivo quando Emi o Isola cambiano stanza. Gli errori durante l'allineamento della matrice dopo uno spostamento vengono registrati con `LOGGER.exception`, senza bloccare la scrittura autorevole o la UI.
+- Nessuna modifica alla fonte autorevole, alla chat, al Motore Cognitivo, ai flussi AFK/GdP/Ricerca Web o alla frequenza di refresh. La protezione concorrente della matrice resta nel Passaggio successivo.
+
+**Verifiche statiche effettuate:** refetch GitHub dei tre sorgenti; cinque controlli testuali strutturali su diagnostica Isola/Emi, segnale chat euristico, lettura della stanza dal file corporeo, conservazione della frase interrotta e logging degli errori. Le sostituzioni sono state applicate solo dopo aver verificato l'unicità dei blocchi sorgente attesi.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test unitari/automatici, test multi-thread, UI Qt o runtime Windows/LM Studio. La correttezza operativa deve ancora essere verificata nel runtime locale.
+
+Snapshot sorgenti: commit `ebd147df321a8bdb7f060d7e1119a33df0e559ea`.
+
+==============================================================
 
 ## Passaggio 206 — Categorie, statistiche e attività digitali AFK (30-12-2026)
 
