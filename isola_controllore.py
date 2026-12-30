@@ -1,6 +1,11 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.35
+version: 1.8.36
+
+1.8.36 — STANZA DELLE ATTIVITÀ GENERICHE AFK
+  Al completamento di un'attività generica, registra in modo atomico il
+  totale e la stanza finale letta dalla presenza corporea autorevole.
+  Se la posizione non è disponibile, conserva il conteggio senza stanza.
 
 1.8.35 — STATISTICHE E TIMER AFK
   Il countdown mostra i 30 secondi iniziali e il successivo intervallo di
@@ -2252,7 +2257,28 @@ class Controllore:
             ):
                 categoria_afk = str(episodio.get("categoria_afk") or "").strip()
                 if categoria_afk == "attivita_generica":
-                    self.registra_categoria_afk(categoria_afk)
+                    # La stanza rappresenta la posizione finale al completamento,
+                    # non tutte le stanze eventualmente attraversate.
+                    try:
+                        presenza = leggi_presenza(
+                            getattr(self.cognizione, "uploads_dir", None)
+                        )
+                        stanza_finale = str(
+                            getattr(presenza, "isola", None) or ""
+                        ).strip().lower()
+                    except Exception:  # noqa: BLE001 — il totale va comunque contato
+                        stanza_finale = ""
+                        LOGGER.exception(
+                            "Lettura della stanza finale per le statistiche AFK fallita"
+                        )
+                    try:
+                        self.statistiche_afk.incrementa_attivita_generica(
+                            stanza_finale
+                        )
+                    except Exception:  # noqa: BLE001 — le statistiche non governano AFK
+                        LOGGER.exception(
+                            "Conteggio dell'attività generica AFK non riuscito"
+                        )
             if salvato and getattr(self.conversazione, "proiezione_attiva", False):
                 self.memoria.rigenera_proiezione()
             LOGGER.info("resoconto episodio %s salvato: %s",
