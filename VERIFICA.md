@@ -1,8 +1,8 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** in aggiornamento (Passaggio 210).
-**Ultimo passaggio codice:** Passaggio 210, stanza finale delle attività generiche AFK.
+**Snapshot sorgenti:** Passaggio 211, ultimo commit sorgenti `95cb6b13f64793643d07cdacbb12ecbe280c2d03`.
+**Ultimo passaggio codice:** Passaggio 211, sincronizzazione completa della matrice delle posizioni.
 
 ## Passaggio 211 — Sincronizzazione completa della matrice delle posizioni (30-12-2026)
 
