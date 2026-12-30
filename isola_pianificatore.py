@@ -1,6 +1,9 @@
 # =====================================================================
 # ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.10
 # =====================================================================
+# 0.19.10 — CATEGORIE AFK E ATTIVITÀ DIGITALI
+#   Lo schema espone undici categorie e distingue Ricerca Web e MemoryVision
+#   dalle attività generiche e dal lavoro nel Giardino.
 # 0.19.9 — PIANI MULTI-PASSO PER LE ATTIVITÀ AFK GENERICHE
 #   Gemma può descrivere una sequenza operativa; Giardino resta sul worker dedicato.
 # 0.19.8 — STORICO OPERATIVO NELLE DECISIONI AFK
