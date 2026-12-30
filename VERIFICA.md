@@ -1,8 +1,24 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 218, ultimo commit sorgenti `db1fc32a4667ec39f2042a1a7b57d4cd7fd3cc86`.
-**Ultimo passaggio codice:** Passaggio 218, TAB Memoria aggiornato con la disponibilità autobiografica recente.
+**Snapshot sorgenti:** Passaggio 219, ultimo commit sorgenti `773a2cbf2843dd93a507fe38541153ca6418cea6`.
+**Ultimo passaggio codice:** Passaggio 219, contatore decisioni e categoria selezionata nel TAB Azione.
+
+## Passaggio 219 — contatore delle decisioni AFK nel TAB Azione (30-12-2026)
+
+- `isola_controllore.py` **1.8.40**:
+  - Aggiunto `_afk_decisioni`, contatore in memoria del processo, azzerato a ogni nuova transizione AFK OFF→ON.
+  - `registra_decisione_afk()` incrementa il contatore per ogni decisione registrata mentre AFK è ON, indipendentemente dall'avvio di un'attività. Sono incluse le categorie riposo e nessuna iniziativa.
+  - `stato_afk()` espone il totale nel campo `decisioni`; nessuna nuova scrittura su SQLite e nessuno storico aggiuntivo.
+- `isola_finestra_qt_modificato.py` **1.8.85**:
+  - Il TAB Azione mostra il numero di decisioni della sessione AFK corrente.
+  - Nell'elenco categorie, l'ultima categoria registrata è evidenziata come `SELEZIONATA`.
+  - Il conteggio e l'evidenziazione si aggiornano insieme allo stato AFK; la UI usa il valore del Controllore senza ricostruire lo storico.
+  - Corretta anche la dicitura dell'intervallo decisionale da 240 a 60 secondi.
+- Commit Controllore: `5798092fae8c1b2ac650e6e375b7f042727999d4`.
+- Commit UI: `773a2cbf2843dd93a507fe38541153ca6418cea6`.
+- Verifiche previste: refetch GitHub, versioni, reset al nuovo AFK ON, incremento solo durante AFK ON, esposizione del conteggio, inclusione di tutte le decisioni e mappatura delle undici categorie.
+- Non eseguiti: `py_compile`, `ast.parse`, test automatici, prove concorrenza, UI o runtime Windows/PySide6.
 
 ## Passaggio 218 — aggiornamento del TAB Memoria (30-12-2026)
 
