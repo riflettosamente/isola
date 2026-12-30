@@ -21,10 +21,6 @@
 ==============================================================
 
 
-**Branch:** `main`
-**Snapshot codice aggiornato:** `f891a1564f548a93ab53262c6692aeb32f3fc067` (Passaggio 204).
-**Ultimo passaggio codice:** Passaggio 204, Separazione dei report AFK dalla chat.
-
 ## Passaggio 204 — Separazione dei report AFK dalla chat (29-12-2026)
 
 - isola_controllore.py **1.8.34**: rimossi la coda dei report AFK, la generazione automatica delle voci report_afk, il loro invio al tick successivo e l'inserimento forzato nel primo turno di chat. Eliminati anche i report automatici di riposo e delle attività condivise mantenute o concluse durante AFK. Conservato un aggiornamento minimo dello stato AFK per il TAB AZIONE.
