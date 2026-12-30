@@ -15,7 +15,7 @@ Versione: 4.101.0 — 30-12-2026
 
 L'implementazione riusa Controllore, Pianificatore, ActionEngine, RicercatoreWeb, VisioneWeb, MemoryVision e il worker del Giardino. Non introduce un secondo decisore, un nuovo planner, un archivio storico delle attività o un sistema di statistiche per singolo evento.
 
-Refetch GitHub dei sorgenti e controlli statici testuali eseguiti. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di concorrenza, UI Qt, chiamate LM Studio/Gemma4 o runtime Windows. L'effettiva esecuzione locale e la resa del TAB Azioni restano da verificare.
+Snapshot sorgenti del passaggio: commit `a55870508315d19654e445389133acd8e70c0cef`. Refetch GitHub dei sorgenti e controlli statici testuali eseguiti. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di concorrenza, UI Qt, chiamate LM Studio/Gemma4 o runtime Windows. L'effettiva esecuzione locale e la resa del TAB Azioni restano da verificare.
 
 ==============================================================
 
