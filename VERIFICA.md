@@ -4,6 +4,19 @@
 **Snapshot sorgenti:** in aggiornamento (Passaggio 210).
 **Ultimo passaggio codice:** Passaggio 210, stanza finale delle attività generiche AFK.
 
+## Passaggio 211 — Sincronizzazione completa della matrice delle posizioni (30-12-2026)
+
+- `isola_posizioni.py` **0.11.0**: aggiunge `sincronizza_matrice_da_stato_corporeo()`. La funzione mantiene `_STATO_LOCK` durante la lettura dello stato corporeo e la modifica della matrice, ricava entrambe le posizioni da `isola_stato_corporeo.txt`, le valida rispetto a `HOUSE_ROOM_NAMES` e aggiorna insieme `room` ed `emi_room` tramite `modifica_matrice()`. Le posizioni mancanti/non riconosciute, gli errori di lettura o la matrice non aggiornabile producono un esito negativo e un log esplicito; non vengono cancellati campi né inventate stanze.
+- `isola_azioni.py` **0.12.13**: dopo ogni movimento riuscito richiama la sincronizzazione completa. Non aggiorna più la sola stanza di Isola lasciando potenzialmente obsoleto `emi_room`; un fallimento viene registrato senza annullare il movimento corporeo già scritto.
+- `isola_finestra_qt_modificato.py` **1.8.81**: il cambio posizione dalla UI usa lo stesso helper, sostituendo l'allineamento locale dei due campi. Un fallimento viene registrato senza bloccare la UI.
+- La sincronizzazione legge lo stato corporeo corrente mentre mantiene il relativo lock anche durante la scrittura della matrice: un movimento concorrente non può pubblicare nella matrice uno snapshot corporeo superato. Restano invariati il formato JSON, le altre chiavi della matrice, la logica dei movimenti, le statistiche e le regole della chat.
+
+**Verifiche statiche effettuate:** refetch dei cinque file aggiornati; controllo delle versioni e dei riferimenti; verifica che entrambi i percorsi chiamino il medesimo helper, che il lock corporeo copra lettura e scrittura matrice, che i due campi siano assegnati nella stessa transazione e che i casi mancanti/non validi terminino senza scrittura.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, test di concorrenza/fault-injection, UI o runtime Windows/LM Studio.
+
+==============================================================
+
 ## Passaggio 210 — Stanza finale delle attività generiche AFK (30-12-2026)
 
 - `isola_statistiche_afk.py` **0.2.0**: aggiunge `attivita_generica_per_stanza`, con un contatore per ciascuna delle otto stanze. Il caricamento migra automaticamente i file esistenti, inizializzando a zero il nuovo gruppo e conservando i contatori precedenti. `incrementa_attivita_generica()` aggiorna totale e stanza in un'unica transazione e scrittura atomica; se la stanza non è valida, incrementa soltanto il totale.
