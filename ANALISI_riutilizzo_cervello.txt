@@ -1,6 +1,22 @@
-version: 4.102.0
+version: 4.103.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.102.0 — 30-12-2026
+Versione: 4.103.0 — 30-12-2026
+==============================================================
+
+## Passaggio 208 — Matrice condivisa con scritture serializzate (30-12-2026)
+
+La matrice `isola_azione_stato.json` ha ora un unico punto di coordinamento per le modifiche read-modify-write: `modifica_matrice()` in `isola_posizioni.py`. Un `threading.RLock` serializza lettura, callback di modifica e sostituzione. La scrittura usa un temporaneo univoco nella stessa cartella, `flush()`, `os.fsync()` e `os.replace()`, quindi non espone file troncati e non collide sul nome temporaneo fisso.
+
+Il comportamento in caso di lettura è intenzionalmente distinto: se il file non esiste si parte da un oggetto vuoto; se è illeggibile, contiene JSON corrotto o non rappresenta un oggetto, la transazione fallisce senza scrivere. In questo modo una lettura fallita non diventa più una matrice vuota che cancella i campi precedenti.
+
+I sei percorsi applicativi sono stati trasferiti al helper: metadati dell'attività corporea, chiusura dell'attività condivisa, marcatura del passaggio, aggiornamento stanza nel motore azioni, salvataggio del residuo condiviso e sincronizzazione della posizione dalla UI Qt. Anche `_scrivi_matrice()`, mantenuto come wrapper di compatibilità, passa attraverso la stessa transazione. I callback aggiornano i campi sulla versione della matrice letta dentro il lock, preservando i campi modificati da writer concorrenti.
+
+La protezione è in-process, non inter-processo. È la scelta coerente con il runtime attuale, ma non protegge da un secondo processo Python indipendente che scriva lo stesso file. I lettori legacy possono continuare a restituire un dict vuoto in caso di errore per compatibilità; i writer non utilizzano più quei lettori per ricostruire e sovrascrivere la matrice.
+
+File e versioni: `isola_posizioni.py` 0.10.0; `isola_azioni.py` 0.12.12; `isola_finestra_qt_modificato.py` 1.8.79. Snapshot sorgenti: commit `6f46b5053abd053ff873f1c94cf388e1ac59a90a`.
+
+Verifiche: refetch GitHub e controlli strutturali sui contratti del helper e sui sei percorsi applicativi. Nessun `py_compile`, `ast.parse`, stress test multi-thread, test di crash/replace, UI o runtime Windows/LM Studio; non risultano workflow GitHub Actions o status CI sul commit verificato.
+
 ==============================================================
 
 ## Passaggio 207 — Coerenza della posizione e diagnostica (30-12-2026)
