@@ -1,8 +1,18 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 214, ultimo commit sorgenti `f0ec078ed9a789a191c85120301b65ba96399622`.
-**Ultimo passaggio codice:** Passaggio 214, nuova raccolta autonoma dei dubbi con limite di 25 voci aperte.
+**Snapshot sorgenti:** Passaggio 215, ultimo commit sorgenti `ce45377262d9a34db49f716f70639cf0d0be76b7`.
+**Ultimo passaggio codice:** Passaggio 215, correzione sintassi del Motore Cognitivo.
+
+## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.73**: corretta la list comprehension di `write_interior_state()`, ripristinando la parentesi quadra di apertura mancante nella definizione di `open_traces`. Era la causa del `SyntaxError: unmatched ']'` durante l'import del modulo.
+- La modifica non cambia la selezione delle tracce, il limite dei dubbi, la persistenza JSONL o il comportamento cognitivo: ripristina soltanto la sintassi prevista.
+- Commit sorgente: `ce45377262d9a34db49f716f70639cf0d0be76b7`.
+
+**Verifiche effettuate:** refetch del sorgente da GitHub `main`; confronto del blocco corretto e controllo della versione. La correzione rimuove la parentesi non bilanciata segnalata alla riga 1269.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La compilazione completa del modulo deve ancora essere confermata nell'ambiente Python 3.14 locale.
 
 ## Passaggio 214 — Nuovo tab Dubbi e raccolta cognitiva limitata (30-12-2026)
 
