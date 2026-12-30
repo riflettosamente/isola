@@ -1,8 +1,20 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 211, ultimo commit sorgenti `95cb6b13f64793643d07cdacbb12ecbe280c2d03`.
-**Ultimo passaggio codice:** Passaggio 211, sincronizzazione completa della matrice delle posizioni.
+**Snapshot sorgenti:** Passaggio 212, ultimo commit sorgenti `12b7b5525fa86c369a38726e4f2c5e496ded99f8`.
+**Ultimo passaggio codice:** Passaggio 212, maggiore libertà nelle decisioni autonome AFK.
+
+## Passaggio 212 — Maggiore libertà nelle decisioni autonome AFK (30-12-2026)
+
+- `isola_pianificatore.py` **0.19.11**: il prompt considera presenza di Emi, stato corporeo, attività condivise e storico come informazioni contestuali, non priorità o obblighi. Isola può restare a osservare Emi, ascoltare, stare in silenzio, pensare, cambiare attività, riposare o non iniziare nulla. Lo schema non richiede più la scelta binaria `condivisa/tempo_libero`; la categoria statistica è una stringa facoltativa, non un vincolo. Il campo `decisione` restituito dal sanitizer resta soltanto un valore neutro di compatibilità con i consumer storici.
+- `isola_customtkinter.pyw` **1.8.83**: rimosse le forzature che sostituivano la scelta di Gemma con la descrizione dello stato corporeo, trasformavano l'azione in `False` o impedivano una nuova attività solo perché risultava un'interazione corporea coerente. Ricerca Web e MemoryVision non sono più subordinate a quella condizione. Un mantenimento viene registrato come tale soltanto se Isola lo indica nella categoria e lo stato corporeo effettivo è attivo. Restano i controlli su AFK ON/OFF, ritorno di Emi, episodio già attivo e validità dell'azione.
+- `isola_controllore.py` **1.8.37**: una scelta senza avvio operativo viene registrata come `scelta autonoma`, salvo che Isola abbia indicato esplicitamente riposo o nessuna iniziativa. Non viene più classificata automaticamente come riposo.
+- `isola_finestra_qt_modificato.py` **1.8.82**: il pannello Azioni mostra la scelta autonoma, il riposo, la nessuna iniziativa o il mantenimento condiviso in base allo stato effettivamente registrato, senza ricavare una falsa dicotomia dal campo legacy.
+- Nessuna modifica alle regole AFK ON/OFF, al Giardino delle Possibilità, ai gate di sicurezza del motore operativo o alla gestione dell'interruzione quando Emi torna.
+
+Commit sorgenti: Pianificatore `3868ddc9e126fedcfb5cd306954dc492537603c7` e successivi aggiornamenti dello stesso file; Shell `83229188f05e88b38f25afef9b90a33a823e4bdd`; Controllore `2c1beb3f1e0c082919be8eed3afb53569ae56f82`; Qt `b0960590a532326fa3a1bead1139653f8e4ea178`; ultimo aggiornamento Pianificatore `12b7b5525fa86c369a38726e4f2c5e496ded99f8`.
+
+Verifiche statiche testuali su schema, sanitizer, prompt, consumer, rimozione dei gate corporei e presentazione UI. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove LM Studio/Gemma4, UI o runtime Windows. La libertà della scelta e la coerenza del comportamento richiedono ancora una verifica nel runtime locale.
 
 ## Passaggio 211 — Sincronizzazione completa della matrice delle posizioni (30-12-2026)
 
