@@ -1,7 +1,17 @@
-version: 4.104.0
+version: 4.105.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.104.0 — 30-12-2026
+Versione: 4.105.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 210 — Stanza finale delle attività generiche AFK (30-12-2026)
+
+`isola_statistiche_afk.py` 0.2.0 aggiunge il gruppo cumulativo `attivita_generica_per_stanza`, inizializzato per tutte le otto stanze. La lettura dei dati esistenti migra il formato in memoria senza perdere tempo AFK, categorie o ingressi già conteggiati. Il nuovo metodo `incrementa_attivita_generica(stanza)` incrementa il totale e, se la stanza è valida, il relativo contatore sotto lo stesso lock e con una sola scrittura atomica.
+
+`isola_controllore.py` 1.8.36, quando registra il completamento verificato di un'attività generica AFK di Isola, legge `Presenza.isola` tramite `leggi_presenza()` e passa la stanza finale al metodo statistico. Se la lettura fallisce o la stanza non è valida, il totale viene comunque incrementato e la distribuzione spaziale resta invariata. Il conteggio resta protetto dalla deduplicazione già esistente del resoconto episodio.
+
+La metrica indica la stanza finale al completamento, non tutte le stanze attraversate. Non introduce cronologia, nuove fonti di posizione o modifiche al ciclo AFK.
+
+File e versioni: `isola_statistiche_afk.py` 0.2.0; `isola_controllore.py` 1.8.36. Verifiche statiche tramite refetch GitHub; non eseguiti test Python, automatici, concorrenza, UI o runtime Windows/LM Studio.
 
 ## Passaggio 209 — Luogo AFK dalla presenza corrente e pannello Azioni ampliato (30-12-2026)
 
