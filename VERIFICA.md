@@ -2,7 +2,6 @@
 
 **Snapshot sorgenti:** Passaggio 221, sorgenti aggiornati su `main`.
 **Ultimo passaggio codice:** Passaggio 221, avvio verificato e contatori distinti MemoryVision AFK.
-**Ultimo passaggio codice:** Passaggio 220, rapporto AFK nel TAB Statistiche del Motore Cognitivo.
 
 ## Passaggio 221 — correzione esiti e contatori MemoryVision AFK (30-12-2026)
 
@@ -12,7 +11,7 @@
 - isola_customtkinter.pyw **1.8.85**: MemoryVision viene registrato come avviato soltanto dopo disponibilità del tool, inventario riuscito e controllo di interruzione. I controlli preliminari falliti vengono registrati come non avviati con il motivo. Errori e assenza di risultati pertinenti non vengono contati come completamenti. Nessuna modifica al prompt o alla libertà decisionale di Isola; resta il limite di tre nuove analisi.
 - isola_finestra_qt_modificato.py **1.8.91**: il rapporto AFK mostra i due contatori nel riepilogo TXT, CSV e pannello Qt.
 - Commit sorgenti: 00f61493999a4662c728ce32ad5ba7f30cbed7b6; 359f59c688d8efaf9c027761760b2c4d97312880; a06c08ff17c0c4285b36832e5d0d562740a07dfd; 03ac9762281e8860eb737eac3fd5c10f720db265; d819ac9de9f21eeadf84cc95b3b7eb96edcb11bb.
-- Una correzione successiva allinea anche lo stato mostrato quando Emi torna durante la consultazione: commit Shell 03ac9762281e8860eb737eac3fd5c10f720db265. Refetch finale dei sette file e 24 controlli statici testuali superati su 24; non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
+- La correzione successiva allinea anche lo stato mostrato quando Emi torna durante la consultazione. Refetch finale dei sette file e 24 controlli statici testuali superati su 24; non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 220 — rapporto AFK nel TAB Statistiche (30-12-2026)
 
