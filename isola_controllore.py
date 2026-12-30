@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.38
+version: 1.8.39
+
+1.8.39 — SEPARAZIONE DEI DUBBI DAL CONTEGGIO DELLE INTUIZIONI
+  Le statistiche della memoria non includono più i record DUBBIO tra le
+  intuizioni; il tipo esplicito e le categorie legacy restano riconosciuti.
 
 1.8.38 — RIVALUTAZIONE DELLE INIZIATIVE AFK OGNI 60 SECONDI
   L'intervallo tra i tentativi decisionali autonomi passa da 240 a 60
@@ -1658,11 +1662,21 @@ class Controllore:
     def _e_desiderio(record: dict) -> bool:
         """Il tipo esplicito prevale; le categorie restano fallback legacy."""
         tipo = str(record.get("trace_type") or "").strip().upper()
-        if tipo in ("INTUIZIONE", "DESIDERIO"):
+        if tipo in ("INTUIZIONE", "DESIDERIO", "DUBBIO"):
             return tipo == "DESIDERIO"
         categoria = str(record.get("category") or "").strip().upper()
         libero = str(record.get("category_free") or "").strip().upper()
         return categoria == "DESIDERIO" or libero == "DESIDERIO"
+
+    @staticmethod
+    def _e_dubbio(record: dict) -> bool:
+        """Riconosce i dubbi espliciti e le categorie legacy."""
+        tipo = str(record.get("trace_type") or "").strip().upper()
+        if tipo in ("INTUIZIONE", "DESIDERIO", "DUBBIO"):
+            return tipo == "DUBBIO"
+        categoria = str(record.get("category") or "").strip().upper()
+        libero = str(record.get("category_free") or "").strip().upper()
+        return categoria == "DUBBIO" or libero == "DUBBIO"
 
     def desideri(self, intuizioni: Optional[list[dict]] = None) -> list[dict]:
         """Desideri attivi, distinti dalle intuizioni anche nell'archivio condiviso."""
@@ -1709,7 +1723,10 @@ class Controllore:
             pensieri = conta_jsonl(Path(self.cognizione.thoughts_file))
         archivio = self.intuizioni() if intuizioni is None else intuizioni
         archivio = archivio or []
-        sole_intuizioni = [r for r in archivio if not self._e_desiderio(r)]
+        sole_intuizioni = [
+            r for r in archivio
+            if not self._e_desiderio(r) and not self._e_dubbio(r)
+        ]
         per_stato = {s: 0 for s in STATI_INTUIZIONE}
         for record in sole_intuizioni:
             stato = str(record.get("status") or "AVAILABLE")
