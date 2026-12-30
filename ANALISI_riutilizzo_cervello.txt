@@ -1,7 +1,17 @@
-version: 4.107.0
+version: 4.108.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.107.0 — 30-12-2026
+Versione: 4.108.0 — 30-12-2026
 ==============================================================
+
+## Passaggio 213 — Intervallo delle iniziative AFK ridotto a 60 secondi (30-12-2026)
+
+Il Controllore 1.8.38 riduce `INIZIATIVA_INTERVALLO_S` da 240 a 60 secondi. Durante AFK ON, Gemma4 può quindi rivalutare la scelta autonoma ogni minuto. I 30 secondi di attesa iniziale restano invariati. L'intervallo è la frequenza dei tentativi decisionali, non la durata di un'attività: Isola può confermare la scelta precedente e continuare senza essere obbligata a cambiare.
+
+Non cambiano il prompt o lo schema del Pianificatore, le regole AFK ON/OFF, i controlli su presenza e ritorno di Emi, gli episodi operativi, il Giardino o i dati persistenti. La modifica è limitata alla costante del Controllore.
+
+File e versioni: `isola_controllore.py` 1.8.38. Snapshot sorgente: commit `43b6f39bbc97ef14ed48379f9671f0498dcb683c`.
+
+Verifiche statiche tramite refetch GitHub: valore della costante, versione, punti d'uso nel ciclo AFK e attesa iniziale a 30 secondi. Non eseguiti `py_compile`, `ast.parse`, test automatici, LM Studio/Gemma4, UI o runtime Windows.
 
 ## Passaggio 212 — Maggiore libertà nelle decisioni autonome AFK (30-12-2026)
 
