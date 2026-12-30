@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.88
+version: 1.8.89
+
+1.8.89 — RAPPORTO AFK NEL NUOVO TAB STATISTICHE
+  Il Motore Cognitivo genera su richiesta un confronto in sola lettura
+  tra decisioni AFK, resoconti SQLite e statistiche cumulative.
+  Le categorie storiche vengono inferite in modo prudente; le nuove
+  decisioni conservano il codice categoria esplicito.
 
 1.8.88 — CONTATORI PER CATEGORIA CON BARRE NEL TAB AZIONE
   Le undici categorie mostrano il proprio conteggio della sessione AFK
@@ -533,6 +539,9 @@ from __future__ import annotations
 import hashlib
 import logging
 import json
+import html
+import csv
+import io
 import os
 import re
 import sys
@@ -2235,12 +2244,49 @@ class FinestraQt(QMainWindow):
         self.lista_dubbi = self._lista()
         self.lista_memoria = self._lista()
         self.lista_azione = self._lista()
+        self._rapporto_afk_txt = ""
+        self._rapporto_afk_csv = ""
+        self.pagina_statistiche = QWidget()
+        self.pagina_statistiche.setObjectName("pagina_statistiche")
+        layout_statistiche = QVBoxLayout(self.pagina_statistiche)
+        layout_statistiche.setContentsMargins(2, 4, 2, 4)
+        layout_statistiche.setSpacing(8)
+        titolo_statistiche = QLabel("RAPPORTO DELLE ATTIVITÀ AFK")
+        titolo_statistiche.setObjectName("titolo_card")
+        layout_statistiche.addWidget(titolo_statistiche)
+        descrizione_statistiche = QLabel(
+            "Confronta le decisioni di Isola, gli esiti verificati dal motore "
+            "e i contatori cumulativi. La lettura non modifica gli archivi."
+        )
+        descrizione_statistiche.setObjectName("nota_card")
+        descrizione_statistiche.setWordWrap(True)
+        layout_statistiche.addWidget(descrizione_statistiche)
+        comandi_statistiche = QHBoxLayout()
+        self.btn_genera_rapporto_afk = QPushButton("Genera rapporto AFK")
+        self.btn_genera_rapporto_afk.clicked.connect(self._genera_rapporto_afk)
+        self.btn_salva_rapporto_afk = QPushButton("Salva TXT")
+        self.btn_salva_rapporto_afk.clicked.connect(self._salva_rapporto_afk_txt)
+        self.btn_salva_rapporto_afk.setEnabled(False)
+        self.btn_salva_rapporto_afk_csv = QPushButton("Salva CSV")
+        self.btn_salva_rapporto_afk_csv.clicked.connect(self._salva_rapporto_afk_csv)
+        self.btn_salva_rapporto_afk_csv.setEnabled(False)
+        comandi_statistiche.addWidget(self.btn_genera_rapporto_afk)
+        comandi_statistiche.addWidget(self.btn_salva_rapporto_afk)
+        comandi_statistiche.addWidget(self.btn_salva_rapporto_afk_csv)
+        layout_statistiche.addLayout(comandi_statistiche)
+        self.area_rapporto_afk = QTextBrowser()
+        self.area_rapporto_afk.setObjectName("area")
+        self.area_rapporto_afk.setPlaceholderText(
+            "Premi «Genera rapporto AFK» per leggere gli archivi e creare il confronto."
+        )
+        layout_statistiche.addWidget(self.area_rapporto_afk, 1)
         for i, (nome, pagina) in enumerate((
                 ("Intuizioni", self.lista_intuizioni),
                 ("Desideri", self.lista_desideri),
                 ("Dubbi", self.lista_dubbi),
                 ("Memoria", self.lista_memoria),
-                ("Azione", self.lista_azione))):
+                ("Azione", self.lista_azione),
+                ("Statistiche", self.pagina_statistiche))):
             b = QPushButton(nome)
             b.setObjectName("segmento")
             b.setCheckable(True)
@@ -6349,6 +6395,290 @@ class FinestraQt(QMainWindow):
         )
         layout.addWidget(etichetta, 1)
         return frame
+
+    def _genera_rapporto_afk(self) -> None:
+        """Confronta decisioni AFK, resoconti e statistiche senza scrivere negli archivi."""
+        categorie = (
+            ("attivita_generica", "Attività generica"),
+            ("riposo", "Riposo"),
+            ("mantenimento_attivita_condivisa", "Mantenimento attività condivisa"),
+            ("creazione_suggestione", "Creazione suggestione"),
+            ("annotazione_sensazione", "Annotazione sensazione"),
+            ("osservazione_immagine_gdp", "Osservazione immagine GdP"),
+            ("creazione_racconto", "Creazione racconto"),
+            ("consultazione_gdp", "Consultazione GdP"),
+            ("ricerca_web", "Ricerca Web"),
+            ("memoryvision", "MemoryVision"),
+            ("nessuna_iniziativa", "Nessuna iniziativa"),
+        )
+        chiavi_valide = {k for k, _ in categorie}
+
+        def campo(testo: str, nome: str) -> str:
+            prefisso = nome.casefold() + ":"
+            for riga in str(testo or "").splitlines():
+                pulita = riga.strip()
+                if pulita.casefold().startswith(prefisso):
+                    return pulita.split(":", 1)[1].strip()
+            return ""
+
+        def normalizza(testo: str) -> str:
+            return unicodedata.normalize("NFKD", str(testo or "")).encode(
+                "ascii", "ignore"
+            ).decode("ascii").casefold()
+
+        def inferisci_categoria(testo: str) -> tuple[str, str]:
+            esplicita = campo(testo, "Categoria").strip().casefold()
+            if esplicita in chiavi_valide:
+                return esplicita, "esplicita"
+            attivita = campo(testo, "Attivita'")
+            frase = campo(testo, "Isola")
+            decisione = campo(testo, "Decisione AFK")
+            avvio = campo(testo, "Avvio")
+            unito = normalizza(" ".join((attivita, frase, decisione, avvio)))
+            if "nessuna iniziativa" in unito or attivita.casefold() == "nessuna":
+                return "nessuna_iniziativa", "inferita"
+            if ("mantenut" in unito and "condivis" in unito) or (
+                "attivita condivisa" in normalizza(decisione)
+                and "mantenut" in normalizza(avvio)
+            ):
+                return "mantenimento_attivita_condivisa", "inferita"
+            if any(x in unito for x in ("memoryvision", "memoria visiva", "ricordi visivi")):
+                return "memoryvision", "inferita"
+            if any(x in unito for x in ("ricerca web", "cercare sul web", "navigare sul web", "browser web")):
+                return "ricerca_web", "inferita"
+            if "immagin" in unito and any(x in unito for x in ("osserv", "guard", "analizz", "gdp", "giardino")):
+                return "osservazione_immagine_gdp", "inferita"
+            if "suggestion" in unito:
+                return "creazione_suggestione", "inferita"
+            if any(x in unito for x in ("sensazion", "registro delle sensazioni", "annotare la sensazione")):
+                return "annotazione_sensazione", "inferita"
+            if any(x in unito for x in ("racconto", "manoscritto", "scrivere una storia", "scrittura narrativa")):
+                return "creazione_racconto", "inferita"
+            if any(x in unito for x in ("consult", "sfogliare", "esplorare")) and any(
+                x in unito for x in ("giardino", "gdp", "suggestion", "manoscritt", "immagin")
+            ):
+                return "consultazione_gdp", "inferita"
+            if any(x in unito for x in ("riposo", "riposare", "dormire", "sdraiarsi", "rilassarsi")):
+                return "riposo", "inferita"
+            if attivita and attivita.casefold() not in ("nessuna", "non specificata"):
+                return "attivita_generica", "inferita"
+            return "", "non classificata"
+
+        try:
+            memoria = getattr(self.ctrl, "memoria", None)
+            if memoria is None:
+                raise RuntimeError("Archivio SQLite non collegato al Controllore.")
+            decisioni = memoria.messaggi(origine="decisione_afk")
+            resoconti = memoria.messaggi(origine="azione")
+            uploads = getattr(getattr(self.ctrl, "cognizione", None), "uploads_dir", None)
+            if not uploads:
+                raise RuntimeError("Percorso della cartella uploads non disponibile.")
+            percorso_stats = Path(uploads) / "isola_statistiche_afk.jsonl"
+            dati_stats = json.loads(percorso_stats.read_text(encoding="utf-8"))
+            if not isinstance(dati_stats, dict):
+                raise ValueError("Il file delle statistiche non contiene un oggetto JSON.")
+            statistiche = dati_stats.get("azioni", {})
+            if not isinstance(statistiche, dict):
+                statistiche = {}
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "Rapporto AFK non disponibile", str(exc))
+            return
+
+        per_categoria = {
+            k: {"decisioni": 0, "avviate": 0, "non_avviate": 0,
+                "completate": 0, "interrotte": 0, "senza_esito": 0,
+                "cumulative": max(0, int(statistiche.get(k, 0) or 0)),
+                "inferite": 0}
+            for k, _ in categorie
+        }
+        decisioni_per_id = {}
+        non_classificate = []
+        totale_inferite = 0
+
+        for record in decisioni:
+            testo = str(record.get("testo") or "")
+            categoria, fonte_categoria = inferisci_categoria(testo)
+            episode_id = campo(testo, "ID episodio")
+            avvio = normalizza(campo(testo, "Avvio"))
+            if not categoria:
+                non_classificate.append({
+                    "ts": str(record.get("ts") or ""),
+                    "attivita": campo(testo, "Attivita'") or "(attività non specificata)",
+                    "id": episode_id or "—",
+                })
+                continue
+            riga = per_categoria[categoria]
+            riga["decisioni"] += 1
+            if fonte_categoria == "inferita":
+                riga["inferite"] += 1
+                totale_inferite += 1
+            if avvio.startswith("si") or avvio == "mantenuta":
+                riga["avviate"] += 1
+            else:
+                riga["non_avviate"] += 1
+            if episode_id:
+                decisioni_per_id[episode_id] = categoria
+
+        esiti_per_id = {}
+        for record in resoconti:
+            testo = str(record.get("testo") or "")
+            episode_id = campo(testo, "ID episodio")
+            if not episode_id or episode_id not in decisioni_per_id:
+                continue
+            if "Origine: iniziativa autonoma di Isola" not in testo:
+                continue
+            esito = normalizza(campo(testo, "Esito verificato dal motore"))
+            if "completato" in esito:
+                esiti_per_id[episode_id] = "completate"
+            elif "annullato" in esito:
+                esiti_per_id[episode_id] = "interrotte"
+
+        for episode_id, categoria in decisioni_per_id.items():
+            esito = esiti_per_id.get(episode_id)
+            if esito:
+                per_categoria[categoria][esito] += 1
+            else:
+                per_categoria[categoria]["senza_esito"] += 1
+
+        conteggio_a_decisione = {
+            "riposo", "mantenimento_attivita_condivisa", "nessuna_iniziativa"
+        }
+        righe_csv = []
+        righe_testo = [
+            "RAPPORTO DI CONFRONTO AFK",
+            f"Generato: {datetime.now().strftime('%d-%m-%Y %H:%M:%S')}",
+            "",
+            f"Decisioni SQLite: {len(decisioni)}",
+            f"Resoconti SQLite letti: {len(resoconti)}",
+            f"Decisioni classificate: {sum(v['decisioni'] for v in per_categoria.values())}",
+            f"Decisioni non classificate: {len(non_classificate)}",
+            f"Categorie inferite da record storici: {totale_inferite}",
+            "",
+            "Categoria | Decisioni | Avviate | Non avviate | Completate collegate | Interrotte collegate | Senza esito collegato | Statistiche cumulative | Atteso | Scarto",
+        ]
+        for codice, nome in categorie:
+            v = per_categoria[codice]
+            atteso = (v["decisioni"] if codice in conteggio_a_decisione
+                      else v["completate"])
+            scarto = v["cumulative"] - atteso
+            righe_testo.append(
+                f"{nome} | {v['decisioni']} | {v['avviate']} | "
+                f"{v['non_avviate']} | {v['completate']} | "
+                f"{v['interrotte']} | {v['senza_esito']} | "
+                f"{v['cumulative']} | {atteso} | {scarto:+d}"
+            )
+            righe_csv.append([
+                codice, nome, v["decisioni"], v["avviate"], v["non_avviate"],
+                v["completate"], v["interrotte"], v["senza_esito"],
+                v["cumulative"], atteso, scarto, v["inferite"],
+            ])
+        righe_testo.extend([
+            "",
+            "NOTE DI LETTURA",
+            "- Le categorie esplicite sono state lette dal campo Categoria dei record AFK.",
+            "- Le decisioni storiche prive del campo Categoria sono state inferite dal testo; sono conteggiate separatamente.",
+            "- Gli esiti completato/interrotto sono associati soltanto quando ID episodio coincide tra decisione AFK e resoconto SQLite.",
+            "- Le decisioni senza ID episodio non possono essere collegate a un resoconto con certezza.",
+            "- Le statistiche cumulative contano le attività operative al completamento; riposo, mantenimento condiviso e nessuna iniziativa sono conteggiati alla decisione.",
+            "- Lo scarto è diagnostico, non prova automatica di errore: alcuni percorsi digitali possono non produrre un resoconto azione associabile.",
+            "",
+            f"Decisioni storiche inferite: {totale_inferite}",
+            f"Decisioni non classificate: {len(non_classificate)}",
+        ])
+        if non_classificate:
+            righe_testo.extend(["", "DECISIONI NON CLASSIFICATE"])
+            for voce in non_classificate:
+                righe_testo.append(
+                    f"{voce['ts']} | ID {voce['id']} | {voce['attivita']}"
+                )
+
+        output_csv = io.StringIO(newline="")
+        writer = csv.writer(output_csv, delimiter=";")
+        writer.writerow([
+            "categoria", "nome", "decisioni", "avviate", "non_avviate",
+            "completate_collegate", "interrotte_collegate", "senza_esito_collegato",
+            "statistiche_cumulative", "atteso_secondo_regola", "scarto", "decisioni_inferite",
+        ])
+        writer.writerows(righe_csv)
+        self._rapporto_afk_txt = "\n".join(righe_testo)
+        self._rapporto_afk_csv = output_csv.getvalue()
+
+        intestazione = (
+            "<h3 style='color:" + QT_ACCENTO + "'>Confronto delle categorie AFK</h3>"
+            "<p style='color:" + QT_MUTED + "'>Decisioni SQLite: "
+            + str(len(decisioni)) + " · Resoconti letti: " + str(len(resoconti))
+            + " · Non classificate: " + str(len(non_classificate))
+            + " · Inferite: " + str(totale_inferite) + "</p>"
+        )
+        tabella = (
+            "<table width='100%' cellspacing='0' cellpadding='5' "
+            "style='border-collapse:collapse;color:" + QT_TESTO + "'>"
+            "<tr style='color:" + QT_ACCENTO + "'><th align='left'>Categoria</th>"
+            "<th>Dec.</th><th>Avv.</th><th>Comp.</th><th>Int.</th><th>Stat.</th></tr>"
+        )
+        for codice, nome in categorie:
+            v = per_categoria[codice]
+            tabella += (
+                "<tr><td>" + html.escape(nome) + "</td>"
+                "<td align='center'>" + str(v["decisioni"]) + "</td>"
+                "<td align='center'>" + str(v["avviate"]) + "</td>"
+                "<td align='center'>" + str(v["completate"]) + "</td>"
+                "<td align='center'>" + str(v["interrotte"]) + "</td>"
+                "<td align='center'>" + str(v["cumulative"]) + "</td></tr>"
+            )
+        tabella += "</table>"
+        dettagli = (
+            "<p style='color:" + QT_MUTED + "'>Non avviate: "
+            + str(sum(v["non_avviate"] for v in per_categoria.values()))
+            + " · Senza esito collegato: "
+            + str(sum(v["senza_esito"] for v in per_categoria.values()))
+            + "</p><p style='color:" + QT_MUTED + "'>Le categorie storiche inferite "
+            "sono distinguibili nel TXT/CSV. Gli esiti sono collegati solo tramite "
+            "ID episodio; le statistiche cumulative hanno regole di conteggio diverse.</p>"
+        )
+        elenco_incerto = ""
+        if non_classificate:
+            elenco_incerto = "<h4 style='color:" + QT_WARN + "'>Decisioni non classificate</h4><ul>"
+            for voce in non_classificate[:30]:
+                elenco_incerto += (
+                    "<li>" + html.escape(voce["ts"] + " · " + voce["attivita"])
+                    + "</li>"
+                )
+            elenco_incerto += "</ul>"
+        self.area_rapporto_afk.setHtml(
+            "<html><body style='background:" + QT_PANEL + ";color:" + QT_TESTO
+            + ";font-family:Segoe UI;font-size:10pt'>"
+            + intestazione + tabella + dettagli + elenco_incerto
+            + "</body></html>"
+        )
+        self.btn_salva_rapporto_afk.setEnabled(True)
+        self.btn_salva_rapporto_afk_csv.setEnabled(True)
+
+    def _salva_rapporto_afk_txt(self) -> None:
+        if not self._rapporto_afk_txt:
+            return
+        percorso, _ = QFileDialog.getSaveFileName(
+            self, "Salva rapporto AFK", "rapporto_afk.txt", "File di testo (*.txt)"
+        )
+        if not percorso:
+            return
+        try:
+            Path(percorso).write_text(self._rapporto_afk_txt + "\n", encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.warning(self, "Salvataggio non riuscito", str(exc))
+
+    def _salva_rapporto_afk_csv(self) -> None:
+        if not self._rapporto_afk_csv:
+            return
+        percorso, _ = QFileDialog.getSaveFileName(
+            self, "Salva tabella AFK", "rapporto_afk.csv", "File CSV (*.csv)"
+        )
+        if not percorso:
+            return
+        try:
+            Path(percorso).write_text(self._rapporto_afk_csv, encoding="utf-8-sig")
+        except OSError as exc:
+            QMessageBox.warning(self, "Salvataggio non riuscito", str(exc))
 
     def _conteggi_autobiografia_recente(self) -> Optional[dict[str, int]]:
         """Conta in sola lettura i ricordi disponibili tra ieri e oggi.
