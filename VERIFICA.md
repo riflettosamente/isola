@@ -11,8 +11,8 @@
 - isola_controllore.py **1.8.43**: espone il metodo per aggiornare i due contatori dettagliati.
 - isola_customtkinter.pyw **1.8.85**: MemoryVision viene registrato come avviato soltanto dopo disponibilità del tool, inventario riuscito e controllo di interruzione. I controlli preliminari falliti vengono registrati come non avviati con il motivo. Errori e assenza di risultati pertinenti non vengono contati come completamenti. Nessuna modifica al prompt o alla libertà decisionale di Isola; resta il limite di tre nuove analisi.
 - isola_finestra_qt_modificato.py **1.8.91**: il rapporto AFK mostra i due contatori nel riepilogo TXT, CSV e pannello Qt.
-- Commit sorgenti: 00f61493999a4662c728ce32ad5ba7f30cbed7b6; 359f59c688d8efaf9c027761760b2c4d97312880; a06c08ff17c0c4285b36832e5d0d562740a07dfd; 41b50be88f8cf0359e8becc3a4314380fa674615; d819ac9de9f21eeadf84cc95b3b7eb96edcb11bb.
-- Refetch e controlli statici finali in corso. Non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
+- Commit sorgenti: 00f61493999a4662c728ce32ad5ba7f30cbed7b6; 359f59c688d8efaf9c027761760b2c4d97312880; a06c08ff17c0c4285b36832e5d0d562740a07dfd; 03ac9762281e8860eb737eac3fd5c10f720db265; d819ac9de9f21eeadf84cc95b3b7eb96edcb11bb.
+- Una correzione successiva allinea anche lo stato mostrato quando Emi torna durante la consultazione: commit Shell 03ac9762281e8860eb737eac3fd5c10f720db265. Refetch finale dei sette file e controlli statici documentati; non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
 
 ## Passaggio 220 — rapporto AFK nel TAB Statistiche (30-12-2026)
 
