@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.0
+version: 0.7.1
+
+0.7.1 — CANCELLAZIONE DELLE OSSERVAZIONI AFK
+  check_visual_memories accetta un controllo di annullamento e non salva
+  la nota dell'immagine corrente se Emi torna durante l'analisi VLM.
 
 0.7.0 — INVENTARIO PERSISTENTE DELLE IMMAGINI MEMORYVISION
   Registra in memoryvision.jsonl gli inventari append-only, confronta
