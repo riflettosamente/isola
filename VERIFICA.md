@@ -1,8 +1,26 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 216, ultimo commit sorgenti `3c9171d2ce237526fb3e10aed597244c107a5969`.
-**Ultimo passaggio codice:** Passaggio 216, robustezza archivio dubbi e prompt JSON.
+**Snapshot sorgenti:** Passaggio 217, ultimo commit sorgenti `70c2712cc4518f39f68980d310430a68a41d7d5e`.
+**Ultimo passaggio codice:** Passaggio 217, memoria autobiografica recente e motivazioni AFK.
+
+## Passaggio 217 — Memoria recente e motivazioni nelle decisioni AFK (30-12-2026)
+
+- `isola_conversazione.py` **0.5.70**:
+  - La selezione entro il budget autobiografico scorre i record dal più recente al più vecchio, evitando che il limite di caratteri privilegi gli eventi iniziali della giornata.
+  - L'ordine di visualizzazione della chat resta cronologico. Il parametro `recenti_prima=True` permette al solo contesto AFK di ricevere i record in ordine inverso.
+- `isola_customtkinter.pyw` **1.8.84**:
+  - Il CicloPonte richiede il contesto autobiografico AFK con `recenti_prima=True`.
+  - Il contesto cognitivo AFK può contribuire fino a 420 caratteri e quello autobiografico fino a 500; il Pianificatore riceve il blocco combinato senza il precedente taglio a 300 caratteri della memoria autobiografica.
+  - Lo storico delle decisioni precedenti include anche la motivazione registrata da Isola (massimo 180 caratteri), oltre a scelta, attività ed esito.
+- `isola_pianificatore.py` **0.19.12**:
+  - Il campo CONTESTO accetta fino a 1000 caratteri.
+  - Il prompt invita a considerare le motivazioni precedenti per riconoscere interessi e temi, senza trasformarle in impegni o vincoli.
+- Nessuna modifica alle regole di movimento, alle categorie AFK, alla libertà di scelta, ai dispatcher di Racconti/Ricerca Web o ai gate operativi.
+- Commit sorgenti in sequenza: `227213e80008f9490621c19cf1ce87f06fda7195` (Conversazione), `703978fcec2949167525b942ee330b65c9f7042c` (Shell), `70c2712cc4518f39f68980d310430a68a41d7d5e` (Pianificatore).
+- Snapshot sorgenti finale: `70c2712cc4518f39f68980d310430a68a41d7d5e`.
+
+**Verifiche effettuate:** refetch dei tre sorgenti da GitHub `main`; controllo delle versioni e 9 asserzioni statiche sui percorsi di selezione recente, ordinamento AFK, callback, budget del contesto, recupero delle motivazioni e prompt: 9/9 superate. Verificato che `main` punta allo snapshot sorgenti indicato. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove su SQLite reale, LM Studio/Gemma4, UI o runtime Windows.
 
 ## Passaggio 215 — Correzione sintassi del Motore Cognitivo (30-12-2026)
 
