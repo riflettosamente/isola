@@ -1,11 +1,13 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.85
+version: 1.8.86
+
+1.8.86 — CONTATORE AFK VISIBILE FIN DALL'ATTIVAZIONE
+  Il TAB Azione mostra il contatore anche prima della prima decisione
+  della sessione, partendo da zero e indicando che nessuna categoria
+  è ancora stata selezionata.
 
 1.8.85 — CONTATORE E CATEGORIA DELLE DECISIONI AFK
-  Il TAB Azione mostra quante decisioni Isola ha preso nella sessione AFK
-  corrente e mette in evidenza l'ultima categoria selezionata, incluse
-  le decisioni di riposo e nessuna iniziativa.
 
 1.8.84 — MEMORIA AUTOBIOGRAFICA RECENTE NEL TAB MEMORIA
   Il pannello mostra i record disponibili tra ieri e oggi, distinguendo
@@ -5598,6 +5600,16 @@ class FinestraQt(QMainWindow):
         # mantengono la vista attuale.
         afk = getattr(self.ctrl, "afk", None)
         episodio_afk = str(episodio.get("type") or "") == "AFK"
+        try:
+            timer_afk = self.ctrl.stato_afk()
+            afk_abilitato = bool(timer_afk.get("abilitato"))
+            secondi_prossima_decisione = int(timer_afk.get("secondi_rimanenti") or 0)
+            decisioni_afk = int(timer_afk.get("decisioni") or 0)
+        except Exception:
+            timer_afk = {}
+            afk_abilitato = False
+            secondi_prossima_decisione = 0
+            decisioni_afk = 0
         decisione_afk_su_episodio_precedente = bool(
             isinstance(afk, dict)
             and afk.get("precedente_episode_id")
@@ -5606,10 +5618,14 @@ class FinestraQt(QMainWindow):
             and str(episodio.get("status") or "")
                 in ("COMPLETATO", "ANNULLATO")
         )
-        if isinstance(afk, dict) and (
-            episodio_afk or not episodio
-            or decisione_afk_su_episodio_precedente
-        ):
+        mostra_pannello_afk = (
+            isinstance(afk, dict) and (
+                episodio_afk or not episodio
+                or decisione_afk_su_episodio_precedente
+            )
+        ) or (afk_abilitato and (episodio_afk or not episodio))
+        if mostra_pannello_afk:
+            afk = afk if isinstance(afk, dict) else {}
             stato_decisione = str(afk.get("stato") or "")
             if stato_decisione == "attività condivisa mantenuta":
                 decisione = "attività condivisa mantenuta"
@@ -5619,20 +5635,11 @@ class FinestraQt(QMainWindow):
                 decisione = "nessuna iniziativa"
             else:
                 decisione = "scelta autonoma"
-            attivita_afk = str(afk.get("attivita") or "nessuna attività")
+            attivita_afk = str(afk.get("attivita") or "in attesa della prima decisione")
             frase_afk = str(afk.get("frase") or "").strip()
-            stato_afk = str(afk.get("stato") or stato_leggibile)
+            stato_afk = str(afk.get("stato") or ("AFK attivo" if afk_abilitato else stato_leggibile))
             luogo_afk = str(afk.get("luogo") or "").strip()
-            categoria_afk = str(afk.get("categoria") or "").strip() or "non classificata"
-            try:
-                timer_afk = self.ctrl.stato_afk()
-                secondi_prossima_decisione = int(timer_afk.get("secondi_rimanenti") or 0)
-                decisioni_afk = int(timer_afk.get("decisioni") or 0)
-                afk_abilitato = bool(timer_afk.get("abilitato"))
-            except Exception:
-                secondi_prossima_decisione = 0
-                decisioni_afk = 0
-                afk_abilitato = False
+            categoria_afk = str(afk.get("categoria") or "").strip() or "non ancora selezionata"
             self.etichetta_azione_stato.setText(stato_afk)
             self.etichetta_azione.setText(frase_afk or attivita_afk)
             uploads = getattr(getattr(self.ctrl, "cognizione", None),
