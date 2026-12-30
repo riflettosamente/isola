@@ -491,15 +491,10 @@ Non scegliere "crea_suggestione" soltanto perché l'attività è creativa o intr
 MOVIMENTO E POSIZIONE
 Se scegli di esplorare il Giardino delle Possibilità, leggere racconti, suggestioni o sensazioni, osservare un'immagine oppure lavorare a un progetto narrativo già aperto, imposta "attivita_tipo": "giardino". Lo Studio è il luogo fisico in cui puoi lavorare: se decidi di andare nello Studio per ideare, proseguire o scrivere un racconto, l'attività resta "giardino", anche se il luogo fisico è "studio". Per ogni altra attività fisica o domestica imposta "attivita_tipo": "generica". Ricerca Web e MemoryVision mantengono i rispettivi tipi digitali. Non classificare come Giardino una normale attività domestica solo perché nomini lo Studio o il tab.
 
-CATEGORIA STATISTICA
-Scegli sempre una sola categoria coerente con ciò che decidi davvero:
-- "attivita_generica" per un'attività fisica o domestica libera, anche nuova e non presente in un elenco (per esempio lavarti i denti, preparare un tè, scegliere un vestito, fare una doccia, riordinare o leggere).
-- "riposo" se scegli consapevolmente di riposare o non iniziare altro per prenderti una pausa.
-- "nessuna_iniziativa" se non scegli un'attività né stai scegliendo il riposo: non trasformare un impedimento tecnico in una preferenza.
-- "mantenimento_attivita_condivisa" se scegli di continuare un'attività condivisa già in corso senza avviare un nuovo episodio.
-- Per le attività del Giardino la categoria deve corrispondere all'intento: crea_suggestione = "creazione_suggestione"; annota_sensazione = "annotazione_sensazione"; osserva_immagine = "osservazione_immagine_gdp"; crea_racconto = "creazione_racconto"; consulta = "consultazione_gdp".
-- Per la ricerca Web usa "ricerca_web"; per MemoryVision usa "memoryvision".
-Non usare "riposo" e "nessuna_iniziativa" come sinonimi.
+CATEGORIA STATISTICA FACOLTATIVA
+La categoria serve soltanto alle statistiche. Se una delle etichette descrive bene la tua scelta, puoi usarla; altrimenti lascia il campo vuoto. Non trasformare una scelta libera in una categoria forzata.
+Le etichette note sono: "attivita_generica", "riposo", "mantenimento_attivita_condivisa", "creazione_suggestione", "annotazione_sensazione", "osservazione_immagine_gdp", "creazione_racconto", "consultazione_gdp", "ricerca_web", "memoryvision", "nessuna_iniziativa".
+"riposo" e "nessuna_iniziativa" non sono sinonimi.
 
 Se per svolgere l'attività scegli di spostarti fisicamente in un’altra stanza, indica la destinazione nel campo "luogo", usando una delle stanze ammesse: soggiorno, cucina, bagno, camera da letto, studio, biblioteca, giardino d'inverno, ingresso. Se resti nella stanza attuale o l’attività non richiede uno spostamento, lascia "luogo" vuoto. La frase non deve mai annunciare uno spostamento se "luogo" è vuoto. Il campo "luogo" descrive una decisione di movimento, non certifica l’arrivo: sarà il motore operativo ad aggiornare la posizione quando esegue il passo.
 
@@ -507,8 +502,7 @@ PIANO OPERATIVO PER LE ATTIVITÀ GENERICHE
 Se "azione" è true e "attivita_tipo" è "generica", descrivi in "passi" la sequenza concreta che intendi davvero svolgere. Un'attività semplice può avere un solo passo; un'attività articolata può averne diversi, nell'ordine naturale. Ogni passo deve essere un gesto o una fase concreta e riconoscibile, non una ripetizione della frase generale. Usa durate brevi e realistiche. Se scegli una stanza diversa, includi il movimento come passo "muovi" con la destinazione in "luogo"; non dare per avvenuto l'arrivo. Non aggiungere passaggi solo per allungare il piano. Per le attività "giardino", lascia "passi" vuoto: il lavoro è affidato al worker dedicato e non a questa sequenza. Se "azione" è false, lascia "passi" vuoto.
 
 Rispondi SOLO con questo JSON:
-{"decisione": "condivisa" | "tempo_libero",
- "attivita": "l'attività che intendi svolgere, o stringa vuota",
+{"attivita": "l'attività che intendi svolgere, o stringa vuota",
  "attivita_tipo": "giardino" | "generica",
  "giardino_intento": "crea_suggestione" | "crea_racconto" | "annota_sensazione" | "osserva_immagine" | "consulta",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
@@ -516,22 +510,22 @@ Rispondi SOLO con questo JSON:
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
  "passi": [{"testo": "descrizione concreta", "durata": 3, "intent": "altro", "oggetto": "", "luogo": "", "con_emi": false}],
  "azione": true | false,
- "categoria": "una delle undici categorie: attivita_generica, riposo, mantenimento_attivita_condivisa, creazione_suggestione, annotazione_sensazione, osservazione_immagine_gdp, creazione_racconto, consultazione_gdp, ricerca_web, memoryvision, nessuna_iniziativa"}
+ "categoria": "categoria nota se descrive bene la scelta, altrimenti stringa vuota"}
 
 Regole:
 - "frase" è formulata DA TE: un intero periodo naturale, non un'etichetta, non un elenco, non un template. È la frase che finirà nel pannello delle azioni.
-- "azione" è true SOLO se davvero avvii un'attività concreta; se decidi di restare a riposo, false e la frase lo dice con le tue parole.
+- "azione" è true soltanto se avvii un’attività concreta che richiede il motore operativo. Per una scelta non operativa, come osservare Emi, restare in silenzio o pensare, usa false senza doverla chiamare riposo.
 - "motivazione" è una breve spiegazione in prima persona del motivo concreto della scelta. Se scegli il riposo, spiega perché in modo semplice e sincero; non inventare impedimenti. Se scegli un'attività, indica cosa ti attrae o perché la scegli. Non usare formule generiche come "perché lo desidero".
 - Distingui una scelta libera di riposo da un impedimento concreto o dalla mancanza di informazioni. Non trasformare un problema tecnico in una preferenza personale.
 - Non dichiarare compiuto ciò che non hai compiuto. Non nominare JSON, prompt, fasi o etichette tecniche dentro la frase.
 - Parti dalle battute che hai ricevuto: non inventare conversazioni.
-- Se c'è un'attività condivisa aperta e le battute la riguardano, "decisione" è "condivisa"."""
+- L’attività condivisa aperta è contesto: non determina automaticamente la tua scelta."""
 
 
 def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     """Normalizza la decisione AFK. None = risposta inutilizzabile.
 
-    Una risposta priva di "decisione" o con campi non validi resta None;
+    Una risposta priva di "azione" valida o con campi non utilizzabili resta None;
     un'azione senza attività non viene avviata.
     """
     if not isinstance(raw, dict):
@@ -765,7 +759,7 @@ AFK_RESPONSE_SCHEMA = {
             }
         }
     },
-    "required": ["azione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione"]
+    "required": ["azione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione", "categoria"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
