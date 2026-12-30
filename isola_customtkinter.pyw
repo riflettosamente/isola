@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.81
+version: 1.8.82
+
+1.8.82 — AUDIT POSIZIONE DISTINTO DALLE DICHIARAZIONI IN CHAT
+  Confronta entrambe le posizioni corporee con la matrice secondaria,
+  registra gli stati mancanti/non validi e tratta la frase in chat
+  soltanto come segnale euristico, mai come prova della posizione.
 
 1.8.81 — DISPATCH AFK DI WEB E MEMORYVISION
   Le decisioni AFK possono avviare Ricerca Web con arrivo in Biblioteca,
@@ -671,84 +676,132 @@ class CicloPonte:
                     pass
                 raise
     def _audit_posizione(self) -> None:
-        """Discordanze di posizione -> isola_posizione_log.jsonl (Punto 3).
+        """Confronta lo stato corporeo autorevole con la matrice secondaria.
 
-        Tre sorgenti, come nel motore originale:
-          1. isola_stato_corporeo.txt -> la VERITA' (la UI la riscrive al
-             click, il motore azioni quando un passo nomina una stanza)
-          2. isola_azione_stato.json  -> la matrice (scritta da isola_azioni,
-             posizioni di stanza dalla UI)
-          3. l'ultimo messaggio DI ISOLA in chat -> cio' che ha detto
-        Scrive SOLO quando l'esito cambia: altrimenti ogni tick
-        aggiungerebbe la stessa riga.
+        Le frasi della chat sono conservate soltanto come segnale euristico:
+        non dimostrano dove si trovi fisicamente Isola.
         """
         try:
             if self.cognizione is None:
                 return
             uploads = Path(self.cognizione.uploads_dir)
-            id_per_label = {v: k for k, v in HOUSE_ROOM_NAMES.items()}
+            id_per_label = {
+                str(label).strip().casefold(): room_id
+                for room_id, label in HOUSE_ROOM_NAMES.items()
+            }
 
-            # 1) la verita'
+            # 1) Fonte autorevole: entrambe le posizioni corporee.
+            stato_file = "ok"
             try:
                 content = (uploads / "isola_stato_corporeo.txt").read_text(
                     encoding="utf-8", errors="replace")
+            except FileNotFoundError:
+                content = ""
+                stato_file = "assente"
             except OSError:
                 content = ""
-            m = re.search(r"Isola si trova in ([^.]+)\.", content)
-            reale_etichetta = m.group(1).strip() if m else ""
-            reale_id = id_per_label.get(reale_etichetta, reale_etichetta)
+                stato_file = "illeggibile"
 
-            # 2) la matrice di azione (scritta da isola_azioni; qui puo' mancare)
-            json_room = ""
+            m_isola = re.search(r"Isola si trova in ([^.]+)\.", content)
+            m_emi = re.search(r"Emi si trova in ([^.]+)\.", content)
+            isola_etichetta = m_isola.group(1).strip() if m_isola else ""
+            emi_etichetta = m_emi.group(1).strip() if m_emi else ""
+            isola_id = id_per_label.get(isola_etichetta.casefold())
+            emi_id = id_per_label.get(emi_etichetta.casefold())
+
+            motivi = []
+            if stato_file != "ok":
+                motivi.append(f"file corporeo {stato_file}")
+            for nome, etichetta, room_id in (
+                ("Isola", isola_etichetta, isola_id),
+                ("Emi", emi_etichetta, emi_id),
+            ):
+                if not etichetta:
+                    motivi.append(f"posizione {nome} assente")
+                elif room_id is None:
+                    motivi.append(f"posizione {nome} non valida")
+
+            # 2) Matrice secondaria: assenza, errore e campi mancanti
+            #    restano distinti; nessun errore viene interpretato come {}.
+            stato_matrice = "ok"
+            matrice = {}
             try:
-                stato = json.loads(
-                    (uploads / "isola_azione_stato.json").read_text(
-                        encoding="utf-8", errors="replace"))
-                json_room = str(stato.get("room") or "")
-            except (OSError, ValueError, TypeError):
-                json_room = ""
+                testo_matrice = (uploads / "isola_azione_stato.json").read_text(
+                    encoding="utf-8")
+            except FileNotFoundError:
+                stato_matrice = "assente"
+            except (OSError, UnicodeError):
+                stato_matrice = "illeggibile"
+            else:
+                try:
+                    matrice = json.loads(testo_matrice)
+                except (ValueError, TypeError):
+                    stato_matrice = "JSON non valido"
+                if stato_matrice == "ok" and not isinstance(matrice, dict):
+                    stato_matrice = "formato non valido"
+                    matrice = {}
 
-            # 3) cio' che Isola ha dichiarato in chat
+            json_room = str(matrice.get("room") or "").strip() if stato_matrice == "ok" else ""
+            emi_room = str(matrice.get("emi_room") or "").strip() if stato_matrice == "ok" else ""
+            if stato_matrice != "ok":
+                motivi.append(f"matrice {stato_matrice}")
+            else:
+                for campo, valore, reale_id in (
+                    ("room", json_room, isola_id),
+                    ("emi_room", emi_room, emi_id),
+                ):
+                    if not valore:
+                        motivi.append(f"matrice {campo} assente")
+                    elif valore not in HOUSE_ROOM_NAMES:
+                        motivi.append(f"matrice {campo} non valida")
+                    elif reale_id and valore != reale_id:
+                        motivi.append(f"matrice {campo} {valore}")
+
+            # 3) La chat offre un indizio linguistico, non una misura fisica.
             dichiarata_id = ""
             risposta = ""
+            firma_messaggio = ""
             try:
                 ultimo = (self.ponte.latest_isola_message()
                           if self.ponte else None)
                 if ultimo:
                     risposta = str(ultimo[0] or "")
+                    firma_messaggio = str(ultimo[1] or "")
                     dichiarata_id = resolve_declared_room(risposta) or ""
             except Exception:  # noqa: BLE001
                 dichiarata_id = ""
 
-            motivi = []
-            if not reale_id:
-                motivi.append("posizione assente")
-            if dichiarata_id and dichiarata_id != reale_id:
-                motivi.append(f"dichiarata {dichiarata_id}")
-            if json_room and json_room != reale_id:
-                motivi.append(f"matrice {json_room}")
             esito = "COERENTE" if not motivi else "INCOERENZA"
-
-            firma = (esito, reale_etichetta, dichiarata_id)
+            firma = (
+                esito, stato_file, isola_etichetta, isola_id,
+                emi_etichetta, emi_id, stato_matrice, json_room, emi_room,
+                firma_messaggio, dichiarata_id,
+            )
             if getattr(self, "_ultima_posizione", None) == firma:
-                return                      # nessun cambiamento: zitto
+                return
             self._ultima_posizione = firma
 
             riga = {
                 "timestamp": datetime.now().isoformat(timespec="seconds"),
                 "esito": esito,
-                "posizione_reale": reale_etichetta or "—",
-                "posizione_dichiarata": (room_chat_label(dichiarata_id)
-                                         if dichiarata_id else "—"),
+                "stato_file_corporeo": stato_file,
+                "posizione_reale": isola_etichetta or "—",
+                "posizione_emi": emi_etichetta or "—",
+                "stato_matrice": stato_matrice,
+                "matrice_room": json_room or "—",
+                "matrice_emi_room": emi_room or "—",
+                "segnale_chat_euristico": (
+                    room_chat_label(dichiarata_id)
+                    if dichiarata_id in HOUSE_ROOM_NAMES else "—"
+                ),
+                "firma_messaggio": firma_messaggio,
                 "risposta": " ".join(risposta.split())[:300],
+                "motivo": ", ".join(motivi),
             }
-            if motivi and risposta:
-                riga["motivo"] = ", ".join(motivi)
             percorso = uploads / "isola_posizione_log.jsonl"
             self._append_jsonl_limitato(percorso, riga)
         except Exception:  # noqa: BLE001 — l'audit non deve fermare il ponte
             LOGGER.exception("Audit di posizione fallito")
-
     def tick(self) -> list:
         """Aggiorna audit e percezione; non prende decisioni sui messaggi."""
         self._audit_posizione()
