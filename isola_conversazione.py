@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.69
+version: 0.5.70
+
+0.5.70 — MEMORIA AUTOBIOGRAFICA RECENTE PER LE INIZIATIVE AFK
+  La selezione privilegia gli eventi più recenti; il contesto AFK può
+  riceverli in ordine dal più nuovo al più vecchio senza cambiare la chat.
 
 0.5.69 — BLOCCO DEI TURNI REPORT AFK
   La conversazione distingue la scelta di agire dalla narrazione e passa
@@ -781,7 +785,7 @@ class Conversazione:
         except OSError:
             return ""
 
-    def _contesto_autobiografico(self) -> str:
+    def _contesto_autobiografico(self, *, recenti_prima: bool = False) -> str:
         """Recupera ieri e oggi, garantendo spazio alle conversazioni reali."""
         oggi = datetime.now().date()
         ieri = oggi - timedelta(days=1)
@@ -854,7 +858,9 @@ class Conversazione:
             scelti: list[tuple[str, int, str]] = []
             usato = 0
             omessi = 0
-            for timestamp, indice, riga in gruppo:
+            # Seleziona dal più recente: il budget limitato non deve
+            # privilegiare gli eventi più vecchi dell'archivio.
+            for timestamp, indice, riga in reversed(gruppo):
                 costo = len(riga) + 1
                 residuo = budget - usato
                 if costo <= residuo:
@@ -908,7 +914,9 @@ class Conversazione:
             omessi_eventi = max(0, omessi_eventi - len(extra)) + omessi_extra
 
         selezionati = selezionati_chat + selezionati_eventi
-        selezionati.sort(key=lambda voce: (voce[0], voce[1]))
+        selezionati.sort(
+            key=lambda voce: (voce[0], voce[1]), reverse=recenti_prima
+        )
         corpo = "\n".join(voce[2] for voce in selezionati)
         parziale = bool(omessi_chat or omessi_eventi)
         if not selezionati:
