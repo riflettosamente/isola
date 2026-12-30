@@ -1,6 +1,18 @@
-version: 4.103.0
+version: 4.104.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.103.0 — 30-12-2026
+Versione: 4.104.0 — 30-12-2026
+==============================================================
+
+## Passaggio 209 — Luogo AFK dalla presenza corrente e pannello Azioni ampliato (30-12-2026)
+
+La UI del TAB Azioni risolve ora il luogo mostrato per una decisione AFK in modo conservativo: se `afk.luogo` contiene un luogo esplicito, questo resta prioritario; soltanto quando il campo è vuoto viene letta la presenza corporea autorevole con `leggi_presenza()` e mostrata la stanza corrente di Isola. Se la lettura fallisce o la posizione non è disponibile, resta «non specificato». La risoluzione è soltanto di presentazione: non scrive il luogo nella decisione AFK, non modifica la posizione e non interviene sul ciclo autonomo.
+
+Il pannello destro della finestra Qt passa da larghezza minima/massima 300/370 px a 360/450 px. La chat conserva il proprio limite minimo esistente e il layout continua a distribuire lo spazio residuo tra le colonne.
+
+File e versione: `isola_finestra_qt_modificato.py` 1.8.80. Snapshot sorgente: commit `355e79858bc0622c1c837b008828c922a187ffd9`.
+
+Verifiche statiche: refetch GitHub e controllo testuale della precedenza del luogo esplicito, fallback sulla presenza corporea, gestione della lettura non disponibile, dimensioni e versione. Non eseguiti `py_compile`, `ast.parse`, test automatici, prova grafica Qt o runtime Windows/LM Studio.
+
 ==============================================================
 
 ## Passaggio 208 — Matrice condivisa con scritture serializzate (30-12-2026)
