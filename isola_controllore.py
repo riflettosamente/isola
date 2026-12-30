@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.42
+version: 1.8.43
+
+1.8.43 — DETTAGLIO STATISTICO MEMORYVISION
+  Espone al dispatcher AFK un unico aggiornamento atomico dei conteggi
+  cumulativi delle nuove osservazioni pixel e delle note testuali consultate.
 
 1.8.42 — CATEGORIA ESPLICITA NEI RECORD DELLE DECISIONI AFK
   Ogni nuovo record decisione_afk conserva il codice categoria nel testo,
@@ -2799,6 +2803,16 @@ class Controllore:
             self.statistiche_afk.incrementa_azione(categoria)
         except Exception:  # noqa: BLE001 — le statistiche non governano AFK
             LOGGER.exception("Conteggio della categoria AFK non riuscito: %s", categoria)
+
+    def registra_dettagli_memoryvision_afk(
+        self, osservazioni_pixel: int = 0, note_testuali_consultate: int = 0
+    ) -> None:
+        try:
+            self.statistiche_afk.incrementa_memoryvision_dettagli(
+                osservazioni_pixel, note_testuali_consultate
+            )
+        except Exception:  # noqa: BLE001 — le statistiche non governano AFK
+            LOGGER.exception("Dettaglio statistico MemoryVision non salvato")
 
     def registra_stanza_afk(self, stanza: str) -> None:
         try:
