@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (30-12-2026)
 
 **Branch:** `main`
-**Snapshot sorgenti:** Passaggio 214, ultimo commit sorgenti `df0fcef033c6729e371a1f1fc5d44fbc13720b6e`.
+**Snapshot sorgenti:** Passaggio 214, ultimo commit sorgenti `f0ec078ed9a789a191c85120301b65ba96399622`.
 **Ultimo passaggio codice:** Passaggio 214, nuova raccolta autonoma dei dubbi con limite di 25 voci aperte.
 
 ## Passaggio 214 — Nuovo tab Dubbi e raccolta cognitiva limitata (30-12-2026)
