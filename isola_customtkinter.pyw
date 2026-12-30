@@ -3105,7 +3105,12 @@ class CicloPonte:
                 if not esito.get("azione") or not attivita:
                     return
                 completata = False
-                luogo_effettivo = ""
+                luogo_effettivo = "biblioteca" if attivita_tipo == "ricerca_web" else ""
+                ctrl.registra_decisione_afk(
+                    decisione, attivita, frase, avviata=True,
+                    motivazione=motivazione, categoria=categoria,
+                    luogo=luogo_effettivo,
+                )
                 try:
                     if attivita_tipo == "memoryvision":
                         visore = getattr(self, "_memoria_visiva", None)
@@ -3186,15 +3191,14 @@ class CicloPonte:
                         finally:
                             ctrl.esci_ricerca_web()
                     if completata:
-                        ctrl.registra_decisione_afk(
-                            decisione, attivita, frase, avviata=True,
-                            motivazione=motivazione, categoria=categoria,
-                            luogo=luogo_effettivo,
-                        )
                         ctrl.registra_categoria_afk(categoria)
                         LOGGER.info("AFK digitale completata (%s): %s", attivita_tipo, attivita[:100])
                 except Exception:
                     LOGGER.exception("Attività AFK digitale non completata (%s)", attivita_tipo)
+                finally:
+                    ctrl._aggiorna_stato_afk(
+                        "", "attività completata" if completata else "attività interrotta"
+                    )
                 return
 
             attivita_corporea_coerente = bool(
