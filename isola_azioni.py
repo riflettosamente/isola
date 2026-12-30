@@ -1,6 +1,11 @@
 """
 ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.11
-version: 0.12.11
+version: 0.12.12
+
+0.12.12 — MATRICE CONDIVISA AGGIORNATA CON TRANSAZIONI SERIALIZZATE
+  Chiusura, passaggio, aggiornamento stanza e salvataggio del residuo
+  modificano sempre la versione corrente letta dentro il lock condiviso.
+  Una matrice corrotta o illeggibile non viene sostituita con un dict vuoto.
 
 0.12.11 — RESIDUO CONDIVISO DALLA POSIZIONE AUTOREVOLE
   La stanza del residuo viene ricavata dallo stato corporeo, senza
@@ -144,7 +149,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from isola_cognitive_engine import HOUSE_ROOM_NAMES, resolve_house_room, room_chat_label
-from isola_posizioni import leggi_presenza
+from isola_posizioni import leggi_presenza, modifica_matrice
 
 # ---------------------------------------------------------------------
 # ATTIVITA' CONDIVISA — stato residuo in isola_azione_stato.json
@@ -178,23 +183,16 @@ def _leggi_matrice(percorso: Optional[Path]) -> Dict[str, Any]:
 
 
 def _scrivi_matrice(percorso: Optional[Path], dati: Dict[str, Any]) -> bool:
-    """Scrittura atomica (temp + os.replace): nessun file troncato."""
+    """Compatibilità interna: sostituisce la matrice dentro il lock comune."""
     if percorso is None:
         return False
-    try:
-        percorso.parent.mkdir(parents=True, exist_ok=True)
-        tmp = percorso.with_name(percorso.name + ".tmp")
-        tmp.write_text(json.dumps(dati, ensure_ascii=False),
-                       encoding="utf-8")
-        os.replace(tmp, percorso)
+
+    def sostituisci(corrente):
+        corrente.clear()
+        corrente.update(dati)
         return True
-    except OSError:
-        LOGGER.exception("Matrice azione non aggiornata: %s", percorso)
-        try:
-            tmp.unlink(missing_ok=True)  # noqa: F821 — defensivo
-        except (OSError, UnboundLocalError):
-            pass
-        return False
+
+    return modifica_matrice(percorso.parent, sostituisci)
 
 
 def leggi_attivita_condivisa(uploads_dir: Any) -> Dict[str, Any]:
@@ -219,60 +217,56 @@ def leggi_attivita_condivisa(uploads_dir: Any) -> Dict[str, Any]:
 
 
 def chiudi_attivita_condivisa(uploads_dir: Any, motivo: str = "") -> bool:
-    """Toglie la chiave: e' L'UNICA via di chiusura dell'attivita'.
+    """Toglie la chiave senza perdere aggiornamenti concorrenti."""
+    rimosso = {"valore": False}
 
-    Non tocca gli altri campi (room, presence, ...). Ritorna True solo
-    se qualcosa e' stato effettivamente rimosso.
-    """
-    percorso = _percorso_stato(uploads_dir)
-    if percorso is None:
-        return False
-    dati = _leggi_matrice(percorso)
-    if CHIAVE_ATTIVITA_CONDIVISA not in dati:
-        return False
-    del dati[CHIAVE_ATTIVITA_CONDIVISA]
-    ok = _scrivi_matrice(percorso, dati)
-    if ok:
+    def aggiorna(dati):
+        if CHIAVE_ATTIVITA_CONDIVISA not in dati:
+            return False
+        del dati[CHIAVE_ATTIVITA_CONDIVISA]
+        rimosso["valore"] = True
+        return True
+
+    ok = modifica_matrice(uploads_dir, aggiorna)
+    if ok and rimosso["valore"]:
         LOGGER.info("Attivita' condivisa chiusa%s",
                     (": " + motivo[:80]) if motivo else "")
-    return ok
+    return ok and rimosso["valore"]
 
 
 def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
-    """Segna come interrotta un'attività superata da un nuovo obiettivo.
+    """Segna come interrotta l'attività condivisa nella matrice corrente."""
+    modificata = {"valore": False}
+    nuova_testo = str(nuova or "").strip()[:160]
 
-    Non la dichiara conclusa: conserva il residuo e il motivo nella stessa
-    chiave persistente, ma la esclude dai contesti delle attività attive.
-    Una pausa o una semplice prosecuzione non chiamano questa funzione.
-    """
-    percorso = _percorso_stato(uploads_dir)
-    if percorso is None:
-        return False
-    dati = _leggi_matrice(percorso)
-    residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
-    if (not isinstance(residuo, dict) or not residuo
-            or residuo.get("stato") == "interrotta"):
-        return False
-    nuovo_residuo = dict(residuo)
-    momento = utc_now()
-    nuovo_residuo["stato"] = "interrotta"
-    nuovo_residuo["interrotta_il"] = momento
-    nuovo_residuo["interrotta_per"] = str(nuova or "").strip()[:160]
-    nuovo_residuo["passaggio"] = {
-        "nuova": str(nuova or "").strip()[:160],
-        "dal": momento,
-    }
-    dati[CHIAVE_ATTIVITA_CONDIVISA] = nuovo_residuo
-    ok = _scrivi_matrice(percorso, dati)
-    if ok:
+    def aggiorna(dati):
+        residuo = dati.get(CHIAVE_ATTIVITA_CONDIVISA)
+        if (not isinstance(residuo, dict) or not residuo
+                or residuo.get("stato") == "interrotta"):
+            return False
+        nuovo_residuo = dict(residuo)
+        momento = utc_now()
+        nuovo_residuo["stato"] = "interrotta"
+        nuovo_residuo["interrotta_il"] = momento
+        nuovo_residuo["interrotta_per"] = nuova_testo
+        nuovo_residuo["passaggio"] = {
+            "nuova": nuova_testo,
+            "dal": momento,
+        }
+        dati[CHIAVE_ATTIVITA_CONDIVISA] = nuovo_residuo
+        modificata["valore"] = True
+        return True
+
+    ok = modifica_matrice(uploads_dir, aggiorna)
+    if ok and modificata["valore"]:
         LOGGER.info("Attivita' condivisa: segnato il passaggio a %r",
-                    str(nuova or "")[:80])
-    return ok
+                    nuova_testo[:80])
+    return ok and modificata["valore"]
 
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.11"
+ACTION_ENGINE_VERSION = "v0.12.12"
 
 
 def utc_now() -> str:
@@ -801,30 +795,21 @@ class IsolaActionEngine:
             LOGGER.exception("Riconciliazione attività dopo il movimento fallita")
 
     def _aggiorna_matrice(self, stanza: str, *, con_emi: bool = False) -> None:
-        """Aggiorna solo "room" in isola_azione_stato.json.
-
-        Nessun campo viene cancellato: se il file non esiste o e'
-        corrotto, si riparte da un dict vuoto e si scrive solo room.
-        """
+        """Aggiorna solo room/emi_room senza sovrascrivere campi concorrenti."""
         if self.uploads_dir is None:
             return
-        percorso = self.uploads_dir / "isola_azione_stato.json"
-        try:
-            dati = (json.loads(percorso.read_text(encoding="utf-8",
-                                                   errors="replace"))
-                    if percorso.exists() else {})
-        except (OSError, ValueError, TypeError):
-            dati = {}
-        if not isinstance(dati, dict):
-            dati = {}
-        invariata = str(dati.get("room") or "") == stanza
-        emi_invariata = str(dati.get("emi_room") or "") == stanza
-        if invariata and (not con_emi or emi_invariata):
-            return                      # gia' coerente: nessuna scrittura
-        dati["room"] = stanza
-        if con_emi:
-            dati["emi_room"] = stanza
-        _scrivi_matrice(percorso, dati)
+
+        def aggiorna(dati):
+            invariata = str(dati.get("room") or "") == stanza
+            emi_invariata = str(dati.get("emi_room") or "") == stanza
+            if invariata and (not con_emi or emi_invariata):
+                return False
+            dati["room"] = stanza
+            if con_emi:
+                dati["emi_room"] = stanza
+            return True
+
+        modifica_matrice(self.uploads_dir, aggiorna)
 
     def complete_current_step(self) -> ActionEvent:
         episode = self._episode
@@ -884,20 +869,10 @@ class IsolaActionEngine:
     # advance() resta INVARIATO ed e' ancora usato da tools/test_condivisa.
 
     def _salva_attivita_condivisa(self, episode: Dict[str, Any]) -> bool:
-        """Stato residuo dell'attivita' condivisa -> isola_azione_stato.json.
-
-        Chiamato PRIMA di chiudere l'episodio (0.10.0). Regola centrale
-        di docs/VERIFICA.md sez. 2.2: la conclusione di un episodio
-        operativo NON chiude l'attivita' condivisa — qui si scrive, non
-        si toglie. La chiave la rimuove solo il Controllore.
-
-        Resta fuori se l'episodio non e' condiviso, se manca uploads_dir
-        o se la scrittura fallisce: nessun errore si propaga al motore.
-        """
+        """Salva il residuo condiviso nella matrice senza perdere altri campi."""
         if not isinstance(episode, dict) or not episode.get("condivisa"):
             return False
-        percorso = _percorso_stato(self.uploads_dir)
-        if percorso is None:
+        if self.uploads_dir is None:
             return False
         piano = list(episode.get("plan") or [])
         try:
@@ -914,15 +889,18 @@ class IsolaActionEngine:
         def _intent(p: Dict[str, Any]) -> str:
             return str((p.get("meta") or {}).get("intent") or "").strip()
 
-        # Natura dell'attivita': gli intent dei passi, in ordine, senza
-        # duplicati. Serve alla ripresa: passi con intent incompatibili
-        # con la natura non vengono ripresi (docs/VERIFICA.md sez. 2.4).
         intenti: List[str] = []
         for p in rimanenti + fatti:
             voce = _intent(p)
             if voce and voce not in intenti:
                 intenti.append(voce)
 
+        presenza = leggi_presenza(self.uploads_dir)
+        etichetta = str(presenza.isola or "").strip()
+        id_per_label = {
+            str(label).strip().casefold(): room_id
+            for room_id, label in HOUSE_ROOM_NAMES.items()
+        }
         residuo = {
             "obiettivo": str(episode.get("goal") or ""),
             "passi_fatti": [_testo(p) for p in fatti if _testo(p)],
@@ -930,21 +908,15 @@ class IsolaActionEngine:
             "intent": intenti,
             "inizio": str(episode.get("created_at") or ""),
             "ultimo": utc_now(),
+            "stanza": id_per_label.get(etichetta.casefold(), ""),
+            "stato": "attiva",
         }
-        # La stanza del residuo proviene dalla fonte autorevole. Se la
-        # posizione non è registrata o valida, resta vuota: la matrice
-        # secondaria non viene usata come fallback per inventare lo stato.
-        presenza = leggi_presenza(self.uploads_dir)
-        etichetta = str(presenza.isola or "").strip()
-        id_per_label = {
-            str(label).strip().casefold(): room_id
-            for room_id, label in HOUSE_ROOM_NAMES.items()
-        }
-        residuo["stanza"] = id_per_label.get(etichetta.casefold(), "")
-        dati = _leggi_matrice(percorso)
-        residuo["stato"] = "attiva"
-        dati[CHIAVE_ATTIVITA_CONDIVISA] = residuo
-        return _scrivi_matrice(percorso, dati)
+
+        def aggiorna(dati):
+            dati[CHIAVE_ATTIVITA_CONDIVISA] = residuo
+            return True
+
+        return modifica_matrice(self.uploads_dir, aggiorna)
 
     def _complete_episode(self) -> ActionEvent:
         episode = self._episode
