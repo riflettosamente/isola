@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.87
+version: 1.8.88
+
+1.8.88 — CONSEGNA DISTINTA DEI MATERIALI DEL GIARDINO
+  Un progetto appena avviato senza testo consultato non viene trattato
+  come materiale cognitivo rifiutato né come coda piena.
 
 1.8.87 — RICERCA WEB AFK NEL CICLO CONVERSAZIONALE
   L'attività autonoma usa Conversazione senza cronologia o persistenza chat;
@@ -2095,12 +2099,20 @@ class CicloPonte:
             def registra_e_consegna_risultato():
                 if episodio_corrente():
                     self.azioni.episode["risultato_giardino"] = risultato
-                return consegna(risultato) if callable(consegna) else None
+                if (callable(consegna)
+                        and str(risultato.get("contenuto") or "").strip()):
+                    return consegna(risultato)
+                return None
 
             esito_consegna = esegui_operazione_giardino(registra_e_consegna_risultato)
             pubblica("COMPLETATA", materiale, titolo)
             if callable(consegna):
-                if esito_consegna:
+                if not str(risultato.get("contenuto") or "").strip():
+                    LOGGER.info(
+                        "Esito del Giardino senza testo consultato: nessuna riflessione da accodare (%s)",
+                        titolo,
+                    )
+                elif esito_consegna:
                     LOGGER.info("Materiale del Giardino accodato per la successiva riflessione: %s", titolo)
                 else:
                     LOGGER.warning("Materiale letto ma non accodato: coda del Motore Cognitivo piena")
