@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.6
+version: 0.1.7
+
+0.1.7 — MOTIVO E VALUTAZIONE ESPLICITA DELLE PAGINE
+  Ogni pagina conserva il motivo espresso da Isola per la visita e una
+  valutazione successiva con l'informazione effettivamente ritenuta valida.
 
 0.1.6 — PAGINE VUOTE DISTINTE DALLE PAGINE CONSULTATE
   Una risposta HTTP formalmente riuscita ma priva di testo leggibile e
@@ -167,6 +171,10 @@ class RicercatoreWeb:
                         "titolo": p.get("titolo", ""),
                         "url": p.get("url", ""),
                         "stato": p.get("stato", ""),
+                        "motivo_visita": p.get("motivo_visita", ""),
+                        "informazione_valida": p.get("informazione_valida", ""),
+                        "valutazione": p.get("valutazione", ""),
+                        "timestamp": p.get("timestamp", ""),
                         "testo_letto": str(p.get("contenuto", ""))[:5000],
                         "immagini": [
                             {"url": i.get("url", ""), "alt": i.get("alt", ""),
@@ -217,8 +225,11 @@ class RicercatoreWeb:
             sessione["ultimo_evento"] = "RICERCA_ESEGUITA"
             return {"query": query, "fonti": fonti, "risultato": risultato}
 
-    def registra_pagina(self, url_richiesto: str, contenuto: str) -> dict[str, Any]:
+    def registra_pagina(
+        self, url_richiesto: str, contenuto: str, motivo_visita: str = ""
+    ) -> dict[str, Any]:
         url_richiesto = self._testo(url_richiesto, 2000)
+        motivo_visita = self._testo(motivo_visita, 2000)
         contenuto_integrale = str(contenuto or "").strip()
         # I riferimenti alle immagini vengono estratti prima del limite
         # applicato al testo mostrato e conservato nella scheda della pagina.
@@ -245,6 +256,11 @@ class RicercatoreWeb:
              "troppi redirect", "redirect senza destinazione")
         )
         pagina = {
+            "timestamp": self._ora(),
+            "url_richiesto": url_richiesto,
+            "motivo_visita": motivo_visita,
+            "informazione_valida": "",
+            "valutazione": "IN_ATTESA",
             "titolo": self._testo(titolo_match.group(1), 500) if titolo_match else "",
             "url": url_match.group(1).strip() if url_match else url_richiesto,
             "contenuto": contenuto,
@@ -261,6 +277,49 @@ class RicercatoreWeb:
             sessione["pagine"].append(pagina)
             sessione["ultimo_evento"] = "PAGINA_LETTA"
             return pagina
+
+    def valuta_pagina(
+        self, url: str, informazione_valida: str = "", valutazione: str = ""
+    ) -> dict[str, Any]:
+        """Registra la valutazione di Isola sulla pagina appena consultata."""
+        url = self._testo(url, 2000)
+        informazione = self._testo(informazione_valida, 6000)
+        esito = self._testo(valutazione, 40).upper()
+        esiti_ammessi = {"TROVATA", "PARZIALE", "NON_TROVATA", "NON_CONSULTABILE"}
+        if esito not in esiti_ammessi:
+            raise ValueError("Valutazione non riconosciuta.")
+        if esito in {"TROVATA", "PARZIALE"} and not informazione:
+            raise ValueError("Indica l'informazione effettivamente recuperata.")
+        with self._lock:
+            sessione = self._attiva()
+            pagina = next((
+                p for p in reversed(sessione.get("pagine", []))
+                if url.casefold() in {
+                    str(p.get("url") or "").casefold(),
+                    str(p.get("url_richiesto") or "").casefold(),
+                }
+            ), None)
+            if pagina is None:
+                raise ValueError("La pagina indicata non appartiene alla sessione attiva.")
+            if pagina.get("stato") != "CONSULTATA":
+                esito = "NON_CONSULTABILE"
+                informazione = ""
+            elif esito == "NON_CONSULTABILE":
+                raise ValueError("La pagina risulta consultata: scegli l'esito della valutazione.")
+            record = {
+                "url": pagina.get("url") or url,
+                "informazione_valida": informazione,
+                "valutazione": esito,
+                "timestamp": self._ora(),
+            }
+            self._append("PAGINA_VALUTATA", record)
+            pagina.update({
+                "informazione_valida": informazione,
+                "valutazione": esito,
+                "valutata_il": record["timestamp"],
+            })
+            sessione["ultimo_evento"] = "PAGINA_VALUTATA"
+            return dict(pagina)
 
     def registra_osservazione(self, url: str, descrizione: str) -> dict[str, Any]:
         url = self._testo(url, 2000)
