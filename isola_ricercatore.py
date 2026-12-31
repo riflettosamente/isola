@@ -260,7 +260,7 @@ class RicercatoreWeb:
             "url_richiesto": url_richiesto,
             "motivo_visita": motivo_visita,
             "informazione_valida": "",
-            "valutazione": "IN_ATTESA",
+            "valutazione": "IN_ATTESA" if pagina_riuscita else "NON_CONSULTABILE",
             "titolo": self._testo(titolo_match.group(1), 500) if titolo_match else "",
             "url": url_match.group(1).strip() if url_match else url_richiesto,
             "contenuto": contenuto,
