@@ -1,7 +1,16 @@
-# VERIFICA — Stato aggiornato (30-12-2026)
+# VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 221, sorgenti aggiornati su `main`.
-**Ultimo passaggio codice:** Passaggio 221, avvio verificato e contatori distinti MemoryVision AFK.
+**Snapshot sorgenti:** Passaggio 222, sorgenti aggiornati su `main`.
+**Ultimo passaggio codice:** Passaggio 222, correzioni di stato e chiusura della Ricerca Web.
+
+## Passaggio 222 — correttezza degli esiti e chiusura della Ricerca Web (31-12-2026)
+
+- `isola_ricercatore.py` **0.1.5**: una fonte passa a `CONSULTATA` soltanto quando la pagina ha stato `CONSULTATA`. I riferimenti immagine vengono estratti dal contenuto integrale prima del limite di 24.000 caratteri applicato al testo della pagina. Un contenuto vuoto o con esito di download/lettura negativo resta `NON_CONSULTATA`.
+- `isola_customtkinter.pyw` **1.8.86**: `ctrl.esci_ricerca_web()` viene eseguito in `finally`, anche se `concludi()` fallisce o la sessione non è più attiva. Gli errori di conclusione e di rilascio del contesto vengono registrati con stack trace.
+- `isola_finestra_qt_modificato.py` **1.8.92**: l'esplorazione distingue «Pagina letta» da «Pagina non consultata» e mostra lo stato registrato. La firma di refresh è strutturale e non serializza l'intero snapshot JSON a ogni aggiornamento.
+- Nessuna modifica alla scelta autonoma della Ricerca Web, al prompt, alla frequenza AFK, agli strumenti di ricerca o alla gestione della Biblioteca.
+- Commit sorgenti: Ricercatore `b1dc5e8e5c3cf17df5e215ea667495abe0b80cdc` e correzione regex `76a219d4bf3e8dcc9430097b5d8a94db3bb9a416`; Shell `f412d236aa8782e1531339ac90da1f99b005d3df`; Qt `4348b02fba78d28704aa4c27723789f408dd3837`.
+- Verifiche statiche testuali e refetch finale documentati dopo l'aggiornamento. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove I/O fault-injection, UI o runtime Windows/LM Studio.
 
 ## Passaggio 221 — correzione esiti e contatori MemoryVision AFK (30-12-2026)
 
