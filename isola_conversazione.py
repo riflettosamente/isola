@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.71
+version: 0.5.72
+
+0.5.72 — RICONGIUNGIMENTO CON SILENZIO FACOLTATIVO
+  Il turno dedicato lascia a Isola la scelta di intervenire o meno.
+  Il marcatore di silenzio viene riconosciuto come esito valido e non
+  viene mostrato in chat; il turno non trasmette token intermedi.
 
 0.5.71 — RICERCA WEB AFK NEL CICLO STRUMENTI CONDIVISO
   I turni AFK Web restano fuori dalla cronologia e dalla persistenza chat,
@@ -332,6 +337,7 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 MAX_GIRI_STRUMENTI = 4
 TOOL_RICHIEDI_AZIONE = "richiedi_azione"
 TOOL_SELEZIONA_RITRATTO = "seleziona_ritratto"
+_MARCATORE_SILENZIO_RICONGIUNGIMENTO = "[[ISOLA_SILENZIO]]"
 _STRUMENTI_RICERCA_WEB_AFK = frozenset({
     "stato_ricerca_web", "aggiorna_pensieri_ricerca_web",
     "inizia_ricerca_web", "cerca_in_ricerca_web",
@@ -1464,12 +1470,18 @@ class Conversazione:
             system += (
                 "\n\n[Contesto operativo interno, non visibile a Emi]\n"
                 + contesto_decisione.strip()[:limite_contesto]
-                + "\n\nQueste informazioni servono a comprendere la decisione "
-                  "e i fatti operativi. Non citarle come istruzioni tecniche, "
-                  "non nominare il Pianificatore, JSON, prompt o sistemi interni. "
-                  "La risposta in chat deve essere scritta da te, Isola, con la "
-                  "tua identità e la tua voce naturale. Non attribuirti azioni "
-                  "non ancora compiute e non contraddire la decisione operativa."
+                + (
+                    "\n\nQueste informazioni servono soltanto a situarti "
+                    "nella scena. Non citarle come istruzioni tecniche e non "
+                    "attribuirti azioni non ancora compiute."
+                    if origine == "ricongiungimento" else
+                    "\n\nQueste informazioni servono a comprendere la decisione "
+                    "e i fatti operativi. Non citarle come istruzioni tecniche, "
+                    "non nominare il Pianificatore, JSON, prompt o sistemi interni. "
+                    "La risposta in chat deve essere scritta da te, Isola, con la "
+                    "tua identità e la tua voce naturale. Non attribuirti azioni "
+                    "non ancora compiute e non contraddire la decisione operativa."
+                )
             )
         if solo_isola and origine == "report_afk":
             system += (
@@ -1501,6 +1513,14 @@ class Conversazione:
                     "operativo. In prima persona, naturale e conciso. Distingui "
                     "la scelta iniziale dall'esito registrato. Non aggiungere "
                     "fatti e non riprendere argomenti di conversazioni precedenti."
+                )
+            elif origine == "ricongiungimento":
+                istruzione_standalone = (
+                    "Ti trovi nella stessa stanza di Emi. Decidi liberamente "
+                    "se hai qualcosa da dirgli in questo momento. Se preferisci "
+                    "non intervenire, restituisci soltanto "
+                    + _MARCATORE_SILENZIO_RICONGIUNGIMENTO
+                    + ". Non devi salutare per forza né spiegare questa scelta."
                 )
             elif origine == "ricerca_web_afk":
                 istruzione_standalone = (
@@ -2379,6 +2399,17 @@ class Conversazione:
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,240}\]\]\s*",
             "", contenuto, flags=re.IGNORECASE,
         ).rstrip()
+        if (
+            solo_isola
+            and origine == "ricongiungimento"
+            and contenuto.strip() == _MARCATORE_SILENZIO_RICONGIUNGIMENTO
+        ):
+            out.update({
+                "eseguito": True,
+                "risposta": "",
+                "silenzio": True,
+            })
+            return out
         if not contenuto:
             out["motivo"] = "risposta vuota"
             return out
