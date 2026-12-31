@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.93
+version: 1.8.94
+
+1.8.94 — COMMENTI PROVENIENZA ALLINEATI AI DIECI INDICATORI
+  Aggiornata la documentazione interna del pannello PROVENIENZA.
 
 1.8.93 — DIARIO CRONOLOGICO DEI PENSIERI NELLA RICERCA WEB
   Le riflessioni sono mostrate come schede cronologiche in stile ardesia e ambra.
@@ -2161,7 +2164,7 @@ class FinestraQt(QMainWindow):
             "PENSIERI DI ISOLA", self.area_pensieri, espandi=True,
             controllo=self.interruttore_pensieri), 1)
 
-        # SEZ-04 provenienza: 9 pillole con pallino
+        # SEZ-04 provenienza: 10 pillole con pallino
         self._dot: dict[str, Pillola] = {}
         prov = QWidget()
         flow = FlowLayout(prov, 6, 6)
