@@ -1,10 +1,16 @@
-version: 4.127.0
+version: 4.128.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.127.0 — 31-12-2026
+Versione: 4.128.0 — 31-12-2026
 
 ## Correzione sintassi HTML/Python dopo il Passaggio 227
 
 `isola_finestra_qt_modificato.py` 1.8.96 corregge gli attributi `href` dei collegamenti alle pagine e alle immagini in Esplorazione. Gli attributi HTML ora usano apici singoli, così le f-string Python non richiedono escape di virgolette doppie. Controllo statico sul sorgente recuperato da GitHub; nessun `py_compile` eseguito su Windows.
+
+## Passaggio 228 — Fonti e riferimenti ordinati per valore (31-12-2026)
+
+`isola_finestra_qt_modificato.py` 1.8.97 riorganizza il pannello Fonti e riferimenti in tre sezioni condizionali: Consultate, Trovate non aperte e Immagini. Per le pagine visitate la fonte autorevole dello stato è `pagine[]`, non il solo `risultati[]`; i fallimenti sono mostrati come «Non consultabile». Gli URL finali e richiesti vengono entrambi usati per escludere dai non aperti le pagine già tentate. Le immagini mostrano caption o alt troncati e lo stato osservata/non osservata. Ogni voce ha una sola riga di metadati, dominio e stato, separatori sottili e nessuna card annidata.
+
+La modifica è limitata alla presentazione Qt; nessuna modifica al Ricercatore, ai dati persistiti o al ciclo di ricerca. Controllo statico sul sorgente e refetch GitHub `main`; non eseguiti `py_compile`, test automatici o UI/runtime Windows.
 
 ## Passaggio 227 — Diario vivo e valutazione delle pagine visitate (31-12-2026)
 
