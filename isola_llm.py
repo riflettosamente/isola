@@ -499,7 +499,7 @@ class IsolaLLM:
         # Una risposta d'errore potrebbe ripetere una data URI ricevuta:
         # non conservarne mai la parte base64 nei log.
         dettaglio = re.sub(
-            r"data:image/[^;,\\s]+;base64,[A-Za-z0-9+/=\\r\\n]+",
+            r"data:image/[^;,\s]+;base64,[A-Za-z0-9+/=\r\n]+",
             "[immagine base64 omessa]",
             str(dettaglio),
             flags=re.IGNORECASE,
