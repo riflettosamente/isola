@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.75
+version: 0.9.76
+
+0.9.76 — COERENZA DELLA PROVENIENZA WEB E CORPO
+  Una richiesta Web live senza risultato non viene sovrascritta da memoria storica;
+  l'interprete riceve criteri espliciti per riconoscere il corpo e un errore
+  dell'interprete viene distinto da un esito semantico negativo.
 
 0.9.75 — CHIUSURA ESPLICITA DELL'ESEMPIO JSON
   L'oggetto di esempio viene chiuso subito dopo i campi base quando non
@@ -5190,7 +5195,7 @@ class IsolaCognitiveEngine:
         if random.random() < 0.4:
             actions_memory = self.get_recent_actions_context()
         web_memory = ""
-        if not web_context and random.random() < 0.25:
+        if not richiesta_web and not web_context and random.random() < 0.25:
             web_memory = self.get_websearch_memory()
         provenance["azione"] = "on" if actions_memory else "off"
         if web_memory:
@@ -5566,6 +5571,11 @@ class IsolaCognitiveEngine:
                 thought_text, cancel_check, trace_context=trace_context,
                 garden_reflection=valuta_giardino,
             )
+            if interpretation is None:
+                # Nessun esito semantico: non equivale a "il pensiero non
+                # riguarda il corpo". La UI distingue l'indisponibilita'.
+                if not (cancel_check and cancel_check()):
+                    provenance["corpo"] = "warn"
             if interpretation:
                 if interpretation.get("emotion"):
                     emotion = interpretation["emotion"]
@@ -5975,6 +5985,14 @@ class Cognizione(IsolaCognitiveEngine):
             "Non conservare domande retoriche, richieste pratiche momentanee o "
             "semplici domande rivolte a Emi. Se non c'è un'incertezza autentica, "
             "usa false e stringa vuota.\n"
+            "Riconosci il corpo per significato, non per la sola presenza "
+            "dello stato corporeo nel contesto. Usa corpo=si soltanto se il "
+            "pensiero riguarda davvero il corpo di Isola: una parte, una "
+            "sensazione, un'azione biologica o una condizione fisica. "
+            "Indica in corpo_parola il riferimento concreto presente nel "
+            "pensiero. Usa corpo=no se il corpo è soltanto uno sfondo, se "
+            "viene nominato quello di un'altra persona o se il pensiero non "
+            "lo riguarda. Non dedurre sensazioni o condizioni non espresse.\n"
             "Esempi di tema: l'aroma del caffe, una foglia rossa sul ramo, la "
             "lettura di un libro."
         )
