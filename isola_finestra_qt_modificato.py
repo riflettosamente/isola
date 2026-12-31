@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.96
+version: 1.8.97
+
+1.8.97 — FONTI RAGGRUPPATE PER VALORE E STATO REALE
+  Consultate, risultati non aperti e immagini sono mostrate in sezioni distinte.
+  Lo stato delle pagine deriva da pagine[]; caption e alt descrivono le immagini.
 
 1.8.96 — CORREZIONE SINTASSI LINK HTML IN ESPLORAZIONE
   Gli attributi href dei collegamenti a pagine e immagini usano apici singoli,
@@ -4451,43 +4455,100 @@ class FinestraQt(QMainWindow):
             "<p>La sessione è iniziata. Isola non ha ancora registrato risultati.</p>"
         )
 
-        fonti = []
-        viste = set()
-        for voce in stato.get("risultati") or []:
+        # Fonti ordinate per valore: consultate, trovate ma non aperte, immagini.
+        # Le pagine[] sono la fonte autorevole per l'esito della consultazione.
+        sezioni_fonti = []
+        pagine = stato.get("pagine") or []
+        risultati = stato.get("risultati") or []
+
+        def _chiave_url_fonti(valore: Any) -> str:
+            testo = str(valore or "").strip()
+            return testo.rstrip("/").casefold() if testo else ""
+
+        def _dominio_fonte(valore: Any) -> str:
+            match = re.match(r"^https?://([^/:?#]+)", str(valore or "").strip(), re.I)
+            return (match.group(1).lower().removeprefix("www.") if match else "")
+
+        def _voce_fonte(titolo: str, url: str, metadati: str) -> str:
+            titolo_html = html.escape(titolo or url or "Fonte senza titolo")
+            url_html = html.escape(url, quote=True)
+            meta_html = html.escape(metadati)
+            if url_html:
+                collegamento = f"<a href='{url_html}' style='color:#e3e7ea;text-decoration:none'>{titolo_html}</a>"
+            else:
+                collegamento = f"<span style='color:#e3e7ea'>{titolo_html}</span>"
+            return (
+                "<div style='padding:9px 0 11px;border-bottom:1px solid #2a323c'>"
+                f"<div style='line-height:1.4'>{collegamento}</div>"
+                f"<div style='margin-top:4px;color:#aab4bd;font-size:small'>{meta_html}</div>"
+                "</div>"
+            )
+
+        def _intestazione_fonti(titolo: str, numero: int) -> str:
+            if not numero:
+                return ""
+            return (
+                "<p style='margin:17px 0 3px;color:#d7a34a;font-size:small;font-weight:600'>"
+                f"{html.escape(titolo.upper())} · {numero}</p>"
+            )
+
+        pagine_visitate = set()
+        consultate_html = []
+        for pagina in pagine:
+            url = str(pagina.get("url") or pagina.get("url_richiesto") or "").strip()
+            url_richiesto = str(pagina.get("url_richiesto") or "").strip()
+            if url:
+                pagine_visitate.add(_chiave_url_fonti(url))
+            if url_richiesto:
+                pagine_visitate.add(_chiave_url_fonti(url_richiesto))
+            stato_pagina = str(pagina.get("stato") or "").upper()
+            valutazione = str(pagina.get("valutazione") or "").upper()
+            if stato_pagina != "CONSULTATA":
+                esito = "Non consultabile"
+            else:
+                esiti = {"TROVATA": "Trovata", "PARZIALE": "Parziale", "NON_TROVATA": "Non trovata", "NON_CONSULTABILE": "Non consultabile", "IN_ATTESA": "Valutazione in attesa"}
+                esito = esiti.get(valutazione, "Valutazione non registrata")
+            dominio = _dominio_fonte(url or url_richiesto)
+            metadati = " · ".join(parte for parte in (dominio, esito) if parte)
+            consultate_html.append(_voce_fonte(str(pagina.get("titolo") or "").strip(), url or url_richiesto, metadati))
+
+        trovate_html = []
+        viste_risultati = set()
+        for voce in risultati:
             url = str(voce.get("url") or "").strip()
-            if not url or url in viste:
+            chiave = _chiave_url_fonti(url)
+            if not chiave or chiave in pagine_visitate or chiave in viste_risultati:
                 continue
-            viste.add(url)
-            titolo_fonte = html.escape(str(voce.get("titolo") or url))
-            safe_url = html.escape(url, quote=True)
-            fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>{html.escape(str(voce.get('stato') or 'TROVATA'))}</small></p>")
-        for voce in stato.get("pagine") or []:
-            url = str(voce.get("url") or "").strip()
-            if not url or url in viste:
-                continue
-            viste.add(url)
-            titolo_fonte = html.escape(str(voce.get("titolo") or url))
-            safe_url = html.escape(url, quote=True)
-            fonti.append(f"<p><a href=\"{safe_url}\">{titolo_fonte}</a><br><small>{html.escape(str(voce.get('stato') or 'consultazione registrata'))}</small></p>")
-        for pagina in stato.get("pagine") or []:
+            viste_risultati.add(chiave)
+            dominio = _dominio_fonte(url)
+            trovate_html.append(_voce_fonte(str(voce.get("titolo") or "").strip(), url, " · ".join(parte for parte in (dominio, "Non aperta") if parte)))
+
+        immagini_html = []
+        viste_immagini = set()
+        for pagina in pagine:
             for immagine in pagina.get("immagini_individuate") or []:
                 url = str(immagine.get("url") or "").strip()
-                if not url or url in viste:
+                chiave = _chiave_url_fonti(url)
+                if not chiave or chiave in viste_immagini:
                     continue
-                viste.add(url)
-                safe_url = html.escape(url, quote=True)
-                stato_immagine = (
-                    "Immagine osservata da Gemma4"
-                    if immagine.get("stato") == "OSSERVATA"
-                    else "Immagine individuata, non ancora osservata"
-                )
-                fonti.append(
-                    f"<p><a href=\"{safe_url}\">Immagine della pagina</a>"
-                    f"<br><small>{html.escape(stato_immagine)}</small></p>"
-                )
-        self.ricerca_fonti.setHtml(
-            "".join(fonti) if fonti else "<p>Nessuna fonte registrata finora.</p>"
+                viste_immagini.add(chiave)
+                descrizione = str(immagine.get("caption") or immagine.get("alt") or "").strip()
+                if len(descrizione) > 96:
+                    descrizione = descrizione[:93].rstrip() + "…"
+                if not descrizione:
+                    descrizione = _dominio_fonte(url) or "Immagine senza descrizione"
+                stato_immagine = "Osservata" if str(immagine.get("stato") or "").upper() == "OSSERVATA" else "Non osservata"
+                immagini_html.append(_voce_fonte(descrizione, url, stato_immagine))
+
+        fonti = (
+            _intestazione_fonti("Consultate", len(consultate_html)) + "".join(consultate_html)
+            + _intestazione_fonti("Trovate, non aperte", len(trovate_html)) + "".join(trovate_html)
+            + _intestazione_fonti("Immagini", len(immagini_html)) + "".join(immagini_html)
         )
+        self.ricerca_fonti.setHtml(
+            fonti if fonti else "<p>Nessuna fonte registrata finora.</p>"
+        )
+
 
     def _pagina_attivita(self, titolo: str, stanza: str,
                          descrizione: str) -> QWidget:
