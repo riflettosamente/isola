@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.9
+version: 1.10.0
+
+1.10.0 — ESPLORAZIONE WEB CON SCHEDE EDITORIALI
+  Le pagine consultate sono presentate in schede ardesia con intestazioni
+  compatte, stati leggibili, motivo distinto e informazione valida in evidenza.
+  Immagini e osservazioni restano associate alla rispettiva pagina.
 
 1.9.9 — MINIATURE WEB ROBUSTE E AGGIORNAMENTO MIRATO
   Errori di download memorizzati, cache LRU, immagini ridimensionate e
@@ -4834,9 +4839,8 @@ class FinestraQt(QMainWindow):
         else:
             barra_pensieri.setValue(posizione_precedente)
 
-        # Esplorazione: ogni pagina contiene valutazione, motivazione,
-        # informazione valida, immagini e osservazioni visive associate.
-        parti = ["<html><body style='margin:0;padding:14px 18px'>"]
+        # Esplorazione: schede editoriali compatte, con dati e associazioni invariati.
+        parti = ["<html><body style='margin:0;padding:10px 12px;background:#1d252e'>"]
         osservazioni = list(stato.get("osservazioni") or [])
         osservazioni_usate = set()
 
@@ -4847,70 +4851,109 @@ class FinestraQt(QMainWindow):
             return html.escape(str(valore or "")).replace("\n", "<br>")
 
         esiti_esplorazione = {
-            "TROVATA": ("Trovata", "#7cd4a0"),
-            "PARZIALE": ("Parziale", "#d7a34a"),
-            "NON_TROVATA": ("Non trovata", "#aab4bd"),
-            "IN_ATTESA": ("In attesa", "#aab4bd"),
-            "NON_CONSULTABILE": ("Non consultabile", "#e08a8a"),
+            "TROVATA": ("INFORMAZIONE TROVATA", "#7cd4a0", "#20392f"),
+            "PARZIALE": ("RISCONTRO PARZIALE", "#d7a34a", "#3b3020"),
+            "NON_TROVATA": ("NON TROVATA", "#aab4bd", "#303943"),
+            "IN_ATTESA": ("IN ATTESA", "#aab4bd", "#303943"),
+            "NON_CONSULTABILE": ("NON CONSULTABILE", "#e08a8a", "#422b30"),
         }
-        for indice, pagina in enumerate(stato.get("pagine") or [], 1):
+        pagine_esplorate = list(stato.get("pagine") or [])
+        if pagine_esplorate:
+            parti.append(
+                "<p style='margin:2px 2px 12px;color:#aab4bd;font-size:small'>"
+                f"{len(pagine_esplorate)} PAGINE NEL PERCORSO DI RICERCA"
+                "</p>"
+            )
+        for indice, pagina in enumerate(pagine_esplorate, 1):
             url_testo = str(pagina.get("url") or pagina.get("url_richiesto") or "").strip()
             url = html.escape(url_testo, quote=True)
             titolo_testo = str(pagina.get("titolo") or f"Pagina {indice}").strip()
             titolo = html.escape(titolo_testo)
             dominio_match = re.match(r"^https?://([^/:?#]+)", url_testo, re.I)
-            dominio = dominio_match.group(1).lower().removeprefix("www.") if dominio_match else ""
+            dominio = dominio_match.group(1).lower().removeprefix("www.") if dominio_match else "Sito web"
             stato_pagina = str(pagina.get("stato") or "NON_CONSULTATA").upper()
             valutazione = str(pagina.get("valutazione") or "IN_ATTESA").upper()
             if stato_pagina != "CONSULTATA":
-                esito, colore_esito = esiti_esplorazione["NON_CONSULTABILE"]
+                esito, colore_esito, sfondo_esito = esiti_esplorazione["NON_CONSULTABILE"]
             else:
-                esito, colore_esito = esiti_esplorazione.get(
-                    valutazione, ("In attesa", "#aab4bd")
+                esito, colore_esito, sfondo_esito = esiti_esplorazione.get(
+                    valutazione, esiti_esplorazione["IN_ATTESA"]
                 )
+            timestamp = str(
+                pagina.get("consultata_il") or pagina.get("timestamp")
+                or pagina.get("visitata_il") or ""
+            ).strip()
+            ora = ""
+            if timestamp:
+                try:
+                    data_ora = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                    if data_ora.tzinfo is not None:
+                        data_ora = data_ora.astimezone()
+                    ora = data_ora.strftime("%d/%m · %H:%M")
+                except (TypeError, ValueError, OverflowError):
+                    ora = timestamp
             intestazione = (
-                f"Pagina {indice}"
-                + (f" · {html.escape(dominio)}" if dominio else "")
-                + f" · <span style='color:{colore_esito}'>{esito}</span>"
+                f"<span style='color:#d7a34a;font-weight:600'>PAGINA {indice:02d}</span>"
+                f" &nbsp; <span style='color:#aab4bd'>{html.escape(dominio)}</span>"
+                + (f" &nbsp; <span style='color:#7f8b96'>{html.escape(ora)}</span>" if ora else "")
             )
             titolo_link = (
-                f"<a href='{url}' style='color:#e3e7ea;text-decoration:none'>{titolo}</a>"
-                if url else f"<span style='color:#e3e7ea'>{titolo}</span>"
+                f"<a href='{url}' style='color:#edf0f2;text-decoration:none'>{titolo}</a>"
+                if url else f"<span style='color:#edf0f2'>{titolo}</span>"
             )
-            motivo = _testo_esplorazione(pagina.get("motivo_visita") or "Non registrato")
+            motivo = _testo_esplorazione(pagina.get("motivo_visita") or "Motivo non registrato.")
             informazione_testo = str(pagina.get("informazione_valida") or "").strip()
             if not informazione_testo:
                 informazione_testo = (
-                    "Nessuna informazione valida: pagina non consultabile."
+                    "La pagina non è stata consultabile."
                     if stato_pagina != "CONSULTATA"
-                    else "Nessuna informazione registrata."
+                    else "Non è stata registrata un'informazione valida."
                 )
             informazione = _testo_esplorazione(informazione_testo)
             parti.append(
-                "<div style='margin:0 0 24px;padding:0 0 20px;border-bottom:1px solid #2a323c'>"
-                f"<p style='margin:0 0 7px;color:#aab4bd;font-size:small'>{intestazione}</p>"
-                f"<h3 style='margin:0 0 12px;font-size:medium;font-weight:600;line-height:1.4'>{titolo_link}</h3>"
-                "<p style='margin:0 0 4px;color:#aab4bd;font-size:small'>Motivo</p>"
-                f"<p style='margin:0 0 13px;color:#aab4bd;font-size:small;line-height:1.45'>{motivo}</p>"
-                "<div style='margin:0 0 13px;padding:10px 12px;background:#161b21'>"
-                "<p style='margin:0 0 5px;color:#aab4bd;font-size:small'>Informazione valida</p>"
-                f"<p style='margin:0;color:#e3e7ea;line-height:1.65'>{informazione}</p>"
-                "</div>"
+                "<table width='100%' cellspacing='0' cellpadding='0' "
+                "style='margin:0 0 13px;background-color:#26323d'>"
+                "<tr><td style='padding:11px 13px 9px;border-bottom:1px solid #35424e'>"
+                f"<p style='margin:0 0 7px;font-size:small'>{intestazione}</p>"
+                f"<p style='margin:0;font-size:medium;font-weight:600;line-height:1.4'>{titolo_link}</p>"
+                "</td></tr>"
+                "<tr><td style='padding:10px 13px 4px'>"
+                f"<table cellspacing='0' cellpadding='4'><tr><td bgcolor='{sfondo_esito}'>"
+                f"<span style='color:{colore_esito};font-size:small;font-weight:600'>{esito}</span>"
+                "</td></tr></table>"
+                "<p style='margin:9px 0 4px;color:#d7a34a;font-size:small;font-weight:600'>PERCHÉ È STATA VISITATA</p>"
+                f"<p style='margin:0 0 11px;color:#b9c2ca;font-size:small;line-height:1.5'>{motivo}</p>"
+                "</td></tr>"
+                "<tr><td style='padding:0 13px 13px'>"
+                "<table width='100%' cellspacing='0' cellpadding='8' "
+                "style='background-color:#202a33;border-left:3px solid #d7a34a'>"
+                "<tr><td>"
+                "<p style='margin:0 0 5px;color:#d7a34a;font-size:small;font-weight:600'>INFORMAZIONE VALIDA</p>"
+                f"<p style='margin:0;color:#edf0f2;line-height:1.55'>{informazione}</p>"
+                "</td></tr></table>"
+                "</td></tr>"
             )
+            elementi_secondari = []
             for immagine in pagina.get("immagini_individuate") or []:
+                if not isinstance(immagine, dict):
+                    continue
                 url_immagine_testo = str(immagine.get("url") or "").strip()
                 url_immagine = html.escape(url_immagine_testo, quote=True)
-                descrizione_testo = str(immagine.get("caption") or immagine.get("alt") or url_immagine_testo or "Immagine della pagina").strip()
+                descrizione_testo = str(
+                    immagine.get("caption") or immagine.get("alt")
+                    or url_immagine_testo or "Immagine della pagina"
+                ).strip()
                 descrizione = _testo_esplorazione(descrizione_testo)
                 stato_img = str(immagine.get("stato") or "").upper()
                 etichetta_img = "Osservata" if stato_img == "OSSERVATA" else "Non osservata"
+                colore_img = "#7cd4a0" if stato_img == "OSSERVATA" else "#aab4bd"
                 link_immagine = (
                     f"<a href='{url_immagine}' style='color:#d7a34a;text-decoration:none'>{descrizione}</a>"
                     if url_immagine else descrizione
                 )
-                parti.append(
-                    "<div style='margin:0 0 9px 10px;padding-left:10px;border-left:1px solid #2a323c'>"
-                    f"<p style='margin:0;color:#aab4bd;font-size:small;line-height:1.45'>{link_immagine} · {etichetta_img}</p>"
+                elementi_secondari.append(
+                    f"<p style='margin:3px 0;color:#b9c2ca;font-size:small'>"
+                    f"▸ {link_immagine} <span style='color:{colore_img}'>· {etichetta_img}</span></p>"
                 )
                 chiave_immagine = _chiave_url_esplorazione(url_immagine_testo)
                 for indice_osservazione, osservazione in enumerate(osservazioni):
@@ -4920,33 +4963,49 @@ class FinestraQt(QMainWindow):
                         continue
                     descrizione_osservazione = _testo_esplorazione(osservazione.get("descrizione") or "")
                     if descrizione_osservazione:
-                        parti.append(
-                            f"<p style='margin:5px 0 8px 12px;color:#aab4bd;font-size:small;line-height:1.5'>{descrizione_osservazione}</p>"
+                        elementi_secondari.append(
+                            f"<p style='margin:4px 0 7px 12px;color:#aab4bd;font-size:small;line-height:1.5'>"
+                            f"{descrizione_osservazione}</p>"
                         )
                     osservazioni_usate.add(indice_osservazione)
-                parti.append("</div>")
-            parti.append("</div>")
+            if elementi_secondari:
+                parti.append(
+                    "<tr><td style='padding:8px 13px 11px;border-top:1px solid #35424e'>"
+                    "<p style='margin:0 0 5px;color:#aab4bd;font-size:small;font-weight:600'>"
+                    "IMMAGINI E OSSERVAZIONI</p>"
+                    + "".join(elementi_secondari) +
+                    "</td></tr>"
+                )
+            parti.append("</table>")
 
-        # Conserva le osservazioni valide anche se non hanno un URL immagine
-        # corrispondente tra i riferimenti estratti dalle pagine.
         osservazioni_orfane = [
             (indice, voce) for indice, voce in enumerate(osservazioni)
             if indice not in osservazioni_usate
         ]
         if osservazioni_orfane:
-            parti.append("<div style='margin:0 0 12px;color:#aab4bd'>")
-            parti.append("<p style='margin:0 0 8px;color:#d7a34a;font-size:small'>Osservazioni senza riferimento immagine associato</p>")
+            parti.append(
+                "<table width='100%' cellspacing='0' cellpadding='9' "
+                "style='margin:3px 0 12px;background-color:#26323d'>"
+                "<tr><td><p style='margin:0 0 7px;color:#d7a34a;font-size:small;font-weight:600'>"
+                "ALTRE OSSERVAZIONI VISIVE</p>"
+            )
             for indice, osservazione in osservazioni_orfane:
                 url_testo = str(osservazione.get("url") or "").strip()
                 url = html.escape(url_testo, quote=True)
                 descrizione = _testo_esplorazione(osservazione.get("descrizione") or "")
-                riferimento = f"<a href='{url}' style='color:#aab4bd'>immagine originale</a>" if url else "Osservazione visiva"
-                parti.append(f"<p style='margin:0 0 10px 10px;font-size:small;line-height:1.5'>{riferimento}<br>{descrizione}</p>")
-            parti.append("</div>")
+                riferimento = f"<a href='{url}' style='color:#d7a34a'>Apri immagine originale</a>" if url else "Osservazione visiva"
+                parti.append(
+                    f"<p style='margin:0 0 8px;color:#b9c2ca;font-size:small;line-height:1.5'>"
+                    f"{riferimento}<br>{descrizione}</p>"
+                )
+            parti.append("</td></tr></table>")
         parti.append("</body></html>")
         self.ricerca_esplorazione.setHtml(
             "".join(parti) if len(parti) > 2 else
-            "<html><body style='margin:0;padding:14px 18px'><p>La sessione è iniziata. Isola non ha ancora registrato risultati.</p></body></html>"
+            "<html><body style='margin:0;padding:16px;color:#aab4bd'>"
+            "<p style='font-size:medium;color:#d7a34a'>L'esplorazione sta prendendo forma.</p>"
+            "<p>La sessione è iniziata. Isola non ha ancora registrato pagine o osservazioni.</p>"
+            "</body></html>"
         )
 
         # Fonti e riferimenti: aggrega i risultati di ricerca, distingue le

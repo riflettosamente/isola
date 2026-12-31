@@ -6142,3 +6142,10 @@ PASSAGGIO 246 — ROBUSTEZZA ANTEPRIME RICERCA WEB (31-12-2026)
 - isola_ricercatore.py 0.1.14: firma cache storico include ID e stato sessione in memoria per invalidare risultati obsoleti al reset.
 - VERIFICA.md: aggiunto Passaggio 246.
 - Verifiche statiche testuali e refetch GitHub; non eseguiti py_compile, test automatici, UI/rete Windows o JSONL runtime.
+
+
+PASSAGGIO 247 — RESTYLING PANNELLO ESPLORAZIONE WEB (31-12-2026)
+
+- isola_finestra_qt_modificato.py 1.10.0: rinnovata la sola presentazione delle pagine visitate con schede ardesia, intestazioni numerate, dominio, stato, motivo e informazione valida evidenziata in ambra. Immagini e osservazioni restano associate alla pagina; osservazioni senza corrispondenza conservate in sezione dedicata. Nessuna modifica alla logica di ricerca o ai dati registrati.
+- VERIFICA.md: aggiunto Passaggio 247.
+- Verifiche statiche testuali e refetch GitHub; non eseguiti py_compile, test automatici o UI/runtime Windows.

@@ -4898,3 +4898,9 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_finestra_qt_modificato.py` **1.9.9**: URL falliti memorizzati per la sessione UI senza scadenza durante la sessione; cache miniature LRU di 24 elementi con tracciamento delle miniature già scaricate per evitare cicli di ricaricamento dopo l'espulsione; immagine originale limitata a 2 MiB e ridotta a PNG massimo 256×256 prima della codifica; richieste concorrenti limitate a 24; confronto esplicito con `QNetworkReply.NetworkError.NoError`; timeout 10 secondi. Il completamento aggiorna esclusivamente il pannello Immagini, separato da Fonti e riferimenti. Stato di caricamento distinto dall'errore; HTML con tabelle e dimensioni immagine esplicite.
 - `isola_ricercatore.py` **0.1.14**: la firma della cache dello storico comprende anche identità e stato della sessione in memoria; il reset della sessione invalida il risultato cache precedente.
 - Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, rete/UI runtime Windows o test con JSONL reale.
+
+
+## Passaggio 247 — restyling del pannello Esplorazione Web (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.10.0**: schede editoriali per le pagine visitate, con intestazione numerata e dominio, eventuale orario disponibile, stato sintetico, motivo in secondo piano e informazione valida in evidenza. Immagini e osservazioni restano associate alla pagina; le osservazioni non abbinate sono conservate in una sezione separata. Nessuna modifica ai dati o alla logica di ricerca.
+- Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
