@@ -1,6 +1,6 @@
-version: 4.146.0
+version: 4.147.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.146.0 — 31-12-2026
+Versione: 4.147.0 — 31-12-2026
 
 ## Passaggio 242 — il tetto Web non deve bloccare Isola (31-12-2026)
 
@@ -6149,3 +6149,11 @@ PASSAGGIO 247 — RESTYLING PANNELLO ESPLORAZIONE WEB (31-12-2026)
 - isola_finestra_qt_modificato.py 1.10.0: rinnovata la sola presentazione delle pagine visitate con schede ardesia, intestazioni numerate, dominio, stato, motivo e informazione valida evidenziata in ambra. Immagini e osservazioni restano associate alla pagina; osservazioni senza corrispondenza conservate in sezione dedicata. Nessuna modifica alla logica di ricerca o ai dati registrati.
 - VERIFICA.md: aggiunto Passaggio 247.
 - Verifiche statiche testuali e refetch GitHub; non eseguiti py_compile, test automatici o UI/runtime Windows.
+
+
+## Passaggio 248 — diagnostica delle risposte HTTP rifiutate da LM Studio (31-12-2026)
+
+- `isola_llm.py` **0.2.3**: il gestore intercetta separatamente `requests.HTTPError`. Registra status HTTP, priorità della richiesta, flag streaming e dettaglio d'errore restituito dal server, con limite di 1200 caratteri. Le data URI immagine contenenti base64 vengono oscurate prima del log. Non registra il payload inviato, i prompt o il contenuto delle immagini.
+- Gli altri errori `requests.RequestException` mantengono il comportamento precedente. Nessuna modifica al formato o ai parametri della richiesta, al modello Gemma4, alla pipeline MemoryVision, ai retry o al ciclo AFK.
+- Audit del percorso: MemoryVision normalizza i file con Pillow, ma per un'immagine sorgente WEBP produce ancora WEBP e costruisce `data:image/webp;base64,...`. La richiesta passa da `IsolaLLM.interprete()` quando il worker è iniettato. La compatibilità del MIME WEBP con l'endpoint e il modello installati resta da confermare tramite il dettaglio HTTP registrato al prossimo errore.
+- Verifica statica testuale e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, test multimodali, UI o runtime Windows/LM Studio.
