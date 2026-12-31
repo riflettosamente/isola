@@ -1007,8 +1007,8 @@ class ArchivioGiardino:
         fase = str(voce.get("fase") or voce.get("stato") or "").strip().upper()
         stato = str(voce.get("stato") or "").strip().upper()
         if (
-            fase in {"INNESCO", "IDEAZIONE", "BOZZETTO", "SCRITTURA", "REVISIONE", "VALIDAZIONE", "PAUSA"}
-            or stato in {"IN_CORSO", "IN_PAUSA", "DA_RIPRENDERE"}
+            fase in {"INNESCO", "IDEAZIONE", "BOZZETTO", "BOZZA", "SCRITTURA", "REVISIONE", "VALIDAZIONE", "PAUSA"}
+            or stato in {"IN_CORSO", "IN_PAUSA", "DA_RIPRENDERE", "BOZZA", "REVISIONE"}
             or not (voce.get("archiviato") or fase in {"COMPLETATO", "COMPLETO"})
         ):
             return None
