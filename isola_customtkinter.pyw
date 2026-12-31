@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.89
+version: 1.8.90
+
+1.8.90 — CONTINUITÀ DEI RACCONTI NEL CICLO AFK
+  La scelta di proseguire trasporta l'ID del progetto fino alla lettura mirata;
+  le nuove proposte ricevono il contesto dei racconti già aperti.
 
 1.8.89 — TRACCIAMENTO DEL MOTIVO E DELLA VALUTAZIONE DELLE PAGINE WEB
   Ogni apertura registra il motivo scelto da Isola; una valutazione successiva
@@ -1454,6 +1458,7 @@ class CicloPonte:
     def _consulta_giardino_afk(
         self, episode_id: str, *, attivita: str = "", frase: str = "",
         motivazione: str = "", giardino_intento: str = "consulta",
+        giardino_racconto_id: str = "",
     ) -> None:
         """Esegue la consultazione o la creazione esplicitamente scelta nel Giardino."""
         archivio = getattr(self, "archivio_giardino", None)
@@ -2010,6 +2015,15 @@ class CicloPonte:
                 dossier = prepara_dossier(tema_dossier, fallback_ampio=True)
                 if annullata():
                     return
+                if isinstance(dossier, dict):
+                    try:
+                        dossier["progetti_aperti"] = archivio.contesto_iniziativa_afk(
+                            limite=5000
+                        )
+                    except Exception:
+                        LOGGER.exception(
+                            "Contesto dei racconti aperti non disponibile per la nuova proposta"
+                        )
                 fonti_dossier = dossier.get("fonti") if isinstance(dossier, dict) else None
                 contesto_dossier = str(dossier.get("contesto") or "").strip() if isinstance(dossier, dict) else ""
                 if not contesto_dossier or not isinstance(fonti_dossier, list) or not fonti_dossier:
@@ -2077,7 +2091,8 @@ class CicloPonte:
                 LOGGER.info("Nuovo racconto autonomo avviato: %s (%s)", titolo, identificativo)
             else:
                 risultato = archivio.consulta_materiale_testuale(
-                    episode_id=episode_id, cancel_check=annullata,
+                    episode_id=episode_id, racconto_id=giardino_racconto_id,
+                    cancel_check=annullata,
                     stato_callback=aggiorna_stato,
                     write_guard=lambda callback: esegui_operazione_giardino(callback),
                 )
@@ -3494,6 +3509,7 @@ class CicloPonte:
                     str(getattr(event, "episode_id", "") or ""),
                     attivita=attivita, frase=frase, motivazione=motivazione,
                     giardino_intento=giardino_intento,
+                    giardino_racconto_id=str(esito.get("giardino_racconto_id") or ""),
                 )
 
             if avviata and isinstance(getattr(self.azioni, "episode", None), dict):
