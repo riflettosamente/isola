@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.93
+version: 1.8.94
+
+1.8.94 — ESITO SPECIFICO DELLA RICERCA WEB AFK
+  Mantiene la classificazione di ricerca senza conclusione esplicita anche
+  quando il valore iniziale dello stato è già impostato come non completato.
 
 1.8.93 — DECISIONI E RESOCONTI DELLE ATTIVITÀ DIGITALI AFK
   Registra anche le scelte senza iniziativa; assegna un ID episodio alle
@@ -3364,6 +3368,7 @@ class CicloPonte:
                                 episodio_movimento = getattr(self.azioni, "episode", None)
                                 if (not isinstance(episodio_movimento, dict)
                                         or str(episodio_movimento.get("id") or "") != id_movimento):
+                                    stato_finale = "spostamento verso la Biblioteca interrotto"
                                     return
                                 stato_movimento = str(episodio_movimento.get("status") or "")
                                 if stato_movimento in ("COMPLETATO", "ANNULLATO"):
@@ -3430,7 +3435,7 @@ class CicloPonte:
                                 f"esito obiettivo: {str(stato_ricerca.get('esito_obiettivo') or 'non registrato')[:240]}; "
                                 f"nuova pista: {str(stato_ricerca.get('nuova_pista') or 'nessuna')[:240]}."
                             )
-                            if not completata and stato_finale == "attività completata":
+                            if not completata and stato_finale == "attività non completata":
                                 stato_finale = (
                                     "ricerca conclusa senza risposta"
                                     if conclusione_esplicita

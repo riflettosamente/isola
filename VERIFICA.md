@@ -6,10 +6,11 @@
 ## Passaggio 254 — decisioni AFK coerenti e resoconti digitali persistenti (31-12-2026)
 
 - `isola_pianificatore.py` **0.19.14**: quando `azione=false`, la categoria descrive la scelta non operativa (riposo, nessuna iniziativa o mantenimento condiviso) e non viene sovrascritta dal tipo digitale eventualmente rimasto nel JSON.
-- `isola_customtkinter.pyw` **1.8.93**: registra sempre le decisioni senza iniziativa prima di uscire dal dispatch, anche se il tipo residuo è Ricerca Web o MemoryVision. Ogni attività digitale riceve un ID episodio univoco, condiviso tra decisione, resoconto e stato UI. Il completamento, l'assenza di risultati pertinenti, l'interruzione e gli errori vengono conservati nello storico.
+- `isola_customtkinter.pyw` **1.8.94**: registra sempre le decisioni senza iniziativa prima di uscire dal dispatch, anche se il tipo residuo è Ricerca Web o MemoryVision. Ogni attività digitale riceve un ID episodio univoco, condiviso tra decisione, resoconto e stato UI. Il completamento, l'assenza di risultati pertinenti, l'interruzione e gli errori vengono conservati nello storico.
 - `isola_controllore.py` **1.8.46**: aggiunge la registrazione SQLite dei resoconti digitali con origine `azione`, ID episodio, obiettivo, categoria ed esito del servizio. Non viene creato o simulato un episodio nel motore delle azioni fisiche.
 - `isola_finestra_qt_modificato.py` **1.10.2**: il TAB AZIONI mostra etichette neutrali per pausa, nessuna iniziativa e mantenimento condiviso, senza il fallback «in attesa della prima decisione».
 - Il contesto corporeo persistente non viene chiuso automaticamente: resta un dato del mondo distinto dalle decisioni AFK. Nessuna modifica a posizioni o stato corporeo.
+- La chiusura della Ricerca Web conserva anche l'esito specifico quando manca una conclusione esplicita; un movimento verso la Biblioteca sostituito o interrotto viene registrato come tale.
 - Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, test SQLite runtime, LM Studio/Gemma4 o UI/Windows.
 
 ## Passaggio 253 — robustezza dei risultati non-dizionario nella Ricerca Web AFK (31-12-2026)
