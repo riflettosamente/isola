@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.2
+version: 1.9.3
+
+1.9.3 — CORREZIONE FORMATTAZIONE DEI PENSIERI ESPANSI
+  I campi del pensiero tornano separati da veri a capo e vengono
+  convertiti in HTML sicuro prima della visualizzazione.
 
 1.9.2 — FINESTRE ESPANDIBILI NEL DIARIO DI RICERCA
   Ogni pensiero mostra orario e anteprima cliccabili; l’apertura rivela
@@ -4566,6 +4570,7 @@ class FinestraQt(QMainWindow):
             )
             if not testo:
                 continue
+            testo_html = html.escape(testo).replace("\\n", "<br>")
             chiave = (vista_id, indice)
             aperto = chiave in aperti
             anteprima = " ".join(testo.split())
@@ -4574,7 +4579,7 @@ class FinestraQt(QMainWindow):
             freccia = "▾" if aperto else "▸"
             contenuto = (
                 f"<div style='padding:9px 11px;color:#e3e7ea;line-height:1.3'>"
-                f"{html.escape(testo).replace(chr(10), '<br>')}</div>"
+                f"{testo_html}</div>"
                 if aperto else
                 f"<div style='padding:7px 11px;color:#aab5c0;line-height:1.3'>"
                 f"{html.escape(anteprima)}</div>"
