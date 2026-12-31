@@ -1,5 +1,26 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 226, correzione della provenienza dei Pensieri di Isola.
+**Ultimo passaggio codice:** Passaggio 226.
+
+## Passaggio 226 — provenienza coerente e conservazione della coda Pensieri (31-12-2026)
+
+- `isola_cognitive_engine.py` **0.9.76**:
+  - Una richiesta Web live senza snippet non viene più sovrascritta da una vecchia ricerca recuperata casualmente. La memoria Web storica entra nel prompt soltanto quando non esiste una richiesta live.
+  - Il prompt dell'interprete chiarisce quando `corpo=si` è appropriato: deve riguardare semanticamente il corpo di Isola, non basta che lo stato corporeo compaia come sfondo nel contesto. Richiede un riferimento concreto e vieta deduzioni non espresse.
+  - Se l'interprete semantico non restituisce un risultato, `corpo` diventa `warn` (salvo annullamento), non `off`: indisponibilità tecnica e assenza di riferimento corporeo restano distinte.
+- `isola_controllore.py` **1.8.45**: un pensiero generato e salvato viene accodato se i Pensieri sono ancora abilitati, anche se Giardino o Ricerca Web sono nel frattempo operativi. `svuota_pensieri()` continua a impedire la visualizzazione e il consumo durante tali attività; i pensieri tornano disponibili dopo l'uscita. La disattivazione manuale continua a impedire l'accodamento e a svuotare la coda.
+- `isola_customtkinter.pyw` **1.8.88**: un esito `RACCONTO_AVVIATO` privo di testo consultato non viene inviato alla coda dei materiali da riflettere. Il log distingue questo caso dalla coda realmente piena; i materiali testuali consultati continuano a essere consegnati come prima.
+- `isola_finestra_qt_modificato.py` **1.8.94**: commento del pannello PROVENIENZA aggiornato da nove a dieci indicatori.
+- Restano invariati focus, probabilità di recupero delle azioni e della memoria Web storica, struttura dei dieci indicatori e significato degli altri tag. Nessun nuovo archivio o sistema parallelo.
+
+**Commit sorgenti:** Motore Cognitivo `7e73787cb9baa98702fe8760a2db8dc346c075cb`; Controllore `07581598bde257cc56c510ae1850a0632a11790d`; Shell `89fa230a69140d3d762754e2a57e76a5e7e00a6f`; UI Qt `8b1a51deb4b614e98953044f0a177ba265ed2712`.
+
+**Verifiche statiche:** refetch finale dei quattro sorgenti da GitHub `main`; controllati i gate Web live/storico, i tre esiti del riconoscimento corporeo, la distinzione tra progetto avviato e materiale consultato, l'accodamento condizionato ai Pensieri abilitati e il blocco del drenaggio durante Giardino/Ricerca Web. Nessuna modifica alle probabilità o al focus.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, prove runtime con LM Studio/Gemma4, UI Qt o test di concorrenza su Windows. La classificazione semantica del corpo e la resa effettiva dei badge richiedono runtime per essere confermate.
+
+
 **Snapshot sorgenti:** Passaggio 225, ricongiungimento spontaneo con silenzio facoltativo.
 **Ultimo passaggio codice:** Passaggio 225.
 
