@@ -50,6 +50,8 @@ class RicercatoreWeb:
         self.archivio = Path(archivio)
         self._lock = threading.RLock()
         self._sessione: dict[str, Any] | None = None
+        self._firma_storico: tuple[int, int] | None = None
+        self._cache_storico: list[dict[str, Any]] = []
 
     @staticmethod
     def _ora() -> str:
@@ -155,6 +157,13 @@ class RicercatoreWeb:
             massimo = max(1, min(int(limite), 100))
         except (TypeError, ValueError):
             massimo = 15
+        try:
+            stat_archivio = self.archivio.stat()
+            firma_archivio = (stat_archivio.st_mtime_ns, stat_archivio.st_size)
+        except OSError:
+            return []
+        if firma_archivio == self._firma_storico:
+            return self._cache_storico[:massimo]
         sessioni: dict[str, dict[str, Any]] = {}
         try:
             with self.archivio.open("r", encoding="utf-8") as file:
@@ -275,7 +284,9 @@ class RicercatoreWeb:
             for voce in risultati:
                 voce.pop("avviata", None)
             risultati.sort(key=lambda voce: str(voce.get("iniziata_il") or ""))
-            return risultati[-massimo:][::-1]
+            self._cache_storico = risultati[::-1]
+            self._firma_storico = firma_archivio
+            return self._cache_storico[:massimo]
         except OSError:
             return []
 
