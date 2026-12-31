@@ -1,6 +1,13 @@
-version: 4.136.0
+version: 4.137.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.136.0 — 31-12-2026
+Versione: 4.137.0 — 31-12-2026
+
+## Passaggio 237 — correzione formattazione dei pensieri espansi
+
+La composizione dei testi nel Diario Web espandibile è corretta: motivazione, domande e utilizzo vengono uniti con veri caratteri di nuova riga e poi convertiti in HTML escaped, conservando gli a capo nel pensiero aperto. La correzione non cambia il comportamento delle schede, l’anteprima, la gestione per sessione o il TAB Esplorazione.
+
+Modifiche: `isola_finestra_qt_modificato.py` 1.9.3. Documentazione: `VERIFICA.md` Passaggio 237; `ANALISI_riutilizzo_cervello.txt` 4.137.0. Verifiche statiche testuali e refetch GitHub `main`; non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
+
 
 ## Passaggio 236 — finestre espandibili nel Diario di Ricerca
 
