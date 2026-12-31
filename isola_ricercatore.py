@@ -144,6 +144,133 @@ class RicercatoreWeb:
             sessione["ultimo_evento"] = "PENSIERO_AGGIORNATO"
             return self.snapshot()
 
+    def storico(self, limite: int = 15) -> list[dict[str, Any]]:
+        """Ricostruisce le sessioni persistite senza modificare lo stato operativo."""
+        try:
+            massimo = max(1, min(int(limite), 100))
+        except (TypeError, ValueError):
+            massimo = 15
+        sessioni: dict[str, dict[str, Any]] = {}
+        try:
+            with self.archivio.open("r", encoding="utf-8") as file:
+                for riga in file:
+                    try:
+                        record = json.loads(riga)
+                    except (json.JSONDecodeError, TypeError):
+                        continue
+                    if not isinstance(record, dict):
+                        continue
+                    if record.get("record_type") != "ricerca_web_event":
+                        continue
+                    session_id = self._testo(record.get("session_id"), 128)
+                    evento = self._testo(record.get("event_type"), 80)
+                    dati = record.get("data")
+                    if not session_id or not evento or not isinstance(dati, dict):
+                        continue
+                    timestamp = self._testo(record.get("timestamp"), 80)
+                    sessione = sessioni.get(session_id)
+                    if sessione is None:
+                        sessione = {
+                            "id": session_id, "stato": "INTERROTTA",
+                            "iniziata_il": timestamp, "conclusa_il": "",
+                            "motivazione": "", "domande": "", "utilizzo": "",
+                            "stanza": "Biblioteca", "pensieri": [],
+                            "ricerche": [], "risultati": [], "pagine": [],
+                            "osservazioni": [], "ultimo_evento": "",
+                        }
+                        sessioni[session_id] = sessione
+                    sessione["ultimo_evento"] = evento
+                    if evento == "RICERCA_AVVIATA":
+                        sessione["iniziata_il"] = timestamp or sessione["iniziata_il"]
+                        sessione["stato"] = "INTERROTTA"
+                        sessione["motivazione"] = self._testo(dati.get("motivazione"), 2000)
+                        sessione["domande"] = self._testo(dati.get("domande"), 3000)
+                        sessione["utilizzo"] = self._testo(
+                            dati.get("utilizzo") or dati.get("utilizzo_previsto"), 2000
+                        )
+                        sessione["stanza"] = self._testo(dati.get("stanza"), 80) or "Biblioteca"
+                        sessione["pensieri"].append({
+                            "timestamp": timestamp,
+                            "motivazione": sessione["motivazione"],
+                            "domande": sessione["domande"],
+                            "utilizzo": sessione["utilizzo"],
+                        })
+                    elif evento == "PENSIERO_AGGIORNATO":
+                        pensiero = {
+                            "timestamp": timestamp,
+                            "motivazione": self._testo(dati.get("motivazione"), 2000),
+                            "domande": self._testo(dati.get("domande"), 3000),
+                            "utilizzo": self._testo(dati.get("utilizzo"), 2000),
+                        }
+                        sessione["pensieri"].append(pensiero)
+                        for campo in ("motivazione", "domande", "utilizzo"):
+                            if pensiero[campo]:
+                                sessione[campo] = pensiero[campo]
+                    elif evento == "RICERCA_ESEGUITA":
+                        ricerca = dict(dati)
+                        ricerca["timestamp"] = timestamp or ricerca.get("timestamp", "")
+                        fonti = ricerca.get("fonti")
+                        if not isinstance(fonti, list):
+                            fonti = []
+                        sessione["ricerche"].append(ricerca)
+                        sessione["risultati"].extend(
+                            dict(voce) for voce in fonti if isinstance(voce, dict)
+                        )
+                    elif evento == "PAGINA_LETTA":
+                        pagina = dict(dati)
+                        pagina.setdefault("timestamp", timestamp)
+                        pagina.setdefault("immagini_individuate", [])
+                        pagina.setdefault("valutazione", (
+                            "IN_ATTESA" if pagina.get("stato") == "CONSULTATA"
+                            else "NON_CONSULTABILE"
+                        ))
+                        sessione["pagine"].append(pagina)
+                        if pagina.get("stato") == "CONSULTATA":
+                            url_pagina = pagina.get("url")
+                            for fonte in sessione["risultati"]:
+                                if fonte.get("url") == url_pagina:
+                                    fonte["stato"] = "CONSULTATA"
+                    elif evento == "PAGINA_VALUTATA":
+                        url = self._testo(dati.get("url"), 2000).casefold()
+                        pagina = next((
+                            voce for voce in reversed(sessione["pagine"])
+                            if url and url in {
+                                str(voce.get("url") or "").casefold(),
+                                str(voce.get("url_richiesto") or "").casefold(),
+                            }
+                        ), None)
+                        if pagina is not None:
+                            pagina["informazione_valida"] = self._testo(
+                                dati.get("informazione_valida"), 6000
+                            )
+                            pagina["valutazione"] = self._testo(
+                                dati.get("valutazione"), 40
+                            ).upper() or "IN_ATTESA"
+                            pagina["valutata_il"] = timestamp
+                    elif evento == "IMMAGINE_ANALIZZATA":
+                        osservazione = dict(dati)
+                        osservazione.setdefault("stato", "OSSERVATA")
+                        sessione["osservazioni"].append(osservazione)
+                        url = self._testo(osservazione.get("url"), 2000)
+                        for pagina in reversed(sessione["pagine"]):
+                            trovata = False
+                            for immagine in pagina.get("immagini_individuate") or []:
+                                if isinstance(immagine, dict) and immagine.get("url") == url:
+                                    immagine["stato"] = "OSSERVATA"
+                                    trovata = True
+                                    break
+                            if trovata:
+                                break
+                    elif evento == "RICERCA_CONCLUSA":
+                        sessione["stato"] = "CONCLUSA"
+                        sessione["conclusa_il"] = timestamp
+                        sessione["motivo_conclusione"] = self._testo(dati.get("motivo"), 1000)
+            risultati = list(sessioni.values())
+            risultati.sort(key=lambda voce: str(voce.get("iniziata_il") or ""))
+            return risultati[-massimo:][::-1]
+        except OSError:
+            return []
+
     def riepilogo(self) -> dict[str, Any]:
         """Restituisce il contesto compatto necessario a riprendere la sessione."""
         with self._lock:
