@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 248, diagnostica delle risposte HTTP rifiutate da LM Studio.
-**Ultimo passaggio codice:** Passaggio 248.
+**Snapshot sorgenti:** Passaggio 249, distinzione tra informazione valida ed esito della consultazione Web.
+**Ultimo passaggio codice:** Passaggio 249.
 
 ## Passaggio 241 — tetto di 10 racconti e 10 ricerche con pulizia selettiva (31-12-2026)
 
@@ -4912,3 +4912,10 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - L'intervento è diagnostico: non modifica payload, prompt, modello, codifica delle immagini, retry o comportamento AFK. Le richieste rifiutate continuano a restituire `None`.
 - Audit MemoryVision: `_encode_image()` conserva il formato WEBP per le immagini WEBP; il payload usa una data URI `image/webp`. Il percorso AFK passa dal worker unico tramite `llm.interprete()`. Questo è un punto da verificare alla luce del messaggio concreto di LM Studio, non una causa ancora dimostrata.
 - Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, prove multimodali, UI o runtime Windows/LM Studio.
+
+
+## Passaggio 249 — distinzione tra informazione valida ed esito della consultazione Web (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.10.1**: nelle schede Esplorazione, le pagine non consultabili mostrano il riquadro `ESITO DELLA CONSULTAZIONE`, con testo e bordo rosso. Solo le pagine effettivamente consultate mostrano `INFORMAZIONE VALIDA`. Se una pagina consultata non contiene un'informazione registrata, la UI mostra `NESSUNA INFORMAZIONE VALIDA REGISTRATA`.
+- Nessuna modifica ai dati del Ricercatore Web, alla consultazione delle pagine o alle valutazioni; intervento limitato alla presentazione.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
