@@ -4538,7 +4538,7 @@ class FinestraQt(QMainWindow):
             cache[url_testo] = cache.pop(url_testo)
             return False
         errori = getattr(self, "_errori_anteprime_ricerca_web", None)
-        if errori is None:
+        if not isinstance(errori, set):
             errori = set()
             self._errori_anteprime_ricerca_web = errori
         if url_testo in errori:
@@ -4618,7 +4618,7 @@ class FinestraQt(QMainWindow):
                 getattr(self, "_richieste_anteprime_ricerca_web", set()).discard(chiave)
                 if not riuscita:
                     errori = getattr(self, "_errori_anteprime_ricerca_web", None)
-                    if errori is None:
+                    if not isinstance(errori, set):
                         errori = set()
                         self._errori_anteprime_ricerca_web = errori
                     errori.add(url_testo)
@@ -4648,7 +4648,10 @@ class FinestraQt(QMainWindow):
                 immagini.append((url_testo, immagine))
         righe = []
         cache = getattr(self, "_cache_anteprime_ricerca_web", {})
-        errori = getattr(self, "_errori_anteprime_ricerca_web", set())
+        errori = getattr(self, "_errori_anteprime_ricerca_web", None)
+        if not isinstance(errori, set):
+            errori = set()
+            self._errori_anteprime_ricerca_web = errori
         caricate = getattr(self, "_anteprime_caricate_ricerca_web", set())
         richieste = getattr(self, "_richieste_anteprime_ricerca_web", set())
         celle = []
