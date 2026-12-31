@@ -171,7 +171,7 @@ class RicercatoreWeb:
                     sessione = sessioni.get(session_id)
                     if sessione is None:
                         sessione = {
-                            "id": session_id, "stato": "INTERROTTA",
+                            "id": session_id, "avviata": False, "stato": "INTERROTTA",
                             "iniziata_il": timestamp, "conclusa_il": "",
                             "motivazione": "", "domande": "", "utilizzo": "",
                             "stanza": "Biblioteca", "pensieri": [],
@@ -181,6 +181,7 @@ class RicercatoreWeb:
                         sessioni[session_id] = sessione
                     sessione["ultimo_evento"] = evento
                     if evento == "RICERCA_AVVIATA":
+                        sessione["avviata"] = True
                         sessione["iniziata_il"] = timestamp or sessione["iniziata_il"]
                         sessione["stato"] = "INTERROTTA"
                         sessione["motivazione"] = self._testo(dati.get("motivazione"), 2000)
@@ -265,7 +266,9 @@ class RicercatoreWeb:
                         sessione["stato"] = "CONCLUSA"
                         sessione["conclusa_il"] = timestamp
                         sessione["motivo_conclusione"] = self._testo(dati.get("motivo"), 1000)
-            risultati = list(sessioni.values())
+            risultati = [voce for voce in sessioni.values() if voce.get("avviata")]
+            for voce in risultati:
+                voce.pop("avviata", None)
             risultati.sort(key=lambda voce: str(voce.get("iniziata_il") or ""))
             return risultati[-massimo:][::-1]
         except OSError:
