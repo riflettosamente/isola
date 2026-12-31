@@ -1,7 +1,19 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 230, storico persistente Ricerca Web.
-**Ultimo passaggio codice:** Passaggio 230.
+**Snapshot sorgenti:** Passaggio 231, riduzione delle ripetizioni nel prompt conversazionale.
+**Ultimo passaggio codice:** Passaggio 231.
+
+## Passaggio 231 — riduzione delle ripetizioni nel prompt conversazionale (31-12-2026)
+
+- `isola_conversazione.py` **0.5.74**: `_contesto_autobiografico()` esclude le battute già presenti nella finestra di `storia()`, identificandole tramite timestamp, ruolo e testo. Restano disponibili le battute precedenti alla finestra e gli eventi interni di azione/decisione AFK. Il recupero autobiografico viene costruito dopo la finestra chat, senza modificare SQLite.
+- Il payload chat imposta `repeat_penalty=1.0`, valore neutro documentato da LM Studio, per non applicare una penalità implicita alle parole riutilizzate. La documentazione LM Studio descrive il parametro come opzionale e specifica che 1 equivale a nessuna penalità.
+- Le istruzioni autobiografiche e il prompt del recupero mnemonico sono stati compattati, conservando la distinzione tra record verificati, fonti non consultate, conversazioni storiche e registrazioni interne. Le regole specifiche su stato corporeo, posizione, presenza, azioni e visione restano separate.
+- I messaggi assistant che precedono una tool call ora hanno `content: None`; le tool call e i relativi ID restano invariati. La cronologia conserva `ts` internamente per il confronto, ma lo rimuove dai dizionari inviati in `messages`.
+- Nessuna modifica a `isola_llm.py`, streaming SSE, UI Qt, SQLite, ponte chat o strumenti.
+
+File e versioni: `isola_conversazione.py` **0.5.74**. Commit sorgente: `024cf38f2863df8c9e6da1d2e2693bfd97ba7d96`.
+
+Verifiche statiche testuali sul sorgente e refetch GitHub `main`. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di compatibilità tool-call con LM Studio, UI o runtime Windows/Gemma4.
 
 ## Passaggio 230 — storico persistente della Ricerca Web (31-12-2026)
 
