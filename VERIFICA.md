@@ -1,7 +1,17 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 231, riduzione delle ripetizioni nel prompt conversazionale.
-**Ultimo passaggio codice:** Passaggio 231.
+**Snapshot sorgenti:** Passaggio 232, continuità autoriale dei racconti nel ciclo AFK.
+**Ultimo passaggio codice:** Passaggio 232.
+
+## Passaggio 232 — continuità autoriale dei racconti nel ciclo AFK (31-12-2026)
+
+- `isola_pianificatore.py` **0.19.13**: aggiunge l'intento `prosegui_racconto` e il campo strutturato `giardino_racconto_id`. Il planner deve indicare l'ID esatto di un progetto presente nel contesto; `sanitize_afk()` verifica il formato e rifiuta una scelta di prosecuzione priva di ID. Gli altri intenti non trasportano un ID residuo. Il contesto del Giardino ricevuto dal planner passa da 1.000 a 8.000 caratteri.
+- `isola_giardino.py` **1.48.0**: `contesto_iniziativa_afk()` espone tutti i racconti attivi, con ID, titolo, fase, eventuale revisione pendente e punto di ripresa sintetico. I progetti in REVISIONE/SCRITTURA/VALIDAZIONE vengono elencati prima dei BOZZETTO, senza imporre una priorità decisionale. `consulta_materiale_testuale(racconto_id=...)` restringe la lettura al progetto scelto; se l'ID non corrisponde a un racconto attivo, non ripiega su un altro materiale casuale. La consultazione libera conserva la selezione casuale precedente.
+- `isola_customtkinter.pyw` **1.8.90**: propaga l'ID dalla decisione AFK al worker e all'Archivio. Quando prepara un nuovo progetto, aggiunge al dossier il riepilogo dei racconti aperti.
+- `isola_cognitive_engine.py` **0.9.77**: la proposta di un nuovo racconto riceve il contesto dei progetti aperti e lo considera senza bloccare nuove opere su temi vicini; la distinzione narrativa resta una decisione creativa di Isola.
+- Nessuna modifica ai manoscritti, alle versioni esistenti, alle note di Emi, alle regole di scrittura o alla consultazione libera. Nessuna deduplicazione automatica dei titoli o dei temi.
+
+Verifiche statiche testuali e refetch GitHub `main` dei quattro sorgenti e dei due documenti. Non eseguiti `py_compile`, `ast.parse`, test automatici, test AFK reale, UI o runtime Windows/LM Studio/Gemma4.
 
 ## Passaggio 231 — riduzione delle ripetizioni nel prompt conversazionale (31-12-2026)
 
