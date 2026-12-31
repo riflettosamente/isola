@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.91
+version: 1.8.92
+
+1.8.92 — CONTINUITÀ DELLA RICERCA WEB E RISPOSTE COMPATTE
+  Gli strumenti restituiscono riepiloghi limitati, conservano l'obiettivo iniziale,
+  consentono il recupero mirato di una pagina e registrano esito e nuove piste.
 
 1.8.90 — CONTINUITÀ DEI RACCONTI NEL CICLO AFK
   La scelta di proseguire trasporta l'ID del progetto fino alla lettura mirata;
@@ -4095,9 +4099,27 @@ def costruisci(
                 except Exception:
                     ctrl.esci_ricerca_web()
                     raise
-                return json.dumps(stato, ensure_ascii=False)
+                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
             except Exception as errore:
                 return f"Impossibile avviare la ricerca web: {type(errore).__name__}: {errore}"
+
+        def _con_ancora_ricerca_web(risultato: str) -> str:
+            """Aggiunge una sola àncora breve ai risultati degli strumenti di esplorazione."""
+            stato = _ricercatore_web.riepilogo()
+            promemoria = (
+                "[Promemoria Ricerca Web] Obiettivo iniziale: "
+                + str(stato.get("motivazione_iniziale") or "")[:240]
+                + " | Domanda attuale: "
+                + str(stato.get("domande") or "")[:240]
+            )
+            try:
+                dati = json.loads(risultato)
+                if isinstance(dati, dict):
+                    dati["promemoria_ricerca"] = promemoria
+                    return json.dumps(dati, ensure_ascii=False)
+            except (TypeError, json.JSONDecodeError):
+                pass
+            return str(risultato or "") + "\n\n" + promemoria
 
         def _cerca_in_ricerca_web(query: str, site_filter: str = "",
                                   depth: int = 3) -> str:
@@ -4108,7 +4130,7 @@ def costruisci(
                 # avviene soltanto dopo aver ragionato sulla pagina precedente.
                 risultato = _vw.search_web(query, site_filter, 1, False)
                 _ricercatore_web.registra_ricerca(query, risultato)
-                return risultato
+                return _con_ancora_ricerca_web(risultato)
             except Exception as errore:
                 return f"Ricerca web non riuscita: {type(errore).__name__}: {errore}"
 
@@ -4125,22 +4147,24 @@ def costruisci(
                         return "Questa pagina è già stata consultata. Valuta il risultato e scegli una pagina diversa."
                 risultato = _vw.read_web_page(url, max_chars)
                 _ricercatore_web.registra_pagina(url, risultato, motivo_visita)
-                return risultato
+                return _con_ancora_ricerca_web(risultato)
             except Exception as errore:
                 return f"Lettura della pagina non riuscita: {type(errore).__name__}: {errore}"
 
         def _valuta_pagina_ricerca_web(
-            url: str, informazione_valida: str = "", valutazione: str = ""
+            url: str, informazione_valida: str = "", valutazione: str = "",
+            riferimento: str = "",
         ) -> str:
             try:
                 pagina = _ricercatore_web.valuta_pagina(
-                    url, informazione_valida, valutazione
+                    url, informazione_valida, valutazione, riferimento
                 )
-                return json.dumps({
+                return _con_ancora_ricerca_web(json.dumps({
                     "url": pagina.get("url"),
                     "valutazione": pagina.get("valutazione"),
                     "informazione_valida": pagina.get("informazione_valida", ""),
-                }, ensure_ascii=False)
+                    "riferimento_obiettivo": pagina.get("riferimento_obiettivo", ""),
+                }, ensure_ascii=False))
             except Exception as errore:
                 return f"Valutazione della pagina non riuscita: {type(errore).__name__}: {errore}"
 
@@ -4161,21 +4185,27 @@ def costruisci(
                 stato = _ricercatore_web.aggiorna_pensieri(
                     motivazione, domande, utilizzo
                 )
-                return json.dumps({
+                return _con_ancora_ricerca_web(json.dumps({
                     "stato": stato.get("stato"),
-                    "pensieri": stato.get("pensieri", []),
+                    "pensieri": (stato.get("pensieri") or [])[-3:],
                     "ultimo_evento": stato.get("ultimo_evento"),
-                }, ensure_ascii=False)
+                }, ensure_ascii=False))
             except Exception as errore:
                 return f"Aggiornamento dei pensieri non riuscito: {type(errore).__name__}: {errore}"
 
-        def _stato_ricerca_web() -> str:
+        def _stato_ricerca_web(url: str = "") -> str:
             try:
-                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
+                return json.dumps(
+                    _ricercatore_web.riepilogo(
+                        includi_testo_pagine=bool(str(url or "").strip()),
+                        url_pagina=url,
+                    ),
+                    ensure_ascii=False,
+                )
             except Exception as errore:
                 return f"Stato della ricerca non disponibile: {type(errore).__name__}: {errore}"
 
-        def _elenca_ricerche_web(limite: int = 50) -> str:
+        def _elenca_ricerche_web(limite: int = 15) -> str:
             try:
                 return json.dumps(_ricercatore_web.elenca_ricerche(limite), ensure_ascii=False)
             except Exception as errore:
@@ -4203,12 +4233,14 @@ def costruisci(
                 except Exception:
                     ctrl.esci_ricerca_web()
                     raise
-                return json.dumps(stato, ensure_ascii=False)
+                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
             except Exception as errore:
                 LOGGER.exception("Ripresa della ricerca Web non riuscita")
                 return f"Impossibile riprendere la ricerca: {type(errore).__name__}: {errore}"
 
-        def _concludi_ricerca_web(motivo: str = "") -> str:
+        def _concludi_ricerca_web(
+            motivo: str = "", esito_obiettivo: str = "", nuova_pista: str = ""
+        ) -> str:
             ctrl = _controllore_ricerca_ref.get("value")
             sessione_attiva = (
                 _ricercatore_web.snapshot().get("stato") == "IN_CORSO"
@@ -4216,8 +4248,8 @@ def costruisci(
             if not sessione_attiva:
                 return "Non esiste una sessione Ricerca Web attiva da concludere."
             try:
-                stato = _ricercatore_web.concludi(motivo)
-                return json.dumps(stato, ensure_ascii=False)
+                _ricercatore_web.concludi(motivo, esito_obiettivo, nuova_pista)
+                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
             except Exception as errore:
                 LOGGER.exception("Conclusione della sessione Ricerca Web non riuscita")
                 return f"Conclusione della ricerca non riuscita: {type(errore).__name__}: {errore}"
@@ -4241,13 +4273,14 @@ def costruisci(
              "ricerca: pensieri espressi, fonti, pagine consultate, immagini "
              "individuate e osservazioni realmente eseguite. Usalo per riprendere "
              "un'esplorazione senza ripetere passaggi già svolti.",
-             {}, _stato_ricerca_web),
+             {"url": {"type": "string", "description": "URL di una singola pagina storica da rileggere integralmente (opzionale)."}},
+             _stato_ricerca_web),
             ("elenca_ricerche_web",
              "Elenca le ricerche persistenti già svolte. Leggi l’indice e decidi tu, "
              "in base al significato e al contesto, se una ricerca precedente è davvero "
              "la prosecuzione del tuo interesse attuale. Non scegliere per somiglianza "
              "di parole chiave; se nessuna è pertinente, avvia una ricerca nuova.",
-             {"limite": {"type": "integer", "description": "Numero massimo di ricerche da mostrare (1-100)."}},
+             {"limite": {"type": "integer", "description": "Numero massimo di ricerche da mostrare (1-50, predefinito 15)."}},
              _elenca_ricerche_web),
             ("riprendi_ricerca_web",
              "Riprende una ricerca persistente esistente creando una nuova sessione "
@@ -4297,12 +4330,15 @@ def costruisci(
              _leggi_in_ricerca_web),
             ("valuta_pagina_ricerca_web",
              "Dopo aver letto una pagina, registra la tua valutazione prima di proseguire. "
+             "Indica rispetto a quale obiettivo o pista la stai valutando, senza confondere "
+             "la consultabilità della pagina con la sua pertinenza. "
              "Riporta soltanto l'informazione effettivamente recuperata e ritenuta valida. "
              "Esiti ammessi: TROVATA, PARZIALE, NON_TROVATA, NON_CONSULTABILE. "
              "Una pagina non consultata non può avere un'informazione valida.",
              {"url": {"type": "string", "description": "URL della pagina appena letta."},
               "informazione_valida": {"type": "string", "description": "Informazione verificata che ritieni valida; vuoto se non trovata."},
-              "valutazione": {"type": "string", "enum": ["TROVATA", "PARZIALE", "NON_TROVATA", "NON_CONSULTABILE"], "description": "Esito della tua valutazione."}},
+              "valutazione": {"type": "string", "enum": ["TROVATA", "PARZIALE", "NON_TROVATA", "NON_CONSULTABILE"], "description": "Esito della tua valutazione."},
+              "riferimento": {"type": "string", "description": "OBIETTIVO_INIZIALE, APPROFONDIMENTO, NUOVA_PISTA o una descrizione libera (opzionale)."}},
              _valuta_pagina_ricerca_web),
             ("osserva_immagine_in_ricerca_web",
              "Osserva i pixel di una singola immagine web scelta da te tramite "
@@ -4315,7 +4351,9 @@ def costruisci(
              "Conclude la sessione quando hai terminato l'esplorazione o hai "
              "deciso di fermarti. I Pensieri ordinari potranno riprendere se Emi "
              "li aveva lasciati attivi.",
-             {"motivo": {"type": "string", "description": "Breve motivo della conclusione (opzionale)."}},
+             {"motivo": {"type": "string", "description": "Breve motivo della conclusione (opzionale)."},
+              "esito_obiettivo": {"type": "string", "description": "Esito rispetto all'obiettivo iniziale, ad esempio RISPOSTA_TROVATA, PARZIALE o NON_TROVATA (opzionale)."},
+              "nuova_pista": {"type": "string", "description": "Nuova curiosità emersa da conservare separatamente (opzionale)."}},
              _concludi_ricerca_web),
         ]
         for nome, descrizione, parametri, handler in _strumenti_ricerca:

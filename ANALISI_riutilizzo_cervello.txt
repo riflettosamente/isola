@@ -1,6 +1,15 @@
-version: 4.149.0
+version: 4.150.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.149.0 — 31-12-2026
+Versione: 4.150.0 — 31-12-2026
+
+## Passaggio 252 — continuità dell'obiettivo nella Ricerca Web (31-12-2026)
+
+- `isola_ricercatore.py` 0.1.15 conserva separatamente i campi iniziali e quelli correnti; ricostruisce le ricerche storiche dal primo evento di avvio e non limita a 100 il numero di sessioni lette internamente. La ripresa eredita le domande e l'utilizzo correnti quando omessi. Le piste e gli esiti conclusivi non vengono trascinati in una nuova sessione. L'indice è compatto e il riepilogo consente la lettura mirata del testo integrale di una singola pagina.
+- `isola_customtkinter.pyw` 1.8.92 usa riepiloghi compatti nei tool di avvio, ripresa, stato e conclusione; registra il riferimento della valutazione all'obiettivo; accetta esito e nuova pista in chiusura. Un unico helper aggiunge ai risultati dei tool il promemoria con obiettivo iniziale e domanda attuale. I pensieri restituiti al modello sono limitati agli ultimi tre.
+- `isola_conversazione.py` 0.5.77 mantiene esplicita la distinzione tra obiettivo iniziale e domanda attuale e porta il budget AFK Web a 16 chiamate, con restrizione progressiva degli strumenti negli ultimi due slot e rimozione degli strumenti dopo una conclusione esplicita. Le altre modalità mantengono il limite ordinario.
+- Nessuna migrazione JSONL, nessun archivio aggiuntivo, nessun secondo modello o giudice semantico. Le deviazioni restano decisioni libere di Gemma4 e possono essere registrate come approfondimenti o nuove piste.
+- Verifiche statiche testuali e refetch GitHub `main`; non sono stati eseguiti test Python, prove LM Studio/Gemma4, ricerca Web live o runtime Windows.
+
 
 ## Passaggio 242 — il tetto Web non deve bloccare Isola (31-12-2026)
 

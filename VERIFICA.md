@@ -1,7 +1,16 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 250, normalizzazione delle immagini WEBP per l'API multimodale LM Studio.
-**Ultimo passaggio codice:** Passaggio 250.
+**Snapshot sorgenti:** Passaggio 252, conservazione dell'obiettivo iniziale e continuità della Ricerca Web.
+**Ultimo passaggio codice:** Passaggio 252.
+
+## Passaggio 252 — conservazione dell'obiettivo iniziale e continuità della Ricerca Web (31-12-2026)
+
+- `isola_ricercatore.py` **0.1.15**: aggiunge motivazione, domande e utilizzo iniziali immutabili, registrati anche negli eventi di ripresa. Le ricerche storiche ricostruiscono i valori iniziali dal primo evento di avvio, senza promuovere riflessioni successive; la ricostruzione interna non tronca più a 100 sessioni. Alla ripresa, domande e utilizzo correnti vengono ereditati se omessi. L'indice espone origine e stato attuale, query già effettuate, pensieri e informazioni valide con limiti per campo; esito e nuova pista appartengono soltanto all'ultima sessione conclusa. I riepiloghi sono compatti per impostazione predefinita e possono restituire il testo completo di una singola pagina richiesta.
+- `isola_customtkinter.pyw` **1.8.92**: avvio, ripresa e conclusione restituiscono riepiloghi compatti; lo stato accetta un URL facoltativo per recuperare una singola pagina. La valutazione pagina registra il riferimento all'obiettivo; la conclusione accetta esito dell'obiettivo e nuova pista. I risultati degli strumenti di esplorazione includono un unico promemoria breve con obiettivo iniziale e domanda attuale; l'aggiornamento del diario restituisce soltanto gli ultimi tre pensieri.
+- `isola_conversazione.py` **0.5.77**: il prompt mantiene distinta la domanda originaria dalla pista corrente. Il budget passa a 16 chiamate soltanto per `ricerca_web_afk`; dal 15° slot sono disponibili solo aggiornamento pensieri e conclusione, dal 16° soltanto conclusione. Dopo una conclusione esplicita, il turno successivo è riservato al resoconto testuale. Il limite di 4 chiamate delle altre modalità resta invariato.
+- Nessuna migrazione o riscrittura del JSONL, nessun secondo modello, classificatore o embedding. Nessuna modifica alla Ricerca Web manuale al di fuori dei campi e degli strumenti condivisi.
+- Controlli statici testuali sui sorgenti modificati e refetch GitHub `main`. Non eseguiti `py_compile`, test unitari/automatici, chiamate reali a LM Studio/Gemma4, ricerche Web live o prove UI/runtime Windows.
+
 
 ## Passaggio 241 — tetto di 10 racconti e 10 ricerche con pulizia selettiva (31-12-2026)
 

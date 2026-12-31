@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.76
+version: 0.5.77
 
 0.5.74 — CONTESTO CHAT SENZA DUPLICATI E PROMPT PIÙ LEGGERO
   Esclude dall'autobiografia le battute già presenti nella finestra chat;
@@ -1558,6 +1558,10 @@ class Conversazione:
                     "chiave come regola automatica. Se trovi una ricerca davvero pertinente, "
                     "riprendila con riprendi_ricerca_web usando il suo ricerca_id e una "
                     "motivazione attuale; altrimenti avviane una nuova con inizia_ricerca_web. "
+                    "Mantieni sempre distinto l'obiettivo iniziale dalla domanda che stai seguendo ora: "
+                    "una pagina interessante o una pista laterale non equivale automaticamente a una risposta "
+                    "alla domanda originaria. Nella valutazione puoi indicare se la pagina riguarda l'obiettivo "
+                    "iniziale, un approfondimento o una nuova pista, senza essere obbligata a tornare indietro. "
                     "Esprimi i tuoi pensieri autentici. Poi procedi un'operazione alla volta: "                    "una ricerca restituisce un solo risultato; leggine una sola "
                     "pagina e torna a ragionare prima di scegliere il passo seguente. "
                     "Dopo ogni pagina letta, registra prima con valuta_pagina_ricerca_web "
@@ -1649,8 +1653,9 @@ class Conversazione:
         descrizione_ritratto_turno = ""
         giri_strumenti = 0
         limite_giri_strumenti = (
-            12 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
+            16 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
         )
+        ricerca_web_conclusa_turno = False
         sequenza_tool = 0
         tentativi = 0
         errore_visivo = False
@@ -2062,6 +2067,19 @@ class Conversazione:
                     "finish_reason": "tool_calls",
                 }
             else:
+                if origine == "ricerca_web_afk" and usa_strumenti:
+                    if giri_strumenti >= 15:
+                        nomi_ammessi = {"concludi_ricerca_web"}
+                    elif giri_strumenti >= 14:
+                        nomi_ammessi = {
+                            "aggiorna_pensieri_ricerca_web", "concludi_ricerca_web"
+                        }
+                    else:
+                        nomi_ammessi = _STRUMENTI_RICERCA_WEB_AFK
+                    payload["tools"] = [
+                        schema for schema in strumenti
+                        if (schema.get("function") or {}).get("name") in nomi_ammessi
+                    ]
                 opzioni_stream = {}
                 if token_callback is not None:
                     opzioni_stream["on_token"] = token_callback
@@ -2344,6 +2362,32 @@ class Conversazione:
                     if immagine_osservata:
                         self._ultima_immagine_memoryvision = immagine_osservata
                         target_immagine_turno = immagine_osservata
+                if origine == "ricerca_web_afk" and nome == "concludi_ricerca_web":
+                    try:
+                        dati_conclusione = json.loads(risultato) if isinstance(risultato, str) else {}
+                        ricerca_web_conclusa_turno = (
+                            isinstance(dati_conclusione, dict)
+                            and dati_conclusione.get("stato") == "CONCLUSA"
+                        )
+                    except (TypeError, json.JSONDecodeError):
+                        ricerca_web_conclusa_turno = False
+                if (
+                    origine == "ricerca_web_afk"
+                    and isinstance(risultato, str)
+                    and nome in _STRUMENTI_RICERCA_WEB_AFK
+                ):
+                    try:
+                        dati_tool = json.loads(risultato)
+                        promemoria = dati_tool.get("promemoria_ricerca")
+                        if isinstance(promemoria, str):
+                            dati_tool["promemoria_ricerca"] = (
+                                promemoria + f" | Operazioni residue: "
+                                f"{max(0, limite_giri_strumenti - giri_strumenti)}/"
+                                f"{limite_giri_strumenti}."
+                            )
+                            risultato = json.dumps(dati_tool, ensure_ascii=False)
+                    except (TypeError, json.JSONDecodeError):
+                        pass
                 errore_tool_visivo = self._errore_risultato_visivo(
                     nome, risultato
                 )
@@ -2403,6 +2447,12 @@ class Conversazione:
                 vincolo_visivo_inserito = True
 
             payload["messages"] = messaggi
+
+            if ricerca_web_conclusa_turno:
+                # Dopo una conclusione esplicita, il turno successivo serve
+                # soltanto a formulare il resoconto naturale per Emi.
+                payload.pop("tools", None)
+                payload["stream"] = True
 
             if giri_strumenti >= limite_giri_strumenti:
                 # Troppe chiamate: si ritira il permesso. La prossima

@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.14
+version: 0.1.15
+
+0.1.15 — OBIETTIVO INIZIALE IMMUTABILE E RIEPILOGHI COMPATTI
+  Conserva l'intento originario, separa gli esiti delle riprese e limita i
+  payload restituiti; consente la rilettura integrale di una singola pagina.
 
 0.1.14 — INVALIDAZIONE STORICO SU CAMBIO SESSIONE IN MEMORIA
   La firma della cache include l'identità e lo stato della sessione attiva,
@@ -115,6 +119,29 @@ class RicercatoreWeb:
             ), None)
             if ricerca_precedente is None:
                 raise ValueError("La ricerca da riprendere non esiste nell’archivio.")
+        domande_correnti = self._testo(domande, 3000)
+        utilizzo_corrente = self._testo(utilizzo, 2000)
+        if ricerca_precedente:
+            if not domande_correnti:
+                domande_correnti = self._testo(ricerca_precedente.get("domande"), 3000)
+            if not utilizzo_corrente:
+                utilizzo_corrente = self._testo(ricerca_precedente.get("utilizzo"), 2000)
+        pensieri_precedenti = list((ricerca_precedente or {}).get("pensieri") or [])
+        primo_pensiero = pensieri_precedenti[0] if pensieri_precedenti else {}
+        motivazione_iniziale = self._testo(
+            (ricerca_precedente or {}).get("motivazione_iniziale")
+            or primo_pensiero.get("motivazione") or motivazione, 2000
+        )
+        domande_iniziali = self._testo(
+            (ricerca_precedente or {}).get("domande_iniziali")
+            if "domande_iniziali" in (ricerca_precedente or {})
+            else primo_pensiero.get("domande", domande_correnti), 3000
+        )
+        utilizzo_iniziale = self._testo(
+            (ricerca_precedente or {}).get("utilizzo_iniziale")
+            if "utilizzo_iniziale" in (ricerca_precedente or {})
+            else primo_pensiero.get("utilizzo", utilizzo_corrente), 2000
+        )
         with self._lock:
             if self._sessione and self._sessione.get("stato") == "IN_CORSO":
                 raise RuntimeError("Esiste già una ricerca web in corso.")
@@ -124,22 +151,18 @@ class RicercatoreWeb:
             id_sessione = uuid.uuid4().hex
             numero_sessione = len((ricerca_precedente or {}).get("sessioni") or []) + 1
             self._sessione = {
-                "id": id_sessione,
-                "ricerca_id": id_ricerca,
-                "stato": "IN_CORSO",
-                "iniziata_il": self._ora(),
-                "conclusa_il": "",
-                "motivazione": motivazione,
-                "domande": self._testo(domande, 3000),
-                "utilizzo": self._testo(utilizzo, 2000),
+                "id": id_sessione, "ricerca_id": id_ricerca, "stato": "IN_CORSO",
+                "iniziata_il": self._ora(), "conclusa_il": "",
+                "motivazione_iniziale": motivazione_iniziale,
+                "domande_iniziali": domande_iniziali,
+                "utilizzo_iniziale": utilizzo_iniziale,
+                "motivazione": motivazione, "domande": domande_correnti,
+                "utilizzo": utilizzo_corrente, "esito_obiettivo": "", "nuova_pista": "",
                 "stanza": self._testo(stanza, 80) or "Biblioteca",
-                "pensieri": list((ricerca_precedente or {}).get("pensieri") or []) + [{
-                    "timestamp": self._ora(),
-                    "motivazione": motivazione,
-                    "domande": self._testo(domande, 3000),
-                    "utilizzo": self._testo(utilizzo, 2000),
-                    "sessione_id": id_sessione,
-                    "sessione_numero": numero_sessione,
+                "pensieri": pensieri_precedenti + [{
+                    "timestamp": self._ora(), "motivazione": motivazione,
+                    "domande": domande_correnti, "utilizzo": utilizzo_corrente,
+                    "sessione_id": id_sessione, "sessione_numero": numero_sessione,
                     "inizio_sessione": True,
                 }],
                 "ricerche": list((ricerca_precedente or {}).get("ricerche") or []),
@@ -150,15 +173,17 @@ class RicercatoreWeb:
             }
             try:
                 self._append("RICERCA_AVVIATA", {
-                    "motivazione": motivazione,
-                    "domande": self._sessione["domande"],
-                    "utilizzo_previsto": self._sessione["utilizzo"],
+                    "motivazione": motivazione, "domande": domande_correnti,
+                    "utilizzo_previsto": utilizzo_corrente,
+                    "motivazione_iniziale": motivazione_iniziale,
+                    "domande_iniziali": domande_iniziali,
+                    "utilizzo_iniziale": utilizzo_iniziale,
                     "stanza": self._sessione["stanza"],
                 })
             except Exception:
                 self._sessione = None
                 raise
-            return self.snapshot()
+            return self.riepilogo()
 
     def aggiorna_pensieri(
         self, motivazione: str = "", domande: str = "", utilizzo: str = ""
@@ -185,12 +210,14 @@ class RicercatoreWeb:
             sessione["ultimo_evento"] = "PENSIERO_AGGIORNATO"
             return self.snapshot()
 
-    def _storico_sessioni(self, limite: int = 100) -> list[dict[str, Any]]:
-        """Ricostruisce le sessioni persistite senza modificare lo stato operativo."""
-        try:
-            massimo = max(1, min(int(limite), 100))
-        except (TypeError, ValueError):
-            massimo = 15
+    def _storico_sessioni(self, limite: int | None = None) -> list[dict[str, Any]]:
+        """Ricostruisce tutte le sessioni persistite senza modificare lo stato operativo."""
+        massimo = None
+        if limite is not None:
+            try:
+                massimo = max(1, int(limite))
+            except (TypeError, ValueError):
+                massimo = 15
         try:
             stat_archivio = self.archivio.stat()
             firma_file = (stat_archivio.st_mtime_ns, stat_archivio.st_size)
@@ -204,7 +231,7 @@ class RicercatoreWeb:
             )
         firma_archivio = (*firma_file, *firma_sessione)
         if firma_archivio == self._firma_storico:
-            return self._cache_storico[:massimo]
+            return self._cache_storico if massimo is None else self._cache_storico[:massimo]
         sessioni: dict[str, dict[str, Any]] = {}
         try:
             with self.archivio.open("r", encoding="utf-8") as file:
@@ -231,6 +258,9 @@ class RicercatoreWeb:
                             "avviata": False, "stato": "INTERROTTA",
                             "iniziata_il": timestamp, "conclusa_il": "",
                             "motivazione": "", "domande": "", "utilizzo": "",
+                            "motivazione_iniziale": "", "domande_iniziali": "",
+                            "utilizzo_iniziale": "", "esito_obiettivo": "",
+                            "nuova_pista": "",
                             "ultimo_aggiornamento": timestamp,
                             "stanza": "Biblioteca", "pensieri": [],
                             "ricerche": [], "risultati": [], "pagine": [],
@@ -249,6 +279,19 @@ class RicercatoreWeb:
                         sessione["utilizzo"] = self._testo(
                             dati.get("utilizzo") or dati.get("utilizzo_previsto"), 2000
                         )
+                        sessione["motivazione_iniziale"] = self._testo(
+                            dati.get("motivazione_iniziale") or sessione["motivazione"], 2000
+                        )
+                        sessione["domande_iniziali"] = self._testo(
+                            dati.get("domande_iniziali") if "domande_iniziali" in dati
+                            else sessione["domande"], 3000
+                        )
+                        sessione["utilizzo_iniziale"] = self._testo(
+                            dati.get("utilizzo_iniziale") if "utilizzo_iniziale" in dati
+                            else sessione["utilizzo"], 2000
+                        )
+                        sessione["esito_obiettivo"] = ""
+                        sessione["nuova_pista"] = ""
                         sessione["stanza"] = self._testo(dati.get("stanza"), 80) or "Biblioteca"
                         sessione["pensieri"].append({
                             "timestamp": timestamp,
@@ -308,6 +351,9 @@ class RicercatoreWeb:
                                 dati.get("valutazione"), 40
                             ).upper() or "IN_ATTESA"
                             pagina["valutata_il"] = timestamp
+                            pagina["riferimento_obiettivo"] = self._testo(
+                                dati.get("riferimento_obiettivo"), 80
+                            )
                     elif evento == "IMMAGINE_ANALIZZATA":
                         osservazione = dict(dati)
                         osservazione.setdefault("stato", "OSSERVATA")
@@ -326,6 +372,8 @@ class RicercatoreWeb:
                         sessione["stato"] = "CONCLUSA"
                         sessione["conclusa_il"] = timestamp
                         sessione["motivo_conclusione"] = self._testo(dati.get("motivo"), 1000)
+                        sessione["esito_obiettivo"] = self._testo(dati.get("esito_obiettivo"), 120)
+                        sessione["nuova_pista"] = self._testo(dati.get("nuova_pista"), 500)
             risultati = [voce for voce in sessioni.values() if voce.get("avviata")]
             id_sessione_attiva = str(
                 (self._sessione or {}).get("id") or ""
@@ -341,7 +389,7 @@ class RicercatoreWeb:
             )
             self._cache_storico = risultati[::-1]
             self._firma_storico = firma_archivio
-            return self._cache_storico[:massimo]
+            return self._cache_storico if massimo is None else self._cache_storico[:massimo]
         except OSError:
             return []
 
@@ -525,7 +573,7 @@ class RicercatoreWeb:
 
     def storico(self, limite: int = 15) -> list[dict[str, Any]]:
         """Restituisce le ricerche persistenti, aggregando le sessioni collegate."""
-        sessioni = self._storico_sessioni(100)
+        sessioni = self._storico_sessioni(None)
         ricerche: dict[str, dict[str, Any]] = {}
         for sessione in reversed(sessioni):
             ricerca_id = self._testo(sessione.get("ricerca_id"), 128) or sessione["id"]
@@ -540,6 +588,11 @@ class RicercatoreWeb:
                     "motivazione": sessione.get("motivazione", ""),
                     "domande": sessione.get("domande", ""),
                     "utilizzo": sessione.get("utilizzo", ""),
+                    "motivazione_iniziale": sessione.get("motivazione_iniziale", ""),
+                    "domande_iniziali": sessione.get("domande_iniziali", ""),
+                    "utilizzo_iniziale": sessione.get("utilizzo_iniziale", ""),
+                    "esito_obiettivo": sessione.get("esito_obiettivo", ""),
+                    "nuova_pista": sessione.get("nuova_pista", ""),
                     "stanza": sessione.get("stanza", "Biblioteca"),
                     "pensieri": [], "ricerche": [], "risultati": [],
                     "pagine": [], "osservazioni": [], "sessioni": [],
@@ -556,6 +609,12 @@ class RicercatoreWeb:
             ricerca["motivazione"] = sessione.get("motivazione") or ricerca["motivazione"]
             ricerca["domande"] = sessione.get("domande") or ricerca["domande"]
             ricerca["utilizzo"] = sessione.get("utilizzo") or ricerca["utilizzo"]
+            if not ricerca.get("motivazione_iniziale"):
+                ricerca["motivazione_iniziale"] = sessione.get("motivazione_iniziale") or ricerca["motivazione"]
+                ricerca["domande_iniziali"] = sessione.get("domande_iniziali", "")
+                ricerca["utilizzo_iniziale"] = sessione.get("utilizzo_iniziale", "")
+            ricerca["esito_obiettivo"] = sessione.get("esito_obiettivo", "") if sessione.get("stato") == "CONCLUSA" else ""
+            ricerca["nuova_pista"] = sessione.get("nuova_pista", "") if sessione.get("stato") == "CONCLUSA" else ""
             ricerca["ultimo_evento"] = sessione.get("ultimo_evento") or ricerca["ultimo_evento"]
             numero_sessione = len(ricerca["sessioni"]) + 1
             pensieri_sessione = []
@@ -590,27 +649,45 @@ class RicercatoreWeb:
             massimo = 15
         return risultati[:massimo]
 
-    def elenca_ricerche(self, limite: int = 50) -> list[dict[str, Any]]:
-        """Indice compatto che lascia a Isola la scelta semantica della ricerca."""
+    def elenca_ricerche(self, limite: int = 15) -> list[dict[str, Any]]:
+        """Indice semantico compatto, con origine e stato attuale distinti."""
         indice = []
         for ricerca in self.storico(limite):
             pagine = ricerca.get("pagine") or []
+            pensieri = [{
+                "motivazione": self._testo(p.get("motivazione"), 240),
+                "domande": self._testo(p.get("domande"), 240),
+                "utilizzo": self._testo(p.get("utilizzo"), 180),
+                "timestamp": p.get("timestamp", ""),
+            } for p in (ricerca.get("pensieri") or [])[-2:]]
+            query, viste = [], set()
+            for voce in ricerca.get("ricerche") or []:
+                q = self._testo(voce.get("query"), 120)
+                if q and q not in viste:
+                    viste.add(q)
+                    query.append(q)
+            primo = (ricerca.get("pensieri") or [{}])[0]
             indice.append({
                 "ricerca_id": ricerca.get("ricerca_id") or ricerca.get("id"),
-                "motivazione": ricerca.get("motivazione", ""),
-                "domande": ricerca.get("domande", ""),
-                "ultimo_aggiornamento": (
-                    ricerca.get("conclusa_il") or ricerca.get("iniziata_il") or ""
-                ),
+                "motivazione_iniziale": self._testo(ricerca.get("motivazione_iniziale") or primo.get("motivazione") or ricerca.get("motivazione"), 240),
+                "domande_iniziali": self._testo(ricerca.get("domande_iniziali") if "domande_iniziali" in ricerca else primo.get("domande", ""), 300),
+                "utilizzo_iniziale": self._testo(ricerca.get("utilizzo_iniziale") if "utilizzo_iniziale" in ricerca else primo.get("utilizzo", ""), 180),
+                "motivazione_attuale": self._testo(ricerca.get("motivazione"), 240),
+                "domande_attuali": self._testo(ricerca.get("domande"), 300),
+                "ultimo_aggiornamento": ricerca.get("ultimo_aggiornamento") or ricerca.get("conclusa_il") or ricerca.get("iniziata_il") or "",
                 "stato": ricerca.get("stato", ""),
                 "sessioni": len(ricerca.get("sessioni") or []),
+                "query_effettuate": query[-8:],
                 "ricerche_eseguite": len(ricerca.get("ricerche") or []),
                 "pagine_consultate": sum(1 for p in pagine if p.get("stato") == "CONSULTATA"),
-                "ultimi_pensieri": (ricerca.get("pensieri") or [])[-2:],
+                "ultimi_pensieri": pensieri,
                 "ultime_informazioni_valide": [
-                    {"titolo": p.get("titolo", ""), "informazione_valida": p.get("informazione_valida", "")}
+                    {"titolo": self._testo(p.get("titolo"), 120),
+                     "informazione_valida": self._testo(p.get("informazione_valida"), 280)}
                     for p in pagine if p.get("informazione_valida")
                 ][-3:],
+                "esito_obiettivo": self._testo(ricerca.get("esito_obiettivo"), 100),
+                "nuova_pista": self._testo(ricerca.get("nuova_pista"), 240),
             })
         return indice
 
@@ -624,46 +701,73 @@ class RicercatoreWeb:
             raise ValueError("Indica l'identificativo della ricerca da riprendere.")
         return self.inizia(motivazione, domande, utilizzo, stanza, identificativo)
 
-    def riepilogo(self) -> dict[str, Any]:
-        """Restituisce il contesto compatto necessario a riprendere la sessione."""
+    def riepilogo(
+        self, includi_testo_pagine: bool = False, url_pagina: str = ""
+    ) -> dict[str, Any]:
+        """Riepilogo compatto; il testo integrale è disponibile per una pagina mirata."""
+        url_richiesto = self._testo(url_pagina, 2000).casefold().rstrip("/")
         with self._lock:
             if self._sessione is None:
                 return {"stato": "INATTIVA"}
             s = self._sessione
-            return {
-                "id": s["id"],
-                "id_sessione": s["id"],
-                "ricerca_id": s.get("ricerca_id") or s["id"],
-                "stato": s["stato"],
-                "motivazione": s["motivazione"],
-                "domande": s["domande"],
-                "utilizzo": s["utilizzo"],
-                "pensieri": list(s.get("pensieri") or []),
-                "ricerche": [
-                    {"query": r.get("query", ""), "risultato": str(r.get("risultato", ""))[:2500],
-                     "timestamp": r.get("timestamp", "")}
-                    for r in s.get("ricerche", [])[-100:]
-                ],
-                "fonti": [
-                    {k: voce.get(k, "") for k in ("query", "titolo", "url", "snippet", "stato")}
-                    for voce in s["risultati"]
-                ],
-                "pagine": [
-                    {
-                        "titolo": p.get("titolo", ""),
-                        "url": p.get("url", ""),
-                        "stato": p.get("stato", ""),
-                        "motivo_visita": p.get("motivo_visita", ""),
-                        "informazione_valida": p.get("informazione_valida", ""),
-                        "valutazione": p.get("valutazione", ""),
-                        "timestamp": p.get("timestamp", ""),
-                        "testo_letto": str(p.get("contenuto", ""))[:5000],
-                        "immagini_individuate": [dict(i) for i in p.get("immagini_individuate", [])],
-                        "immagini": [dict(i) for i in p.get("immagini_individuate", [])],
+            pagine = []
+            pagine_da_mostrare = list((s.get("pagine") or [])[-15:])
+            if includi_testo_pagine and url_richiesto:
+                pagina_mirata = next((
+                    p for p in reversed(s.get("pagine") or [])
+                    if url_richiesto in {
+                        str(p.get("url") or "").casefold().rstrip("/"),
+                        str(p.get("url_richiesto") or "").casefold().rstrip("/"),
                     }
-                    for p in s["pagine"]
-                ],
-                "osservazioni": list(s["osservazioni"]),
+                ), None)
+                if pagina_mirata is not None and pagina_mirata not in pagine_da_mostrare:
+                    pagine_da_mostrare.append(pagina_mirata)
+            for p in pagine_da_mostrare:
+                pagina = {
+                    "titolo": self._testo(p.get("titolo"), 300), "url": p.get("url", ""),
+                    "stato": p.get("stato", ""),
+                    "motivo_visita": self._testo(p.get("motivo_visita"), 300),
+                    "informazione_valida": self._testo(p.get("informazione_valida"), 500),
+                    "valutazione": p.get("valutazione", ""),
+                    "riferimento_obiettivo": p.get("riferimento_obiettivo", ""),
+                    "timestamp": p.get("timestamp", ""),
+                    "immagini_individuate": [
+                        {k: i.get(k, "") for k in ("url", "alt", "caption", "stato")}
+                        for i in (p.get("immagini_individuate") or [])[:8]
+                    ],
+                }
+                urls = {str(p.get("url") or "").casefold().rstrip("/"),
+                        str(p.get("url_richiesto") or "").casefold().rstrip("/")}
+                if includi_testo_pagine and url_richiesto and url_richiesto in urls:
+                    pagina["testo_letto"] = str(p.get("contenuto") or "")[:24000]
+                pagine.append(pagina)
+            ricerche = [{
+                "query": self._testo(r.get("query"), 180), "timestamp": r.get("timestamp", ""),
+                "fonti": [{k: self._testo(f.get(k), 300) for k in ("titolo", "url", "snippet", "stato")}
+                          for f in (r.get("fonti") or [])[:3]],
+            } for r in (s.get("ricerche") or [])[-15:]]
+            return {
+                "id": s["id"], "id_sessione": s["id"],
+                "ricerca_id": s.get("ricerca_id") or s["id"], "stato": s["stato"],
+                "motivazione_iniziale": self._testo(s.get("motivazione_iniziale"), 500),
+                "domande_iniziali": self._testo(s.get("domande_iniziali"), 500),
+                "utilizzo_iniziale": self._testo(s.get("utilizzo_iniziale"), 300),
+                "motivazione": self._testo(s.get("motivazione"), 500),
+                "domande": self._testo(s.get("domande"), 500),
+                "utilizzo": self._testo(s.get("utilizzo"), 300),
+                "esito_obiettivo": self._testo(s.get("esito_obiettivo"), 100),
+                "nuova_pista": self._testo(s.get("nuova_pista"), 240),
+                "pensieri": [{k: (self._testo(p.get(k), 300) if k != "timestamp" else p.get(k, ""))
+                              for k in ("motivazione", "domande", "utilizzo", "timestamp")}
+                             for p in (s.get("pensieri") or [])[-5:]],
+                "ricerche": ricerche,
+                "fonti": [{k: self._testo(v.get(k), 300) for k in ("query", "titolo", "url", "snippet", "stato")}
+                          for v in (s.get("risultati") or [])[-15:]],
+                "pagine": pagine,
+                "osservazioni": [{"url": self._testo(o.get("url"), 500),
+                                  "descrizione": self._testo(o.get("descrizione"), 500),
+                                  "stato": o.get("stato", "")}
+                                 for o in (s.get("osservazioni") or [])[-10:]],
                 "ultimo_evento": s["ultimo_evento"],
             }
 
@@ -758,11 +862,13 @@ class RicercatoreWeb:
             return pagina
 
     def valuta_pagina(
-        self, url: str, informazione_valida: str = "", valutazione: str = ""
+        self, url: str, informazione_valida: str = "", valutazione: str = "",
+        riferimento: str = "",
     ) -> dict[str, Any]:
         """Registra la valutazione di Isola sulla pagina appena consultata."""
         url = self._testo(url, 2000)
         informazione = self._testo(informazione_valida, 6000)
+        riferimento = self._testo(riferimento, 80)
         esito = self._testo(valutazione, 40).upper()
         esiti_ammessi = {"TROVATA", "PARZIALE", "NON_TROVATA", "NON_CONSULTABILE"}
         if esito not in esiti_ammessi:
@@ -789,12 +895,14 @@ class RicercatoreWeb:
                 "url": pagina.get("url") or url,
                 "informazione_valida": informazione,
                 "valutazione": esito,
+                "riferimento_obiettivo": riferimento,
                 "timestamp": self._ora(),
             }
             self._append("PAGINA_VALUTATA", record)
             pagina.update({
                 "informazione_valida": informazione,
                 "valutazione": esito,
+                "riferimento_obiettivo": riferimento,
                 "valutata_il": record["timestamp"],
             })
             sessione["ultimo_evento"] = "PAGINA_VALUTATA"
@@ -824,13 +932,17 @@ class RicercatoreWeb:
             sessione["ultimo_evento"] = "IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA"
             return osservazione
 
-    def concludi(self, motivo: str = "") -> dict[str, Any]:
+    def concludi(
+        self, motivo: str = "", esito_obiettivo: str = "", nuova_pista: str = ""
+    ) -> dict[str, Any]:
         with self._lock:
             sessione = self._attiva()
             conclusa_il = self._ora()
             motivo_finale = self._testo(motivo, 1000)
             self._append("RICERCA_CONCLUSA", {
                 "motivo": motivo_finale,
+                "esito_obiettivo": self._testo(esito_obiettivo, 120),
+                "nuova_pista": self._testo(nuova_pista, 500),
                 "fonti_trovate": len(sessione["risultati"]),
                 "pagine_consultate": sum(
                     1 for pagina in sessione["pagine"] if pagina["stato"] == "CONSULTATA"
@@ -840,6 +952,8 @@ class RicercatoreWeb:
             sessione["stato"] = "CONCLUSA"
             sessione["conclusa_il"] = conclusa_il
             sessione["motivo_conclusione"] = motivo_finale
+            sessione["esito_obiettivo"] = self._testo(esito_obiettivo, 120)
+            sessione["nuova_pista"] = self._testo(nuova_pista, 500)
             sessione["ultimo_evento"] = "RICERCA_CONCLUSA"
             return self.snapshot()
 
