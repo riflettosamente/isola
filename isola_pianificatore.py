@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.13
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.14
 # =====================================================================
+# 0.19.14 — CATEGORIA FEDELE ALLE DECISIONI SENZA INIZIATIVA
+#   Un tipo digitale residuo non sovrascrive riposo o nessuna iniziativa
+#   quando azione=false; le scelte non operative restano distinguibili.
 # 0.19.13 — CONTINUITÀ DEI RACCONTI NELLA SCELTA AFK
 #   Isola può indicare l'ID del progetto che intende riprendere; il contesto
 #   AFK rende visibili tutti i progetti attivi e i relativi punti di ripresa.
@@ -586,21 +589,28 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     categoria = _clip(raw.get("categoria"), 48).lower()
     if categoria not in categorie:
         categoria = ""
-    if attivita_tipo == "ricerca_web":
-        categoria = "ricerca_web"
-    elif attivita_tipo == "memoryvision":
-        categoria = "memoryvision"
-    elif attivita_tipo == "giardino":
-        categoria = {
-            "crea_suggestione": "creazione_suggestione",
-            "crea_racconto": "creazione_racconto",
-            "annota_sensazione": "annotazione_sensazione",
-            "osserva_immagine": "osservazione_immagine_gdp",
-            "prosegui_racconto": "consultazione_gdp",
-            "consulta": "consultazione_gdp",
-        }[giardino_intento]
-    elif azione and not categoria:
-        categoria = "attivita_generica"
+    if azione:
+        if attivita_tipo == "ricerca_web":
+            categoria = "ricerca_web"
+        elif attivita_tipo == "memoryvision":
+            categoria = "memoryvision"
+        elif attivita_tipo == "giardino":
+            categoria = {
+                "crea_suggestione": "creazione_suggestione",
+                "crea_racconto": "creazione_racconto",
+                "annota_sensazione": "annotazione_sensazione",
+                "osserva_immagine": "osservazione_immagine_gdp",
+                "prosegui_racconto": "consultazione_gdp",
+                "consulta": "consultazione_gdp",
+            }[giardino_intento]
+        elif not categoria:
+            categoria = "attivita_generica"
+    elif categoria not in (
+        "riposo", "nessuna_iniziativa", "mantenimento_attivita_condivisa"
+    ):
+        # Il tipo digitale può essere un residuo della decisione strutturata:
+        # quando non si agisce, la categoria descrive la scelta effettiva.
+        categoria = "nessuna_iniziativa"
     passi = []
     raw_passi = raw.get("passi")
     if azione and attivita_tipo == "generica" and isinstance(raw_passi, list):

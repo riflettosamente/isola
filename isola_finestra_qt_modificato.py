@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.10.1
+version: 1.10.2
+
+1.10.2 — ETICHETTA NEUTRA PER LE DECISIONI AFK SENZA ATTIVITÀ
+  Riposo e nessuna iniziativa non mostrano più il fallback della prima decisione
+  quando Isola ha già registrato una scelta senza attività da avviare.
 
 1.10.0 — ESPLORAZIONE WEB CON SCHEDE EDITORIALI
   Le pagine consultate sono presentate in schede ardesia con intestazioni
@@ -6396,7 +6400,17 @@ class FinestraQt(QMainWindow):
                 decisione = "in attesa della prima decisione"
             else:
                 decisione = "scelta autonoma"
-            attivita_afk = str(afk.get("attivita") or "in attesa della prima decisione")
+            etichette_senza_attivita = {
+                "riposo scelto": "Pausa scelta",
+                "nessuna iniziativa": "Nessuna nuova iniziativa",
+                "attività condivisa mantenuta": "Attività condivisa mantenuta",
+            }
+            attivita_afk = str(
+                afk.get("attivita")
+                or etichette_senza_attivita.get(
+                    stato_decisione, "Nessuna attività selezionata"
+                )
+            )
             frase_afk = str(afk.get("frase") or "").strip()
             stato_afk = str(afk.get("stato") or ("AFK attivo" if afk_abilitato else stato_leggibile))
             luogo_afk = str(afk.get("luogo") or "").strip()

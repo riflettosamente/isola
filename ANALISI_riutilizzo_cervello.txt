@@ -1,6 +1,15 @@
-version: 4.151.0
+version: 4.152.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.151.0 — 31-12-2026
+Versione: 4.152.0 — 31-12-2026
+
+## Passaggio 254 — decisioni AFK e storico delle attività digitali (31-12-2026)
+
+- Il dispatch registra una scelta senza iniziativa prima del ramo digitale. Il tipo `ricerca_web` o `memoryvision` non può far uscire anticipatamente dal ciclo senza aggiornare memoria e TAB AZIONI.
+- La normalizzazione del Pianificatore conserva la categoria effettiva delle scelte non operative; un tipo digitale residuo non la trasforma in `ricerca_web` o `memoryvision`.
+- Ricerca Web e MemoryVision ricevono un ID episodio logico univoco. Decisione AFK e resoconto SQLite usano lo stesso ID; il Controllore registra il resoconto con origine `azione` e un campo distinto per l'esito del servizio digitale. Non viene creato un episodio fisico artificiale.
+- Lo storico AFK riconosce l'esito digitale e non segnala più come assente un resoconto già salvato. Errori, interruzioni e consultazioni senza risultati pertinenti restano distinguibili dal completamento.
+- La UI usa un'etichetta neutra quando la decisione non contiene un'attività. Lo stato corporeo persistente non viene chiuso automaticamente e resta fuori dall'intervento.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti test Python, SQLite runtime, LM Studio/Gemma4, UI o Windows.
 
 ## Passaggio 253 — risultati JSON non-dizionario nella Ricerca Web AFK (31-12-2026)
 

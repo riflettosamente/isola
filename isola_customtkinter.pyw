@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.92
+version: 1.8.93
+
+1.8.93 — DECISIONI E RESOCONTI DELLE ATTIVITÀ DIGITALI AFK
+  Registra anche le scelte senza iniziativa; assegna un ID episodio alle
+  attività Web e MemoryVision e conserva l'esito digitale nello storico SQLite.
 
 1.8.92 — CONTINUITÀ DELLA RICERCA WEB E RISPOSTE COMPATTE
   Gli strumenti restituiscono riepiloghi limitati, conservano l'obiettivo iniziale,
@@ -523,6 +527,7 @@ import re
 import sys
 import threading
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -1268,7 +1273,10 @@ class CicloPonte:
                 parti.append("passi svolti: " + completati[:220])
             if non_eseguiti:
                 parti.append("passi non svolti: " + non_eseguiti[:180])
-            if not verificato and avvio.casefold() in {"si", "sì", "mantenuta"}:
+            esito_digitale = esito.get("esito verificato dal servizio digitale", "")
+            if esito_digitale:
+                parti.append("esito: " + esito_digitale[:180])
+            if not verificato and not esito_digitale and avvio.casefold() in {"si", "sì", "mantenuta"}:
                 parti.append("esito operativo non ancora presente nello storico")
             if parti:
                 timestamp = str(record.get("ts") or "").strip()
@@ -3219,19 +3227,57 @@ class CicloPonte:
             attivita_tipo = str(esito.get("attivita_tipo") or "generica")
             giardino_intento = str(esito.get("giardino_intento") or "consulta")
             attivita = str(esito.get("attivita") or "").strip()
-            frase = str(esito.get("frase") or "").strip() or attivita
             motivazione = str(esito.get("motivazione") or "").strip()
+            frase = str(esito.get("frase") or "").strip()
+            if not frase:
+                frase = attivita if esito.get("azione") else motivazione
             causa_tecnica = str(esito.get("causa_tecnica") or "").strip()
             categoria = str(esito.get("categoria") or "").strip()
             if esito.get("azione_originale") is True and not attivita and not causa_tecnica:
                 causa_tecnica = "attivita_vuota"
 
+            # Una decisione senza iniziativa è comunque una decisione nuova:
+            # va registrata prima di uscire, anche se il tipo residuo è digitale.
+            if not esito.get("azione"):
+                categorie_senza_azione = {
+                    "riposo", "nessuna_iniziativa", "mantenimento_attivita_condivisa"
+                }
+                categoria_senza_azione = (
+                    categoria if categoria in categorie_senza_azione
+                    else "nessuna_iniziativa"
+                )
+                mantenuta = bool(
+                    categoria_senza_azione == "mantenimento_attivita_condivisa"
+                    and stato_corporeo_corrente.get("attiva")
+                    and not stato_corporeo_corrente.get("incoerente_spaziale")
+                )
+                if categoria_senza_azione == "mantenimento_attivita_condivisa" and not mantenuta:
+                    categoria_senza_azione = "nessuna_iniziativa"
+                ctrl.registra_decisione_afk(
+                    decisione, "", frase, avviata=False,
+                    motivo=causa_tecnica, motivazione=motivazione,
+                    causa_tecnica=causa_tecnica,
+                    azione_richiesta=bool(esito.get("azione_originale")),
+                    mantenuta=mantenuta,
+                    categoria=categoria_senza_azione,
+                    luogo=str(esito.get("luogo") or ""),
+                )
+                LOGGER.info(
+                    "AFK: nuova decisione senza iniziativa (%s; motivazione=%s)",
+                    categoria_senza_azione, motivazione or "non fornita",
+                )
+                return
+
             # Le attività digitali riusano i motori già collegati alla chat.
             if attivita_tipo in ("ricerca_web", "memoryvision"):
-                if not esito.get("azione") or not attivita:
+                if not attivita:
+                    LOGGER.warning("AFK digitale non avviata: attività vuota")
                     return
+                episode_id_digitale = "afk-digitale-" + uuid.uuid4().hex
                 completata = False
-                stato_finale = "attività completata"
+                stato_finale = "attività non completata"
+                dettaglio_digitale = ""
+                stato_ricerca = {}
                 luogo_effettivo = "biblioteca" if attivita_tipo == "ricerca_web" else ""
                 decisione_registrata = False
                 try:
@@ -3250,7 +3296,7 @@ class CicloPonte:
                         ctrl.registra_decisione_afk(
                             decisione, attivita, frase, avviata=True,
                             motivazione=motivazione, categoria=categoria,
-                            luogo="",
+                            luogo="", episode_id=episode_id_digitale,
                         )
                         decisione_registrata = True
                         risultato = str(visore.check_visual_memories(
@@ -3276,6 +3322,11 @@ class CicloPonte:
                         nuove_osservazioni = int(riepilogo.group(1))
                         note_consultate = int(riepilogo.group(2))
                         elementi_pertinenti = int(riepilogo.group(3))
+                        dettaglio_digitale = (
+                            f"Nuove osservazioni pixel: {nuove_osservazioni}; "
+                            f"note testuali consultate: {note_consultate}; "
+                            f"elementi pertinenti: {elementi_pertinenti}."
+                        )
                         ctrl.registra_dettagli_memoryvision_afk(
                             nuove_osservazioni, note_consultate
                         )
@@ -3291,7 +3342,7 @@ class CicloPonte:
                         ctrl.registra_decisione_afk(
                             decisione, attivita, frase, avviata=True,
                             motivazione=motivazione, categoria=categoria,
-                            luogo=luogo_effettivo,
+                            luogo=luogo_effettivo, episode_id=episode_id_digitale,
                         )
                         decisione_registrata = True
                         from isola_posizioni import leggi_presenza
@@ -3305,6 +3356,7 @@ class CicloPonte:
                                 )
                             )
                             if evento_movimento is None or not evento_movimento.ok:
+                                stato_finale = "spostamento verso la Biblioteca non completato"
                                 return
                             id_movimento = str(getattr(evento_movimento, "episode_id", "") or "")
                             scadenza_movimento = time.monotonic() + 300.0
@@ -3317,12 +3369,14 @@ class CicloPonte:
                                 if stato_movimento in ("COMPLETATO", "ANNULLATO"):
                                     break
                                 if self._emi_attivo():
+                                    stato_finale = "attività interrotta"
                                     return
                                 time.sleep(0.25)
                             episodio_movimento = getattr(self.azioni, "episode", None)
                             if (not isinstance(episodio_movimento, dict)
                                     or str(episodio_movimento.get("id") or "") != id_movimento
                                     or str(episodio_movimento.get("status") or "") != "COMPLETATO"):
+                                stato_finale = "spostamento verso la Biblioteca interrotto"
                                 return
                         ricercatore = getattr(self, "_ricercatore_web", None)
                         visione = getattr(self, "_visione_web", None)
@@ -3370,6 +3424,12 @@ class CicloPonte:
                             completata = bool(
                                 esito_ricerca.get("eseguito") and conclusione_esplicita
                             )
+                            dettaglio_digitale = (
+                                f"Stato ricerca: {stato_ricerca.get('stato') or 'non disponibile'}; "
+                                f"pagine registrate: {len(stato_ricerca.get('pagine') or [])}; "
+                                f"esito obiettivo: {str(stato_ricerca.get('esito_obiettivo') or 'non registrato')[:240]}; "
+                                f"nuova pista: {str(stato_ricerca.get('nuova_pista') or 'nessuna')[:240]}."
+                            )
                             if not completata and stato_finale == "attività completata":
                                 stato_finale = (
                                     "ricerca conclusa senza risposta"
@@ -3397,20 +3457,36 @@ class CicloPonte:
                         ctrl.registra_categoria_afk(categoria)
                         LOGGER.info("AFK digitale completata (%s): %s", attivita_tipo, attivita[:100])
                 except Exception as exc:
+                    stato_finale = f"attività non completata ({type(exc).__name__})"
+                    dettaglio_digitale = str(exc)[:500]
                     if attivita_tipo == "memoryvision" and not decisione_registrata:
                         try:
                             ctrl.registra_decisione_afk(
                                 decisione, attivita, frase, avviata=False,
                                 motivo=str(exc)[:100], motivazione=motivazione,
                                 categoria=categoria, luogo="",
+                                episode_id=episode_id_digitale,
                             )
                             decisione_registrata = True
                         except Exception:
                             LOGGER.exception("Decisione AFK MemoryVision non registrata")
                     LOGGER.exception("Attività AFK digitale non completata (%s)", attivita_tipo)
                 finally:
+                    esito_digitale = "COMPLETATA" if completata else stato_finale
+                    if decisione_registrata:
+                        try:
+                            ctrl.registra_resoconto_afk_digitale(
+                                episode_id=episode_id_digitale,
+                                attivita=attivita,
+                                categoria=categoria,
+                                esito=esito_digitale,
+                                dettagli=dettaglio_digitale,
+                            )
+                        except Exception:
+                            LOGGER.exception("Resoconto AFK digitale non salvato")
                     ctrl._aggiorna_stato_afk(
-                        "", "attività completata" if completata else stato_finale
+                        episode_id_digitale,
+                        "attività completata" if completata else stato_finale
                     )
                 return
 

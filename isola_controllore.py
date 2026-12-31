@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.45
+version: 1.8.46
+
+1.8.46 — RESOCONTI PERSISTENTI DELLE ATTIVITÀ DIGITALI AFK
+  Registra in SQLite gli esiti Web e MemoryVision con ID episodio condiviso
+  con la decisione, senza simulare un episodio del motore fisico.
 
 1.8.45 — ACCODAMENTO DEI PENSIERI DURANTE LE ATTIVITA' ESCLUSIVE
   I pensieri salvati vengono accodati anche durante Giardino e Ricerca Web;
@@ -2068,6 +2072,37 @@ class Controllore:
             }
             # La decisione mostrata nel TAB AZIONE resta nello stato AFK
             # e nel record operativo, senza preparare un messaggio di report.
+
+    def registra_resoconto_afk_digitale(
+        self, *, episode_id: str, attivita: str, categoria: str,
+        esito: str, dettagli: str = "",
+    ) -> bool:
+        """Persiste l'esito di un'attività digitale AFK senza creare un episodio fisico."""
+        identificativo = str(episode_id or "").strip()[:128]
+        if not identificativo:
+            return False
+        righe = [
+            f"ID episodio: {identificativo}",
+            "Origine: iniziativa autonoma di Isola",
+            f"Obiettivo: {str(attivita or '').strip()[:240]}",
+            f"Categoria: {str(categoria or '').strip()[:48]}",
+            f"Esito verificato dal servizio digitale: {str(esito or 'non disponibile').strip()[:240]}",
+        ]
+        dettaglio = str(dettagli or "").strip()
+        if dettaglio:
+            righe.append(f"Dettagli: {dettaglio[:1400]}")
+        try:
+            salvato = self.memoria.aggiungi(
+                ts=time.strftime("%Y-%m-%d %H:%M:%S"),
+                label="Isola", testo="\n".join(righe),
+                origine="azione", riga=None,
+            )
+            if salvato and getattr(self.conversazione, "proiezione_attiva", False):
+                self.memoria.rigenera_proiezione()
+            return bool(salvato)
+        except Exception:  # noqa: BLE001 — lo storico non deve bloccare il ciclo AFK
+            LOGGER.exception("Resoconto dell'attività digitale AFK non salvato")
+            return False
 
     def _risposte(self) -> set:
         """Episodi per cui la chat ha GIA' risposto all'avvio (lazy).
