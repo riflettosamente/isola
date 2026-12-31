@@ -220,11 +220,11 @@ class RicercatoreWeb:
         # applicato al testo mostrato e conservato nella scheda della pagina.
         immagini = []
         for match in re.finditer(
-            r"(?m)^\\d+\\. URL:\\s*(https?://\\S+)(.*)$", contenuto_integrale
+            r"(?m)^\d+\. URL:\s*(https?://\S+)(.*)$", contenuto_integrale
         ):
             extra = match.group(2)
-            alt = re.search(r"\\bALT:\\s*(.*?)(?=\\s\\|\\sDIDASCALIA:|$)", extra)
-            didascalia = re.search(r"\\bDIDASCALIA:\\s*(.*)$", extra)
+            alt = re.search(r"\bALT:\s*(.*?)(?=\s\|\sDIDASCALIA:|$)", extra)
+            didascalia = re.search(r"\bDIDASCALIA:\s*(.*)$", extra)
             immagini.append({
                 "url": match.group(1).strip(),
                 "alt": self._testo(alt.group(1), 300) if alt else "",
@@ -232,8 +232,8 @@ class RicercatoreWeb:
                 "stato": "INDIVIDUATA_NON_OSSERVATA",
             })
         contenuto = contenuto_integrale[:24000]
-        titolo_match = re.search(r"(?m)^PAGINA:\\s*(.+)$", contenuto)
-        url_match = re.search(r"(?m)^URL:\\s*(https?://\\S+)", contenuto)
+        titolo_match = re.search(r"(?m)^PAGINA:\s*(.+)$", contenuto)
+        url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", contenuto)
         pagina_riuscita = bool(contenuto_integrale) and not contenuto_integrale.lower().startswith(
             ("download non riuscito", "indirizzo non consentito",
              "la pagina ha risposto", "formato non leggibile", "pagina vuota",
