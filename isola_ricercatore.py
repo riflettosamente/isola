@@ -1,5 +1,10 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.7
+version: 0.1.8
+
+0.1.8 — RICOSTRUZIONE IN SOLA LETTURA DELLO STORICO
+  Le sessioni vengono ricomposte dagli eventi JSONL senza ripristinare
+  una sessione operativa né modificare i record persistiti.
+
 
 0.1.7 — MOTIVO E VALUTAZIONE ESPLICITA DELLE PAGINE
   Ogni pagina conserva il motivo espresso da Isola per la visita e una
