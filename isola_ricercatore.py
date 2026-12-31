@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.13
+version: 0.1.14
+
+0.1.14 — INVALIDAZIONE STORICO SU CAMBIO SESSIONE IN MEMORIA
+  La firma della cache include l'identità e lo stato della sessione attiva,
+  così un reset in memoria non restituisce lo stato IN_CORSO obsoleto.
 
 0.1.13 — RECUPERO DELLE RICERCHE INTERROTTE E STORICO AGGIORNATO
   Le sessioni non più attive vengono classificate come INTERROTTE; lo storico
@@ -62,7 +66,7 @@ class RicercatoreWeb:
         self.archivio = Path(archivio)
         self._lock = threading.RLock()
         self._sessione: dict[str, Any] | None = None
-        self._firma_storico: tuple[int, int] | None = None
+        self._firma_storico: tuple[Any, ...] | None = None
         self._cache_storico: list[dict[str, Any]] = []
 
     @staticmethod
@@ -189,9 +193,16 @@ class RicercatoreWeb:
             massimo = 15
         try:
             stat_archivio = self.archivio.stat()
-            firma_archivio = (stat_archivio.st_mtime_ns, stat_archivio.st_size)
+            firma_file = (stat_archivio.st_mtime_ns, stat_archivio.st_size)
         except OSError:
             return []
+        with self._lock:
+            sessione_attiva = self._sessione or {}
+            firma_sessione = (
+                str(sessione_attiva.get("id") or ""),
+                str(sessione_attiva.get("stato") or ""),
+            )
+        firma_archivio = (*firma_file, *firma_sessione)
         if firma_archivio == self._firma_storico:
             return self._cache_storico[:massimo]
         sessioni: dict[str, dict[str, Any]] = {}

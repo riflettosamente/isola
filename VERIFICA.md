@@ -4891,3 +4891,10 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 
 - `isola_finestra_qt_modificato.py` **1.9.8**: nella sezione Immagini di Fonti e riferimenti vengono mostrate miniature reali scaricate in modo asincrono, con didascalia, stato osservata/non osservata e link all'immagine originale. Il download non blocca la UI; cache solo in RAM, massimo 24 immagini, 2 MiB per immagine, timeout 10 secondi e soli formati raster JPEG/PNG/WebP/GIF. Non viene aggiunto un nuovo worker di ricerca e la logica AFK resta invariata.
 - Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, rete/UI runtime Windows o prova con server immagini reali.
+
+
+## Passaggio 246 — robustezza anteprime Ricerca Web (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.9.9**: URL falliti memorizzati per la sessione UI (fino a 128); cache miniature LRU di 24 elementi; immagine originale limitata a 2 MiB e ridotta a PNG massimo 256×256 prima della codifica; richieste concorrenti limitate a 24; confronto esplicito con `QNetworkReply.NetworkError.NoError`; timeout 10 secondi. Il completamento aggiorna esclusivamente il pannello Immagini, separato da Fonti e riferimenti. Stato di caricamento distinto dall'errore; HTML con tabelle e dimensioni immagine esplicite.
+- `isola_ricercatore.py` **0.1.14**: la firma della cache dello storico comprende anche identità e stato della sessione in memoria; il reset della sessione invalida il risultato cache precedente.
+- Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, rete/UI runtime Windows o test con JSONL reale.

@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.8
+version: 1.9.9
+
+1.9.9 — MINIATURE WEB ROBUSTE E AGGIORNAMENTO MIRATO
+  Errori di download memorizzati, cache LRU, immagini ridimensionate e
+  rendering isolato del pannello immagini con HTML compatibile QTextBrowser.
 
 1.9.8 — ANTEPRIME DELLE IMMAGINI WEB
   Fonti e riferimenti scarica in modo asincrono un numero limitato di
@@ -619,8 +623,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal, QUrl
-from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal, QUrl, QBuffer, QIODevice
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
 from PySide6.QtGui import QColor, QFont, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
@@ -4412,7 +4416,15 @@ class FinestraQt(QMainWindow):
         self.ricerca_fonti.setPlaceholderText(
             "Le fonti trovate e consultate appariranno qui come link "
             "apribili nel browser.")
-        dl.addWidget(self.ricerca_fonti, 1)
+        dl.addWidget(self.ricerca_fonti, 3)
+        etichetta_immagini = QLabel("IMMAGINI")
+        etichetta_immagini.setObjectName("titolo_card")
+        dl.addWidget(etichetta_immagini)
+        self.ricerca_immagini = QTextBrowser()
+        self.ricerca_immagini.setOpenExternalLinks(True)
+        self.ricerca_immagini.setPlaceholderText(
+            "Le immagini individuate appariranno qui con anteprima e link.")
+        dl.addWidget(self.ricerca_immagini, 2)
 
         colonne.addWidget(sinistra)
         colonne.addWidget(centro)
@@ -4446,25 +4458,32 @@ class FinestraQt(QMainWindow):
         except (AttributeError, TypeError, ValueError):
             return
 
-    def _richiedi_anteprima_immagine_web(self, url_testo: str) -> None:
+    def _richiedi_anteprima_immagine_web(self, url_testo: str) -> bool:
         """Scarica una miniatura in background senza bloccare la finestra."""
         url_testo = str(url_testo or "").strip()
         url = QUrl(url_testo)
         if url.scheme().lower() not in {"http", "https"} or not url.host():
-            return
+            return False
         cache = getattr(self, "_cache_anteprime_ricerca_web", None)
         if cache is None:
             cache = {}
             self._cache_anteprime_ricerca_web = cache
-        if url_testo in cache or len(cache) >= 24:
-            return
+        if url_testo in cache:
+            cache[url_testo] = cache.pop(url_testo)
+            return False
+        errori = getattr(self, "_errori_anteprime_ricerca_web", None)
+        if errori is None:
+            errori = {}
+            self._errori_anteprime_ricerca_web = errori
+        if url_testo in errori:
+            return False
         richieste = getattr(self, "_richieste_anteprime_ricerca_web", None)
         if richieste is None:
             richieste = set()
             self._richieste_anteprime_ricerca_web = richieste
         chiave = url.toString()
         if chiave in richieste or len(richieste) >= 24:
-            return
+            return False
         manager = getattr(self, "_rete_anteprime_ricerca_web", None)
         if manager is None:
             manager = QNetworkAccessManager(self)
@@ -4476,12 +4495,16 @@ class FinestraQt(QMainWindow):
         reply = manager.get(richiesta)
 
         def completa(reply=reply, chiave=chiave, url_testo=url_testo):
+            riuscita = False
             try:
-                if reply.error():
+                if reply.error() != QNetworkReply.NetworkError.NoError:
                     return
                 tipo = reply.header(QNetworkRequest.KnownHeaders.ContentTypeHeader)
                 tipo = str(tipo or "").split(";", 1)[0].strip().lower()
                 if tipo not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+                    return
+                dimensione = reply.header(QNetworkRequest.KnownHeaders.ContentLengthHeader)
+                if dimensione is not None and int(dimensione) > 2 * 1024 * 1024:
                     return
                 dati = bytes(reply.readAll())
                 if not dati or len(dati) > 2 * 1024 * 1024:
@@ -4489,22 +4512,131 @@ class FinestraQt(QMainWindow):
                 pixmap = QPixmap()
                 if not pixmap.loadFromData(dati) or pixmap.width() <= 0 or pixmap.height() <= 0:
                     return
-                cache = getattr(self, "_cache_anteprime_ricerca_web", {})
-                if len(cache) >= 24:
-                    return
-                cache[url_testo] = (
-                    f"data:{tipo};base64,"
-                    + base64.b64encode(dati).decode("ascii")
+                miniatura = pixmap.scaled(
+                    QSize(256, 256),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
                 )
-                self._firma_ricerca_web = None
-                self._aggiorna_ricerca_web()
+                buffer = QBuffer()
+                buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+                if not miniatura.save(buffer, "PNG"):
+                    buffer.close()
+                    return
+                miniatura_png = bytes(buffer.data())
+                buffer.close()
+                if not miniatura_png:
+                    return
+                cache = getattr(self, "_cache_anteprime_ricerca_web", {})
+                if url_testo in cache:
+                    cache.pop(url_testo, None)
+                while len(cache) >= 24:
+                    cache.pop(next(iter(cache)))
+                cache[url_testo] = (
+                    "data:image/png;base64,"
+                    + base64.b64encode(miniatura_png).decode("ascii")
+                )
+                riuscita = True
             except Exception:
-                LOGGER.debug("Anteprima immagine Web non disponibile: %s", url_testo, exc_info=True)
+                LOGGER.debug(
+                    "Anteprima immagine Web non disponibile: %s",
+                    url_testo, exc_info=True,
+                )
             finally:
                 getattr(self, "_richieste_anteprime_ricerca_web", set()).discard(chiave)
+                if not riuscita:
+                    errori = getattr(self, "_errori_anteprime_ricerca_web", {})
+                    if url_testo not in errori:
+                        while len(errori) >= 128:
+                            errori.pop(next(iter(errori)))
+                        errori[url_testo] = True
                 reply.deleteLater()
+                self._aggiorna_immagini_ricerca_web(
+                    getattr(self, "_pagine_vista_ricerca_web", [])
+                )
 
         reply.finished.connect(completa)
+        return True
+
+    def _aggiorna_immagini_ricerca_web(self, pagine: list[dict[str, Any]]) -> None:
+        """Aggiorna solo le miniature, senza ricostruire Diario ed Esplorazione."""
+        immagini = []
+        viste = set()
+        for pagina in pagine or []:
+            if not isinstance(pagina, dict):
+                continue
+            for immagine in (pagina.get("immagini_individuate") or pagina.get("immagini") or []):
+                if not isinstance(immagine, dict):
+                    continue
+                url_testo = str(immagine.get("url") or "").strip()
+                chiave = url_testo.split("#", 1)[0].rstrip("/").casefold()
+                if not chiave or chiave in viste:
+                    continue
+                viste.add(chiave)
+                immagini.append((url_testo, immagine))
+        righe = []
+        cache = getattr(self, "_cache_anteprime_ricerca_web", {})
+        errori = getattr(self, "_errori_anteprime_ricerca_web", {})
+        richieste = getattr(self, "_richieste_anteprime_ricerca_web", set())
+        celle = []
+        for url_testo, immagine in immagini:
+            url_obj = QUrl(url_testo)
+            if url_obj.scheme().lower() not in {"http", "https"} or not url_obj.host():
+                continue
+            descrizione_testo = str(
+                immagine.get("caption") or immagine.get("alt") or url_testo
+            )
+            descrizione = html.escape(descrizione_testo)
+            url = html.escape(url_testo, quote=True)
+            osservata = str(immagine.get("stato") or "").upper() == "OSSERVATA"
+            etichetta = "Osservata" if osservata else "Non osservata"
+            anteprima = cache.get(url_testo)
+            if anteprima:
+                # La cache contiene solo PNG già ridimensionati a 256 px.
+                immagine_html = (
+                    f"<img src='{anteprima}' width='112' "
+                    "style='vertical-align:middle'>"
+                )
+            elif url_testo in errori:
+                immagine_html = (
+                    "<div style='color:#e08a8a'>Anteprima non disponibile</div>"
+                )
+            else:
+                avviata = self._richiedi_anteprima_immagine_web(url_testo)
+                if avviata or url_obj.toString() in richieste:
+                    stato_caricamento = "Caricamento anteprima…"
+                elif len(richieste) >= 24:
+                    stato_caricamento = "In attesa di caricamento…"
+                else:
+                    stato_caricamento = "Anteprima in attesa…"
+                immagine_html = (
+                    f"<div style='color:#aab4bd'>{stato_caricamento}</div>"
+                )
+            celle.append(
+                "<td width='50%' valign='top' style='padding:6px'>"
+                "<table width='100%' cellspacing='0' cellpadding='5' "
+                "style='background-color:#263442'>"
+                f"<tr><td align='center'>{immagine_html}</td></tr>"
+                f"<tr><td><a href='{url}' style='color:#d7a34a'>{descrizione}</a></td></tr>"
+                f"<tr><td style='color:#aab4bd;font-size:small'>{etichetta} · "
+                f"<a href='{url}' style='color:#d7a34a'>Apri originale</a></td></tr>"
+                "</table></td>"
+            )
+            if len(celle) == 2:
+                righe.append("<tr>" + "".join(celle) + "</tr>")
+                celle = []
+        if celle:
+            celle.append("<td width='50%'></td>")
+            righe.append("<tr>" + "".join(celle) + "</tr>")
+        contenuto = (
+            "<html><body style='margin:0;padding:8px'>"
+            "<table width='100%' cellspacing='0' cellpadding='0'>"
+            + "".join(righe) +
+            "</table></body></html>"
+            if righe else
+            "<html><body style='margin:0;padding:10px;color:#aab4bd'>"
+            "Nessun riferimento immagine registrato.</body></html>"
+        )
+        self.ricerca_immagini.setHtml(contenuto)
 
     def _aggiorna_ricerca_web(self) -> None:
         """Mostra la sessione selezionata senza confonderla con quella attiva."""
@@ -4614,6 +4746,8 @@ class FinestraQt(QMainWindow):
             )
             self.ricerca_esplorazione.clear()
             self.ricerca_fonti.clear()
+            self._pagine_vista_ricerca_web = []
+            self.ricerca_immagini.clear()
             return
 
         import html
@@ -4888,42 +5022,6 @@ class FinestraQt(QMainWindow):
                 non_consultabili_html.append(voce_html)
             else:
                 trovate_html.append(voce_html)
-        immagini_html = []
-        immagini_viste = set()
-        for pagina in pagine:
-            for immagine in (pagina.get("immagini_individuate") or pagina.get("immagini") or []):
-                if not isinstance(immagine, dict):
-                    continue
-                url_testo = str(immagine.get("url") or "").strip()
-                chiave = _chiave_fonte(url_testo)
-                if not chiave or chiave in immagini_viste:
-                    continue
-                immagini_viste.add(chiave)
-                descrizione = html.escape(str(immagine.get("caption") or immagine.get("alt") or url_testo))
-                url = html.escape(url_testo, quote=True)
-                osservata = str(immagine.get("stato") or "").upper() == "OSSERVATA"
-                etichetta = "Osservata" if osservata else "Non osservata"
-                anteprima = getattr(self, "_cache_anteprime_ricerca_web", {}).get(url_testo)
-                if anteprima:
-                    immagine_html = (
-                        f"<img src='{anteprima}' alt='{descrizione}' "
-                        "style='display:block;max-width:100%;max-height:132px;margin:0 auto 6px'>"
-                    )
-                else:
-                    self._richiedi_anteprima_immagine_web(url_testo)
-                    immagine_html = (
-                        "<div style='height:72px;background:#263442;color:#aab4bd;"
-                        "text-align:center;padding-top:28px'>Anteprima non disponibile</div>"
-                    )
-                immagini_html.append(
-                    f"<div style='display:inline-block;vertical-align:top;width:46%;"
-                    "min-width:110px;margin:0 2% 12px 0;padding:7px;"
-                    "background:#263442;border:1px solid #394957;border-radius:6px'>"
-                    f"<a href='{url}' style='color:#d7a34a;text-decoration:none'>"
-                    f"{immagine_html}{descrizione}</a>"
-                    f"<div style='color:#aab4bd;font-size:small;margin-top:4px'>"
-                    f"{etichetta} · <a href='{url}' style='color:#d7a34a'>Apri originale</a></div></div>"
-                )
         sezioni_fonti = ["<html><body style='margin:0;padding:14px 16px'>"]
         sezioni_fonti.append("<h3 style='margin:0 0 12px;color:#d7a34a'>Consultate</h3>")
         sezioni_fonti.extend(consultate_html or ["<p style='color:#aab4bd'>Nessuna pagina consultata registrata.</p>"])
@@ -4931,10 +5029,10 @@ class FinestraQt(QMainWindow):
         sezioni_fonti.extend(trovate_html or ["<p style='color:#aab4bd'>Nessun altro risultato trovato.</p>"])
         sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Non consultabili</h3>")
         sezioni_fonti.extend(non_consultabili_html or ["<p style='color:#aab4bd'>Nessuna pagina non consultabile registrata.</p>"])
-        sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Immagini</h3>")
-        sezioni_fonti.extend(immagini_html or ["<p style='color:#aab4bd'>Nessun riferimento immagine registrato.</p>"])
         sezioni_fonti.append("</body></html>")
         self.ricerca_fonti.setHtml("".join(sezioni_fonti))
+        self._pagine_vista_ricerca_web = pagine
+        self._aggiorna_immagini_ricerca_web(pagine)
 
 
     def _pagina_attivita(self, titolo: str, stanza: str,
