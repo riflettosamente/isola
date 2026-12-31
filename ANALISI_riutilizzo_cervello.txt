@@ -1,6 +1,13 @@
-version: 4.135.0
+version: 4.136.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.135.0 — 31-12-2026
+Versione: 4.136.0 — 31-12-2026
+
+## Passaggio 236 — finestre espandibili nel Diario di Ricerca
+
+Il Diario Web mostra ogni riflessione in una scheda compatta con orario cliccabile e anteprima. L’ancora interna gestita da QTextBrowser alterna lo stato chiuso (anteprima) e aperto (testo completo), senza navigare fuori dal Diario. Le aperture sono conservate per indice all’interno della sessione selezionata, così lo storico non eredita lo stato di espansione di un’altra ricerca. Il rendering continua a usare i pensieri forniti dal Ricercatore, mantenendo ordine cronologico, refresh e conservazione dello scroll. Il TAB Esplorazione non è modificato.
+
+Modifiche: `isola_finestra_qt_modificato.py` 1.9.2. Documentazione: `VERIFICA.md` Passaggio 236; `ANALISI_riutilizzo_cervello.txt` 4.136.0. Verifiche statiche testuali e refetch GitHub `main`; non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
+
 
 ## Passaggio 235 — leggibilità del Diario di Ricerca
 
