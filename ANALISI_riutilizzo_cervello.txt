@@ -1,6 +1,6 @@
-version: 4.143.0
+version: 4.144.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.143.0 — 31-12-2026
+Versione: 4.144.0 — 31-12-2026
 
 ## Passaggio 242 — il tetto Web non deve bloccare Isola (31-12-2026)
 
