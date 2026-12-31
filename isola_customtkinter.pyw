@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.88
+version: 1.8.89
+
+1.8.89 — TRACCIAMENTO DEL MOTIVO E DELLA VALUTAZIONE DELLE PAGINE WEB
+  Ogni apertura registra il motivo scelto da Isola; una valutazione successiva
+  associa alla stessa pagina l'esito e l'informazione ritenuta valida.
 
 1.8.88 — CONSEGNA DISTINTA DEI MATERIALI DEL GIARDINO
   Un progetto appena avviato senza testo consultato non viene trattato
@@ -4092,7 +4096,9 @@ def costruisci(
             except Exception as errore:
                 return f"Ricerca web non riuscita: {type(errore).__name__}: {errore}"
 
-        def _leggi_in_ricerca_web(url: str, max_chars: int = 8000) -> str:
+        def _leggi_in_ricerca_web(
+            url: str, motivo_visita: str, max_chars: int = 8000
+        ) -> str:
             try:
                 if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
                     return "Avvia prima una sessione con inizia_ricerca_web."
@@ -4102,10 +4108,25 @@ def costruisci(
                     if url_richiesto and url_richiesto == url_letto:
                         return "Questa pagina è già stata consultata. Valuta il risultato e scegli una pagina diversa."
                 risultato = _vw.read_web_page(url, max_chars)
-                _ricercatore_web.registra_pagina(url, risultato)
+                _ricercatore_web.registra_pagina(url, risultato, motivo_visita)
                 return risultato
             except Exception as errore:
                 return f"Lettura della pagina non riuscita: {type(errore).__name__}: {errore}"
+
+        def _valuta_pagina_ricerca_web(
+            url: str, informazione_valida: str = "", valutazione: str = ""
+        ) -> str:
+            try:
+                pagina = _ricercatore_web.valuta_pagina(
+                    url, informazione_valida, valutazione
+                )
+                return json.dumps({
+                    "url": pagina.get("url"),
+                    "valutazione": pagina.get("valutazione"),
+                    "informazione_valida": pagina.get("informazione_valida", ""),
+                }, ensure_ascii=False)
+            except Exception as errore:
+                return f"Valutazione della pagina non riuscita: {type(errore).__name__}: {errore}"
 
         def _osserva_immagine_ricerca(url: str, domanda: str = "") -> str:
             try:
@@ -4200,12 +4221,23 @@ def costruisci(
               "depth": {"type": "integer", "description": "Ignorato: viene restituito un solo risultato per volta."}},
              _cerca_in_ricerca_web),
             ("leggi_pagina_in_ricerca_web",
-             "Legge una sola pagina scelta da te. Dopo il risultato fermati e "
-             "valuta cosa hai trovato e cosa manca prima di aprirne un'altra. "
-             "Le immagini individuate non sono ancora osservate.",
+             "Legge una sola pagina scelta da te. Indica sempre il motivo specifico "
+             "per cui vuoi visitarla. Dopo la lettura registra separatamente la tua "
+             "valutazione con valuta_pagina_ricerca_web. Le immagini individuate "
+             "non sono ancora osservate.",
              {"url": {"type": "string", "description": "URL della pagina."},
+              "motivo_visita": {"type": "string", "description": "Perché hai scelto proprio questa pagina."},
               "max_chars": {"type": "integer", "description": "Limite del testo (500-20000)."}},
              _leggi_in_ricerca_web),
+            ("valuta_pagina_ricerca_web",
+             "Dopo aver letto una pagina, registra la tua valutazione prima di proseguire. "
+             "Riporta soltanto l'informazione effettivamente recuperata e ritenuta valida. "
+             "Esiti ammessi: TROVATA, PARZIALE, NON_TROVATA, NON_CONSULTABILE. "
+             "Una pagina non consultata non può avere un'informazione valida.",
+             {"url": {"type": "string", "description": "URL della pagina appena letta."},
+              "informazione_valida": {"type": "string", "description": "Informazione verificata che ritieni valida; vuoto se non trovata."},
+              "valutazione": {"type": "string", "enum": ["TROVATA", "PARZIALE", "NON_TROVATA", "NON_CONSULTABILE"], "description": "Esito della tua valutazione."}},
+             _valuta_pagina_ricerca_web),
             ("osserva_immagine_in_ricerca_web",
              "Osserva i pixel di una singola immagine web scelta da te tramite "
              "Gemma4. Registra come osservazione soltanto un'analisi riuscita. "
