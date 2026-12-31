@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 244, recupero ricerche interrotte e allineamento Fonti e riferimenti.
-**Ultimo passaggio codice:** Passaggio 244.
+**Snapshot sorgenti:** Passaggio 248, diagnostica delle risposte HTTP rifiutate da LM Studio.
+**Ultimo passaggio codice:** Passaggio 248.
 
 ## Passaggio 241 — tetto di 10 racconti e 10 ricerche con pulizia selettiva (31-12-2026)
 
@@ -4904,3 +4904,11 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 
 - `isola_finestra_qt_modificato.py` **1.10.0**: schede editoriali per le pagine visitate, con intestazione numerata e dominio, eventuale orario disponibile, stato sintetico, motivo in secondo piano e informazione valida in evidenza. Immagini e osservazioni restano associate alla pagina; le osservazioni non abbinate sono conservate in una sezione separata. Nessuna modifica ai dati o alla logica di ricerca.
 - Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
+
+
+## Passaggio 248 — diagnostica delle risposte HTTP rifiutate da LM Studio (31-12-2026)
+
+- `isola_llm.py` **0.2.3**: gli errori HTTP vengono distinti dagli altri errori di trasporto. Per le risposte rifiutate registra stato HTTP, priorità, modalità streaming/non-streaming e dettaglio restituito da LM Studio, limitato a 1200 caratteri. Le data URI immagine con contenuto base64 vengono oscurate. Il payload della richiesta, i prompt e i pixel non vengono registrati.
+- L'intervento è diagnostico: non modifica payload, prompt, modello, codifica delle immagini, retry o comportamento AFK. Le richieste rifiutate continuano a restituire `None`.
+- Audit MemoryVision: `_encode_image()` conserva il formato WEBP per le immagini WEBP; il payload usa una data URI `image/webp`. Il percorso AFK passa dal worker unico tramite `llm.interprete()`. Questo è un punto da verificare alla luce del messaggio concreto di LM Studio, non una causa ancora dimostrata.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, prove multimodali, UI o runtime Windows/LM Studio.
