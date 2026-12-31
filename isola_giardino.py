@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.49.0
+Aggiunge l’eliminazione esplicita di un racconto tramite ID, limitata
+alla cartella del progetto nell’archivio di lavoro o nell’archivio storico.
+
 Versione 1.48.0
 La scelta AFK può puntare un racconto preciso tramite ID; il contesto espone
 progetti attivi, fase, revisione pendente e punto di ripresa.
@@ -124,7 +128,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.47.0"
+VERSIONE = "1.49.0"
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -698,6 +702,25 @@ class ArchivioGiardino:
                 titolo = str(voce.get("titolo") or "Racconto senza titolo").strip()
                 righe.append(f"  • {titolo[:90]} [COMPLETATO]")
         return "\n".join(righe)[:max(120, int(limite))]
+
+    @_sincronizzato
+    def elimina_racconto(self, identificativo: str) -> dict[str, str]:
+        """Elimina definitivamente un solo progetto, identificato dal suo ID."""
+        cartella = self._cartella_racconto(identificativo)
+        radici_ammesse = {
+            self.in_lavorazione.resolve(),
+            self.archivio_racconti.resolve(),
+        }
+        if cartella.is_symlink() or cartella.parent.resolve() not in radici_ammesse:
+            raise ErroreGiardino(
+                "La cartella del racconto non si trova in una posizione eliminabile."
+            )
+        metadati = _leggi_json(cartella / "metadati.json")
+        if str(metadati.get("id") or "") != str(identificativo).strip():
+            raise ErroreGiardino("L'identificativo non corrisponde al progetto.")
+        titolo = str(metadati.get("titolo") or "Racconto senza titolo")
+        shutil.rmtree(cartella)
+        return {"id": str(identificativo), "titolo": titolo}
 
     @_sincronizzato
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
