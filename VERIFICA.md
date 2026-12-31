@@ -1,5 +1,20 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 227, Diario in flusso ed Esplorazione con valutazione delle pagine.
+**Ultimo passaggio codice:** Passaggio 227.
+
+## Passaggio 227 — Diario vivo e valutazione delle pagine visitate (31-12-2026)
+
+- `isola_ricercatore.py` **0.1.7**: ogni pagina registra il motivo espresso da Isola al momento della lettura; un evento `PAGINA_VALUTATA` associa alla pagina l'esito e l'informazione che Isola ritiene valida. Una pagina `NON_CONSULTATA` viene forzata a `NON_CONSULTABILE` e non può ricevere informazioni valide. Il riepilogo espone questi campi senza ricostruire lo storico.
+- `isola_customtkinter.pyw` **1.8.89**: il tool di lettura riceve il motivo della visita; il nuovo tool `valuta_pagina_ricerca_web` registra la valutazione esplicita. Il tool è disponibile anche nel percorso Ricerca Web AFK e il prompt chiede a Isola di valutare la pagina prima di proseguire.
+- `isola_conversazione.py` **0.5.73**: la valutazione pagina è inclusa nell'elenco degli strumenti ammessi per la ricerca autonoma. Nessun secondo modello, motore o archivio.
+- `isola_finestra_qt_modificato.py` **1.8.95**: il DIARIO è reso come flusso testuale continuo con timestamp discreti e scroll conservato; ESPLORAZIONE mostra la cronologia delle pagine con motivo, stato, valutazione e informazione valida, senza confondere snippet o testo grezzo con conoscenza selezionata da Isola.
+- Le pagine storiche prive di motivo o valutazione restano esplicitamente non documentate; nessuna inferenza retroattiva.
+
+**Verifiche statiche:** refetch GitHub `main` dei quattro sorgenti e dei due documenti; controllati i nuovi campi, la persistenza append-only, il vincolo sulle pagine non consultate, il tool e il filtro AFK, la firma Qt e i due rendering.
+
+**Non eseguiti:** `py_compile`, `ast.parse`, test automatici, test UI o runtime Windows/PySide6/LM Studio/Gemma4. La corretta scelta semantica dei motivi e delle informazioni resta da osservare durante una ricerca reale.
+
 **Snapshot sorgenti:** Passaggio 226, correzione della provenienza dei Pensieri di Isola.
 **Ultimo passaggio codice:** Passaggio 226.
 
