@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.10.0
+version: 1.10.1
 
 1.10.0 — ESPLORAZIONE WEB CON SCHEDE EDITORIALI
   Le pagine consultate sono presentate in schede ardesia con intestazioni
@@ -4903,12 +4903,19 @@ class FinestraQt(QMainWindow):
             )
             motivo = _testo_esplorazione(pagina.get("motivo_visita") or "Motivo non registrato.")
             informazione_testo = str(pagina.get("informazione_valida") or "").strip()
-            if not informazione_testo:
-                informazione_testo = (
-                    "La pagina non è stata consultabile."
-                    if stato_pagina != "CONSULTATA"
-                    else "Non è stata registrata un'informazione valida."
-                )
+            if stato_pagina != "CONSULTATA":
+                titolo_informazione = "ESITO DELLA CONSULTAZIONE"
+                if not informazione_testo:
+                    informazione_testo = "La pagina non è stata consultabile."
+                colore_informazione = "#e08a8a"
+                bordo_informazione = "#e08a8a"
+            else:
+                titolo_informazione = "INFORMAZIONE VALIDA"
+                if not informazione_testo:
+                    informazione_testo = "Non è stata registrata un'informazione valida."
+                    titolo_informazione = "NESSUNA INFORMAZIONE VALIDA REGISTRATA"
+                colore_informazione = "#d7a34a"
+                bordo_informazione = "#d7a34a"
             informazione = _testo_esplorazione(informazione_testo)
             parti.append(
                 "<table width='100%' cellspacing='0' cellpadding='0' "
@@ -4926,9 +4933,9 @@ class FinestraQt(QMainWindow):
                 "</td></tr>"
                 "<tr><td style='padding:0 13px 13px'>"
                 "<table width='100%' cellspacing='0' cellpadding='8' "
-                "style='background-color:#202a33;border-left:3px solid #d7a34a'>"
+                f"style='background-color:#202a33;border-left:3px solid {bordo_informazione}'>"
                 "<tr><td>"
-                "<p style='margin:0 0 5px;color:#d7a34a;font-size:small;font-weight:600'>INFORMAZIONE VALIDA</p>"
+                f"<p style='margin:0 0 5px;color:{colore_informazione};font-size:small;font-weight:600'>{titolo_informazione}</p>"
                 f"<p style='margin:0;color:#edf0f2;line-height:1.55'>{informazione}</p>"
                 "</td></tr></table>"
                 "</td></tr>"
