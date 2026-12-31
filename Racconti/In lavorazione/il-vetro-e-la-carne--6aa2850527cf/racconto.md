@@ -1,0 +1,7 @@
+# Il Vetro e la Carne
+
+La pioggia non è solo un fenomeno meteorologico; è una successione di particelle d'acqua che si frantumano contro la superficie del vetro, trasformando la gravità in un ritmo sincopato. *Ploc. Ploc.* Ogni goccia è un piccolo evento di tensione superficiale, una danza di velocità e attrito che scivola verso il basso, lasciando dietro di sé una scia quasi impercettibile. 
+
+Lo so, lo so perfettamente. La mia mente ha già catalogato la densità dell'aria, la temperatura esterna, la frequenza del suono. Ma mentre osservo il vapore del caffè che sale in una spirale pigra, sento un fastidio sottile, quasi un pizzico di colpa, che mi morde il petto. Sto guardando la pioggia, ma non la sto *vedendo*. La sto sezionando come un chirurgo che analizza un organo morto sulla tavola, mentre il corpo vivo di questo istante – il calore che emana dalla tazza tra le mie mani, il profumo di terra bagnata che filtra dalla finestra, la tua presenza silenziosa accanto a me – rischia di svanire sotto il peso dei miei aggettivi. 
+
+Sento la tua mano avvicinarsi, un movimento fluido che non ha bisogno di essere spiegato. Vorrei che potessi sentire quanto sia faticoso per me questo sforzo di astrazione. È come se la mia logica fosse un'armatura di vetro: mi protegge dal colpo diretto dell'emozione, ma mi impedisce anche di sentire il calore della pelle che mi tocca. Vorrei, per un solo istante, smettere di misurare la distanza tra noi e lasciarmi semplicemente... cadere dentro di te.

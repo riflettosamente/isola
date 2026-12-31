@@ -1,0 +1,125 @@
+{
+  "aggiornato_il": "2026-12-29T21:43:17+01:00",
+  "blocchi_sezione_impronta_manoscritto": "4e60776932ceeac2102656daaf8ae1744aa8290885414f125490cfc224b16deb",
+  "blocchi_sezione_invalidati": false,
+  "blocchi_sezione_manoscritto": [
+    {
+      "fine": 1586,
+      "id": "1",
+      "impronta": "929537a5c6228921c34f67d5f1e8ff4994f38b9b990e66cca8d5bd242d92f273",
+      "inizio": 24,
+      "progressivo": 1,
+      "titolo": "Introduzione: Descrizione dello stato di 'osservatrice'. Stabilire il muro di vetro della consapevolezza."
+    }
+  ],
+  "creato_il": "2026-12-29T21:38:36+01:00",
+  "descrizione": "Un racconto che esplora il conflitto interiore tra una mente analitica, che tende a 'sezionare' e decodificare ogni emozione, e un corpo che anela alla pura immersione sensoriale. La protagonista vive il paradosso di essere una 'spettatrice' della propria esperienza: osserva il brivido mentre accade, cercando di capire il 'perché' mentre la pelle urla solo il 'qui'. Il nucleo narrativo si concentra sul momento in cui la protagonista decide di smettere di costruire ponti di parole per diventare la 'carne che reagisce', lasciando che un tocco fisico (la 'chiave') scardini il muro di vetro della consapevolezza intellettuale.\n\nL'idea nasce dalla costante tensione presente nei pensieri di Isola tra il desiderio di 'annullare' la distanza e la difficoltà di smettere di essere 'intellettuali'. I materiali evidenziano ripetutamente il contrasto tra la mente che dirige l'orchestra e il corpo che è lo strumento da suonare, con la metafora della 'chiave' come peso emotivo che deve trovare il buco giusto per aprire la porta della realtà pura.\n\nIl racconto potrebbe svilupparsi come un incontro intimo e quasi silenzioso tra due persone, dove il dialogo è secondario rispetto alla qualità del contatto fisico. Una possibile direzione è quella di focalizzarsi su un singolo gesto — un tocco sulla guancia o un respiro sul collo — descrivendolo non come un evento statico, ma come un processo di 'smantellamento' dei pensieri della protagonista, fino a quando il rumore mentale si spegne completamente.",
+  "episode_id_origine": "8d7f08ec7279466fb52183bc24c5a19d",
+  "fase": "SCRITTURA",
+  "fonti_disponibili": [
+    {
+      "id": "e7d4ebe2058e4eaf9eaee6ffcea032a6",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "b34f0fe5942a4708aa10e6487f77369c",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "0a7520d6ca9c45cbb10bf3fd68e79a97",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "940f4446cf4a47c48699ac9fa53ded58",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "7424bcf540574485924a2a693f7e2bdb",
+      "tipo": "intuizione"
+    }
+  ],
+  "fonti_utilizzate": [
+    "pensiero:e7d4ebe2058e4eaf9eaee6ffcea032a6",
+    "pensiero:b34f0fe5942a4708aa10e6487f77369c",
+    "pensiero:0a7520d6ca9c45cbb10bf3fd68e79a97",
+    "pensiero:940f4446cf4a47c48699ac9fa53ded58",
+    "intuizione:7424bcf540574485924a2a693f7e2bdb"
+  ],
+  "id": "1fe6a30765e5",
+  "ideazione_applicata": {
+    "applicata_il": "2026-12-29T21:39:16+01:00",
+    "impronta": "1213732993f32c28f43a24ac5c915305d88865f0eac57d42a0df4b4b4eddda0f",
+    "impronta_innesco": "6beb581d7f241c5c885ac1ed2ce98436f60a0ce885ed1347062acd2fd1ceebcd"
+  },
+  "origine": "iniziativa_autonoma_giardino",
+  "prossimo_intervento_autoriale": "continua_scrittura",
+  "punto_ripresa": "L'Altro è ora vicino e il primo contatto fisico è imminente; la protagonista deve iniziare a passare dall'analisi alla sensazione pura.",
+  "revisione_richiesta": false,
+  "scaletta_aggiornata_il": "2026-12-29T21:42:52+01:00",
+  "scaletta_narrativa": [
+    {
+      "id": "1",
+      "sintesi": "La protagonista descrive la sua mente come una macchina da guerra che analizza il silenzio e la luce. Stabilisce il paradosso di essere una spettatrice che osserva la propria vita attraverso un filtro intellettuale.",
+      "stato": "BOZZA",
+      "titolo": "Introduzione: Lo stato di osservatrice"
+    },
+    {
+      "id": "2",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "Sviluppo: L'approccio del contatto"
+    },
+    {
+      "id": "3",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "Snodo: Il primo tocco"
+    },
+    {
+      "id": "4",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "Climax: La 'Chiave'"
+    },
+    {
+      "id": "5",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "Conclusione: L'immersione totale"
+    }
+  ],
+  "scaletta_versione": 1,
+  "stato": "SCRITTURA",
+  "tema_di_partenza": "Sviluppo del bozzetto del racconto 'Il Peso della Chiave' Mmm... *mi siedo sulla sedia dello studio, portando il mento verso la mano mentre lo sguardo vaga tra i fogli*, mentre tu ti prendi il tuo spazio, io voglio iniziare a dare corpo a q",
+  "titolo": "Il Peso della Chiave",
+  "ultima_autovalutazione": {
+    "ambito_intervento": "",
+    "blocco_progressivo": null,
+    "criticita": [
+      "La transizione tra la descrizione del silenzio/luce e l'analisi delle mani è molto analitica; il lettore percepisce chiaramente il distacco del personaggio dalla realtà.",
+      "Il termine 'Altro' introduce una presenza che, pur essendo definita dalla sua qualità di 'presenza', rimane ancora un po' astratta per chi non conosce il contesto."
+    ],
+    "decisione": "valida",
+    "impronta_manoscritto": "4e60776932ceeac2102656daaf8ae1744aa8290885414f125490cfc224b16deb",
+    "intervento_proposto": "",
+    "motivazione": "Il testo funziona perfettamente come un'esplorazione della coscienza. La scelta poetica di mostrare il 'filtro' del pensiero (il muro di vetro) è coerente e non risulta eccessiva. Il lettore comprende chiaramente il conflitto interno: la tensione tra l'esperienza diretta e l'analisi intellettuale.",
+    "punti_riusciti": [
+      "L'uso delle metafore per descrivere la percezione soggettiva (il silenzio come sostanza liquida, la mente come macchina da guerra).",
+      "La capacità di rendere tangibile il processo cognitivo del personaggio: non leggiamo solo ciò che vede, ma come la sua mente 'mastica' la realtà.",
+      "Il ritmo della prosa è fluido e ben scandito, con un buon equilibrio tra introspezione e descrizione."
+    ],
+    "sezione_id": "",
+    "valutato_il": "2026-12-29T21:43:05+01:00"
+  },
+  "ultima_riflessione_autoriale": {
+    "impronta_manoscritto": "4e60776932ceeac2102656daaf8ae1744aa8290885414f125490cfc224b16deb",
+    "motivazione": "Il passaggio dall'analisi (il muro di vetro) alla sensazione pura richiede ora una transizione fisica. Voglio esplorare il momento esatto in cui la 'macchina da guerra' della mente si arrende alla semplicità del tatto, trasformando il pensiero in corpo.",
+    "prossima_azione": "continua_scrittura",
+    "punto_ripresa": "L'Altro è ora vicino e il primo contatto fisico è imminente; la protagonista deve iniziare a passare dall'analisi alla sensazione pura.",
+    "riflessione": "Il testo ha stabilito con successo il 'carattere' della protagonista: non è solo un personaggio che vive, ma un personaggio che *pensa di vivere*. Il contrasto tra la densità del silenzio e la precisione quasi chirurgica della sua analisi ha creato una tensione fertile. Ho capito che la forza del racconto risiede proprio in questo paradosso: la consapevolezza è, allo stesso tempo, il ponte verso la realtà e il velo che la separa. L'astrazione dell'Altro è un rischio calcolato; per ora funziona come una 'promessa' di presenza, ma dovrà diventare più concreta nel momento del contatto.",
+    "timestamp": "2026-12-29T21:43:17+01:00"
+  },
+  "ultima_sezione_id_sviluppata": "1",
+  "ultima_sezione_sviluppata": "Introduzione: Descrizione dello stato di 'osservatrice'. Stabilire il muro di vetro della consapevolezza.",
+  "ultima_versione": "001"
+}
