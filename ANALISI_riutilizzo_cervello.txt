@@ -1,6 +1,12 @@
-version: 4.134.0
+version: 4.135.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.134.0 — 31-12-2026
+Versione: 4.135.0 — 31-12-2026
+
+## Passaggio 235 — leggibilità del Diario di Ricerca
+
+Nel solo TAB Diario di Ricerca della UI Qt, l’interlinea dei pensieri passa da 1.55 a 1.3 e il margine inferiore tra riflessioni da 17 a 8 px. I campi motivazione, domande e utilizzo sono separati da un singolo a capo anziché una riga vuota, mantenendo la distinzione senza creare vuoti verticali eccessivi. Restano invariati timestamp, ordine cronologico, aggiornamento progressivo, conservazione dello scroll e TAB Esplorazione.
+
+Modifiche: `isola_finestra_qt_modificato.py` 1.9.1. Documentazione: `VERIFICA.md` Passaggio 235; `ANALISI_riutilizzo_cervello.txt` 4.135.0. Verifiche statiche testuali e refetch GitHub `main`; non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
 
 ## Passaggio 234 — migrazione dipendenza DuckDuckGo a ddgs
 
