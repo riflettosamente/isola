@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.97
+version: 1.8.98
+
+1.8.98 — ESPLORAZIONE RICOMPATTA PER PAGINA
+  Valutazione e dominio passano nell'intestazione; informazione valida in evidenza.
+  Immagini e osservazioni associate restano dentro il blocco della pagina.
 
 1.8.97 — FONTI RAGGRUPPATE PER VALORE E STATO REALE
   Consultate, risultati non aperti e immagini sono mostrate in sezioni distinte.
@@ -4412,140 +4416,119 @@ class FinestraQt(QMainWindow):
         else:
             barra_pensieri.setValue(posizione_precedente)
 
-        parti = []
+        # Esplorazione: ogni pagina contiene valutazione, motivazione,
+        # informazione valida, immagini e osservazioni visive associate.
+        parti = ["<html><body style='margin:0;padding:14px 18px'>"]
+        osservazioni = list(stato.get("osservazioni") or [])
+        osservazioni_usate = set()
+
+        def _chiave_url_esplorazione(valore: Any) -> str:
+            return str(valore or "").strip().rstrip("/").casefold()
+
+        def _testo_esplorazione(valore: Any) -> str:
+            return html.escape(str(valore or "")).replace("\\n", "<br>")
+
+        esiti_esplorazione = {
+            "TROVATA": ("Trovata", "#7cd4a0"),
+            "PARZIALE": ("Parziale", "#d7a34a"),
+            "NON_TROVATA": ("Non trovata", "#aab4bd"),
+            "IN_ATTESA": ("In attesa", "#aab4bd"),
+            "NON_CONSULTABILE": ("Non consultabile", "#e08a8a"),
+        }
         for indice, pagina in enumerate(stato.get("pagine") or [], 1):
-            nome = html.escape(str(pagina.get("titolo") or f"Pagina {indice}"))
-            url_testo = str(pagina.get("url") or "").strip()
+            url_testo = str(pagina.get("url") or pagina.get("url_richiesto") or "").strip()
             url = html.escape(url_testo, quote=True)
-            stato_pagina = str(pagina.get("stato") or "NON_CONSULTATA")
-            motivo = html.escape(str(pagina.get("motivo_visita") or ""))
-            informazione = html.escape(str(pagina.get("informazione_valida") or ""))
-            valutazione = str(pagina.get("valutazione") or "IN_ATTESA")
-            intestazione = "Pagina consultata" if stato_pagina == "CONSULTATA" else "Pagina non consultata"
-            parti.append(
-                "<div style='margin:0 0 18px;padding:0 0 14px;border-bottom:1px solid #46515c'>"
-                f"<p style='margin:0 0 4px;color:#d7a34a;font-weight:600'>{intestazione} · {indice}</p>"
-                f"<h3 style='margin:0 0 5px;color:#e3e7ea'>{nome}</h3>"
-                + (f"<p style='margin:0 0 10px'><a href='{url}'>{url}</a></p>" if url else "")
-                + "<p style='margin:0 0 3px;color:#aab4bd;font-size:small'>MOTIVO DELLA VISITA</p>"
-                + f"<p style='margin:0 0 10px;color:#e3e7ea'>{motivo or 'Non registrato'}</p>"
-                + "<p style='margin:0 0 3px;color:#aab4bd;font-size:small'>INFORMAZIONE RITENUTA VALIDA</p>"
-                + f"<p style='margin:0 0 7px;color:#e3e7ea'>{informazione or ('Nessuna informazione valida: pagina non consultabile.' if stato_pagina != 'CONSULTATA' else 'Nessuna informazione registrata.')}</p>"
-                + f"<p style='margin:0;color:#aab4bd;font-size:small'>VALUTAZIONE: {html.escape(valutazione.replace('_', ' '))}</p>"
-                + "</div>"
-            )
-            for immagine in pagina.get("immagini_individuate") or []:
-                stato_img = str(immagine.get("stato") or "")
-                etichetta_img = "osservata da Gemma4" if stato_img == "OSSERVATA" else "individuata, non ancora osservata"
-                url_immagine = html.escape(str(immagine.get("url") or ""), quote=True)
-                descrizione_immagine = html.escape(str(immagine.get("alt") or immagine.get("caption") or immagine.get("url") or ""))
-                parti.append(
-                    f"<p style='margin:0 0 10px 12px;color:#aab4bd'><b>Immagine {html.escape(etichetta_img)}</b>: "
-                    f"<a href='{url_immagine}'>{descrizione_immagine}</a></p>"
-                )
-        for indice, osservazione in enumerate(stato.get("osservazioni") or [], 1):
-            url = html.escape(str(osservazione.get("url") or ""), quote=True)
-            descrizione = html.escape(str(osservazione.get("descrizione") or ""))
-            parti.append(
-                f"<p style='margin:0 0 12px;color:#aab4bd'>Osservazione visiva {indice}: "
-                f"<a href='{url}'>immagine originale</a><br>{descrizione}</p>"
-            )
-        self.ricerca_esplorazione.setHtml(
-            "".join(parti) if parti else
-            "<p>La sessione è iniziata. Isola non ha ancora registrato risultati.</p>"
-        )
-
-        # Fonti ordinate per valore: consultate, trovate ma non aperte, immagini.
-        # Le pagine[] sono la fonte autorevole per l'esito della consultazione.
-        pagine = stato.get("pagine") or []
-        risultati = stato.get("risultati") or []
-
-        def _chiave_url_fonti(valore: Any) -> str:
-            testo = str(valore or "").strip()
-            return testo.rstrip("/").casefold() if testo else ""
-
-        def _dominio_fonte(valore: Any) -> str:
-            match = re.match(r"^https?://([^/:?#]+)", str(valore or "").strip(), re.I)
-            return (match.group(1).lower().removeprefix("www.") if match else "")
-
-        def _voce_fonte(titolo: str, url: str, metadati: str) -> str:
-            titolo_html = html.escape(titolo or url or "Fonte senza titolo")
-            url_html = html.escape(url, quote=True)
-            meta_html = html.escape(metadati)
-            if url_html:
-                collegamento = f"<a href='{url_html}' style='color:#e3e7ea;text-decoration:none'>{titolo_html}</a>"
+            titolo_testo = str(pagina.get("titolo") or f"Pagina {indice}").strip()
+            titolo = html.escape(titolo_testo)
+            dominio_match = re.match(r"^https?://([^/:?#]+)", url_testo, re.I)
+            dominio = dominio_match.group(1).lower().removeprefix("www.") if dominio_match else ""
+            stato_pagina = str(pagina.get("stato") or "NON_CONSULTATA").upper()
+            valutazione = str(pagina.get("valutazione") or "IN_ATTESA").upper()
+            if stato_pagina != "CONSULTATA":
+                esito, colore_esito = esiti_esplorazione["NON_CONSULTABILE"]
             else:
-                collegamento = f"<span style='color:#e3e7ea'>{titolo_html}</span>"
-            return (
-                "<div style='padding:9px 0 11px;border-bottom:1px solid #2a323c'>"
-                f"<div style='line-height:1.4'>{collegamento}</div>"
-                f"<div style='margin-top:4px;color:#aab4bd;font-size:small'>{meta_html}</div>"
+                esito, colore_esito = esiti_esplorazione.get(
+                    valutazione, ("In attesa", "#aab4bd")
+                )
+            intestazione = (
+                f"Pagina {indice}"
+                + (f" · {html.escape(dominio)}" if dominio else "")
+                + f" · <span style='color:{colore_esito}'>{esito}</span>"
+            )
+            titolo_link = (
+                f"<a href='{url}' style='color:#e3e7ea;text-decoration:none'>{titolo}</a>"
+                if url else f"<span style='color:#e3e7ea'>{titolo}</span>"
+            )
+            motivo = _testo_esplorazione(pagina.get("motivo_visita") or "Non registrato")
+            informazione_testo = str(pagina.get("informazione_valida") or "").strip()
+            if not informazione_testo:
+                informazione_testo = (
+                    "Nessuna informazione valida: pagina non consultabile."
+                    if stato_pagina != "CONSULTATA"
+                    else "Nessuna informazione registrata."
+                )
+            informazione = _testo_esplorazione(informazione_testo)
+            parti.append(
+                "<div style='margin:0 0 24px;padding:0 0 20px;border-bottom:1px solid #2a323c'>"
+                f"<p style='margin:0 0 7px;color:#aab4bd;font-size:small'>{intestazione}</p>"
+                f"<h3 style='margin:0 0 12px;font-size:medium;font-weight:600;line-height:1.4'>{titolo_link}</h3>"
+                "<p style='margin:0 0 4px;color:#aab4bd;font-size:small'>Motivo</p>"
+                f"<p style='margin:0 0 13px;color:#aab4bd;font-size:small;line-height:1.45'>{motivo}</p>"
+                "<div style='margin:0 0 13px;padding:10px 12px;background:#161b21'>"
+                "<p style='margin:0 0 5px;color:#aab4bd;font-size:small'>Informazione valida</p>"
+                f"<p style='margin:0;color:#e3e7ea;line-height:1.65'>{informazione}</p>"
                 "</div>"
             )
-
-        def _intestazione_fonti(titolo: str, numero: int) -> str:
-            if not numero:
-                return ""
-            return (
-                "<p style='margin:17px 0 3px;color:#d7a34a;font-size:small;font-weight:600'>"
-                f"{html.escape(titolo.upper())} · {numero}</p>"
-            )
-
-        pagine_visitate = set()
-        consultate_html = []
-        for pagina in pagine:
-            url = str(pagina.get("url") or pagina.get("url_richiesto") or "").strip()
-            url_richiesto = str(pagina.get("url_richiesto") or "").strip()
-            if url:
-                pagine_visitate.add(_chiave_url_fonti(url))
-            if url_richiesto:
-                pagine_visitate.add(_chiave_url_fonti(url_richiesto))
-            stato_pagina = str(pagina.get("stato") or "").upper()
-            valutazione = str(pagina.get("valutazione") or "").upper()
-            if stato_pagina != "CONSULTATA":
-                esito = "Non consultabile"
-            else:
-                esiti = {"TROVATA": "Trovata", "PARZIALE": "Parziale", "NON_TROVATA": "Non trovata", "NON_CONSULTABILE": "Non consultabile", "IN_ATTESA": "Valutazione in attesa"}
-                esito = esiti.get(valutazione, "Valutazione non registrata")
-            dominio = _dominio_fonte(url or url_richiesto)
-            metadati = " · ".join(parte for parte in (dominio, esito) if parte)
-            consultate_html.append(_voce_fonte(str(pagina.get("titolo") or "").strip(), url or url_richiesto, metadati))
-
-        trovate_html = []
-        viste_risultati = set()
-        for voce in risultati:
-            url = str(voce.get("url") or "").strip()
-            chiave = _chiave_url_fonti(url)
-            if not chiave or chiave in pagine_visitate or chiave in viste_risultati:
-                continue
-            viste_risultati.add(chiave)
-            dominio = _dominio_fonte(url)
-            trovate_html.append(_voce_fonte(str(voce.get("titolo") or "").strip(), url, " · ".join(parte for parte in (dominio, "Non aperta") if parte)))
-
-        immagini_html = []
-        viste_immagini = set()
-        for pagina in pagine:
             for immagine in pagina.get("immagini_individuate") or []:
-                url = str(immagine.get("url") or "").strip()
-                chiave = _chiave_url_fonti(url)
-                if not chiave or chiave in viste_immagini:
-                    continue
-                viste_immagini.add(chiave)
-                descrizione = str(immagine.get("caption") or immagine.get("alt") or "").strip()
-                if len(descrizione) > 96:
-                    descrizione = descrizione[:93].rstrip() + "…"
-                if not descrizione:
-                    descrizione = _dominio_fonte(url) or "Immagine senza descrizione"
-                stato_immagine = "Osservata" if str(immagine.get("stato") or "").upper() == "OSSERVATA" else "Non osservata"
-                immagini_html.append(_voce_fonte(descrizione, url, stato_immagine))
+                url_immagine_testo = str(immagine.get("url") or "").strip()
+                url_immagine = html.escape(url_immagine_testo, quote=True)
+                descrizione_testo = str(immagine.get("caption") or immagine.get("alt") or url_immagine_testo or "Immagine della pagina").strip()
+                descrizione = _testo_esplorazione(descrizione_testo)
+                stato_img = str(immagine.get("stato") or "").upper()
+                etichetta_img = "Osservata" if stato_img == "OSSERVATA" else "Non osservata"
+                link_immagine = (
+                    f"<a href='{url_immagine}' style='color:#d7a34a;text-decoration:none'>{descrizione}</a>"
+                    if url_immagine else descrizione
+                )
+                parti.append(
+                    "<div style='margin:0 0 9px 10px;padding-left:10px;border-left:1px solid #2a323c'>"
+                    f"<p style='margin:0;color:#aab4bd;font-size:small;line-height:1.45'>{link_immagine} · {etichetta_img}</p>"
+                )
+                chiave_immagine = _chiave_url_esplorazione(url_immagine_testo)
+                for indice_osservazione, osservazione in enumerate(osservazioni):
+                    if indice_osservazione in osservazioni_usate:
+                        continue
+                    if _chiave_url_esplorazione(osservazione.get("url")) != chiave_immagine or not chiave_immagine:
+                        continue
+                    descrizione_osservazione = _testo_esplorazione(osservazione.get("descrizione") or "")
+                    if descrizione_osservazione:
+                        parti.append(
+                            f"<p style='margin:5px 0 8px 12px;color:#aab4bd;font-size:small;line-height:1.5'>{descrizione_osservazione}</p>"
+                        )
+                    osservazioni_usate.add(indice_osservazione)
+                parti.append("</div>")
+            parti.append("</div>")
 
-        fonti = (
-            _intestazione_fonti("Consultate", len(consultate_html)) + "".join(consultate_html)
-            + _intestazione_fonti("Trovate, non aperte", len(trovate_html)) + "".join(trovate_html)
-            + _intestazione_fonti("Immagini", len(immagini_html)) + "".join(immagini_html)
-        )
-        self.ricerca_fonti.setHtml(
-            fonti if fonti else "<p>Nessuna fonte registrata finora.</p>"
+        # Conserva le osservazioni valide anche se non hanno un URL immagine
+        # corrispondente tra i riferimenti estratti dalle pagine.
+        osservazioni_orfane = [
+            (indice, voce) for indice, voce in enumerate(osservazioni)
+            if indice not in osservazioni_usate
+        ]
+        if osservazioni_orfane:
+            parti.append("<div style='margin:0 0 12px;color:#aab4bd'>")
+            parti.append("<p style='margin:0 0 8px;color:#d7a34a;font-size:small'>Osservazioni senza riferimento immagine associato</p>")
+            for indice, osservazione in osservazioni_orfane:
+                url_testo = str(osservazione.get("url") or "").strip()
+                url = html.escape(url_testo, quote=True)
+                descrizione = _testo_esplorazione(osservazione.get("descrizione") or "")
+                riferimento = f"<a href='{url}' style='color:#aab4bd'>immagine originale</a>" if url else "Osservazione visiva"
+                parti.append(f"<p style='margin:0 0 10px 10px;font-size:small;line-height:1.5'>{riferimento}<br>{descrizione}</p>")
+            parti.append("</div>")
+        parti.append("</body></html>")
+        self.ricerca_esplorazione.setHtml(
+            "".join(parti) if len(parti) > 2 else
+            "<html><body style='margin:0;padding:14px 18px'><p>La sessione è iniziata. Isola non ha ancora registrato risultati.</p></body></html>"
         )
 
 
