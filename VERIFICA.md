@@ -1,5 +1,15 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 233, cancellazione esplicita dei racconti dal GdP.
+**Ultimo passaggio codice:** Passaggio 233.
+
+## Passaggio 233 — cancellazione esplicita dei racconti dal GdP (31-12-2026)
+
+- isola_finestra_qt_modificato.py **1.9.0**: aggiunge il pulsante Cancella accanto a Nuovo racconto e Aggiorna. Agisce soltanto sul progetto selezionato, richiede conferma esplicita mostrando titolo, fase e ID, avverte che l’eliminazione è definitiva e disabilita l’azione quando non c’è una selezione. La UI impedisce l’operazione quando AFK risulta abilitato.
+- isola_giardino.py **1.49.0**: aggiunge elimina_racconto(id), sincronizzato con il lock dell’archivio. Risolve il progetto tramite ID e consente la rimozione soltanto di una cartella progetto direttamente contenuta in In lavorazione o Archivio, verificando che i metadati riportino lo stesso ID. Elimina la sola cartella del progetto selezionato, inclusi manoscritto, diario, scaletta, note e versioni.
+- Nessun progetto esistente è stato cancellato durante questa modifica. Nessuna cancellazione automatica, deduplicazione o modifica dei collegamenti agli altri materiali.
+
+
 **Snapshot sorgenti:** Passaggio 232, continuità autoriale dei racconti nel ciclo AFK.
 **Ultimo passaggio codice:** Passaggio 232.
 
