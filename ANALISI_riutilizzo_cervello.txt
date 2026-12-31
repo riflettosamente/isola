@@ -1,6 +1,26 @@
-version: 4.124.0
+version: 4.125.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.124.0 — 31-12-2026
+Versione: 4.125.0 — 31-12-2026
+
+## Passaggio 226 — provenienza coerente e conservazione della coda Pensieri (31-12-2026)
+
+Il Motore Cognitivo non lascia più che una ricerca Web storica recuperata casualmente sostituisca una richiesta live senza risultato. Quando una richiesta live è presente, il tag resta legato all'esito di quella richiesta: `on` se arriva uno snippet, `warn` se non arriva. Il recupero storico conserva la propria probabilità del 25%, ma opera soltanto in assenza di una richiesta live.
+
+L'interprete semantico riceve criteri espliciti per il riconoscimento del corpo: il pensiero deve riguardare il corpo di Isola, una parte, una sensazione, un'azione biologica o una condizione fisica. La sola presenza dello stato corporeo nel prompt non basta; non si devono dedurre sensazioni o condizioni non espresse. Se l'interprete non restituisce un risultato, il tag diventa `warn` salvo annullamento, perché un errore tecnico non equivale a un giudizio negativo sul contenuto del pensiero. Un esito valido `corpo=no) continua invece a lasciare il tag spento.
+
+La consegna dei materiali del Giardino distingue un testo effettivamente consultato da un evento di avvio progetto. Un `RACCONTO_AVVIATO` senza campo `contenuto` non viene accodato come materiale da rileggere: il log lo descrive come assenza di testo consultato, non come coda piena. I materiali testuali con contenuto continuano a usare la stessa coda FIFO e lo stesso limite.
+
+Il Controllore accoda ogni pensiero salvato finché l'interruttore manuale dei Pensieri resta abilitato, senza scartarlo soltanto perché Giardino o Ricerca Web sono diventati operativi durante la generazione. Il metodo di drenaggio continua a trattenere i pensieri durante queste attività esclusive e li rende disponibili all'uscita. Se Emi disabilita manualmente i Pensieri, l'accodamento resta impedito e la coda viene svuotata secondo il comportamento già esistente.
+
+La UI non cambia il funzionamento dei dieci indicatori: viene soltanto corretto il commento che descriveva il pannello come composto da nove pillole.
+
+File e versioni: `isola_cognitive_engine.py` **0.9.76**; `isola_controllore.py` **1.8.45**; `isola_customtkinter.pyw` **1.8.88**; `isola_finestra_qt_modificato.py` **1.8.94**.
+
+Commit sorgenti: `7e73787cb9baa98702fe8760a2db8dc346c075cb`; `07581598bde257cc56c510ae1850a0632a11790d`; `89fa230a69140d3d762754e2a57e76a5e7e00a6f`; `8b1a51deb4b614e98953044f0a177ba265ed2712`.
+
+Verifiche statiche e refetch GitHub finale. Non eseguiti `py_compile`, `ast.parse`, test automatici, runtime LM Studio/Gemma4, UI Qt o test di concorrenza su Windows. La semantica effettiva del riconoscimento corporeo e la presentazione dei badge richiedono verifica runtime.
+
+## Passaggio 225 — ricongiungimento spontaneo senza battuta obbligatoria (31-12-2026)
 ==============================================================
 
 ## Passaggio 225 — ricongiungimento spontaneo senza battuta obbligatoria (31-12-2026)
