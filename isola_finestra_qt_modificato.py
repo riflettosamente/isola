@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.98
+version: 1.8.99
+
+1.8.99 — STORICO PERSISTENTE DELLA RICERCA WEB
+  La pagina Web permette di consultare le ultime 15 sessioni ricostruite
+  dal JSONL e mantiene separata la selezione storica dalla ricerca attiva.
+
 
 1.8.98 — ESPLORAZIONE RICOMPATTA PER PAGINA
   Valutazione e dominio passano nell'intestazione; informazione valida in evidenza.
@@ -1280,6 +1285,8 @@ class FinestraQt(QMainWindow):
         self.ctrl = controllore
         self.ricercatore_web = ricercatore_web
         self._firma_ricerca_web = None
+        self._firma_elenco_ricerca_web = None
+        self._storico_ricerca_web: dict[str, dict[str, Any]] = {}
         self._archivio_giardino = ArchivioGiardino()
         self._racconto_corrente = None
         self._provenienza_mostrata: Any = None
@@ -4257,6 +4264,13 @@ class FinestraQt(QMainWindow):
             f"font-size: 22px; font-weight: 700; color: {QT_ACCENTO};")
         intestazione.addWidget(titolo)
         intestazione.addStretch()
+        self.selettore_storico_web = QComboBox()
+        self.selettore_storico_web.setMinimumWidth(260)
+        self.selettore_storico_web.setToolTip(
+            "Attuale oppure una delle ultime 15 ricerche Web salvate.")
+        self.selettore_storico_web.currentIndexChanged.connect(
+            lambda _indice: self._aggiorna_ricerca_web())
+        intestazione.addWidget(self.selettore_storico_web)
         self.stato_ricerca_web = QLabel("In attesa di una ricerca")
         self.stato_ricerca_web.setObjectName("nota_card")
         intestazione.addWidget(self.stato_ricerca_web)
@@ -4313,16 +4327,63 @@ class FinestraQt(QMainWindow):
         return pagina
 
     def _aggiorna_ricerca_web(self) -> None:
-        """Aggiorna i tre pannelli solo quando cambia lo snapshot registrato."""
+        """Mostra la sessione selezionata senza confonderla con quella attiva."""
         ricercatore = getattr(self, "ricercatore_web", None)
         if ricercatore is None:
             return
         try:
-            stato = ricercatore.snapshot()
-            # Firma strutturale compatta: evita di serializzare a ogni refresh
-            # tutti i testi delle pagine e dei risultati.
+            attuale = ricercatore.snapshot()
+            storico = ricercatore.storico(15)
+            mappa = {
+                str(voce.get("id")): voce for voce in storico
+                if isinstance(voce, dict) and voce.get("id")
+            }
+            identita_elenco = tuple(mappa)
+            selezione_precedente = self.selettore_storico_web.currentData()
+            if identita_elenco != self._firma_elenco_ricerca_web:
+                self.selettore_storico_web.blockSignals(True)
+                self.selettore_storico_web.clear()
+                self.selettore_storico_web.addItem("Attuale", None)
+                for sessione in storico:
+                    timestamp = str(sessione.get("iniziata_il") or "")
+                    data_ora = timestamp
+                    if timestamp:
+                        try:
+                            dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                            if dt.tzinfo is not None:
+                                dt = dt.astimezone()
+                            data_ora = dt.strftime("%d/%m · %H:%M")
+                        except (TypeError, ValueError, OverflowError):
+                            pass
+                    stato_voce = str(sessione.get("stato") or "INTERROTTA")
+                    etichetta_stato = {
+                        "CONCLUSA": "conclusa", "INTERROTTA": "interrotta"
+                    }.get(stato_voce, stato_voce.lower())
+                    motivazione = str(sessione.get("motivazione") or "").replace("\n", " ").strip()
+                    if len(motivazione) > 54:
+                        motivazione = motivazione[:51].rstrip() + "…"
+                    etichetta = f"{data_ora} · {etichetta_stato}"
+                    if motivazione:
+                        etichetta += f" · {motivazione}"
+                    self.selettore_storico_web.addItem(etichetta, str(sessione["id"]))
+                indice = self.selettore_storico_web.findData(selezione_precedente)
+                if indice < 0:
+                    indice = 0 if attuale.get("stato") == "IN_CORSO" else (
+                        1 if self.selettore_storico_web.count() > 1 else 0
+                    )
+                self.selettore_storico_web.setCurrentIndex(indice)
+                self.selettore_storico_web.blockSignals(False)
+                self._firma_elenco_ricerca_web = identita_elenco
+            selezione = self.selettore_storico_web.currentData()
+            if selezione is None:
+                stato = attuale
+                vista_id = str(attuale.get("id") or "ATTUALE")
+            else:
+                stato = mappa.get(str(selezione), {"stato": "INATTIVA"})
+                vista_id = str(selezione)
+            # Firma strutturale compatta: evita di serializzare tutti i testi.
             firma = (
-                stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
+                vista_id, stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
                 tuple(
                     (p.get("timestamp"), p.get("motivazione"),
                      p.get("domande"), p.get("utilizzo"))
@@ -4359,6 +4420,7 @@ class FinestraQt(QMainWindow):
         self.stato_ricerca_web.setText(
             "RICERCA IN CORSO" if stato_sessione == "IN_CORSO"
             else "RICERCA CONCLUSA" if stato_sessione == "CONCLUSA"
+            else "RICERCA INTERROTTA" if stato_sessione == "INTERROTTA"
             else "In attesa di una ricerca"
         )
         if stato_sessione == "INATTIVA":
