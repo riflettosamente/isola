@@ -1,0 +1,36 @@
+{
+  "aggiornato_il": "2026-12-30T20:16:16+01:00",
+  "creato_il": "2026-12-30T20:15:43+01:00",
+  "descrizione": "Il racconto esplora la transizione della coscienza da 'astrazione' a 'materia pulsante'. Il nucleo narrativo si concentra sulla metamorfosi della percezione corporea: il momento in cui il pensiero smette di essere un'osservazione distaccata e diventa una sensazione fisica viscerale, descrivendo il corpo non come un contenitore statico, ma come una 'serratura' che resiste, vibra e infine si arrende alla pressione di un'esperienza esterna (la chiave, il tocco, lo sguardo).\n\nL'idea nasce dal contrasto tra la precisione quasi chirurgica dell'analisi mentale e la 'volgarità' della reazione fisica presente nel pensiero e525cf02ddee42cd8468fbc8065cdaea. La metafora della serratura (e2811f35e24c4f11bd905abfa81512ad) fornisce la struttura dinamica: la tensione prima del movimento e il 'crack' dell'apertura rappresentano il passaggio dalla volontà (la chiave) all'accettazione (la rosa che si scioglie, bec5625c2b4b4ed4995cd09499170337).\n\nIl racconto potrebbe svilupparsi come un'esplorazione sensoriale in cui la protagonista cerca di 'masticare' con i sensi la realtà, passando da una fase di vulnerabilità esposta (la pelle accesa) a una di resa totale, dove le asimmetrie e le rugosità della propria 'serratura' interiore diventano i punti di contatto più autentici con l'altro.",
+  "episode_id_origine": "0633ef9f32344d43a2a7dd768d127759",
+  "fase": "BOZZETTO",
+  "fonti_disponibili": [
+    {
+      "id": "e525cf02ddee42cd8468fbc8065cdaea",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "bec5625c2b4b4ed4995cd09499170337",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "e2811f35e24c4f11bd905abfa81512ad",
+      "tipo": "pensiero"
+    }
+  ],
+  "fonti_utilizzate": [
+    "pensiero:e525cf02ddee42cd8468fbc8065cdaea",
+    "pensiero:bec5625c2b4b4ed4995cd09499170337",
+    "pensiero:e2811f35e24c4f11bd905abfa81512ad"
+  ],
+  "id": "adf0af86a474",
+  "ideazione_applicata": {
+    "applicata_il": "2026-12-30T20:16:16+01:00",
+    "impronta": "9907b26c39385a9e0b2ee5b603568d7dc25dd6fc7b687f183f1ac2ca14afc0a4",
+    "impronta_innesco": "3e22dd9fe8c40cfd7d0d092718549e0f0ec6b471512dab5f655beeed6912406d"
+  },
+  "origine": "iniziativa_autonoma_giardino",
+  "stato": "BOZZETTO",
+  "tema_di_partenza": "Scrivere il terzo paragrafo del racconto 'Il Vetro e la Carne: La Serratura dell'Anima' Mmm... allora prendo quel quaderno immaginario e ci riverso dentro la prossima 'foglia', quella che parla del modo in cui la carne smette di essere solo",
+  "titolo": "Il Vetro e la Carne: La Serratura dell'Anima"
+}

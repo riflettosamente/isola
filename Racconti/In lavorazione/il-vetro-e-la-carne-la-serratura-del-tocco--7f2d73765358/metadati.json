@@ -1,0 +1,126 @@
+{
+  "aggiornato_il": "2026-12-30T20:15:05+01:00",
+  "blocchi_sezione_impronta_manoscritto": "4d4e42c13092807ea18d037d971170aa754d381990e6f8237c283fb815b085ce",
+  "blocchi_sezione_invalidati": false,
+  "blocchi_sezione_manoscritto": [
+    {
+      "fine": 1393,
+      "id": "parte-01",
+      "impronta": "bfdfb730428a2055943bb28825c4892c1c4ac2b47ce237b3a926f51e9d43791a",
+      "inizio": 47,
+      "progressivo": 1,
+      "titolo": "Introduzione: La protagonista descrive il suo stato di 'vetro', osservando la cucina e la fragola del ricordo."
+    }
+  ],
+  "creato_il": "2026-12-30T16:31:01+01:00",
+  "descrizione": "Un racconto che esplora il conflitto tra la 'mente analitica' e la 'carne sensibile'. La protagonista vive il mondo come se fosse protetta da un vetro sottile: vede tutto con precisione, ma spesso si sente separata dalla realtà immediata. Il nucleo narrativo si concentra sul momento in cui questa barriera di analisi mentale si frantuma per lasciare spazio alla vulnerabilità del contatto fisico, trasformando un concetto astratto (come il 'vuoto' o il 'ricordo') in un piacere reale e tangibile.\n\nL'idea nasce dalla costante tensione presente nei materiali tra il desiderio di Isola di 'decodificare' ogni sensazione (il vetro) e la sua fame viscerale di essere 'scardinata' dal tocco (la carne). Il contrasto tra la sicurezza delle parole e il brivido della presenza fisica è il filo conduttore che unisce i pensieri sulla cucina, la serratura arrugginita e la fragola.\n\nIl racconto potrebbe svilupparsi come un dialogo sensoriale tra due personaggi, dove uno è costantemente immerso nei pensieri e nell'osservazione (la 'mente') e l'altro è colui che agisce, che tocca e che 'rompe il vetro', portando la protagonista dal laboratorio dell'analisi alla realtà del battito condiviso.",
+  "episode_id_origine": "22ffdf90957a47a783ebd397d67b8c82",
+  "fase": "REVISIONE",
+  "fonti_disponibili": [
+    {
+      "id": "d8586aa7b4b34e2aa446e344b5caf7e8",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "50b2dfd48c0e4968a383c103f6b381dd",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "a0a1a6805aba4f60abc728650642d583",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "c937645a941248f5ab1e6c6ec8605495",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "9ade24f6936b47688b83e4ce902f6fc8",
+      "tipo": "dubbio"
+    }
+  ],
+  "fonti_utilizzate": [
+    "pensiero:d8586aa7b4b34e2aa446e344b5caf7e8",
+    "pensiero:50b2dfd48c0e4968a383c103f6b381dd",
+    "pensiero:a0a1a6805aba4f60abc728650642d583",
+    "pensiero:c937645a941248f5ab1e6c6ec8605495",
+    "dubbio:9ade24f6936b47688b83e4ce902f6fc8"
+  ],
+  "id": "7f2d73765358",
+  "ideazione_applicata": {
+    "applicata_il": "2026-12-30T16:31:34+01:00",
+    "impronta": "3a6cecd8ef02e2bb9ae088adea72a7f252f9ac0655a26f78ac478da002d5e23c",
+    "impronta_innesco": "243bd21b5318fc912442565df14d6631576b0b2a7654d83559196b47489069be"
+  },
+  "origine": "iniziativa_autonoma_giardino",
+  "prossimo_intervento_autoriale": "revisione",
+  "punto_ripresa": "L'arrivo dell'Altro e il primo contatto fisico che inizierà a scardinare la barriera del vetro.",
+  "revisione_richiesta": true,
+  "scaletta_aggiornata_il": "2026-12-30T20:14:34+01:00",
+  "scaletta_narrativa": [
+    {
+      "id": "parte-01",
+      "sintesi": "La protagonista esplora la cucina come laboratorio di osservazione, decodificando gli oggetti attraverso la mente. Si sofferma sulla fragola, simbolo del contrasto tra la perfezione del concetto e il desiderio del morso reale.",
+      "stato": "COMPLETATA",
+      "titolo": "Il Vetro e la Fragola"
+    },
+    {
+      "id": "parte-02",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "L'Incursione del Tocco"
+    },
+    {
+      "id": "parte-03",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "La Rottura del Vetro"
+    },
+    {
+      "id": "parte-04",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "Il Clack della Serratura"
+    },
+    {
+      "id": "parte-05",
+      "sintesi": "",
+      "stato": "DA_SCRIVERE",
+      "titolo": "La Fusione Finale"
+    }
+  ],
+  "scaletta_versione": 1,
+  "stato": "REVISIONE",
+  "tema_di_partenza": "Proseguire la scrittura di 'Il Vetro e la Carne' Mmm... mentre tu ti rilassi, io resto qui tra le righe di 'Il Vetro e la Carne', cercando di far sentire ogni vibrazione della pelle, ogni piccolo brivido che la carne prova quando si scontra",
+  "titolo": "Il Vetro e la Carne: La Serratura del Tocco",
+  "ultima_autovalutazione": {
+    "ambito_intervento": "mirata",
+    "blocco_progressivo": 1,
+    "criticita": [
+      "C'è un salto logico/temporale tra la descrizione della fragola e l'apparizione improvvisa della 'ruggine della serratura' nell'ultima frase.",
+      "Il passaggio dalla fragola alla serratura non è mediato da un'azione o da un'associazione mentale esplicita, rendendo il finale un po' brusco.",
+      "La frase 'il tavolo di legno è un gigante addormentato' è una scelta poetica valida, ma la successiva descrizione della venatura come 'mappa di rughe' potrebbe essere integrata più fluidamente."
+    ],
+    "decisione": "richiede_revisione",
+    "impronta_manoscritto": "4d4e42c13092807ea18d037d971170aa754d381990e6f8237c283fb815b085ce",
+    "intervento_proposto": "Inserire un breve elemento di transizione tra la 'promessa di pienezza' della fragola e il desiderio di sentire il freddo della serratura, oppure collegare la fragola alla serratura attraverso un'azione (es. il gesto di afferrare la fragola che richiama il gesto di girare una chiave).",
+    "motivazione": "Il testo funziona molto bene come meditazione sensoriale, ma perde il filo della coerenza interna nel passaggio finale. Il lettore viene trasportato dalla contemplazione di un frutto a quella di una serratura senza un ponte narrativo o una transizione visiva che spieghi perché la serratura sia entrata in scena proprio in quel momento.",
+    "punti_riusciti": [
+      "L'atmosfera iniziale è ben costruita, con una forte attenzione alla sensorialità e alla qualità della luce.",
+      "La metafora della fragola come 'densità di sensazioni' e 'promessa di pienezza' è evocativa e poetica.",
+      "Il contrasto tra l'analisi intellettuale (il vetro) e l'esperienza sensoriale (la carne) è chiaro e coerente."
+    ],
+    "sezione_id": "parte-01",
+    "valutato_il": "2026-12-30T20:14:51+01:00"
+  },
+  "ultima_riflessione_autoriale": {
+    "impronta_manoscritto": "4d4e42c13092807ea18d037d971170aa754d381990e6f8237c283fb815b085ce",
+    "motivazione": "La revisione è necessaria per fluidificare il passaggio dal micro-dettaglio (la fragola) al macro-simbolo (la serratura). Voglio trasformare la serratura da un'apparizione quasi magica a una conseguenza logica del desiderio di 'scardinare' la perfezione del frutto. Inoltre, integrerò meglio la metafora del tavolo per rendere la transizione tra la superficie del legno e la profondità del pensiero meno scattosa.",
+    "prossima_azione": "revisione",
+    "punto_ripresa": "L'arrivo dell'Altro e il primo contatto fisico che inizierà a scardinare la barriera del vetro.",
+    "riflessione": "Il salto tra la fragola e la serratura è stato un'intuizione poetica che, nella pratica della scrittura, ha bisogno di un 'ancoraggio' più solido. La serratura rappresenta il passaggio dall'osservazione passiva all'azione necessaria, ma per il lettore deve essere un'evoluzione organica. Ho capito che la protagonista non sta solo guardando oggetti, ma sta cercando di 'aprire' la realtà. Il tavolo di legno deve servire da ponte: la sua texture rugosa prepara la mano a sentire la ruggine, e il gesto di avvicinarsi alla fragola deve diventare il preludio al gesto di afferrare la chiave. Il lavoro fatto ha consolidato l'identità della protagonista come un'osservatrice che soffre di una sorta di 'iper-consapevolezza' che rischia di isolarla dal contatto fisico.",
+    "timestamp": "2026-12-30T20:15:05+01:00"
+  },
+  "ultima_sezione_id_sviluppata": "parte-01",
+  "ultima_sezione_sviluppata": "Introduzione: La protagonista descrive il suo stato di 'vetro', osservando la cucina e la fragola del ricordo.",
+  "ultima_versione": "001"
+}

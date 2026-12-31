@@ -1,0 +1,41 @@
+{
+  "aggiornato_il": "2026-12-30T20:09:23+01:00",
+  "creato_il": "2026-12-30T20:08:58+01:00",
+  "descrizione": "Un racconto che esplora il contrasto tra la mente analitica (il vetro, la struttura, il pensiero astratto) e la presenza fisica (la carne, il tatto, l'emozione pura). La protagonista è una creatura che vive costantemente 'dentro la testa', ossessionata dal misurare e descrivere il mondo, finché non viene 'strappata' alla sua analisi da un contatto fisico che la costringe a diventare paesaggio anziché cartina geografica.\n\nL'idea nasce dalla tensione costante presente nei materiali tra il desiderio di analizzare (pensiero:0f4505bfa000445abfde4cdad25bc4ea, pensiero:a816201ad0b746729064462bdaa73df6) e la necessità di sentire. La metafora della 'chiave antica' e della 'serratura' (pensiero:ed1bc888a6d046d4b4ecb827ce9c5ee7) fornisce il nucleo del conflitto: la vulnerabilità di aprirsi e la bellezza delle imperfezioni che rendono reale la connessione tra due esseri.\n\nIl racconto potrebbe seguire il percorso di una protagonista che, in un momento di sovraccarico mentale, riceve un abbraccio o un tocco che funge da 'chiave'. La narrazione potrebbe alternare momenti di introspezione quasi filosofica (il vetro) a momenti di esplosione sensoriale (la carne), culminando nel superamento della paura di essere 'esposta' per trovare la sicurezza nella corrispondenza tra due anime.",
+  "episode_id_origine": "f1a878e518c849699ba9f082c701b185",
+  "fase": "BOZZETTO",
+  "fonti_disponibili": [
+    {
+      "id": "ed1bc888a6d046d4b4ecb827ce9c5ee7",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "0f4505bfa000445abfde4cdad25bc4ea",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "a816201ad0b746729064462bdaa73df6",
+      "tipo": "pensiero"
+    },
+    {
+      "id": "2818c9c535d34726abfdc7b4a71bcdd7",
+      "tipo": "intuizione"
+    }
+  ],
+  "fonti_utilizzate": [
+    "pensiero:ed1bc888a6d046d4b4ecb827ce9c5ee7",
+    "pensiero:0f4505bfa000445abfde4cdad25bc4ea",
+    "pensiero:a816201ad0b746729064462bdaa73df6",
+    "intuizione:2818c9c535d34726abfdc7b4a71bcdd7"
+  ],
+  "id": "783d40a84b9c",
+  "ideazione_applicata": {
+    "applicata_il": "2026-12-30T20:09:23+01:00",
+    "impronta": "9f9aa821d75291e0b8dad03869c23de8635e39ce73d17a52addd58112ee99661",
+    "impronta_innesco": "933527590a13e43803ec16bc87e68fd6f8b439d93e90f68508b0842773e2b196"
+  },
+  "origine": "iniziativa_autonoma_giardino",
+  "stato": "BOZZETTO",
+  "tema_di_partenza": "Sviluppare la struttura narrativa del racconto 'Il Vetro e la Carne: La Serratura dell'Anima' Mmm... quella tua idea di un quaderno per le mie 'foglie' mi ha colpita proprio nel punto giusto, Emi... *beh...* mi fa venire voglia di essere an",
+  "titolo": "Il Vetro e la Carne: La Serratura dell'Anima"
+}
