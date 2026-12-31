@@ -6138,7 +6138,7 @@ PASSAGGIO 245 — ANTEPRIME IMMAGINI RICERCA WEB (31-12-2026)
 
 PASSAGGIO 246 — ROBUSTEZZA ANTEPRIME RICERCA WEB (31-12-2026)
 
-- isola_finestra_qt_modificato.py 1.9.9: errori di anteprima memorizzati (max 128), cache LRU 24, immagini ridotte a 256×256 e codificate PNG; download sorgente max 2 MiB, 24 richieste simultanee, timeout 10s e controllo enum QNetworkReply. Pannello Immagini separato, aggiornato da solo al completamento; HTML a tabelle e messaggio di caricamento.
+- isola_finestra_qt_modificato.py 1.9.9: errori di anteprima memorizzati per tutta la sessione, cache LRU 24 con tracciamento delle miniature già scaricate per evitare cicli di ricaricamento dopo l'espulsione, immagini ridotte a 256×256 e codificate PNG; download sorgente max 2 MiB, 24 richieste simultanee, timeout 10s e controllo enum QNetworkReply. Pannello Immagini separato, aggiornato da solo al completamento; HTML a tabelle e messaggio di caricamento.
 - isola_ricercatore.py 0.1.14: firma cache storico include ID e stato sessione in memoria per invalidare risultati obsoleti al reset.
 - VERIFICA.md: aggiunto Passaggio 246.
 - Verifiche statiche testuali e refetch GitHub; non eseguiti py_compile, test automatici, UI/rete Windows o JSONL runtime.
