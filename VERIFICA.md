@@ -1,5 +1,18 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 224, ciclo conversazionale per Ricerca Web AFK.
+**Ultimo passaggio codice:** Passaggio 224.
+
+## Passaggio 224 — Ricerca Web AFK ragionata e sequenziale (31-12-2026)
+
+- `isola_conversazione.py` **0.5.71**: aggiunge il percorso `ricerca_web_afk`, isolato dalla cronologia e dalla persistenza della chat. Espone soltanto i sette strumenti Web, usa la priorità cognitiva, limita ogni risposta del modello a una sola operazione e verifica l'annullamento prima/dopo gli strumenti. Il ciclo conserva fino a 12 passaggi per consentire ricerca, lettura, valutazione e conclusione.
+- `isola_customtkinter.pyw` **1.8.87**: sostituisce la ricerca AFK automatica basata sul primo link con il ciclo di `Conversazione`. La sessione viene aperta dal tool scelto da Isola; il wrapper chiude eventuali sessioni rimaste in corso e non avvia un secondo contesto esclusivo.
+- `isola_ricercatore.py` **0.1.6**: una pagina che segnala l'assenza sia di testo leggibile sia di immagini individuabili resta `NON_CONSULTATA`.
+- La ricerca della sessione restituisce un solo risultato candidato per volta; una pagina già consultata non viene letta nuovamente. Le istruzioni chiedono di distinguere risposta trovata, parziale, non trovata e pagina non consultabile, e di registrare riflessioni autentiche nel diario.
+- Non sono stati modificati il Pianificatore AFK, la frequenza delle decisioni, la scelta autonoma delle attività, la UI Qt o la preferenza manuale dei Pensieri. AFK OFF non viene usato come cancellazione dell'attività avviata; il controllo di interruzione resta legato al ritorno di Emi.
+- Verifiche statiche testuali e refetch GitHub da branch dedicato. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+
+
 **Snapshot sorgenti:** Passaggio 223, aggiornamento del diario Ricerca Web su `main`.
 **Ultimo passaggio codice:** Passaggio 223, presentazione cronologica dei pensieri nella pagina Ricerca Web.
 

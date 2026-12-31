@@ -1,7 +1,20 @@
-version: 4.122.0
+version: 4.123.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.122.0 — 31-12-2026
+Versione: 4.123.0 — 31-12-2026
 ==============================================================
+
+## Passaggio 224 — Ricerca Web AFK ragionata e sequenziale (31-12-2026)
+
+La Ricerca Web AFK riusa `Conversazione.rispondi()` con origine dedicata e `solo_isola=True`: il turno non carica la cronologia chat, non registra un messaggio utente o una risposta di Isola nella chat e non rigenera la proiezione. Sono esposti soltanto gli strumenti della sessione Web: stato, aggiornamento dei pensieri, avvio, ricerca, lettura pagina, osservazione immagine e conclusione. La chiamata usa la priorità cognitiva e un budget massimo di dodici passaggi.
+
+Per ogni risposta di Gemma4 viene eseguita al massimo una tool call. La risposta dello strumento torna al modello prima della scelta successiva, così Isola può valutare una pagina prima di cercarne o leggerne un'altra. Ogni ricerca della sessione restituisce un solo risultato candidato; il wrapper AFK non seleziona più automaticamente il primo link e non esegue una seconda lettura autonoma. Le pagine già consultate non vengono riaperte tramite lo stesso URL.
+
+Il tool di avvio apre il contesto esclusivo della Biblioteca e avvia il Ricercatore; il wrapper AFK non prenota più lo stesso contesto in anticipo. Alla conclusione esplicita il tool rilascia lo standby dei Pensieri. Se il turno termina in errore o viene interrotto dal ritorno di Emi, il wrapper conclude una sessione eventualmente rimasta aperta e libera il contesto. AFK OFF non è usato come interruzione dell'attività già avviata.
+
+Il Ricercatore distingue inoltre una risposta che dichiara di non contenere né testo leggibile né immagini individuabili da una pagina effettivamente consultata. Il prompt operativo chiede a Isola di distinguere esito trovato, parziale, non trovato e pagina non consultabile, senza trattare gli snippet come conferma del contenuto della pagina. Le riflessioni vengono registrate soltanto attraverso il tool scelto da Isola; nessuna ricostruzione automatica del diario.
+
+File e versioni: `isola_conversazione.py` **0.5.71**; `isola_customtkinter.pyw` **1.8.87**; `isola_ricercatore.py` **0.1.6**. Nessuna modifica a Pianificatore AFK, Controllore, UI Qt o frequenza delle decisioni. Verifiche statiche testuali e refetch GitHub; non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+
 
 ## Passaggio 222 — correttezza degli esiti e chiusura della Ricerca Web (31-12-2026)
 

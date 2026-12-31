@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.70
+version: 0.5.71
+
+0.5.71 — RICERCA WEB AFK NEL CICLO STRUMENTI CONDIVISO
+  I turni AFK Web restano fuori dalla cronologia e dalla persistenza chat,
+  espongono soltanto i sette strumenti di ricerca e procedono con una
+  singola operazione per risposta del modello, lasciando a Isola la valutazione.
 
 0.5.70 — MEMORIA AUTOBIOGRAFICA RECENTE PER LE INIZIATIVE AFK
   La selezione privilegia gli eventi più recenti; il contesto AFK può
@@ -318,7 +323,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from isola_llm import IsolaLLM, PRIORITA_CHAT
+from isola_llm import IsolaLLM, PRIORITA_CHAT, PRIORITA_PENSIERO
 from isola_memoria import DEFAULT_UPLOADS, Memoria
 
 # Massimo numero di chiamate a strumenti dentro un singolo turno.
@@ -327,6 +332,12 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 MAX_GIRI_STRUMENTI = 4
 TOOL_RICHIEDI_AZIONE = "richiedi_azione"
 TOOL_SELEZIONA_RITRATTO = "seleziona_ritratto"
+_STRUMENTI_RICERCA_WEB_AFK = frozenset({
+    "stato_ricerca_web", "aggiorna_pensieri_ricerca_web",
+    "inizia_ricerca_web", "cerca_in_ricerca_web",
+    "leggi_pagina_in_ricerca_web", "osserva_immagine_in_ricerca_web",
+    "concludi_ricerca_web",
+})
 
 LOGGER = logging.getLogger("isola.conversazione")
 
@@ -1491,6 +1502,24 @@ class Conversazione:
                     "la scelta iniziale dall'esito registrato. Non aggiungere "
                     "fatti e non riprendere argomenti di conversazioni precedenti."
                 )
+            elif origine == "ricerca_web_afk":
+                istruzione_standalone = (
+                    "Questa è una tua esplorazione autonoma in Biblioteca. "
+                    "Obiettivo e spunto iniziale: " + (testo or "curiosità da approfondire") + "\n"
+                    "Avvia una sessione con inizia_ricerca_web esprimendo i tuoi "
+                    "pensieri autentici. Poi procedi un'operazione alla volta: "
+                    "una ricerca restituisce un solo risultato; leggine una sola "
+                    "pagina e torna a ragionare prima di scegliere il passo seguente. "
+                    "Dopo ogni pagina valuta esplicitamente se la risposta è trovata, "
+                    "parziale, non trovata o se la pagina non è consultabile. "
+                    "Distingui gli indizi degli snippet dalle informazioni verificate "
+                    "nel testo letto. Se trovi la risposta, puoi fermarti; se non la "
+                    "trovi, valuta se esiste una pagina utile successiva. Puoi anche "
+                    "concludere dichiarando che non hai trovato una risposta. "
+                    "Registra nel diario una riflessione autentica quando cambia "
+                    "la tua valutazione o la direzione della ricerca. Concludi la "
+                    "sessione quando hai deciso di fermarti."
+                )
             else:
                 istruzione_standalone = (
                     "Formula una risposta naturale e concisa usando il contesto "
@@ -1507,7 +1536,13 @@ class Conversazione:
 
         strumenti = self._elenco_strumenti()
         if solo_isola:
-            if origine == "report_afk" and strumenti:
+            if origine == "ricerca_web_afk":
+                strumenti = [
+                    schema for schema in strumenti
+                    if (schema.get("function") or {}).get("name")
+                    in _STRUMENTI_RICERCA_WEB_AFK
+                ]
+            elif origine == "report_afk" and strumenti:
                 # Il resoconto resta isolato dalla chat e dagli strumenti
                 # operativi: l'unica tool call ammessa è il metadato avatar.
                 strumenti = [
@@ -1523,7 +1558,7 @@ class Conversazione:
                 if (schema.get("function") or {}).get("name") != TOOL_RICHIEDI_AZIONE
             ]
         usa_strumenti = bool(strumenti) and (
-            not solo_isola or origine == "report_afk"
+            not solo_isola or origine in ("report_afk", "ricerca_web_afk")
         )
 
         payload: dict[str, Any] = {
@@ -1553,6 +1588,9 @@ class Conversazione:
         contenuto = ""
         descrizione_ritratto_turno = ""
         giri_strumenti = 0
+        limite_giri_strumenti = (
+            12 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
+        )
         sequenza_tool = 0
         tentativi = 0
         errore_visivo = False
@@ -1957,7 +1995,7 @@ class Conversazione:
             }]
             LOGGER.info("Controllo esplicito dell'inventario MemoryVision richiesto da Emi")
 
-        while tentativi <= MAX_GIRI_STRUMENTI + 1:
+        while tentativi <= limite_giri_strumenti + 1:
             tentativi += 1
             chiamata_immagine_forzata = richiesta_immagine_forzata is not None
             if chiamata_immagine_forzata:
@@ -1974,8 +2012,12 @@ class Conversazione:
                 opzioni_stream = {}
                 if token_callback is not None:
                     opzioni_stream["on_token"] = token_callback
+                priorita_turno = (
+                    PRIORITA_PENSIERO
+                    if origine == "ricerca_web_afk" else PRIORITA_CHAT
+                )
                 esito = self.llm.esegui(
-                    payload, PRIORITA_CHAT,
+                    payload, priorita_turno,
                     stream=payload["stream"], cancel_check=cancel_check,
                     **opzioni_stream,
                 )
@@ -1988,6 +2030,14 @@ class Conversazione:
 
             messaggio = esito.get("message") or {}
             richieste = messaggio.get("tool_calls") or []
+            if origine == "ricerca_web_afk":
+                # Una sola operazione per risposta: Gemma riceve il risultato
+                # e può valutarlo prima di scegliere la pagina successiva.
+                richieste = [
+                    richiesta for richiesta in richieste
+                    if str((richiesta.get("function") or {}).get("name") or "")
+                    in _STRUMENTI_RICERCA_WEB_AFK
+                ][:1]
 
             # La selezione del ritratto è metadato terminale della stessa
             # generazione. Non esegue un handler e non provoca un secondo
@@ -2170,6 +2220,9 @@ class Conversazione:
                     except Exception:  # noqa: BLE001 — non blocca il ciclo tool
                         LOGGER.debug("Callback evento strumento fallito", exc_info=True)
 
+                if cancel_check is not None and cancel_check():
+                    out["motivo"] = "turno annullato prima dell'esecuzione dello strumento"
+                    return out
                 notifica_evento_tool("ATTEMPT")
                 if tool_call_callback is not None:
                     try:
@@ -2225,6 +2278,9 @@ class Conversazione:
                             tool_call_id=tool_call_id,
                             sequence=sequenza_tool,
                         )
+                if cancel_check is not None and cancel_check():
+                    out["motivo"] = "turno annullato durante l'esecuzione dello strumento"
+                    return out
                 if (
                     nome == "identify_image"
                     and isinstance(risultato, str)
@@ -2295,7 +2351,7 @@ class Conversazione:
 
             payload["messages"] = messaggi
 
-            if giri_strumenti >= MAX_GIRI_STRUMENTI:
+            if giri_strumenti >= limite_giri_strumenti:
                 # Troppe chiamate: si ritira il permesso. La prossima
                 # risposta non potra' piu' chiamare strumenti e dovra'
                 # essere testo.
@@ -2326,11 +2382,12 @@ class Conversazione:
             out["motivo"] = "risposta vuota"
             return out
 
-        # 4. la risposta di Isola entra nello storico.
-        self.memoria.aggiungi(
-            ts=_timestamp(), label="Isola", testo=contenuto,
-            origine=origine, riga=None,
-        )
+        # I turni solo_isola (inclusa la ricerca AFK) non contaminano la chat.
+        if not solo_isola:
+            self.memoria.aggiungi(
+                ts=_timestamp(), label="Isola", testo=contenuto,
+                origine=origine, riga=None,
+            )
 
         out.update({
             "eseguito": True,
@@ -2344,7 +2401,7 @@ class Conversazione:
         })
 
         # 5. proiezione: SOLO se attivata esplicitamente.
-        if self._proiezione_attiva:
+        if self._proiezione_attiva and not solo_isola:
             out["proiezione"] = self.memoria.rigenera_proiezione()
 
         return out

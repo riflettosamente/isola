@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.5
+version: 0.1.6
+
+0.1.6 — PAGINE VUOTE DISTINTE DALLE PAGINE CONSULTATE
+  Una risposta HTTP formalmente riuscita ma priva di testo leggibile e
+  immagini individuabili resta NON_CONSULTATA.
 
 0.1.5 — ESITI REALI DELLE PAGINE E RIFERIMENTI IMMAGINE COMPLETI
   Le fonti diventano consultate solo dopo una lettura riuscita; i riferimenti
@@ -237,6 +241,7 @@ class RicercatoreWeb:
         pagina_riuscita = bool(contenuto_integrale) and not contenuto_integrale.lower().startswith(
             ("download non riuscito", "indirizzo non consentito",
              "la pagina ha risposto", "formato non leggibile", "pagina vuota",
+             "la pagina non contiene testo leggibile né immagini individuabili",
              "troppi redirect", "redirect senza destinazione")
         )
         pagina = {

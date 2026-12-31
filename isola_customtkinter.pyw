@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.86
+version: 1.8.87
+
+1.8.87 — RICERCA WEB AFK NEL CICLO CONVERSAZIONALE
+  L'attività autonoma usa Conversazione senza cronologia o persistenza chat;
+  la sessione e lo standby vengono aperti dal tool scelto da Isola, non dal wrapper.
 
 1.8.86 — USCITA SICURA DAL CONTESTO RICERCA WEB
   Il Controllore rilascia sempre lo standby dei Pensieri anche se la
@@ -3289,37 +3293,62 @@ class CicloPonte:
                         visione = getattr(self, "_visione_web", None)
                         if ricercatore is None or visione is None:
                             raise RuntimeError("Motore Ricerca Web non disponibile.")
-                        if not ctrl.entra_ricerca_web():
-                            raise RuntimeError("Ingresso nel contesto Ricerca Web rifiutato.")
                         luogo_effettivo = "biblioteca"
+                        conversazione = getattr(ctrl, "conversazione", None)
+                        if conversazione is None:
+                            raise RuntimeError("Conversazione non disponibile per la Ricerca Web AFK.")
+                        id_sessione_precedente = str(
+                            ricercatore.snapshot().get("id") or ""
+                        )
                         try:
-                            ricercatore.inizia(
-                                motivazione or attivita, attivita,
-                                "Esplorazione autonoma scelta da Isola.", "Biblioteca",
+                            esito_ricerca = conversazione.rispondi(
+                                attivita,
+                                cancel_check=self._emi_attivo,
+                                origine="ricerca_web_afk",
+                                contesto_decisione=(
+                                    "Attività autonoma scelta da Isola: " + attivita
+                                    + "\nMotivazione iniziale: " + motivazione
+                                    + "\nLuogo operativo: Biblioteca."
+                                ),
+                                solo_isola=True,
+                                abilita_handoff_operativo=False,
                             )
-                            risultato_web = str(visione.search_web(attivita, "", 3, False) or "")
+                            stato_ricerca = ricercatore.snapshot()
                             if self._emi_attivo():
-                                ricercatore.concludi("Interrotta perché Emi è tornato.")
+                                stato_finale = "attività interrotta"
+                                if stato_ricerca.get("stato") == "IN_CORSO":
+                                    ricercatore.concludi(
+                                        "Interrotta perché Emi è tornato."
+                                    )
                                 return
-                            ricercatore.registra_ricerca(attivita, risultato_web)
-                            import re
-                            collegamento = re.search(r"(?m)^Link:\s*(https?://\S+)", risultato_web)
-                            if collegamento:
-                                pagina_web = str(visione.read_web_page(collegamento.group(1), 8000) or "")
-                                if self._emi_attivo():
-                                    ricercatore.concludi("Interrotta perché Emi è tornato durante la lettura.")
-                                    return
-                                ricercatore.registra_pagina(collegamento.group(1), pagina_web)
-                            ricercatore.concludi("Esplorazione autonoma completata.")
-                            completata = not self._emi_attivo() and not risultato_web.lower().startswith(
-                                ("ricerca non riuscita", "errore", "impossibile")
+                            if stato_ricerca.get("stato") == "IN_CORSO":
+                                ricercatore.concludi(
+                                    "Sessione terminata senza conclusione esplicita di Isola."
+                                )
+                                stato_ricerca = ricercatore.snapshot()
+                            completata = bool(
+                                esito_ricerca.get("eseguito")
+                                and stato_ricerca.get("stato") == "CONCLUSA"
                             )
+                            if not completata:
+                                stato_finale = (
+                                    "ricerca conclusa senza risposta"
+                                    if stato_ricerca.get("stato") == "CONCLUSA"
+                                    else "attività non completata"
+                                )
                         finally:
-                            try:
-                                if ricercatore.snapshot().get("stato") == "IN_CORSO":
-                                    ricercatore.concludi("Sessione interrotta prima della conclusione.")
-                            finally:
-                                ctrl.esci_ricerca_web()
+                            stato_ricerca = ricercatore.snapshot()
+                            if (
+                                stato_ricerca.get("id")
+                                and stato_ricerca.get("id") != id_sessione_precedente
+                            ):
+                                try:
+                                    if stato_ricerca.get("stato") == "IN_CORSO":
+                                        ricercatore.concludi(
+                                            "Sessione interrotta prima della conclusione."
+                                        )
+                                finally:
+                                    ctrl.esci_ricerca_web()
                     if completata:
                         ctrl.registra_categoria_afk(categoria)
                         LOGGER.info("AFK digitale completata (%s): %s", attivita_tipo, attivita[:100])
@@ -4034,7 +4063,9 @@ def costruisci(
             try:
                 if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
                     return "Avvia prima una sessione con inizia_ricerca_web."
-                risultato = _vw.search_web(query, site_filter, depth, False)
+                # Isola valuta un solo risultato per volta: una nuova query
+                # avviene soltanto dopo aver ragionato sulla pagina precedente.
+                risultato = _vw.search_web(query, site_filter, 1, False)
                 _ricercatore_web.registra_ricerca(query, risultato)
                 return risultato
             except Exception as errore:
@@ -4044,6 +4075,11 @@ def costruisci(
             try:
                 if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
                     return "Avvia prima una sessione con inizia_ricerca_web."
+                url_richiesto = str(url or "").strip().rstrip("/").casefold()
+                for pagina_precedente in (_ricercatore_web.snapshot().get("pagine") or []):
+                    url_letto = str(pagina_precedente.get("url") or "").strip().rstrip("/").casefold()
+                    if url_richiesto and url_richiesto == url_letto:
+                        return "Questa pagina è già stata consultata. Valuta il risultato e scegli una pagina diversa."
                 risultato = _vw.read_web_page(url, max_chars)
                 _ricercatore_web.registra_pagina(url, risultato)
                 return risultato
@@ -4126,15 +4162,16 @@ def costruisci(
              _inizia_ricerca_web),
             ("cerca_in_ricerca_web",
              "Esegue una ricerca all'interno della sessione attiva e registra "
-             "query, risultati, titoli, link e snippet nell'archivio della ricerca.",
-             {"query": {"type": "string", "description": "Cosa vuoi cercare."},
-              "site_filter": {"type": "string", "description": "Dominio opzionale."},
-              "depth": {"type": "integer", "description": "Numero di risultati da restituire."}},
+             "Esegue una sola ricerca e restituisce un solo risultato candidato. "
+             "Valuta ciò che hai già consultato prima di formulare una nuova query.",
+             {"query": {"type": "string", "description": "Cosa vuoi cercare adesso."},
+              "site_filter": {"type": "string", "description": "Un solo dominio, opzionale."},
+              "depth": {"type": "integer", "description": "Ignorato: viene restituito un solo risultato per volta."}},
              _cerca_in_ricerca_web),
             ("leggi_pagina_in_ricerca_web",
-             "Legge una pagina scelta da te, registra il testo effettivamente "
-             "recuperato e individua le immagini presenti. Le immagini individuate "
-             "non sono ancora osservate: scegli separatamente se analizzarle.",
+             "Legge una sola pagina scelta da te. Dopo il risultato fermati e "
+             "valuta cosa hai trovato e cosa manca prima di aprirne un'altra. "
+             "Le immagini individuate non sono ancora osservate.",
              {"url": {"type": "string", "description": "URL della pagina."},
               "max_chars": {"type": "integer", "description": "Limite del testo (500-20000)."}},
              _leggi_in_ricerca_web),
