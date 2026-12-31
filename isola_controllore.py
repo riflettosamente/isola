@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.44
+version: 1.8.45
+
+1.8.45 — ACCODAMENTO DEI PENSIERI DURANTE LE ATTIVITA' ESCLUSIVE
+  I pensieri salvati vengono accodati anche durante Giardino e Ricerca Web;
+  il drenaggio della coda continua a nasconderli fino all'uscita dalle attivita'.
 
 1.8.44 — RICONGIUNGIMENTO SENZA SALUTO OBBLIGATORIO
   Il Controllore comunica soltanto che Isola ha raggiunto Emi; la scelta
@@ -3121,9 +3125,7 @@ class Controllore:
                 trigger_source=trigger,
                 cancel_check=self._annulla,
             )
-            if (esito and self._pensieri_abilitati.is_set()
-                    and not self._nel_giardino_operativo()
-                    and not self._nel_ricerca_web()):
+            if esito and self._pensieri_abilitati.is_set():
                 self._coda_pensieri.put(esito)
                 self._conferma_trigger_ripresa(sequenza_ripresa)
         except Exception:  # noqa: BLE001
