@@ -1,5 +1,19 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 223, aggiornamento del diario Ricerca Web su `main`.
+**Ultimo passaggio codice:** Passaggio 223, presentazione cronologica dei pensieri nella pagina Ricerca Web.
+
+## Passaggio 223 — diario cronologico dei pensieri nella Ricerca Web (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.93**: la colonna sinistra della pagina Ricerca Web presenta le riflessioni registrate da Isola come schede cronologiche in stile ardesia e ambra. Ogni scheda distingue motivazione, domande e possibile utilizzo e mostra data e ora locale ricavate dal timestamp registrato.
+- Il rendering continua a usare esclusivamente `snapshot()["pensieri"]` del Ricercatore Web: nessun nuovo archivio, nessuna generazione o ricostruzione di ragionamenti da parte della UI e nessuna modifica al motore o al ciclo di ricerca.
+- Il refresh mantiene la posizione di lettura se Emi sta consultando il diario; se era già in fondo, segue automaticamente le nuove riflessioni.
+- Non sono stati modificati il pannello Esplorazione, le Fonti, gli strumenti, i prompt, la scelta autonoma o lo standby dei Pensieri ordinari.
+- Commit UI: `3c72b117c6c56f1a3a1c30f6a81090d55fc60d70`.
+- Verifiche statiche testuali e refetch GitHub finale documentati dopo l'aggiornamento. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6/LM Studio.
+
+
+
 **Snapshot sorgenti:** Passaggio 222, sorgenti aggiornati su `main`.
 **Ultimo passaggio codice:** Passaggio 222, correzioni di stato e chiusura della Ricerca Web.
 
