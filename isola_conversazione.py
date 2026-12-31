@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.72
+version: 0.5.73
+
+0.5.73 — VALUTAZIONE ESPLICITA DELLE PAGINE WEB
+  La ricerca autonoma registra il motivo della visita e la valutazione
+  successiva della pagina, includendo soltanto informazioni selezionate da Isola.
 
 0.5.72 — RICONGIUNGIMENTO CON SILENZIO FACOLTATIVO
   Il turno dedicato lascia a Isola la scelta di intervenire o meno.
@@ -341,7 +345,8 @@ _MARCATORE_SILENZIO_RICONGIUNGIMENTO = "[[ISOLA_SILENZIO]]"
 _STRUMENTI_RICERCA_WEB_AFK = frozenset({
     "stato_ricerca_web", "aggiorna_pensieri_ricerca_web",
     "inizia_ricerca_web", "cerca_in_ricerca_web",
-    "leggi_pagina_in_ricerca_web", "osserva_immagine_in_ricerca_web",
+    "leggi_pagina_in_ricerca_web", "valuta_pagina_ricerca_web",
+    "osserva_immagine_in_ricerca_web",
     "concludi_ricerca_web",
 })
 
@@ -1530,11 +1535,12 @@ class Conversazione:
                     "pensieri autentici. Poi procedi un'operazione alla volta: "
                     "una ricerca restituisce un solo risultato; leggine una sola "
                     "pagina e torna a ragionare prima di scegliere il passo seguente. "
-                    "Dopo ogni pagina letta, valuta esplicitamente se la risposta è "
-                    "trovata, parziale, non trovata o se la pagina non è consultabile. "
+                    "Dopo ogni pagina letta, registra prima con valuta_pagina_ricerca_web "
+                    "l'esito e soltanto l'informazione che ritieni effettivamente valida. "
+                    "Se la pagina non è consultabile, non attribuirle informazioni. "
                     "Distingui gli indizi degli snippet dalle informazioni verificate "
-                    "nel testo letto. Prima di cercare o aprire altro, registra nel "
-                    "diario l'esito, ciò che hai trovato, ciò che manca e la ragione "
+                    "nel testo letto. Poi registra nel diario l'esito, ciò che hai "
+                    "trovato, ciò che manca e la ragione "
                     "della scelta successiva: la riflessione deve essere tua, non "
                     "generata dal runtime. Se trovi la risposta, puoi fermarti; se "
                     "non la trovi, valuta se esiste una pagina utile successiva. "
