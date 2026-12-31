@@ -651,8 +651,12 @@ class RicercatoreWeb:
 
     def elenca_ricerche(self, limite: int = 15) -> list[dict[str, Any]]:
         """Indice semantico compatto, con origine e stato attuale distinti."""
+        try:
+            massimo = max(1, min(int(limite), 50))
+        except (TypeError, ValueError):
+            massimo = 15
         indice = []
-        for ricerca in self.storico(limite):
+        for ricerca in self.storico(massimo):
             pagine = ricerca.get("pagine") or []
             pensieri = [{
                 "motivazione": self._testo(p.get("motivazione"), 240),

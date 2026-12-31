@@ -4280,7 +4280,7 @@ def costruisci(
              "in base al significato e al contesto, se una ricerca precedente è davvero "
              "la prosecuzione del tuo interesse attuale. Non scegliere per somiglianza "
              "di parole chiave; se nessuna è pertinente, avvia una ricerca nuova.",
-             {"limite": {"type": "integer", "description": "Numero massimo di ricerche da mostrare (1-50, predefinito 15)."}},
+             {"limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di ricerche da mostrare (1-50, predefinito 15)."}},
              _elenca_ricerche_web),
             ("riprendi_ricerca_web",
              "Riprende una ricerca persistente esistente creando una nuova sessione "
