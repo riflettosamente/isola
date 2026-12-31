@@ -8,7 +8,7 @@ La Ricerca Web conserva ora, nella sessione e nello stesso archivio append-only,
 
 `isola_ricercatore.py` 0.1.7 aggiunge i campi `motivo_visita`, `informazione_valida` e `valutazione` alla pagina e registra la valutazione con l'evento `PAGINA_VALUTATA`. Se una pagina non è stata consultata, l'esito viene forzato a `NON_CONSULTABILE` e il campo informativo resta vuoto. Il riepilogo espone i nuovi dati; i record storici non vengono migrati o completati per supposizione.
 
-`isola_customtkinter.pyw` 1.8.89 richiede il motivo nel tool di lettura e registra la valutazione esplicita attraverso `valuta_pagina_ricerca_web`. `isola_conversazione.py` 0.5.73 ammette il nuovo tool anche nel percorso AFK e istruisce Gemma4 a valutare ogni pagina prima di continuare. `isola_finestra_qt_modificato.py` 1.8.95 rende il DIARIO come flusso continuo e ESPLORAZIONE come cronologia ragionata delle pagine.
+`isola_customtkinter.pyw` 1.8.89 richiede il motivo nel tool di lettura e registra la valutazione esplicita attraverso `valuta_pagina_ricerca_web`. `isola_conversazione.py` 0.5.73 ammette il nuovo tool anche nel percorso AFK e istruisce Gemma4 a valutare ogni pagina prima di continuare. `isola_finestra_qt_modificato.py` 1.8.95 rende il DIARIO come flusso continuo, preservando i ritorni a capo, ed ESPLORAZIONE come cronologia ragionata delle pagine.
 
 Non sono introdotti modelli, motori cognitivi, worker o archivi paralleli. La verifica è statica e basata sul refetch GitHub; non sono stati eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio. La qualità delle valutazioni prodotte da Gemma4 richiede osservazione durante una sessione reale.
 
