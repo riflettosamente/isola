@@ -4463,7 +4463,7 @@ class FinestraQt(QMainWindow):
             richieste = set()
             self._richieste_anteprime_ricerca_web = richieste
         chiave = url.toString()
-        if chiave in richieste:
+        if chiave in richieste or len(richieste) >= 24:
             return
         manager = getattr(self, "_rete_anteprime_ricerca_web", None)
         if manager is None:
