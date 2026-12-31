@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.76
+version: 0.9.77
+
+0.9.77 — CONSAPEVOLEZZA DEI RACCONTI GIÀ APERTI
+  Le proposte di nuovi manoscritti ricevono il riepilogo dei progetti attivi;
+  la somiglianza tematica resta una scelta autoriale, non un blocco automatico.
 
 0.9.76 — COERENZA DELLA PROVENIENZA WEB E CORPO
   Una richiesta Web live senza risultato non viene sovrascritta da memoria storica;
@@ -2314,6 +2318,7 @@ class IsolaCognitiveEngine:
             raise ValueError("Serve un dossier narrativo preparato dal Motore Cognitivo.")
         tema = str(dossier.get("tema") or "").strip()
         contesto = str(dossier.get("contesto") or "").strip()
+        progetti_aperti = str(dossier.get("progetti_aperti") or "").strip()
         fonti = dossier.get("fonti")
         if not tema or not contesto or not isinstance(fonti, list) or not fonti:
             return None
@@ -2368,7 +2373,13 @@ class IsolaCognitiveEngine:
                 "scelto di iniziare un racconto autonomo. Formula quindi un progetto "
                 "narrativo che ritieni meriti di diventare un manoscritto, senza "
                 "trasformare la proposta in un capitolo e senza inventare fonti. "
-                "La direzione resta modificabile durante la successiva ideazione."
+                "La direzione resta modificabile durante la successiva ideazione. "
+                "Considera l'elenco dei progetti già aperti che accompagna il dossier: "
+                "non trattare automaticamente un tema simile come duplicato e non "
+                "bloccare una nuova opera scelta da Isola. Se il nucleo è vicino a un "
+                "racconto esistente, rendi riconoscibile nella proposta la distinzione "
+                "che giustifica un progetto autonomo; non presentare come nuovo un "
+                "passaggio che appartiene chiaramente alla prosecuzione di quel progetto."
             )
         user_content = (
             f"Tema di partenza: {tema[:240]}\n\n"
@@ -2376,6 +2387,11 @@ class IsolaCognitiveEngine:
             + "\n".join(f"- {voce}" for voce in riferimenti)
             + "\n\nDossier raccolto da Isola:\n"
             + contesto[:9000]
+            + (
+                "\n\nPROGETTI NARRATIVI GIÀ APERTI (contesto, non divieti):\n"
+                + progetti_aperti[:5000]
+                if modalita == "racconto" and progetti_aperti else ""
+            )
         )
         payload = {
             "model": self._active_model_name(),
