@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 249, distinzione tra informazione valida ed esito della consultazione Web.
-**Ultimo passaggio codice:** Passaggio 249.
+**Snapshot sorgenti:** Passaggio 250, normalizzazione delle immagini WEBP per l'API multimodale LM Studio.
+**Ultimo passaggio codice:** Passaggio 250.
 
 ## Passaggio 241 — tetto di 10 racconti e 10 ricerche con pulizia selettiva (31-12-2026)
 
@@ -4919,3 +4919,10 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_finestra_qt_modificato.py` **1.10.1**: nelle schede Esplorazione, le pagine non consultabili mostrano il riquadro `ESITO DELLA CONSULTAZIONE`, con testo e bordo rosso. Solo le pagine effettivamente consultate mostrano `INFORMAZIONE VALIDA`. Se una pagina consultata non contiene un'informazione registrata, la UI mostra `NESSUNA INFORMAZIONE VALIDA REGISTRATA`.
 - Nessuna modifica ai dati del Ricercatore Web, alla consultazione delle pagine o alle valutazioni; intervento limitato alla presentazione.
 - Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
+
+
+## Passaggio 250 — normalizzazione delle immagini WEBP per LM Studio (31-12-2026)
+
+- `isola_strumento_memoria_visiva.py` **0.7.3**: il ramo finale di `_encode_image()` non produce più WEBP. I formati residui vengono convertiti in PNG quando è presente trasparenza, altrimenti in JPEG. I PNG sorgente restano PNG; i JPEG idonei possono essere inoltrati senza ricodifica.
+- La modifica evita data URI `image/webp`, rifiutate dall'endpoint multimodale LM Studio con HTTP 400 `'url' field must be a base64 encoded image`. Originali, prompt, modello, worker unico e flusso AFK restano invariati.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, prove multimodali o runtime Windows/LM Studio.
