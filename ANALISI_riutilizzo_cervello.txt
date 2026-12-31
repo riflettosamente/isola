@@ -1,6 +1,13 @@
-version: 4.133.0
+version: 4.134.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.133.0 — 31-12-2026
+Versione: 4.134.0 — 31-12-2026
+
+## Passaggio 234 — migrazione dipendenza DuckDuckGo a ddgs
+
+`isola_strumento_visione_web.py` 0.3.9 dichiara `ddgs` come dipendenza principale. `_get_ddgs_engine()` lo prova per primo e mantiene il vecchio import `duckduckgo_search` come fallback temporaneo per ambienti non ancora aggiornati. Le chiamate `DDGS().text()` e `DDGS().images()` e i parametri già usati restano invariati. La documentazione upstream conferma Python >=3.10, quindi include Python 3.14, e documenta entrambi i metodi. La migrazione evita il warning quando `ddgs` è installato, senza disattivare o nascondere gli avvisi del vecchio pacchetto.
+
+Modifiche: `isola_strumento_visione_web.py` 0.3.9; `VERIFICA.md` Passaggio 234; `ANALISI_riutilizzo_cervello.txt` 4.134.0. Nessuna installazione o ricerca live eseguita sull’ambiente Windows dell’utente.
+
 
 ## Passaggio 233 — cancellazione esplicita dei racconti dal GdP
 
