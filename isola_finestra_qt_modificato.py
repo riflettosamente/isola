@@ -4457,7 +4457,6 @@ class FinestraQt(QMainWindow):
 
         # Fonti ordinate per valore: consultate, trovate ma non aperte, immagini.
         # Le pagine[] sono la fonte autorevole per l'esito della consultazione.
-        sezioni_fonti = []
         pagine = stato.get("pagine") or []
         risultati = stato.get("risultati") or []
 
