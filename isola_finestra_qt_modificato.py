@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.3
+version: 1.9.4
+
+1.9.4 — CORREZIONE DEI CARATTERI DI A CAPO
+  Usa newline reali tra i campi e converte i newline in HTML per la vista espansa.
 
 1.9.3 — CORREZIONE FORMATTAZIONE DEI PENSIERI ESPANSI
   I campi del pensiero tornano separati da veri a capo e vengono
@@ -4563,14 +4566,14 @@ class FinestraQt(QMainWindow):
                     ora = data_ora.strftime("%d/%m/%Y · %H:%M")
                 except (TypeError, ValueError, OverflowError):
                     ora = timestamp
-            testo = "\\n".join(
+            testo = "\n".join(
                 str(pensiero.get(campo) or "").strip()
                 for campo in ("motivazione", "domande", "utilizzo")
                 if str(pensiero.get(campo) or "").strip()
             )
             if not testo:
                 continue
-            testo_html = html.escape(testo).replace("\\n", "<br>")
+            testo_html = html.escape(testo).replace("\n", "<br>")
             chiave = (vista_id, indice)
             aperto = chiave in aperti
             anteprima = " ".join(testo.split())
