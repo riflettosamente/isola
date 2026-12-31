@@ -1,5 +1,16 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 225, ricongiungimento spontaneo con silenzio facoltativo.
+**Ultimo passaggio codice:** Passaggio 225.
+
+## Passaggio 225 — ricongiungimento spontaneo senza battuta obbligatoria (31-12-2026)
+
+- `isola_controllore.py` **1.8.44**: il trigger del ricongiungimento resta invariato, ma passa a Gemma4 soltanto il fatto che Isola ha raggiunto Emi nella stessa stanza. Non prescrive saluto, tono, lunghezza o contenuto.
+- `isola_conversazione.py` **0.5.72**: introduce l'origine dedicata `ricongiungimento`. Isola può formulare una battuta con parole proprie oppure restare in silenzio tramite un marcatore interno riconosciuto come esito valido. Il marcatore non viene mostrato in chat e i token intermedi non vengono trasmessi alla UI. Il turno resta isolato dalla cronologia e non salva una battuta vuota.
+- La scelta di non parlare non viene trasformata in una frase standard, non produce un messaggio in chat e non viene trattata come errore. Il rilevamento della presenza, la distinzione tra movimento di Isola e ingresso di Emi, e le protezioni contro doppie risposte restano invariati.
+- Nessuna modifica a AFK, Pianificatore, memoria autobiografica, strumenti, UI o prompt generale.
+- Verifiche: controlli statici testuali sui rami di generazione, sul marcatore e sul percorso silenzioso; refetch GitHub finale. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
+
 **Snapshot sorgenti:** Passaggio 224, ciclo conversazionale per Ricerca Web AFK.
 **Ultimo passaggio codice:** Passaggio 224.
 
