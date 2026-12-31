@@ -1,7 +1,12 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 227, Diario in flusso ed Esplorazione con valutazione delle pagine.
-**Ultimo passaggio codice:** Passaggio 227.
+**Snapshot sorgenti:** Passaggio 227, correzione sintassi link HTML Esplorazione.
+**Ultimo passaggio codice:** Passaggio 227, fix correttivo.
+
+### Correzione successiva al Passaggio 227
+
+- `isola_finestra_qt_modificato.py` **1.8.96**: corretti gli attributi `href` dei collegamenti a pagine e immagini in Esplorazione, usando apici singoli negli attributi HTML per evitare escape non validi nelle f-string Python.
+- Refetch GitHub `main` completato; controllo statico delle righe di collegamento. Non eseguito `py_compile` su Windows.
 
 ## Passaggio 227 — Diario vivo e valutazione delle pagine visitate (31-12-2026)
 
