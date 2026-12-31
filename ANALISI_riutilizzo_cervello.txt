@@ -1,6 +1,16 @@
-version: 4.130.0
+version: 4.131.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.130.0 — 31-12-2026
+Versione: 4.131.0 — 31-12-2026
+
+## Passaggio 231 — riduzione delle ripetizioni nel prompt conversazionale (31-12-2026)
+
+`isola_conversazione.py` 0.5.74 elimina la sovrapposizione tra autobiografia recente e finestra della chat. La finestra viene costruita dopo il salvataggio del messaggio corrente; i suoi record sono identificati internamente da timestamp, ruolo e testo e vengono esclusi dalla trascrizione autobiografica. Restano i turni più vecchi e gli eventi interni azione/decisione AFK. L'archivio SQLite non viene modificato.
+
+Il payload imposta `repeat_penalty=1.0`, valore neutro indicato dalla documentazione LM Studio, evitando la penalità implicita del server. Le istruzioni autobiografiche e quelle del recupero mnemonico sono state accorciate, mantenendo le distinzioni sulle fonti e senza fondere le regole specifiche di posizione, presenza, corpo, azioni e visione.
+
+Quando il modello richiede uno strumento, il messaggio assistant intermedio conserva le tool call ma ha `content=None`; la bozza testuale non viene ripresentata nel giro successivo. Il timestamp rimane disponibile per il confronto interno, ma viene escluso dai messaggi trasmessi al modello.
+
+La modifica resta circoscritta a `isola_conversazione.py`: nessun cambiamento a trasporto SSE, streaming UI, SQLite, ponte chat, strumenti o runtime. Refetch GitHub `main` e verifiche statiche testuali; non eseguiti `py_compile`, `ast.parse`, test automatici, compatibilità runtime tool-call, UI o prove Windows/LM Studio.
 
 ## Passaggio 230 — storico persistente della Ricerca Web (31-12-2026)
 
