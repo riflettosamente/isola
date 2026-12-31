@@ -1,6 +1,6 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.90
+version: 1.8.91
 
 1.8.90 — CONTINUITÀ DEI RACCONTI NEL CICLO AFK
   La scelta di proseguire trasporta l'ID del progetto fino alla lettura mirata;
@@ -4175,6 +4175,39 @@ def costruisci(
             except Exception as errore:
                 return f"Stato della ricerca non disponibile: {type(errore).__name__}: {errore}"
 
+        def _elenca_ricerche_web(limite: int = 50) -> str:
+            try:
+                return json.dumps(_ricercatore_web.elenca_ricerche(limite), ensure_ascii=False)
+            except Exception as errore:
+                LOGGER.exception("Indice delle ricerche Web non disponibile")
+                return f"Indice delle ricerche non disponibile: {type(errore).__name__}: {errore}"
+
+        def _riprendi_ricerca_web(ricerca_id: str, motivazione: str,
+                                  domande: str = "", utilizzo: str = "") -> str:
+            ctrl = _controllore_ricerca_ref.get("value")
+            if ctrl is None:
+                return "Ricerca Web non disponibile: Controllore non inizializzato."
+            try:
+                from isola_posizioni import leggi_presenza
+                presenza = leggi_presenza(uploads)
+                stanza = str(presenza.isola or "").strip()
+                if stanza.casefold() != "biblioteca":
+                    return ("Ricerca non ripresa: devi trovarti fisicamente in Biblioteca "
+                            "e la posizione deve essere verificabile.")
+                if not ctrl.entra_ricerca_web():
+                    return "Ricerca non ripresa: un altro contesto esclusivo è attivo."
+                try:
+                    stato = _ricercatore_web.riprendi(
+                        ricerca_id, motivazione, domande, utilizzo, stanza
+                    )
+                except Exception:
+                    ctrl.esci_ricerca_web()
+                    raise
+                return json.dumps(stato, ensure_ascii=False)
+            except Exception as errore:
+                LOGGER.exception("Ripresa della ricerca Web non riuscita")
+                return f"Impossibile riprendere la ricerca: {type(errore).__name__}: {errore}"
+
         def _concludi_ricerca_web(motivo: str = "") -> str:
             ctrl = _controllore_ricerca_ref.get("value")
             sessione_attiva = (
@@ -4209,6 +4242,23 @@ def costruisci(
              "individuate e osservazioni realmente eseguite. Usalo per riprendere "
              "un'esplorazione senza ripetere passaggi già svolti.",
              {}, _stato_ricerca_web),
+            ("elenca_ricerche_web",
+             "Elenca le ricerche persistenti già svolte. Leggi l’indice e decidi tu, "
+             "in base al significato e al contesto, se una ricerca precedente è davvero "
+             "la prosecuzione del tuo interesse attuale. Non scegliere per somiglianza "
+             "di parole chiave; se nessuna è pertinente, avvia una ricerca nuova.",
+             {"limite": {"type": "integer", "description": "Numero massimo di ricerche da mostrare (1-100)."}},
+             _elenca_ricerche_web),
+            ("riprendi_ricerca_web",
+             "Riprende una ricerca persistente esistente creando una nuova sessione "
+             "collegata alla stessa ricerca. Usalo solo dopo aver consultato l’indice "
+             "e scelto autonomamente la ricerca pertinente. La cronologia precedente "
+             "viene conservata e resa disponibile insieme ai nuovi passaggi.",
+             {"ricerca_id": {"type": "string", "description": "ID esatto restituito da elenca_ricerche_web."},
+              "motivazione": {"type": "string", "description": "Perché desideri riprendere questa ricerca adesso."},
+              "domande": {"type": "string", "description": "Domande attuali (opzionale)."},
+              "utilizzo": {"type": "string", "description": "Possibile utilizzo delle nuove scoperte (opzionale)."}},
+             _riprendi_ricerca_web),
             ("aggiorna_pensieri_ricerca_web",
              "Registra una riflessione autentica formulata durante l'esplorazione. "
              "Dopo aver valutato una pagina, annota qui l'esito (trovato, parziale, "
@@ -4224,7 +4274,7 @@ def costruisci(
              "fisicamente in Biblioteca. Usalo quando hai una curiosità o una "
              "domanda che vuoi davvero approfondire. I campi devono esprimere "
              "i tuoi pensieri, non motivazioni ricostruite dal runtime. "
-             "Durante la sessione i Pensieri ordinari vanno automaticamente in standby.",
+             "Prima di avviarne una nuova, consulta elenca_ricerche_web: se una ricerca precedente è semanticamente pertinente, riprendila con riprendi_ricerca_web; altrimenti crea una nuova ricerca. Durante la sessione i Pensieri ordinari vanno automaticamente in standby.",
              {"motivazione": {"type": "string", "description": "Perché vuoi fare questa ricerca, espresso in prima persona."},
               "domande": {"type": "string", "description": "Le domande che vuoi esplorare (opzionale)."},
               "utilizzo": {"type": "string", "description": "Come immagini di utilizzare ciò che scoprirai (opzionale)."}},

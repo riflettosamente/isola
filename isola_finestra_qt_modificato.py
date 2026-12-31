@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.4
+version: 1.9.5
 
 1.9.4 — CORREZIONE DEI CARATTERI DI A CAPO
   Usa newline reali tra i campi e converte i newline in HTML per la vista espansa.
@@ -4443,9 +4443,9 @@ class FinestraQt(QMainWindow):
         try:
             attuale = ricercatore.snapshot()
             storico = ricercatore.storico(15)
-            id_attiva = str(attuale.get("id") or "") if attuale.get("stato") == "IN_CORSO" else ""
+            id_attiva = str(attuale.get("ricerca_id") or attuale.get("id") or "") if attuale.get("stato") == "IN_CORSO" else ""
             if id_attiva:
-                storico = [voce for voce in storico if str(voce.get("id") or "") != id_attiva]
+                storico = [voce for voce in storico if str(voce.get("ricerca_id") or voce.get("id") or "") != id_attiva]
             mappa = {
                 str(voce.get("id")): voce for voce in storico
                 if isinstance(voce, dict) and voce.get("id")
@@ -4724,6 +4724,84 @@ class FinestraQt(QMainWindow):
             "".join(parti) if len(parti) > 2 else
             "<html><body style='margin:0;padding:14px 18px'><p>La sessione è iniziata. Isola non ha ancora registrato risultati.</p></body></html>"
         )
+
+        # Fonti e riferimenti: aggrega i risultati di ricerca, distingue le
+        # pagine realmente consultate e conserva i riferimenti alle immagini.
+        def _chiave_fonte(valore: Any) -> str:
+            testo = str(valore or "").strip()
+            testo = re.sub(r"#.*$", "", testo)
+            return testo.rstrip("/").casefold()
+
+        pagine = list(stato.get("pagine") or [])
+        fonti = list(stato.get("risultati") or stato.get("fonti") or [])
+        url_consultati = set()
+        for pagina in pagine:
+            if str(pagina.get("stato") or "").upper() == "CONSULTATA":
+                for campo in ("url", "url_richiesto"):
+                    chiave = _chiave_fonte(pagina.get(campo))
+                    if chiave:
+                        url_consultati.add(chiave)
+        fonti_uniche = {}
+        for fonte in fonti:
+            if not isinstance(fonte, dict):
+                continue
+            url_fonte = str(fonte.get("url") or "").strip()
+            chiave = _chiave_fonte(url_fonte)
+            if not chiave:
+                continue
+            precedente = fonti_uniche.get(chiave)
+            if precedente is None:
+                fonti_uniche[chiave] = dict(fonte)
+            else:
+                for campo in ("titolo", "snippet", "query"):
+                    if not precedente.get(campo) and fonte.get(campo):
+                        precedente[campo] = fonte[campo]
+        consultate_html = []
+        trovate_html = []
+        for chiave, fonte in fonti_uniche.items():
+            url_testo = str(fonte.get("url") or "").strip()
+            url = html.escape(url_testo, quote=True)
+            titolo_testo = str(fonte.get("titolo") or url_testo).strip()
+            titolo = html.escape(titolo_testo)
+            snippet = _testo_esplorazione(fonte.get("snippet") or "")
+            query = _testo_esplorazione(fonte.get("query") or "")
+            stato_fonte = "CONSULTATA" if chiave in url_consultati or str(fonte.get("stato") or "").upper() == "CONSULTATA" else "TROVATA_NON_APERTA"
+            voce_html = (
+                f"<div style='margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #2a323c'>"
+                f"<a href='{url}' style='color:#e3e7ea;text-decoration:none;font-weight:600'>{titolo}</a>"
+                + (f"<p style='margin:4px 0;color:#aab4bd;font-size:small'>{query}</p>" if query else "")
+                + (f"<p style='margin:4px 0;color:#aab4bd;font-size:small;line-height:1.45'>{snippet}</p>" if snippet else "")
+                + "</div>"
+            )
+            (consultate_html if stato_fonte == "CONSULTATA" else trovate_html).append(voce_html)
+        immagini_html = []
+        immagini_viste = set()
+        for pagina in pagine:
+            for immagine in (pagina.get("immagini_individuate") or pagina.get("immagini") or []):
+                if not isinstance(immagine, dict):
+                    continue
+                url_testo = str(immagine.get("url") or "").strip()
+                chiave = _chiave_fonte(url_testo)
+                if not chiave or chiave in immagini_viste:
+                    continue
+                immagini_viste.add(chiave)
+                descrizione = html.escape(str(immagine.get("caption") or immagine.get("alt") or url_testo))
+                url = html.escape(url_testo, quote=True)
+                osservata = str(immagine.get("stato") or "").upper() == "OSSERVATA"
+                etichetta = "Osservata" if osservata else "Non osservata"
+                immagini_html.append(
+                    f"<div style='margin:0 0 10px'><a href='{url}' style='color:#d7a34a;text-decoration:none'>{descrizione}</a>"
+                    f"<span style='color:#aab4bd;font-size:small'> · {etichetta}</span></div>"
+                )
+        sezioni_fonti = ["<html><body style='margin:0;padding:14px 16px'>"]
+        sezioni_fonti.append("<h3 style='margin:0 0 12px;color:#d7a34a'>Consultate</h3>")
+        sezioni_fonti.extend(consultate_html or ["<p style='color:#aab4bd'>Nessuna pagina consultata registrata.</p>"])
+        sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Trovate non aperte</h3>")
+        sezioni_fonti.extend(trovate_html or ["<p style='color:#aab4bd'>Nessun altro risultato trovato.</p>"])
+        sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Immagini</h3>")
+        sezioni_fonti.extend(immagini_html or ["<p style='color:#aab4bd'>Nessun riferimento immagine registrato.</p>"])
+        sezioni_fonti.append("</body></html>")
+        self.ricerca_fonti.setHtml("".join(sezioni_fonti))
 
 
     def _pagina_attivita(self, titolo: str, stanza: str,

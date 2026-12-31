@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.74
+version: 0.5.75
 
 0.5.74 — CONTESTO CHAT SENZA DUPLICATI E PROMPT PIÙ LEGGERO
   Esclude dall'autobiografia le battute già presenti nella finestra chat;
@@ -348,8 +348,8 @@ TOOL_RICHIEDI_AZIONE = "richiedi_azione"
 TOOL_SELEZIONA_RITRATTO = "seleziona_ritratto"
 _MARCATORE_SILENZIO_RICONGIUNGIMENTO = "[[ISOLA_SILENZIO]]"
 _STRUMENTI_RICERCA_WEB_AFK = frozenset({
-    "stato_ricerca_web", "aggiorna_pensieri_ricerca_web",
-    "inizia_ricerca_web", "cerca_in_ricerca_web",
+    "stato_ricerca_web", "elenca_ricerche_web", "riprendi_ricerca_web",
+    "aggiorna_pensieri_ricerca_web", "inizia_ricerca_web", "cerca_in_ricerca_web",
     "leggi_pagina_in_ricerca_web", "valuta_pagina_ricerca_web",
     "osserva_immagine_in_ricerca_web",
     "concludi_ricerca_web",
@@ -1552,8 +1552,13 @@ class Conversazione:
                 istruzione_standalone = (
                     "Questa è una tua esplorazione autonoma in Biblioteca. "
                     "Obiettivo e spunto iniziale: " + (testo or "curiosità da approfondire") + "\n"
-                    "Avvia una sessione con inizia_ricerca_web esprimendo i tuoi "
-                    "pensieri autentici. Poi procedi un'operazione alla volta: "
+                    "Per prima cosa consulta elenca_ricerche_web e leggi l'indice delle "
+                    "ricerche già svolte. Decidi tu semanticamente se l'interesse attuale "
+                    "continua una ricerca precedente: non usare somiglianze di parole "
+                    "chiave come regola automatica. Se trovi una ricerca davvero pertinente, "
+                    "riprendila con riprendi_ricerca_web usando il suo ricerca_id e una "
+                    "motivazione attuale; altrimenti avviane una nuova con inizia_ricerca_web. "
+                    "Esprimi i tuoi pensieri autentici. Poi procedi un'operazione alla volta: 
                     "una ricerca restituisce un solo risultato; leggine una sola "
                     "pagina e torna a ragionare prima di scegliere il passo seguente. "
                     "Dopo ogni pagina letta, registra prima con valuta_pagina_ricerca_web "

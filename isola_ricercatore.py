@@ -1,5 +1,5 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.8
+version: 0.1.9
 
 0.1.8 — RICOSTRUZIONE IN SOLA LETTURA DELLO STORICO
   Le sessioni vengono ricomposte dagli eventi JSONL senza ripristinare
@@ -75,6 +75,7 @@ class RicercatoreWeb:
             "injected_context": "",
             "record_type": "ricerca_web_event",
             "session_id": self._sessione["id"] if self._sessione else "",
+            "ricerca_id": (self._sessione.get("ricerca_id") or self._sessione["id"]) if self._sessione else "",
             "event_type": evento,
             "data": dati,
         }
@@ -85,16 +86,26 @@ class RicercatoreWeb:
 
     def inizia(
         self, motivazione: str, domande: str = "", utilizzo: str = "",
-        stanza: str = "Biblioteca",
+        stanza: str = "Biblioteca", ricerca_id: str = "",
     ) -> dict[str, Any]:
         motivazione = self._testo(motivazione, 2000)
         if not motivazione:
             raise ValueError("La motivazione della ricerca non può essere vuota.")
+        ricerca_precedente = None
+        if ricerca_id:
+            ricerca_precedente = next((
+                voce for voce in self.storico(100)
+                if str(voce.get("ricerca_id") or voce.get("id") or "") == str(ricerca_id)
+            ), None)
+            if ricerca_precedente is None:
+                raise ValueError("La ricerca da riprendere non esiste nell’archivio.")
         with self._lock:
             if self._sessione and self._sessione.get("stato") == "IN_CORSO":
                 raise RuntimeError("Esiste già una ricerca web in corso.")
+            id_ricerca = str(ricerca_id or uuid.uuid4().hex)
             self._sessione = {
                 "id": uuid.uuid4().hex,
+                "ricerca_id": id_ricerca,
                 "stato": "IN_CORSO",
                 "iniziata_il": self._ora(),
                 "conclusa_il": "",
@@ -102,16 +113,16 @@ class RicercatoreWeb:
                 "domande": self._testo(domande, 3000),
                 "utilizzo": self._testo(utilizzo, 2000),
                 "stanza": self._testo(stanza, 80) or "Biblioteca",
-                "pensieri": [{
+                "pensieri": list((ricerca_precedente or {}).get("pensieri") or []) + [{
                     "timestamp": self._ora(),
                     "motivazione": motivazione,
                     "domande": self._testo(domande, 3000),
                     "utilizzo": self._testo(utilizzo, 2000),
                 }],
-                "ricerche": [],
-                "risultati": [],
-                "pagine": [],
-                "osservazioni": [],
+                "ricerche": list((ricerca_precedente or {}).get("ricerche") or []),
+                "risultati": list((ricerca_precedente or {}).get("risultati") or []),
+                "pagine": list((ricerca_precedente or {}).get("pagine") or []),
+                "osservazioni": list((ricerca_precedente or {}).get("osservazioni") or []),
                 "ultimo_evento": "RICERCA_AVVIATA",
             }
             try:
@@ -151,7 +162,7 @@ class RicercatoreWeb:
             sessione["ultimo_evento"] = "PENSIERO_AGGIORNATO"
             return self.snapshot()
 
-    def storico(self, limite: int = 15) -> list[dict[str, Any]]:
+    def _storico_sessioni(self, limite: int = 100) -> list[dict[str, Any]]:
         """Ricostruisce le sessioni persistite senza modificare lo stato operativo."""
         try:
             massimo = max(1, min(int(limite), 100))
@@ -185,7 +196,9 @@ class RicercatoreWeb:
                     sessione = sessioni.get(session_id)
                     if sessione is None:
                         sessione = {
-                            "id": session_id, "avviata": False, "stato": "INTERROTTA",
+                            "id": session_id,
+                            "ricerca_id": self._testo(record.get("ricerca_id"), 128) or session_id,
+                            "avviata": False, "stato": "INTERROTTA",
                             "iniziata_il": timestamp, "conclusa_il": "",
                             "motivazione": "", "domande": "", "utilizzo": "",
                             "stanza": "Biblioteca", "pensieri": [],
@@ -290,6 +303,90 @@ class RicercatoreWeb:
         except OSError:
             return []
 
+    def storico(self, limite: int = 15) -> list[dict[str, Any]]:
+        """Restituisce le ricerche persistenti, aggregando le sessioni collegate."""
+        sessioni = self._storico_sessioni(100)
+        ricerche: dict[str, dict[str, Any]] = {}
+        for sessione in reversed(sessioni):
+            ricerca_id = self._testo(sessione.get("ricerca_id"), 128) or sessione["id"]
+            ricerca = ricerche.get(ricerca_id)
+            if ricerca is None:
+                ricerca = {
+                    "id": ricerca_id, "ricerca_id": ricerca_id,
+                    "stato": sessione.get("stato", "INTERROTTA"),
+                    "iniziata_il": sessione.get("iniziata_il", ""),
+                    "conclusa_il": sessione.get("conclusa_il", ""),
+                    "motivazione": sessione.get("motivazione", ""),
+                    "domande": sessione.get("domande", ""),
+                    "utilizzo": sessione.get("utilizzo", ""),
+                    "stanza": sessione.get("stanza", "Biblioteca"),
+                    "pensieri": [], "ricerche": [], "risultati": [],
+                    "pagine": [], "osservazioni": [], "sessioni": [],
+                    "ultimo_evento": sessione.get("ultimo_evento", ""),
+                }
+                ricerche[ricerca_id] = ricerca
+            ricerca["stato"] = sessione.get("stato", ricerca["stato"])
+            ricerca["conclusa_il"] = sessione.get("conclusa_il") or ricerca["conclusa_il"]
+            ricerca["motivazione"] = sessione.get("motivazione") or ricerca["motivazione"]
+            ricerca["domande"] = sessione.get("domande") or ricerca["domande"]
+            ricerca["utilizzo"] = sessione.get("utilizzo") or ricerca["utilizzo"]
+            ricerca["ultimo_evento"] = sessione.get("ultimo_evento") or ricerca["ultimo_evento"]
+            ricerca["pensieri"].extend(sessione.get("pensieri") or [])
+            ricerca["ricerche"].extend(sessione.get("ricerche") or [])
+            ricerca["risultati"].extend(sessione.get("risultati") or [])
+            ricerca["pagine"].extend(sessione.get("pagine") or [])
+            ricerca["osservazioni"].extend(sessione.get("osservazioni") or [])
+            ricerca["sessioni"].append({
+                "id": sessione.get("id"), "stato": sessione.get("stato"),
+                "iniziata_il": sessione.get("iniziata_il"),
+                "conclusa_il": sessione.get("conclusa_il"),
+            })
+            if sessione.get("iniziata_il") and (
+                not ricerca["iniziata_il"] or sessione["iniziata_il"] < ricerca["iniziata_il"]
+            ):
+                ricerca["iniziata_il"] = sessione["iniziata_il"]
+        risultati = list(ricerche.values())
+        risultati.sort(key=lambda voce: str(voce.get("iniziata_il") or ""), reverse=True)
+        try:
+            massimo = max(1, min(int(limite), 100))
+        except (TypeError, ValueError):
+            massimo = 15
+        return risultati[:massimo]
+
+    def elenca_ricerche(self, limite: int = 50) -> list[dict[str, Any]]:
+        """Indice compatto che lascia a Isola la scelta semantica della ricerca."""
+        indice = []
+        for ricerca in self.storico(limite):
+            pagine = ricerca.get("pagine") or []
+            indice.append({
+                "ricerca_id": ricerca.get("ricerca_id") or ricerca.get("id"),
+                "motivazione": ricerca.get("motivazione", ""),
+                "domande": ricerca.get("domande", ""),
+                "ultimo_aggiornamento": (
+                    ricerca.get("conclusa_il") or ricerca.get("iniziata_il") or ""
+                ),
+                "stato": ricerca.get("stato", ""),
+                "sessioni": len(ricerca.get("sessioni") or []),
+                "ricerche_eseguite": len(ricerca.get("ricerche") or []),
+                "pagine_consultate": sum(1 for p in pagine if p.get("stato") == "CONSULTATA"),
+                "ultimi_pensieri": (ricerca.get("pensieri") or [])[-2:],
+                "ultime_informazioni_valide": [
+                    {"titolo": p.get("titolo", ""), "informazione_valida": p.get("informazione_valida", "")}
+                    for p in pagine if p.get("informazione_valida")
+                ][-3:],
+            })
+        return indice
+
+    def riprendi(
+        self, ricerca_id: str, motivazione: str, domande: str = "",
+        utilizzo: str = "", stanza: str = "Biblioteca",
+    ) -> dict[str, Any]:
+        """Apre una nuova sessione collegata a una ricerca persistente esistente."""
+        identificativo = self._testo(ricerca_id, 128)
+        if not identificativo:
+            raise ValueError("Indica l'identificativo della ricerca da riprendere.")
+        return self.inizia(motivazione, domande, utilizzo, stanza, identificativo)
+
     def riepilogo(self) -> dict[str, Any]:
         """Restituisce il contesto compatto necessario a riprendere la sessione."""
         with self._lock:
@@ -298,6 +395,8 @@ class RicercatoreWeb:
             s = self._sessione
             return {
                 "id": s["id"],
+                "id_sessione": s["id"],
+                "ricerca_id": s.get("ricerca_id") or s["id"],
                 "stato": s["stato"],
                 "motivazione": s["motivazione"],
                 "domande": s["domande"],
@@ -306,11 +405,11 @@ class RicercatoreWeb:
                 "ricerche": [
                     {"query": r.get("query", ""), "risultato": str(r.get("risultato", ""))[:2500],
                      "timestamp": r.get("timestamp", "")}
-                    for r in s.get("ricerche", [])[-8:]
+                    for r in s.get("ricerche", [])[-100:]
                 ],
                 "fonti": [
                     {k: voce.get(k, "") for k in ("query", "titolo", "url", "snippet", "stato")}
-                    for voce in s["risultati"][-15:]
+                    for voce in s["risultati"]
                 ],
                 "pagine": [
                     {
@@ -322,13 +421,10 @@ class RicercatoreWeb:
                         "valutazione": p.get("valutazione", ""),
                         "timestamp": p.get("timestamp", ""),
                         "testo_letto": str(p.get("contenuto", ""))[:5000],
-                        "immagini": [
-                            {"url": i.get("url", ""), "alt": i.get("alt", ""),
-                             "stato": i.get("stato", "")}
-                            for i in p.get("immagini_individuate", [])
-                        ],
+                        "immagini_individuate": [dict(i) for i in p.get("immagini_individuate", [])],
+                        "immagini": [dict(i) for i in p.get("immagini_individuate", [])],
                     }
-                    for p in s["pagine"][-5:]
+                    for p in s["pagine"]
                 ],
                 "osservazioni": list(s["osservazioni"]),
                 "ultimo_evento": s["ultimo_evento"],

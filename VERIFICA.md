@@ -1,6 +1,6 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 237, correzione formattazione dei pensieri espansi.
+**Snapshot sorgenti:** Passaggio 239, ricerche Web persistenti e Fonti e Riferimenti.
 **Ultimo passaggio codice:** Passaggio 237.
 
 ## Passaggio 237 — correzione formattazione dei pensieri espansi (31-12-2026)
@@ -38347,3 +38347,16 @@ Verifica iniziale: refetch GitHub di `main`, individuata una sola occorrenza del
   - L'esempio JSON dell'interprete viene chiuso subito dopo i campi base quando non ci sono campi contestuali; se ci sono, la chiusura segue l'ultimo campo aggiuntivo. La conversione degli score gestisce anche overflow numerici.
 - Commit sorgente: `78104c045357e21d9f611bf5fdf0b603ca70609e`.
 - Verifiche: refetch GitHub del sorgente e controlli statici testuali sui percorsi strict, gestione score, priorità di conservazione, motivo di archiviazione e chiusura del prompt. Non eseguiti `py_compile`, `ast.parse`, test automatici, prove di corruzione JSONL, UI o runtime Windows/LM Studio.
+
+
+## PASSAGGIO 239 — RICERCHE WEB PERSISTENTI E RIPRISTINO DEL TAB FONTI E RIFERIMENTI (31-12-2026)
+
+Sono state separate le identità della ricerca persistente e della singola sessione di lavoro. Ogni ricerca riceve un `ricerca_id` stabile; ogni ripresa crea una nuova sessione collegata allo stesso identificativo. Il registro `isola_web_searches.jsonl` resta append-only. I record storici privi del nuovo campo vengono letti usando il loro `session_id` come identificativo della ricerca, senza migrazioni o riscritture.
+
+Il Ricercatore ricostruisce una timeline cumulativa per argomento, aggregando pensieri, query, fonti, pagine e osservazioni delle sessioni collegate. Gli strumenti `elenca_ricerche_web` e `riprendi_ricerca_web` permettono a Isola di consultare le ricerche precedenti e scegliere semanticamente se proseguirne una oppure iniziarne una nuova. Non viene introdotto matching automatico per parole chiave. Il percorso AFK consulta l'indice prima di decidere; resta una sola tool call per risposta del modello e la ripresa richiede la presenza in Biblioteca.
+
+La UI mostra nel selettore le ricerche persistenti aggregate. Diario ed Esplorazione visualizzano la cronologia cumulativa. Il TAB Fonti e Riferimenti ora viene popolato con le sezioni Consultate, Trovate non aperte e Immagini; i risultati vengono deduplicati per URL e la consultazione è determinata dalle pagine registrate come effettivamente lette.
+
+File e versioni: `isola_ricercatore.py` 0.1.9; `isola_customtkinter.pyw` 1.8.91; `isola_conversazione.py` 0.5.75; `isola_finestra_qt_modificato.py` 1.9.5; `ANALISI_riutilizzo_cervello.txt` 4.139.0.
+
+Controlli statici testuali previsti: separazione degli ID, fallback legacy, append-only, aggregazione cronologica, strumenti e allowlist AFK, prompt di scelta semantica, gate Biblioteca, popolamento dei tre pannelli fonti, escape HTML e documentazione. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6/LM Studio.
