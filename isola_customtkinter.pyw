@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.94
+version: 1.8.95
 
-1.8.94 — ESITO SPECIFICO DELLA RICERCA WEB AFK
+1.8.95 — ESITO SPECIFICO DELLA RICERCA WEB AFK
   Mantiene la classificazione di ricerca senza conclusione esplicita anche
   quando il valore iniziale dello stato è già impostato come non completato.
 
@@ -4189,12 +4189,17 @@ def costruisci(
         def _con_ancora_ricerca_web(risultato: str) -> str:
             """Aggiunge una sola àncora breve ai risultati degli strumenti di esplorazione."""
             stato = _ricercatore_web.riepilogo()
+            fonti_da_evitare = _ricercatore_web.memoria_fonti(12)
             promemoria = (
                 "[Promemoria Ricerca Web] Obiettivo iniziale: "
                 + str(stato.get("motivazione_iniziale") or "")[:240]
                 + " | Domanda attuale: "
                 + str(stato.get("domande") or "")[:240]
             )
+            if fonti_da_evitare:
+                promemoria += " | Domini da non riaprire con lettura HTTP diretta: " + ", ".join(
+                    str(voce.get("dominio") or "") for voce in fonti_da_evitare
+                )
             try:
                 dati = json.loads(risultato)
                 if not isinstance(dati, dict):
@@ -4202,6 +4207,8 @@ def costruisci(
             except (TypeError, json.JSONDecodeError):
                 dati = {"risultato": str(risultato or "")}
             dati["promemoria_ricerca"] = promemoria
+            if fonti_da_evitare:
+                dati["fonti_da_evitare"] = fonti_da_evitare
             return json.dumps(dati, ensure_ascii=False)
 
         def _cerca_in_ricerca_web(query: str, site_filter: str = "",
@@ -4228,7 +4235,22 @@ def costruisci(
                     url_letto = str(pagina_precedente.get("url") or "").strip().rstrip("/").casefold()
                     if url_richiesto and url_richiesto == url_letto:
                         return "Questa pagina è già stata consultata. Valuta il risultato e scegli una pagina diversa."
+                fonte_memorizzata = _ricercatore_web.fonte_da_evitare(url)
+                if fonte_memorizzata:
+                    risultato = (
+                        "Fonte evitata in base alla memoria di accesso: "
+                        f"{fonte_memorizzata['dominio']} ha già restituito HTTP "
+                        f"{fonte_memorizzata['stato_http']} con il metodo "
+                        f"{fonte_memorizzata['metodo']}. Non ripetere la lettura "
+                        "diretta; scegli una fonte alternativa o un metodo autorizzato diverso."
+                    )
+                    _ricercatore_web.registra_pagina(url, risultato, motivo_visita)
+                    return _con_ancora_ricerca_web(risultato)
                 risultato = _vw.read_web_page(url, max_chars)
+                if risultato.strip().casefold().startswith("la pagina ha risposto http 403"):
+                    _ricercatore_web.registra_accesso_negato(
+                        url, 403, motivo="Il server ha rifiutato la lettura HTTP diretta."
+                    )
                 _ricercatore_web.registra_pagina(url, risultato, motivo_visita)
                 return _con_ancora_ricerca_web(risultato)
             except Exception as errore:

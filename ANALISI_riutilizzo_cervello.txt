@@ -1,6 +1,13 @@
-version: 4.153.0
+version: 4.154.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.153.0 — 31-12-2026
+Versione: 4.154.0 — 31-12-2026
+
+## Passaggio 255 — memoria persistente degli accessi Web negati (31-12-2026)
+
+- `isola_ricercatore.py` 0.1.16 riutilizza `isola_web_searches.jsonl` per conservare gli eventi HTTP 403 come regole dominio/metodo. La ricostruzione è persistente tra riavvii e la lettura è cacheata sulla firma mtime/dimensione del file. Il dominio `www` e quello nudo condividono la regola.
+- `isola_customtkinter.pyw` 1.8.95 consulta la memoria prima della lettura HTTP diretta. Una regola applicabile evita la nuova richiesta e registra la pagina come non consultata; la memoria dei domini viene comunicata a Gemma4 nel promemoria dei tool, così può scegliere altre fonti.
+- La regola non è un divieto assoluto del sito: vale soltanto per il metodo che ha ricevuto 403. Timeout, 5xx e altri errori non producono blocchi permanenti. Nessun bypass delle protezioni del sito e nessun archivio aggiuntivo.
+- Verifiche statiche testuali e refetch GitHub `main`; nessun `py_compile`, test automatico, JSONL runtime, rete, UI o LM Studio eseguito.
 
 ## Passaggio 254 — decisioni AFK e storico delle attività digitali (31-12-2026)
 
