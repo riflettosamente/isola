@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.92
+version: 1.8.93
+
+1.8.93 — DIARIO CRONOLOGICO DEI PENSIERI NELLA RICERCA WEB
+  Le riflessioni sono mostrate come schede cronologiche in stile ardesia e ambra.
+  Il refresh conserva la posizione di lettura e segue i nuovi pensieri in coda.
 
 1.8.92 — STATO REALE DELLE PAGINE NELLA RICERCA WEB
   Il pannello distingue le pagine consultate da quelle non riuscite e usa
@@ -4245,7 +4249,7 @@ class FinestraQt(QMainWindow):
         sinistra = QFrame()
         sinistra.setObjectName("card")
         sl = QVBoxLayout(sinistra)
-        etichetta = QLabel("PENSIERI DI ISOLA")
+        etichetta = QLabel("DIARIO DI RICERCA · PENSIERI DI ISOLA")
         etichetta.setObjectName("titolo_card")
         sl.addWidget(etichetta)
         self.ricerca_pensieri = QTextBrowser()
@@ -4359,21 +4363,60 @@ class FinestraQt(QMainWindow):
             motivazione = html.escape(str(pensiero.get("motivazione") or ""))
             domande = html.escape(str(pensiero.get("domande") or ""))
             utilizzo = html.escape(str(pensiero.get("utilizzo") or ""))
-            data_pensiero = html.escape(str(pensiero.get("timestamp") or ""))
-            blocco = [f"<h3>Riflessione {indice}</h3>"]
+            timestamp = str(pensiero.get("timestamp") or "").strip()
+            ora = timestamp
+            if timestamp:
+                try:
+                    data_ora = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+                    if data_ora.tzinfo is not None:
+                        data_ora = data_ora.astimezone()
+                    ora = data_ora.strftime("%d/%m/%Y · %H:%M")
+                except (TypeError, ValueError, OverflowError):
+                    ora = timestamp
+            ora_html = html.escape(ora)
+            sezioni = []
             if motivazione:
-                blocco.append(f"<p><b>Perché sto cercando</b><br>{motivazione}</p>")
+                sezioni.append(
+                    f"<p style='margin:7px 0 2px;color:#d7a34a;"
+                    f"font-weight:600'>Perché sto cercando</p>"
+                    f"<p style='margin:0 0 9px;color:#e3e7ea'>{motivazione}</p>"
+                )
             if domande:
-                blocco.append(f"<p><b>Domande che mi guidano</b><br>{domande}</p>")
+                sezioni.append(
+                    f"<p style='margin:7px 0 2px;color:#d7a34a;"
+                    f"font-weight:600'>Domande che mi guidano</p>"
+                    f"<p style='margin:0 0 9px;color:#e3e7ea'>{domande}</p>"
+                )
             if utilizzo:
-                blocco.append(f"<p><b>Cosa vorrei farne</b><br>{utilizzo}</p>")
-            if data_pensiero:
-                blocco.append(f"<p><small>{data_pensiero}</small></p>")
-            pensieri_html.append("".join(blocco))
+                sezioni.append(
+                    f"<p style='margin:7px 0 2px;color:#d7a34a;"
+                    f"font-weight:600'>Cosa vorrei farne</p>"
+                    f"<p style='margin:0;color:#e3e7ea'>{utilizzo}</p>"
+                )
+            if not sezioni:
+                continue
+            pensieri_html.append(
+                "<div style='background-color:#303943;border:1px solid #46515c;"
+                "border-left:3px solid #d7a34a;border-radius:7px;"
+                "padding:9px 11px;margin:0 0 10px'>"
+                f"<p style='margin:0 0 7px;color:#aab4bd;font-size:small'>"
+                f"RIFLESSIONE {indice} · {ora_html}</p>"
+                + "".join(sezioni) + "</div>"
+            )
+        barra_pensieri = self.ricerca_pensieri.verticalScrollBar()
+        posizione_precedente = barra_pensieri.value()
+        era_in_fondo = (
+            barra_pensieri.maximum() - posizione_precedente <= 24
+        )
         self.ricerca_pensieri.setHtml(
             "".join(pensieri_html) if pensieri_html else
-            "<p>Isola non ha ancora registrato una riflessione.</p>"
+            "<p style='color:#aab4bd'>La sessione è iniziata. "
+            "Isola non ha ancora registrato una riflessione.</p>"
         )
+        if era_in_fondo:
+            barra_pensieri.setValue(barra_pensieri.maximum())
+        else:
+            barra_pensieri.setValue(posizione_precedente)
 
         parti = []
         for indice, ricerca in enumerate(stato.get("ricerche") or [], 1):
