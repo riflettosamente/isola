@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.95
+version: 1.8.96
+
+1.8.96 — ORDINE DI DEFINIZIONE DEL TOOL DI LETTURA WEB
+  Definisce il wrapper con memoria delle fonti prima di registrare gli strumenti,
+  evitando UnboundLocalError durante la costruzione della shell.
 
 1.8.95 — ESITO SPECIFICO DELLA RICERCA WEB AFK
   Mantiene la classificazione di ricerca senza conclusione esplicita anche
@@ -4058,6 +4062,25 @@ def costruisci(
         from isola_ricercatore import RicercatoreWeb
         _ricercatore_web = RicercatoreWeb(uploads / "isola_web_searches.jsonl")
 
+        def _leggi_pagina_web(url: str, max_chars: int = 8000) -> str:
+            """Applica la memoria delle fonti a ogni uso della lettura HTTP diretta."""
+            fonte_memorizzata = _ricercatore_web.fonte_da_evitare(url)
+            if fonte_memorizzata:
+                return (
+                    "Fonte evitata in base alla memoria di accesso: "
+                    f"{fonte_memorizzata['dominio']} ha già restituito HTTP "
+                    f"{fonte_memorizzata['stato_http']} con il metodo "
+                    f"{fonte_memorizzata['metodo']}. Non ripetere la lettura "
+                    "diretta; scegli una fonte alternativa o un metodo autorizzato diverso."
+                )
+            risultato = _vw.read_web_page(url, max_chars)
+            if risultato.strip().casefold().startswith("la pagina ha risposto http 403"):
+                _ricercatore_web.registra_accesso_negato(
+                    url, 403, motivo="Il server ha rifiutato la lettura HTTP diretta."
+                )
+            return risultato
+
+
         _strumenti_vw = [
             ("search_web",
              "Cerca sul web e restituisce i risultati in testo. Per un'esplorazione "
@@ -4210,24 +4233,6 @@ def costruisci(
             if fonti_da_evitare:
                 dati["fonti_da_evitare"] = fonti_da_evitare
             return json.dumps(dati, ensure_ascii=False)
-
-        def _leggi_pagina_web(url: str, max_chars: int = 8000) -> str:
-            """Applica la memoria delle fonti a ogni uso della lettura HTTP diretta."""
-            fonte_memorizzata = _ricercatore_web.fonte_da_evitare(url)
-            if fonte_memorizzata:
-                return (
-                    "Fonte evitata in base alla memoria di accesso: "
-                    f"{fonte_memorizzata['dominio']} ha già restituito HTTP "
-                    f"{fonte_memorizzata['stato_http']} con il metodo "
-                    f"{fonte_memorizzata['metodo']}. Non ripetere la lettura "
-                    "diretta; scegli una fonte alternativa o un metodo autorizzato diverso."
-                )
-            risultato = _vw.read_web_page(url, max_chars)
-            if risultato.strip().casefold().startswith("la pagina ha risposto http 403"):
-                _ricercatore_web.registra_accesso_negato(
-                    url, 403, motivo="Il server ha rifiutato la lettura HTTP diretta."
-                )
-            return risultato
 
         def _cerca_in_ricerca_web(query: str, site_filter: str = "",
                                   depth: int = 3) -> str:

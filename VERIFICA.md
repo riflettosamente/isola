@@ -1,7 +1,12 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 255, memoria persistente degli accessi Web negati.
-**Ultimo passaggio codice:** Passaggio 255.
+**Snapshot sorgenti:** Passaggio 256, correzione ordine definizione tool Web.
+**Ultimo passaggio codice:** Passaggio 256.
+
+## Passaggio 256 — ordine di definizione del tool di lettura Web (31-12-2026)
+
+- `isola_customtkinter.pyw` **1.8.96**: sposta la definizione di `_leggi_pagina_web()` prima della lista degli strumenti che la registra. La funzione è ora associata solo dopo essere stata definita, evitando l'`UnboundLocalError` all'avvio. La memoria persistente dei 403 resta invariata.
+- Refetch GitHub `main` e controlli statici sull'ordine definizione/registrazione. Non eseguiti `py_compile` o runtime Windows/LM Studio.
 
 ## Passaggio 255 — memoria persistente degli accessi Web negati (31-12-2026)
 

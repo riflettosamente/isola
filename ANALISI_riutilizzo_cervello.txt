@@ -1,6 +1,11 @@
-version: 4.154.0
+version: 4.155.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.154.0 — 31-12-2026
+Versione: 4.155.0 — 31-12-2026
+
+## Passaggio 256 — ordine di definizione del tool di lettura Web (31-12-2026)
+
+- `isola_customtkinter.pyw` 1.8.96: il wrapper `_leggi_pagina_web` viene definito prima della lista degli strumenti Web che ne registra il riferimento. Questo evita l'errore di variabile locale non associata in `costruisci()` e impedisce che l'eccezione durante la registrazione salti la definizione successiva di `_concludi_ricerca_web`. La logica di memoria HTTP 403 non cambia.
+- Verificati staticamente ordine e presenza di definizione/registrazione; nessun `py_compile` o test runtime Windows/LM Studio eseguito.
 
 ## Passaggio 255 — memoria persistente degli accessi Web negati (31-12-2026)
 
