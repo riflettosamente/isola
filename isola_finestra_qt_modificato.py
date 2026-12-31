@@ -1,6 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.99
+version: 1.9.0
+
+1.9.0 — CANCELLAZIONE ESPLICITA DEI RACCONTI DAL GdP
+  Aggiunge il comando Cancella per il progetto selezionato, con conferma
+  esplicita e avviso del carattere definitivo. Il backend elimina solo
+  la cartella identificata dall’ID del racconto.
 
 1.8.99 — STORICO PERSISTENTE DELLA RICERCA WEB
   La pagina Web permette di consultare le ultime 15 sessioni ricostruite
@@ -2374,8 +2379,15 @@ class FinestraQt(QMainWindow):
         nuovo.clicked.connect(self._crea_racconto_giardino)
         aggiorna = QPushButton("Aggiorna")
         aggiorna.clicked.connect(self._aggiorna_giardino)
+        self.cancella_racconto_btn = QPushButton("Cancella")
+        self.cancella_racconto_btn.setToolTip(
+            "Elimina definitivamente il racconto selezionato e tutti i suoi file."
+        )
+        self.cancella_racconto_btn.setEnabled(False)
+        self.cancella_racconto_btn.clicked.connect(self._cancella_racconto_giardino)
         comandi.addWidget(nuovo)
         comandi.addWidget(aggiorna)
+        comandi.addWidget(self.cancella_racconto_btn)
         comandi.addStretch()
         root.addLayout(comandi)
 
@@ -4081,6 +4093,8 @@ class FinestraQt(QMainWindow):
 
     def _mostra_racconto_giardino(self, rid) -> None:
         if not rid:
+            if hasattr(self, "cancella_racconto_btn"):
+                self.cancella_racconto_btn.setEnabled(False)
             self.titolo_racconto_giardino.setText("TELA BIANCA")
             self.fase_racconto_giardino.setText("Nessun manoscritto selezionato")
             self.descrizione_racconto_giardino.clear()
@@ -4098,6 +4112,8 @@ class FinestraQt(QMainWindow):
         try:
             racconto = self._archivio_giardino.leggi_racconto(rid)
             meta = racconto["metadati"]
+            if hasattr(self, "cancella_racconto_btn"):
+                self.cancella_racconto_btn.setEnabled(True)
             self.titolo_racconto_giardino.setText(str(meta.get("titolo", "Senza titolo")))
             self.fase_racconto_giardino.setText(
                 f"{meta.get('fase', meta.get('stato', ''))} · {meta.get('aggiornato_il', '—')}")
@@ -4233,6 +4249,58 @@ class FinestraQt(QMainWindow):
             self._mostra_racconto_giardino(creato["id"])
         except Exception as errore:
             QMessageBox.warning(self, "Giardino", f"Creazione non riuscita: {errore}")
+
+    def _cancella_racconto_giardino(self) -> None:
+        """Elimina soltanto il progetto selezionato, dopo conferma esplicita."""
+        rid = str(self._racconto_corrente or "").strip()
+        if not rid:
+            QMessageBox.information(
+                self, "Giardino", "Seleziona prima un racconto da cancellare."
+            )
+            return
+        try:
+            stato_afk = self.ctrl.stato_afk()
+            if isinstance(stato_afk, dict) and stato_afk.get("abilitato"):
+                QMessageBox.warning(
+                    self, "Giardino",
+                    "Disattiva AFK prima di cancellare un racconto. "
+                    "Isola deve poter concludere o interrompere le proprie attività."
+                )
+                return
+            racconto = self._archivio_giardino.leggi_racconto(rid)
+            meta = racconto["metadati"]
+            titolo = str(meta.get("titolo") or "Racconto senza titolo").strip()
+            fase = str(meta.get("fase") or meta.get("stato") or "—").strip()
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(
+                self, "Giardino", f"Impossibile verificare il racconto: {errore}"
+            )
+            return
+        risposta = QMessageBox.question(
+            self,
+            "Cancella racconto",
+            f"Vuoi eliminare definitivamente «{titolo}»?\n\n"
+            f"Fase: {fase} · ID: {rid}\n\n"
+            "Saranno eliminati manoscritto, diario, scaletta, note, metadati "
+            "e tutte le versioni. L'operazione non è reversibile.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if risposta != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self._archivio_giardino.elimina_racconto(rid)
+            self._racconto_corrente = None
+            self.cancella_racconto_btn.setEnabled(False)
+            self._aggiorna_giardino()
+            QMessageBox.information(
+                self, "Racconto cancellato",
+                f"«{titolo}» è stato eliminato dall'archivio del Giardino."
+            )
+        except (OSError, ValueError, TypeError, ErroreGiardino) as errore:
+            QMessageBox.warning(
+                self, "Giardino", f"Cancellazione non riuscita: {errore}"
+            )
 
     def _salva_nota_giardino(self) -> None:
         testo = self.nuova_nota_giardino.toPlainText().strip()
