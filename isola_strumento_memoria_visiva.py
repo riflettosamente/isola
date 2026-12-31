@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.2
+version: 0.7.3
+
+0.7.3 — NORMALIZZAZIONE WEBP PER LM STUDIO
+  Le immagini WEBP vengono convertite in JPEG (o PNG se trasparenti)
+  prima di creare la data URI multimodale: l'API LM Studio rifiuta image/webp.
 
 0.7.2 — ESITI E CONTATORI DELLE CONSULTAZIONI AFK
   Distingue nuove osservazioni sui pixel, note testuali consultate e
@@ -426,9 +430,22 @@ class Tools:
                     image.save(out, format="PNG", optimize=True)
                     raw, mime = out.getvalue(), "png"
                 else:
-                    out = BytesIO()
-                    image.save(out, format="WEBP", quality=92, method=4)
-                    raw, mime = out.getvalue(), "webp"
+                    # LM Studio rifiuta le data URI image/webp nell'endpoint
+                    # multimodale. Normalizziamo sempre i formati residui:
+                    # PNG se serve alpha, JPEG altrimenti.
+                    trasparente = (
+                        image.mode in {"RGBA", "LA"}
+                        or "transparency" in image.info
+                    )
+                    if trasparente:
+                        out = BytesIO()
+                        image.save(out, format="PNG", optimize=True)
+                        raw, mime = out.getvalue(), "png"
+                    else:
+                        image = image.convert("RGB")
+                        out = BytesIO()
+                        image.save(out, format="JPEG", quality=92, optimize=True)
+                        raw, mime = out.getvalue(), "jpeg"
         except Exception as exc:
             raise ValueError(f"Impossibile preparare l'immagine '{image_path.name}' per Gemma 4.") from exc
         return base64.b64encode(raw).decode("utf-8"), mime
