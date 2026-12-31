@@ -2068,18 +2068,21 @@ class Conversazione:
                 }
             else:
                 if origine == "ricerca_web_afk" and usa_strumenti:
-                    if giri_strumenti >= 15:
-                        nomi_ammessi = {"concludi_ricerca_web"}
-                    elif giri_strumenti >= 14:
-                        nomi_ammessi = {
-                            "aggiorna_pensieri_ricerca_web", "concludi_ricerca_web"
-                        }
+                    if ricerca_web_conclusa_turno or giri_strumenti >= limite_giri_strumenti:
+                        payload.pop("tools", None)
                     else:
-                        nomi_ammessi = _STRUMENTI_RICERCA_WEB_AFK
-                    payload["tools"] = [
-                        schema for schema in strumenti
-                        if (schema.get("function") or {}).get("name") in nomi_ammessi
-                    ]
+                        if giri_strumenti >= 15:
+                            nomi_ammessi = {"concludi_ricerca_web"}
+                        elif giri_strumenti >= 14:
+                            nomi_ammessi = {
+                                "aggiorna_pensieri_ricerca_web", "concludi_ricerca_web"
+                            }
+                        else:
+                            nomi_ammessi = _STRUMENTI_RICERCA_WEB_AFK
+                        payload["tools"] = [
+                            schema for schema in strumenti
+                            if (schema.get("function") or {}).get("name") in nomi_ammessi
+                        ]
                 opzioni_stream = {}
                 if token_callback is not None:
                     opzioni_stream["on_token"] = token_callback
