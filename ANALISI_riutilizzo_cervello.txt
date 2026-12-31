@@ -1,6 +1,10 @@
-version: 4.126.0
+version: 4.127.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.126.0 — 31-12-2026
+Versione: 4.127.0 — 31-12-2026
+
+## Correzione sintassi HTML/Python dopo il Passaggio 227
+
+`isola_finestra_qt_modificato.py` 1.8.96 corregge gli attributi `href` dei collegamenti alle pagine e alle immagini in Esplorazione. Gli attributi HTML ora usano apici singoli, così le f-string Python non richiedono escape di virgolette doppie. Controllo statico sul sorgente recuperato da GitHub; nessun `py_compile` eseguito su Windows.
 
 ## Passaggio 227 — Diario vivo e valutazione delle pagine visitate (31-12-2026)
 
