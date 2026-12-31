@@ -1,9 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.47.0
-L’iniziativa AFK può creare un racconto direttamente dai materiali interiori,
-con fonti verificate, rollback, idempotenza per episodio e memoria dei titoli completati.
+Versione 1.48.0
+La scelta AFK può puntare un racconto preciso tramite ID; il contesto espone
+progetti attivi, fase, revisione pendente e punto di ripresa.
 
 Versione 1.46.0
 I riferimenti della scaletta validano e deduplicano i progressivi; il successivo usa max+1.
@@ -327,8 +327,8 @@ class ArchivioGiardino:
 
     @_sincronizzato
     def consulta_materiale_testuale(
-        self, *, episode_id: str = "", cancel_check=None, stato_callback=None,
-        write_guard=None,
+        self, *, episode_id: str = "", racconto_id: str = "",
+        cancel_check=None, stato_callback=None, write_guard=None,
     ) -> Optional[dict[str, Any]]:
         """Legge un materiale reale del Giardino e registra la consultazione.
 
@@ -367,9 +367,22 @@ class ArchivioGiardino:
             if fase in fasi_racconto_attive or revisione_pendente:
                 candidati.append(("RACCONTO", voce))
 
+        # Un ID esplicito restringe la lettura al solo racconto scelto da Isola.
+        # Se il progetto non è più attivo o non è leggibile, non si ripiega
+        # sulla consultazione casuale di un altro materiale.
+        racconto_id = str(racconto_id or "").strip().lower()
+        if racconto_id:
+            candidati = [
+                (tipo, voce) for tipo, voce in candidati
+                if tipo == "RACCONTO"
+                and str(voce.get("id") or "").strip().lower() == racconto_id
+            ]
+            if not candidati:
+                return None
+
         # Le sensazioni restano consultabili, ma solo quando non ci sono
         # suggestioni o racconti che possono ricevere un intervento narrativo.
-        if not candidati:
+        if not candidati and not racconto_id:
             for voce in self.elenca_sensazioni(includi_archivio=False):
                 if voce.get("id"):
                     candidati.append(("SENSAZIONE", voce))
@@ -377,9 +390,10 @@ class ArchivioGiardino:
         if not candidati:
             return None
 
-        # Nessuna revisione viene anteposta sistematicamente: i materiali
-        # narrativi attivi condividono la selezione casuale, senza archivi.
-        random.shuffle(candidati)
+        # La consultazione libera conserva la selezione casuale; una scelta
+        # esplicita tramite ID non viene mai rimescolata.
+        if not racconto_id:
+            random.shuffle(candidati)
         for tipo, scelta in candidati:
             identificativo = str(scelta.get("id") or "")
             titolo = str(scelta.get("titolo") or tipo.title())
@@ -608,7 +622,7 @@ class ArchivioGiardino:
         return risultati
 
     @_sincronizzato
-    def contesto_iniziativa_afk(self, limite: int = 1000) -> str:
+    def contesto_iniziativa_afk(self, limite: int = 8000) -> str:
         """Riepilogo compatto dei materiali creativi e visivi attivi."""
         stati_suggestione = {"NUOVA", "IN_MATURAZIONE", "RIELABORATA", "COLLEGATA"}
         suggestioni = [
@@ -630,6 +644,14 @@ class ArchivioGiardino:
             if fase in fasi_attive or revisione_pendente:
                 racconti.append(voce)
 
+        ordine_fasi = {
+            "REVISIONE": 0, "SCRITTURA": 1, "VALIDAZIONE": 2,
+            "BOZZETTO": 3, "IDEAZIONE": 4, "INNESCO": 5,
+        }
+        racconti.sort(key=lambda voce: ordine_fasi.get(
+            str(voce.get("fase") or voce.get("stato") or "").upper(), 6
+        ))
+
         immagini = self.elenca_immagini(includi_archivio=False)
         righe = [
             "MATERIALE DISPONIBILE NEL GIARDINO (solo elementi attivi, non archiviati):",
@@ -640,10 +662,22 @@ class ArchivioGiardino:
             stato = str(voce.get("stato") or "NUOVA").upper()
             righe.append(f"  • {titolo[:90]} [{stato}]")
         righe.append(f"- Racconti da proseguire: {len(racconti)}")
-        for voce in racconti[:4]:
+        for voce in racconti:
+            identificativo = str(voce.get("id") or "").strip()
             titolo = str(voce.get("titolo") or "Racconto senza titolo").strip()
             fase = str(voce.get("fase") or voce.get("stato") or "").upper()
-            righe.append(f"  • {titolo[:90]} [{fase}]")
+            revisione_pendente = fase == "REVISIONE" and (
+                voce.get("revisione_richiesta") is True
+                or voce.get("revisione_da_valutare") is True
+            )
+            punto = str(
+                voce.get("punto_ripresa") or voce.get("ultima_sezione_sviluppata") or ""
+            ).strip()
+            stato = " · REVISIONE PENDENTE" if revisione_pendente else ""
+            ripresa = punto[:110] if punto else "non specificato"
+            righe.append(
+                f"  • ID {identificativo} | {titolo[:72]} [{fase}{stato}] | Ripresa: {ripresa}"
+            )
         righe.append(f"- Immagini disponibili da osservare o rileggere: {len(immagini)}")
         for voce in immagini[:3]:
             titolo = str(voce.get("titolo") or "Immagine senza titolo").strip()
