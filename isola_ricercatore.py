@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.4
+version: 0.1.5
+
+0.1.5 — ESITI REALI DELLE PAGINE E RIFERIMENTI IMMAGINE COMPLETI
+  Le fonti diventano consultate solo dopo una lettura riuscita; i riferimenti
+  immagine vengono estratti prima del limite applicato al testo della pagina.
 
 0.1.4 — CONSISTENZA TRA ARCHIVIO E STATO IN MEMORIA
   Le transizioni persistono l'evento prima di pubblicare il nuovo stato;
@@ -211,35 +215,44 @@ class RicercatoreWeb:
 
     def registra_pagina(self, url_richiesto: str, contenuto: str) -> dict[str, Any]:
         url_richiesto = self._testo(url_richiesto, 2000)
-        contenuto = self._testo(contenuto, 24000)
-        titolo_match = re.search(r"(?m)^PAGINA:\s*(.+)$", contenuto)
-        url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", contenuto)
+        contenuto_integrale = str(contenuto or "").strip()
+        # I riferimenti alle immagini vengono estratti prima del limite
+        # applicato al testo mostrato e conservato nella scheda della pagina.
         immagini = []
         for match in re.finditer(
-            r"(?m)^\d+\. URL:\s*(https?://\S+)(.*)$", contenuto
+            r"(?m)^\\d+\\. URL:\\s*(https?://\\S+)(.*)$", contenuto_integrale
         ):
             extra = match.group(2)
-            alt = re.search(r"\bALT:\s*(.*?)(?=\s\|\sDIDASCALIA:|$)", extra)
-            didascalia = re.search(r"\bDIDASCALIA:\s*(.*)$", extra)
+            alt = re.search(r"\\bALT:\\s*(.*?)(?=\\s\\|\\sDIDASCALIA:|$)", extra)
+            didascalia = re.search(r"\\bDIDASCALIA:\\s*(.*)$", extra)
             immagini.append({
                 "url": match.group(1).strip(),
                 "alt": self._testo(alt.group(1), 300) if alt else "",
                 "caption": self._testo(didascalia.group(1), 300) if didascalia else "",
                 "stato": "INDIVIDUATA_NON_OSSERVATA",
             })
+        contenuto = contenuto_integrale[:24000]
+        titolo_match = re.search(r"(?m)^PAGINA:\\s*(.+)$", contenuto)
+        url_match = re.search(r"(?m)^URL:\\s*(https?://\\S+)", contenuto)
+        pagina_riuscita = bool(contenuto_integrale) and not contenuto_integrale.lower().startswith(
+            ("download non riuscito", "indirizzo non consentito",
+             "la pagina ha risposto", "formato non leggibile", "pagina vuota",
+             "troppi redirect", "redirect senza destinazione")
+        )
         pagina = {
             "titolo": self._testo(titolo_match.group(1), 500) if titolo_match else "",
             "url": url_match.group(1).strip() if url_match else url_richiesto,
             "contenuto": contenuto,
             "immagini_individuate": immagini,
-            "stato": "CONSULTATA" if not contenuto.lower().startswith(("download non riuscito", "indirizzo non consentito", "la pagina ha risposto", "formato non leggibile", "pagina vuota", "troppi redirect", "redirect senza destinazione")) else "NON_CONSULTATA",
+            "stato": "CONSULTATA" if pagina_riuscita else "NON_CONSULTATA",
         }
         with self._lock:
             sessione = self._attiva()
             self._append("PAGINA_LETTA", pagina)
-            for fonte in sessione["risultati"]:
-                if fonte.get("url") == pagina["url"]:
-                    fonte["stato"] = "CONSULTATA"
+            if pagina["stato"] == "CONSULTATA":
+                for fonte in sessione["risultati"]:
+                    if fonte.get("url") == pagina["url"]:
+                        fonte["stato"] = "CONSULTATA"
             sessione["pagine"].append(pagina)
             sessione["ultimo_evento"] = "PAGINA_LETTA"
             return pagina
