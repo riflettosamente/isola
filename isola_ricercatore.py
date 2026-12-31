@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.16
+version: 0.1.17
+
+0.1.17 — CANCELLAZIONE RICERCHE SENZA PERDERE LA MEMORIA 403
+  Gli eventi di accesso negato diventano indipendenti dalla ricerca che li ha
+  rilevati e restano nella memoria dei domini anche quando la ricerca è eliminata.
 
 0.1.16 — MEMORIA PERSISTENTE DEGLI ACCESSI NEGATI
   Registra i 403 per dominio e metodo nell'archivio eventi e impedisce di
@@ -101,8 +105,13 @@ class RicercatoreWeb:
             ],
             "injected_context": "",
             "record_type": "ricerca_web_event",
-            "session_id": self._sessione["id"] if self._sessione else "",
-            "ricerca_id": (self._sessione.get("ricerca_id") or self._sessione["id"]) if self._sessione else "",
+            "session_id": "" if evento == "FONTE_ACCESSO_NEGATO" else (
+                self._sessione["id"] if self._sessione else ""
+            ),
+            "ricerca_id": "" if evento == "FONTE_ACCESSO_NEGATO" else (
+                (self._sessione.get("ricerca_id") or self._sessione["id"])
+                if self._sessione else ""
+            ),
             "event_type": evento,
             "data": dati,
         }
@@ -635,9 +644,19 @@ class RicercatoreWeb:
                             if isinstance(record, dict) and record.get("record_type") == "ricerca_web_event":
                                 record_ricerca = self._testo(record.get("ricerca_id"), 128)
                                 record_sessione = self._testo(record.get("session_id"), 128)
-                                if record_ricerca == identificativo or (
+                                associato = record_ricerca == identificativo or (
                                     not record_ricerca and record_sessione in session_ids
-                                ):
+                                )
+                                if associato and record.get("event_type") == "FONTE_ACCESSO_NEGATO":
+                                    # La memoria 403 è globale: scollega il record
+                                    # dalla ricerca eliminata, senza cancellarlo.
+                                    record["session_id"] = ""
+                                    record["ricerca_id"] = ""
+                                    destinazione.write(
+                                        json.dumps(record, ensure_ascii=False) + "\\n"
+                                    )
+                                    continue
+                                if associato:
                                     rimossi += 1
                                     continue
                             destinazione.write(riga)
@@ -652,6 +671,8 @@ class RicercatoreWeb:
                 raise
             self._firma_storico = None
             self._cache_storico = []
+            self._firma_memoria_fonti = None
+            self._cache_memoria_fonti = []
             return {
                 "ricerca_id": identificativo,
                 "eventi_eliminati": rimossi,

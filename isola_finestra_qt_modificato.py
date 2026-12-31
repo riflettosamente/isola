@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.10.2
+version: 1.10.3
+
+1.10.3 — CANCELLAZIONE RICERCHE WEB E CACHE ERRORI ANTEPRIME
+  Aggiunge la cancellazione confermata delle ricerche storiche e corregge
+  la cache degli errori delle miniature, che deve essere un insieme.
 
 1.10.2 — ETICHETTA NEUTRA PER LE DECISIONI AFK SENZA ATTIVITÀ
   Riposo e nessuna iniziativa non mostrano più il fallback della prima decisione
@@ -4378,6 +4382,12 @@ class FinestraQt(QMainWindow):
         self.selettore_storico_web.currentIndexChanged.connect(
             lambda _indice: self._aggiorna_ricerca_web())
         intestazione.addWidget(self.selettore_storico_web)
+        self.cancella_ricerca_web_btn = QPushButton("Cancella ricerca")
+        self.cancella_ricerca_web_btn.setToolTip(
+            "Elimina definitivamente la ricerca storica selezionata.")
+        self.cancella_ricerca_web_btn.setEnabled(False)
+        self.cancella_ricerca_web_btn.clicked.connect(self._elimina_ricerca_web)
+        intestazione.addWidget(self.cancella_ricerca_web_btn)
         self.stato_ricerca_web = QLabel("In attesa di una ricerca")
         self.stato_ricerca_web.setObjectName("nota_card")
         intestazione.addWidget(self.stato_ricerca_web)
@@ -4444,6 +4454,53 @@ class FinestraQt(QMainWindow):
         layout.addWidget(colonne, 1)
         return pagina
 
+    def _elimina_ricerca_web(self) -> None:
+        """Elimina una ricerca storica selezionata dopo conferma esplicita."""
+        ricercatore = getattr(self, "ricercatore_web", None)
+        selezione = self.selettore_storico_web.currentData()
+        if ricercatore is None or selezione is None:
+            return
+        identificativo = str(selezione)
+        try:
+            attuale = ricercatore.snapshot()
+            id_attiva = str(
+                attuale.get("ricerca_id") or attuale.get("id") or ""
+            ) if attuale.get("stato") == "IN_CORSO" else ""
+            if identificativo == id_attiva:
+                QMessageBox.warning(
+                    self, "Ricerca Web",
+                    "Una ricerca in corso non può essere eliminata.",
+                )
+                return
+            etichetta = self.selettore_storico_web.currentText()
+            risposta = QMessageBox.question(
+                self,
+                "Cancella ricerca Web",
+                "Vuoi eliminare definitivamente questa ricerca e tutti i dati "
+                "che le appartengono?\\n\\n"
+                f"{etichetta}\\n\\n"
+                "Le regole persistenti dei siti che hanno negato l'accesso "
+                "resteranno conservate.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if risposta != QMessageBox.StandardButton.Yes:
+                return
+            risultato = ricercatore.elimina_ricerca(identificativo)
+            self._firma_elenco_ricerca_web = None
+            self._firma_ricerca_web = None
+            self._aggiorna_ricerca_web()
+            QMessageBox.information(
+                self, "Ricerca Web",
+                "Ricerca eliminata. "
+                f"Eventi rimossi: {risultato.get('eventi_eliminati', 0)}.",
+            )
+        except Exception as errore:
+            LOGGER.exception("Cancellazione della ricerca Web non riuscita")
+            QMessageBox.warning(
+                self, "Cancellazione non riuscita", str(errore)
+            )
+
     def _toggle_pensiero_ricerca_web(self, url: Any) -> None:
         """Espande o richiude il pensiero selezionato nel Diario Web."""
         try:
@@ -4482,7 +4539,7 @@ class FinestraQt(QMainWindow):
             return False
         errori = getattr(self, "_errori_anteprime_ricerca_web", None)
         if errori is None:
-            errori = {}
+            errori = set()
             self._errori_anteprime_ricerca_web = errori
         if url_testo in errori:
             return False
@@ -4713,6 +4770,11 @@ class FinestraQt(QMainWindow):
                 self.selettore_storico_web.blockSignals(False)
                 self._firma_elenco_ricerca_web = identita_elenco
             selezione = self.selettore_storico_web.currentData()
+            if hasattr(self, "cancella_ricerca_web_btn"):
+                self.cancella_ricerca_web_btn.setEnabled(
+                    selezione is not None and str(selezione) in mappa
+                    and mappa[str(selezione)].get("stato") != "IN_CORSO"
+                )
             if selezione is None:
                 stato = attuale
                 vista_id = str(attuale.get("id") or "ATTUALE")

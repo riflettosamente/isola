@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 256, correzione ordine definizione tool Web.
-**Ultimo passaggio codice:** Passaggio 256.
+**Snapshot sorgenti:** Passaggio 257, cancellazione ricerche Web e correzione cache miniature.
+**Ultimo passaggio codice:** Passaggio 257.
+
+## Passaggio 257 — cancellazione delle ricerche Web e cache errori miniature (31-12-2026)
+
+- `isola_ricercatore.py` **0.1.17**: la cancellazione di una ricerca storica rimuove i relativi eventi e sessioni, ma conserva gli eventi `FONTE_ACCESSO_NEGATO` scollegandoli dalla ricerca. Anche i nuovi eventi 403 vengono registrati come memoria globale, indipendente dalla sessione che li ha rilevati. Le cache dello storico e della memoria fonti vengono invalidate dopo la riscrittura atomica dell'archivio.
+- `isola_finestra_qt_modificato.py` **1.10.3**: aggiunge il pulsante `Cancella ricerca`, attivo solo per una ricerca storica selezionata, con conferma esplicita e aggiornamento dello storico dopo l'eliminazione. Corregge inoltre `_errori_anteprime_ricerca_web`: l'inizializzazione usa un `set`, coerente con i controlli di appartenenza e con `.add()` nel callback asincrono.
+- Controlli statici: collegamento pulsante/handler, protezione delle ricerche in corso, preservazione e distacco degli eventi 403, invalidazione cache, tipo della cache errori e aggiornamento delle versioni. Non eseguiti `py_compile`, test automatici con JSONL reale o runtime Windows/Qt.
 
 ## Passaggio 256 — ordine di definizione del tool di lettura Web (31-12-2026)
 

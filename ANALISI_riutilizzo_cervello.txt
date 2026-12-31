@@ -1,6 +1,13 @@
-version: 4.155.0
+version: 4.156.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.155.0 — 31-12-2026
+Versione: 4.156.0 — 31-12-2026
+
+## Passaggio 257 — cancellazione ricerche Web e cache errori miniature
+
+- `isola_ricercatore.py` 0.1.17 separa gli eventi `FONTE_ACCESSO_NEGATO` dalla ricerca che li ha rilevati: il record resta nel medesimo archivio JSONL ed è consultabile come memoria globale per dominio/metodo. La cancellazione di una ricerca storica rimuove gli altri eventi collegati e scollega gli eventuali vecchi eventi 403, senza cancellarli. Lo storico e la cache della memoria fonti vengono invalidati dopo la riscrittura atomica.
+- `isola_finestra_qt_modificato.py` 1.10.3 aggiunge il comando di cancellazione per la sola ricerca storica selezionata, con conferma, esclusione delle ricerche in corso e refresh della vista. La cache degli errori delle anteprime viene inizializzata come insieme, evitando l'errore `dict.add()` osservato nel callback di download.
+- Verifiche statiche sul codice aggiornato e refetch GitHub; nessun test di esecuzione Python/Qt o prova su archivio reale eseguiti.
+
 
 ## Passaggio 256 — ordine di definizione del tool di lettura Web (31-12-2026)
 
