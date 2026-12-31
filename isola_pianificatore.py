@@ -1,6 +1,9 @@
 # =====================================================================
-# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.12
+# ISOLA // Pianificatore delle azioni (linguaggio libero) - Versione 0.19.13
 # =====================================================================
+# 0.19.13 — CONTINUITÀ DEI RACCONTI NELLA SCELTA AFK
+#   Isola può indicare l'ID del progetto che intende riprendere; il contesto
+#   AFK rende visibili tutti i progetti attivi e i relativi punti di ripresa.
 # 0.19.12 — MEMORIA RECENTE E MOTIVAZIONI NEL CONTESTO AFK
 #   Riceve una selezione autobiografica recente più ampia e le motivazioni
 #   delle decisioni precedenti, come contesto e non come istruzioni.
@@ -203,7 +206,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 
-PLANNER_VERSION = "v0.19.11"
+PLANNER_VERSION = "v0.19.13"
 LOGGER = logging.getLogger("isola_pensiero")
 
 # Limiti del piano generato dal modello.
@@ -459,7 +462,7 @@ Ricevi otto cose:
 - STATO CORPOREO VERIFICATO: attività fisica effettivamente registrata in corso, con tipo, partecipanti e descrizione.
 - ORARIO: data, ora e fascia della giornata.
 - CONTESTO: spunti cognitivi (memorie, desideri, intuizioni, ricordi recenti).
-- GIARDINO: conteggio e titoli di suggestioni sviluppabili, racconti attivi e immagini disponibili da osservare.
+- GIARDINO: suggestioni sviluppabili, racconti attivi con ID, fase e punto di ripresa, immagini disponibili da osservare.
 - STATO DI PRESENZA VERIFICATO: se Emi è nella tua stessa stanza, in un'altra stanza oppure se la sua posizione non è verificabile.
 
 Usa lo stato di presenza come informazione fattuale, non come ordine o criterio automatico per scegliere un'attività. Non dedurre la stanza di Emi quando il dato dice soltanto che vi trovate in stanze diverse.
@@ -484,7 +487,8 @@ Quando l'attività è nel Giardino, scegli anche "giardino_intento":
 - "annota_sensazione" se vuoi conservare un’impressione, un’atmosfera, una percezione, un’emozione, un’immagine mentale o un frammento interiore come appunto personale. Puoi creare una nuova scheda oppure aggiungere un frammento a una sensazione esistente. Non devi trasformarlo in una suggestione o in un racconto.
 - "osserva_immagine" se vuoi scegliere un'immagine attiva del Giardino, guardarla davvero con la capacità visiva e conservare separatamente la descrizione oggettiva dei pixel e la tua impressione personale. Sceglilo soltanto se il riepilogo segnala immagini disponibili; l'osservazione non avvia un racconto né crea una suggestione.
 - "crea_racconto" se scegli di avviare un nuovo progetto narrativo a partire dai tuoi pensieri, desideri, intuizioni e documenti pertinenti. Non serve che esista prima una suggestione: il progetto nasce direttamente dalla tua iniziativa. Sceglilo soltanto quando vuoi davvero iniziare un nuovo racconto, non per una semplice esplorazione o per una suggestione ancora provvisoria.
-- "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti senza creare un nuovo appunto. La consultazione può già portare a una rielaborazione o allo sviluppo di un racconto.
+- "prosegui_racconto" se vuoi riprendere, sviluppare o revisionare uno specifico racconto già elencato nel Giardino. In questo caso copia esattamente il suo ID nel campo "giardino_racconto_id". Non inventare ID e non scegliere un progetto diverso da quello che hai indicato.
+- "consulta" se vuoi leggere, esplorare, valutare o rielaborare materiali e progetti già presenti senza aver scelto un racconto preciso. La consultazione libera può già portare a una rielaborazione o allo sviluppo di un racconto.
 Per tutte le attività non appartenenti al Giardino usa "consulta": il campo non produce effetti fuori dal Giardino.
 
 RICERCA WEB E MEMORYVISION
@@ -508,7 +512,8 @@ Se "azione" è true e "attivita_tipo" è "generica", descrivi in "passi" la sequ
 Rispondi SOLO con questo JSON:
 {"attivita": "l'attività che intendi svolgere, o stringa vuota",
  "attivita_tipo": "giardino" | "generica" | "ricerca_web" | "memoryvision",
- "giardino_intento": "crea_suggestione" | "crea_racconto" | "annota_sensazione" | "osserva_immagine" | "consulta",
+ "giardino_intento": "crea_suggestione" | "crea_racconto" | "prosegui_racconto" | "annota_sensazione" | "osserva_immagine" | "consulta",
+ "giardino_racconto_id": "ID esatto del racconto scelto per proseguire, altrimenti stringa vuota",
  "frase": "una frase naturale completa, in prima persona con la tua voce",
  "motivazione": "perché scegli questa attività oppure perché preferisci non iniziarne una",
  "luogo": "destinazione fisica se ti sposti in un'altra stanza, altrimenti stringa vuota",
@@ -560,10 +565,17 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
     if attivita_tipo not in ("giardino", "generica", "ricerca_web", "memoryvision"):
         attivita_tipo = "generica"
     giardino_intento = _clip(raw.get("giardino_intento"), 32).lower()
-    if giardino_intento not in ("crea_suggestione", "crea_racconto", "annota_sensazione", "osserva_immagine", "consulta"):
+    if giardino_intento not in ("crea_suggestione", "crea_racconto", "prosegui_racconto", "annota_sensazione", "osserva_immagine", "consulta"):
         giardino_intento = "consulta"
+    giardino_racconto_id = _clip(raw.get("giardino_racconto_id"), 12).lower()
+    if giardino_intento == "prosegui_racconto":
+        if not re.fullmatch(r"[a-f0-9]{12}", giardino_racconto_id):
+            return None
+    else:
+        giardino_racconto_id = ""
     if attivita_tipo != "giardino":
         giardino_intento = "consulta"
+        giardino_racconto_id = ""
     categorie = {
         "attivita_generica", "riposo", "mantenimento_attivita_condivisa",
         "creazione_suggestione", "annotazione_sensazione",
@@ -584,6 +596,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
             "crea_racconto": "creazione_racconto",
             "annota_sensazione": "annotazione_sensazione",
             "osserva_immagine": "osservazione_immagine_gdp",
+            "prosegui_racconto": "consultazione_gdp",
             "consulta": "consultazione_gdp",
         }[giardino_intento]
     elif azione and not categoria:
@@ -601,6 +614,7 @@ def sanitize_afk(raw: Any) -> Optional[Dict[str, Any]]:
         "attivita": attivita,
         "attivita_tipo": attivita_tipo,
         "giardino_intento": giardino_intento,
+        "giardino_racconto_id": giardino_racconto_id,
         "categoria": categoria,
         "frase": frase,
         "motivazione": motivazione,
@@ -744,7 +758,8 @@ AFK_RESPONSE_SCHEMA = {
         "attivita": {"type": "string"}, "frase": {"type": "string"},
         "attivita_tipo": {"type": "string", "enum": ["giardino", "generica", "ricerca_web", "memoryvision"]},
         "categoria": {"type": "string"},
-        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "crea_racconto", "annota_sensazione", "osserva_immagine", "consulta"]},
+        "giardino_intento": {"type": "string", "enum": ["crea_suggestione", "crea_racconto", "prosegui_racconto", "annota_sensazione", "osserva_immagine", "consulta"]},
+        "giardino_racconto_id": {"type": "string"},
         "motivazione": {"type": "string"},
         "luogo": {"type": "string"},
         "passi": {
@@ -763,7 +778,7 @@ AFK_RESPONSE_SCHEMA = {
             }
         }
     },
-    "required": ["azione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "motivazione", "categoria"]
+    "required": ["azione", "attivita", "frase", "luogo", "attivita_tipo", "giardino_intento", "giardino_racconto_id", "motivazione", "categoria"]
 }
 
 RIPRESA_RESPONSE_SCHEMA = {
@@ -1125,7 +1140,7 @@ class IsolaPlanner:
         if spunto.strip():
             user += "CONTESTO:\n" + spunto.strip()[:1000] + "\n\n"
         if contesto_giardino.strip():
-            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:1000] + "\n\n"
+            user += "GIARDINO DELLE POSSIBILITÀ:\n" + contesto_giardino.strip()[:8000] + "\n\n"
         else:
             user += "GIARDINO DELLE POSSIBILITÀ: riepilogo non disponibile.\n\n"
         if posizione.strip():
