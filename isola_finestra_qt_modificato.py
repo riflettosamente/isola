@@ -4426,7 +4426,7 @@ class FinestraQt(QMainWindow):
             return str(valore or "").strip().rstrip("/").casefold()
 
         def _testo_esplorazione(valore: Any) -> str:
-            return html.escape(str(valore or "")).replace("\\n", "<br>")
+            return html.escape(str(valore or "")).replace("\n", "<br>")
 
         esiti_esplorazione = {
             "TROVATA": ("Trovata", "#7cd4a0"),
