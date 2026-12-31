@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.0
+version: 1.9.1
+
+1.9.1 — DIARIO DI RICERCA PIÙ COMPATTO
+  Riduce interlinea e spaziatura tra i pensieri; compatta gli a capo
+  tra motivazione, domande e utilizzo senza alterare Esplorazione.
 
 1.9.0 — CANCELLAZIONE ESPLICITA DEI RACCONTI DAL GdP
   Aggiunge il comando Cancella per il progetto selezionato, con conferma
@@ -4523,7 +4527,7 @@ class FinestraQt(QMainWindow):
                     ora = data_ora.strftime("%d/%m/%Y · %H:%M")
                 except (TypeError, ValueError, OverflowError):
                     ora = timestamp
-            testo = "\n\n".join(
+            testo = "\n".join(
                 str(pensiero.get(campo) or "").strip()
                 for campo in ("motivazione", "domande", "utilizzo")
                 if str(pensiero.get(campo) or "").strip()
@@ -4534,7 +4538,7 @@ class FinestraQt(QMainWindow):
             pensieri_html.append(
                 "<p style='margin:0 0 3px;color:#8996a2;font-size:small'>"
                 f"{html.escape(ora)}</p>"
-                f"<p style='margin:0 0 17px;color:#e3e7ea;line-height:1.55'>"
+                f"<p style='margin:0 0 8px;color:#e3e7ea;line-height:1.3'>"
                 f"{testo_html}</p>"
             )
         barra_pensieri = self.ricerca_pensieri.verticalScrollBar()
