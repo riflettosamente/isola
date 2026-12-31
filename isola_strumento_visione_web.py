@@ -1,6 +1,11 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.8
+version: 0.3.9
+
+0.3.9 — MIGRAZIONE AL PACCHETTO DDGS
+  Dichiara ddgs come dipendenza principale, mantenendo il fallback
+  duckduckgo_search per compatibilità temporanea con installazioni esistenti.
+  Le API text() e images() e i relativi parametri restano invariati.
 
 0.3.8 — IMMAGINI INDIVIDUATE NELLE PAGINE WEB
   La lettura delle pagine restituisce anche i riferimenti alle immagini
@@ -66,7 +71,7 @@ author: Isola CustomTkinter
 description: Ricerca web e visiva, lettura diretta delle immagini locali
 in memoryvision, identificazione semantica e ricerca visiva inversa,
 memoria visiva permanente.
-requirements: requests, beautifulsoup4, pydantic, duckduckgo_search, pillow
+requirements: requests, beautifulsoup4, pydantic, ddgs, pillow
 """
 
 from pydantic import BaseModel, Field
@@ -223,6 +228,7 @@ class Tools:
             return DDGS
         except ImportError:
             try:
+                # Compatibilità temporanea con ambienti non ancora migrati a ddgs.
                 from duckduckgo_search import DDGS
 
                 return DDGS
