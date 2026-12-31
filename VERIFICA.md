@@ -1,12 +1,19 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 228, Fonti e riferimenti raggruppati per valore.
-**Ultimo passaggio codice:** Passaggio 228.
+**Snapshot sorgenti:** Passaggio 229, Esplorazione ricompattata per pagina.
+**Ultimo passaggio codice:** Passaggio 229.
 
 ### Correzione successiva al Passaggio 227
 
 - `isola_finestra_qt_modificato.py` **1.8.96**: corretti gli attributi `href` dei collegamenti a pagine e immagini in Esplorazione, usando apici singoli negli attributi HTML per evitare escape non validi nelle f-string Python.
 - Refetch GitHub `main` completato; controllo statico delle righe di collegamento. Non eseguito `py_compile` su Windows.
+
+## Passaggio 229 — Esplorazione ricompattata per pagina (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.98**: l'intestazione di ogni pagina mostra numero, dominio e valutazione con colore sobrio; il titolo diventa il collegamento cliccabile, senza URL lungo a vista. Motivo è più discreto; Informazione valida ha gerarchia primaria e fondo `#161b21`. Immagini e osservazioni con URL corrispondente sono renderizzate dentro il blocco della pagina, prima del separatore. Le osservazioni senza corrispondenza restano visibili in un piccolo gruppo di fallback, senza essere perse. Separatore `#2a323c`, margini inferiori 24 px, padding inferiore 20 px e padding laterale della colonna 14/18 px.
+- Modifica limitata al rendering QTextBrowser; nessun cambiamento a dati, strumenti o ciclo di ricerca.
+- Verifica statica del blocco UI e refetch GitHub `main`.
+- Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
 
 ## Passaggio 228 — Fonti e riferimenti ordinati per valore (31-12-2026)
 
