@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.94
+version: 1.8.95
+
+1.8.95 — DIARIO IN FLUSSO ED ESPLORAZIONE VALUTATA DA ISOLA
+  Il Diario mostra i pensieri come testo continuo; Esplorazione ordina
+  le pagine visitate e distingue motivo, consultazione e informazione valida.
 
 1.8.94 — COMMENTI PROVENIENZA ALLINEATI AI DIECI INDICATORI
   Aggiornata la documentazione interna del pannello PROVENIENZA.
@@ -4258,8 +4262,7 @@ class FinestraQt(QMainWindow):
         self.ricerca_pensieri = QTextBrowser()
         self.ricerca_pensieri.setOpenExternalLinks(False)
         self.ricerca_pensieri.setPlaceholderText(
-            "Qui compariranno le motivazioni, le domande e le intenzioni "
-            "che Isola avrà espresso all'avvio della ricerca.")
+            "Qui vedrai svilupparsi il pensiero di Isola mentre esplora il Web.")
         sl.addWidget(self.ricerca_pensieri, 1)
 
         centro = QFrame()
@@ -4271,8 +4274,8 @@ class FinestraQt(QMainWindow):
         self.ricerca_esplorazione = QTextBrowser()
         self.ricerca_esplorazione.setOpenExternalLinks(True)
         self.ricerca_esplorazione.setPlaceholderText(
-            "Qui appariranno i risultati, il testo delle pagine lette e "
-            "le osservazioni delle immagini analizzate da Gemma4.")
+            "Qui comparirà la cronologia delle pagine visitate, con il motivo "
+            "della visita e le informazioni che Isola avrà valutato come valide.")
         cl.addWidget(self.ricerca_esplorazione, 1)
 
         destra = QFrame()
@@ -4319,7 +4322,8 @@ class FinestraQt(QMainWindow):
                     for r in (stato.get("ricerche") or [])
                 ),
                 tuple(
-                    (p.get("url"), p.get("stato"),
+                    (p.get("url"), p.get("stato"), p.get("motivo_visita"),
+                     p.get("informazione_valida"), p.get("valutazione"),
                      len(str(p.get("contenuto") or "")),
                      tuple((i.get("url"), i.get("stato"))
                            for i in (p.get("immagini_individuate") or [])))
@@ -4358,14 +4362,12 @@ class FinestraQt(QMainWindow):
         import html
         pensieri_html = []
         pensieri = stato.get("pensieri") or [{
+            "timestamp": stato.get("iniziata_il", ""),
             "motivazione": stato.get("motivazione", ""),
             "domande": stato.get("domande", ""),
             "utilizzo": stato.get("utilizzo", ""),
         }]
-        for indice, pensiero in enumerate(pensieri, 1):
-            motivazione = html.escape(str(pensiero.get("motivazione") or ""))
-            domande = html.escape(str(pensiero.get("domande") or ""))
-            utilizzo = html.escape(str(pensiero.get("utilizzo") or ""))
+        for pensiero in pensieri:
             timestamp = str(pensiero.get("timestamp") or "").strip()
             ora = timestamp
             if timestamp:
@@ -4376,45 +4378,26 @@ class FinestraQt(QMainWindow):
                     ora = data_ora.strftime("%d/%m/%Y · %H:%M")
                 except (TypeError, ValueError, OverflowError):
                     ora = timestamp
-            ora_html = html.escape(ora)
-            sezioni = []
-            if motivazione:
-                sezioni.append(
-                    f"<p style='margin:7px 0 2px;color:#d7a34a;"
-                    f"font-weight:600'>Perché sto cercando</p>"
-                    f"<p style='margin:0 0 9px;color:#e3e7ea'>{motivazione}</p>"
-                )
-            if domande:
-                sezioni.append(
-                    f"<p style='margin:7px 0 2px;color:#d7a34a;"
-                    f"font-weight:600'>Domande che mi guidano</p>"
-                    f"<p style='margin:0 0 9px;color:#e3e7ea'>{domande}</p>"
-                )
-            if utilizzo:
-                sezioni.append(
-                    f"<p style='margin:7px 0 2px;color:#d7a34a;"
-                    f"font-weight:600'>Cosa vorrei farne</p>"
-                    f"<p style='margin:0;color:#e3e7ea'>{utilizzo}</p>"
-                )
-            if not sezioni:
+            testo = "\\n\\n".join(
+                str(pensiero.get(campo) or "").strip()
+                for campo in ("motivazione", "domande", "utilizzo")
+                if str(pensiero.get(campo) or "").strip()
+            )
+            if not testo:
                 continue
+            testo_html = html.escape(testo).replace("\\n", "<br>")
             pensieri_html.append(
-                "<div style='background-color:#303943;border:1px solid #46515c;"
-                "border-left:3px solid #d7a34a;border-radius:7px;"
-                "padding:9px 11px;margin:0 0 10px'>"
-                f"<p style='margin:0 0 7px;color:#aab4bd;font-size:small'>"
-                f"RIFLESSIONE {indice} · {ora_html}</p>"
-                + "".join(sezioni) + "</div>"
+                "<p style='margin:0 0 3px;color:#8996a2;font-size:small'>"
+                f"{html.escape(ora)}</p>"
+                f"<p style='margin:0 0 17px;color:#e3e7ea;line-height:1.55'>"
+                f"{testo_html}</p>"
             )
         barra_pensieri = self.ricerca_pensieri.verticalScrollBar()
         posizione_precedente = barra_pensieri.value()
-        era_in_fondo = (
-            barra_pensieri.maximum() - posizione_precedente <= 24
-        )
+        era_in_fondo = barra_pensieri.maximum() - posizione_precedente <= 24
         self.ricerca_pensieri.setHtml(
             "".join(pensieri_html) if pensieri_html else
-            "<p style='color:#aab4bd'>La sessione è iniziata. "
-            "Isola non ha ancora registrato una riflessione.</p>"
+            "<p style='color:#aab4bd'>La sessione è iniziata. Isola non ha ancora registrato una riflessione.</p>"
         )
         if era_in_fondo:
             barra_pensieri.setValue(barra_pensieri.maximum())
@@ -4422,46 +4405,42 @@ class FinestraQt(QMainWindow):
             barra_pensieri.setValue(posizione_precedente)
 
         parti = []
-        for indice, ricerca in enumerate(stato.get("ricerche") or [], 1):
-            query = html.escape(str(ricerca.get("query") or ""))
-            risultato_testo = html.escape(str(ricerca.get("risultato") or ""))
-            parti.append(
-                f"<h3>Ricerca {indice}: {query}</h3>"
-                f"<pre style=\"white-space:pre-wrap\">{risultato_testo}</pre>"
-            )
         for indice, pagina in enumerate(stato.get("pagine") or [], 1):
             nome = html.escape(str(pagina.get("titolo") or f"Pagina {indice}"))
-            url = html.escape(str(pagina.get("url") or ""), quote=True)
-            contenuto = html.escape(str(pagina.get("contenuto") or ""))
+            url_testo = str(pagina.get("url") or "").strip()
+            url = html.escape(url_testo, quote=True)
             stato_pagina = str(pagina.get("stato") or "NON_CONSULTATA")
-            intestazione_pagina = (
-                "Pagina letta" if stato_pagina == "CONSULTATA"
-                else "Pagina non consultata"
-            )
+            motivo = html.escape(str(pagina.get("motivo_visita") or ""))
+            informazione = html.escape(str(pagina.get("informazione_valida") or ""))
+            valutazione = str(pagina.get("valutazione") or "IN_ATTESA")
+            intestazione = "Pagina consultata" if stato_pagina == "CONSULTATA" else "Pagina non consultata"
             parti.append(
-                f"<hr><h3>{intestazione_pagina}: {nome}</h3>"
-                f"<p><a href=\"{url}\">{url}</a> "
-                f"<small>({html.escape(stato_pagina)})</small></p>"
-                f"<pre style=\"white-space:pre-wrap\">{contenuto}</pre>"
+                "<div style='margin:0 0 18px;padding:0 0 14px;border-bottom:1px solid #46515c'>"
+                f"<p style='margin:0 0 4px;color:#d7a34a;font-weight:600'>{intestazione} · {indice}</p>"
+                f"<h3 style='margin:0 0 5px;color:#e3e7ea'>{nome}</h3>"
+                + (f"<p style='margin:0 0 10px'><a href=\\\"{url}\\\">{url}</a></p>" if url else "")
+                + "<p style='margin:0 0 3px;color:#aab4bd;font-size:small'>MOTIVO DELLA VISITA</p>"
+                + f"<p style='margin:0 0 10px;color:#e3e7ea'>{motivo or 'Non registrato'}</p>"
+                + "<p style='margin:0 0 3px;color:#aab4bd;font-size:small'>INFORMAZIONE RITENUTA VALIDA</p>"
+                + f"<p style='margin:0 0 7px;color:#e3e7ea'>{informazione or ('Nessuna informazione valida: pagina non consultabile.' if stato_pagina != 'CONSULTATA' else 'Nessuna informazione registrata.')}</p>"
+                + f"<p style='margin:0;color:#aab4bd;font-size:small'>VALUTAZIONE: {html.escape(valutazione.replace('_', ' '))}</p>"
+                + "</div>"
             )
             for immagine in pagina.get("immagini_individuate") or []:
                 stato_img = str(immagine.get("stato") or "")
                 etichetta_img = "osservata da Gemma4" if stato_img == "OSSERVATA" else "individuata, non ancora osservata"
                 url_immagine = html.escape(str(immagine.get("url") or ""), quote=True)
-                descrizione_immagine = html.escape(str(
-                    immagine.get("alt") or immagine.get("caption") or immagine.get("url") or ""
-                ))
+                descrizione_immagine = html.escape(str(immagine.get("alt") or immagine.get("caption") or immagine.get("url") or ""))
                 parti.append(
-                    f"<p><b>Immagine {html.escape(etichetta_img)}</b>: "
-                    f"<a href=\"{url_immagine}\">{descrizione_immagine}</a></p>"
+                    f"<p style='margin:0 0 10px 12px;color:#aab4bd'><b>Immagine {html.escape(etichetta_img)}</b>: "
+                    f"<a href=\\\"{url_immagine}\\\">{descrizione_immagine}</a></p>"
                 )
         for indice, osservazione in enumerate(stato.get("osservazioni") or [], 1):
             url = html.escape(str(osservazione.get("url") or ""), quote=True)
             descrizione = html.escape(str(osservazione.get("descrizione") or ""))
             parti.append(
-                f"<hr><h3>Osservazione visiva {indice}</h3>"
-                f"<p><a href=\"{url}\">Immagine originale</a></p>"
-                f"<p>{descrizione}</p>"
+                f"<p style='margin:0 0 12px;color:#aab4bd'>Osservazione visiva {indice}: "
+                f"<a href=\\\"{url}\\\">immagine originale</a><br>{descrizione}</p>"
             )
         self.ricerca_esplorazione.setHtml(
             "".join(parti) if parti else
