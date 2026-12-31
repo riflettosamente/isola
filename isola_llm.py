@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.2.2
+version: 0.2.3
+
+0.2.3 — DIAGNOSTICA DELLE RISPOSTE HTTP RIFIUTATE
+  Registra stato e dettaglio restituito da LM Studio per gli errori HTTP,
+  senza registrare il payload della richiesta né i contenuti delle immagini.
 
 0.2.2 — DIAGNOSTICA USAGE E FINE GENERAZIONE NELLO STREAM
   Acquisisce il riepilogo usage dai chunk SSE, inclusi quelli finali
@@ -76,6 +80,7 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import re
 import threading
 import time
 from typing import Any, Callable, Optional
@@ -471,6 +476,36 @@ class IsolaLLM:
         finally:
             self._session.close()
 
+    @staticmethod
+    def _dettaglio_errore_http(errore: requests.HTTPError) -> str:
+        """Estrae il dettaglio HTTP senza esporre eventuali immagini/payload."""
+        response = getattr(errore, "response", None)
+        if response is None:
+            return str(errore)[:1200]
+        try:
+            dati = response.json()
+            if isinstance(dati, dict) and "error" in dati:
+                dettaglio = dati["error"]
+                if isinstance(dettaglio, dict):
+                    dettaglio = dettaglio.get("message") or json.dumps(
+                        dettaglio, ensure_ascii=False
+                    )
+                else:
+                    dettaglio = str(dettaglio)
+            else:
+                dettaglio = json.dumps(dati, ensure_ascii=False)
+        except (ValueError, json.JSONDecodeError):
+            dettaglio = response.text or str(errore)
+        # Una risposta d'errore potrebbe ripetere una data URI ricevuta:
+        # non conservarne mai la parte base64 nei log.
+        dettaglio = re.sub(
+            r"data:image/[^;,\\s]+;base64,[A-Za-z0-9+/=\\r\\n]+",
+            "[immagine base64 omessa]",
+            str(dettaglio),
+            flags=re.IGNORECASE,
+        )
+        return f"HTTP {response.status_code}: {dettaglio[:1200]}"
+
     def _esegui(self, req: Richiesta) -> Any:
         try:
             if req.tipo == _TIPO_MODELS:
@@ -478,8 +513,22 @@ class IsolaLLM:
             if req.stream:
                 return self._post_stream(req)
             return self._post_json(req)
+        except requests.HTTPError as errore:
+            if req.tipo == _TIPO_MODELS:
+                LOGGER.warning(
+                    "LM Studio ha rifiutato GET /models: %s",
+                    self._dettaglio_errore_http(errore),
+                )
+                return {"ok": False, "modello_presente": False, "modelli": []}
+            LOGGER.error(
+                "LM Studio ha rifiutato la richiesta (priorita=%s, stream=%s): %s",
+                _ETICHETTE.get(req.priorita, req.priorita),
+                req.stream,
+                self._dettaglio_errore_http(errore),
+            )
+            return None
         except requests.RequestException as errore:
-            # Disconnessione, timeout, 5xx: nessuna eccezione sale.
+            # Disconnessione e timeout: nessuna eccezione sale.
             if req.tipo == _TIPO_MODELS:
                 LOGGER.info("LM Studio non raggiungibile: %s", errore)
                 return {"ok": False, "modello_presente": False, "modelli": []}
