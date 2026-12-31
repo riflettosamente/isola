@@ -4885,3 +4885,9 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_finestra_qt_modificato.py` **1.9.7**: Fonti e riferimenti include anche le pagine registrate in `pagine[]` non presenti in `risultati[]`; le pagine lette sono distinte dai risultati trovati ma non aperti e dalle pagine non consultabili (errori o contenuto illeggibile).
 - Pulizia documentale: mantenuto un solo archivio storico completo, conservati gli aggiornamenti recenti e rimossi i blocchi storici ripetuti. Le nove intestazioni duplicate sono state ridotte a una.
 - Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, `ast.parse`, test automatici, test su JSONL runtime locale, UI o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 245 — anteprime immagini nella Ricerca Web (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.9.8**: nella sezione Immagini di Fonti e riferimenti vengono mostrate miniature reali scaricate in modo asincrono, con didascalia, stato osservata/non osservata e link all'immagine originale. Il download non blocca la UI; cache solo in RAM, massimo 24 immagini, 2 MiB per immagine, timeout 10 secondi e soli formati raster JPEG/PNG/WebP/GIF. Non viene aggiunto un nuovo worker di ricerca e la logica AFK resta invariata.
+- Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, rete/UI runtime Windows o prova con server immagini reali.
