@@ -6124,6 +6124,6 @@ PASSAGGIO 243 — CORREZIONE SINTASSI ISTRUZIONE RICERCA WEB AFK (31-12-2026)
 PASSAGGIO 244 — RECUPERO RICERCHE INTERROTTE E COERENZA FONTI (31-12-2026)
 
 - isola_ricercatore.py 0.1.13: le sessioni senza una corrispondente sessione attiva in memoria vengono classificate come INTERROTTA; indice e storico conservano motivazione, ultimo aggiornamento e stato della sessione più recente. Una ripresa azzera la vecchia conclusa_il finché la nuova sessione non viene conclusa.
-- isola_finestra_qt_modificato.py 1.9.7: Fonti e riferimenti include le pagine di pagine[] anche se assenti da risultati[] e rispetta lo stato esplicito della pagina nella classificazione Consultate/Trovate non aperte.
+- isola_finestra_qt_modificato.py 1.9.7: Fonti e riferimenti include le pagine di pagine[] anche se assenti da risultati[] e separa Consultate, Trovate non aperte e Non consultabili in base allo stato esplicito della pagina.
 - VERIFICA.md: rimosse le intestazioni e le copie storiche duplicate, mantenendo un archivio storico completo e i passaggi recenti.
 - Verifiche statiche testuali e refetch GitHub. Non eseguiti py_compile, ast.parse, test automatici, test su JSONL runtime locale, UI o runtime Windows/PySide6/LM Studio.

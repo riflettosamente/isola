@@ -4791,6 +4791,7 @@ class FinestraQt(QMainWindow):
 
         consultate_html = []
         trovate_html = []
+        non_consultabili_html = []
         for chiave, fonte in fonti_uniche.items():
             url_testo = str(fonte.get("url") or "").strip()
             url = html.escape(url_testo, quote=True)
@@ -4814,7 +4815,12 @@ class FinestraQt(QMainWindow):
                 + (f"<p style='margin:4px 0;color:#aab4bd;font-size:small;line-height:1.45'>{snippet}</p>" if snippet else "")
                 + "</div>"
             )
-            (consultate_html if stato_fonte == "CONSULTATA" else trovate_html).append(voce_html)
+            if stato_fonte == "CONSULTATA":
+                consultate_html.append(voce_html)
+            elif stato_pagina in {"NON_CONSULTATA", "NON_CONSULTABILE"}:
+                non_consultabili_html.append(voce_html)
+            else:
+                trovate_html.append(voce_html)
         immagini_html = []
         immagini_viste = set()
         for pagina in pagine:
@@ -4839,6 +4845,8 @@ class FinestraQt(QMainWindow):
         sezioni_fonti.extend(consultate_html or ["<p style='color:#aab4bd'>Nessuna pagina consultata registrata.</p>"])
         sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Trovate non aperte</h3>")
         sezioni_fonti.extend(trovate_html or ["<p style='color:#aab4bd'>Nessun altro risultato trovato.</p>"])
+        sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Non consultabili</h3>")
+        sezioni_fonti.extend(non_consultabili_html or ["<p style='color:#aab4bd'>Nessuna pagina non consultabile registrata.</p>"])
         sezioni_fonti.append("<h3 style='margin:18px 0 12px;color:#d7a34a'>Immagini</h3>")
         sezioni_fonti.extend(immagini_html or ["<p style='color:#aab4bd'>Nessun riferimento immagine registrato.</p>"])
         sezioni_fonti.append("</body></html>")
