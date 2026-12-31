@@ -1,12 +1,19 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 227, correzione sintassi link HTML Esplorazione.
-**Ultimo passaggio codice:** Passaggio 227, fix correttivo.
+**Snapshot sorgenti:** Passaggio 228, Fonti e riferimenti raggruppati per valore.
+**Ultimo passaggio codice:** Passaggio 228.
 
 ### Correzione successiva al Passaggio 227
 
 - `isola_finestra_qt_modificato.py` **1.8.96**: corretti gli attributi `href` dei collegamenti a pagine e immagini in Esplorazione, usando apici singoli negli attributi HTML per evitare escape non validi nelle f-string Python.
 - Refetch GitHub `main` completato; controllo statico delle righe di collegamento. Non eseguito `py_compile` su Windows.
+
+## Passaggio 228 — Fonti e riferimenti ordinati per valore (31-12-2026)
+
+- `isola_finestra_qt_modificato.py` **1.8.97**: Fonti e riferimenti è suddiviso in tre sezioni mostrate solo se non vuote: Consultate, Trovate non aperte, Immagini. Per le pagine, `pagine[]` prevale su `risultati[]` e determina lo stato effettivo, inclusi i fallimenti `NON_CONSULTATA` mostrati come «Non consultabile». I risultati non associati a una pagina visitata restano «Non aperta». Le immagini usano caption, in alternativa alt, con troncamento e stato Osservata/Non osservata. Ogni voce ha titolo e una sola riga di metadati con dominio e stato; separatori sottili `#2a323c`, senza card annidate.
+- Il riconoscimento delle pagine già visitate considera URL finale e URL richiesto, evitando che un risultato già aperto ricompaia tra i link non aperti.
+- Verifica statica del blocco UI e refetch GitHub `main`.
+- Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
 
 ## Passaggio 227 — Diario vivo e valutazione delle pagine visitate (31-12-2026)
 
