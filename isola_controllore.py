@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.43
+version: 1.8.44
+
+1.8.44 — RICONGIUNGIMENTO SENZA SALUTO OBBLIGATORIO
+  Il Controllore comunica soltanto che Isola ha raggiunto Emi; la scelta
+  di parlare o restare in silenzio viene lasciata a Gemma4.
 
 1.8.43 — DETTAGLIO STATISTICO MEMORYVISION
   Espone al dispatcher AFK un unico aggiornamento atomico dei conteggi
@@ -2657,14 +2661,8 @@ class Controllore:
             return
         LOGGER.info("ricongiungimento: Isola in %s con Emi", esito.isola)
         self._voce_isola(
-            "Sei appena entrata nella stanza in cui Emi si trova adesso: "
-            "sei stata tu a raggiungerlo dopo aver percepito un rumore. "
-            "Emi non è appena tornato e non è rientrato nella stanza: "
-            "non parlare di un suo ritorno e non riprendere la risposta "
-            "che gli avevi dato prima di muoverti. È un incontro spontaneo, "
-            "senza una domanda a cui rispondere. Se vuoi, salutalo "
-            "brevemente e con parole tue, in una o due frasi. Non dire di "
-            "aver compiuto altro e non inventare dettagli."
+            "Isola ha raggiunto Emi e ora si trova nella sua stessa stanza.",
+            origine="ricongiungimento",
         )
 
     def tick(self) -> bool:
@@ -3541,12 +3539,20 @@ class Controllore:
                     "", contesto_decisione=contesto_decisione,
                     solo_isola=True, origine=origine,
                     tool_event_callback=self._mostra_tool,
-                    token_callback=self._mostra_token,
+                    token_callback=(
+                        None if origine == "ricongiungimento"
+                        else self._mostra_token
+                    ),
                     stream_reset_callback=self._reset_stream,
                 )
                 riuscito = bool(esito.get("eseguito"))
                 if riuscito:
-                    self._mostra_risposta(esito.get("risposta", ""))
+                    if esito.get("silenzio"):
+                        LOGGER.info(
+                            "ricongiungimento: Isola ha scelto di non intervenire"
+                        )
+                    else:
+                        self._mostra_risposta(esito.get("risposta", ""))
                 else:
                     self._reset_stream()
                     self._mostra_stato(
