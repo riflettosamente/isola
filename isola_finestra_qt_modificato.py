@@ -4334,6 +4334,9 @@ class FinestraQt(QMainWindow):
         try:
             attuale = ricercatore.snapshot()
             storico = ricercatore.storico(15)
+            id_attiva = str(attuale.get("id") or "") if attuale.get("stato") == "IN_CORSO" else ""
+            if id_attiva:
+                storico = [voce for voce in storico if str(voce.get("id") or "") != id_attiva]
             mappa = {
                 str(voce.get("id")): voce for voce in storico
                 if isinstance(voce, dict) and voce.get("id")
