@@ -3300,6 +3300,7 @@ class CicloPonte:
                         id_sessione_precedente = str(
                             ricercatore.snapshot().get("id") or ""
                         )
+                        ctrl._ricerca_web_afk_in_corso = True
                         try:
                             esito_ricerca = conversazione.rispondi(
                                 attivita,
@@ -3341,6 +3342,7 @@ class CicloPonte:
                                     else "ricerca terminata senza conclusione esplicita"
                                 )
                         finally:
+                            ctrl._ricerca_web_afk_in_corso = False
                             stato_ricerca = ricercatore.snapshot()
                             if (
                                 stato_ricerca.get("id")
@@ -3352,6 +3354,9 @@ class CicloPonte:
                                             "Sessione interrotta prima della conclusione."
                                         )
                                 finally:
+                                    # I Pensieri restano sospesi fino a quando
+                                    # Conversazione ha ricevuto anche la risposta
+                                    # finale di Gemma dopo il tool di conclusione.
                                     ctrl.esci_ricerca_web()
                     if completata:
                         ctrl.registra_categoria_afk(categoria)
@@ -4138,7 +4143,11 @@ def costruisci(
                 # Rilascia soltanto il contesto che questa sessione aveva
                 # effettivamente acquisito: una chiamata fuori sessione non
                 # deve poter liberare il contesto esclusivo di un altro lavoro.
-                if ctrl is not None and sessione_attiva:
+                if (
+                    ctrl is not None
+                    and sessione_attiva
+                    and not getattr(ctrl, "_ricerca_web_afk_in_corso", False)
+                ):
                     try:
                         ctrl.esci_ricerca_web()
                     except Exception:
