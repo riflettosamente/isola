@@ -1,9 +1,5 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.16
-
-0.1.16 — MEMORIA PERSISTENTE DEGLI ACCESSI NEGATI
-  Registra i 403 per dominio e metodo nell'archivio eventi e impedisce di
-  ripetere la stessa consultazione diretta nelle ricerche successive.
+version: 0.1.15
 
 0.1.15 — OBIETTIVO INIZIALE IMMUTABILE E RIEPILOGHI COMPATTI
   Conserva l'intento originario, separa gli esiti delle riprese e limita i
@@ -62,7 +58,6 @@ import re
 import tempfile
 import threading
 import uuid
-from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -77,8 +72,6 @@ class RicercatoreWeb:
         self._sessione: dict[str, Any] | None = None
         self._firma_storico: tuple[Any, ...] | None = None
         self._cache_storico: list[dict[str, Any]] = []
-        self._firma_memoria_fonti: tuple[int, int] | None = None
-        self._cache_memoria_fonti: list[dict[str, Any]] = []
 
     @staticmethod
     def _ora() -> str:
@@ -110,108 +103,6 @@ class RicercatoreWeb:
         with self.archivio.open("a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
             file.flush()
-
-
-    @staticmethod
-    def _dominio_fonte(url: str) -> str:
-        """Normalizza l'host; www e dominio nudo condividono la stessa regola."""
-        try:
-            host = (urlsplit(str(url or "").strip()).hostname or "").casefold().rstrip(".")
-        except ValueError:
-            return ""
-        return host[4:] if host.startswith("www.") else host
-
-    def memoria_fonti(self, limite: int = 20) -> list[dict[str, Any]]:
-        """Legge le limitazioni persistenti per dominio e metodo dall'archivio eventi."""
-        try:
-            stat_archivio = self.archivio.stat()
-            firma = (stat_archivio.st_mtime_ns, stat_archivio.st_size)
-        except OSError:
-            return []
-        with self._lock:
-            if firma != self._firma_memoria_fonti:
-                ultime: dict[tuple[str, str], dict[str, Any]] = {}
-                try:
-                    with self.archivio.open("r", encoding="utf-8") as file:
-                        for riga in file:
-                            try:
-                                record = json.loads(riga)
-                            except (json.JSONDecodeError, TypeError):
-                                continue
-                            if not isinstance(record, dict) or record.get("record_type") != "ricerca_web_event":
-                                continue
-                            if record.get("event_type") != "FONTE_ACCESSO_NEGATO":
-                                continue
-                            dati = record.get("data")
-                            if not isinstance(dati, dict):
-                                continue
-                            dominio = self._dominio_fonte(dati.get("url", ""))
-                            metodo = self._testo(dati.get("metodo"), 80)
-                            if not dominio or not metodo:
-                                continue
-                            ultime[(dominio, metodo)] = {
-                                "dominio": dominio,
-                                "metodo": metodo,
-                                "stato_http": int(dati.get("stato_http") or 403),
-                                "motivo": self._testo(dati.get("motivo"), 240),
-                                "url_esempio": self._testo(dati.get("url"), 500),
-                                "registrato_il": self._testo(record.get("timestamp"), 80),
-                                "regola": "EVITA_METODO",
-                            }
-                except OSError:
-                    return []
-                self._cache_memoria_fonti = list(ultime.values())
-                self._firma_memoria_fonti = firma
-            risultato = list(self._cache_memoria_fonti)
-        risultato.sort(key=lambda voce: str(voce.get("registrato_il") or ""), reverse=True)
-        try:
-            massimo = max(1, min(int(limite), 50))
-        except (TypeError, ValueError):
-            massimo = 20
-        return risultato[:massimo]
-
-    def fonte_da_evitare(
-        self, url: str, metodo: str = "lettura_http_diretta"
-    ) -> dict[str, Any] | None:
-        """Restituisce la regola persistente applicabile all'host e al metodo."""
-        dominio = self._dominio_fonte(url)
-        if not dominio:
-            return None
-        metodo = self._testo(metodo, 80)
-        return next((
-            voce for voce in self.memoria_fonti(50)
-            if voce.get("dominio") == dominio and voce.get("metodo") == metodo
-        ), None)
-
-    def registra_accesso_negato(
-        self, url: str, stato_http: int, metodo: str = "lettura_http_diretta",
-        motivo: str = "",
-    ) -> dict[str, Any] | None:
-        """Memorizza un 403 come divieto persistente per quel metodo sul dominio."""
-        try:
-            codice = int(stato_http)
-        except (TypeError, ValueError):
-            return None
-        dominio = self._dominio_fonte(url)
-        metodo = self._testo(metodo, 80)
-        if codice != 403 or not dominio or not metodo:
-            return None
-        dati = {
-            "url": self._testo(url, 2000),
-            "dominio": dominio,
-            "metodo": metodo,
-            "stato_http": codice,
-            "motivo": self._testo(motivo or "Accesso negato dal server (HTTP 403).", 240),
-            "regola": "EVITA_METODO",
-        }
-        with self._lock:
-            self._append("FONTE_ACCESSO_NEGATO", dati)
-            self._firma_memoria_fonti = None
-        return {
-            "dominio": dominio, "metodo": metodo, "stato_http": codice,
-            "motivo": dati["motivo"], "url_esempio": dati["url"],
-            "regola": "EVITA_METODO",
-        }
 
     def inizia(
         self, motivazione: str, domande: str = "", utilizzo: str = "",
@@ -949,7 +840,6 @@ class RicercatoreWeb:
             ("download non riuscito", "indirizzo non consentito",
              "la pagina ha risposto", "formato non leggibile", "pagina vuota",
              "la pagina non contiene testo leggibile né immagini individuabili",
-             "fonte evitata in base alla memoria di accesso",
              "troppi redirect", "redirect senza destinazione")
         )
         pagina = {

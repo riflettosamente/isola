@@ -4080,7 +4080,7 @@ def costruisci(
              {"url": {"type": "string", "description": "L'indirizzo http/https."},
               "max_chars": {"type": "integer",
                             "description": "Quanti caratteri (default 8000)."}},
-            _vw.read_web_page),
+            _leggi_pagina_web),
             ("list_memory_images",
              "Elenca i nomi dei file immagine presenti nella cartella "
              "memoryvision. Usalo quando vuoi sapere quali immagini sono "
@@ -4211,6 +4211,24 @@ def costruisci(
                 dati["fonti_da_evitare"] = fonti_da_evitare
             return json.dumps(dati, ensure_ascii=False)
 
+        def _leggi_pagina_web(url: str, max_chars: int = 8000) -> str:
+            """Applica la memoria delle fonti a ogni uso della lettura HTTP diretta."""
+            fonte_memorizzata = _ricercatore_web.fonte_da_evitare(url)
+            if fonte_memorizzata:
+                return (
+                    "Fonte evitata in base alla memoria di accesso: "
+                    f"{fonte_memorizzata['dominio']} ha già restituito HTTP "
+                    f"{fonte_memorizzata['stato_http']} con il metodo "
+                    f"{fonte_memorizzata['metodo']}. Non ripetere la lettura "
+                    "diretta; scegli una fonte alternativa o un metodo autorizzato diverso."
+                )
+            risultato = _vw.read_web_page(url, max_chars)
+            if risultato.strip().casefold().startswith("la pagina ha risposto http 403"):
+                _ricercatore_web.registra_accesso_negato(
+                    url, 403, motivo="Il server ha rifiutato la lettura HTTP diretta."
+                )
+            return risultato
+
         def _cerca_in_ricerca_web(query: str, site_filter: str = "",
                                   depth: int = 3) -> str:
             try:
@@ -4235,22 +4253,7 @@ def costruisci(
                     url_letto = str(pagina_precedente.get("url") or "").strip().rstrip("/").casefold()
                     if url_richiesto and url_richiesto == url_letto:
                         return "Questa pagina è già stata consultata. Valuta il risultato e scegli una pagina diversa."
-                fonte_memorizzata = _ricercatore_web.fonte_da_evitare(url)
-                if fonte_memorizzata:
-                    risultato = (
-                        "Fonte evitata in base alla memoria di accesso: "
-                        f"{fonte_memorizzata['dominio']} ha già restituito HTTP "
-                        f"{fonte_memorizzata['stato_http']} con il metodo "
-                        f"{fonte_memorizzata['metodo']}. Non ripetere la lettura "
-                        "diretta; scegli una fonte alternativa o un metodo autorizzato diverso."
-                    )
-                    _ricercatore_web.registra_pagina(url, risultato, motivo_visita)
-                    return _con_ancora_ricerca_web(risultato)
-                risultato = _vw.read_web_page(url, max_chars)
-                if risultato.strip().casefold().startswith("la pagina ha risposto http 403"):
-                    _ricercatore_web.registra_accesso_negato(
-                        url, 403, motivo="Il server ha rifiutato la lettura HTTP diretta."
-                    )
+                risultato = _leggi_pagina_web(url, max_chars)
                 _ricercatore_web.registra_pagina(url, risultato, motivo_visita)
                 return _con_ancora_ricerca_web(risultato)
             except Exception as errore:
