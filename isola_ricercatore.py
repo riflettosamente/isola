@@ -1,10 +1,11 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.11
+version: 0.1.12
 
-0.1.11 — LIMITE DI DIECI RICERCHE CON POTATURA DETERMINISTICA
-  Prima di iniziare una nuova ricerca, mantiene al massimo dieci ricerche
-  persistenti. Elimina dal JSONL tutti gli eventi della ricerca meno utile,
-  preservando quella ancora in lavorazione e le informazioni delle altre.
+0.1.12 — IL LIMITE WEB NON BLOCCA NUOVE RICERCHE
+  Se tutte le ricerche presenti sono ancora in lavorazione, consente comunque
+  di avviarne un'altra. Il tetto di dieci resta un obiettivo: la potatura
+  riprende alla successiva creazione quando esiste una ricerca conclusa
+  eliminabile in sicurezza.
 
 0.1.8 — RICOSTRUZIONE IN SOLA LETTURA DELLO STORICO
   Le sessioni vengono ricomposte dagli eventi JSONL senza ripristinare
@@ -453,9 +454,9 @@ class RicercatoreWeb:
                 if voce.get("stato") != "IN_CORSO"
             ]
             if not candidati:
-                raise RuntimeError(
-                    "Limite di 10 ricerche raggiunto: tutte le ricerche sono ancora in lavorazione."
-                )
+                # Il limite è un obiettivo di contenimento, mai un blocco
+                # dell'attività autonoma: si tollera un superamento temporaneo.
+                return
             meno_rilevante = min(
                 candidati,
                 key=lambda voce: (

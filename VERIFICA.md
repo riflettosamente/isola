@@ -38377,3 +38377,9 @@ La cronologia cumulativa conserva ora il confine tra le sessioni che appartengon
 File e versioni: `isola_ricercatore.py` 0.1.10; `isola_finestra_qt_modificato.py` 1.9.6; `ANALISI_riutilizzo_cervello.txt` 4.140.0.
 
 Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 242 — Ricerca Web: il limite non blocca Isola (31-12-2026)
+
+- `isola_ricercatore.py` **0.1.12**: se al raggiungimento del tetto tutte le ricerche esistenti sono ancora in lavorazione, l'avvio di una nuova ricerca prosegue senza eccezioni. Il limite di 10 diventa un obiettivo elastico: il numero può superarlo temporaneamente; alla successiva creazione il sistema elimina una ricerca conclusa non appena esiste un candidato sicuro. Nessuna ricerca attiva viene sacrificata.
+- Aggiornata la documentazione di progetto. Verifica statica del ramo di fallback e refetch GitHub `main`; non eseguiti `py_compile`, test automatici o runtime Windows/LM Studio.

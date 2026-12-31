@@ -1,6 +1,12 @@
-version: 4.141.0
+version: 4.142.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.141.0 — 31-12-2026
+Versione: 4.142.0 — 31-12-2026
+
+## Passaggio 242 — il tetto Web non deve bloccare Isola (31-12-2026)
+
+- `isola_ricercatore.py` 0.1.12: rimosso il blocco che impediva una nuova ricerca quando tutte le ricerche persistenti erano ancora IN_CORSO. In tale condizione `_assicura_spazio_ricerca()` termina senza cancellazioni e consente la creazione, anche se il conteggio supera temporaneamente 10.
+- Il limite resta un obiettivo di contenimento: alle successive creazioni si elimina una ricerca conclusa candidata secondo il punteggio locale, finché il conteggio torna sotto soglia. Nessuna ricerca in lavorazione viene eliminata per rispettare il tetto.
+- Nessuna chiamata a Gemma4 aggiunta. Verifica statica mirata e refetch GitHub `main`; non eseguiti `py_compile`, test automatici o runtime Windows/LM Studio.
 
 ## Passaggio 241 — limite persistente e potatura deterministica di racconti e ricerche (31-12-2026)
 
