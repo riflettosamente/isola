@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.73
+version: 0.5.74
+
+0.5.74 — CONTESTO CHAT SENZA DUPLICATI E PROMPT PIÙ LEGGERO
+  Esclude dall'autobiografia le battute già presenti nella finestra chat;
+  invia solo campi OpenAI standard, neutralizza la penalità implicita
+  di ripetizione e non conserva bozze testuali prima delle tool call.
 
 0.5.73 — VALUTAZIONE ESPLICITA DELLE PAGINE WEB
   La ricerca autonoma registra il motivo della visita e la valutazione
@@ -807,8 +812,13 @@ class Conversazione:
         except OSError:
             return ""
 
-    def _contesto_autobiografico(self, *, recenti_prima: bool = False) -> str:
-        """Recupera ieri e oggi, garantendo spazio alle conversazioni reali."""
+    def _contesto_autobiografico(
+        self,
+        *,
+        recenti_prima: bool = False,
+        escludi_chat: Optional[set[tuple[str, str, str]]] = None,
+    ) -> str:
+        """Recupera ieri e oggi, senza ripetere le battute già nella storia."""
         oggi = datetime.now().date()
         ieri = oggi - timedelta(days=1)
         record: list[dict] = []
@@ -846,6 +856,16 @@ class Conversazione:
             timestamp = str(riga.get("ts") or "").strip()
             testo = str(riga.get("testo") or "").strip()
             if not testo:
+                continue
+            ruolo_llm = (
+                "user" if ruolo == "emi"
+                else "assistant" if ruolo == "isola"
+                else ""
+            )
+            if (
+                ruolo_llm
+                and (timestamp, ruolo_llm, testo) in (escludi_chat or set())
+            ):
                 continue
             if origine == "azione":
                 etichetta, destinazione = "Resoconto attività, contesto interno", strutturati
@@ -1355,24 +1375,6 @@ class Conversazione:
             return out
         out["prompt_file"] = len(prompt["file"])
 
-        # Legge la memoria autobiografica prima di registrare il messaggio
-        # corrente, così la battuta appena ricevuta non viene duplicata.
-        autobiografia = ""
-        if not solo_isola:
-            if contesto_autobiografico_override is not None:
-                autobiografia = str(contesto_autobiografico_override or "")
-            else:
-                try:
-                    autobiografia = self._contesto_autobiografico()
-                except Exception:  # noqa: BLE001 — la chat resta disponibile
-                    LOGGER.exception("Memoria autobiografica recente non disponibile")
-                    autobiografia = (
-                        "[Memoria autobiografica non disponibile per un errore "
-                        "di lettura. Non affermare di ricordare fatti di ieri o "
-                        "oggi senza riscontri; se necessario, consulta gli "
-                        "strumenti di memoria.]"
-                    )
-
         # 1. il messaggio di Emi entra PRIMA, cosi' la storia inviata
         #    al modello lo include.
         if not solo_isola and not messaggio_gia_salvato:
@@ -1387,6 +1389,34 @@ class Conversazione:
         # usa soltanto il contesto dell'evento e un compito user esplicito.
         storia = [] if solo_isola else self.storia()
         out["storia"] = len(storia)
+
+        # L'autobiografia conserva i turni precedenti e gli eventi interni,
+        # ma non ripete le battute già presenti nella finestra chat.
+        autobiografia = ""
+        if not solo_isola:
+            if contesto_autobiografico_override is not None:
+                autobiografia = str(contesto_autobiografico_override or "")
+            else:
+                esclusi = {
+                    (
+                        str(voce.get("ts") or ""),
+                        str(voce.get("role") or ""),
+                        str(voce.get("content") or "").strip(),
+                    )
+                    for voce in storia
+                }
+                try:
+                    autobiografia = self._contesto_autobiografico(
+                        escludi_chat=esclusi
+                    )
+                except Exception:  # noqa: BLE001 — la chat resta disponibile
+                    LOGGER.exception("Memoria autobiografica recente non disponibile")
+                    autobiografia = (
+                        "[Memoria autobiografica non disponibile per un errore "
+                        "di lettura. Consulta gli strumenti di memoria quando "
+                        "servono riscontri su ieri o oggi.]"
+                    )
+
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
@@ -1406,24 +1436,15 @@ class Conversazione:
             # Le regole stabili precedono i dati autobiografici variabili:
             # favorisce il riuso del prefisso del prompt tra turni consecutivi.
             system += (
-                "\n\nRegole di memoria autobiografica: considera ricordo "
-                "verificato soltanto ciò che compare esplicitamente nei record "
-                "recuperati o che leggi tramite uno strumento di memoria. "
-                "Non trasformare una domanda suggestiva di Emi in un ricordo "
-                "condiviso e non inventare scene, gesti, luoghi, sensazioni o "
-                "dettagli per sembrare di ricordare. Se Emi chiede se ricordi "
-                "un episodio e i record recenti non contengono riscontri "
-                "sufficienti, consulta prima lo strumento 'ricordi' usando "
-                "parole chiave concrete della domanda; per conversazioni "
-                "precedenti alla migrazione consulta anche 'ricordi_webui' "
-                "quando pertinente. Non dichiarare di non ricordare prima di "
-                "aver consultato le fonti pertinenti disponibili. Se dopo la "
-                "ricerca non trovi riscontri, dillo con naturalezza e chiedi "
-                "a Emi di raccontartelo. Se trovi solo una parte, separa "
-                "chiaramente i dettagli verificati da ciò che non sai. Distingui "
-                "sempre chi ha scritto o compiuto qualcosa: resoconti di attività "
-                "e decisioni AFK sono registrazioni interne, non battute "
-                "pronunciate in chat."
+                "\n\n[Memoria autobiografica] Considera verificati solo i "
+                "fatti presenti nei record o letti con gli strumenti di memoria. "
+                "Per una domanda su un episodio non documentato nei turni "
+                "recenti, consulta prima 'ricordi' e, se pertinente, "
+                "'ricordi_webui'. Distingui ciò che è attestato da ciò che "
+                "manca e chi ha scritto o compiuto un fatto: azioni e decisioni "
+                "AFK sono registrazioni interne, non battute di chat. Se le "
+                "fonti non bastano, dillo con naturalezza senza completare "
+                "i vuoti con dettagli inventati."
             )
         if (
             not solo_isola
@@ -1559,7 +1580,12 @@ class Conversazione:
                 "content": istruzione_standalone,
             })
         else:
-            messaggi.extend(storia)
+            # ts resta disponibile internamente per confrontare i record,
+            # ma non fa parte dello schema dei messaggi inviati al modello.
+            messaggi.extend(
+                {chiave: valore for chiave, valore in battuta.items() if chiave != "ts"}
+                for battuta in storia
+            )
 
         strumenti = self._elenco_strumenti()
         if solo_isola:
@@ -1595,6 +1621,9 @@ class Conversazione:
             "top_k": TOP_K,
             "top_p": TOP_P,
             "min_p": MIN_P,
+            # Neutralizza la penalità implicita del server: la ripetizione
+            # va gestita dal contesto, senza penalizzare parole riusate.
+            "repeat_penalty": 1.0,
             "max_tokens": MAX_TOKENS,
             # LM Studio restituisce prompt/completion token nel chunk finale
             # quando include_usage è attivo; il gestore conserva anche il
@@ -1892,26 +1921,19 @@ class Conversazione:
                 messaggi.insert(1, {
                     "role": "system",
                     "content": (
-                        "RECUPERO AUTOBIOGRAFICO OBBLIGATORIO. Leggi tutti i "
-                        "risultati degli strumenti che seguono e confrontali "
-                        "prima di rispondere. Il recupero preliminare ha un "
-                        "budget complessivo limitato: alcuni risultati possono "
-                        "essere abbreviati o non consultati dopo l'esaurimento. "
-                        "Non dedurre che una fonte sia vuota se non è stata "
-                        "interrogata. Le ricerche per parole chiave "
-                        "sono state eseguite separatamente: considera insieme "
-                        "i risultati, senza pretendere che i termini fossero "
-                        "consecutivi. ricordi legge isola.db; find_memory_by_keyword "
-                        "cerca nei diari e restituisce frammenti; read_log_file "
-                        "restituisce il documento completo; ricordi_webui legge "
-                        "le conversazioni precedenti alla migrazione. "
-                        "list_memories elenca i file ma non dimostra che un "
-                        "ricordo sia stato trovato. Distingui sempre ciò che "
-                        "è documentato da ciò che non è stato trovato. Non "
-                        "inventare scene, gesti, luoghi, parole o decisioni. "
-                        "Se i risultati non contengono la risposta, dillo "
-                        "chiaramente. Non affermare di aver letto un diario "
-                        "completo se non è presente il risultato read_log_file."
+                        "RECUPERO AUTOBIOGRAFICO: confronta tutti i risultati "
+                        "prima di rispondere. Il budget è limitato: alcuni "
+                        "risultati possono essere abbreviati o non consultati. "
+                        "Le parole chiave sono state cercate separatamente: "
+                        "valuta insieme i risultati. ricordi legge isola.db; "
+                        "find_memory_by_keyword cerca nei diari e restituisce "
+                        "frammenti; read_log_file restituisce il documento "
+                        "completo; ricordi_webui consulta le conversazioni "
+                        "precedenti alla migrazione; list_memories elenca i "
+                        "file ma non prova che un ricordo sia stato trovato. "
+                        "Distingui fonti consultate e non consultate. Non "
+                        "attribuire contenuti a fonti non lette né dichiarare "
+                        "letto un diario completo senza il relativo risultato."
                     ),
                 })
                 messaggi.append({
@@ -2221,7 +2243,7 @@ class Conversazione:
             out["strumenti"] = out.get("strumenti", 0) + len(richieste)
             messaggi.append({
                 "role": "assistant",
-                "content": messaggio.get("content") or "",
+                "content": None,
                 "tool_calls": richieste,
             })
             for richiesta in richieste:
