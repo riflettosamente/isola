@@ -1,6 +1,13 @@
-version: 4.137.0
+version: 4.138.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.137.0 — 31-12-2026
+Versione: 4.138.0 — 31-12-2026
+
+## Passaggio 238 — correzione caratteri di a capo nel Diario espandibile
+
+Il rendering dei pensieri espansi usa newline reali per separare motivazione, domande e utilizzo, poi li converte in `<br>` dopo l'escape HTML. La formattazione multilinea resta così leggibile nell'apertura della scheda. Nessuna modifica al comportamento di espansione, anteprima, gestione per sessione o TAB Esplorazione.
+
+Modifiche: `isola_finestra_qt_modificato.py` 1.9.4. Documentazione: `VERIFICA.md` Passaggio 238; `ANALISI_riutilizzo_cervello.txt` 4.138.0. Verifiche statiche testuali e refetch GitHub `main`; non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6.
+
 
 ## Passaggio 237 — correzione formattazione dei pensieri espansi
 
