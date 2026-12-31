@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.91
+version: 1.8.92
+
+1.8.92 — STATO REALE DELLE PAGINE NELLA RICERCA WEB
+  Il pannello distingue le pagine consultate da quelle non riuscite e usa
+  una firma strutturale compatta per evitare la serializzazione integrale.
 
 1.8.91 — DETTAGLIO DELLE CONSULTAZIONI MEMORYVISION NEL RAPPORTO AFK
   Il rapporto mostra separatamente nuove osservazioni sui pixel e note
@@ -4293,7 +4297,36 @@ class FinestraQt(QMainWindow):
             return
         try:
             stato = ricercatore.snapshot()
-            firma = json.dumps(stato, ensure_ascii=False, sort_keys=True)
+            # Firma strutturale compatta: evita di serializzare a ogni refresh
+            # tutti i testi delle pagine e dei risultati.
+            firma = (
+                stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
+                tuple(
+                    (p.get("timestamp"), p.get("motivazione"),
+                     p.get("domande"), p.get("utilizzo"))
+                    for p in (stato.get("pensieri") or [])
+                ),
+                tuple(
+                    (r.get("timestamp"), r.get("query"),
+                     len(str(r.get("risultato") or "")))
+                    for r in (stato.get("ricerche") or [])
+                ),
+                tuple(
+                    (p.get("url"), p.get("stato"),
+                     len(str(p.get("contenuto") or "")),
+                     tuple((i.get("url"), i.get("stato"))
+                           for i in (p.get("immagini_individuate") or [])))
+                    for p in (stato.get("pagine") or [])
+                ),
+                tuple(
+                    (o.get("url"), o.get("descrizione"))
+                    for o in (stato.get("osservazioni") or [])
+                ),
+                tuple(
+                    (v.get("url"), v.get("stato"))
+                    for v in (stato.get("risultati") or [])
+                ),
+            )
         except Exception:
             return
         if firma == self._firma_ricerca_web:
@@ -4354,9 +4387,15 @@ class FinestraQt(QMainWindow):
             nome = html.escape(str(pagina.get("titolo") or f"Pagina {indice}"))
             url = html.escape(str(pagina.get("url") or ""), quote=True)
             contenuto = html.escape(str(pagina.get("contenuto") or ""))
+            stato_pagina = str(pagina.get("stato") or "NON_CONSULTATA")
+            intestazione_pagina = (
+                "Pagina letta" if stato_pagina == "CONSULTATA"
+                else "Pagina non consultata"
+            )
             parti.append(
-                f"<hr><h3>Pagina letta: {nome}</h3>"
-                f"<p><a href=\"{url}\">{url}</a></p>"
+                f"<hr><h3>{intestazione_pagina}: {nome}</h3>"
+                f"<p><a href=\"{url}\">{url}</a> "
+                f"<small>({html.escape(stato_pagina)})</small></p>"
                 f"<pre style=\"white-space:pre-wrap\">{contenuto}</pre>"
             )
             for immagine in pagina.get("immagini_individuate") or []:
