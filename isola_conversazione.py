@@ -2402,7 +2402,7 @@ class Conversazione:
         if (
             solo_isola
             and origine == "ricongiungimento"
-            and contenuto.strip() == _MARCATORE_SILENZIO_RICONGIUNGIMENTO
+            and _MARCATORE_SILENZIO_RICONGIUNGIMENTO in contenuto
         ):
             out.update({
                 "eseguito": True,
