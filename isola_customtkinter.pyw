@@ -4099,7 +4099,9 @@ def costruisci(
                 except Exception:
                     ctrl.esci_ricerca_web()
                     raise
-                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
+                return _con_ancora_ricerca_web(
+                    json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
+                )
             except Exception as errore:
                 return f"Impossibile avviare la ricerca web: {type(errore).__name__}: {errore}"
 
@@ -4114,12 +4116,12 @@ def costruisci(
             )
             try:
                 dati = json.loads(risultato)
-                if isinstance(dati, dict):
-                    dati["promemoria_ricerca"] = promemoria
-                    return json.dumps(dati, ensure_ascii=False)
+                if not isinstance(dati, dict):
+                    dati = {"risultato": str(risultato or "")}
             except (TypeError, json.JSONDecodeError):
-                pass
-            return str(risultato or "") + "\n\n" + promemoria
+                dati = {"risultato": str(risultato or "")}
+            dati["promemoria_ricerca"] = promemoria
+            return json.dumps(dati, ensure_ascii=False)
 
         def _cerca_in_ricerca_web(query: str, site_filter: str = "",
                                   depth: int = 3) -> str:
@@ -4195,13 +4197,13 @@ def costruisci(
 
         def _stato_ricerca_web(url: str = "") -> str:
             try:
-                return json.dumps(
+                return _con_ancora_ricerca_web(json.dumps(
                     _ricercatore_web.riepilogo(
                         includi_testo_pagine=bool(str(url or "").strip()),
                         url_pagina=url,
                     ),
                     ensure_ascii=False,
-                )
+                ))
             except Exception as errore:
                 return f"Stato della ricerca non disponibile: {type(errore).__name__}: {errore}"
 
@@ -4233,7 +4235,9 @@ def costruisci(
                 except Exception:
                     ctrl.esci_ricerca_web()
                     raise
-                return json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
+                return _con_ancora_ricerca_web(
+                    json.dumps(_ricercatore_web.riepilogo(), ensure_ascii=False)
+                )
             except Exception as errore:
                 LOGGER.exception("Ripresa della ricerca Web non riuscita")
                 return f"Impossibile riprendere la ricerca: {type(errore).__name__}: {errore}"
