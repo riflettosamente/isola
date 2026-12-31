@@ -1,5 +1,16 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 234, migrazione dipendenza DuckDuckGo a ddgs.
+**Ultimo passaggio codice:** Passaggio 234.
+
+## Passaggio 234 — migrazione dipendenza DuckDuckGo a ddgs (31-12-2026)
+
+- `isola_strumento_visione_web.py` **0.3.9**: la dipendenza dichiarata passa da `duckduckgo_search` a `ddgs`. `_get_ddgs_engine()` continua a preferire `from ddgs import DDGS`; il vecchio import resta soltanto come fallback temporaneo per installazioni non ancora migrate. Le chiamate esistenti `DDGS().text()` e `DDGS().images()` e i parametri usati da Isola non cambiano.
+- Compatibilità verificata sulle API documentate dal progetto `ddgs`: Python >=3.10 (incluso 3.14), metodi `text()` e `images()`, parametri `region`, `safesearch` e `max_results`. Non sono state eseguite ricerche live né installazioni sul PC dell’utente.
+- Per eliminare il warning nell’ambiente Windows corrente, dove risulta installato `duckduckgo_search` 8.1.1 e `ddgs` non era presente all’ultima verifica, occorre installare `ddgs` nello stesso interprete Python usato da Isola. Il fallback verrà usato soltanto se il nuovo pacchetto non è disponibile.
+- Nessuna modifica ai flussi di ricerca, ai risultati, alla ricerca inversa o alla gestione delle immagini.
+
+
 **Snapshot sorgenti:** Passaggio 233, cancellazione esplicita dei racconti dal GdP.
 **Ultimo passaggio codice:** Passaggio 233.
 
