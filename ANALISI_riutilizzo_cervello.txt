@@ -1,6 +1,12 @@
-version: 4.150.0
+version: 4.151.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.150.0 — 31-12-2026
+Versione: 4.151.0 — 31-12-2026
+
+## Passaggio 253 — risultati JSON non-dizionario nella Ricerca Web AFK (31-12-2026)
+
+- `isola_conversazione.py` 0.5.78: protegge l'iniezione del promemoria del budget con un controllo esplicito sul tipo. Gli strumenti che restituiscono liste o valori JSON non-oggetto mantengono il proprio risultato originale e non vengono trattati come dizionari.
+- Verifiche statiche testuali e refetch GitHub `main`; nessun test Python o runtime Windows/LM Studio eseguito.
+
 
 ## Passaggio 252 — continuità dell'obiettivo nella Ricerca Web (31-12-2026)
 

@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.77
+version: 0.5.78
+
+0.5.78 — RISULTATI WEB NON-DIZIONARIO
+  Il promemoria del budget viene aggiunto soltanto ai risultati JSON oggetto;
+  liste e altri tipi JSON restano invariati e non interrompono la ricerca AFK.
 
 0.5.74 — CONTESTO CHAT SENZA DUPLICATI E PROMPT PIÙ LEGGERO
   Esclude dall'autobiografia le battute già presenti nella finestra chat;
@@ -2381,14 +2385,18 @@ class Conversazione:
                 ):
                     try:
                         dati_tool = json.loads(risultato)
-                        promemoria = dati_tool.get("promemoria_ricerca")
-                        if isinstance(promemoria, str):
-                            dati_tool["promemoria_ricerca"] = (
-                                promemoria + f" | Operazioni residue: "
-                                f"{max(0, limite_giri_strumenti - giri_strumenti)}/"
-                                f"{limite_giri_strumenti}."
-                            )
-                            risultato = json.dumps(dati_tool, ensure_ascii=False)
+                        # Alcuni strumenti restituiscono liste (per esempio
+                        # l'indice delle ricerche): non convertirle né trattarle
+                        # come dizionari, così il loro contenuto resta intatto.
+                        if isinstance(dati_tool, dict):
+                            promemoria = dati_tool.get("promemoria_ricerca")
+                            if isinstance(promemoria, str):
+                                dati_tool["promemoria_ricerca"] = (
+                                    promemoria + f" | Operazioni residue: "
+                                    f"{max(0, limite_giri_strumenti - giri_strumenti)}/"
+                                    f"{limite_giri_strumenti}."
+                                )
+                                risultato = json.dumps(dati_tool, ensure_ascii=False)
                     except (TypeError, json.JSONDecodeError):
                         pass
                 errore_tool_visivo = self._errore_risultato_visivo(

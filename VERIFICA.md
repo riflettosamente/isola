@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 252, conservazione dell'obiettivo iniziale e continuità della Ricerca Web.
-**Ultimo passaggio codice:** Passaggio 252.
+**Snapshot sorgenti:** Passaggio 253, robustezza dei risultati non-dizionario nella Ricerca Web AFK.
+**Ultimo passaggio codice:** Passaggio 253.
+
+## Passaggio 253 — robustezza dei risultati non-dizionario nella Ricerca Web AFK (31-12-2026)
+
+- `isola_conversazione.py` **0.5.78**: il promemoria del budget viene aggiunto soltanto quando il risultato dello strumento è un oggetto JSON/dizionario. Liste e altri tipi JSON vengono lasciati invariati; un indice di ricerche restituito come lista non provoca più `AttributeError` e non interrompe l'attività AFK.
+- Controlli statici testuali sul ramo di elaborazione dei risultati e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, ricerca Web live, LM Studio/Gemma4 o runtime Windows.
+
 
 ## Passaggio 252 — conservazione dell'obiettivo iniziale e continuità della Ricerca Web (31-12-2026)
 
