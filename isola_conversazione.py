@@ -1,6 +1,6 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.75
+version: 0.5.76
 
 0.5.74 — CONTESTO CHAT SENZA DUPLICATI E PROMPT PIÙ LEGGERO
   Esclude dall'autobiografia le battute già presenti nella finestra chat;
@@ -1558,8 +1558,7 @@ class Conversazione:
                     "chiave come regola automatica. Se trovi una ricerca davvero pertinente, "
                     "riprendila con riprendi_ricerca_web usando il suo ricerca_id e una "
                     "motivazione attuale; altrimenti avviane una nuova con inizia_ricerca_web. "
-                    "Esprimi i tuoi pensieri autentici. Poi procedi un'operazione alla volta: 
-                    "una ricerca restituisce un solo risultato; leggine una sola "
+                    "Esprimi i tuoi pensieri autentici. Poi procedi un'operazione alla volta: "                    "una ricerca restituisce un solo risultato; leggine una sola "
                     "pagina e torna a ragionare prima di scegliere il passo seguente. "
                     "Dopo ogni pagina letta, registra prima con valuta_pagina_ricerca_web "
                     "l'esito e soltanto l'informazione che ritieni effettivamente valida. "

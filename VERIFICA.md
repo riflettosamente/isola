@@ -38383,3 +38383,10 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 
 - `isola_ricercatore.py` **0.1.12**: se al raggiungimento del tetto tutte le ricerche esistenti sono ancora in lavorazione, l'avvio di una nuova ricerca prosegue senza eccezioni. Il limite di 10 diventa un obiettivo elastico: il numero può superarlo temporaneamente; alla successiva creazione il sistema elimina una ricerca conclusa non appena esiste un candidato sicuro. Nessuna ricerca attiva viene sacrificata.
 - Aggiornata la documentazione di progetto. Verifica statica del ramo di fallback e refetch GitHub `main`; non eseguiti `py_compile`, test automatici o runtime Windows/LM Studio.
+
+
+## Passaggio 243 — correzione sintassi istruzione Ricerca Web AFK (31-12-2026)
+
+In `isola_conversazione.py` **0.5.76** è stata chiusa correttamente la stringa dell'istruzione `ricerca_web_afk`, interrotta da un ritorno a capo dopo i due punti. Le due stringhe adiacenti vengono ora concatenate correttamente; il testo e la sequenza operativa restano invariati. La correzione ripristina l'importazione del modulo e l'avvio di Isola.
+
+Verifica statica tramite refetch GitHub: controllati il frammento corretto, la chiusura della stringa, la versione e l'assenza del frammento errato. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/LM Studio.
