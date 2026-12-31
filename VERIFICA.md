@@ -1,5 +1,17 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
+**Snapshot sorgenti:** Passaggio 255, memoria persistente degli accessi Web negati.
+**Ultimo passaggio codice:** Passaggio 255.
+
+## Passaggio 255 — memoria persistente degli accessi Web negati (31-12-2026)
+
+- `isola_ricercatore.py` **0.1.16**: registra nell'archivio JSONL esistente gli accessi HTTP 403, associandoli a dominio normalizzato e metodo di consultazione. La memoria viene ricostruita all'avvio, usa una cache invalidata dalla modifica dell'archivio e non introduce un database separato.
+- `isola_customtkinter.pyw` **1.8.95**: prima della lettura diretta verifica la memoria. Se il dominio è già stato rifiutato con lo stesso metodo, evita la richiesta, registra la pagina come non consultata e invita Isola a scegliere una fonte alternativa o un metodo autorizzato diverso. I domini memorizzati vengono inclusi nel promemoria degli strumenti di ricerca.
+- La regola è persistente per la coppia dominio/metodo: `www` e dominio nudo sono normalizzati; non viene applicata a metodi differenti. Soltanto HTTP 403 crea questa regola; timeout, 5xx e altri errori non diventano divieti permanenti.
+- La pagina 403 resta registrata come non consultata. Non vengono aggirate protezioni, usate sessioni non autorizzate o alterate le richieste HTTP.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, prove su JSONL runtime, richieste Web live, UI o runtime Windows/LM Studio.
+
+
 **Snapshot sorgenti:** Passaggio 254, decisioni senza iniziativa e resoconti digitali AFK persistenti.
 **Ultimo passaggio codice:** Passaggio 254.
 
