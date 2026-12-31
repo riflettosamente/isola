@@ -4152,10 +4152,11 @@ def costruisci(
              "un'esplorazione senza ripetere passaggi già svolti.",
              {}, _stato_ricerca_web),
             ("aggiorna_pensieri_ricerca_web",
-             "Registra una nuova riflessione autentica che hai formulato durante "
-             "l'esplorazione. Usalo quando cambiano le tue domande, la motivazione "
-             "o il modo in cui vorresti utilizzare ciò che stai scoprendo. Non "
-             "riempire i campi con deduzioni del runtime.",
+             "Registra una riflessione autentica formulata durante l'esplorazione. "
+             "Dopo aver valutato una pagina, annota qui l'esito (trovato, parziale, "
+             "non trovato o non consultabile), ciò che hai effettivamente trovato, "
+             "cosa manca e perché prosegui o ti fermi. Non riempire i campi con "
+             "deduzioni del runtime.",
              {"motivazione": {"type": "string", "description": "Nuova motivazione o riflessione (opzionale)."},
               "domande": {"type": "string", "description": "Nuove domande o curiosità (opzionale)."},
               "utilizzo": {"type": "string", "description": "Nuovo possibile utilizzo delle scoperte (opzionale)."}},
@@ -4171,12 +4172,8 @@ def costruisci(
               "utilizzo": {"type": "string", "description": "Come immagini di utilizzare ciò che scoprirai (opzionale)."}},
              _inizia_ricerca_web),
             ("cerca_in_ricerca_web",
-             "Esegue una ricerca all'interno della sessione attiva e registra "
              "Esegue una sola ricerca e restituisce un solo risultato candidato. "
-             "Valuta ciò che hai già consultato prima di formulare una nuova query. "
-             "Dopo ogni pagina letta, usa il diario per registrare l'esito "
-             "(trovato, parziale, non trovato o non consultabile), cosa hai "
-             "effettivamente trovato, cosa manca e perché prosegui o ti fermi.",
+             "Valuta ciò che hai già consultato prima di formulare una nuova query.",
              {"query": {"type": "string", "description": "Cosa vuoi cercare adesso."},
               "site_filter": {"type": "string", "description": "Un solo dominio, opzionale."},
               "depth": {"type": "integer", "description": "Ignorato: viene restituito un solo risultato per volta."}},
