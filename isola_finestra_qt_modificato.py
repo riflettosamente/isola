@@ -4477,8 +4477,8 @@ class FinestraQt(QMainWindow):
                 self,
                 "Cancella ricerca Web",
                 "Vuoi eliminare definitivamente questa ricerca e tutti i dati "
-                "che le appartengono?\\n\\n"
-                f"{etichetta}\\n\\n"
+                "che le appartengono?\n\n"
+                f"{etichetta}\n\n"
                 "Le regole persistenti dei siti che hanno negato l'accesso "
                 "resteranno conservate.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,

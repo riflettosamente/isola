@@ -653,7 +653,7 @@ class RicercatoreWeb:
                                     record["session_id"] = ""
                                     record["ricerca_id"] = ""
                                     destinazione.write(
-                                        json.dumps(record, ensure_ascii=False) + "\\n"
+                                        json.dumps(record, ensure_ascii=False) + "\n"
                                     )
                                     continue
                                 if associato:
