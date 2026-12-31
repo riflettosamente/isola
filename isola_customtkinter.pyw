@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.85
+version: 1.8.86
+
+1.8.86 — USCITA SICURA DAL CONTESTO RICERCA WEB
+  Il Controllore rilascia sempre lo standby dei Pensieri anche se la
+  persistenza della conclusione della ricerca fallisce; gli errori sono loggati.
 
 1.8.85 — ESITI VERIFICATI DELLE CONSULTAZIONI MEMORYVISION AFK
   Registra l'avvio dopo i controlli preliminari, distingue l'assenza di
@@ -4081,11 +4085,18 @@ def costruisci(
             ctrl = _controllore_ricerca_ref.get("value")
             try:
                 stato = _ricercatore_web.concludi(motivo)
-                if ctrl is not None:
-                    ctrl.esci_ricerca_web()
                 return json.dumps(stato, ensure_ascii=False)
             except Exception as errore:
+                LOGGER.exception("Conclusione della sessione Ricerca Web non riuscita")
                 return f"Conclusione della ricerca non riuscita: {type(errore).__name__}: {errore}"
+            finally:
+                # Lo standby dei Pensieri deve terminare anche se l'append
+                # conclusivo fallisce o la sessione risulta già chiusa.
+                if ctrl is not None:
+                    try:
+                        ctrl.esci_ricerca_web()
+                    except Exception:
+                        LOGGER.exception("Uscita dal contesto Ricerca Web non riuscita")
 
         _strumenti_ricerca = [
             ("stato_ricerca_web",
