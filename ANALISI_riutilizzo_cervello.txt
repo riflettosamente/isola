@@ -6119,3 +6119,11 @@ PASSAGGIO 243 — CORREZIONE SINTASSI ISTRUZIONE RICERCA WEB AFK (31-12-2026)
 - isola_conversazione.py 0.5.76: chiusa la stringa non terminata nell'istruzione standalone per origine ricerca_web_afk. La correzione conserva il testo previsto e permette il parsing del modulo.
 - Verifiche statiche testuali e refetch GitHub: confermati il frammento corretto, la concatenazione delle stringhe adiacenti, la versione 0.5.76 e l'assenza della sequenza errata.
 - Non eseguiti py_compile, ast.parse, test automatici, UI o runtime Windows/LM Studio.
+
+
+PASSAGGIO 244 — RECUPERO RICERCHE INTERROTTE E COERENZA FONTI (31-12-2026)
+
+- isola_ricercatore.py 0.1.13: le sessioni senza una corrispondente sessione attiva in memoria vengono classificate come INTERROTTA; indice e storico conservano motivazione, ultimo aggiornamento e stato della sessione più recente. Una ripresa azzera la vecchia conclusa_il finché la nuova sessione non viene conclusa.
+- isola_finestra_qt_modificato.py 1.9.7: Fonti e riferimenti include le pagine di pagine[] anche se assenti da risultati[] e rispetta lo stato esplicito della pagina nella classificazione Consultate/Trovate non aperte.
+- VERIFICA.md: rimosse le intestazioni e le copie storiche duplicate, mantenendo un archivio storico completo e i passaggi recenti.
+- Verifiche statiche testuali e refetch GitHub. Non eseguiti py_compile, ast.parse, test automatici, test su JSONL runtime locale, UI o runtime Windows/PySide6/LM Studio.

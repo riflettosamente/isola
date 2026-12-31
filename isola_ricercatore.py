@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.12
+version: 0.1.13
+
+0.1.13 — RECUPERO DELLE RICERCHE INTERROTTE E STORICO AGGIORNATO
+  Le sessioni non più attive vengono classificate come INTERROTTE; lo storico
+  segue l'ultimo aggiornamento e l'indice conserva la motivazione della ricerca.
 
 0.1.12 — IL LIMITE WEB NON BLOCCA NUOVE RICERCHE
   Se tutte le ricerche presenti sono ancora in lavorazione, consente comunque
@@ -216,12 +220,15 @@ class RicercatoreWeb:
                             "avviata": False, "stato": "INTERROTTA",
                             "iniziata_il": timestamp, "conclusa_il": "",
                             "motivazione": "", "domande": "", "utilizzo": "",
+                            "ultimo_aggiornamento": timestamp,
                             "stanza": "Biblioteca", "pensieri": [],
                             "ricerche": [], "risultati": [], "pagine": [],
                             "osservazioni": [], "ultimo_evento": "",
                         }
                         sessioni[session_id] = sessione
                     sessione["ultimo_evento"] = evento
+                    if timestamp:
+                        sessione["ultimo_aggiornamento"] = timestamp
                     if evento == "RICERCA_AVVIATA":
                         sessione["avviata"] = True
                         sessione["iniziata_il"] = timestamp or sessione["iniziata_il"]
@@ -309,9 +316,18 @@ class RicercatoreWeb:
                         sessione["conclusa_il"] = timestamp
                         sessione["motivo_conclusione"] = self._testo(dati.get("motivo"), 1000)
             risultati = [voce for voce in sessioni.values() if voce.get("avviata")]
+            id_sessione_attiva = str(
+                (self._sessione or {}).get("id") or ""
+            ) if (self._sessione or {}).get("stato") == "IN_CORSO" else ""
             for voce in risultati:
                 voce.pop("avviata", None)
-            risultati.sort(key=lambda voce: str(voce.get("iniziata_il") or ""))
+                if voce.get("id") == id_sessione_attiva:
+                    voce["stato"] = "IN_CORSO"
+                elif voce.get("ultimo_evento") != "RICERCA_CONCLUSA":
+                    voce["stato"] = "INTERROTTA"
+            risultati.sort(
+                key=lambda voce: str(voce.get("ultimo_aggiornamento") or voce.get("iniziata_il") or "")
+            )
             self._cache_storico = risultati[::-1]
             self._firma_storico = firma_archivio
             return self._cache_storico[:massimo]
@@ -339,7 +355,8 @@ class RicercatoreWeb:
                     voce = indice.setdefault(ricerca_id, {
                         "ricerca_id": ricerca_id, "session_ids": set(),
                         "stato": "INTERROTTA", "iniziata_il": "",
-                        "ultimo_aggiornamento": "", "ricerche": 0,
+                        "ultimo_aggiornamento": "", "ultimo_evento": "",
+                        "motivazione": "", "ricerche": 0,
                         "risultati": 0, "pagine_consultate": 0,
                         "informazioni_valide": 0, "caratteri_validi": 0,
                         "osservazioni": 0, "pensieri": 0,
@@ -351,8 +368,13 @@ class RicercatoreWeb:
                             voce["iniziata_il"] = timestamp
                         if timestamp > voce["ultimo_aggiornamento"]:
                             voce["ultimo_aggiornamento"] = timestamp
+                    voce["ultimo_evento"] = evento
                     if evento == "RICERCA_AVVIATA":
-                        voce["stato"] = "IN_CORSO"
+                        voce["motivazione"] = self._testo(dati.get("motivazione"), 2000)
+                    elif evento == "PENSIERO_AGGIORNATO":
+                        motivazione = self._testo(dati.get("motivazione"), 2000)
+                        if motivazione:
+                            voce["motivazione"] = motivazione
                     elif evento == "RICERCA_CONCLUSA":
                         voce["stato"] = "CONCLUSA"
                     elif evento == "RICERCA_ESEGUITA":
@@ -373,6 +395,29 @@ class RicercatoreWeb:
                         voce["pensieri"] += 1
         except FileNotFoundError:
             return {}
+        sessione_attiva = self._sessione or {}
+        id_sessione_attiva = (
+            str(sessione_attiva.get("id") or "")
+            if sessione_attiva.get("stato") == "IN_CORSO" else ""
+        )
+        ricerca_attiva = str(
+            sessione_attiva.get("ricerca_id") or sessione_attiva.get("id") or ""
+        )
+        for ricerca_id, voce in indice.items():
+            ultimo_session_id = ""
+            # L'ultimo evento della ricerca identifica la sessione più recente.
+            # Il confronto con la sessione in memoria distingue il lavoro vivo
+            # da quello rimasto aperto nel JSONL dopo un arresto anomalo.
+            for session_id in voce.get("session_ids") or ():
+                if session_id == id_sessione_attiva and ricerca_id == ricerca_attiva:
+                    ultimo_session_id = session_id
+                    break
+            if ultimo_session_id:
+                voce["stato"] = "IN_CORSO"
+            elif voce.get("ultimo_evento") == "RICERCA_CONCLUSA":
+                voce["stato"] = "CONCLUSA"
+            else:
+                voce["stato"] = "INTERROTTA"
         return indice
 
     def _punteggio_conservazione_ricerca(self, voce: dict[str, Any]) -> int:
@@ -479,6 +524,7 @@ class RicercatoreWeb:
                     "id": ricerca_id, "ricerca_id": ricerca_id,
                     "stato": sessione.get("stato", "INTERROTTA"),
                     "iniziata_il": sessione.get("iniziata_il", ""),
+                    "ultimo_aggiornamento": sessione.get("ultimo_aggiornamento", sessione.get("iniziata_il", "")),
                     "conclusa_il": sessione.get("conclusa_il", ""),
                     "motivazione": sessione.get("motivazione", ""),
                     "domande": sessione.get("domande", ""),
@@ -490,7 +536,12 @@ class RicercatoreWeb:
                 }
                 ricerche[ricerca_id] = ricerca
             ricerca["stato"] = sessione.get("stato", ricerca["stato"])
-            ricerca["conclusa_il"] = sessione.get("conclusa_il") or ricerca["conclusa_il"]
+            # La sessione più recente determina l'eventuale conclusione:
+            # una ripresa in corso deve azzerare la vecchia data di chiusura.
+            ricerca["conclusa_il"] = sessione.get("conclusa_il", "")
+            ricerca["ultimo_aggiornamento"] = sessione.get(
+                "ultimo_aggiornamento", sessione.get("iniziata_il", "")
+            )
             ricerca["motivazione"] = sessione.get("motivazione") or ricerca["motivazione"]
             ricerca["domande"] = sessione.get("domande") or ricerca["domande"]
             ricerca["utilizzo"] = sessione.get("utilizzo") or ricerca["utilizzo"]
@@ -518,7 +569,10 @@ class RicercatoreWeb:
             ):
                 ricerca["iniziata_il"] = sessione["iniziata_il"]
         risultati = list(ricerche.values())
-        risultati.sort(key=lambda voce: str(voce.get("iniziata_il") or ""), reverse=True)
+        risultati.sort(
+            key=lambda voce: str(voce.get("ultimo_aggiornamento") or voce.get("iniziata_il") or ""),
+            reverse=True,
+        )
         try:
             massimo = max(1, min(int(limite), 100))
         except (TypeError, ValueError):

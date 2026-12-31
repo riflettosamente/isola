@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.6
+version: 1.9.7
+
+1.9.7 — FONTI E RIFERIMENTI ALLINEATI ALLE PAGINE LETTE
+  Le pagine registrate entrano nell'elenco anche se assenti dai risultati;
+  lo stato esplicito di lettura prevale sullo stato della fonte di ricerca.
 
 1.9.4 — CORREZIONE DEI CARATTERI DI A CAPO
   Usa newline reali tra i campi e converte i newline in HTML per la vista espansa.
@@ -4739,13 +4743,15 @@ class FinestraQt(QMainWindow):
 
         pagine = list(stato.get("pagine") or [])
         fonti = list(stato.get("risultati") or stato.get("fonti") or [])
-        url_consultati = set()
+        stati_pagine = {}
         for pagina in pagine:
-            if str(pagina.get("stato") or "").upper() == "CONSULTATA":
-                for campo in ("url", "url_richiesto"):
-                    chiave = _chiave_fonte(pagina.get(campo))
-                    if chiave:
-                        url_consultati.add(chiave)
+            if not isinstance(pagina, dict):
+                continue
+            stato_pagina = str(pagina.get("stato") or "").upper()
+            for campo in ("url", "url_richiesto"):
+                chiave = _chiave_fonte(pagina.get(campo))
+                if chiave:
+                    stati_pagine[chiave] = stato_pagina
         fonti_uniche = {}
         for fonte in fonti:
             if not isinstance(fonte, dict):
@@ -4761,6 +4767,28 @@ class FinestraQt(QMainWindow):
                 for campo in ("titolo", "snippet", "query"):
                     if not precedente.get(campo) and fonte.get(campo):
                         precedente[campo] = fonte[campo]
+        # Le pagine lette sono fonti a tutti gli effetti, anche quando il
+        # motore di ricerca non aveva restituito una voce corrispondente.
+        for pagina in pagine:
+            if not isinstance(pagina, dict):
+                continue
+            url_pagina = str(pagina.get("url") or pagina.get("url_richiesto") or "").strip()
+            chiave = _chiave_fonte(url_pagina)
+            if not chiave:
+                continue
+            fonte = fonti_uniche.setdefault(chiave, {})
+            for campo_pagina, campo_fonte in (("titolo", "titolo"),):
+                if pagina.get(campo_pagina) and not fonte.get(campo_fonte):
+                    fonte[campo_fonte] = pagina[campo_pagina]
+            if not fonte.get("snippet"):
+                fonte["snippet"] = (
+                    pagina.get("informazione_valida")
+                    or pagina.get("motivo_visita")
+                    or ""
+                )
+            fonte.setdefault("url", url_pagina)
+            fonte["stato_pagina"] = str(pagina.get("stato") or "").upper()
+
         consultate_html = []
         trovate_html = []
         for chiave, fonte in fonti_uniche.items():
@@ -4770,7 +4798,15 @@ class FinestraQt(QMainWindow):
             titolo = html.escape(titolo_testo)
             snippet = _testo_esplorazione(fonte.get("snippet") or "")
             query = _testo_esplorazione(fonte.get("query") or "")
-            stato_fonte = "CONSULTATA" if chiave in url_consultati or str(fonte.get("stato") or "").upper() == "CONSULTATA" else "TROVATA_NON_APERTA"
+            stato_pagina = stati_pagine.get(chiave) or str(fonte.get("stato_pagina") or "").upper()
+            if stato_pagina:
+                stato_fonte = "CONSULTATA" if stato_pagina == "CONSULTATA" else "TROVATA_NON_APERTA"
+            else:
+                stato_fonte = (
+                    "CONSULTATA"
+                    if str(fonte.get("stato") or "").upper() == "CONSULTATA"
+                    else "TROVATA_NON_APERTA"
+                )
             voce_html = (
                 f"<div style='margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #2a323c'>"
                 f"<a href='{url}' style='color:#e3e7ea;text-decoration:none;font-weight:600'>{titolo}</a>"
