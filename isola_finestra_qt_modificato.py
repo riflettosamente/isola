@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.8.95
+version: 1.8.96
+
+1.8.96 — CORREZIONE SINTASSI LINK HTML IN ESPLORAZIONE
+  Gli attributi href dei collegamenti a pagine e immagini usano apici singoli,
+  evitando escape non validi nelle f-string Python.
 
 1.8.95 — DIARIO IN FLUSSO ED ESPLORAZIONE VALUTATA DA ISOLA
   Il Diario mostra i pensieri come testo continuo; Esplorazione ordina
@@ -4418,7 +4422,7 @@ class FinestraQt(QMainWindow):
                 "<div style='margin:0 0 18px;padding:0 0 14px;border-bottom:1px solid #46515c'>"
                 f"<p style='margin:0 0 4px;color:#d7a34a;font-weight:600'>{intestazione} · {indice}</p>"
                 f"<h3 style='margin:0 0 5px;color:#e3e7ea'>{nome}</h3>"
-                + (f"<p style='margin:0 0 10px'><a href=\\"{url}\\">{url}</a></p>" if url else "")
+                + (f"<p style='margin:0 0 10px'><a href='{url}'>{url}</a></p>" if url else "")
                 + "<p style='margin:0 0 3px;color:#aab4bd;font-size:small'>MOTIVO DELLA VISITA</p>"
                 + f"<p style='margin:0 0 10px;color:#e3e7ea'>{motivo or 'Non registrato'}</p>"
                 + "<p style='margin:0 0 3px;color:#aab4bd;font-size:small'>INFORMAZIONE RITENUTA VALIDA</p>"
@@ -4433,14 +4437,14 @@ class FinestraQt(QMainWindow):
                 descrizione_immagine = html.escape(str(immagine.get("alt") or immagine.get("caption") or immagine.get("url") or ""))
                 parti.append(
                     f"<p style='margin:0 0 10px 12px;color:#aab4bd'><b>Immagine {html.escape(etichetta_img)}</b>: "
-                    f"<a href=\\"{url_immagine}\\">{descrizione_immagine}</a></p>"
+                    f"<a href='{url_immagine}'>{descrizione_immagine}</a></p>"
                 )
         for indice, osservazione in enumerate(stato.get("osservazioni") or [], 1):
             url = html.escape(str(osservazione.get("url") or ""), quote=True)
             descrizione = html.escape(str(osservazione.get("descrizione") or ""))
             parti.append(
                 f"<p style='margin:0 0 12px;color:#aab4bd'>Osservazione visiva {indice}: "
-                f"<a href=\\"{url}\\">immagine originale</a><br>{descrizione}</p>"
+                f"<a href='{url}'>immagine originale</a><br>{descrizione}</p>"
             )
         self.ricerca_esplorazione.setHtml(
             "".join(parti) if parti else
