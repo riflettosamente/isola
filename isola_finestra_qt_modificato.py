@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.5
+version: 1.9.6
 
 1.9.4 — CORREZIONE DEI CARATTERI DI A CAPO
   Usa newline reali tra i campi e converte i newline in HTML per la vista espansa.
@@ -4580,6 +4580,11 @@ class FinestraQt(QMainWindow):
             if len(anteprima) > 150:
                 anteprima = anteprima[:147].rstrip() + "…"
             freccia = "▾" if aperto else "▸"
+            numero_sessione = pensiero.get("sessione_numero")
+            etichetta_sessione = (
+                f" · SESSIONE {html.escape(str(numero_sessione))}"
+                if pensiero.get("inizio_sessione") and numero_sessione else ""
+            )
             contenuto = (
                 f"<div style='padding:9px 11px;color:#e3e7ea;line-height:1.3'>"
                 f"{testo_html}</div>"
@@ -4594,7 +4599,7 @@ class FinestraQt(QMainWindow):
                 "<tr><td style='padding:8px 11px;border-bottom:1px solid #394957;'>"
                 f"<a href='isola-pensiero:{indice}' "
                 "style='color:#e5ad55;text-decoration:none;font-weight:600;'>"
-                f"{freccia} &nbsp; {html.escape(ora)}</a>"
+                f"{freccia} &nbsp; {html.escape(ora)}{etichetta_sessione}</a>"
                 "</td></tr><tr><td>"
                 f"{contenuto}</td></tr></table>"
             )

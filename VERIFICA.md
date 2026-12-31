@@ -1,6 +1,6 @@
 # VERIFICA — Stato aggiornato (31-12-2026)
 
-**Snapshot sorgenti:** Passaggio 239, ricerche Web persistenti e Fonti e Riferimenti.
+**Snapshot sorgenti:** Passaggio 240, confini visibili tra sessioni di ricerca persistenti.
 **Ultimo passaggio codice:** Passaggio 237.
 
 ## Passaggio 237 — correzione formattazione dei pensieri espansi (31-12-2026)
@@ -38360,3 +38360,12 @@ La UI mostra nel selettore le ricerche persistenti aggregate. Diario ed Esploraz
 File e versioni: `isola_ricercatore.py` 0.1.9; `isola_customtkinter.pyw` 1.8.91; `isola_conversazione.py` 0.5.75; `isola_finestra_qt_modificato.py` 1.9.5; `ANALISI_riutilizzo_cervello.txt` 4.139.0.
 
 Controlli statici testuali previsti: separazione degli ID, fallback legacy, append-only, aggregazione cronologica, strumenti e allowlist AFK, prompt di scelta semantica, gate Biblioteca, popolamento dei tre pannelli fonti, escape HTML e documentazione. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6/LM Studio.
+
+
+## PASSAGGIO 240 — CONFINE VISIBILE TRA SESSIONI DELLA STESSA RICERCA (31-12-2026)
+
+La cronologia cumulativa conserva ora il confine tra le sessioni che appartengono alla stessa ricerca persistente. Ogni riflessione porta l'identificativo e il progressivo della sessione; la prima riflessione di ciascuna sessione viene marcata come inizio sessione. La sessione corrente riceve lo stesso marcatore anche quando riprende una ricerca precedente. Nel Diario Web la prima scheda di ogni sessione mostra l'etichetta SESSIONE N, mantenendo l'ordine e i timestamp originali.
+
+File e versioni: `isola_ricercatore.py` 0.1.10; `isola_finestra_qt_modificato.py` 1.9.6; `ANALISI_riutilizzo_cervello.txt` 4.140.0.
+
+Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, `ast.parse`, test automatici, UI o runtime Windows/PySide6/LM Studio.

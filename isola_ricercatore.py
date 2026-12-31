@@ -1,5 +1,5 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.9
+version: 0.1.10
 
 0.1.8 — RICOSTRUZIONE IN SOLA LETTURA DELLO STORICO
   Le sessioni vengono ricomposte dagli eventi JSONL senza ripristinare
@@ -103,8 +103,10 @@ class RicercatoreWeb:
             if self._sessione and self._sessione.get("stato") == "IN_CORSO":
                 raise RuntimeError("Esiste già una ricerca web in corso.")
             id_ricerca = str(ricerca_id or uuid.uuid4().hex)
+            id_sessione = uuid.uuid4().hex
+            numero_sessione = len((ricerca_precedente or {}).get("sessioni") or []) + 1
             self._sessione = {
-                "id": uuid.uuid4().hex,
+                "id": id_sessione,
                 "ricerca_id": id_ricerca,
                 "stato": "IN_CORSO",
                 "iniziata_il": self._ora(),
@@ -118,6 +120,9 @@ class RicercatoreWeb:
                     "motivazione": motivazione,
                     "domande": self._testo(domande, 3000),
                     "utilizzo": self._testo(utilizzo, 2000),
+                    "sessione_id": id_sessione,
+                    "sessione_numero": numero_sessione,
+                    "inizio_sessione": True,
                 }],
                 "ricerche": list((ricerca_precedente or {}).get("ricerche") or []),
                 "risultati": list((ricerca_precedente or {}).get("risultati") or []),
@@ -331,7 +336,15 @@ class RicercatoreWeb:
             ricerca["domande"] = sessione.get("domande") or ricerca["domande"]
             ricerca["utilizzo"] = sessione.get("utilizzo") or ricerca["utilizzo"]
             ricerca["ultimo_evento"] = sessione.get("ultimo_evento") or ricerca["ultimo_evento"]
-            ricerca["pensieri"].extend(sessione.get("pensieri") or [])
+            numero_sessione = len(ricerca["sessioni"]) + 1
+            pensieri_sessione = []
+            for indice_pensiero, pensiero in enumerate(sessione.get("pensieri") or []):
+                voce_pensiero = dict(pensiero)
+                voce_pensiero["sessione_id"] = sessione.get("id")
+                voce_pensiero["sessione_numero"] = numero_sessione
+                voce_pensiero["inizio_sessione"] = indice_pensiero == 0
+                pensieri_sessione.append(voce_pensiero)
+            ricerca["pensieri"].extend(pensieri_sessione)
             ricerca["ricerche"].extend(sessione.get("ricerche") or [])
             ricerca["risultati"].extend(sessione.get("risultati") or [])
             ricerca["pagine"].extend(sessione.get("pagine") or [])
