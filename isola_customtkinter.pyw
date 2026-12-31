@@ -3321,20 +3321,24 @@ class CicloPonte:
                                         "Interrotta perché Emi è tornato."
                                     )
                                 return
+                            conclusione_esplicita = (
+                                stato_ricerca.get("stato") == "CONCLUSA"
+                                and stato_ricerca.get("ultimo_evento") == "RICERCA_CONCLUSA"
+                            )
                             if stato_ricerca.get("stato") == "IN_CORSO":
                                 ricercatore.concludi(
-                                    "Sessione terminata senza conclusione esplicita di Isola."
+                                    "Sessione chiusa dal runtime senza conclusione esplicita di Isola."
                                 )
+                                stato_finale = "ricerca terminata senza conclusione esplicita"
                                 stato_ricerca = ricercatore.snapshot()
                             completata = bool(
-                                esito_ricerca.get("eseguito")
-                                and stato_ricerca.get("stato") == "CONCLUSA"
+                                esito_ricerca.get("eseguito") and conclusione_esplicita
                             )
-                            if not completata:
+                            if not completata and stato_finale == "attività completata":
                                 stato_finale = (
                                     "ricerca conclusa senza risposta"
-                                    if stato_ricerca.get("stato") == "CONCLUSA"
-                                    else "attività non completata"
+                                    if conclusione_esplicita
+                                    else "ricerca terminata senza conclusione esplicita"
                                 )
                         finally:
                             stato_ricerca = ricercatore.snapshot()
@@ -4119,6 +4123,11 @@ def costruisci(
 
         def _concludi_ricerca_web(motivo: str = "") -> str:
             ctrl = _controllore_ricerca_ref.get("value")
+            sessione_attiva = (
+                _ricercatore_web.snapshot().get("stato") == "IN_CORSO"
+            )
+            if not sessione_attiva:
+                return "Non esiste una sessione Ricerca Web attiva da concludere."
             try:
                 stato = _ricercatore_web.concludi(motivo)
                 return json.dumps(stato, ensure_ascii=False)
@@ -4126,9 +4135,10 @@ def costruisci(
                 LOGGER.exception("Conclusione della sessione Ricerca Web non riuscita")
                 return f"Conclusione della ricerca non riuscita: {type(errore).__name__}: {errore}"
             finally:
-                # Lo standby dei Pensieri deve terminare anche se l'append
-                # conclusivo fallisce o la sessione risulta già chiusa.
-                if ctrl is not None:
+                # Rilascia soltanto il contesto che questa sessione aveva
+                # effettivamente acquisito: una chiamata fuori sessione non
+                # deve poter liberare il contesto esclusivo di un altro lavoro.
+                if ctrl is not None and sessione_attiva:
                     try:
                         ctrl.esci_ricerca_web()
                     except Exception:
@@ -4163,7 +4173,10 @@ def costruisci(
             ("cerca_in_ricerca_web",
              "Esegue una ricerca all'interno della sessione attiva e registra "
              "Esegue una sola ricerca e restituisce un solo risultato candidato. "
-             "Valuta ciò che hai già consultato prima di formulare una nuova query.",
+             "Valuta ciò che hai già consultato prima di formulare una nuova query. "
+             "Dopo ogni pagina letta, usa il diario per registrare l'esito "
+             "(trovato, parziale, non trovato o non consultabile), cosa hai "
+             "effettivamente trovato, cosa manca e perché prosegui o ti fermi.",
              {"query": {"type": "string", "description": "Cosa vuoi cercare adesso."},
               "site_filter": {"type": "string", "description": "Un solo dominio, opzionale."},
               "depth": {"type": "integer", "description": "Ignorato: viene restituito un solo risultato per volta."}},
