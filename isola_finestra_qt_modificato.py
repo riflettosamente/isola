@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.9.1
+version: 1.9.2
+
+1.9.2 — FINESTRE ESPANDIBILI NEL DIARIO DI RICERCA
+  Ogni pensiero mostra orario e anteprima cliccabili; l’apertura rivela
+  il testo completo e resta associata alla sessione selezionata.
 
 1.9.1 — DIARIO DI RICERCA PIÙ COMPATTO
   Riduce interlinea e spaziatura tra i pensieri; compatta gli a capo
@@ -4359,6 +4363,9 @@ class FinestraQt(QMainWindow):
         sl.addWidget(etichetta)
         self.ricerca_pensieri = QTextBrowser()
         self.ricerca_pensieri.setOpenExternalLinks(False)
+        self.ricerca_pensieri.setOpenLinks(False)
+        self.ricerca_pensieri.anchorClicked.connect(
+            self._toggle_pensiero_ricerca_web)
         self.ricerca_pensieri.setPlaceholderText(
             "Qui vedrai svilupparsi il pensiero di Isola mentre esplora il Web.")
         sl.addWidget(self.ricerca_pensieri, 1)
@@ -4397,6 +4404,29 @@ class FinestraQt(QMainWindow):
         colonne.setStretchFactor(2, 2)
         layout.addWidget(colonne, 1)
         return pagina
+
+    def _toggle_pensiero_ricerca_web(self, url: Any) -> None:
+        """Espande o richiude il pensiero selezionato nel Diario Web."""
+        try:
+            riferimento = url.toString()
+            schema, separatore, indice_testo = riferimento.partition(":")
+            if schema != "isola-pensiero" or not separatore:
+                return
+            indice = int(indice_testo)
+            vista_id = str(getattr(self, "_vista_pensieri_ricerca_web", ""))
+            if not vista_id or indice < 0:
+                return
+            aperti = getattr(self, "_pensieri_ricerca_web_aperti", set())
+            chiave = (vista_id, indice)
+            if chiave in aperti:
+                aperti.remove(chiave)
+            else:
+                aperti.add(chiave)
+            self._pensieri_ricerca_web_aperti = aperti
+            self._firma_ricerca_web = None
+            self._aggiorna_ricerca_web()
+        except (AttributeError, TypeError, ValueError):
+            return
 
     def _aggiorna_ricerca_web(self) -> None:
         """Mostra la sessione selezionata senza confonderla con quella attiva."""
@@ -4510,13 +4540,15 @@ class FinestraQt(QMainWindow):
 
         import html
         pensieri_html = []
+        self._vista_pensieri_ricerca_web = vista_id
+        aperti = getattr(self, "_pensieri_ricerca_web_aperti", set())
         pensieri = stato.get("pensieri") or [{
             "timestamp": stato.get("iniziata_il", ""),
             "motivazione": stato.get("motivazione", ""),
             "domande": stato.get("domande", ""),
             "utilizzo": stato.get("utilizzo", ""),
         }]
-        for pensiero in pensieri:
+        for indice, pensiero in enumerate(pensieri):
             timestamp = str(pensiero.get("timestamp") or "").strip()
             ora = timestamp
             if timestamp:
@@ -4527,19 +4559,36 @@ class FinestraQt(QMainWindow):
                     ora = data_ora.strftime("%d/%m/%Y · %H:%M")
                 except (TypeError, ValueError, OverflowError):
                     ora = timestamp
-            testo = "\n".join(
+            testo = "\\n".join(
                 str(pensiero.get(campo) or "").strip()
                 for campo in ("motivazione", "domande", "utilizzo")
                 if str(pensiero.get(campo) or "").strip()
             )
             if not testo:
                 continue
-            testo_html = html.escape(testo).replace("\n", "<br>")
+            chiave = (vista_id, indice)
+            aperto = chiave in aperti
+            anteprima = " ".join(testo.split())
+            if len(anteprima) > 150:
+                anteprima = anteprima[:147].rstrip() + "…"
+            freccia = "▾" if aperto else "▸"
+            contenuto = (
+                f"<div style='padding:9px 11px;color:#e3e7ea;line-height:1.3'>"
+                f"{html.escape(testo).replace(chr(10), '<br>')}</div>"
+                if aperto else
+                f"<div style='padding:7px 11px;color:#aab5c0;line-height:1.3'>"
+                f"{html.escape(anteprima)}</div>"
+            )
             pensieri_html.append(
-                "<p style='margin:0 0 3px;color:#8996a2;font-size:small'>"
-                f"{html.escape(ora)}</p>"
-                f"<p style='margin:0 0 8px;color:#e3e7ea;line-height:1.3'>"
-                f"{testo_html}</p>"
+                "<table width='100%' cellspacing='0' cellpadding='0' "
+                "style='background:#263442;border:1px solid #394957;"
+                "border-radius:8px;margin:0 0 8px 0;'>"
+                "<tr><td style='padding:8px 11px;border-bottom:1px solid #394957;'>"
+                f"<a href='isola-pensiero:{indice}' "
+                "style='color:#e5ad55;text-decoration:none;font-weight:600;'>"
+                f"{freccia} &nbsp; {html.escape(ora)}</a>"
+                "</td></tr><tr><td>"
+                f"{contenuto}</td></tr></table>"
             )
         barra_pensieri = self.ricerca_pensieri.verticalScrollBar()
         posizione_precedente = barra_pensieri.value()
