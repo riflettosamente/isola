@@ -4533,8 +4533,15 @@ class FinestraQt(QMainWindow):
                     cache.pop(next(iter(cache)))
                 cache[url_testo] = (
                     "data:image/png;base64,"
-                    + base64.b64encode(miniatura_png).decode("ascii")
+                    + base64.b64encode(miniatura_png).decode("ascii"),
+                    miniatura.width(),
+                    miniatura.height(),
                 )
+                caricate = getattr(self, "_anteprime_caricate_ricerca_web", None)
+                if caricate is None:
+                    caricate = set()
+                    self._anteprime_caricate_ricerca_web = caricate
+                caricate.add(url_testo)
                 riuscita = True
             except Exception:
                 LOGGER.debug(
@@ -4544,11 +4551,11 @@ class FinestraQt(QMainWindow):
             finally:
                 getattr(self, "_richieste_anteprime_ricerca_web", set()).discard(chiave)
                 if not riuscita:
-                    errori = getattr(self, "_errori_anteprime_ricerca_web", {})
-                    if url_testo not in errori:
-                        while len(errori) >= 128:
-                            errori.pop(next(iter(errori)))
-                        errori[url_testo] = True
+                    errori = getattr(self, "_errori_anteprime_ricerca_web", None)
+                    if errori is None:
+                        errori = set()
+                        self._errori_anteprime_ricerca_web = errori
+                    errori.add(url_testo)
                 reply.deleteLater()
                 self._aggiorna_immagini_ricerca_web(
                     getattr(self, "_pagine_vista_ricerca_web", [])
@@ -4575,7 +4582,8 @@ class FinestraQt(QMainWindow):
                 immagini.append((url_testo, immagine))
         righe = []
         cache = getattr(self, "_cache_anteprime_ricerca_web", {})
-        errori = getattr(self, "_errori_anteprime_ricerca_web", {})
+        errori = getattr(self, "_errori_anteprime_ricerca_web", set())
+        caricate = getattr(self, "_anteprime_caricate_ricerca_web", set())
         richieste = getattr(self, "_richieste_anteprime_ricerca_web", set())
         celle = []
         for url_testo, immagine in immagini:
@@ -4592,13 +4600,19 @@ class FinestraQt(QMainWindow):
             anteprima = cache.get(url_testo)
             if anteprima:
                 # La cache contiene solo PNG già ridimensionati a 256 px.
+                sorgente, larghezza, altezza = anteprima
+                altezza_visibile = max(1, round(112 * altezza / max(1, larghezza)))
                 immagine_html = (
-                    f"<img src='{anteprima}' width='112' "
+                    f"<img src='{sorgente}' width='112' height='{altezza_visibile}' "
                     "style='vertical-align:middle'>"
                 )
             elif url_testo in errori:
                 immagine_html = (
                     "<div style='color:#e08a8a'>Anteprima non disponibile</div>"
+                )
+            elif url_testo in caricate:
+                immagine_html = (
+                    "<div style='color:#aab4bd'>Miniatura fuori dalla cache</div>"
                 )
             else:
                 avviata = self._richiedi_anteprima_immagine_web(url_testo)
