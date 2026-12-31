@@ -1,9 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.49.0
-Aggiunge l’eliminazione esplicita di un racconto tramite ID, limitata
-alla cartella del progetto nell’archivio di lavoro o nell’archivio storico.
+Versione 1.50.0
+Applica un tetto di 10 racconti complessivi. Prima di crearne uno nuovo,
+elimina definitivamente il progetto meno sviluppato tra quelli completati
+o archiviati, proteggendo bozze e lavorazioni ancora attive.
 
 Versione 1.48.0
 La scelta AFK può puntare un racconto preciso tramite ID; il contesto espone
@@ -128,7 +129,8 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.49.0"
+VERSIONE = "1.50.0"
+LIMITE_RACCONTI = 10
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
 })
@@ -999,6 +1001,67 @@ class ArchivioGiardino:
                 raise
             return {"id": identificativo, "note": len(pendenti), "timestamp": timestamp}
 
+    def _punteggio_conservazione_racconto(self, voce: dict[str, Any]) -> Optional[tuple[int, str]]:
+        """Stima il valore già presente senza chiamate al modello."""
+        identificativo = str(voce.get("id") or "").strip()
+        fase = str(voce.get("fase") or voce.get("stato") or "").strip().upper()
+        stato = str(voce.get("stato") or "").strip().upper()
+        if (
+            fase in {"INNESCO", "IDEAZIONE", "BOZZETTO", "SCRITTURA", "REVISIONE", "VALIDAZIONE", "PAUSA"}
+            or stato in {"IN_CORSO", "IN_PAUSA", "DA_RIPRENDERE"}
+            or not (voce.get("archiviato") or fase in {"COMPLETATO", "COMPLETO"})
+        ):
+            return None
+        try:
+            cartella = self._cartella_racconto(identificativo)
+            testi = {}
+            for nome in ("racconto.md", "ideazione.md", "innesco.md", "diario_lavoro.md"):
+                percorso = cartella / nome
+                testi[nome] = percorso.read_text(encoding="utf-8") if percorso.is_file() else ""
+            versioni = cartella / "versioni"
+            numero_versioni = sum(1 for p in versioni.glob("versione_*.md") if p.is_file()) if versioni.is_dir() else 0
+        except (OSError, ErroreGiardino, ValueError):
+            return None
+        fonti = voce.get("fonti_utilizzate")
+        numero_fonti = len(fonti) if isinstance(fonti, list) else 0
+        note = voce.get("note_emi")
+        numero_note = len(note) if isinstance(note, list) else 0
+        punteggio = (
+            len(testi["racconto.md"]) * 4
+            + len(testi["ideazione.md"]) * 2
+            + len(testi["innesco.md"])
+            + len(testi["diario_lavoro.md"]) // 2
+            + numero_versioni * 1200
+            + numero_fonti * 2500
+            + numero_note * 300
+            + (1000 if fase in {"COMPLETATO", "COMPLETO"} else 0)
+        )
+        aggiornato = str(voce.get("aggiornato_il") or voce.get("creato_il") or "")
+        return punteggio, aggiornato
+
+    @_sincronizzato
+    def _assicura_spazio_racconto(self) -> None:
+        """Mantiene il tetto prima della creazione, senza sacrificare lavori attivi."""
+        racconti = self.elenca_racconti(includi_archivio=True)
+        while len(racconti) >= LIMITE_RACCONTI:
+            candidati = []
+            for voce in racconti:
+                valutazione = self._punteggio_conservazione_racconto(voce)
+                if valutazione is not None:
+                    punteggio, aggiornato = valutazione
+                    candidati.append((punteggio, aggiornato, voce))
+            if not candidati:
+                raise ErroreGiardino(
+                    f"Limite di {LIMITE_RACCONTI} racconti raggiunto: nessun progetto completato o archiviato è eliminabile in sicurezza."
+                )
+            _, _, meno_rilevante = min(candidati, key=lambda x: (x[0], x[1]))
+            eliminato = self.elimina_racconto(str(meno_rilevante.get("id") or ""))
+            _LOGGER.info(
+                "Limite racconti: eliminato definitivamente il progetto meno sviluppato %s (%s).",
+                eliminato.get("id"), eliminato.get("titolo"),
+            )
+            racconti = self.elenca_racconti(includi_archivio=True)
+
     @_sincronizzato
     def crea_racconto(self, titolo: str) -> dict[str, str]:
         """Crea un progetto narrativo vuoto, pronto per l'ideazione."""
@@ -1006,6 +1069,7 @@ class ArchivioGiardino:
         nome = str(titolo or "").strip()
         if not nome:
             raise ValueError("Il titolo del racconto non può essere vuoto.")
+        self._assicura_spazio_racconto()
         identificativo = uuid.uuid4().hex[:12]
         cartella = self.in_lavorazione / f"{_slug(nome)}--{identificativo}"
         cartella.mkdir(parents=False, exist_ok=False)

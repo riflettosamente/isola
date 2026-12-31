@@ -1,6 +1,13 @@
-version: 4.140.0
+version: 4.141.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.140.0 — 31-12-2026
+Versione: 4.141.0 — 31-12-2026
+
+## Passaggio 241 — limite persistente e potatura deterministica di racconti e ricerche (31-12-2026)
+
+- `isola_giardino.py` 1.50.0 introduce `LIMITE_RACCONTI = 10` e applica il limite nel punto comune di creazione, quindi anche ai racconti provenienti da suggestioni e proposte AFK. Il conteggio comprende entrambe le radici dell'archivio. La funzione di selezione considera candidabili solo racconti completati o archiviati e protegge le fasi attive e PAUSA. Il punteggio usa esclusivamente metadati e file locali già presenti: lunghezza del manoscritto, dossier, diario, versioni, fonti e note. Il candidato col punteggio più basso, a parità quello meno aggiornato, viene eliminato con la funzione di cancellazione esistente.
+- `isola_ricercatore.py` 0.1.11 applica il limite di 10 all'avvio di una ricerca nuova, non alla ripresa di una ricerca persistente. L'indice completo viene costruito in streaming sul JSONL, indipendentemente dal limite di sessioni usato dalla UI. Il punteggio premia informazioni valide, pagine consultate, osservazioni, risultati, pensieri e sessioni. La cancellazione riscrive il file in un temporaneo nella stessa directory, esegue flush/fsync e sostituzione atomica; elimina solo record della ricerca selezionata e invalida la cache. Le ricerche ancora in lavorazione sono protette.
+- Nessuna chiamata a Gemma4 per il ranking, nessun archivio aggiuntivo, nessuna migrazione. La cancellazione è definitiva. Se non esiste un candidato sicuro, la nuova creazione fallisce senza superare il limite e senza cancellare elementi protetti.
+- Verifiche statiche e refetch GitHub `main`; nessuna esecuzione di `py_compile`, `ast.parse`, test automatici o runtime Windows/LM Studio.
 
 ## Passaggio 240 — confine visibile tra sessioni della stessa ricerca (31-12-2026)
 

@@ -1,5 +1,10 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.10
+version: 0.1.11
+
+0.1.11 — LIMITE DI DIECI RICERCHE CON POTATURA DETERMINISTICA
+  Prima di iniziare una nuova ricerca, mantiene al massimo dieci ricerche
+  persistenti. Elimina dal JSONL tutti gli eventi della ricerca meno utile,
+  preservando quella ancora in lavorazione e le informazioni delle altre.
 
 0.1.8 — RICOSTRUZIONE IN SOLA LETTURA DELLO STORICO
   Le sessioni vengono ricomposte dagli eventi JSONL senza ripristinare
@@ -35,7 +40,9 @@ né migrare i record storici.
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -102,6 +109,8 @@ class RicercatoreWeb:
         with self._lock:
             if self._sessione and self._sessione.get("stato") == "IN_CORSO":
                 raise RuntimeError("Esiste già una ricerca web in corso.")
+            if not ricerca_id:
+                self._assicura_spazio_ricerca()
             id_ricerca = str(ricerca_id or uuid.uuid4().hex)
             id_sessione = uuid.uuid4().hex
             numero_sessione = len((ricerca_precedente or {}).get("sessioni") or []) + 1
@@ -307,6 +316,155 @@ class RicercatoreWeb:
             return self._cache_storico[:massimo]
         except OSError:
             return []
+
+    def _indice_ricerche_completo(self) -> dict[str, dict[str, Any]]:
+        """Conta e valuta tutte le ricerche direttamente dal JSONL, senza limiti di storico."""
+        indice: dict[str, dict[str, Any]] = {}
+        try:
+            with self.archivio.open("r", encoding="utf-8") as file:
+                for riga in file:
+                    try:
+                        record = json.loads(riga)
+                    except (json.JSONDecodeError, TypeError):
+                        continue
+                    if not isinstance(record, dict) or record.get("record_type") != "ricerca_web_event":
+                        continue
+                    session_id = self._testo(record.get("session_id"), 128)
+                    ricerca_id = self._testo(record.get("ricerca_id"), 128) or session_id
+                    evento = self._testo(record.get("event_type"), 80)
+                    dati = record.get("data")
+                    if not ricerca_id or not session_id or not isinstance(dati, dict):
+                        continue
+                    voce = indice.setdefault(ricerca_id, {
+                        "ricerca_id": ricerca_id, "session_ids": set(),
+                        "stato": "INTERROTTA", "iniziata_il": "",
+                        "ultimo_aggiornamento": "", "ricerche": 0,
+                        "risultati": 0, "pagine_consultate": 0,
+                        "informazioni_valide": 0, "caratteri_validi": 0,
+                        "osservazioni": 0, "pensieri": 0,
+                    })
+                    voce["session_ids"].add(session_id)
+                    timestamp = self._testo(record.get("timestamp"), 80)
+                    if timestamp:
+                        if not voce["iniziata_il"] or timestamp < voce["iniziata_il"]:
+                            voce["iniziata_il"] = timestamp
+                        if timestamp > voce["ultimo_aggiornamento"]:
+                            voce["ultimo_aggiornamento"] = timestamp
+                    if evento == "RICERCA_AVVIATA":
+                        voce["stato"] = "IN_CORSO"
+                    elif evento == "RICERCA_CONCLUSA":
+                        voce["stato"] = "CONCLUSA"
+                    elif evento == "RICERCA_ESEGUITA":
+                        voce["ricerche"] += 1
+                        fonti = dati.get("fonti")
+                        if isinstance(fonti, list):
+                            voce["risultati"] += len(fonti)
+                    elif evento == "PAGINA_LETTA" and str(dati.get("stato") or "").upper() == "CONSULTATA":
+                        voce["pagine_consultate"] += 1
+                    elif evento == "PAGINA_VALUTATA":
+                        informazione = self._testo(dati.get("informazione_valida"), 6000)
+                        if informazione:
+                            voce["informazioni_valide"] += 1
+                            voce["caratteri_validi"] += len(informazione)
+                    elif evento == "IMMAGINE_ANALIZZATA":
+                        voce["osservazioni"] += 1
+                    elif evento == "PENSIERO_AGGIORNATO":
+                        voce["pensieri"] += 1
+        except FileNotFoundError:
+            return {}
+        return indice
+
+    def _punteggio_conservazione_ricerca(self, voce: dict[str, Any]) -> int:
+        """Premia soprattutto informazioni validate e pagine realmente consultate."""
+        return (
+            int(voce.get("informazioni_valide") or 0) * 5000
+            + int(voce.get("caratteri_validi") or 0)
+            + int(voce.get("pagine_consultate") or 0) * 1000
+            + int(voce.get("osservazioni") or 0) * 500
+            + int(voce.get("risultati") or 0) * 100
+            + int(voce.get("pensieri") or 0) * 50
+            + int(voce.get("ricerche") or 0) * 100
+            + len(voce.get("session_ids") or []) * 200
+        )
+
+    def elimina_ricerca(self, ricerca_id: str) -> dict[str, Any]:
+        """Rimuove definitivamente dal JSONL tutti gli eventi di una ricerca."""
+        identificativo = self._testo(ricerca_id, 128)
+        if not identificativo:
+            raise ValueError("Identificativo della ricerca non valido.")
+        with self._lock:
+            indice = self._indice_ricerche_completo()
+            voce = indice.get(identificativo)
+            if voce is None:
+                raise FileNotFoundError("La ricerca da eliminare non esiste nell'archivio.")
+            if voce.get("stato") == "IN_CORSO" or (
+                self._sessione
+                and self._sessione.get("stato") == "IN_CORSO"
+                and str(self._sessione.get("ricerca_id") or self._sessione.get("id")) == identificativo
+            ):
+                raise RuntimeError("La ricerca è ancora in lavorazione e non può essere eliminata.")
+            session_ids = set(voce.get("session_ids") or ())
+            self.archivio.parent.mkdir(parents=True, exist_ok=True)
+            fd, temporaneo = tempfile.mkstemp(
+                prefix=self.archivio.name + ".", suffix=".tmp",
+                dir=str(self.archivio.parent),
+            )
+            rimossi = 0
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as destinazione:
+                    with self.archivio.open("r", encoding="utf-8") as origine:
+                        for riga in origine:
+                            try:
+                                record = json.loads(riga)
+                            except (json.JSONDecodeError, TypeError):
+                                record = None
+                            if isinstance(record, dict) and record.get("record_type") == "ricerca_web_event":
+                                record_ricerca = self._testo(record.get("ricerca_id"), 128)
+                                record_sessione = self._testo(record.get("session_id"), 128)
+                                if record_ricerca == identificativo or (
+                                    not record_ricerca and record_sessione in session_ids
+                                ):
+                                    rimossi += 1
+                                    continue
+                            destinazione.write(riga)
+                    destinazione.flush()
+                    os.fsync(destinazione.fileno())
+                os.replace(temporaneo, self.archivio)
+            except Exception:
+                try:
+                    os.unlink(temporaneo)
+                except OSError:
+                    pass
+                raise
+            self._firma_storico = None
+            self._cache_storico = []
+            return {
+                "ricerca_id": identificativo,
+                "eventi_eliminati": rimossi,
+                "titolo": str(voce.get("motivazione") or ""),
+            }
+
+    def _assicura_spazio_ricerca(self) -> None:
+        """Mantiene al massimo dieci ricerche prima di crearne una nuova."""
+        indice = self._indice_ricerche_completo()
+        while len(indice) >= 10:
+            candidati = [
+                voce for voce in indice.values()
+                if voce.get("stato") != "IN_CORSO"
+            ]
+            if not candidati:
+                raise RuntimeError(
+                    "Limite di 10 ricerche raggiunto: tutte le ricerche sono ancora in lavorazione."
+                )
+            meno_rilevante = min(
+                candidati,
+                key=lambda voce: (
+                    self._punteggio_conservazione_ricerca(voce),
+                    str(voce.get("ultimo_aggiornamento") or ""),
+                ),
+            )
+            self.elimina_ricerca(str(meno_rilevante["ricerca_id"]))
+            indice = self._indice_ricerche_completo()
 
     def storico(self, limite: int = 15) -> list[dict[str, Any]]:
         """Restituisce le ricerche persistenti, aggregando le sessioni collegate."""
