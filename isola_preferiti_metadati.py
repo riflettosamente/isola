@@ -39,7 +39,7 @@ def _esito_accesso(url: str, risultato: str) -> dict[str, Any]:
                 "messaggio": "Il dominio è raggiungibile, ma la pagina non contiene testo sufficiente da cui ricavare i metadati."}
     return {"ok": True, "contenuto": testo[:12000]}
 
-def compila_metadati_sito(url: str, visione_web: Any, llm: Any) -> dict[str, Any]:
+def compila_metadati_sito(url: str, visione_web: Any, llm: Any, ricercatore_web: Any = None) -> dict[str, Any]:
     """Legge la pagina e genera suggerimenti verificabili; non scrive nell'archivio."""
     indirizzo = str(url or "").strip()
     parti = urlsplit(indirizzo if "://" in indirizzo else "https://" + indirizzo)
@@ -65,6 +65,14 @@ def compila_metadati_sito(url: str, visione_web: Any, llm: Any) -> dict[str, Any
                     "messaggio": f"Isola non riesce a risolvere il dominio {parti.hostname}."}
         except OSError:
             pass
+    if ricercatore_web is not None:
+        try:
+            fonte = ricercatore_web.fonte_da_evitare(indirizzo)
+        except Exception:
+            fonte = None
+        if fonte:
+            codice = fonte.get("stato_http") or 403
+            return _esito_accesso(indirizzo, f"HTTP {codice}")
     try:
         risultato = visione_web.read_web_page(indirizzo, max_chars=12000)
     except Exception as errore:
