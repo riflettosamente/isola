@@ -6346,4 +6346,4 @@ Conversazione memorizza in una LRU di otto inventari la rappresentazione testual
 
 File/versioni: isola_giardino.py 1.51.0; isola_finestra_qt_modificato.py 1.13.4; isola_strumento_memoria_visiva.py 0.7.7; isola_conversazione.py 0.5.88.
 
-Verifica statica testuale delle sostituzioni e controllo del diff. Non eseguiti py_compile, test automatici, benchmark su archivio reale, UI o runtime Windows/PySide6/LM Studio.
+Verifica statica testuale delle sostituzioni e controllo del diff; ast.parse dei blocchi modificati. Test sintetici isolati confermano ordine e invalidazione della cache Giardino, riuso SHA-256 con firma invariata e ricalcolo forzato, nonché hit LRU e conservazione dei parametri dei ritratti. Non eseguiti py_compile dei moduli completi, test integrati, benchmark su archivio reale, UI o runtime Windows/PySide6/LM Studio.
