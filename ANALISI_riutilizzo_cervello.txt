@@ -1,6 +1,11 @@
-version: 4.161.0
+version: 4.162.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.161.0 — 01-01-2027
+Versione: 4.162.0 — 01-01-2027
+
+## Passaggio 263 — correzione costanti mancanti nel tema Qt del GdP
+
+- `isola_finestra_qt_modificato.py` 1.12.2 definisce i colori `QT_PERICOLO` e `QT_PERICOLO_BG` e la famiglia `FONT_SERIF` / `_FAM_SERIF` richiesti dal QSS integrato al Passaggio 262.
+- Risolto il NameError in fase di importazione; nessuna modifica alle funzioni o ai dati del GdP.
 
 ## Passaggio 262 — integrazione del layout Lovable nel Giardino delle Possibilità
 

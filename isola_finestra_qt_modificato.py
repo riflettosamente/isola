@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.12.1
+version: 1.12.2
+
+1.12.2 — CORREZIONE COSTANTI DEL TEMA GdP
+  Definisce i colori per i comandi pericolosi e la famiglia serif introdotti
+  dal layout Lovable, prima della costruzione del QSS.
 
 1.12.1 — INTEGRAZIONE DEL LAYOUT GdP LOVABLE
   Trasferisce la nuova impaginazione del Giardino, le schede a destra,
@@ -835,6 +839,8 @@ QT_TAB_SEL = "#2b3a4a"
 QT_FUMETTO_TU = "#2b3a4a"
 QT_FUMETTO_ISOLA = "#1f2730"
 QT_SCHEDA = "#1d232b"
+QT_PERICOLO = "#e07b7b"
+QT_PERICOLO_BG = "#3a2226"
 
 COLONNA_SX = 500            # larghezza massima della colonna sinistra
 COLONNA_SX_MIN = 400        # ...e minima, quando la finestra e' stretta
@@ -845,8 +851,10 @@ FUMETTO_LARGHEZZA = 0.72    # frazione massima della larghezza della chat
 
 FONT_UI = ["Segoe UI", "Noto Sans", "Helvetica Neue", "Arial"]
 FONT_MONO = ["IBM Plex Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono"]
+FONT_SERIF = ["Georgia", "Cambria", "Noto Serif", "Times New Roman"]
 _FAM_UI = ", ".join(f'"{f}"' for f in FONT_UI)
 _FAM_MONO = ", ".join(f'"{f}"' for f in FONT_MONO)
+_FAM_SERIF = ", ".join(f'"{f}"' for f in FONT_SERIF)
 
 # ---------------------------------------------------------------------
 # Pannello MEMORIA: le chiavi di statistiche_memoria() diventano nomi

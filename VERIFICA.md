@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
 **Snapshot sorgenti:** Passaggio 262, revisione del layout del Giardino delle Possibilità.
-**Ultimo passaggio codice:** Passaggio 262.
+**Ultimo passaggio codice:** Passaggio 263.
+
+## Passaggio 263 — costanti mancanti nel tema Qt del GdP (01-01-2027)
+
+- Corretto il `NameError: QT_PERICOLO` all'importazione di `isola_finestra_qt_modificato.py` 1.12.1. Il QSS del layout Lovable usava due colori e una famiglia serif non definiti nel file runtime.
+- Aggiunte le costanti `QT_PERICOLO`, `QT_PERICOLO_BG`, `FONT_SERIF` e `_FAM_SERIF`, con gli stessi valori del file di riferimento Lovable.
+- Nessuna modifica al layout, ai dati, al backend o al comportamento del GdP.
 
 ## Passaggio 262 — integrazione del layout Lovable nel Giardino delle Possibilità (01-01-2027)
 
