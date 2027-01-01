@@ -883,7 +883,12 @@ class RicercatoreWeb:
                 ),
                 "stato_attuale": ricerca.get("stato", ""),
                 "ripresa_successiva": bool(ricerca.get("ripresa_successiva")),
-                "conclusioni": conclusioni,
+                "conclusioni": [{
+                    "conclusa_il": voce.get("conclusa_il", ""),
+                    "motivo_conclusione": voce.get("motivo_conclusione", ""),
+                    "esito_obiettivo": voce.get("esito_obiettivo", ""),
+                    "nuova_pista": voce.get("nuova_pista", ""),
+                } for voce in conclusioni],
             })
         elenco.sort(key=lambda voce: str(voce.get("conclusa_il") or ""), reverse=True)
         return {
@@ -962,7 +967,7 @@ class RicercatoreWeb:
         identificativo = self._testo(ricerca_id, 128)
         if not identificativo:
             raise ValueError("Indica l'identificativo esatto della ricerca.")
-        for ricerca in self.storico(100):
+        for ricerca in self.storico(None):
             if str(ricerca.get("ricerca_id") or ricerca.get("id") or "") == identificativo:
                 return ricerca
         raise FileNotFoundError("Nessuna ricerca storica corrisponde all'identificativo.")
