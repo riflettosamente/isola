@@ -1,6 +1,16 @@
-version: 4.163.0
+version: 4.164.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.163.0 — 01-01-2027
+Versione: 4.164.0 — 01-01-2027
+
+## Passaggio 265 — archivio dei siti Web preferiti
+
+- `ArchivioPreferitiWeb` conserva i siti in `isola_web_preferiti.json`, separato dallo storico JSONL delle ricerche e dalle ancore cognitive. La cancellazione o la potatura delle ricerche non può eliminare i preferiti.
+- Gli URL sono validati localmente e limitati a HTTP/HTTPS; schema, host, porta predefinita, frammento e slash finale sono normalizzati. La deduplicazione mantiene distinti schema e query e unifica il prefisso `www.`.
+- L'archivio offre lettura filtrata, aggiunta, modifica ed eliminazione per ID, sincronizzazione RLock, cache invalidata dalla firma del file e sostituzione atomica. Il JSON corrotto non viene azzerato né sovrascritto.
+- Isola può consultare i preferiti in chat ordinaria e in Ricerca Web AFK, ma decide autonomamente se sono pertinenti. L'aggiunta è uno strumento esplicito, non un effetto automatico della visita. Modifica ed eliminazione restano nella UI.
+- La Biblioteca presenta SITI PREFERITI insieme alle sezioni esistenti; le fonti offrono un collegamento rapido per salvare un sito. L'apertura esterna è limitata a URL HTTP/HTTPS.
+- Il tetto di 10 ricerche e il criterio di conservazione per rilevanza restano invariati.
+- Versioni: ricercatore 0.1.19; customtkinter 1.8.98; conversazione 0.5.81; prompt 1.5.0; Qt 1.13.0.
 
 ## Passaggio 264 — separazione archivio Web e consultazione storica
 
