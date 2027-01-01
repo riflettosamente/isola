@@ -1,6 +1,6 @@
-version: 4.174.0
+version: 4.175.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.174.0 — 01-01-2027
+Versione: 4.175.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6356,3 +6356,14 @@ Sono stati resi osservabili i fallimenti che potevano compromettere la raccolta 
 File/versioni: isola_cognitive_engine.py 0.9.79; isola_finestra_qt_modificato.py 1.13.5; isola_customtkinter.pyw 1.9.4; isola_preferiti_metadati.py 0.1.1; isola_strumento_visione_web.py 0.3.10.
 
 Le modifiche non cambiano prompt, strumenti, dati persistenti, decisioni AFK o risultati restituiti. La pulizia dei file temporanei e gli altri fallback intenzionali restano invariati. Verifica statica dei blocchi e del diff; non eseguiti runtime Windows/PySide6/LM Studio, test di rete reali o benchmark dei log.
+
+
+PASSAGGIO 277 — PULIZIA IMPORT E LETTURA ADATTIVA DEL REGISTRO GIARDINO
+
+La pulizia rimuove import e simboli privati senza riferimenti: `os` da isola_azioni.py, `os` e `modifica_matrice` da isola_finestra_qt_modificato.py, `_clip_testo_multilinea` da isola_controllore.py e `_LOCK_ATTIVITA_ISOLA` da isola_giardino.py. Non vengono accorpati gli helper duplicati e non vengono modificati i fallback o gli `except: pass` residui.
+
+Il registro del Giardino continua a usare la cache basata su (mtime_ns, size) e la lettura in coda. Quando il numero di righe richiesto non produce abbastanza record JSONL validi, la finestra di lettura viene raddoppiata finché raggiunge il numero di record richiesto o l'inizio del file. Le righe vuote, JSON malformati e oggetti privi di timestamp/operazione non vengono conteggiati. Il controllo della firma prima/dopo la lettura resta invariato; il risultato mantiene l'ordine più recente-prima.
+
+File/versioni: isola_azioni.py 0.12.14; isola_finestra_qt_modificato.py 1.13.6; isola_controllore.py 1.8.47; isola_giardino.py 1.52.0.
+
+Verifica statica di import, riferimenti, versioni e diff. Test sintetici della strategia adattiva con righe vuote e JSON malformati, limite di record raggiunto e archivio con meno record del limite. Non eseguiti py_compile dei moduli completi, test integrati, benchmark su registro reale, UI o runtime Windows/PySide6/LM Studio.

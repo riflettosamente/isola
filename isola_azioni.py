@@ -1,6 +1,9 @@
 """
-ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.13
-version: 0.12.13
+ISOLA // Motore delle azioni (simulazione narrativa) - v0.12.14
+version: 0.12.14
+
+0.12.14 — PULIZIA IMPORT
+  Rimuove l'import os non utilizzato; nessun cambiamento al motore.
 
 0.12.13 — MATRICE ALLINEATA DALLO STATO CORPOREO COMPLETO
   Dopo un movimento riuscito sincronizza insieme room ed emi_room dalla
@@ -142,7 +145,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import random
 import re
 import uuid
@@ -270,7 +272,7 @@ def segna_passaggio_attivita(uploads_dir: Any, nuova: str) -> bool:
 LOGGER = logging.getLogger("isola.azioni")
 
 
-ACTION_ENGINE_VERSION = "v0.12.13"
+ACTION_ENGINE_VERSION = "v0.12.14"
 
 
 def utc_now() -> str:

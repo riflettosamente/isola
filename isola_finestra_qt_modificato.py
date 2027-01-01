@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.5
+version: 1.13.6
+
+1.13.6 — PULIZIA IMPORT INUTILIZZATI
+  Rimuove gli import os e modifica_matrice non utilizzati dal modulo.
 
 1.13.5 — DIAGNOSTICA DEI CICLI E DEI PANNELLI
   Gli errori del tick e dei pannelli sono registrati una volta per episodio di errore, con riarmo dopo il recupero; avvio, sintesi e chiusura registrano gli errori senza bloccare gli altri componenti.
@@ -663,7 +666,6 @@ import json
 import html
 import csv
 import io
-import os
 import re
 import datetime as _datetime
 import sys
@@ -698,7 +700,6 @@ from isola_posizioni import (
     leggi_interazione_corporea,
     leggi_presenza,
     modifica_stato_corporeo,
-    modifica_matrice,
     sincronizza_matrice_da_stato_corporeo,
     registra_spostamento_emi,
 )

@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 275, ottimizzazioni delle letture ripetute.
-**Ultimo passaggio codice:** Passaggio 275.
+**Snapshot sorgenti:** Passaggio 277, pulizia import e lettura completa dei record validi del registro Giardino.
+**Ultimo passaggio codice:** Passaggio 277.
 
 ## Passaggio 274 — titoli delle ricerche nella Biblioteca (01-01-2027)
 
@@ -5130,3 +5130,13 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_strumento_visione_web.py` **0.3.10**: registra a DEBUG il fallimento di un provider quando è disponibile un fallback; avvisa quando entrambi gli host di upload temporaneo falliscono e quando la ricerca inversa Yandex non riesce. I fallback SerpAPI/Yandex e i risultati non cambiano.
 - Nessuna modifica ai prompt, alle decisioni AFK, agli schemi degli strumenti, ai dati persistenti o alle regole di recupero. Nessuna dipendenza aggiunta.
 - Verifiche: controllo statico dei blocchi modificati, delle versioni e del diff; confronto dei blocchi `except` interessati. Non eseguiti `py_compile` dei cinque moduli, runtime Windows/PySide6/LM Studio, prove di rete reali o benchmark dei log.
+
+
+## Passaggio 277 — pulizia import e coda valida del registro Giardino (01-01-2027)
+
+- `isola_azioni.py` **0.12.14**: rimosso l'import `os`, non utilizzato dal codice.
+- `isola_finestra_qt_modificato.py` **1.13.6**: rimossi gli import `os` e `modifica_matrice`, non utilizzati dal modulo.
+- `isola_controllore.py` **1.8.47**: rimosso `_clip_testo_multilinea`, definito ma mai richiamato.
+- `isola_giardino.py` **1.52.0**: rimosso `_LOCK_ATTIVITA_ISOLA`, mai utilizzato. `elenca_attivita_isola()` amplia progressivamente il numero di righe JSONL lette quando righe vuote o malformate riducono i record validi; si ferma appena raggiunge il limite richiesto o l'inizio del file. La cache per firma, il controllo firma prima/dopo e l'ordinamento restano invariati.
+- Nessuna unificazione degli helper duplicati e nessuna modifica ai restanti blocchi `except: pass`.
+- Verifiche: controllo statico delle versioni, degli import e dei riferimenti; test sintetici della lettura adattiva con righe vuote/malformate, limite raggiunto e archivio più corto del limite; controllo del diff. Non eseguiti `py_compile` dei moduli completi, test integrati o runtime Windows/PySide6/LM Studio.

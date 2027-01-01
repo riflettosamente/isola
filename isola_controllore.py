@@ -1,6 +1,9 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.46
+version: 1.8.47
+
+1.8.47 — RIMOZIONE HELPER INUTILIZZATO
+  Rimuove _clip_testo_multilinea, definito ma mai richiamato.
 
 1.8.46 — RESOCONTI PERSISTENTI DELLE ATTIVITÀ DIGITALI AFK
   Registra in SQLite gli esiti Web e MemoryVision con ID episodio condiviso
@@ -959,12 +962,6 @@ def _clip_testo(valore: Any, limite: int = 160) -> str:
     """Una riga compatta, spazi compattati. Nessuna inventione."""
     return " ".join(str(valore or "").split())[:limite].strip()
 
-
-def _clip_testo_multilinea(valore: Any, limite: int = 1600) -> str:
-    """Compatta gli spazi di ogni riga, conservando i ritorni a capo."""
-    testo = str(valore or "").replace("\r\n", "\n").replace("\r", "\n")
-    righe = [" ".join(riga.split()) for riga in testo.split("\n")]
-    return "\n".join(righe).strip()[:limite].rstrip()
 
 
 def _voce_assenza(testo: str) -> str:
