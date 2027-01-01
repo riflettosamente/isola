@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.89
+version: 0.5.90
+
+0.5.90 — STATO TEMPORALE DELL'AZIONE NELLA SCELTA AVATAR
+  La selezione riceve lo snapshot corporeo verificato e distingue intenzione,
+  preparazione, azione in corso e conclusione, attribuendo l'azione al soggetto.
 
 0.5.89 — TAG DEL RITRATTO DALL'INTERPRETAZIONE DELLA CHAT
   La tool call del ritratto trasporta anche i cinque parametri interpretati
@@ -699,7 +703,9 @@ class Conversazione:
         self._prompt_cache = carica_prompt_da(self.prompts_dir, forza=forza)
         return self._prompt_cache
 
-    def _istruzione_ritratto(self, usa_strumento: bool = True) -> str:
+    def _istruzione_ritratto(
+        self, usa_strumento: bool = True, stato_corporeo: str = ""
+    ) -> str:
         """Fornisce a Gemma4 l'inventario dei ritratti suddiviso per parametri."""
         if usa_strumento and TOOL_SELEZIONA_RITRATTO in self.strumenti:
             nomi = tuple(sorted(
@@ -719,12 +725,37 @@ class Conversazione:
                 "riutilizzalo soltanto se resta davvero il miglior abbinamento.\n"
                 if precedente else ""
             )
+            stato_attuale = str(stato_corporeo or "").strip()
+            contesto_stato_avatar = (
+                "[Stato corporeo attuale, fonte verificata dal sistema]\n"
+                + stato_attuale
+                + "\n"
+                if stato_attuale else
+                "[Stato corporeo non verificabile: non rappresentare come attuale "
+                "alcuna azione fisica, oggetto o gesto non confermato.]\n"
+            )
             return (
                 "\n\n[Selezione del ritratto: confronto dei parametri]\n"
                 "Rispondi naturalmente a Emi. Nella stessa generazione scegli "
                 "un solo file dall'inventario seguente e chiama seleziona_ritratto.\n"
                 "Valuta prima la scena attuale ricavandola dalle battute recenti "
-                "di Emi e Isola. Confronta separatamente e insieme i cinque "
+                "di Emi e Isola. Distingui sempre il soggetto (Emi, Isola o entrambi) "
+                "e la fase temporale: INTENZIONE/PROPOSTA, PREPARAZIONE, IN_CORSO, "
+                "CONCLUSA o NON_VERIFICABILE. Una proposta come 'andiamo a mangiare "
+                "un biscotto' è soltanto INTENZIONE: non mostrare biscotto, mano che "
+                "lo tiene o gesto del mangiare. L'azione fisica entra nel volto solo "
+                "quando risulta realmente iniziata da Isola; per le azioni condivise "
+                "considera Isola coinvolta solo se lo stato corporeo verificato la "
+                "registra. Se il soggetto è Emi, non attribuire il gesto a Isola. "
+                "PREPARAZIONE non equivale a consumo: mostra al massimo un gesto "
+                "preparatorio già documentato. CONCLUSA descrive il passato recente, "
+                "non un'azione ancora in corso. Lo stato corporeo verificato prevale "
+                "sulle intenzioni e sulle frasi narrative; se non conferma un'attività "
+                "fisica, scegli un ritratto senza l'oggetto o il gesto anticipato. "
+                "Non inventare che Isola abbia preso, raggiunto, toccato o mangiato "
+                "qualcosa solo perché è stato proposto.\n"
+                + contesto_stato_avatar
+                + "Confronta separatamente e insieme i cinque "
                 "parametri principali: OCCHI, BOCCA, MANO, OGGETTO, AZIONE. "
                 "Non lasciare che un sorriso o un'emozione determini da solo "
                 "l'intero ritratto. Un gesto esplicito, per esempio una mano "
@@ -1672,7 +1703,8 @@ class Conversazione:
             not solo_isola or origine == "report_afk"
         )
         system += self._istruzione_ritratto(
-            usa_strumento=usa_strumento_ritratto
+            usa_strumento=usa_strumento_ritratto,
+            stato_corporeo=stato_corporeo,
         )
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
@@ -1795,6 +1827,8 @@ class Conversazione:
         contenuto = ""
         file_ritratto_turno = ""
         tag_chat_ritratto_turno: dict[str, str] = {}
+        fase_azione_ritratto = "non_verificabile"
+        soggetto_azione_ritratto = "non_verificabile"
         giri_strumenti = 0
         limite_giri_strumenti = (
             16 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
@@ -2451,6 +2485,14 @@ class Conversazione:
                         if not valore or len(valore) > 60 or any(ch in valore for ch in "\r\n]"):
                             valore = "non specificato"
                         tag_chat[campo] = valore
+                    fasi_azione = {"intenzione", "preparazione", "in_corso", "conclusa", "nessuna_azione_fisica", "non_verificabile"}
+                    soggetti_azione = {"isola", "emi", "entrambi", "nessuno", "non_verificabile"}
+                    fase_azione = str(argomenti_ritratto.get("fase_azione") or "non_verificabile").strip().lower()
+                    soggetto_azione = str(argomenti_ritratto.get("soggetto_azione") or "non_verificabile").strip().lower()
+                    if fase_azione not in fasi_azione:
+                        fase_azione = "non_verificabile"
+                    if soggetto_azione not in soggetti_azione:
+                        soggetto_azione = "non_verificabile"
                     inventario_ritratti = {
                         str(nome).strip()
                         for nome in getattr(self, "ritratti_disponibili", [])
@@ -2466,10 +2508,13 @@ class Conversazione:
                     ):
                         file_ritratto_turno = file_ritratto
                         tag_chat_ritratto_turno = tag_chat
+                        fase_azione_ritratto = fase_azione
+                        soggetto_azione_ritratto = soggetto_azione
                         self.ultimo_ritratto_selezionato = file_ritratto
                         LOGGER.info(
-                            "Nome file ritratto ricevuto da Gemma4: %s",
-                            file_ritratto,
+                            "Nome file ritratto ricevuto da Gemma4: %s "
+                            "fase_azione=%s soggetto=%s",
+                            file_ritratto, fase_azione, soggetto_azione,
                         )
                     else:
                         LOGGER.warning(
@@ -2833,7 +2878,12 @@ class Conversazione:
         # strumenti: un loro reset dello streaming non deve cancellarla.
         if file_ritratto_turno and token_callback is not None:
             payload_ritratto = json.dumps(
-                {"file": file_ritratto_turno, "tag_chat": tag_chat_ritratto_turno},
+                {
+                    "file": file_ritratto_turno,
+                    "tag_chat": tag_chat_ritratto_turno,
+                    "fase_azione": fase_azione_ritratto,
+                    "soggetto_azione": soggetto_azione_ritratto,
+                },
                 ensure_ascii=False, separators=(",", ":"),
             )
             token_callback("[[ISOLA_AVATAR_TOOL:" + payload_ritratto + "]]")
