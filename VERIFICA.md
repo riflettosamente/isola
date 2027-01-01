@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 274, titoli espliciti delle ricerche nella Biblioteca.
-**Ultimo passaggio codice:** Passaggio 274.
+**Snapshot sorgenti:** Passaggio 275, ottimizzazioni delle letture ripetute.
+**Ultimo passaggio codice:** Passaggio 275.
 
 ## Passaggio 274 — titoli delle ricerche nella Biblioteca (01-01-2027)
 
@@ -5109,3 +5109,13 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - Il lock è rientrante perché la scansione richiama il writer protetto. Le scritture restano atomiche; SHA-256, struttura di `memoryvision.json`, migrazione in lettura da JSONL e file delle note non cambiano.
 - La protezione riguarda i thread dello stesso processo Python, non processi distinti. La scansione serializzata può attendere il completamento di un'altra scansione, incluso il calcolo degli hash.
 - Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test concorrenti automatici, test UI o runtime Windows/LM Studio.
+
+
+## Passaggio 275 — ottimizzazione delle letture ripetute (01-01-2027)
+
+- `isola_giardino.py` **1.51.0**: `elenca_attivita_isola()` controlla la firma `(st_mtime_ns, st_size)`, usa la coda di `_ultime_righe_file()` e riutilizza i record in RAM finché il registro non cambia. Mantiene ordine, filtro e limite precedenti. Aggiunta `firma_racconto()` per verificare i file che alimentano note e scaletta senza leggerne il contenuto.
+- `isola_finestra_qt_modificato.py` **1.13.4**: il refresh delle Note di Emi controlla prima la firma dei metadati, del manoscritto e degli appunti; richiama `leggi_racconto()` e aggiorna la scaletta soltanto quando cambia almeno uno dei file. Se i file cambiano durante la lettura, lo snapshot non viene memorizzato e il tick successivo riprova.
+- `isola_strumento_memoria_visiva.py` **0.7.7**: l'indice registra anche `mtime_ns`. SHA-256 viene riutilizzato quando dimensione e timestamp coincidono; le voci precedenti prive di `mtime_ns` vengono ricalcolate una volta. `controlla_nuove_immagini(forza_hash=True)` consente la verifica integrale forzata. Rilevamento aggiunte, rimozioni, modifiche e stato `observed` restano basati sull'hash.
+- `isola_conversazione.py` **0.5.88**: l'inventario strutturato dei ritratti viene formattato tramite cache LRU per tuple di nomi normalizzati. La scelta di Gemma4, i sei campi e la nota sul ritratto precedente restano invariati.
+- Nessuna modifica al comportamento funzionale, ai prompt esterni o al ciclo AFK. Nessuna dipendenza aggiunta.
+- Verifiche: controllo statico delle sostituzioni, versioni, riferimenti e differenze del patch; nessun `py_compile`, test automatico o runtime Windows/PySide6/LM Studio eseguito in questo ambiente.

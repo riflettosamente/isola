@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.87
+version: 0.5.88
+
+0.5.88 — CACHE DELL'INVENTARIO STRUTTURATO DEI RITRATTI
+  Riutilizza la descrizione dei parametri per inventari identici, senza
+  cambiare la scelta di Gemma4 né la nota sul ritratto precedente.
 
 0.5.87 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
   Presenta a Gemma4 ogni file con occhi, bocca, mano, oggetto e azione
@@ -369,6 +373,7 @@ import json
 import logging
 import re
 import threading
+from functools import lru_cache
 import time
 from collections import Counter
 from datetime import datetime, timedelta
@@ -396,6 +401,25 @@ _STRUMENTI_RICERCA_WEB_AFK = frozenset({
 })
 
 LOGGER = logging.getLogger("isola.conversazione")
+
+@lru_cache(maxsize=8)
+def _inventario_ritratti_strutturato(nomi: tuple[str, ...]) -> str:
+    """Prepara una sola volta i dettagli dei parametri per ogni inventario."""
+    campi = ("occhi", "bocca", "mano", "oggetto", "azione", "capelli")
+    righe = []
+    for nome in nomi:
+        valori = {}
+        for segmento in Path(nome).stem.split("_"):
+            chiave, separatore, valore = segmento.partition("-")
+            if separatore and chiave.casefold() in campi:
+                valori[chiave.casefold()] = valore.replace("-", " ").strip()
+        dettagli = "; ".join(
+            f"{campo}={valori.get(campo, 'non specificato')}"
+            for campo in campi
+        )
+        righe.append(f"- {nome} | {dettagli}")
+    return "\n".join(righe)
+
 
 # --- AUDIT DEGLI STRUMENTI (isola_tool_audit.jsonl) ---
 # L'audit descrive la forma degli argomenti, non ne conserva i testi:
@@ -674,28 +698,15 @@ class Conversazione:
     def _istruzione_ritratto(self, usa_strumento: bool = True) -> str:
         """Fornisce a Gemma4 l'inventario dei ritratti suddiviso per parametri."""
         if usa_strumento and TOOL_SELEZIONA_RITRATTO in self.strumenti:
-            nomi = sorted(
+            nomi = tuple(sorted(
                 {
                     str(nome).strip()
                     for nome in getattr(self, "ritratti_disponibili", [])
                     if str(nome).strip()
                 },
                 key=str.casefold,
-            )
-            campi = ("occhi", "bocca", "mano", "oggetto", "azione", "capelli")
-            righe = []
-            for nome in nomi:
-                valori = {}
-                for segmento in Path(nome).stem.split("_"):
-                    chiave, separatore, valore = segmento.partition("-")
-                    if separatore and chiave.casefold() in campi:
-                        valori[chiave.casefold()] = valore.replace("-", " ").strip()
-                dettagli = "; ".join(
-                    f"{campo}={valori.get(campo, 'non specificato')}"
-                    for campo in campi
-                )
-                righe.append(f"- {nome} | {dettagli}")
-            inventario = "\n".join(righe) if righe else "(inventario vuoto)"
+            ))
+            inventario = _inventario_ritratti_strutturato(nomi) or "(inventario vuoto)"
             precedente = str(
                 getattr(self, "ultimo_ritratto_selezionato", "") or ""
             ).strip()

@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.3
+version: 1.13.4
+
+1.13.4 — CACHE DELLE LETTURE DEL GIARDINO
+  Il polling controlla prima le firme dei file: registro attività e note
+  vengono riletti soltanto quando i dati persistenti cambiano.
 
 1.13.3 — TITOLI DELLE RICERCHE NELLA BIBLIOTECA
   Mostra il titolo ricavato dalla motivazione iniziale, nella pagina e nello
@@ -4871,16 +4875,22 @@ class FinestraQt(QMainWindow):
         if not rid or widget is None or archivio is None:
             return
         try:
+            firma_prima = archivio.firma_racconto(rid)
+            chiave_firma = (str(rid), firma_prima)
+            if chiave_firma == getattr(self, "_firma_note_emi_giardino", None):
+                return
             racconto = archivio.leggi_racconto(rid)
+            firma_dopo = archivio.firma_racconto(rid)
+            # Se un writer ha modificato il progetto durante la lettura,
+            # il prossimo tick riproverà con uno snapshot stabile.
+            if firma_dopo != firma_prima:
+                return
             meta = racconto.get("metadati") or {}
             self._aggiorna_scaletta_giardino(meta, racconto.get("manoscritto", ""))
             registro = meta.get("note_emi") if isinstance(meta.get("note_emi"), list) else []
             testo = str(racconto.get("note_emi") or "")
-            firma = repr((testo, registro))
-            if firma == getattr(self, "_firma_note_emi_giardino", None):
-                return
             widget.setHtml(self._html_note_emi_giardino(testo, registro))
-            self._firma_note_emi_giardino = firma
+            self._firma_note_emi_giardino = (str(rid), firma_dopo)
             confronto_aperto = any(
                 isinstance(x, dict) and x.get("stato") == "DISCUTI_CON_EMI"
                 for x in registro
