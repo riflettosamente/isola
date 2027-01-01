@@ -991,7 +991,7 @@ class Tools:
             analisi_rinviate = 0
             query_lower = (query_topic or "").strip().casefold()
             termini_query = [
-                parola for parola in re.findall(r"[\\wàèéìòù]+", query_lower)
+                parola for parola in re.findall(r"[\wàèéìòù]+", query_lower)
                 if parola not in {
                     "un", "uno", "una", "il", "lo", "la", "i", "gli", "le",
                     "di", "del", "della", "dei", "degli", "delle", "con",
@@ -1006,7 +1006,7 @@ class Tools:
                 if not query_lower:
                     return True
                 testo_campi = " ".join(str(campo or "") for campo in campi).casefold()
-                parole_campi = re.findall(r"[\\wàèéìòù]+", testo_campi)
+                parole_campi = re.findall(r"[\wàèéìòù]+", testo_campi)
                 if not radici_query:
                     return query_lower in testo_campi
                 return all(
