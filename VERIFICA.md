@@ -5167,3 +5167,11 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_strumento_visione_web.py` **0.3.11**: se lo streaming HTTP si interrompe durante la lettura di una pagina, lo strumento restituisce un errore esplicito invece di elaborare i byte già ricevuti come pagina completa.
 - I blocchi rimanenti non modificati sono stati classificati come cleanup, parsing con fallback, valori opzionali o fail-closed. In particolare, il gate AFK definitivo è in `Controllore.invia_in_thread()`; il controllo UI in Qt non è l'unica protezione.
 - Verifiche: refetch GitHub dei 18 moduli e conteggio statico dei 36 blocchi; controllo dei tre diff e delle versioni. Non eseguiti `py_compile`, test automatici, fault-injection su file/HTTP, test con archivio AFK reale o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 281 — distinzione tra archivio assente, vuoto e non leggibile (01-01-2027)
+
+- isola_memoria.py **0.3.10**: _iter_jsonl_da_fondo() aggiunge strict=True. Il comportamento predefinito resta compatibile e restituisce il fallback storico; in modalità rigorosa propaga gli errori I/O, compreso FileNotFoundError, mentre continua a ignorare le singole righe JSONL malformate.
+- isola_strumento_memoria_cognitiva.py **0.3.13**: leggi_ultimi_pensieri(), leggi_ultime_intuizioni() e battito_finestra() usano la modalità rigorosa. Ora distinguono archivio non ancora creato, archivio vuoto e archivio non accessibile; rimossi i controlli preliminari .exists() che potevano confondere un errore di accesso con un file assente.
+- Audit AFK: il flusso di decisione gestisce gli errori di contesto come fonti facoltative con log DEBUG; un errore nella decisione termina l'iniziativa e il finally libera la prenotazione. Le attività digitali registrano l'esito anche nel finally e aggiornano lo stato dell'episodio. Nessuna modifica AFK necessaria in questo passaggio.
+- Verifiche: controllo statico del lettore, dei tre chiamanti e dei relativi rami FileNotFoundError/OSError; verifica che i chiamanti storici non passino strict=True e mantengano il comportamento precedente. Non eseguiti py_compile, test automatici, fault-injection con permessi negati/file rimossi durante la lettura, test con archivi reali o runtime Windows/PySide6/LM Studio.

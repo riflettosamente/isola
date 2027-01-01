@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.12
+version: 0.3.13
+
+0.3.13 — DISTINZIONE TRA ARCHIVIO VUOTO E NON LEGGIBILE
+  Le letture di pensieri, intuizioni e battito finestra usano il lettore
+  JSONL in modalità strict: un errore I/O non viene descritto come archivio vuoto.
 
 0.3.12 — STATO INBOX NON VERIFICABILE
   Un errore di lettura non viene più presentato come inbox vuota:
@@ -567,15 +571,10 @@ class Tools:
         Non inventare mai contenuti se l'archivio è vuoto.
         """
         limite_effettivo = max(1, min(10, limite))
-        if not self.thoughts_file.exists():
-            return (
-                "AVVISO SISTEMA: Il diario dei pensieri "
-                "non esiste ancora. NON inventare pensieri."
-            )
         try:
             ultimi = []
             with LOCK_THOUGHTS:
-                for record in _iter_jsonl_da_fondo(self.thoughts_file):
+                for record in _iter_jsonl_da_fondo(self.thoughts_file, strict=True):
                     ultimi.append(record)
                     if len(ultimi) >= limite_effettivo:
                         break
@@ -604,6 +603,11 @@ class Tools:
                     f"{'─' * 40}"
                 )
             return "\n".join(output)
+        except FileNotFoundError:
+            return (
+                "AVVISO SISTEMA: Il diario dei pensieri "
+                "non esiste ancora. NON inventare pensieri."
+            )
         except Exception as e:
             return (
                 f"AVVISO SISTEMA: Errore di lettura "
@@ -619,13 +623,11 @@ class Tools:
         UNEXPLORED è accettato come alias storico di AVAILABLE.
         Con solo_inexplorate=False mostra tutti gli stati.
         """
-        if not self.intuitions_file.exists():
-            return "AVVISO SISTEMA: L'archivio delle intuizioni " "non esiste ancora."
         try:
             limite_effettivo = max(1, min(10, limite))
             selezionati = []
             archivio_non_vuoto = False
-            for record in _iter_jsonl_da_fondo(self.intuitions_file):
+            for record in _iter_jsonl_da_fondo(self.intuitions_file, strict=True):
                 archivio_non_vuoto = True
                 if (not solo_inexplorate
                         or record.get("status", "AVAILABLE")
@@ -655,6 +657,8 @@ class Tools:
                     f"{'─' * 40}"
                 )
             return "\n".join(output)
+        except FileNotFoundError:
+            return "AVVISO SISTEMA: L'archivio delle intuizioni non esiste ancora."
         except Exception as e:
             return f"Errore durante la lettura " f"delle intuizioni: {str(e)}"
 
@@ -983,17 +987,10 @@ class Tools:
             if inbox_attiva
             else errore_inbox or "Vuota (nessun impulso pendente)"
         )
-        if not self.thoughts_file.exists():
-            return (
-                f"Stato Inbox: {stato_inbox}\n"
-                "Stato Finestra: SPENTA / MAI AVVIATA "
-                "(File diario non trovato).\n"
-                "AVVISO: NON inventare dati se la finestra non risponde."
-            )
         try:
             with LOCK_THOUGHTS:
                 ultimo_record = next(
-                    _iter_jsonl_da_fondo(self.thoughts_file), None
+                    _iter_jsonl_da_fondo(self.thoughts_file, strict=True), None
                 )
             if ultimo_record is None:
                 return (
@@ -1022,6 +1019,13 @@ class Tools:
                     f"soglia {self.valves.STALE_THOUGHT_MINUTES} min)"
                 )
             return f"Stato Inbox: {stato_inbox}\n" f"Stato Finestra: {stato_finestra}"
+        except FileNotFoundError:
+            return (
+                f"Stato Inbox: {stato_inbox}\n"
+                "Stato Finestra: SPENTA / MAI AVVIATA "
+                "(File diario non trovato).\n"
+                "AVVISO: NON inventare dati se la finestra non risponde."
+            )
         except Exception as e:
             return (
                 f"Stato Inbox: {stato_inbox}\n"

@@ -1,6 +1,6 @@
-version: 4.177.0
+version: 4.178.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.177.0 — 01-01-2027
+Versione: 4.178.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6403,3 +6403,16 @@ Gli altri blocchi esaminati restano invariati perché il loro comportamento è i
 File/versioni: `isola_strumento_memoria_cognitiva.py` 0.3.12; `isola_statistiche_afk.py` 0.3.1; `isola_strumento_visione_web.py` 0.3.11.
 
 Verifica statica dei 18 moduli, conteggio dei 36 blocchi, controllo dei tre diff e delle versioni. Non eseguiti `py_compile`, test automatici, fault-injection, test su archivio AFK reale, prove HTTP o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 281 — DISTINZIONE TRA ARCHIVIO ASSENTE, VUOTO E NON LEGGIBILE
+
+isola_memoria.py 0.3.10 introduce il parametro keyword-only strict=True in _iter_jsonl_da_fondo(). Il comportamento predefinito resta compatibile con i chiamanti esistenti (gli errori I/O vengono assorbiti); in modalità rigorosa gli errori I/O, incluso FileNotFoundError, vengono propagati. Le righe JSONL singole malformate continuano a essere ignorate, come prima.
+
+isola_strumento_memoria_cognitiva.py 0.3.13 usa la modalità rigorosa in leggi_ultimi_pensieri(), leggi_ultime_intuizioni() e battito_finestra(). I tre strumenti distinguono ora il file non ancora creato, un archivio effettivamente vuoto e un errore di accesso. I controlli preliminari .exists() sono stati rimossi nei tre percorsi, perché possono restituire falso anche quando il file esiste ma non è accessibile.
+
+L'audit del flusso AFK non ha richiesto modifiche: le fonti di contesto facoltative falliscono con log e non impediscono la decisione; un errore della decisione termina il tentativo e il finally libera i flag/prenotazioni. Le attività digitali registrano l'esito nel finally e aggiornano lo stato dell'episodio.
+
+File/versioni: isola_memoria.py 0.3.10; isola_strumento_memoria_cognitiva.py 0.3.13.
+
+Verifica statica dei rami e dei chiamanti, compreso il mantenimento del comportamento permissivo per i chiamanti legacy. Non eseguiti py_compile, test automatici, fault-injection su permessi/file mancanti, prove su archivi reali o runtime Windows/PySide6/LM Studio.
