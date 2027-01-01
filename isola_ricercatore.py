@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.18
+version: 0.1.19
+
+0.1.19 — ARCHIVIO SITI WEB PREFERITI
+  Aggiunge un archivio JSON indipendente, con URL HTTP/HTTPS validati,
+  deduplicazione, CRUD sincronizzato e scrittura atomica.
 
 0.1.18 — CONSULTAZIONE STORICA IN SOLA LETTURA\n  Aggiunti ricerca semantica compatta e recupero del dossier completo per ID,\n  senza creare sessioni né modificare lo stato operativo.\n\n0.1.17 — CANCELLAZIONE RICERCHE SENZA PERDERE LA MEMORIA 403
   Gli eventi di accesso negato diventano indipendenti dalla ricerca che li ha
@@ -1126,3 +1130,233 @@ class RicercatoreWeb:
             if self._sessione is None:
                 return {"stato": "INATTIVA"}
             return json.loads(json.dumps(self._sessione, ensure_ascii=False))
+
+
+def normalizza_url_preferito(url: str) -> str:
+    """Valida e normalizza localmente un URL HTTP/HTTPS per l'archivio preferiti."""
+    valore = str(url or "").strip()
+    if not valore or any(ord(carattere) < 32 or carattere.isspace() for carattere in valore):
+        raise ValueError("Inserisci un URL senza spazi o caratteri di controllo.")
+    try:
+        parti = urlsplit(valore)
+        schema = parti.scheme.casefold()
+        host = parti.hostname
+        porta = parti.port
+    except ValueError as errore:
+        raise ValueError(f"URL non valido: {errore}") from errore
+    if schema not in {"http", "https"} or not host:
+        raise ValueError("Sono ammessi soltanto URL completi con schema http:// o https://.")
+    if parti.username is not None or parti.password is not None:
+        raise ValueError("Gli URL con credenziali incorporate non sono ammessi.")
+    host = host.casefold().rstrip(".")
+    if not host:
+        raise ValueError("L'URL deve contenere un host valido.")
+    host_netloc = f"[{host}]" if ":" in host else host
+    porta_default = (schema == "http" and porta == 80) or (schema == "https" and porta == 443)
+    netloc = host_netloc + (f":{porta}" if porta is not None and not porta_default else "")
+    percorso = parti.path.rstrip("/")
+    if not percorso:
+        percorso = ""
+    return urlunsplit((schema, netloc, percorso, parti.query, ""))
+
+
+def chiave_url_preferito(url: str) -> str:
+    """Chiave conservativa: schema e query restano distinti, host www viene unificato."""
+    normalizzato = normalizza_url_preferito(url)
+    parti = urlsplit(normalizzato)
+    host = (parti.hostname or "").casefold()
+    if host.startswith("www."):
+        host = host[4:]
+    host_netloc = f"[{host}]" if ":" in host else host
+    if parti.port is not None:
+        host_netloc += f":{parti.port}"
+    return urlunsplit((
+        parti.scheme.casefold(), host_netloc,
+        parti.path.casefold(), parti.query, ""
+    ))
+
+
+class ArchivioPreferitiWeb:
+    """Archivio JSON dei siti preferiti, separato dallo storico delle ricerche."""
+
+    VERSIONE = 1
+
+    def __init__(self, percorso: str | Path) -> None:
+        self.percorso = Path(percorso)
+        self._lock = threading.RLock()
+        self._firma_cache: tuple[int, int] | None = None
+        self._cache: list[dict[str, Any]] = []
+
+    def _leggi(self) -> list[dict[str, Any]]:
+        try:
+            with self.percorso.open("r", encoding="utf-8") as file:
+                dati = json.load(file)
+        except FileNotFoundError:
+            return []
+        except (json.JSONDecodeError, UnicodeDecodeError) as errore:
+            raise ValueError(
+                f"L'archivio dei siti preferiti è danneggiato e non è stato modificato: {errore}"
+            ) from errore
+        if not isinstance(dati, dict) or dati.get("version") != self.VERSIONE or not isinstance(dati.get("preferiti"), list):
+            raise ValueError("La struttura dell'archivio dei siti preferiti non è valida; il file originale è stato conservato.")
+        voci = []
+        for voce in dati["preferiti"]:
+            if not isinstance(voce, dict):
+                continue
+            try:
+                url = normalizza_url_preferito(voce.get("url", ""))
+            except ValueError:
+                continue
+            identificativo = str(voce.get("id") or "").strip()
+            nome = str(voce.get("nome") or "").strip()
+            if not identificativo or not nome:
+                continue
+            voci.append({
+                "id": identificativo,
+                "nome": nome[:120],
+                "url": url,
+                "descrizione": str(voce.get("descrizione") or "")[:600],
+                "categoria": str(voce.get("categoria") or "")[:80],
+                "aggiunto_il": str(voce.get("aggiunto_il") or ""),
+            })
+        return voci
+
+    def _voci(self) -> list[dict[str, Any]]:
+        try:
+            stat = self.percorso.stat()
+            firma = (stat.st_mtime_ns, stat.st_size)
+        except FileNotFoundError:
+            self._firma_cache = None
+            self._cache = []
+            return []
+        if firma != self._firma_cache:
+            self._cache = self._leggi()
+            self._firma_cache = firma
+        return self._cache
+
+    def _salva(self, voci: list[dict[str, Any]]) -> None:
+        self.percorso.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporaneo = tempfile.mkstemp(
+            prefix=self.percorso.name + ".", suffix=".tmp",
+            dir=str(self.percorso.parent),
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as file:
+                json.dump(
+                    {"version": self.VERSIONE, "preferiti": voci},
+                    file, ensure_ascii=False, indent=2,
+                )
+                file.write("\n")
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporaneo, self.percorso)
+        except Exception:
+            try:
+                os.unlink(temporaneo)
+            except OSError:
+                pass
+            raise
+        self._firma_cache = None
+        self._cache = []
+
+    @staticmethod
+    def _campo(valore: Any, limite: int, obbligatorio: bool = False) -> str:
+        testo = str(valore or "").strip()
+        if obbligatorio and not testo:
+            raise ValueError("Il nome del sito è obbligatorio.")
+        return testo[:limite]
+
+    def elenca(
+        self, categoria: str = "", query: str = "", limite: int | None = None
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            voci = [dict(voce) for voce in self._voci()]
+            filtro_categoria = str(categoria or "").strip().casefold()
+            filtro = str(query or "").strip().casefold()
+            if filtro_categoria:
+                voci = [v for v in voci if v["categoria"].casefold() == filtro_categoria]
+            if filtro:
+                voci = [v for v in voci if filtro in " ".join(
+                    (v["nome"], v["url"], v["descrizione"], v["categoria"])
+                ).casefold()]
+            voci.sort(key=lambda v: (v["categoria"].casefold(), v["nome"].casefold()))
+            if limite is not None:
+                voci = voci[:max(1, min(int(limite), 100))]
+            return voci
+
+    def firma(self) -> tuple[int, int] | None:
+        with self._lock:
+            try:
+                stat = self.percorso.stat()
+                return stat.st_mtime_ns, stat.st_size
+            except OSError:
+                return None
+
+    def mappa_chiavi(self) -> dict[str, str]:
+        with self._lock:
+            return {chiave_url_preferito(v["url"]): v["id"] for v in self._voci()}
+
+    def contiene_url(self, url: str) -> bool:
+        chiave = chiave_url_preferito(url)
+        with self._lock:
+            return any(chiave_url_preferito(v["url"]) == chiave for v in self._voci())
+
+    def aggiungi(
+        self, nome: str, url: str, descrizione: str = "", categoria: str = ""
+    ) -> dict[str, Any]:
+        voce = {
+            "id": uuid.uuid4().hex,
+            "nome": self._campo(nome, 120, True),
+            "url": normalizza_url_preferito(url),
+            "descrizione": self._campo(descrizione, 600),
+            "categoria": self._campo(categoria, 80),
+            "aggiunto_il": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        chiave = chiave_url_preferito(voce["url"])
+        with self._lock:
+            voci = self._voci()
+            if any(chiave_url_preferito(v["url"]) == chiave for v in voci):
+                raise ValueError("Questo indirizzo è già presente nei siti preferiti.")
+            self._salva(voci + [voce])
+        return dict(voce)
+
+    def modifica(
+        self, preferito_id: str, nome: str, url: str,
+        descrizione: str = "", categoria: str = "",
+    ) -> dict[str, Any]:
+        identificativo = str(preferito_id or "").strip()
+        aggiornati = None
+        with self._lock:
+            voci = self._voci()
+            for indice, voce in enumerate(voci):
+                if voce["id"] == identificativo:
+                    aggiornati = {
+                        **voce,
+                        "nome": self._campo(nome, 120, True),
+                        "url": normalizza_url_preferito(url),
+                        "descrizione": self._campo(descrizione, 600),
+                        "categoria": self._campo(categoria, 80),
+                    }
+                    chiave = chiave_url_preferito(aggiornati["url"])
+                    if any(
+                        altra["id"] != identificativo
+                        and chiave_url_preferito(altra["url"]) == chiave
+                        for altra in voci
+                    ):
+                        raise ValueError("Questo indirizzo è già presente nei siti preferiti.")
+                    voci[indice] = aggiornati
+                    self._salva(voci)
+                    break
+            if aggiornati is None:
+                raise FileNotFoundError("Il sito preferito da modificare non esiste.")
+        return dict(aggiornati)
+
+    def elimina(self, preferito_id: str) -> dict[str, Any]:
+        identificativo = str(preferito_id or "").strip()
+        with self._lock:
+            voci = self._voci()
+            rimossi = [v for v in voci if v["id"] == identificativo]
+            if not rimossi:
+                raise FileNotFoundError("Il sito preferito da eliminare non esiste.")
+            self._salva([v for v in voci if v["id"] != identificativo])
+        return dict(rimossi[0])
