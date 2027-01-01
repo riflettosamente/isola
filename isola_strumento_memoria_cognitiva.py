@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.12
+version: 0.3.13
+
+0.3.13 — DISTINZIONE TRA ARCHIVIO VUOTO E NON LEGGIBILE
+  Le letture di pensieri, intuizioni e battito finestra usano il lettore
+  JSONL in modalità strict: un errore I/O non viene descritto come archivio vuoto.
 
 0.3.12 — STATO INBOX NON VERIFICABILE
   Un errore di lettura non viene più presentato come inbox vuota:
@@ -575,7 +579,7 @@ class Tools:
         try:
             ultimi = []
             with LOCK_THOUGHTS:
-                for record in _iter_jsonl_da_fondo(self.thoughts_file):
+                for record in _iter_jsonl_da_fondo(self.thoughts_file, strict=True):
                     ultimi.append(record)
                     if len(ultimi) >= limite_effettivo:
                         break
@@ -625,7 +629,7 @@ class Tools:
             limite_effettivo = max(1, min(10, limite))
             selezionati = []
             archivio_non_vuoto = False
-            for record in _iter_jsonl_da_fondo(self.intuitions_file):
+            for record in _iter_jsonl_da_fondo(self.intuitions_file, strict=True):
                 archivio_non_vuoto = True
                 if (not solo_inexplorate
                         or record.get("status", "AVAILABLE")
@@ -993,7 +997,7 @@ class Tools:
         try:
             with LOCK_THOUGHTS:
                 ultimo_record = next(
-                    _iter_jsonl_da_fondo(self.thoughts_file), None
+                    _iter_jsonl_da_fondo(self.thoughts_file, strict=True), None
                 )
             if ultimo_record is None:
                 return (
