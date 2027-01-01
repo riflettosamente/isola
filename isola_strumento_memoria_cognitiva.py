@@ -571,11 +571,6 @@ class Tools:
         Non inventare mai contenuti se l'archivio è vuoto.
         """
         limite_effettivo = max(1, min(10, limite))
-        if not self.thoughts_file.exists():
-            return (
-                "AVVISO SISTEMA: Il diario dei pensieri "
-                "non esiste ancora. NON inventare pensieri."
-            )
         try:
             ultimi = []
             with LOCK_THOUGHTS:
@@ -608,6 +603,11 @@ class Tools:
                     f"{'─' * 40}"
                 )
             return "\n".join(output)
+        except FileNotFoundError:
+            return (
+                "AVVISO SISTEMA: Il diario dei pensieri "
+                "non esiste ancora. NON inventare pensieri."
+            )
         except Exception as e:
             return (
                 f"AVVISO SISTEMA: Errore di lettura "
@@ -623,8 +623,6 @@ class Tools:
         UNEXPLORED è accettato come alias storico di AVAILABLE.
         Con solo_inexplorate=False mostra tutti gli stati.
         """
-        if not self.intuitions_file.exists():
-            return "AVVISO SISTEMA: L'archivio delle intuizioni " "non esiste ancora."
         try:
             limite_effettivo = max(1, min(10, limite))
             selezionati = []
@@ -659,6 +657,8 @@ class Tools:
                     f"{'─' * 40}"
                 )
             return "\n".join(output)
+        except FileNotFoundError:
+            return "AVVISO SISTEMA: L'archivio delle intuizioni non esiste ancora."
         except Exception as e:
             return f"Errore durante la lettura " f"delle intuizioni: {str(e)}"
 
@@ -987,13 +987,6 @@ class Tools:
             if inbox_attiva
             else errore_inbox or "Vuota (nessun impulso pendente)"
         )
-        if not self.thoughts_file.exists():
-            return (
-                f"Stato Inbox: {stato_inbox}\n"
-                "Stato Finestra: SPENTA / MAI AVVIATA "
-                "(File diario non trovato).\n"
-                "AVVISO: NON inventare dati se la finestra non risponde."
-            )
         try:
             with LOCK_THOUGHTS:
                 ultimo_record = next(
@@ -1026,6 +1019,13 @@ class Tools:
                     f"soglia {self.valves.STALE_THOUGHT_MINUTES} min)"
                 )
             return f"Stato Inbox: {stato_inbox}\n" f"Stato Finestra: {stato_finestra}"
+        except FileNotFoundError:
+            return (
+                f"Stato Inbox: {stato_inbox}\n"
+                "Stato Finestra: SPENTA / MAI AVVIATA "
+                "(File diario non trovato).\n"
+                "AVVISO: NON inventare dati se la finestra non risponde."
+            )
         except Exception as e:
             return (
                 f"Stato Inbox: {stato_inbox}\n"
