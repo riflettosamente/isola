@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 283, TAG avatar provenienti dall'interpretazione della chat.
-**Ultimo passaggio codice:** Passaggio 283.
+**Snapshot sorgenti:** Passaggio 284, fase temporale e soggetto dell'azione nella scelta avatar.
+**Ultimo passaggio codice:** Passaggio 284.
 
 ## Passaggio 274 — titoli delle ricerche nella Biblioteca (01-01-2027)
 
@@ -5190,3 +5190,11 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_conversazione.py` **0.5.89**: il prompt distingue esplicitamente l'interpretazione della chat dai metadati dell'immagine. La tool call viene validata e i cinque valori vengono trasportati insieme al file in un marker JSON terminale della stessa generazione, senza un secondo turno LLM.
 - `isola_finestra_qt_modificato.py` **1.13.7**: il parser legge il marker JSON e la UI mostra sotto il nome file i cinque valori ricevuti da Gemma4. I tag ricavati dal filename restano disponibili solo per il matching legacy e non vengono più esposti come interpretazione della chat.
 - Verifiche: controllo statico delle sostituzioni, dello schema richiesto, della validazione e del trasporto JSON fino ai widget avatar. Non eseguiti `py_compile`, test automatici, test UI o runtime Windows/PySide6/LM Studio; la compilazione reale della tool call da Gemma4 resta da provare sul PC.
+
+
+## Passaggio 284 — distinzione temporale e attribuzione dell'azione nell'avatar (01-01-2027)
+
+- `isola_conversazione.py` **0.5.90**: `_istruzione_ritratto()` riceve lo stesso snapshot corporeo verificato usato dal system prompt. L'istruzione avatar distingue intenzione/proposta, preparazione, azione in corso, conclusione e stato non verificabile; distingue Emi, Isola ed entrambi. Lo stato corporeo ha priorità: una proposta di mangiare un biscotto non autorizza un ritratto con il biscotto o il gesto del mangiare. La tool call conserva i cinque TAG conversazionali e trasporta anche `fase_azione` e `soggetto_azione`; valori enum validati e registrati nel log.
+- `isola_customtkinter.pyw` **1.9.7**: lo schema di `seleziona_ritratto` richiede i due campi aggiuntivi con valori enum controllati.
+- La UI non cambia: continua a mostrare i cinque TAG interpretati dalla chat; fase e soggetto sono metadati interni per la selezione e la diagnosi.
+- Verifiche: controllo statico del passaggio dello snapshot corporeo, istruzioni temporali, schema enum, normalizzazione e serializzazione del metadato. Non eseguiti `py_compile`, test automatici, test UI o runtime Windows/PySide6/LM Studio; va verificata sul PC la tool call effettiva di Gemma4 e la selezione su frasi di intenzione, preparazione, azione in corso e azione conclusa.

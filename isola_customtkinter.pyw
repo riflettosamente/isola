@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.6
+version: 1.9.7
+
+1.9.7 — FASE E SOGGETTO DELL'AZIONE PER L'AVATAR
+  La tool seleziona_ritratto richiede anche fase temporale e soggetto
+  dell'azione, per evitare di rappresentare intenzioni come fatti.
 
 1.9.6 — PARAMETRI CHAT NELLA SELEZIONE DEL RITRATTO
   La tool seleziona_ritratto riceve il file scelto e i cinque valori
@@ -3789,6 +3793,16 @@ def costruisci(
             "type": "string",
             "description": "Azione visibile interpretata dalla conversazione, non copiare il nome file. Se non deducibile: non specificato.",
         },
+        "fase_azione": {
+            "type": "string",
+            "enum": ["intenzione", "preparazione", "in_corso", "conclusa", "nessuna_azione_fisica", "non_verificabile"],
+            "description": "Fase temporale dell'azione attribuita a Isola: non confondere proposte o futuro con azioni iniziate. Usa non_verificabile se non ci sono evidenze.",
+        },
+        "soggetto_azione": {
+            "type": "string",
+            "enum": ["isola", "emi", "entrambi", "nessuno", "non_verificabile"],
+            "description": "Chi sta effettivamente compiendo l'azione, non chi la propone. Usa non_verificabile se non è chiaro.",
+        },
     }
 
     conversazione.registra_strumento(
@@ -3796,13 +3810,15 @@ def costruisci(
         "Dopo aver scritto la risposta, confronta l'inventario strutturato dei "
         "ritratti. Chiama questo strumento con il nome esatto del file scelto "
         "e con i cinque parametri che hai ricavato autonomamente dalla scena "
-        "della chat. I parametri devono descrivere la tua interpretazione, "
-        "non le caratteristiche copiate dall'immagine selezionata.",
+        "della chat, oltre alla fase temporale e al soggetto dell'azione. "
+        "Non rappresentare intenzioni, proposte o azioni attribuite a Emi "
+        "come fatti fisici di Isola.",
         schema_ritratto,
         lambda **argomenti: "",
     )
     conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = [
-        "file", "occhi", "bocca", "mano", "oggetto", "azione"
+        "file", "occhi", "bocca", "mano", "oggetto", "azione",
+        "fase_azione", "soggetto_azione"
     ]
 
     prompt_avvio = conversazione.carica_prompt()
