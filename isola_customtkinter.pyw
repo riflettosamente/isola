@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.5
+version: 1.9.6
+
+1.9.6 — PARAMETRI CHAT NELLA SELEZIONE DEL RITRATTO
+  La tool seleziona_ritratto riceve il file scelto e i cinque valori
+  interpretati dalla chat, separati dai metadati dell'immagine.
 
 1.9.5 — LETTORE DI CODA CONDIVISO
   CicloPonte usa _ultime_righe_file() da isola_memoria.py per la retention
@@ -3760,24 +3764,46 @@ def costruisci(
     # L'inventario viene fornito nel system prompt in forma leggibile e
     # strutturata. Evita un enum enorme, che rende fragile il tool-calling.
     conversazione.ritratti_disponibili = file_ritratti
-    parametro_file_ritratto = {
-        "type": "string",
-        "description": (
-            "Nome esatto di un file dell'inventario dei ritratti fornito nel "
-            "contesto. Seleziona un candidato confrontando occhi, bocca, mano, "
-            "oggetto e azione. Non inventare nomi."
-        ),
+    schema_ritratto = {
+        "file": {
+            "type": "string",
+            "description": "Nome esatto del file scelto dall'inventario reale. Non inventare nomi.",
+        },
+        "occhi": {
+            "type": "string",
+            "description": "Interpretazione degli occhi nella scena della chat, non copiare il nome file. Se non deducibile: non specificato.",
+        },
+        "bocca": {
+            "type": "string",
+            "description": "Interpretazione della bocca nella scena della chat, non copiare il nome file. Se non deducibile: non specificato.",
+        },
+        "mano": {
+            "type": "string",
+            "description": "Interpretazione della posizione/gesto della mano nella scena della chat. Se non deducibile: non specificato.",
+        },
+        "oggetto": {
+            "type": "string",
+            "description": "Oggetto presente nella scena della chat oppure assente/non specificato. Non copiare il nome file.",
+        },
+        "azione": {
+            "type": "string",
+            "description": "Azione visibile interpretata dalla conversazione, non copiare il nome file. Se non deducibile: non specificato.",
+        },
     }
 
     conversazione.registra_strumento(
         "seleziona_ritratto",
-        "Dopo aver scritto la risposta, confronta l'inventario strutturato "
-        "dei ritratti e chiama questo strumento con il nome esatto del file "
-        "che meglio corrisponde ai cinque parametri visivi della scena.",
-        {"file": parametro_file_ritratto},
+        "Dopo aver scritto la risposta, confronta l'inventario strutturato dei "
+        "ritratti. Chiama questo strumento con il nome esatto del file scelto "
+        "e con i cinque parametri che hai ricavato autonomamente dalla scena "
+        "della chat. I parametri devono descrivere la tua interpretazione, "
+        "non le caratteristiche copiate dall'immagine selezionata.",
+        schema_ritratto,
         lambda **argomenti: "",
     )
-    conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = ["file"]
+    conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = [
+        "file", "occhi", "bocca", "mano", "oggetto", "azione"
+    ]
 
     prompt_avvio = conversazione.carica_prompt()
     if prompt_avvio.get("errore"):
