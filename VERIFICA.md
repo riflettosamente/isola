@@ -3,6 +3,14 @@
 **Snapshot sorgenti:** Passaggio 284, fase temporale e soggetto dell'azione nella scelta avatar.
 **Ultimo passaggio codice:** Passaggio 284.
 
+## Passaggio 285 — preferiti con dominio raggiungibile ma contenuto non leggibile (01-01-2027)
+
+- `isola_preferiti_metadati.py` **0.1.2**: quando il dominio è raggiungibile ma la pagina non restituisce testo estraibile, l'esito include `metadati_manuali=true` e il nome host come semplice suggerimento. Categoria e descrizione restano vuote. Il caso non viene trasformato in errore HTTP né registrato come 403. I veri errori HTTP, DNS e connessione mantengono la gestione precedente.
+- `isola_customtkinter.pyw` **1.9.8**: le istruzioni degli strumenti chiedono a Isola di spiegare che il contenuto non è leggibile, ottenere da Emi la conferma del nome e i metadati mancanti, quindi salvare il collegamento con i soli dati confermati. Categoria e descrizione sono facoltative.
+- Nessun motore di lettura alternativo, scraping, API Reddit o bypass delle protezioni. Nessuna modifica all'archivio dei preferiti o al formato dei dati.
+- Verifica statica dei rami, delle istruzioni tool, delle versioni e del diff. Non eseguiti `py_compile`, test automatici, test UI, prove HTTP o runtime Windows/PySide6/LM Studio.
+
+
 ## Passaggio 274 — titoli delle ricerche nella Biblioteca (01-01-2027)
 
 - `isola_finestra_qt_modificato.py` **1.13.3**: la pagina Ricerca Web → Biblioteca mostra sopra le tre colonne il titolo completo della ricerca selezionata, ricavato dalla motivazione iniziale persistita. Se manca, usa il primo pensiero registrato e infine la motivazione disponibile; se nessuna fonte contiene un titolo, dichiara che non è registrato.
