@@ -1200,17 +1200,24 @@ class ArchivioPreferitiWeb:
         if not isinstance(dati, dict) or dati.get("version") != self.VERSIONE or not isinstance(dati.get("preferiti"), list):
             raise ValueError("La struttura dell'archivio dei siti preferiti non è valida; il file originale è stato conservato.")
         voci = []
+        chiavi_presenti: set[str] = set()
         for voce in dati["preferiti"]:
             if not isinstance(voce, dict):
-                continue
+                raise ValueError("L'archivio contiene una voce non valida; il file originale è stato conservato.")
             try:
                 url = normalizza_url_preferito(voce.get("url", ""))
-            except ValueError:
-                continue
+            except ValueError as errore:
+                raise ValueError(
+                    f"Una voce dell'archivio contiene un URL non valido: {errore}"
+                ) from errore
             identificativo = str(voce.get("id") or "").strip()
             nome = str(voce.get("nome") or "").strip()
             if not identificativo or not nome:
-                continue
+                raise ValueError("Una voce dell'archivio è priva di ID o nome; il file originale è stato conservato.")
+            chiave = chiave_url_preferito(url)
+            if chiave in chiavi_presenti:
+                raise ValueError("L'archivio contiene URL duplicati; il file originale è stato conservato.")
+            chiavi_presenti.add(chiave)
             voci.append({
                 "id": identificativo,
                 "nome": nome[:120],
