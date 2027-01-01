@@ -1470,7 +1470,7 @@ class Conversazione:
             )
         if not solo_isola:
             system += (
-                "\\n\\n[Ricerche Web storiche] Quando Emi chiede cosa hai cercato, "
+                "\n\n[Ricerche Web storiche] Quando Emi chiede cosa hai cercato, "
                 "quali fonti hai consultato, cosa hai scoperto o quando hai svolto "
                 "una tua ricerca Web, non rispondere affidandoti alla conoscenza "
                 "generale o alla sola memoria sintetica. Consulta prima "
