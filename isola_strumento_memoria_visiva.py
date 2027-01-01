@@ -1018,7 +1018,13 @@ class Tools:
                     nota = leggi_nota(description)
                     if not nota["osservazione"].strip():
                         raise ValueError("osservazione vuota")
+                    backup_precedente = None
+                    if txt_path.is_file():
+                        backup_precedente = _prossimo_backup_precedente(txt_path)
+                        shutil.copy2(txt_path, backup_precedente)
                     _scrivi_testo_atomico(txt_path, description)
+                    if backup_precedente is not None:
+                        _limita_backup_precedenti(txt_path)
                     _marca_immagine_osservata(folder_path, img.name)
                     nuove_osservazioni_pixel += 1
                     campi_ricerca = (
