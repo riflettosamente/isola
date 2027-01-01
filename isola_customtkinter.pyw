@@ -4482,7 +4482,8 @@ def costruisci(
             ("elenca_ricerche_web_concluse",
              "Restituisce l'elenco completo e non filtrato di tutte le ricerche Web "
              "che hanno una conclusione registrata nell'archivio. Usalo quando Emi "
-             "chiede tutte le ricerche concluse o l'elenco delle ricerche svolte. "
+             "chiede tutte le ricerche concluse, quali hai concluso in un periodo "
+             "o l'elenco delle ricerche svolte. "
              "È in sola lettura: non inventare titoli, date, query o risultati. "
              "Riporta la motivazione iniziale come descrizione, indicando lo stato "
              "attuale se una ricerca è stata successivamente ripresa. Se l'archivio "
