@@ -5253,7 +5253,7 @@ class FinestraQt(QMainWindow):
                 elemento.setData(Qt.ItemDataRole.UserRole, voce.get("id"))
                 elemento.setToolTip(
                     str(voce.get("url") or "") + (
-                        "\\n" + str(voce.get("descrizione") or "")
+                        "\n" + str(voce.get("descrizione") or "")
                         if voce.get("descrizione") else ""
                     )
                 )
@@ -5269,7 +5269,7 @@ class FinestraQt(QMainWindow):
         if archivio is None:
             QMessageBox.warning(self, "Siti preferiti", "Archivio dei preferiti non disponibile.")
             return
-        modifica = isinstance(voce, dict)
+        modifica = bool(isinstance(voce, dict) and voce.get("id"))
         dialogo = QDialog(self)
         dialogo.setWindowTitle("Modifica sito preferito" if modifica else "Aggiungi sito preferito")
         dialogo.setMinimumWidth(440)
@@ -6072,13 +6072,6 @@ class FinestraQt(QMainWindow):
         trovate_html = []
         non_consultabili_html = []
         self._fonti_vista_ricerca_web = []
-        preferiti_url = set()
-        try:
-            preferiti_url = self.preferiti_web.mappa_chiavi() if (
-                getattr(self, "preferiti_web", None) is not None
-            ) else {}
-        except Exception as errore:
-            LOGGER.warning("Lettura chiavi preferiti per le fonti non riuscita: %s", errore)
         for chiave, fonte in fonti_uniche.items():
             url_testo = str(fonte.get("url") or "").strip()
             url = html.escape(url_testo, quote=True)
