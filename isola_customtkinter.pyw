@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.7
+version: 1.9.8
+
+1.9.8 — PREFERITI CON METADATI MANUALI
+  La tool dei metadati distingue il dominio raggiungibile con contenuto
+  non leggibile: Isola può chiedere a Emi i campi mancanti e salvare il link.
 
 1.9.7 — FASE E SOGGETTO DELL'AZIONE PER L'AVATAR
   La tool seleziona_ritratto richiede anche fase temporale e soggetto
@@ -4577,13 +4581,15 @@ def costruisci(
               "limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di risultati (1-50, predefinito 20)."}},
              _elenca_siti_preferiti_web),
             ("compila_metadati_sito_preferito_web",
-             "Legge una pagina e propone nome, categoria e descrizione usando soltanto il contenuto recuperato. Non salva il sito: aggiungilo separatamente solo dopo aver valutato i metadati. Se la pagina restituisce un errore HTTP, dichiara che il dominio non è leggibile da Isola e non inventare i campi.",
+             "Legge una pagina e propone nome, categoria e descrizione usando soltanto il contenuto recuperato. Non salva il sito. Se il risultato indica metadati_manuali=true, il dominio è stato raggiunto ma il contenuto non è leggibile: non trattarlo come errore HTTP, non inventare categoria o descrizione e chiedi a Emi di confermare il nome suggerito dal dominio e fornire i campi mancanti. Dopo la risposta di Emi, usa aggiungi_sito_preferito_web con i valori confermati; categoria e descrizione possono restare vuote. Se è presente un vero errore HTTP, comunica il codice e non confonderlo con il caso di contenuto non leggibile.",
              {"url": {"type": "string", "description": "URL HTTP/HTTPS da leggere."}},
              _compila_metadati_sito_preferito_web),
             ("aggiungi_sito_preferito_web",
              "Conserva un sito soltanto quando decidi esplicitamente che sarà "
              "utile in futuro oppure quando Emi te lo chiede. Non aggiungere "
-             "automaticamente i siti visitati. Sono ammessi soltanto URL HTTP/HTTPS.",
+             "automaticamente i siti visitati. Sono ammessi soltanto URL HTTP/HTTPS. "
+             "Nome, categoria e descrizione devono provenire da Emi o da contenuto "
+             "effettivamente letto; i campi categoria e descrizione possono essere vuoti.",
              {"nome": {"type": "string", "description": "Nome leggibile del sito."},
               "url": {"type": "string", "description": "URL completo HTTP o HTTPS."},
               "descrizione": {"type": "string", "description": "Descrizione facoltativa."},

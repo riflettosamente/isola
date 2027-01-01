@@ -1,6 +1,16 @@
-version: 4.181.0
+version: 4.182.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.181.0 — 01-01-2027
+Versione: 4.182.0 — 01-01-2027
+
+PASSAGGIO 285 — PREFERITI CON DOMINIO RAGGIUNGIBILE MA CONTENUTO NON LEGGIBILE
+
+- isola_preferiti_metadati.py 0.1.2: un esito di contenuto non leggibile consente di proseguire con la compilazione manuale. Restituisce il nome host come suggerimento tecnico, ma lascia categoria e descrizione vuote e non inventa metadati. La condizione resta distinta da HTTP 403, DNS e connessione.
+- isola_customtkinter.pyw 1.9.8: le istruzioni di Gemma4 chiedono a Emi di confermare il nome e fornire i campi mancanti prima di usare lo strumento di salvataggio. I campi facoltativi possono restare vuoti.
+- Nessuna modifica a lettura Web, API, scraping, archivio o schema dei preferiti.
+- Verifica statica del flusso e delle istruzioni; non eseguiti py_compile, test automatici, prove HTTP, UI o runtime Windows/PySide6/LM Studio.
+- Versioni: preferiti metadati 0.1.2; shell 1.9.8.
+
+
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 

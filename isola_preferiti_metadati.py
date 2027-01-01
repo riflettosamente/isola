@@ -1,6 +1,11 @@
 """
 isola_preferiti_metadati.py — compilazione verificabile dei metadati dei preferiti
-version: 0.1.1
+version: 0.1.2
+
+0.1.2 — SALVATAGGIO CON METADATI MANUALI
+  Se il dominio è raggiungibile ma il contenuto non è leggibile, restituisce
+  un esito distinto che consente a Isola di chiedere i metadati a Emi e
+  conservare il collegamento senza inventare informazioni.
 
 0.1.1 — DIAGNOSTICA DEI METADATI PREFERITI
   Registra le eccezioni di verifica DNS e di archiviazione degli accessi negati; gli esiti restituiti e il flusso di compilazione restano invariati.
@@ -88,6 +93,19 @@ def compila_metadati_sito(url: str, visione_web: Any, llm: Any, ricercatore_web:
         return {"ok": False, "stato": "errore_lettura", "messaggio": f"Isola non è riuscita a leggere la pagina: {type(errore).__name__}."}
     accesso = _esito_accesso(indirizzo, risultato)
     if not accesso.get("ok"):
+        if accesso.get("stato") == "contenuto_non_leggibile":
+            return {
+                **accesso,
+                "metadati_manuali": True,
+                "nome_suggerito": parti.hostname or "",
+                "categoria": "",
+                "descrizione": "",
+                "messaggio": (
+                    accesso.get("messaggio", "Il contenuto della pagina non è leggibile da Isola.")
+                    + " Il collegamento può comunque essere salvato: chiedi a Emi "
+                    "di confermare il nome e fornire categoria e descrizione."
+                ),
+            }
         if (
             accesso.get("stato") == "http"
             and accesso.get("codice_http") == 403
