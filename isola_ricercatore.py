@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.21
+version: 0.1.22
+
+0.1.22 — CONSERVAZIONE DELLE CONCLUSIONI E INDICE COERENTE
+  Mantiene una conclusione valida anche in presenza di eventi successivi
+  nella stessa sessione e corregge i contatori e l'ordine dell'indice.
 
 0.1.21 — ELENCO FEDELE DELLE RICERCHE CONCLUSE
   Aggiunge un elenco completo read-only delle ricerche con almeno una
@@ -529,6 +533,10 @@ class RicercatoreWeb:
                 voce.pop("avviata", None)
                 if voce.get("id") == id_sessione_attiva:
                     voce["stato"] = "IN_CORSO"
+                elif voce.get("conclusioni"):
+                    # Un evento accessorio successivo non annulla una conclusione
+                    # già persistita nella stessa sessione.
+                    voce["stato"] = "CONCLUSA"
                 elif voce.get("ultimo_evento") != "RICERCA_CONCLUSA":
                     voce["stato"] = "INTERROTTA"
             risultati.sort(
@@ -566,6 +574,7 @@ class RicercatoreWeb:
                         "risultati": 0, "pagine_consultate": 0,
                         "informazioni_valide": 0, "caratteri_validi": 0,
                         "osservazioni": 0, "pensieri": 0,
+                        "_ultimo_evento_timestamp": "",
                     })
                     voce["session_ids"].add(session_id)
                     timestamp = self._testo(record.get("timestamp"), 80)
@@ -574,13 +583,16 @@ class RicercatoreWeb:
                             voce["iniziata_il"] = timestamp
                         if timestamp > voce["ultimo_aggiornamento"]:
                             voce["ultimo_aggiornamento"] = timestamp
-                    voce["ultimo_evento"] = evento
+                    if timestamp >= voce["_ultimo_evento_timestamp"]:
+                        voce["ultimo_evento"] = evento
+                        voce["_ultimo_evento_timestamp"] = timestamp
                     if evento == "RICERCA_AVVIATA":
                         voce["motivazione"] = self._testo(dati.get("motivazione"), 2000)
                     elif evento == "PENSIERO_AGGIORNATO":
                         motivazione = self._testo(dati.get("motivazione"), 2000)
                         if motivazione:
                             voce["motivazione"] = motivazione
+                        voce["pensieri"] += 1
                     elif evento == "RICERCA_CONCLUSA":
                         voce["stato"] = "CONCLUSA"
                     elif evento == "RICERCA_ESEGUITA":
@@ -597,8 +609,6 @@ class RicercatoreWeb:
                             voce["caratteri_validi"] += len(informazione)
                     elif evento == "IMMAGINE_ANALIZZATA":
                         voce["osservazioni"] += 1
-                    elif evento == "PENSIERO_AGGIORNATO":
-                        voce["pensieri"] += 1
         except FileNotFoundError:
             return {}
         sessione_attiva = self._sessione or {}
@@ -610,6 +620,7 @@ class RicercatoreWeb:
             sessione_attiva.get("ricerca_id") or sessione_attiva.get("id") or ""
         )
         for ricerca_id, voce in indice.items():
+            voce.pop("_ultimo_evento_timestamp", None)
             ultimo_session_id = ""
             # L'ultimo evento della ricerca identifica la sessione più recente.
             # Il confronto con la sessione in memoria distingue il lavoro vivo
@@ -772,7 +783,7 @@ class RicercatoreWeb:
                 ricerca["motivazione_iniziale"] = sessione.get("motivazione_iniziale") or ricerca["motivazione"]
                 ricerca["domande_iniziali"] = sessione.get("domande_iniziali", "")
                 ricerca["utilizzo_iniziale"] = sessione.get("utilizzo_iniziale", "")
-            if sessione.get("stato") == "CONCLUSA" and sessione.get("conclusa_il"):
+            if sessione.get("conclusioni"):
                 ricerca["conclusioni"].extend(
                     dict(voce) for voce in (sessione.get("conclusioni") or [])
                     if isinstance(voce, dict)
