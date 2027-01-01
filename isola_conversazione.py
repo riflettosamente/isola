@@ -1,6 +1,11 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.83
+version: 0.5.84
+
+0.5.84 — RICERCA TEMATICA MEMORYVISION DETERMINISTICA
+  Se Emi chiede cosa compare nelle immagini, la chat forza la consultazione
+  per tema e non confonde la domanda con il conteggio dell'inventario.
+  Le richieste numeriche restano distinte e basate sul risultato verificato.
 
 0.5.83 — CONSULTAZIONE FEDELE DELLE RICERCHE CONCLUSE
   L'elenco completo delle ricerche concluse usa uno strumento dedicato e
@@ -1727,7 +1732,7 @@ class Conversazione:
                 r"\b(?:quante|quanti|numero|conteggio|totale|conta|contare)\b"
                 r".{0,100}\b(?:immagin\w*|fot\w*|file\s+(?:immagine|visiv\w*))\b"
                 r"|\b(?:immagin\w*|fot\w*)\b.{0,100}"
-                r"\b(?:in tutto|complessiv\w*|archiv\w*|diario\s+visiv\w*)\b",
+                r"\b(?:in tutto|complessiv\w*)\b",
                 testo, re.IGNORECASE,
             ))
         )
@@ -1753,6 +1758,46 @@ class Conversazione:
         richiesta_conteggio_memoryvision = (
             richiesta_conteggio_memoryvision or correzione_conteggio_memoryvision
         )
+
+        # Le domande sul contenuto delle immagini sono distinte dal conteggio
+        # e dal semplice controllo delle nuove aggiunte.
+        tema_richiesta_visiva = ""
+        riferimento_memoryvision = bool(re.search(
+            r"\b(?:immagin\w*|fot\w*|diario\s+visiv\w*|memoryvision)\b",
+            testo, re.IGNORECASE,
+        ))
+        if (
+            not solo_isola
+            and not richiesta_conteggio_memoryvision
+            and riferimento_memoryvision
+        ):
+            match_tema_visivo = re.search(
+                r"\b(?:dove|in cui|nelle quali|nei quali)\s+(?:si\s+)?"
+                r"(?:vede|vedono|nota|notano|trova|trovano|compare|compaiono|"
+                r"appare|appaiono|raffigura|raffigurano|mostra|mostrano)\s+"
+                r"(?:(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\s+)?"
+                r"([^,.!?;]+)",
+                testo, re.IGNORECASE,
+            )
+            if match_tema_visivo:
+                tema_richiesta_visiva = " ".join(match_tema_visivo.group(1).strip().split())
+                tema_richiesta_visiva = re.sub(
+                    r"^(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\s+",
+                    "", tema_richiesta_visiva, flags=re.IGNORECASE,
+                ).strip()
+            else:
+                match_tema_visivo = re.search(
+                    r"\b(?:immagin\w*|fot\w*)\s+(?:di|con)\s+"
+                    r"(?:(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\s+)?"
+                    r"([^,.!?;]+)",
+                    testo, re.IGNORECASE,
+                )
+                if match_tema_visivo:
+                    tema_richiesta_visiva = " ".join(match_tema_visivo.group(1).strip().split())
+            tema_richiesta_visiva = re.sub(
+                r"\s+(?:nel|nella|nei|nelle|in)\s+(?:diario\\s+visivo|memoryvision)$",
+                "", tema_richiesta_visiva, flags=re.IGNORECASE,
+            ).strip()
         richiesta_controllo_nuove_immagini = (
             not solo_isola
             and "controlla_nuove_immagini_memoryvision" in self.strumenti
@@ -1764,6 +1809,13 @@ class Conversazione:
                 ))
             )
         )
+
+        richiesta_ricerca_contenuto_memoryvision = (
+            bool(tema_richiesta_visiva)
+            and not richiesta_controllo_nuove_immagini
+            and "check_visual_memories" in self.strumenti
+        )
+
         if richiesta_conteggio_memoryvision and not richiesta_controllo_nuove_immagini:
             out.update({
                 "eseguito": True,
@@ -2144,6 +2196,39 @@ class Conversazione:
                 "Analisi MemoryVision attivata: immagine=%s, origine=%s",
                 target_immagine_turno,
                 "nome esplicito" if immagine_menzionata else "follow-up visivo",
+            )
+
+        if (
+            richiesta_ricerca_contenuto_memoryvision
+            and not target_immagine_turno
+        ):
+            richiesta_immagine_forzata = [{
+                "id": f"memoryvision-search-{time.time_ns()}",
+                "type": "function",
+                "function": {
+                    "name": "check_visual_memories",
+                    "arguments": json.dumps(
+                        {"query_topic": tema_richiesta_visiva},
+                        ensure_ascii=False,
+                    ),
+                },
+            }]
+            messaggi.insert(1, {
+                "role": "system",
+                "content": (
+                    "RICERCA TEMATICA MEMORYVISION: hai ricevuto il risultato "
+                    "della consultazione obbligatoria per il tema richiesto. "
+                    "Distingui le note testuali preesistenti dalle nuove "
+                    "osservazioni dirette dei pixel. Se il risultato segnala "
+                    "analisi rinviate, la ricerca è parziale: non affermare "
+                    "che il soggetto non compare in nessuna immagine. "
+                    "Riporta i nomi dei file pertinenti solo se restituiti "
+                    "dallo strumento; non rispondere con il conteggio totale."
+                ),
+            })
+            LOGGER.info(
+                "Ricerca tematica MemoryVision forzata: tema=%s",
+                tema_richiesta_visiva,
             )
 
         if richiesta_controllo_nuove_immagini and not target_immagine_turno:

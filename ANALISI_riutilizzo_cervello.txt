@@ -1,6 +1,17 @@
-version: 4.167.0
+version: 4.168.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.167.0 — 01-01-2027
+Versione: 4.168.0 — 01-01-2027
+
+## Passaggio 270 — ricerca tematica affidabile nel Diario Visivo
+
+- Il conteggio dell'inventario è separato dalla ricerca del contenuto. La chat riconosce il conteggio soltanto con indicatori numerici espliciti; la sola frase «immagini nel Diario Visivo» non attiva più il ramo che risponde con il totale.
+- Le domande che identificano un soggetto tramite una relazione visiva (per esempio «dove si vede un fiore?») estraggono il tema e forzano `check_visual_memories(query_topic)`. La consultazione precede la risposta del modello e passa dal normale ciclo tool, audit ed eventi UI.
+- `memoryvision.json` resta l'indice unico dell'inventario: le sue chiavi determinano i file da consultare; il filesystem conferma che i file siano ancora presenti, regolari e con estensione ammessa. SHA-256 e flag `observed` continuano a governare la validità delle note.
+- Il matching tematico opera sulle note già osservate e sulle nuove descrizioni multimodali; la normalizzazione delle terminazioni vocaliche comuni riconosce singolare/plurale come `fiore/fiori`. Non viene introdotto un archivio semantico parallelo né una nuova chiamata LLM di classificazione.
+- Le immagini senza nota vengono analizzate progressivamente entro il limite esistente di tre per chiamata. Se restano immagini non esaminate e non sono state trovate corrispondenze, il risultato è `RICERCA_PARZIALE`: Isola non può affermare che il tema sia assente dall'intero archivio. Quando ci sono risultati e immagini rinviate, il riepilogo segnala comunque la parzialità.
+- La provenienza resta esplicita: le note salvate sono ricordi testuali non verificati sui pixel nel turno; le nuove analisi sono osservazioni dirette. `count_memory_images` resta dedicato al conteggio e `identify_image` all'osservazione mirata di un file.
+- Versioni: conversazione 0.5.84; memoria visiva 0.7.6; customtkinter 1.9.1; prompt documentale 1.5.2.
+- Verifica statica e test mirati delle regole di classificazione e matching. Nessun test Python/runtime su Windows, nessuna scansione dell'archivio locale effettivo e nessuna generazione multimodale LM Studio.
 
 ## Passaggio 269 — elenco fedele delle ricerche Web concluse
 

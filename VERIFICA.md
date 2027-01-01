@@ -1,7 +1,16 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 269, elenco completo e verificabile delle ricerche Web concluse.
-**Ultimo passaggio codice:** Passaggio 269.
+**Snapshot sorgenti:** Passaggio 270, instradamento deterministico delle ricerche tematiche MemoryVision.
+**Ultimo passaggio codice:** Passaggio 270.
+
+## Passaggio 270 — ricerca tematica affidabile nel Diario Visivo (01-01-2027)
+
+- `isola_conversazione.py` **0.5.84**: il trigger del conteggio non considera più la semplice menzione del Diario Visivo o di immagini archiviate; richiede un'intenzione numerica esplicita (quante/quanti, numero, totale, conta, in tutto, complessivamente). Le domande con relazione visiva esplicita, come «dove si vede un fiore», estraggono il soggetto e forzano `check_visual_memories(query_topic=...)` prima della risposta di Gemma4. Il risultato torna al normale ciclo conversazionale; le note e le osservazioni restano distinte e le analisi rinviate impediscono conclusioni negative sull'intero archivio.
+- `isola_strumento_memoria_visiva.py` **0.7.6**: la ricerca usa le voci di `memoryvision.json` come inventario canonico, verificando sul filesystem che i file indicizzati esistano ancora e siano regolari. Il confronto del tema riconosce le normali varianti singolare/plurale italiane (es. fiore/fiori). Se nessun risultato emerge ma restano immagini non analizzate per il limite di tre nuove analisi per chiamata, restituisce `RICERCA_PARZIALE`, non un falso esito negativo.
+- `isola_customtkinter.pyw` **1.9.1**: la descrizione di `check_visual_memories` distingue esplicitamente ricerca tematica, conteggio (`count_memory_images`) e osservazione diretta (`identify_image`).
+- `03_owui_prompt_strumenti_e_percezione.txt` **1.5.2**: allineamento documentale. Il file non è caricato a runtime; le regole effettive sono nel codice conversazionale.
+- Nessuna modifica al formato di `memoryvision.json`, alle note .txt, al limite delle analisi multimodali, alla pipeline AFK o alla scelta personale di Isola su cosa raccontare.
+- Verifiche statiche testuali e test mirati delle regex di instradamento, estrazione del tema, matching fiore/fiori e distinzione tra esito negativo e ricerca parziale; refetch finale di tutti i file modificati. Non eseguiti `py_compile`, test automatici del modulo, test con il contenuto reale di `F:\\OPEN WebUI\\data\\uploads\\memoryvision`, analisi multimodali reali o runtime Windows/LM Studio.
 
 ## Passaggio 269 — elenco fedele delle ricerche Web concluse (01-01-2027)
 
