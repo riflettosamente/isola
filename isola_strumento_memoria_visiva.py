@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.5
+version: 0.7.6
+
+0.7.6 — RICERCA TEMATICA BASATA SULL'INDICE CORRENTE
+  La consultazione usa le voci di memoryvision.json come inventario canonico,
+  confronta i temi anche tra singolare e plurale e dichiara esplicitamente
+  parziali gli esiti quando restano immagini da analizzare.
 
 0.7.5 — SINCRONIZZAZIONE CONCORRENTE DELL'INDICE MEMORYVISION
   Protegge con RLock le scansioni e le operazioni di lettura-modifica-scrittura
@@ -960,10 +965,19 @@ class Tools:
             if esito_indice.startswith(("ERRORE:", "Errore")):
                 return esito_indice
             indice_immagini = _leggi_indice_memoryvision(folder_path).get("images", {})
+            # memoryvision.json è la fonte dell'inventario corrente:
+            # il filesystem verifica che ogni voce indicizzata sia ancora un file regolare.
             all_images = sorted(
                 (
-                    f for f in folder_path.iterdir()
-                    if f.is_file() and f.suffix.lower() in VALID_EXTENSIONS
+                    folder_path / nome
+                    for nome in indice_immagini
+                    if (
+                        isinstance(nome, str)
+                        and Path(nome).name == nome
+                        and (folder_path / nome).is_file()
+                        and not (folder_path / nome).is_symlink()
+                        and (folder_path / nome).suffix.lower() in VALID_EXTENSIONS
+                    )
                 ),
                 key=lambda p: p.name.casefold(),
             )
@@ -976,6 +990,32 @@ class Tools:
             note_testuali_consultate = 0
             analisi_rinviate = 0
             query_lower = (query_topic or "").strip().casefold()
+            termini_query = [
+                parola for parola in re.findall(r"[\\wàèéìòù]+", query_lower)
+                if parola not in {
+                    "un", "uno", "una", "il", "lo", "la", "i", "gli", "le",
+                    "di", "del", "della", "dei", "degli", "delle", "con",
+                }
+            ]
+            radici_query = [
+                parola[:-1] if len(parola) > 3 and parola[-1] in "aeio" else parola
+                for parola in termini_query
+            ]
+
+            def corrisponde_tema(campi) -> bool:
+                if not query_lower:
+                    return True
+                testo_campi = " ".join(str(campo or "") for campo in campi).casefold()
+                parole_campi = re.findall(r"[\\wàèéìòù]+", testo_campi)
+                if not radici_query:
+                    return query_lower in testo_campi
+                return all(
+                    any(
+                        parola == termine or (len(radice) >= 3 and parola.startswith(radice))
+                        for parola in parole_campi
+                    )
+                    for termine, radice in zip(termini_query, radici_query)
+                )
 
             for img in all_images:
                 if callable(cancel_check) and cancel_check():
@@ -996,9 +1036,7 @@ class Tools:
                         nota.get("osservazione", ""), nota.get("impressione", ""),
                         nota.get("emozione", ""),
                     )
-                    if query_lower and not any(
-                        query_lower in str(campo).casefold() for campo in campi_ricerca
-                    ):
+                    if not corrisponde_tema(campi_ricerca):
                         continue
                     etichetta = (
                         "NOTA STORICA, NON VERIFICATA SUI PIXEL IN QUESTA CONSULTAZIONE"
@@ -1043,9 +1081,7 @@ class Tools:
                         nota.get("osservazione", ""), nota.get("impressione", ""),
                         nota.get("emozione", ""),
                     )
-                    if query_lower and not any(
-                        query_lower in str(campo).casefold() for campo in campi_ricerca
-                    ):
+                    if not corrisponde_tema(campi_ricerca):
                         continue
                     osservazioni.append(
                         f"NUOVA OSSERVAZIONE DIRETTA DEI PIXEL: [{img.name}]\n{description}\n"
@@ -1067,11 +1103,17 @@ class Tools:
                     + riepilogo + "\n" + "\n".join(errori[:8])
                 )
             if totale_pertinente == 0:
-                dettaglio = (
-                    f" {analisi_rinviate} immagini restano da analizzare."
-                    if analisi_rinviate else f" Nessuna corrispondenza per il tema: '{query_topic}'."
+                if analisi_rinviate:
+                    return (
+                        "RICERCA_PARZIALE: " + riepilogo + " "
+                        f"Nessuna corrispondenza tra le immagini consultate; "
+                        f"{analisi_rinviate} immagini restano da analizzare. "
+                        "Non è possibile concludere che il tema sia assente dall'intero archivio."
+                    )
+                return (
+                    "NESSUN_RISULTATO: " + riepilogo
+                    + f" Nessuna corrispondenza per il tema: '{query_topic}'."
                 )
-                return "NESSUN_RISULTATO: " + riepilogo + dettaglio
 
             sezioni = [
                 riepilogo,
