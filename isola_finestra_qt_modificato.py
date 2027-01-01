@@ -2096,7 +2096,7 @@ class FinestraQt(QMainWindow):
                                 )
                             ]
                         except (json.JSONDecodeError, AttributeError, TypeError, ValueError):
-                            nome = payload_marker
+                            nome = "" if payload_marker.startswith("{") else payload_marker
                             tag_chat = []
                     else:
                         nome = payload_marker
