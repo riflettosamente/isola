@@ -1,6 +1,10 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.9
+version: 0.3.10
+
+0.3.10 — LETTURA JSONL CON MODALITÀ RIGOROSA
+  _iter_jsonl_da_fondo() mantiene il fallback permissivo per compatibilità,
+  ma con strict=True propaga gli errori I/O diversi dal file assente.
 
 0.3.9 — LETTURA DELLA CODA TESTUALE CONDIVISA
   Espone _ultime_righe_file() per la retention di archivi append-only;
@@ -313,12 +317,20 @@ def _ultime_righe_file(percorso: Path | str, limite: int) -> list[str]:
         return []
 
 
-def _iter_jsonl_da_fondo(percorso: Path | str, dimensione_blocco: int = 65536):
+def _iter_jsonl_da_fondo(
+    percorso: Path | str,
+    dimensione_blocco: int = 65536,
+    *,
+    strict: bool = False,
+):
     """Itera i record JSONL dict validi dal piu' recente al piu' vecchio.
 
     La lettura a blocchi binari evita di caricare l'intero archivio quando
     servono soltanto gli ultimi record. Righe vuote/malformate e record
-    non-dict vengono ignorati.
+    non-dict vengono ignorati. Per compatibilità strict=False conserva il
+    fallback storico sugli errori I/O; strict=True propaga gli errori diversi
+    da FileNotFoundError, così il chiamante distingue archivio assente e
+    archivio non leggibile.
     """
     try:
         with Path(percorso).open("rb") as handle:
@@ -351,7 +363,11 @@ def _iter_jsonl_da_fondo(percorso: Path | str, dimensione_blocco: int = 65536):
                     record = None
                 if isinstance(record, dict):
                     yield record
+    except FileNotFoundError:
+        return
     except OSError:
+        if strict:
+            raise
         return
 
 
