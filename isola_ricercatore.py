@@ -515,6 +515,7 @@ class RicercatoreWeb:
                         sessione["esito_obiettivo"] = self._testo(dati.get("esito_obiettivo"), 120)
                         sessione["nuova_pista"] = self._testo(dati.get("nuova_pista"), 500)
                         sessione.setdefault("conclusioni", []).append({
+                            "sessione_id": session_id,
                             "conclusa_il": timestamp,
                             "motivo_conclusione": sessione["motivo_conclusione"],
                             "esito_obiettivo": sessione["esito_obiettivo"],
@@ -814,8 +815,16 @@ class RicercatoreWeb:
             ricerca["sessioni"].sort(
                 key=lambda voce: str(voce.get("iniziata_il") or "")
             )
-            ricerca["ripresa_successiva"] = bool(
-                ricerca["conclusa_il"]
+            indice_ultima_conclusione = next((
+                indice for indice, sessione in enumerate(ricerca["sessioni"])
+                if sessione.get("id") == ricerca["conclusioni"][-1].get("sessione_id")
+            ), -1) if ricerca["conclusioni"] else -1
+            ricerca["ripresa_successiva"] = (
+                indice_ultima_conclusione >= 0
+                and indice_ultima_conclusione < len(ricerca["sessioni"]) - 1
+            ) or bool(
+                indice_ultima_conclusione < 0
+                and ricerca["conclusa_il"]
                 and any(
                     str(sessione.get("iniziata_il") or "") > str(ricerca["conclusa_il"])
                     for sessione in ricerca["sessioni"]
