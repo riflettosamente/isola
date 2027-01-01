@@ -2448,7 +2448,7 @@ class Conversazione:
                     tag_chat = {}
                     for campo in campi_tag_ritratto:
                         valore = str(argomenti_ritratto.get(campo) or "non specificato").strip()
-                        if not valore or len(valore) > 60 or any(ch in valore for ch in "\\r\\n]"):
+                        if not valore or len(valore) > 60 or any(ch in valore for ch in "\r\n]"):
                             valore = "non specificato"
                         tag_chat[campo] = valore
                     inventario_ritratti = {
