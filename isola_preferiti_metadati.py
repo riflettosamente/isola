@@ -32,8 +32,8 @@ def _esito_accesso(url: str, risultato: str) -> dict[str, Any]:
                 "messaggio": "Il dominio è stato contattato, ma il contenuto della pagina non è leggibile da Isola."}
     parti = testo.split("\n", 2)
     contenuto = parti[2].strip() if len(parti) > 2 else ""
-    testo_pagina = contenuto.split("\\nIMMAGINI INDIVIDUATE", 1)[0].strip()
-    testo_pagina = re.sub(r"^\\[TESTO TRONCATO:[^\\n]*\\]\\s*", "", testo_pagina).strip()
+    testo_pagina = contenuto.split("\nIMMAGINI INDIVIDUATE", 1)[0].strip()
+    testo_pagina = re.sub(r"^\[TESTO TRONCATO:[^\n]*\]\s*", "", testo_pagina).strip()
     if not testo_pagina:
         return {"ok": False, "stato": "contenuto_non_leggibile",
                 "messaggio": "Il dominio è raggiungibile, ma la pagina non contiene testo sufficiente da cui ricavare i metadati."}
