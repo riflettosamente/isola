@@ -1764,34 +1764,28 @@ class Conversazione:
         tema_richiesta_visiva = ""
         if not solo_isola and not richiesta_conteggio_memoryvision:
             match_tema_visivo = re.search(
-                r"\\b(?:dove|in cui|nelle quali|nei quali)\\s+(?:si\\s+)?"
+                r"\b(?:dove|in cui|nelle quali|nei quali)\s+(?:si\s+)?"
                 r"(?:vede|vedono|nota|notano|trova|trovano|compare|compaiono|"
-                r"appare|appaiono|raffigura|raffigurano|mostra|mostrano)\\s+"
-                r"(?:(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\\s+)?"
+                r"appare|appaiono|raffigura|raffigurano|mostra|mostrano)\s+"
+                r"(?:(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\s+)?"
                 r"([^,.!?;]+)",
                 testo, re.IGNORECASE,
             )
             if match_tema_visivo:
                 tema_richiesta_visiva = " ".join(match_tema_visivo.group(1).strip().split())
                 tema_richiesta_visiva = re.sub(
-                    r"^(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\\s+",
+                    r"^(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\s+",
                     "", tema_richiesta_visiva, flags=re.IGNORECASE,
                 ).strip()
             else:
                 match_tema_visivo = re.search(
-                    r"\\b(?:immagin\\w*|fot\\w*)\\s+(?:di|con)\\s+"
-                    r"(?:(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\\s+)?"
+                    r"\b(?:immagin\w*|fot\w*)\s+(?:di|con)\s+"
+                    r"(?:(?:un[oa]?|il|lo|la|i|gli|le|dei|degli|delle|del|della)\s+)?"
                     r"([^,.!?;]+)",
                     testo, re.IGNORECASE,
                 )
                 if match_tema_visivo:
                     tema_richiesta_visiva = " ".join(match_tema_visivo.group(1).strip().split())
-        richiesta_ricerca_contenuto_memoryvision = (
-            bool(tema_richiesta_visiva)
-            and not richiesta_controllo_nuove_immagini
-            and "check_visual_memories" in self.strumenti
-        )
-
         richiesta_controllo_nuove_immagini = (
             not solo_isola
             and "controlla_nuove_immagini_memoryvision" in self.strumenti
@@ -1803,6 +1797,13 @@ class Conversazione:
                 ))
             )
         )
+
+        richiesta_ricerca_contenuto_memoryvision = (
+            bool(tema_richiesta_visiva)
+            and not richiesta_controllo_nuove_immagini
+            and "check_visual_memories" in self.strumenti
+        )
+
         if richiesta_conteggio_memoryvision and not richiesta_controllo_nuove_immagini:
             out.update({
                 "eseguito": True,
