@@ -845,7 +845,8 @@ class RicercatoreWeb:
     def elenca_concluse(self) -> dict[str, Any]:
         """Elenca tutte le ricerche con almeno una conclusione persistita, in sola lettura."""
         try:
-            self.archivio.stat()
+            with self.archivio.open("r", encoding="utf-8") as archivio:
+                archivio.read(1)
         except OSError as errore:
             return {
                 "disponibile": False, "totale_concluse": 0, "ricerche": [],
