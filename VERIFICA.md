@@ -1,7 +1,18 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 268, correzione import `urlunsplit` nel Ricercatore Web.
-**Ultimo passaggio codice:** Passaggio 268.
+**Snapshot sorgenti:** Passaggio 269, elenco completo e verificabile delle ricerche Web concluse.
+**Ultimo passaggio codice:** Passaggio 269.
+
+## Passaggio 269 — elenco fedele delle ricerche Web concluse (01-01-2027)
+
+- `isola_ricercatore.py` **0.1.21**: aggiunto `elenca_concluse()`, consultazione read-only dell'intero archivio senza limiti di 50/100 voci né filtri testuali. Restituisce soltanto ricerche con almeno una conclusione persistita, senza campo titolo; espone motivazione iniziale, data, query uniche complete, esito e motivo documentati, numero di sessioni e pagine consultate.
+- `storico(limite=None)` consente il recupero completo mantenendo invariati i limiti predefiniti dei chiamanti esistenti. L'aggregazione conserva l'ultima conclusione e le conclusioni precedenti quando la stessa ricerca viene ripresa; distingue lo stato attuale e segnala `ripresa_successiva`.
+- La ricostruzione delle sessioni ordina gli eventi per timestamp ISO, mantenendo l'ordine originale in caso di parità. Le righe JSONL malformate restano ignorate. Un archivio mancante/non leggibile viene distinto da un archivio disponibile senza ricerche concluse.
+- `isola_customtkinter.pyw` **1.9.0**: registrato lo strumento read-only `elenca_ricerche_web_concluse`, senza parametri e separato dagli strumenti di ricerca tematica e ripresa.
+- `isola_conversazione.py` **0.5.83**: per le richieste di elenco completo impone il nuovo strumento, vieta titoli inventati e richiede di usare la motivazione iniziale come descrizione. Le richieste sullo storico Web non attivano in parallelo la ricerca autobiografica su `isola.db` e diari.
+- `03_owui_prompt_strumenti_e_percezione.txt` **1.5.1**: allineate le istruzioni documentali. Il file non è caricato a runtime: la regola effettiva resta nel prompt inline di `isola_conversazione.py`.
+- Nessuna modifica al Motore Cognitivo, alla UI Qt, all'archivio JSONL o agli strumenti esistenti di ricerca tematica/dettaglio/ripresa.
+- Verifiche previste in questa fase: controllo statico delle funzioni, dei campi restituiti, dei punti di registrazione e dei prompt; refetch finale di tutti i file da `main`. Non dichiarare eseguiti test Python, automatici, runtime Windows/LM Studio o prove su un JSONL reale se non effettivamente svolti.
 
 ## Passaggio 268 — correzione import nella normalizzazione degli URL preferiti (01-01-2027)
 
