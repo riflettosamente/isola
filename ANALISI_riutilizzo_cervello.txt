@@ -1,6 +1,12 @@
-version: 4.165.0
+version: 4.166.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.165.0 — 01-01-2027
+Versione: 4.166.0 — 01-01-2027
+
+## Passaggio 268 — correzione import nella normalizzazione degli URL preferiti
+
+- `isola_ricercatore.py` 0.1.20: completato l'import da `urllib.parse` includendo `urlunsplit`, necessario alle due funzioni di normalizzazione degli URL già presenti nel modulo.
+- Il controllo UI dei preferiti richiama `ArchivioPreferitiWeb.contiene_url()`, che calcola la chiave URL e passa dalla normalizzazione. L'import mancante generava `NameError: name 'urlunsplit' is not defined` per ogni fonte verificata.
+- Fix limitato all'import, senza cambiare algoritmo, dati o comportamento previsto.
 
 ## Passaggio 267 — compilazione verificabile dei metadati dei siti preferiti
 
