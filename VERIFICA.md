@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 277, pulizia import e lettura completa dei record validi del registro Giardino.
-**Ultimo passaggio codice:** Passaggio 277.
+**Snapshot sorgenti:** Passaggio 283, TAG avatar provenienti dall'interpretazione della chat.
+**Ultimo passaggio codice:** Passaggio 283.
 
 ## Passaggio 274 — titoli delle ricerche nella Biblioteca (01-01-2027)
 
@@ -5182,3 +5182,11 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - isola_cognitive_engine.py **0.9.80**: se _save_thought() non riesce a pubblicare il record in isola_thoughts.jsonl, generate_thought_via_lm_studio() interrompe il ciclo e restituisce None. Non vengono finalizzate o modificate le intuizioni e il pensiero non viene inoltrato come se fosse stato archiviato. Se il pensiero proveniva dal Giardino, il relativo contesto resta pendente per un tentativo successivo.
 - Il percorso di scrittura resta quello esistente: lettura rigorosa sotto LOCK_THOUGHTS, file temporaneo nella stessa directory, flush, fsync e os.replace; nessuna modifica al formato JSONL, alla retention dei 100 pensieri o ai lock.
 - Verifiche: controllo statico del ramo di salvataggio, del return anticipato e dell'ordine rispetto alla finalizzazione delle intuizioni e al consumo del contesto Giardino; controllo del diff e della versione. Non eseguiti py_compile, test automatici, fault-injection su scritture negate/interrotte, test con archivio reale o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 283 — TAG del volto ricavati dalla chat (01-01-2027)
+
+- `isola_customtkinter.pyw` **1.9.6**: lo schema dello strumento `seleziona_ritratto` richiede il file e i cinque parametri occhi, bocca, mano, oggetto e azione. Le descrizioni chiedono a Gemma4 di compilare i valori dalla scena conversazionale, senza copiarli dal nome del file.
+- `isola_conversazione.py` **0.5.89**: il prompt distingue esplicitamente l'interpretazione della chat dai metadati dell'immagine. La tool call viene validata e i cinque valori vengono trasportati insieme al file in un marker JSON terminale della stessa generazione, senza un secondo turno LLM.
+- `isola_finestra_qt_modificato.py` **1.13.7**: il parser legge il marker JSON e la UI mostra sotto il nome file i cinque valori ricevuti da Gemma4. I tag ricavati dal filename restano disponibili solo per il matching legacy e non vengono più esposti come interpretazione della chat.
+- Verifiche: controllo statico delle sostituzioni, dello schema richiesto, della validazione e del trasporto JSON fino ai widget avatar. Non eseguiti `py_compile`, test automatici, test UI o runtime Windows/PySide6/LM Studio; la compilazione reale della tool call da Gemma4 resta da provare sul PC.
