@@ -11,7 +11,7 @@
 - Aggiornate le istruzioni conversazionali e il prompt esterno per imporre la consultazione delle fonti storiche prima di rispondere su ricerche, fonti e risultati passati.
 - Mantenuto il tetto di 10 ricerche e la politica di eliminazione per rilevanza già gestita da RicercatoreWeb. Nessuna modifica a tale politica.
 - File aggiornati: `isola_cognitive_engine.py` 0.9.78; `isola_ricercatore.py` 0.1.18; `isola_customtkinter.pyw` 1.8.97; `isola_conversazione.py` 0.5.80; `03_owui_prompt_strumenti_e_percezione.txt` 1.4.0.
-- Verifiche statiche da completare sul branch: isolamento dei percorsi, presenza dei due metodi e dei wrapper, registrazione degli strumenti, prompt e versioni. Non eseguiti test runtime Windows/PySide6 né test di concorrenza sull'archivio reale.
+- Verifiche statiche eseguite sul branch e confermate dopo il merge su `main`: isolamento dei percorsi, presenza dei due metodi e dei wrapper, registrazione degli strumenti, prompt e versioni. Non eseguiti test runtime Windows/PySide6 né test di concorrenza sull'archivio reale.
 
 
 
