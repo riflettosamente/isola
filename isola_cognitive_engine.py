@@ -1,7 +1,12 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.79
+version: 0.9.80
+
+0.9.80 — COERENZA TRA SALVATAGGIO E PUBBLICAZIONE DEL PENSIERO
+  Se il salvataggio JSONL fallisce, il ciclo si arresta prima della
+  finalizzazione delle intuizioni e non restituisce il pensiero come
+  archiviato. Il contesto del Giardino resta pendente.
 
 0.9.79 — DIAGNOSTICA DELLE FONTI DI CONTESTO
   Le eccezioni nella raccolta di temi, azioni, ricerche, conversazione e contesto stabile vengono registrate a DEBUG; i fallback restano invariati.
@@ -5642,14 +5647,14 @@ class IsolaCognitiveEngine:
                 modalita=modalita,
                 provenance=provenance,
             )
+            if not pensiero_salvato:
+                LOGGER.warning(
+                    "Pensiero generato ma non pubblicato: salvataggio nell'archivio "
+                    "fallito; finalizzazione delle intuizioni e visualizzazione saltate"
+                )
+                return None
             if giardino_context_id:
-                if pensiero_salvato:
-                    self._consuma_contesto_giardino(giardino_context_id)
-                else:
-                    LOGGER.warning(
-                        "Riflessione sul materiale del Giardino non consumata: pensiero non salvato"
-                    )
-                    return None
+                self._consuma_contesto_giardino(giardino_context_id)
             # DA QUI IN POI: tutto e' post-salvataggio. Qualsiasi errore
             # non deve MAI impedire il return: il pensiero e' gia' in
             # jsonl e deve arrivare in coda e nella finestra.
