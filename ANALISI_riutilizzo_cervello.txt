@@ -9,7 +9,7 @@ Versione: 4.169.0 — 01-01-2027
 - La chat riconosce le richieste di elenco o riepilogo temporale delle ricerche Web concluse e forza lo strumento read-only completo prima della risposta. Le semplici menzioni di una ricerca online, come la ricerca di un ristorante, restano fuori da questo instradamento.
 - Le richieste temporali vengono risolte filtrando le date effettivamente restituite dall'archivio; il modello non può sostituirle con frammenti autobiografici né inventare titoli o ricerche. Lo strumento non entra nel ciclo AFK.
 - Versioni: ricercatore 0.1.22; conversazione 0.5.85.
-- Verifiche statiche e test sintetici mirati sul flusso di conclusione, indice e instradamento. Nessun test su archivio locale, Windows, LM Studio o runtime.
+- Verifiche statiche del codice e 5 prove del pattern di instradamento su richieste temporali e sul falso positivo di una normale ricerca online. Nessun test Python del ricostruire JSONL, su archivio locale, Windows, LM Studio o runtime.
 
 ## Passaggio 270 — ricerca tematica affidabile nel Diario Visivo
 
