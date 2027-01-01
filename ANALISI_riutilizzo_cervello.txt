@@ -1,6 +1,15 @@
-version: 4.162.0
+version: 4.163.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.162.0 — 01-01-2027
+Versione: 4.163.0 — 01-01-2027
+
+## Passaggio 264 — separazione archivio Web e consultazione storica
+
+- Il Motore Cognitivo scrive le ancore sintetiche in `isola_cognitive_web_anchors.jsonl`; l'archivio `isola_web_searches.jsonl` è riservato agli eventi persistenti di RicercatoreWeb.
+- `RicercatoreWeb.cerca_storico()` e `dettaglio_storico()` offrono recupero read-only di indice e dossier, senza ripresa o mutazione di sessioni.
+- La chat dispone di `cerca_ricerche_web` e `dettaglio_ricerca_web`; il prompt ordina di consultare il dossier per domande sulle ricerche passate e di non inventare riscontri.
+- Resta invariato il tetto di 10 ricerche con selezione per rilevanza.
+- Versioni: cognitive_engine 0.9.78; ricercatore 0.1.18; customtkinter 1.8.97; conversazione 0.5.80; prompt 1.4.0.
+
 
 ## Passaggio 263 — correzione costanti mancanti nel tema Qt del GdP
 

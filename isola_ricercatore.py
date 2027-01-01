@@ -1,7 +1,7 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.17
+version: 0.1.18
 
-0.1.17 — CANCELLAZIONE RICERCHE SENZA PERDERE LA MEMORIA 403
+0.1.18 — CONSULTAZIONE STORICA IN SOLA LETTURA\n  Aggiunti ricerca semantica compatta e recupero del dossier completo per ID,\n  senza creare sessioni né modificare lo stato operativo.\n\n0.1.17 — CANCELLAZIONE RICERCHE SENZA PERDERE LA MEMORIA 403
   Gli eventi di accesso negato diventano indipendenti dalla ricerca che li ha
   rilevati e restano nella memoria dei domini anche quando la ricerca è eliminata.
 
@@ -824,6 +824,35 @@ class RicercatoreWeb:
                 "nuova_pista": self._testo(ricerca.get("nuova_pista"), 240),
             })
         return indice
+
+    def cerca_storico(self, query: str = "", limite: int = 5) -> list[dict[str, Any]]:
+        """Cerca nell'archivio persistente senza aprire o modificare sessioni."""
+        try:
+            massimo = max(1, min(int(limite), 10))
+        except (TypeError, ValueError):
+            massimo = 5
+        termine = self._testo(query, 500).casefold()
+        indice = self.elenca_ricerche(50)
+        if termine:
+            parole = [p for p in termine.split() if len(p) > 1]
+            indice = [
+                voce for voce in indice
+                if all(
+                    parola in json.dumps(voce, ensure_ascii=False).casefold()
+                    for parola in parole
+                )
+            ]
+        return indice[:massimo]
+
+    def dettaglio_storico(self, ricerca_id: str) -> dict[str, Any]:
+        """Restituisce il dossier persistente di una ricerca, in sola lettura."""
+        identificativo = self._testo(ricerca_id, 128)
+        if not identificativo:
+            raise ValueError("Indica l'identificativo esatto della ricerca.")
+        for ricerca in self.storico(100):
+            if str(ricerca.get("ricerca_id") or ricerca.get("id") or "") == identificativo:
+                return ricerca
+        raise FileNotFoundError("Nessuna ricerca storica corrisponde all'identificativo.")
 
     def riprendi(
         self, ricerca_id: str, motivazione: str, domande: str = "",

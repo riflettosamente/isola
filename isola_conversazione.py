@@ -1,8 +1,8 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.79
+version: 0.5.80
 
-0.5.79 — CONTEGGIO MEMORYVISION E CORREZIONI VERIFICABILI
+0.5.80 — CONSULTAZIONE VERIFICABILE DELLE RICERCHE WEB\n  La chat ordinaria consulta l’archivio storico read-only prima di riferire\n  ricerche, fonti e risultati passati, senza riaprire sessioni.\n\n0.5.79 — CONTEGGIO MEMORYVISION E CORREZIONI VERIFICABILI
   Le domande sul totale delle immagini forzano l'inventario e restituiscono
   il conteggio direttamente dal risultato dello strumento, senza riformulazione
   numerica del modello. Le correzioni fattuali non diventano prove automatiche:
@@ -1467,6 +1467,21 @@ class Conversazione:
                 "l'incertezza senza accettare né respingere il numero per "
                 "compiacere o contraddire Emi. Non dire di aver ricontrollato "
                 "se non hai eseguito una nuova verifica."
+            )
+        if not solo_isola:
+            system += (
+                "\n\n[Ricerche Web storiche] Quando Emi chiede cosa hai cercato, "
+                "quali fonti hai consultato, cosa hai scoperto o quando hai svolto "
+                "una tua ricerca Web, non rispondere affidandoti alla conoscenza "
+                "generale o alla sola memoria sintetica. Consulta prima "
+                "'cerca_ricerche_web'; se trovi la ricerca pertinente, leggi "
+                "il dossier con 'dettaglio_ricerca_web'. Riporta soltanto dati "
+                "presenti nel dossier, distinguendo ricerche, pagine effettivamente "
+                "lette, valutazioni e informazioni valide. Se non trovi riscontri, "
+                "dillo chiaramente. Questi strumenti sono in sola lettura: non "
+                "usare 'riprendi_ricerca_web' per rispondere a una domanda sul passato. "
+                "Riprendi una ricerca soltanto se decidi davvero di continuare "
+                "l'esplorazione nel presente."
             )
         if (
             not solo_isola

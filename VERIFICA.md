@@ -1,7 +1,19 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
 **Snapshot sorgenti:** Passaggio 262, revisione del layout del Giardino delle Possibilità.
-**Ultimo passaggio codice:** Passaggio 263.
+**Ultimo passaggio codice:** Passaggio 264.
+
+## Passaggio 264 — archivio Web protetto e consultazione storica dalla chat (01-01-2027)
+
+- Separato il file delle ancore sintetiche del Motore Cognitivo: ora usa `isola_cognitive_web_anchors.jsonl`. Il motore non legge, riscrive né limita più `isola_web_searches.jsonl`, che resta archivio degli eventi di RicercatoreWeb.
+- Aggiunti in `isola_ricercatore.py` i metodi `cerca_storico()` e `dettaglio_storico()`. Entrambi sono in sola lettura: non aprono sessioni, non cambiano la ricerca attiva e non alterano Pensieri o stato del Controllore.
+- Registrati nella chat gli strumenti `cerca_ricerche_web` e `dettaglio_ricerca_web`. La consultazione dell'indice restituisce fino a 10 risultati; il dettaglio usa l'ID esatto.
+- Aggiornate le istruzioni conversazionali e il prompt esterno per imporre la consultazione delle fonti storiche prima di rispondere su ricerche, fonti e risultati passati.
+- Mantenuto il tetto di 10 ricerche e la politica di eliminazione per rilevanza già gestita da RicercatoreWeb. Nessuna modifica a tale politica.
+- File aggiornati: `isola_cognitive_engine.py` 0.9.78; `isola_ricercatore.py` 0.1.18; `isola_customtkinter.pyw` 1.8.97; `isola_conversazione.py` 0.5.80; `03_owui_prompt_strumenti_e_percezione.txt` 1.4.0.
+- Verifiche statiche da completare sul branch: isolamento dei percorsi, presenza dei due metodi e dei wrapper, registrazione degli strumenti, prompt e versioni. Non eseguiti test runtime Windows/PySide6 né test di concorrenza sull'archivio reale.
+
+
 
 ## Passaggio 263 — costanti mancanti nel tema Qt del GdP (01-01-2027)
 

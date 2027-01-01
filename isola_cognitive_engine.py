@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.77
+version: 0.9.78
+
+0.9.78 — SEPARAZIONE DELLE ANCORE WEB COGNITIVE
+  Le ancore sintetiche del Motore Cognitivo usano un JSONL dedicato e non
+  possono più riscrivere o potare l’archivio persistente di RicercatoreWeb.
 
 0.9.77 — CONSAPEVOLEZZA DEI RACCONTI GIÀ APERTI
   Le proposte di nuovi manoscritti ricevono il riepilogo dei progetti attivi;
@@ -1062,7 +1066,7 @@ class IsolaCognitiveEngine:
         self.lock_file = self.uploads_dir / "isola_attiva.lock"
         self.thoughts_file = self.uploads_dir / "isola_thoughts.jsonl"
         self.intuitions_file = self.uploads_dir / "isola_intuizioni.jsonl"
-        self.web_searches_file = self.uploads_dir / "isola_web_searches.jsonl"
+        self.web_searches_file = self.uploads_dir / "isola_cognitive_web_anchors.jsonl"
         self.actions_file = self.uploads_dir / "isola_actions.jsonl"
         # Stato interiore compatto (2-3 dubbi aperti): il Motore lo scrive,
         # la Function lo inietta in chat perche' Isola possa sollevarli.

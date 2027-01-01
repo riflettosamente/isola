@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.96
+version: 1.8.97
 
-1.8.96 — ORDINE DI DEFINIZIONE DEL TOOL DI LETTURA WEB
+1.8.97 — CONSULTAZIONE STORICA WEB DALLA CHAT\n  Registra strumenti read-only per cercare le ricerche archiviate e leggerne\n  il dossier completo senza riprendere o alterare sessioni.\n\n1.8.96 — ORDINE DI DEFINIZIONE DEL TOOL DI LETTURA WEB
   Definisce il wrapper con memoria delle fonti prima di registrare gli strumenti,
   evitando UnboundLocalError durante la costruzione della shell.
 
@@ -4325,6 +4325,28 @@ def costruisci(
                 LOGGER.exception("Indice delle ricerche Web non disponibile")
                 return f"Indice delle ricerche non disponibile: {type(errore).__name__}: {errore}"
 
+        def _cerca_ricerche_web(query: str = "", limite: int = 5) -> str:
+            """Consulta l'indice storico senza attivare la Ricerca Web."""
+            try:
+                return json.dumps(
+                    _ricercatore_web.cerca_storico(query, limite),
+                    ensure_ascii=False,
+                )
+            except Exception as errore:
+                LOGGER.exception("Ricerca nello storico Web non riuscita")
+                return f"Archivio delle ricerche non consultabile: {type(errore).__name__}: {errore}"
+
+        def _dettaglio_ricerca_web(ricerca_id: str) -> str:
+            """Legge il dossier persistente senza riprendere la sessione."""
+            try:
+                return json.dumps(
+                    _ricercatore_web.dettaglio_storico(ricerca_id),
+                    ensure_ascii=False,
+                )
+            except Exception as errore:
+                LOGGER.exception("Lettura del dossier Web non riuscita")
+                return f"Dossier della ricerca non disponibile: {type(errore).__name__}: {errore}"
+
         def _riprendi_ricerca_web(ricerca_id: str, motivazione: str,
                                   domande: str = "", utilizzo: str = "") -> str:
             ctrl = _controllore_ricerca_ref.get("value")
@@ -4397,6 +4419,21 @@ def costruisci(
              "di parole chiave; se nessuna è pertinente, avvia una ricerca nuova.",
              {"limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di ricerche da mostrare (1-50, predefinito 15)."}},
              _elenca_ricerche_web),
+            ("cerca_ricerche_web",
+             "Cerca nell'archivio persistente delle tue ricerche precedenti. "
+             "È una consultazione in sola lettura: non apre né modifica sessioni. "
+             "Usala quando Emi domanda cosa avevi cercato, su quale argomento "
+             "o quando hai svolto una ricerca.",
+             {"query": {"type": "string", "description": "Argomento, frase o data da cercare."},
+              "limite": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Numero massimo di risultati (1-10, predefinito 5)."}},
+             _cerca_ricerche_web),
+            ("dettaglio_ricerca_web",
+             "Legge il dossier completo di una ricerca storica identificata "
+             "dall'ID. È sola lettura: non riprende la ricerca e non cambia "
+             "la sessione attiva. Usa l'ID restituito da cerca_ricerche_web "
+             "o elenca_ricerche_web.",
+             {"ricerca_id": {"type": "string", "description": "ID esatto della ricerca storica."}},
+             _dettaglio_ricerca_web),
             ("riprendi_ricerca_web",
              "Riprende una ricerca persistente esistente creando una nuova sessione "
              "collegata alla stessa ricerca. Usalo solo dopo aver consultato l’indice "
