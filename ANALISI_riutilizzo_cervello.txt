@@ -11,7 +11,7 @@ Versione: 4.168.0 — 01-01-2027
 - Le immagini senza nota vengono analizzate progressivamente entro il limite esistente di tre per chiamata. Se restano immagini non esaminate e non sono state trovate corrispondenze, il risultato è `RICERCA_PARZIALE`: Isola non può affermare che il tema sia assente dall'intero archivio. Quando ci sono risultati e immagini rinviate, il riepilogo segnala comunque la parzialità.
 - La provenienza resta esplicita: le note salvate sono ricordi testuali non verificati sui pixel nel turno; le nuove analisi sono osservazioni dirette. `count_memory_images` resta dedicato al conteggio e `identify_image` all'osservazione mirata di un file.
 - Versioni: conversazione 0.5.84; memoria visiva 0.7.6; customtkinter 1.9.1; prompt documentale 1.5.2.
-- Verifica statica e test mirati: 9/9 prove di classificazione/estrazione/matching e 12/12 controlli statici superati. PR #18 squash-merged su `main`, commit `77a46ca5b8c0e0f8b0d1e80e23fac3e7d8da8192`. Nessun test Python/runtime su Windows, nessuna scansione dell'archivio locale effettivo e nessuna generazione multimodale LM Studio.
+- Verifica statica e test mirati: 9/9 prove di classificazione/estrazione/matching e 12/12 controlli statici superati. PR #18 squash-merged su `main`, commit `77a46ca5b8c0e0f8b0d1e80e23fac3e7d8da8192`. Rifinitura successiva del pattern di estrazione del tema: commit `80b22187230e21ecfd775b918565e28eb6d69df0`. Nessun test Python/runtime su Windows, nessuna scansione dell'archivio locale effettivo e nessuna generazione multimodale LM Studio.
 
 ## Passaggio 269 — elenco fedele delle ricerche Web concluse
 
