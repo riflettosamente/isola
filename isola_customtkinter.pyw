@@ -4373,7 +4373,7 @@ def costruisci(
             """Propone metadati dopo una lettura reale; non salva il sito."""
             try:
                 from isola_preferiti_metadati import compila_metadati_sito
-                return json.dumps(compila_metadati_sito(url, _vw, llm), ensure_ascii=False)
+                return json.dumps(compila_metadati_sito(url, _vw, llm, _ricercatore_web), ensure_ascii=False)
             except Exception as errore:
                 LOGGER.exception("Compilazione metadati del preferito non riuscita")
                 return json.dumps({"ok": False, "stato": "errore",
