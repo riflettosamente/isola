@@ -1,6 +1,15 @@
-version: 4.168.0
+version: 4.169.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.168.0 — 01-01-2027
+Versione: 4.169.0 — 01-01-2027
+
+## Passaggio 271 — recupero deterministico e conservazione dello storico Web
+
+- Una conclusione registrata nella sessione è un fatto persistente: eventi accessori successivi non la cancellano né trasformano la sessione in interrotta. L'aggregazione include le conclusioni conservate indipendentemente dall'ultimo evento.
+- L'indice di conservazione conta ogni PENSIERO_AGGIORNATO una sola volta e determina l'ultimo evento confrontando i timestamp, così un JSONL con righe non ordinate non sovrascrive lo stato più recente con un evento più vecchio.
+- La chat riconosce le richieste di elenco o riepilogo temporale delle ricerche Web concluse e forza lo strumento read-only completo prima della risposta. Le semplici menzioni di una ricerca online, come la ricerca di un ristorante, restano fuori da questo instradamento.
+- Le richieste temporali vengono risolte filtrando le date effettivamente restituite dall'archivio; il modello non può sostituirle con frammenti autobiografici né inventare titoli o ricerche. Lo strumento non entra nel ciclo AFK.
+- Versioni: ricercatore 0.1.22; conversazione 0.5.85.
+- Verifiche statiche del codice e 5 prove del pattern di instradamento su richieste temporali e sul falso positivo di una normale ricerca online. Nessun test Python del ricostruire JSONL, su archivio locale, Windows, LM Studio o runtime.
 
 ## Passaggio 270 — ricerca tematica affidabile nel Diario Visivo
 

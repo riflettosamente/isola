@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.84
+version: 0.5.85
+
+0.5.85 — RECUPERO DETERMINISTICO DELLO STORICO WEB
+  Riconosce richieste di elenco e richiami temporali senza confonderli
+  con normali ricordi di ricerche online, e forza lo strumento storico.
 
 0.5.84 — RICERCA TEMATICA MEMORYVISION DETERMINISTICA
   Se Emi chiede cosa compare nelle immagini, la chat forza la consultazione
@@ -1826,11 +1830,25 @@ class Conversazione:
         # Le richieste autobiografiche attivano una ricerca deterministica.
         # Le parole chiave sono cercate separatamente: gli archivi usano
         # ricerche per sottostringa e non supportano una query AND semantica.
-        richiesta_storico_web = bool(re.search(
-            r"\b(?:ricerc\w*|cercat\w*)\b.{0,100}\b(?:web|online|internet|concluse?|svolte|effettuate)\b|"
-            r"\b(?:web|online|internet)\b.{0,100}\b(?:ricerc\w*|cercat\w*)\b",
-            testo, re.IGNORECASE,
-        ))
+        richiesta_storico_web = bool(
+            not solo_isola
+            and "elenca_ricerche_web_concluse" in self.strumenti
+            and re.search(
+                r"\b(?:quali|elenc(?:o|ami|are)|list(?:a|ami|are)|tutte|"
+                r"quante|quanti)\b.{0,120}\b(?:ricerc\w*|ricerch\w*|"
+                r"attivit[àa]\s+web)\b|"
+                r"\b(?:ricerc\w*|ricerch\w*)\b.{0,120}\b"
+                r"(?:conclu[sd]e?|terminat\w*|completat\w*|svolte|"
+                r"effettuate|fatte|hai\s+fatto)\b|"
+                r"\b(?:ti\s+ricordi|ricordi|ricordare)\b.{0,100}\b"
+                r"(?:ricerc\w*|ricerch\w*)\b.{0,80}\b"
+                r"(?:web|online|internet|ieri|settimana|mese|giorn\w*)\b|"
+                r"\b(?:ieri|l['’]altro\s+ieri|settimana\s+scorsa|"
+                r"mese\s+scorso|ultim\w*\s+(?:giorn\w*|settimana|mese))\b"
+                r".{0,100}\b(?:ricerc\w*|ricerch\w*)\b",
+                testo, re.IGNORECASE,
+            )
+        )
         richiesta_memoria = (
             not solo_isola
             and not richiesta_controllo_nuove_immagini
@@ -2230,6 +2248,29 @@ class Conversazione:
                 "Ricerca tematica MemoryVision forzata: tema=%s",
                 tema_richiesta_visiva,
             )
+
+        if richiesta_storico_web:
+            richiesta_immagine_forzata = [{
+                "id": f"web-history-{time.time_ns()}",
+                "type": "function",
+                "function": {
+                    "name": "elenca_ricerche_web_concluse",
+                    "arguments": "{}",
+                },
+            }]
+            messaggi.insert(1, {
+                "role": "system",
+                "content": (
+                    "STORICO RICERCHE WEB: hai ricevuto l'archivio completo "
+                    "delle ricerche concluse. Rispondi usando esclusivamente "
+                    "le voci e i campi restituiti dallo strumento. Per un "
+                    "periodo richiesto filtra le date documentate; se non "
+                    "risultano voci nel periodo, dichiaralo. Non inventare "
+                    "titoli, ricerche, date o risultati e non usare la memoria "
+                    "autobiografica come sostituto dell'archivio."
+                ),
+            })
+            LOGGER.info("Consultazione storica Web forzata dalla richiesta di Emi")
 
         if richiesta_controllo_nuove_immagini and not target_immagine_turno:
             richiesta_immagine_forzata = [{

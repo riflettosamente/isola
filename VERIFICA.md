@@ -1,7 +1,14 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 270, instradamento deterministico delle ricerche tematiche MemoryVision.
-**Ultimo passaggio codice:** Passaggio 270.
+**Snapshot sorgenti:** Passaggio 271, recupero deterministico dello storico Web e conservazione delle conclusioni.
+**Ultimo passaggio codice:** Passaggio 271.
+
+## Passaggio 271 — recupero deterministico e conservazione dello storico Web (01-01-2027)
+
+- `isola_ricercatore.py` **0.1.22**: una conclusione persistita resta valida anche se nella stessa sessione viene registrato un evento successivo, come un pensiero tardivo. La ricostruzione non riclassifica più quella sessione come interrotta. Nell'indice di contenimento, il contatore dei pensieri viene aggiornato nel ramo corretto e l'ultimo evento è scelto in base al timestamp, non all'ordine fisico delle righe JSONL.
+- `isola_conversazione.py` **0.5.85**: il riconoscimento delle richieste storiche distingue elenchi e domande su ricerche concluse/terminate dalle normali menzioni di ricerche online. Per richieste come «quali ricerche hai fatto ieri?» o «quali ricerche hai terminato la settimana scorsa?» viene forzato `elenca_ricerche_web_concluse` prima della risposta del modello. Una domanda generica come «quando abbiamo cercato un ristorante online?» non viene classificata automaticamente come richiesta di elenco storico.
+- Lo strumento resta disponibile nella chat ordinaria e non viene aggiunto alla whitelist AFK. I risultati vengono filtrati per periodo soltanto sulla base delle date restituite; in assenza di voci nel periodo Isola deve dirlo, senza ricorrere a ricordi autobiografici o inventare titoli.
+- Verifiche statiche del codice e 5 prove del pattern di instradamento su formulazioni temporali e sul falso positivo di una normale ricerca online. Non eseguiti test Python del ricostruire JSONL, test sul JSONL reale, runtime Windows/LM Studio o prove con la cronologia completa locale.
 
 ## Passaggio 270 — ricerca tematica affidabile nel Diario Visivo (01-01-2027)
 
