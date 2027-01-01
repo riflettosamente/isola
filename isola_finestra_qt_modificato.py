@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.2
+version: 1.13.3
+
+1.13.3 — TITOLI DELLE RICERCHE NELLA BIBLIOTECA
+  Mostra il titolo ricavato dalla motivazione iniziale, nella pagina e nello
+  storico; non genera titoli e mantiene l'ID di selezione invariato.
 
 1.13.2 — TAG DEL RITRATTO DA NOME FILE
   La selezione diretta conserva il nome esatto e ricostruisce le etichette
@@ -5146,6 +5150,17 @@ class FinestraQt(QMainWindow):
         intestazione.addWidget(self.stato_ricerca_web)
         layout.addLayout(intestazione)
 
+        self.titolo_ricerca_web = QLabel("TITOLO DELLA RICERCA · In attesa di una ricerca")
+        self.titolo_ricerca_web.setWordWrap(True)
+        self.titolo_ricerca_web.setStyleSheet(
+            "color:#e5ad55;font-size:15px;font-weight:600;"
+            "padding:9px 12px;background:#263442;"
+            "border:1px solid #394957;border-radius:8px;"
+        )
+        self.titolo_ricerca_web.setToolTip(
+            "Titolo ricavato dalla motivazione iniziale registrata nell'archivio.")
+        layout.addWidget(self.titolo_ricerca_web)
+
         colonne = QSplitter(Qt.Orientation.Horizontal)
         colonne.setChildrenCollapsible(False)
 
@@ -5784,13 +5799,23 @@ class FinestraQt(QMainWindow):
                     etichetta_stato = {
                         "CONCLUSA": "conclusa", "INTERROTTA": "interrotta"
                     }.get(stato_voce, stato_voce.lower())
-                    motivazione = str(sessione.get("motivazione") or "").replace("\n", " ").strip()
-                    if len(motivazione) > 54:
-                        motivazione = motivazione[:51].rstrip() + "…"
+                    pensieri_titolo = sessione.get("pensieri") or []
+                    titolo_completo = str(
+                        sessione.get("motivazione_iniziale")
+                        or (pensieri_titolo[0].get("motivazione") if pensieri_titolo else "")
+                        or sessione.get("motivazione") or ""
+                    ).replace("\n", " ").strip()
+                    titolo_breve = titolo_completo
+                    if len(titolo_breve) > 64:
+                        titolo_breve = titolo_breve[:61].rstrip() + "…"
                     etichetta = f"{data_ora} · {etichetta_stato}"
-                    if motivazione:
-                        etichetta += f" · {motivazione}"
+                    if titolo_breve:
+                        etichetta += f" · {titolo_breve}"
+                    indice_voce = self.selettore_storico_web.count()
                     self.selettore_storico_web.addItem(etichetta, str(sessione["id"]))
+                    self.selettore_storico_web.setItemData(
+                        indice_voce, titolo_completo, Qt.ItemDataRole.ToolTipRole
+                    )
                 indice = self.selettore_storico_web.findData(selezione_precedente)
                 if indice < 0:
                     indice = 0 if attuale.get("stato") == "IN_CORSO" else (
@@ -5811,9 +5836,16 @@ class FinestraQt(QMainWindow):
             else:
                 stato = mappa.get(str(selezione), {"stato": "INATTIVA"})
                 vista_id = str(selezione)
+            pensieri_titolo = stato.get("pensieri") or []
+            titolo_ricerca = str(
+                stato.get("motivazione_iniziale")
+                or (pensieri_titolo[0].get("motivazione") if pensieri_titolo else "")
+                or stato.get("motivazione") or ""
+            ).replace("\n", " ").strip()
             # Firma strutturale compatta: evita di serializzare tutti i testi.
             firma = (
                 vista_id,
+                titolo_ricerca,
                 self.preferiti_web.firma() if getattr(self, "preferiti_web", None) is not None else None,
                 stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
                 tuple(
@@ -5849,6 +5881,9 @@ class FinestraQt(QMainWindow):
             return
         self._firma_ricerca_web = firma
         stato_sessione = str(stato.get("stato") or "INATTIVA")
+        self.titolo_ricerca_web.setText(
+            "TITOLO DELLA RICERCA · " + (titolo_ricerca or "Titolo non registrato")
+        )
         self.stato_ricerca_web.setText(
             "RICERCA IN CORSO" if stato_sessione == "IN_CORSO"
             else "RICERCA CONCLUSA" if stato_sessione == "CONCLUSA"

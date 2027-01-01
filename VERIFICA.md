@@ -1,7 +1,14 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 273, confronto strutturato dei parametri del ritratto.
-**Ultimo passaggio codice:** Passaggio 273.
+**Snapshot sorgenti:** Passaggio 274, titoli espliciti delle ricerche nella Biblioteca.
+**Ultimo passaggio codice:** Passaggio 274.
+
+## Passaggio 274 — titoli delle ricerche nella Biblioteca (01-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.13.3**: la pagina Ricerca Web → Biblioteca mostra sopra le tre colonne il titolo completo della ricerca selezionata, ricavato dalla motivazione iniziale persistita. Se manca, usa il primo pensiero registrato e infine la motivazione disponibile; se nessuna fonte contiene un titolo, dichiara che non è registrato.
+- Il selettore storico mostra data, stato e titolo abbreviato; il tooltip conserva il titolo completo. La selezione continua a usare l'ID della ricerca, senza cambiare archivio JSONL, strumenti, criteri di ripresa o contenuti delle ricerche.
+- Nessun titolo viene inventato o generato dalla UI. Nessuna modifica a `isola_ricercatore.py` o al flusso di ricerca.
+- Verifiche statiche testuali e refetch GitHub. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6; la resa visiva va verificata sul PC.
 
 ## Passaggio 273 — confronto strutturato dei parametri del ritratto (01-01-2027)
 
