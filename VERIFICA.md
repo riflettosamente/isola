@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 265, archivio persistente dei siti Web preferiti nella Biblioteca.
-**Ultimo passaggio codice:** Passaggio 265.
+**Snapshot sorgenti:** Passaggio 267, compilazione verificabile dei metadati dei siti Web preferiti.
+**Ultimo passaggio codice:** Passaggio 267.
 
 ## Passaggio 267 — compilazione verificabile dei metadati dei siti preferiti (01-01-2027)
 
