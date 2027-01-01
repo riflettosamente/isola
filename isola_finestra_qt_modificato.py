@@ -1,10 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.8
+version: 1.13.9
 
-1.13.8 — TAG AVATAR LEGGIBILI
-  Le etichette dei cinque TAG vanno a capo entro la larghezza della colonna,
-  evitando che testi lunghi vengano tagliati dal contenitore.
+1.13.9 — TAG AVATAR CON LAYOUT VERTICALE
+  I cinque TAG usano un QVBoxLayout dedicato, che calcola l'altezza
+  necessaria alle etichette multilinea e le dispone una per riga.
 
 1.13.6 — PULIZIA IMPORT INUTILIZZATI
   Rimuove gli import os e modifica_matrice non utilizzati dal modulo.
@@ -6860,7 +6860,7 @@ class FinestraQt(QMainWindow):
         return avatar
 
     @staticmethod
-    def _riempi_tag_avatar(layout: FlowLayout, termini: list,
+    def _riempi_tag_avatar(layout: QVBoxLayout, termini: list,
                            fallback: bool = False) -> None:
         """Mostra i valori interpretati da Gemma4 nella conversazione."""
         while layout.count():
@@ -6919,7 +6919,9 @@ class FinestraQt(QMainWindow):
         tags = QWidget()
         tags.setObjectName("avatar_tag_riconosciuti")
         tags.setFixedWidth(CHAT_AVATAR_SIZE)
-        tags_layout = FlowLayout(tags, 4, 3)
+        tags_layout = QVBoxLayout(tags)
+        tags_layout.setContentsMargins(0, 0, 0, 0)
+        tags_layout.setSpacing(3)
         self._riempi_tag_avatar(
             tags_layout,
             getattr(avatar, "_avatar_tag_riconosciuti", []),

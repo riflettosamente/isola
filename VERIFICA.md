@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 286, correzione della visualizzazione dei TAG avatar.
-**Ultimo passaggio codice:** Passaggio 286.
+**Snapshot sorgenti:** Passaggio 287, layout verticale dedicato ai TAG avatar.
+**Ultimo passaggio codice:** Passaggio 287.
+
+## Passaggio 287 — layout verticale dedicato ai TAG avatar (01-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.13.9**: il contenitore dei cinque TAG non usa più il `FlowLayout` personalizzato. Ora usa un `QVBoxLayout` con margini azzerati e spaziatura controllata; ogni etichetta resta multilinea e viene disposta su una riga dedicata. Il layout Qt calcola così l'altezza complessiva richiesta dalle etichette.
+- La modifica riguarda esclusivamente il contenitore dei TAG avatar. Restano invariati intestazione `CHAT · INTERPRETAZIONE GEMMA4`, immagine, selezione del ritratto, payload JSON e interpretazione di Gemma4.
+- Verifiche: controllo statico di import, firma helper, creazione e aggiornamento del layout, versioni e diff. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6/LM Studio; la resa effettiva va verificata sul PC.
 
 ## Passaggio 286 — ripristino della leggibilità dei TAG avatar (01-01-2027)
 
