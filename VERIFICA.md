@@ -12,7 +12,7 @@
 - `isola_conversazione.py` **0.5.83**: per le richieste di elenco completo impone il nuovo strumento, vieta titoli inventati e richiede di usare la motivazione iniziale come descrizione. Le richieste sullo storico Web non attivano in parallelo la ricerca autobiografica su `isola.db` e diari.
 - `03_owui_prompt_strumenti_e_percezione.txt` **1.5.1**: allineate le istruzioni documentali. Il file non è caricato a runtime: la regola effettiva resta nel prompt inline di `isola_conversazione.py`.
 - Nessuna modifica al Motore Cognitivo, alla UI Qt, all'archivio JSONL o agli strumenti esistenti di ricerca tematica/dettaglio/ripresa.
-- Verifiche previste in questa fase: controllo statico delle funzioni, dei campi restituiti, dei punti di registrazione e dei prompt; refetch finale di tutti i file da `main`. Non dichiarare eseguiti test Python, automatici, runtime Windows/LM Studio o prove su un JSONL reale se non effettivamente svolti.
+- Verifiche statiche testuali: 18 controlli su 18 superati su metodo completo, filtro per conclusione persistita, assenza del campo titolo, campi restituiti, recupero senza limiti, ordinamento eventi, conservazione delle conclusioni, wrapper, registrazione dello strumento, prompt e isolamento dalla ricerca autobiografica. PR #17 unita con squash su `main`, merge commit `a75831cf7b935b613bf63fb7503538ce12f3ad7e`; refetch finale dei sei file completato e versioni/blob verificati. Non risultano workflow GitHub o status check. Non eseguiti `py_compile`, `ast.parse`, test automatici, test su JSONL reale, runtime Windows/PySide6 o generazioni LM Studio.
 
 ## Passaggio 268 — correzione import nella normalizzazione degli URL preferiti (01-01-2027)
 
