@@ -2836,7 +2836,7 @@ class Conversazione:
                 {"file": file_ritratto_turno, "tag_chat": tag_chat_ritratto_turno},
                 ensure_ascii=False, separators=(",", ":"),
             )
-            token_callback("[[ISOLA_AVATAR_TOOL:" + payload_ritratto + "]]" )
+            token_callback("[[ISOLA_AVATAR_TOOL:" + payload_ritratto + "]]")
 
         contenuto = re.sub(
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,240}\]\]\s*",
