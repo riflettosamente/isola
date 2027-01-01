@@ -13,7 +13,7 @@
 - `avvia_applicazione()` passa alla finestra le istanze già esistenti di LLM e Visione Web: nessun secondo client LM Studio, nessun servizio parallelo.
 - Archivio JSON, struttura delle voci e preferiti esistenti restano invariati.
 - Verifiche statiche: controllo dei punti di registrazione, dei parametri del worker LLM, della classificazione degli errori, del segnale Qt e della whitelist AFK. Non eseguiti test `py_compile`, runtime Windows/PySide6, richieste HTTP reali o generazioni LM Studio; non è stata effettuata una prova UI.
-- Modifiche sul branch `passaggio-267-metadati-preferiti`; merge su `main` non ancora eseguito.
+- PR #15 unita con squash su `main`: merge commit `52762c9fc2eb4b4c373f0ff067807d9592b9163c`. Refetch finale dei file runtime e dei documenti completato.
 
 ## Passaggio 265 — archivio dei siti Web preferiti (01-01-2027)
 
