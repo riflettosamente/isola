@@ -1795,7 +1795,7 @@ class Conversazione:
                 if match_tema_visivo:
                     tema_richiesta_visiva = " ".join(match_tema_visivo.group(1).strip().split())
             tema_richiesta_visiva = re.sub(
-                r"\\s+(?:nel|nella|nei|nelle|in)\\s+(?:diario\\s+visivo|memoryvision)$",
+                r"\s+(?:nel|nella|nei|nelle|in)\s+(?:diario\\s+visivo|memoryvision)$",
                 "", tema_richiesta_visiva, flags=re.IGNORECASE,
             ).strip()
         richiesta_controllo_nuove_immagini = (
