@@ -834,11 +834,12 @@ class Tools:
             return f"Errore critico durante la rinomina: {str(e)}"
 
     def controlla_nuove_immagini(self, *, forza_hash: bool = False) -> str:
-        """Aggiorna l'indice; forza_hash ricalcola SHA-256 anche a firma invariata.""
+        """Aggiorna l'indice senza rileggere i byte quando la firma non cambia.
 
         memoryvision.json contiene un solo snapshot corrente. Il vecchio
         memoryvision.jsonl viene letto soltanto per la migrazione iniziale.
-        Nessuna immagine viene aperta o analizzata sui pixel.
+        Nessuna immagine viene aperta o analizzata sui pixel. Con forza_hash=True
+        ricalcola comunque SHA-256 per tutte le immagini.
         """
         try:
             # La scansione completa è serializzata con gli aggiornamenti observed.
