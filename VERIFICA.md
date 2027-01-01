@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 267, compilazione verificabile dei metadati dei siti Web preferiti.
-**Ultimo passaggio codice:** Passaggio 267.
+**Snapshot sorgenti:** Passaggio 268, correzione import `urlunsplit` nel Ricercatore Web.
+**Ultimo passaggio codice:** Passaggio 268.
 
 ## Passaggio 268 — correzione import nella normalizzazione degli URL preferiti (01-01-2027)
 
