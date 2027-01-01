@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.12.2
+version: 1.13.0
+
+1.13.0 — ARCHIVIO SITI WEB PREFERITI
+  Aggiunge gestione UI dei preferiti e collegamento sicuro dalle fonti Web.
 
 1.12.2 — CORREZIONE COSTANTI DEL TEMA GdP
   Definisce i colori per i comandi pericolosi e la famiglia serif introdotti
@@ -653,14 +656,14 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal, QUrl, QBuffer, QIODevice
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPixmap, QTextCharFormat, QTextCursor, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea, QProgressBar,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
     QComboBox, QFileDialog, QTextBrowser, QStyle, QStyledItemDelegate,
-    QStyleOptionViewItem,
+    QStyleOptionViewItem, QDialog, QDialogButtonBox, QFormLayout, QPlainTextEdit,
 )
 
 from isola_giardino import ArchivioGiardino, ErroreGiardino
@@ -1734,10 +1737,17 @@ class FinestraQt(QMainWindow):
     segnale_stato = Signal(str)                            # riga di servizio
     segnale_tool = Signal(object)                           # evento tool minimale
 
-    def __init__(self, controllore: Any, ricercatore_web: Any = None) -> None:
+    def __init__(
+        self, controllore: Any, ricercatore_web: Any = None,
+        preferiti_web: Any = None,
+    ) -> None:
         super().__init__()
         self.ctrl = controllore
         self.ricercatore_web = ricercatore_web
+        self.preferiti_web = preferiti_web
+        self._firma_preferiti_web = None
+        self._preferiti_vista_web: list[dict[str, Any]] = []
+        self._fonti_vista_ricerca_web: list[dict[str, Any]] = []
         self._firma_ricerca_web = None
         self._firma_elenco_ricerca_web = None
         self._storico_ricerca_web: dict[str, dict[str, Any]] = {}
@@ -5160,7 +5170,9 @@ class FinestraQt(QMainWindow):
         etichetta.setObjectName("titolo_card")
         dl.addWidget(etichetta)
         self.ricerca_fonti = QTextBrowser()
-        self.ricerca_fonti.setOpenExternalLinks(True)
+        self.ricerca_fonti.setOpenExternalLinks(False)
+        self.ricerca_fonti.setOpenLinks(False)
+        self.ricerca_fonti.anchorClicked.connect(self._gestisci_link_fonti_web)
         self.ricerca_fonti.setPlaceholderText(
             "Le fonti trovate e consultate appariranno qui come link "
             "apribili nel browser.")
@@ -5174,6 +5186,35 @@ class FinestraQt(QMainWindow):
             "Le immagini individuate appariranno qui con anteprima e link.")
         dl.addWidget(self.ricerca_immagini, 2)
 
+        etichetta_preferiti = QLabel("SITI PREFERITI")
+        etichetta_preferiti.setObjectName("titolo_card")
+        dl.addWidget(etichetta_preferiti)
+        self.lista_preferiti_web = QListWidget()
+        self.lista_preferiti_web.setMaximumHeight(118)
+        self.lista_preferiti_web.setToolTip(
+            "Siti conservati da Emi e da Isola. Doppio clic per aprire.")
+        self.lista_preferiti_web.itemDoubleClicked.connect(
+            lambda _item: self._apri_preferito_web())
+        self.lista_preferiti_web.currentItemChanged.connect(
+            lambda _corrente, _precedente: self._aggiorna_comandi_preferiti_web())
+        dl.addWidget(self.lista_preferiti_web)
+        comandi_preferiti = QHBoxLayout()
+        self.aggiungi_preferito_web_btn = QPushButton("＋ Aggiungi")
+        self.aggiungi_preferito_web_btn.clicked.connect(
+            lambda: self._dialogo_preferito_web())
+        comandi_preferiti.addWidget(self.aggiungi_preferito_web_btn)
+        self.modifica_preferito_web_btn = QPushButton("Modifica")
+        self.modifica_preferito_web_btn.clicked.connect(
+            self._modifica_preferito_web)
+        comandi_preferiti.addWidget(self.modifica_preferito_web_btn)
+        self.elimina_preferito_web_btn = QPushButton("Elimina")
+        self.elimina_preferito_web_btn.clicked.connect(
+            self._elimina_preferito_web)
+        self.modifica_preferito_web_btn.setEnabled(False)
+        self.elimina_preferito_web_btn.setEnabled(False)
+        comandi_preferiti.addWidget(self.elimina_preferito_web_btn)
+        dl.addLayout(comandi_preferiti)
+
         colonne.addWidget(sinistra)
         colonne.addWidget(centro)
         colonne.addWidget(destra)
@@ -5182,6 +5223,167 @@ class FinestraQt(QMainWindow):
         colonne.setStretchFactor(2, 2)
         layout.addWidget(colonne, 1)
         return pagina
+
+    def _aggiorna_comandi_preferiti_web(self) -> None:
+        """Abilita i comandi che richiedono una voce selezionata."""
+        selezionato = (
+            hasattr(self, "lista_preferiti_web")
+            and self.lista_preferiti_web.currentItem() is not None
+        )
+        self.modifica_preferito_web_btn.setEnabled(selezionato)
+        self.elimina_preferito_web_btn.setEnabled(selezionato)
+
+    def _aggiorna_preferiti_web(self) -> None:
+        """Aggiorna l'elenco indipendente dallo stato delle ricerche."""
+        archivio = getattr(self, "preferiti_web", None)
+        if archivio is None or not hasattr(self, "lista_preferiti_web"):
+            return
+        try:
+            firma = archivio.firma()
+            if firma == self._firma_preferiti_web:
+                return
+            voci = archivio.elenca()
+            self.lista_preferiti_web.clear()
+            self._preferiti_vista_web = voci
+            for voce in voci:
+                nome = str(voce.get("nome") or voce.get("url") or "Sito")
+                categoria = str(voce.get("categoria") or "").strip()
+                etichetta = f"{nome}  ·  {categoria}" if categoria else nome
+                elemento = QListWidgetItem(etichetta)
+                elemento.setData(Qt.ItemDataRole.UserRole, voce.get("id"))
+                elemento.setToolTip(
+                    str(voce.get("url") or "") + (
+                        "\n" + str(voce.get("descrizione") or "")
+                        if voce.get("descrizione") else ""
+                    )
+                )
+                self.lista_preferiti_web.addItem(elemento)
+            self._firma_preferiti_web = firma
+        except Exception as errore:
+            LOGGER.warning("Aggiornamento siti preferiti non riuscito: %s", errore)
+            self.lista_preferiti_web.clear()
+            self._preferiti_vista_web = []
+            self._firma_preferiti_web = firma
+        self._aggiorna_comandi_preferiti_web()
+
+    def _dialogo_preferito_web(self, voce: dict[str, Any] | None = None) -> None:
+        """Dialogo condiviso per aggiungere o modificare un sito preferito."""
+        archivio = getattr(self, "preferiti_web", None)
+        if archivio is None:
+            QMessageBox.warning(self, "Siti preferiti", "Archivio dei preferiti non disponibile.")
+            return
+        modifica = bool(isinstance(voce, dict) and voce.get("id"))
+        dialogo = QDialog(self)
+        dialogo.setWindowTitle("Modifica sito preferito" if modifica else "Aggiungi sito preferito")
+        dialogo.setMinimumWidth(440)
+        layout = QVBoxLayout(dialogo)
+        modulo = QFormLayout()
+        nome = QLineEdit(str((voce or {}).get("nome") or ""))
+        url = QLineEdit(str((voce or {}).get("url") or ""))
+        categoria = QLineEdit(str((voce or {}).get("categoria") or ""))
+        descrizione = QPlainTextEdit(str((voce or {}).get("descrizione") or ""))
+        descrizione.setMaximumHeight(90)
+        nome.setPlaceholderText("Nome del sito")
+        url.setPlaceholderText("https://...")
+        categoria.setPlaceholderText("Es. Enciclopedia, Ricerca, Cultura")
+        modulo.addRow("Nome", nome)
+        modulo.addRow("URL", url)
+        modulo.addRow("Categoria", categoria)
+        modulo.addRow("Descrizione", descrizione)
+        layout.addLayout(modulo)
+        pulsanti = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        pulsanti.accepted.connect(dialogo.accept)
+        pulsanti.rejected.connect(dialogo.reject)
+        layout.addWidget(pulsanti)
+        if dialogo.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            if modifica:
+                archivio.modifica(
+                    str(voce.get("id") or ""), nome.text(), url.text(),
+                    descrizione.toPlainText(), categoria.text(),
+                )
+            else:
+                archivio.aggiungi(
+                    nome.text(), url.text(), descrizione.toPlainText(), categoria.text()
+                )
+            self._firma_preferiti_web = None
+            self._firma_ricerca_web = None
+            self._aggiorna_preferiti_web()
+            self._aggiorna_ricerca_web()
+        except Exception as errore:
+            QMessageBox.warning(self, "Siti preferiti", f"Salvataggio non riuscito: {errore}")
+
+    def _id_preferito_selezionato(self) -> str:
+        elemento = self.lista_preferiti_web.currentItem()
+        return str(elemento.data(Qt.ItemDataRole.UserRole) or "") if elemento else ""
+
+    def _modifica_preferito_web(self) -> None:
+        identificativo = self._id_preferito_selezionato()
+        voce = next(
+            (v for v in self._preferiti_vista_web if str(v.get("id")) == identificativo),
+            None,
+        )
+        if voce is not None:
+            self._dialogo_preferito_web(voce)
+
+    def _elimina_preferito_web(self) -> None:
+        archivio = getattr(self, "preferiti_web", None)
+        identificativo = self._id_preferito_selezionato()
+        if archivio is None or not identificativo:
+            return
+        risposta = QMessageBox.question(
+            self, "Elimina sito preferito",
+            "Vuoi eliminare questo sito dall'archivio dei preferiti?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if risposta != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            archivio.elimina(identificativo)
+            self._firma_preferiti_web = None
+            self._firma_ricerca_web = None
+            self._aggiorna_preferiti_web()
+            self._aggiorna_ricerca_web()
+        except Exception as errore:
+            QMessageBox.warning(self, "Siti preferiti", f"Eliminazione non riuscita: {errore}")
+
+    def _apri_preferito_web(self) -> None:
+        identificativo = self._id_preferito_selezionato()
+        voce = next(
+            (v for v in self._preferiti_vista_web if str(v.get("id")) == identificativo),
+            None,
+        )
+        if voce is None:
+            return
+        indirizzo = QUrl(str(voce.get("url") or ""))
+        if indirizzo.scheme().casefold() not in {"http", "https"} or not indirizzo.host():
+            QMessageBox.warning(self, "Siti preferiti", "L'indirizzo non è un URL HTTP/HTTPS valido.")
+            return
+        QDesktopServices.openUrl(indirizzo)
+
+    def _gestisci_link_fonti_web(self, indirizzo: QUrl) -> None:
+        """Gestisce i link interni per il salvataggio e apre solo URL HTTP/HTTPS."""
+        testo = indirizzo.toString()
+        prefisso = "isola-preferito-aggiungi:"
+        if testo.startswith(prefisso):
+            try:
+                indice = int(testo[len(prefisso):])
+                voce = self._fonti_vista_ricerca_web[indice]
+            except (ValueError, IndexError):
+                return
+            self._dialogo_preferito_web({
+                "nome": voce.get("titolo") or voce.get("url") or "",
+                "url": voce.get("url") or "",
+                "categoria": "Ricerca Web",
+                "descrizione": voce.get("snippet") or "",
+            })
+            return
+        if indirizzo.scheme().casefold() in {"http", "https"} and indirizzo.host():
+            QDesktopServices.openUrl(indirizzo)
 
     def _elimina_ricerca_web(self) -> None:
         """Elimina una ricerca storica selezionata dopo conferma esplicita."""
@@ -5452,6 +5654,7 @@ class FinestraQt(QMainWindow):
 
     def _aggiorna_ricerca_web(self) -> None:
         """Mostra la sessione selezionata senza confonderla con quella attiva."""
+        self._aggiorna_preferiti_web()
         ricercatore = getattr(self, "ricercatore_web", None)
         if ricercatore is None:
             return
@@ -5515,7 +5718,9 @@ class FinestraQt(QMainWindow):
                 vista_id = str(selezione)
             # Firma strutturale compatta: evita di serializzare tutti i testi.
             firma = (
-                vista_id, stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
+                vista_id,
+                self.preferiti_web.firma() if getattr(self, "preferiti_web", None) is not None else None,
+                stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
                 tuple(
                     (p.get("timestamp"), p.get("motivazione"),
                      p.get("domande"), p.get("utilizzo"))
@@ -5871,6 +6076,7 @@ class FinestraQt(QMainWindow):
         consultate_html = []
         trovate_html = []
         non_consultabili_html = []
+        self._fonti_vista_ricerca_web = []
         for chiave, fonte in fonti_uniche.items():
             url_testo = str(fonte.get("url") or "").strip()
             url = html.escape(url_testo, quote=True)
@@ -5878,6 +6084,25 @@ class FinestraQt(QMainWindow):
             titolo = html.escape(titolo_testo)
             snippet = _testo_esplorazione(fonte.get("snippet") or "")
             query = _testo_esplorazione(fonte.get("query") or "")
+            indice_fonte = len(self._fonti_vista_ricerca_web)
+            self._fonti_vista_ricerca_web.append({
+                "url": url_testo, "titolo": titolo_testo,
+                "snippet": str(fonte.get("snippet") or ""),
+            })
+            try:
+                gia_preferito = bool(
+                    self.preferiti_web is not None
+                    and self.preferiti_web.contiene_url(url_testo)
+                )
+            except Exception as errore:
+                LOGGER.warning("Verifica preferito per una fonte non riuscita: %s", errore)
+                gia_preferito = False
+            azione_preferito = (
+                "<span style='color:#7cd4a0'>★ Nei preferiti</span>"
+                if gia_preferito else
+                f"<a href='isola-preferito-aggiungi:{indice_fonte}' "
+                "style='color:#d7a34a;text-decoration:none'>＋ Aggiungi ai preferiti</a>"
+            )
             stato_pagina = stati_pagine.get(chiave) or str(fonte.get("stato_pagina") or "").upper()
             if stato_pagina:
                 stato_fonte = "CONSULTATA" if stato_pagina == "CONSULTATA" else "TROVATA_NON_APERTA"
@@ -5892,6 +6117,7 @@ class FinestraQt(QMainWindow):
                 f"<a href='{url}' style='color:#e3e7ea;text-decoration:none;font-weight:600'>{titolo}</a>"
                 + (f"<p style='margin:4px 0;color:#aab4bd;font-size:small'>{query}</p>" if query else "")
                 + (f"<p style='margin:4px 0;color:#aab4bd;font-size:small;line-height:1.45'>{snippet}</p>" if snippet else "")
+                + f"<p style='margin:5px 0;font-size:small'>{azione_preferito}</p>"
                 + "</div>"
             )
             if stato_fonte == "CONSULTATA":
@@ -5910,6 +6136,7 @@ class FinestraQt(QMainWindow):
         sezioni_fonti.append("</body></html>")
         self.ricerca_fonti.setHtml("".join(sezioni_fonti))
         self._pagine_vista_ricerca_web = pagine
+        self._aggiorna_preferiti_web()
         self._aggiorna_immagini_ricerca_web(pagine)
 
 
@@ -8470,7 +8697,9 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
     app.setApplicationName("Isola")
     controllore = pezzi["controllore"]
     finestra = FinestraQt(
-        controllore, ricercatore_web=pezzi.get("ricercatore_web")
+        controllore,
+        ricercatore_web=pezzi.get("ricercatore_web"),
+        preferiti_web=pezzi.get("preferiti_web"),
     )      # installa i callback _mostra_*
     finestra.show()
 

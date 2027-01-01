@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.80
+version: 0.5.81
+
+0.5.81 — CONSULTAZIONE DEI SITI WEB PREFERITI
+  Rende disponibili i preferiti anche alla Ricerca Web AFK, lasciando a Isola
+  la scelta di consultarli e salvarli esplicitamente.
 
 0.5.80 — CONSULTAZIONE VERIFICABILE DELLE RICERCHE WEB\n  La chat ordinaria consulta l’archivio storico read-only prima di riferire\n  ricerche, fonti e risultati passati, senza riaprire sessioni.\n\n0.5.79 — CONTEGGIO MEMORYVISION E CORREZIONI VERIFICABILI
   Le domande sul totale delle immagini forzano l'inventario e restituiscono
@@ -362,6 +366,7 @@ _STRUMENTI_RICERCA_WEB_AFK = frozenset({
     "aggiorna_pensieri_ricerca_web", "inizia_ricerca_web", "cerca_in_ricerca_web",
     "leggi_pagina_in_ricerca_web", "valuta_pagina_ricerca_web",
     "osserva_immagine_in_ricerca_web",
+    "elenca_siti_preferiti_web", "aggiungi_sito_preferito_web",
     "concludi_ricerca_web",
 })
 

@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.97
+version: 1.8.98
+
+1.8.98 — ARCHIVIO SITI WEB PREFERITI
+  Collega l'archivio persistente dei preferiti alla UI e agli strumenti di Isola.
 
 1.8.97 — CONSULTAZIONE STORICA WEB DALLA CHAT\n  Registra strumenti read-only per cercare le ricerche archiviate e leggerne\n  il dossier completo senza riprendere o alterare sessioni.\n\n1.8.96 — ORDINE DI DEFINIZIONE DEL TOOL DI LETTURA WEB
   Definisce il wrapper con memoria delle fonti prima di registrare gli strumenti,
@@ -4059,8 +4062,9 @@ def costruisci(
         _vw.valves.VISION_MODEL = llm.model
         # Le richieste multimodali passano dal worker unico, come MemoryVision.
         _vw.llm = llm
-        from isola_ricercatore import RicercatoreWeb
+        from isola_ricercatore import ArchivioPreferitiWeb, RicercatoreWeb
         _ricercatore_web = RicercatoreWeb(uploads / "isola_web_searches.jsonl")
+        _preferiti_web = ArchivioPreferitiWeb(uploads / "isola_web_preferiti.json")
 
         def _leggi_pagina_web(url: str, max_chars: int = 8000) -> str:
             """Applica la memoria delle fonti a ogni uso della lettura HTTP diretta."""
@@ -4347,6 +4351,31 @@ def costruisci(
                 LOGGER.exception("Lettura del dossier Web non riuscita")
                 return f"Dossier della ricerca non disponibile: {type(errore).__name__}: {errore}"
 
+        def _elenca_siti_preferiti_web(
+            query: str = "", categoria: str = "", limite: int = 20
+        ) -> str:
+            """Consulta i siti preferiti senza avviare o modificare ricerche."""
+            try:
+                massimo = max(1, min(int(limite), 50))
+                return json.dumps(
+                    _preferiti_web.elenca(categoria=categoria, query=query, limite=massimo),
+                    ensure_ascii=False,
+                )
+            except Exception as errore:
+                LOGGER.exception("Lettura dei siti preferiti non riuscita")
+                return f"Archivio dei siti preferiti non consultabile: {type(errore).__name__}: {errore}"
+
+        def _aggiungi_sito_preferito_web(
+            nome: str, url: str, descrizione: str = "", categoria: str = ""
+        ) -> str:
+            """Salva un sito soltanto quando Isola sceglie esplicitamente di conservarlo."""
+            try:
+                voce = _preferiti_web.aggiungi(nome, url, descrizione, categoria)
+                return json.dumps({"salvato": True, "sito": voce}, ensure_ascii=False)
+            except Exception as errore:
+                LOGGER.exception("Aggiunta del sito preferito non riuscita")
+                return f"Sito non salvato: {type(errore).__name__}: {errore}"
+
         def _riprendi_ricerca_web(ricerca_id: str, motivazione: str,
                                   domande: str = "", utilizzo: str = "") -> str:
             ctrl = _controllore_ricerca_ref.get("value")
@@ -4434,6 +4463,24 @@ def costruisci(
              "o elenca_ricerche_web.",
              {"ricerca_id": {"type": "string", "description": "ID esatto della ricerca storica."}},
              _dettaglio_ricerca_web),
+            ("elenca_siti_preferiti_web",
+             "Consulta l'archivio dei siti che hai scelto di conservare. È una "
+             "risorsa facoltativa: valuta autonomamente se un sito è pertinente "
+             "alla ricerca attuale e non considerarlo attendibile senza leggerlo "
+             "e valutarlo. Non sei obbligata a consultare i preferiti.",
+             {"query": {"type": "string", "description": "Filtro testuale opzionale."},
+              "categoria": {"type": "string", "description": "Categoria esatta opzionale."},
+              "limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di risultati (1-50, predefinito 20)."}},
+             _elenca_siti_preferiti_web),
+            ("aggiungi_sito_preferito_web",
+             "Conserva un sito soltanto quando decidi esplicitamente che sarà "
+             "utile in futuro oppure quando Emi te lo chiede. Non aggiungere "
+             "automaticamente i siti visitati. Sono ammessi soltanto URL HTTP/HTTPS.",
+             {"nome": {"type": "string", "description": "Nome leggibile del sito."},
+              "url": {"type": "string", "description": "URL completo HTTP o HTTPS."},
+              "descrizione": {"type": "string", "description": "Descrizione facoltativa."},
+              "categoria": {"type": "string", "description": "Categoria facoltativa."}},
+             _aggiungi_sito_preferito_web),
             ("riprendi_ricerca_web",
              "Riprende una ricerca persistente esistente creando una nuova sessione "
              "collegata alla stessa ricerca. Usalo solo dopo aver consultato l’indice "
@@ -4890,6 +4937,7 @@ def costruisci(
         "strumenti": strumenti_registrati,
         "visione_web": _vw,
         "ricercatore_web": _ricercatore_web,
+        "preferiti_web": _preferiti_web,
         "ciclo_ponte": ciclo_ponte,
     }
 
