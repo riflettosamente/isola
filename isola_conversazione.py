@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.88
+version: 0.5.89
+
+0.5.89 — TAG DEL RITRATTO DALL'INTERPRETAZIONE DELLA CHAT
+  La tool call del ritratto trasporta anche i cinque parametri interpretati
+  da Gemma4; non vengono ricavati dal nome del file selezionato.
 
 0.5.88 — CACHE DELL'INVENTARIO STRUTTURATO DEI RITRATTI
   Riutilizza la descrizione dei parametri per inventari identici, senza
@@ -737,7 +741,12 @@ class Conversazione:
                 "primo e non usare sempre la stessa immagine. Scegli la "
                 "combinazione complessivamente più coerente con la scena, "
                 "privilegiando i parametri esplicitamente descritti. "
-                "Restituisci al tool il nome esatto del file, senza modificarlo.\n"
+                "Restituisci al tool il nome esatto del file, senza modificarlo, e compila "
+                "anche i cinque campi occhi, bocca, mano, oggetto e azione "
+                "con ciò che hai effettivamente interpretato dalla chat. "
+                "Questi cinque valori descrivono la scena conversazionale, "
+                "non copiare i valori del file scelto. Se un elemento non è "
+                "deducibile, scrivi esattamente 'non specificato'.\n"
                 + nota_precedente
                 + "[Inventario reale dei ritratti; ogni voce riporta i valori "
                 "estratti dal nome del file]\n"
@@ -1785,6 +1794,7 @@ class Conversazione:
         esito = None
         contenuto = ""
         file_ritratto_turno = ""
+        tag_chat_ritratto_turno: dict[str, str] = {}
         giri_strumenti = 0
         limite_giri_strumenti = (
             16 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
@@ -2415,8 +2425,8 @@ class Conversazione:
 
             # La selezione del ritratto è metadato terminale della stessa
             # generazione. Non esegue un handler e non provoca un secondo
-            # turno LLM: la descrizione viene passata al parser già usato
-            # dalla UI, che la rimuove dal flusso visibile.
+            # turno LLM: file e interpretazione dei cinque parametri vengono
+            # passati alla UI come marker JSON, rimosso dal flusso visibile.
             richieste_ritratto = [
                 richiesta for richiesta in richieste
                 if str((richiesta.get("function") or {}).get("name") or "")
@@ -2434,6 +2444,13 @@ class Conversazione:
                     file_ritratto = str(
                         argomenti_ritratto.get("file") or ""
                     ).strip()
+                    campi_tag_ritratto = ("occhi", "bocca", "mano", "oggetto", "azione")
+                    tag_chat = {}
+                    for campo in campi_tag_ritratto:
+                        valore = str(argomenti_ritratto.get(campo) or "non specificato").strip()
+                        if not valore or len(valore) > 60 or any(ch in valore for ch in "\r\n]"):
+                            valore = "non specificato"
+                        tag_chat[campo] = valore
                     inventario_ritratti = {
                         str(nome).strip()
                         for nome in getattr(self, "ritratti_disponibili", [])
@@ -2448,6 +2465,7 @@ class Conversazione:
                         and not any(carattere in file_ritratto for carattere in "\r\n]")
                     ):
                         file_ritratto_turno = file_ritratto
+                        tag_chat_ritratto_turno = tag_chat
                         self.ultimo_ritratto_selezionato = file_ritratto
                         LOGGER.info(
                             "Nome file ritratto ricevuto da Gemma4: %s",
@@ -2814,9 +2832,11 @@ class Conversazione:
         # Inoltra la selezione soltanto dopo l'eventuale ciclo di altri
         # strumenti: un loro reset dello streaming non deve cancellarla.
         if file_ritratto_turno and token_callback is not None:
-            token_callback(
-                "[[ISOLA_AVATAR_TOOL:" + file_ritratto_turno + "]]"
+            payload_ritratto = json.dumps(
+                {"file": file_ritratto_turno, "tag_chat": tag_chat_ritratto_turno},
+                ensure_ascii=False, separators=(",", ":"),
             )
+            token_callback("[[ISOLA_AVATAR_TOOL:" + payload_ritratto + "]]")
 
         contenuto = re.sub(
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,240}\]\]\s*",

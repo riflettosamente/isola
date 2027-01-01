@@ -1,6 +1,6 @@
-version: 4.179.0
+version: 4.180.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.179.0 — 01-01-2027
+Versione: 4.180.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6424,3 +6424,14 @@ PASSAGGIO 282 — COERENZA TRA SALVATAGGIO E PUBBLICAZIONE DEL PENSIERO
 - Per i pensieri originati dal Giardino, il contesto pendente viene consumato soltanto dopo un salvataggio riuscito; in caso di errore resta disponibile per un ciclo successivo. Il comportamento già presente per il Giardino viene esteso a tutti i pensieri.
 - Il metodo di persistenza non cambia: lock condiviso, lettura rigorosa, retention, file temporaneo, flush/fsync e os.replace restano invariati. Nessuna modifica al formato o ai dati esistenti.
 - Verifiche statiche del ramo e dell'ordine delle operazioni; controllo del diff e delle versioni. Non eseguiti py_compile, test automatici, fault-injection su scritture negate/interrotte, test con archivio reale o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 283 — TAG DEL VOLTO RICAVATI DALLA CHAT
+
+La selezione avatar trasporta ora due informazioni distinte: il nome esatto del file scelto da Gemma4 e i cinque parametri che Gemma4 dichiara di aver interpretato dalla scena conversazionale (occhi, bocca, mano, oggetto, azione). Lo schema dello strumento richiede tutti e sei i campi; il prompt chiarisce che i cinque valori devono provenire dalla chat e non essere copiati dai metadati del candidato selezionato. I valori non deducibili sono esplicitati come "non specificato".
+
+Conversazione valida il nome contro l'inventario reale e normalizza i cinque valori prima di inserirli in un marker JSON terminale. Il marker viaggia nello stesso flusso della risposta, senza una seconda generazione. Qt decodifica il marker e presenta i cinque valori ricevuti sotto il nome del file. La UI non ricava più i TAG mostrati dal filename; il parsing dei segmenti del nome resta confinato al vecchio matching di compatibilità.
+
+File/versioni: isola_customtkinter.pyw 1.9.6; isola_conversazione.py 0.5.89; isola_finestra_qt_modificato.py 1.13.7.
+
+Verifica statica dei punti di passaggio, del payload richiesto, della validazione, della serializzazione JSON e dell'assegnazione ai widget. Non eseguiti py_compile, test automatici, test UI o runtime Windows/PySide6/LM Studio; la risposta tool reale di Gemma4 resta da verificare sul PC.
