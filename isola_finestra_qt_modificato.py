@@ -1796,6 +1796,7 @@ class FinestraQt(QMainWindow):
         self._fumetti: list = []
         self._avatar_pixmap_cache: dict[str, QPixmap] = {}
         self._avatar_marker_buffer = ""
+        self._avatar_tag_chat_turno: list[str] = []
         self._avatar_marker_deciso = False
         self._avatar_marker_ricevuto = False
         self._avatar_origine_selezione = ""
@@ -2230,6 +2231,7 @@ class FinestraQt(QMainWindow):
         self._avatar_marker_input_parole = 0
         self._avatar_selezione_marker = ""
         self._avatar_selezionato_turno = "base.jpg"
+        self._avatar_tag_chat_turno = []
         f = self._fumetto_stream
         if f is not None:
             # Rimuove anche la riga di layout, così una tool call non
@@ -2355,6 +2357,8 @@ class FinestraQt(QMainWindow):
         self._avatar_marker_input_caratteri = 0
         self._avatar_marker_input_parole = 0
         self._avatar_selezione_marker = ""
+        tag_chat_turno = list(getattr(self, "_avatar_tag_chat_turno", []))
+        self._avatar_tag_chat_turno = []
         if not (testo or "").strip():
             self._su_stream_reset()
             return
@@ -2389,12 +2393,12 @@ class FinestraQt(QMainWindow):
             self._su_stream_reset()
         avatar_turno = self._avatar_selezionato_turno
         if ANIMA_RISPOSTE:
-            self._coda_chat.append((testo, avatar_turno))
+            self._coda_chat.append((testo, avatar_turno, tag_chat_turno))
             self._avatar_selezionato_turno = "base.jpg"
             if not self._chat_animando:
                 self._prossima_risposta()
         else:
-            self._aggiungi_fumetto(testo, tu=False)
+            self._aggiungi_fumetto(testo, tu=False, tag_chat=tag_chat_turno)
             self._avatar_selezionato_turno = "base.jpg"
 
     def _su_stato(self, testo: str) -> None:
@@ -6937,8 +6941,10 @@ class FinestraQt(QMainWindow):
                 bool(getattr(nuovo, "_avatar_fallback", False)),
             )
 
-    def _aggiungi_fumetto(self, testo: str, tu: bool,
-                          anima: bool = False) -> Optional[QLabel]:
+    def _aggiungi_fumetto(
+        self, testo: str, tu: bool, anima: bool = False,
+        tag_chat: Optional[list] = None,
+    ) -> Optional[QLabel]:
         if not testo:
             return None
         self._etichetta_vuota.hide()
@@ -6979,7 +6985,7 @@ class FinestraQt(QMainWindow):
             riga.addStretch()
             riga.addWidget(f)
         else:
-            avatar = self._avatar_isola()
+            avatar = self._avatar_isola(tag_chat=tag_chat)
             if avatar is not None:
                 colonna_avatar = self._colonna_avatar(avatar)
                 f._avatar_widget = avatar
@@ -7088,10 +7094,13 @@ class FinestraQt(QMainWindow):
             return
         self._chat_animando = True
         elemento = self._coda_chat.pop(0)
-        if isinstance(elemento, tuple) and len(elemento) == 2:
+        if isinstance(elemento, tuple) and len(elemento) == 3:
+            testo, avatar_turno, tag_chat_turno = elemento
+        elif isinstance(elemento, tuple) and len(elemento) == 2:
             testo, avatar_turno = elemento
+            tag_chat_turno = []
         else:  # compatibilità difensiva con eventuali voci legacy
-            testo, avatar_turno = elemento, "base.jpg"
+            testo, avatar_turno, tag_chat_turno = elemento, "base.jpg", []
         self._avatar_selezionato_turno = avatar_turno
         # stessi blocchi segmentati del fumetto: l'animazione rivela
         # pezzi senza delimitatori, mai la stringa grezza
@@ -7099,7 +7108,9 @@ class FinestraQt(QMainWindow):
         if not blocchi:
             self._prossima_risposta()
             return
-        fumetto = self._aggiungi_fumetto(testo, tu=False, anima=True)
+        fumetto = self._aggiungi_fumetto(
+            testo, tu=False, anima=True, tag_chat=tag_chat_turno
+        )
         self._avatar_selezionato_turno = "base.jpg"
         if fumetto is None:
             self._chat_animando = False
