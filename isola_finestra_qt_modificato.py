@@ -5261,6 +5261,9 @@ class FinestraQt(QMainWindow):
             self._firma_preferiti_web = firma
         except Exception as errore:
             LOGGER.warning("Aggiornamento siti preferiti non riuscito: %s", errore)
+            self.lista_preferiti_web.clear()
+            self._preferiti_vista_web = []
+            self._firma_preferiti_web = firma
         self._aggiorna_comandi_preferiti_web()
 
     def _dialogo_preferito_web(self, voce: dict[str, Any] | None = None) -> None:
