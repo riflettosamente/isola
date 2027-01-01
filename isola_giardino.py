@@ -1,7 +1,8 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
-Versione 1.52.0
+Versione 1.53.0
+La lettura testuale della coda JSONL è condivisa con la shell tramite isola_memoria.py.
 Il registro attività amplia progressivamente la coda letta finché raccoglie
 il numero richiesto di record JSONL validi o raggiunge l'inizio del file.
 
@@ -137,8 +138,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from isola_memoria import _ultime_righe_file
 
-VERSIONE = "1.51.0"
+
+VERSIONE = "1.53.0"
 LIMITE_RACCONTI = 10
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
@@ -176,29 +179,6 @@ def _slug(testo: str) -> str:
     ascii_testo = normalizzato.encode("ascii", "ignore").decode("ascii")
     risultato = re.sub(r"[^a-zA-Z0-9]+", "-", ascii_testo).strip("-").lower()
     return risultato[:64].strip("-") or "senza-titolo"
-
-
-def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
-    """Legge solo la coda del file, senza caricare tutto lo storico in RAM."""
-    massimo = max(0, int(limite))
-    if massimo == 0:
-        return []
-    try:
-        with percorso.open("rb") as file:
-            posizione = file.seek(0, os.SEEK_END)
-            buffer = b""
-            righe = []
-            while posizione > 0 and len(righe) <= massimo:
-                blocco = min(8192, posizione)
-                posizione -= blocco
-                file.seek(posizione)
-                buffer = file.read(blocco) + buffer
-                righe = buffer.splitlines()
-            if posizione > 0 and righe:
-                righe = righe[1:]
-            return [riga.decode("utf-8") for riga in righe[-massimo:]]
-    except FileNotFoundError:
-        return []
 
 
 _LOCK_ARCHIVI_GIARDINO: dict[str, threading.RLock] = {}

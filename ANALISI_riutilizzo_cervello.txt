@@ -1,6 +1,6 @@
-version: 4.175.0
+version: 4.176.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.175.0 — 01-01-2027
+Versione: 4.176.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6376,3 +6376,14 @@ PASSAGGIO 278 — UNIFICAZIONE DEL LETTORE JSONL DAL FONDO
 File/versione: isola_strumento_memoria_cognitiva.py 0.3.11.
 
 Verifica statica del blocco duplicato, dell'import e delle tre chiamate; confronto delle implementazioni prima della rimozione e controllo del diff. Non eseguiti py_compile, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 279 — UNIFICAZIONE DELLA LETTURA TESTUALE DELLE CODE
+
+Le due copie di `_ultime_righe_file()` sono state sostituite da un'unica implementazione in `isola_memoria.py`. La funzione legge dal fondo in blocchi da 8 KiB, restituisce le ultime righe come testo UTF-8 senza interpretare JSON e mantiene quindi anche le righe storiche malformate, necessarie alla retention. I file assenti producono una lista vuota; gli altri errori I/O e di decodifica mantengono la propagazione prevista dal codice precedente.
+
+`isola_giardino.py` e `isola_customtkinter.pyw` importano la funzione condivisa. La dipendenza è unidirezionale e non crea cicli: `isola_memoria.py` non importa i due moduli utilizzatori. Lock, limiti di retention, cache e scritture atomiche restano invariati.
+
+File/versioni: isola_memoria.py 0.3.9; isola_giardino.py 1.53.0; isola_customtkinter.pyw 1.9.5.
+
+Verifica statica del confronto delle implementazioni originali, degli import, dei chiamanti, delle versioni e del diff. Non eseguiti py_compile, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.

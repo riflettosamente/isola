@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.4
+version: 1.9.5
+
+1.9.5 — LETTORE DI CODA CONDIVISO
+  CicloPonte usa _ultime_righe_file() da isola_memoria.py per la retention
+  degli archivi evento, senza cambiare contenuto o limite.
 
 1.9.4 — DIAGNOSTICA DEL CONSUMO DEGLI EVENTI AMBIENTALI
   Gli errori nel consumo degli eventi ambientali vengono registrati, mantenendo invariati i rami di ritorno e la precedenza delle attività in corso.
@@ -575,7 +579,7 @@ from isola_cognitive_engine import (
 )
 from isola_conversazione import Conversazione
 from isola_llm import IsolaLLM
-from isola_memoria import Memoria
+from isola_memoria import Memoria, _ultime_righe_file
 from isola_controllore import Controllore, avvia_worker_condiviso
 
 
@@ -622,29 +626,6 @@ RINNOVO_TENTATIVO_S = 15.0
 
 # Retention degli archivi evento append-only gestiti dal CicloPonte.
 LIMITE_RIGHE_ARCHIVI_EVENTI = 500
-
-
-def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
-    """Legge solo le ultime righe, procedendo all'indietro nel file."""
-    massimo = max(0, int(limite))
-    if massimo == 0:
-        return []
-    try:
-        with percorso.open("rb") as file:
-            posizione = file.seek(0, 2)
-            buffer = b""
-            righe = []
-            while posizione > 0 and len(righe) <= massimo:
-                blocco = min(8192, posizione)
-                posizione -= blocco
-                file.seek(posizione)
-                buffer = file.read(blocco) + buffer
-                righe = buffer.splitlines()
-            if posizione > 0 and righe:
-                righe = righe[1:]
-            return [riga.decode("utf-8") for riga in righe[-massimo:]]
-    except FileNotFoundError:
-        return []
 
 
 class CicloPonte:

@@ -5148,3 +5148,12 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - Le tre chiamate interne usano ora direttamente la funzione condivisa. Non cambiano lock, file consultati, filtri, limiti o contenuto restituito.
 - Le altre coppie esaminate restano invariate: `_ultime_righe_file` è duplicata ma non consolidata in questo passaggio; `fix_mojibake`, `strip_accents` e `_contenuto_da_worker` sono già wrapper verso implementazioni condivise.
 - Verifiche: confronto del corpo delle due implementazioni prima della sostituzione, controllo statico delle tre chiamate e del nuovo import, controllo del diff e delle versioni. Non eseguiti `py_compile`, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 279 — unificazione della lettura testuale delle code (01-01-2027)
+
+- `isola_memoria.py` **0.3.9**: aggiunta `_ultime_righe_file()`, lettore condiviso della coda testuale. Restituisce le ultime righe decodificate UTF-8 senza interpretarle, conserva anche righe malformate e restituisce lista vuota se il file non esiste.
+- `isola_giardino.py` **1.53.0**: rimossa la copia locale e importato il lettore condiviso. Restano invariati cache, firma dei file, ampliamento adattivo della coda e gestione degli archivi.
+- `isola_customtkinter.pyw` **1.9.5**: rimossa la copia locale usata dalla retention degli archivi evento; CicloPonte importa la stessa funzione da `isola_memoria.py`. Limite 500, lock, scrittura atomica e conservazione delle righe storiche restano invariati.
+- La dipendenza è unidirezionale: entrambi i moduli utilizzatori importano `isola_memoria.py`, che non importa Giardino né shell; nessuna dipendenza circolare introdotta.
+- Verifiche: confronto delle due implementazioni originali, controllo dei chiamanti e della direzione degli import, controllo statico del diff e delle versioni. Non eseguiti `py_compile`, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.
