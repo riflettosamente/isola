@@ -495,7 +495,7 @@ class ArchivioGiardino:
         ):
             return [dict(voce) for voce in self._cache_attivita_isola_record]
         risultati = []
-        for linea in _ultime_righe_file(percorso, massimo):
+        for linea in _ultime_righe_file(percorso, 500):
             if not linea.strip():
                 continue
             try:
@@ -511,7 +511,8 @@ class ArchivioGiardino:
             self._cache_attivita_isola_record = []
             return []
         if (stat_dopo.st_mtime_ns, stat_dopo.st_size) != firma:
-            return risultati[::-1]
+            return [dict(voce) for voce in risultati[-massimo:][::-1]]
+        risultati = risultati[-massimo:]
         self._cache_attivita_isola_firma = firma
         self._cache_attivita_isola_limite = massimo
         self._cache_attivita_isola_record = risultati
