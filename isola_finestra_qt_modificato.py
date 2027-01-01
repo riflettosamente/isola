@@ -6906,6 +6906,14 @@ class FinestraQt(QMainWindow):
         )
         layout.addWidget(nome)
 
+        origine_tag = QLabel("CHAT · INTERPRETAZIONE GEMMA4")
+        origine_tag.setObjectName("avatar_tag_origine")
+        origine_tag.setStyleSheet(
+            f"color: {QT_VERDE}; font-size: 9px; "
+            "font-weight: 600; background: transparent;"
+        )
+        layout.addWidget(origine_tag)
+
         tags = QWidget()
         tags.setObjectName("avatar_tag_riconosciuti")
         tags.setFixedWidth(CHAT_AVATAR_SIZE)
@@ -6919,6 +6927,7 @@ class FinestraQt(QMainWindow):
 
         colonna._avatar_immagine = immagine
         colonna._avatar_nome = nome
+        colonna._avatar_tag_origine = origine_tag
         colonna._avatar_tags = tags
         colonna._avatar_tags_layout = tags_layout
         return colonna
