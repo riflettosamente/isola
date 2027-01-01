@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 284, fase temporale e soggetto dell'azione nella scelta avatar.
-**Ultimo passaggio codice:** Passaggio 284.
+**Snapshot sorgenti:** Passaggio 286, correzione della visualizzazione dei TAG avatar.
+**Ultimo passaggio codice:** Passaggio 286.
+
+## Passaggio 286 — ripristino della leggibilità dei TAG avatar (01-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.13.8**: le etichette dei cinque TAG conversazionali usano il ritorno a capo e una larghezza interna compatibile con la colonna avatar. Le descrizioni lunghe non vengono più disposte come etichette a riga singola che possono oltrepassare il contenitore ed essere tagliate.
+- Restano invariati intestazione `CHAT · INTERPRETAZIONE GEMMA4`, dimensione dell'immagine, valori TAG, marker JSON, selezione del ritratto e metadati temporali/soggetto.
+- Verifiche: controllo statico del blocco di layout, della larghezza rispetto a `CHAT_AVATAR_SIZE`, della versione e del diff. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6/LM Studio; la resa effettiva va verificata sul PC.
 
 ## Passaggio 285 — preferiti con dominio raggiungibile ma contenuto non leggibile (01-01-2027)
 
