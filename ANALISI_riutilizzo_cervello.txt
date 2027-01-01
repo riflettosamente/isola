@@ -1,6 +1,6 @@
-version: 4.172.0
+version: 4.173.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.172.0 — 01-01-2027
+Versione: 4.173.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6334,3 +6334,16 @@ PASSAGGIO 274 — TITOLI DELLE RICERCHE NELLA BIBLIOTECA (01-01-2027)
 - Il selettore storico mostra data, stato e titolo abbreviato; il tooltip contiene il titolo completo. La chiave di selezione resta l'ID ricerca e il titolo entra nella firma UI per aggiornare la vista quando cambia.
 - Nessuna modifica al ricercatore, all'archivio JSONL, agli strumenti o alla logica di ripresa.
 - Verifiche statiche testuali e refetch GitHub. Non eseguiti py_compile, test automatici, UI o runtime Windows/PySide6.
+
+
+PASSAGGIO 275 — OTTIMIZZAZIONE DELLE LETTURE RIPETUTE
+
+Il polling Qt del Giardino continua a 500 ms, ma non comporta più la rilettura integrale del registro attività a ogni tick: ArchivioGiardino confronta la firma (st_mtime_ns, st_size), legge soltanto le ultime righe necessarie e conserva i record in cache RAM. La UI verifica prima la firma dei file metadati.json, racconto.md e appunti_Emi.md; soltanto quando cambia almeno uno di essi rilegge il racconto e aggiorna Note di Emi e scaletta. Una modifica concorrente durante la lettura impedisce di memorizzare uno snapshot potenzialmente incoerente.
+
+MemoryVision conserva SHA-256 e dimensione nell'indice e aggiunge mtime_ns. Se dimensione e timestamp coincidono, riutilizza l'hash esistente evitando di leggere nuovamente tutti i byte. Le vecchie voci senza mtime_ns vengono ricalcolate una volta; la verifica forzata resta disponibile con forza_hash=True. La stabilità del file viene controllata prima e dopo l'operazione.
+
+Conversazione memorizza in una LRU di otto inventari la rappresentazione testuale dei parametri dei ritratti. La chiave è la tupla ordinata e deduplicata dei nomi effettivamente disponibili. Il prompt conserva identici i campi e le istruzioni decisionali; cambia soltanto il costo di preparazione dell'inventario.
+
+File/versioni: isola_giardino.py 1.51.0; isola_finestra_qt_modificato.py 1.13.4; isola_strumento_memoria_visiva.py 0.7.7; isola_conversazione.py 0.5.88.
+
+Verifica statica testuale delle sostituzioni e controllo del diff. Non eseguiti py_compile, test automatici, benchmark su archivio reale, UI o runtime Windows/PySide6/LM Studio.
