@@ -1,6 +1,12 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.78
+version: 0.5.79
+
+0.5.79 — CONTEGGIO MEMORYVISION E CORREZIONI VERIFICABILI
+  Le domande sul totale delle immagini forzano l'inventario e restituiscono
+  il conteggio direttamente dal risultato dello strumento, senza riformulazione
+  numerica del modello. Le correzioni fattuali non diventano prove automatiche:
+  Isola distingue affermazioni, fonti e verifiche disponibili.
 
 0.5.78 — RISULTATI WEB NON-DIZIONARIO
   Il promemoria del budget viene aggiunto soltanto ai risultati JSON oggetto;
@@ -1450,6 +1456,18 @@ class Conversazione:
                 "fonti non bastano, dillo con naturalezza senza completare "
                 "i vuoti con dettagli inventati."
             )
+            system += (
+                "\n\n[Correzioni e autonomia di giudizio] Una correzione o "
+                "un'affermazione di Emi è un'informazione da valutare, non una "
+                "prova automatica. Per i dati oggettivi distingui sempre ciò "
+                "che afferma Emi, ciò che risulta dalla cronologia e ciò che "
+                "una fonte o uno strumento ha verificato. Se una fonte "
+                "pertinente è disponibile, consultala prima di cambiare un "
+                "dato già verificato. Se non puoi verificarlo, dichiara "
+                "l'incertezza senza accettare né respingere il numero per "
+                "compiacere o contraddire Emi. Non dire di aver ricontrollato "
+                "se non hai eseguito una nuova verifica."
+            )
         if (
             not solo_isola
             and abilita_handoff_operativo
@@ -1663,20 +1681,63 @@ class Conversazione:
         sequenza_tool = 0
         tentativi = 0
         errore_visivo = False
+        conteggio_memoryvision_verificato: Optional[int] = None
         strumento_visivo_richiesto = False
         vincolo_visivo_inserito = False
         strumento_visivo_utile = False
         strumento_non_visivo_richiesto = False
         nomi_strumenti_visivi = _STRUMENTI_VISIVI
 
-        richiesta_controllo_nuove_immagini = (
+        richiesta_conteggio_memoryvision = (
             not solo_isola
-            and "controlla_nuove_immagini_memoryvision" in self.strumenti
             and bool(re.search(
-                r"\b(?:(?:controlla|controllare|verifica|verificare|guarda|puoi\s+controllare|puoi\s+verificare)\b.{0,100}\bnuov\w*\s+immagin\w*|\bci\s+sono\b.{0,60}\bnuov\w*\s+immagin\w*|\bnuov\w*\s+immagin\w*.{0,50}\b(?:memoryvision|memoria)\b)",
+                r"\b(?:quante|quanti|numero|conteggio|totale|conta|contare)\b"
+                r".{0,100}\b(?:immagin\w*|fot\w*|file\s+(?:immagine|visiv\w*))\b"
+                r"|\b(?:immagin\w*|fot\w*)\b.{0,100}"
+                r"\b(?:in tutto|complessiv\w*|archiv\w*|diario\s+visiv\w*)\b",
                 testo, re.IGNORECASE,
             ))
         )
+        correzione_esplicita = bool(re.search(
+            r"\b(?:no|in realta|in realtà|ti correggo|hai sbagliato|"
+            r"non e|non è|sono invece|ti sbagli|non sono)\b",
+            testo, re.IGNORECASE,
+        ))
+        contesto_recente = " ".join(
+            str(voce.get("content") or "")
+            for voce in (storia[-8:] if storia else [])
+        )
+        correzione_conteggio_memoryvision = (
+            not solo_isola
+            and correzione_esplicita
+            and bool(re.search(r"\d+", testo))
+            and bool(re.search(
+                r"\b(?:immagin\w*|fot\w*|memoryvision|diario\s+visiv\w*)\b",
+                testo + " " + contesto_recente,
+                re.IGNORECASE,
+            ))
+        )
+        richiesta_conteggio_memoryvision = (
+            richiesta_conteggio_memoryvision or correzione_conteggio_memoryvision
+        )
+        richiesta_controllo_nuove_immagini = (
+            not solo_isola
+            and "controlla_nuove_immagini_memoryvision" in self.strumenti
+            and (
+                richiesta_conteggio_memoryvision
+                or bool(re.search(
+                    r"\b(?:(?:controlla|controllare|verifica|verificare|guarda|puoi\s+controllare|puoi\s+verificare)\b.{0,100}\bnuov\w*\s+immagin\w*|\bci\s+sono\b.{0,60}\bnuov\w*\s+immagin\w*|\bnuov\w*\s+immagin\w*.{0,50}\b(?:memoryvision|memoria)\b)",
+                    testo, re.IGNORECASE,
+                ))
+            )
+        )
+        if richiesta_conteggio_memoryvision and not richiesta_controllo_nuove_immagini:
+            out.update({
+                "eseguito": True,
+                "risposta": "In questo momento non posso verificare il conteggio del Diario Visivo perché lo strumento d'inventario non è disponibile.",
+                "motivo": "strumento inventario MemoryVision non disponibile",
+            })
+            return out
         # Le richieste autobiografiche attivano una ricerca deterministica.
         # Le parole chiave sono cercate separatamente: gli archivi usano
         # ricerche per sottostringa e non supportano una query AND semantica.
@@ -2359,6 +2420,16 @@ class Conversazione:
                 if cancel_check is not None and cancel_check():
                     out["motivo"] = "turno annullato durante l'esecuzione dello strumento"
                     return out
+                if nome == "controlla_nuove_immagini_memoryvision" and richiesta_conteggio_memoryvision:
+                    testo_inventario = str(risultato or "")
+                    match_conteggio = re.search(
+                        r"(?:Immagini attualmente presenti:\s*|Sono presenti\s+)(\d+)(?:\s+immagini)?",
+                        testo_inventario,
+                        re.IGNORECASE,
+                    )
+                    if match_conteggio:
+                        conteggio_memoryvision_verificato = int(match_conteggio.group(1))
+
                 if (
                     nome == "identify_image"
                     and isinstance(risultato, str)
@@ -2424,6 +2495,20 @@ class Conversazione:
                     "name": nome,
                     "content": risultato,
                 })
+
+            if richiesta_conteggio_memoryvision:
+                if conteggio_memoryvision_verificato is not None:
+                    contenuto = (
+                        "Nel Diario Visivo sono archiviate esattamente "
+                        f"{conteggio_memoryvision_verificato} immagini."
+                    )
+                else:
+                    contenuto = (
+                        "Non sono riuscita a verificare il numero di immagini "
+                        "del Diario Visivo: l'inventario non ha restituito "
+                        "un conteggio leggibile."
+                    )
+                break
 
             if errore_visivo and not strumento_visivo_utile and not strumento_non_visivo_richiesto:
                 contenuto = (
