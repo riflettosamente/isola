@@ -1,5 +1,10 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.20
+version: 0.1.21
+
+0.1.21 — ELENCO FEDELE DELLE RICERCHE CONCLUSE
+  Aggiunge un elenco completo read-only delle ricerche con almeno una
+  conclusione persistita, conserva le conclusioni attraverso le riprese
+  e ricostruisce gli eventi in ordine cronologico.
 
 0.1.20 — IMPORT DEL NORMALIZZATORE URL COMPLETO
   Importa urlunsplit, già usato nella normalizzazione degli URL dei preferiti,
@@ -361,11 +366,20 @@ class RicercatoreWeb:
         sessioni: dict[str, dict[str, Any]] = {}
         try:
             with self.archivio.open("r", encoding="utf-8") as file:
+                record_archivio = []
                 for riga in file:
                     try:
                         record = json.loads(riga)
                     except (json.JSONDecodeError, TypeError):
                         continue
+                    if isinstance(record, dict) and record.get("record_type") == "ricerca_web_event":
+                        record_archivio.append(record)
+                # L'ordine cronologico, non l'ordine fisico delle righe, determina
+                # l'ultimo evento di ogni sessione. Il sort è stabile a parità di timestamp.
+                for record in sorted(
+                    record_archivio,
+                    key=lambda voce: str(voce.get("timestamp") or ""),
+                ):
                     if not isinstance(record, dict):
                         continue
                     if record.get("record_type") != "ricerca_web_event":
@@ -390,7 +404,7 @@ class RicercatoreWeb:
                             "ultimo_aggiornamento": timestamp,
                             "stanza": "Biblioteca", "pensieri": [],
                             "ricerche": [], "risultati": [], "pagine": [],
-                            "osservazioni": [], "ultimo_evento": "",
+                            "osservazioni": [], "conclusioni": [], "ultimo_evento": "",
                         }
                         sessioni[session_id] = sessione
                     sessione["ultimo_evento"] = evento
@@ -500,6 +514,13 @@ class RicercatoreWeb:
                         sessione["motivo_conclusione"] = self._testo(dati.get("motivo"), 1000)
                         sessione["esito_obiettivo"] = self._testo(dati.get("esito_obiettivo"), 120)
                         sessione["nuova_pista"] = self._testo(dati.get("nuova_pista"), 500)
+                        sessione.setdefault("conclusioni", []).append({
+                            "sessione_id": session_id,
+                            "conclusa_il": timestamp,
+                            "motivo_conclusione": sessione["motivo_conclusione"],
+                            "esito_obiettivo": sessione["esito_obiettivo"],
+                            "nuova_pista": sessione["nuova_pista"],
+                        })
             risultati = [voce for voce in sessioni.values() if voce.get("avviata")]
             id_sessione_attiva = str(
                 (self._sessione or {}).get("id") or ""
@@ -709,8 +730,12 @@ class RicercatoreWeb:
             self.elimina_ricerca(str(meno_rilevante["ricerca_id"]))
             indice = self._indice_ricerche_completo()
 
-    def storico(self, limite: int = 15) -> list[dict[str, Any]]:
-        """Restituisce le ricerche persistenti, aggregando le sessioni collegate."""
+    def storico(self, limite: int | None = 15) -> list[dict[str, Any]]:
+        """Restituisce le ricerche persistenti, aggregando tutte le sessioni collegate.
+
+        Con limite=None non applica un tetto: uso riservato ai recuperi storici
+        che devono essere completi. Il comportamento predefinito resta invariato.
+        """
         sessioni = self._storico_sessioni(None)
         ricerche: dict[str, dict[str, Any]] = {}
         for sessione in reversed(sessioni):
@@ -722,25 +747,21 @@ class RicercatoreWeb:
                     "stato": sessione.get("stato", "INTERROTTA"),
                     "iniziata_il": sessione.get("iniziata_il", ""),
                     "ultimo_aggiornamento": sessione.get("ultimo_aggiornamento", sessione.get("iniziata_il", "")),
-                    "conclusa_il": sessione.get("conclusa_il", ""),
+                    "conclusa_il": "", "motivo_conclusione": "",
                     "motivazione": sessione.get("motivazione", ""),
                     "domande": sessione.get("domande", ""),
                     "utilizzo": sessione.get("utilizzo", ""),
                     "motivazione_iniziale": sessione.get("motivazione_iniziale", ""),
                     "domande_iniziali": sessione.get("domande_iniziali", ""),
                     "utilizzo_iniziale": sessione.get("utilizzo_iniziale", ""),
-                    "esito_obiettivo": sessione.get("esito_obiettivo", ""),
-                    "nuova_pista": sessione.get("nuova_pista", ""),
+                    "esito_obiettivo": "", "nuova_pista": "",
                     "stanza": sessione.get("stanza", "Biblioteca"),
                     "pensieri": [], "ricerche": [], "risultati": [],
                     "pagine": [], "osservazioni": [], "sessioni": [],
-                    "ultimo_evento": sessione.get("ultimo_evento", ""),
+                    "conclusioni": [], "ultimo_evento": sessione.get("ultimo_evento", ""),
                 }
                 ricerche[ricerca_id] = ricerca
             ricerca["stato"] = sessione.get("stato", ricerca["stato"])
-            # La sessione più recente determina l'eventuale conclusione:
-            # una ripresa in corso deve azzerare la vecchia data di chiusura.
-            ricerca["conclusa_il"] = sessione.get("conclusa_il", "")
             ricerca["ultimo_aggiornamento"] = sessione.get(
                 "ultimo_aggiornamento", sessione.get("iniziata_il", "")
             )
@@ -751,8 +772,11 @@ class RicercatoreWeb:
                 ricerca["motivazione_iniziale"] = sessione.get("motivazione_iniziale") or ricerca["motivazione"]
                 ricerca["domande_iniziali"] = sessione.get("domande_iniziali", "")
                 ricerca["utilizzo_iniziale"] = sessione.get("utilizzo_iniziale", "")
-            ricerca["esito_obiettivo"] = sessione.get("esito_obiettivo", "") if sessione.get("stato") == "CONCLUSA" else ""
-            ricerca["nuova_pista"] = sessione.get("nuova_pista", "") if sessione.get("stato") == "CONCLUSA" else ""
+            if sessione.get("stato") == "CONCLUSA" and sessione.get("conclusa_il"):
+                ricerca["conclusioni"].extend(
+                    dict(voce) for voce in (sessione.get("conclusioni") or [])
+                    if isinstance(voce, dict)
+                )
             ricerca["ultimo_evento"] = sessione.get("ultimo_evento") or ricerca["ultimo_evento"]
             numero_sessione = len(ricerca["sessioni"]) + 1
             pensieri_sessione = []
@@ -776,16 +800,103 @@ class RicercatoreWeb:
                 not ricerca["iniziata_il"] or sessione["iniziata_il"] < ricerca["iniziata_il"]
             ):
                 ricerca["iniziata_il"] = sessione["iniziata_il"]
+
         risultati = list(ricerche.values())
+        for ricerca in risultati:
+            ricerca["conclusioni"].sort(
+                key=lambda voce: str(voce.get("conclusa_il") or "")
+            )
+            if ricerca["conclusioni"]:
+                ultima = ricerca["conclusioni"][-1]
+                ricerca["conclusa_il"] = ultima.get("conclusa_il", "")
+                ricerca["motivo_conclusione"] = ultima.get("motivo_conclusione", "")
+                ricerca["esito_obiettivo"] = ultima.get("esito_obiettivo", "")
+                ricerca["nuova_pista"] = ultima.get("nuova_pista", "")
+            ricerca["sessioni"].sort(
+                key=lambda voce: str(voce.get("iniziata_il") or "")
+            )
+            indice_ultima_conclusione = next((
+                indice for indice, sessione in enumerate(ricerca["sessioni"])
+                if sessione.get("id") == ricerca["conclusioni"][-1].get("sessione_id")
+            ), -1) if ricerca["conclusioni"] else -1
+            ricerca["ripresa_successiva"] = (
+                indice_ultima_conclusione >= 0
+                and indice_ultima_conclusione < len(ricerca["sessioni"]) - 1
+            ) or bool(
+                indice_ultima_conclusione < 0
+                and ricerca["conclusa_il"]
+                and any(
+                    str(sessione.get("iniziata_il") or "") > str(ricerca["conclusa_il"])
+                    for sessione in ricerca["sessioni"]
+                )
+            )
         risultati.sort(
             key=lambda voce: str(voce.get("ultimo_aggiornamento") or voce.get("iniziata_il") or ""),
             reverse=True,
         )
+        if limite is None:
+            return risultati
         try:
             massimo = max(1, min(int(limite), 100))
         except (TypeError, ValueError):
             massimo = 15
         return risultati[:massimo]
+
+    def elenca_concluse(self) -> dict[str, Any]:
+        """Elenca tutte le ricerche con almeno una conclusione persistita, in sola lettura."""
+        try:
+            with self.archivio.open("r", encoding="utf-8") as archivio:
+                archivio.read(1)
+        except OSError as errore:
+            return {
+                "disponibile": False, "totale_concluse": 0, "ricerche": [],
+                "messaggio": f"Archivio delle ricerche non disponibile: {type(errore).__name__}.",
+            }
+
+        elenco = []
+        for ricerca in self.storico(None):
+            conclusioni = ricerca.get("conclusioni") or []
+            if not conclusioni and not ricerca.get("conclusa_il"):
+                continue
+            query_effettuate = []
+            viste = set()
+            for voce in ricerca.get("ricerche") or []:
+                query = self._testo(voce.get("query"), 12000)
+                if query and query not in viste:
+                    viste.add(query)
+                    query_effettuate.append(query)
+            pagine = ricerca.get("pagine") or []
+            elenco.append({
+                "ricerca_id": ricerca.get("ricerca_id") or ricerca.get("id", ""),
+                "motivazione_iniziale": self._testo(
+                    ricerca.get("motivazione_iniziale") or ricerca.get("motivazione"), 2000
+                ),
+                "conclusa_il": ricerca.get("conclusa_il", ""),
+                "query_effettuate": query_effettuate,
+                "totale_query": len(query_effettuate),
+                "esito_obiettivo": ricerca.get("esito_obiettivo", ""),
+                "motivo_conclusione": ricerca.get("motivo_conclusione", ""),
+                "nuova_pista": ricerca.get("nuova_pista", ""),
+                "sessioni": len(ricerca.get("sessioni") or []),
+                "pagine_consultate": sum(
+                    1 for pagina in pagine
+                    if isinstance(pagina, dict) and pagina.get("stato") == "CONSULTATA"
+                ),
+                "stato_attuale": ricerca.get("stato", ""),
+                "ripresa_successiva": bool(ricerca.get("ripresa_successiva")),
+                "conclusioni": [{
+                    "conclusa_il": voce.get("conclusa_il", ""),
+                    "motivo_conclusione": voce.get("motivo_conclusione", ""),
+                    "esito_obiettivo": voce.get("esito_obiettivo", ""),
+                    "nuova_pista": voce.get("nuova_pista", ""),
+                } for voce in conclusioni],
+            })
+        elenco.sort(key=lambda voce: str(voce.get("conclusa_il") or ""), reverse=True)
+        return {
+            "disponibile": True,
+            "totale_concluse": len(elenco),
+            "ricerche": elenco,
+        }
 
     def elenca_ricerche(self, limite: int = 15) -> list[dict[str, Any]]:
         """Indice semantico compatto, con origine e stato attuale distinti."""
@@ -857,7 +968,7 @@ class RicercatoreWeb:
         identificativo = self._testo(ricerca_id, 128)
         if not identificativo:
             raise ValueError("Indica l'identificativo esatto della ricerca.")
-        for ricerca in self.storico(100):
+        for ricerca in self.storico(None):
             if str(ricerca.get("ricerca_id") or ricerca.get("id") or "") == identificativo:
                 return ricerca
         raise FileNotFoundError("Nessuna ricerca storica corrisponde all'identificativo.")
