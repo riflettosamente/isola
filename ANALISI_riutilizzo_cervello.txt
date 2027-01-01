@@ -1,14 +1,16 @@
-version: 4.170.0
+version: 4.171.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.170.0 — 01-01-2027
+Versione: 4.171.0 — 01-01-2027
 
-PASSAGGIO 272 — SELEZIONE SEMANTICA DIRETTA DEL RITRATTO
+PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
-- isola_customtkinter.pyw 1.9.2: inventario dinamico dei file immagine in uploads/volto esposto come enum dello strumento seleziona_ritratto. L'elenco riflette i file presenti all'avvio.
-- isola_conversazione.py 0.5.86: Gemma4 valuta il contesto della conversazione e le caratteristiche descritte nei nomi file, quindi sceglie il nome esatto. La scelta è trasportata nel marker terminale già esistente, senza un secondo turno LLM.
-- Qt apre direttamente il file scelto. Il vecchio ranking lessicale resta disponibile solo per marker descrittivi legacy; non interviene sulla selezione tramite nome file.
-- L'inventario si aggiorna al riavvio. Verifiche statiche; nessun py_compile, test automatico o runtime Windows/LM Studio. La qualità semantica richiede prova pratica con Gemma4.
-- Versioni: shell 1.9.2; conversazione 0.5.86.
+- isola_customtkinter.pyw 1.9.3: l'inventario dei file reali in uploads/volto viene assegnato a Conversazione. Lo schema tool usa una stringa semplice, senza enum esteso.
+- isola_conversazione.py 0.5.87: il prompt contiene l'inventario strutturato con i valori distinti di occhi, bocca, mano, oggetto e azione; capelli è mantenuto come parametro secondario. Gemma4 confronta la scena recente con i candidati e restituisce il nome esatto. La validazione richiede appartenenza all'inventario; l'ultimo file scelto viene indicato nel turno successivo per evitare ripetizioni automatiche, senza introdurre un divieto.
+- isola_finestra_qt_modificato.py 1.13.2: il ramo diretto apre il file scelto e ricostruisce i tag verdi dai segmenti del nome. Il ranking lessicale rimane soltanto per i marker legacy.
+- Nessun archivio o indice aggiuntivo; inventario aggiornato all'avvio.
+- Verifiche statiche testuali; non eseguiti py_compile, test automatici, UI o runtime Windows/PySide6/LM Studio. La scelta semantica effettiva resta da provare con Gemma4 sul PC.
+- Versioni: shell 1.9.3; conversazione 0.5.87; Qt 1.13.2.
+
 
 ## Passaggio 271 — recupero deterministico e conservazione dello storico Web
 
