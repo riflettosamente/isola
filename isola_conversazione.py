@@ -6,6 +6,9 @@ version: 0.5.87
   Presenta a Gemma4 ogni file con occhi, bocca, mano, oggetto e azione
   separati; la scelta viene validata contro l'inventario reale.
 
+0.5.86 — SCELTA SEMANTICA DIRETTA DEL RITRATTO
+  Gemma4 sceglie un nome file esatto dall'inventario dei volti.
+
 0.5.85 — RECUPERO DETERMINISTICO DELLO STORICO WEB
   Riconosce richieste di elenco e richiami temporali senza confonderli
   con normali ricordi di ricerche online, e forza lo strumento storico.
