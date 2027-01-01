@@ -5325,7 +5325,7 @@ class FinestraQt(QMainWindow):
                 except Exception as errore:
                     esito = {"ok": False, "messaggio": f"Compilazione non riuscita: {type(errore).__name__}."}
                 self.segnale_preferito_metadati.emit(
-                    (dialogo, nome, categoria, descrizione, pulsante_compila, snapshot),
+                    (dialogo, url, nome, categoria, descrizione, pulsante_compila, snapshot),
                     esito,
                 )
 
@@ -5362,7 +5362,7 @@ class FinestraQt(QMainWindow):
     def _su_metadati_preferito_web(self, riferimenti: object, esito: object) -> None:
         """Applica i suggerimenti sul thread GUI senza sovrascrivere modifiche di Emi."""
         try:
-            dialogo, nome, categoria, descrizione, pulsante, snapshot = riferimenti
+            dialogo, url, nome, categoria, descrizione, pulsante, snapshot = riferimenti
             if not dialogo.isVisible():
                 return
             if url.text().strip() != snapshot[0]:
