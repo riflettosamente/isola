@@ -1,6 +1,12 @@
-version: 4.158.0
+version: 4.159.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.158.0 — 01-01-2027
+Versione: 4.159.0 — 01-01-2027
+
+## Passaggio 260 — sincronizzazione concorrente dell'indice MemoryVision
+
+- `isola_strumento_memoria_visiva.py` 0.7.5 protegge con `_MEMORYVISION_LOCK` la scansione completa dell'inventario e le operazioni di lettura-modifica-scrittura dell'indice. Il lock è un `threading.RLock`, necessario perché la scansione richiama il writer mentre detiene già la protezione.
+- La serializzazione impedisce che una scansione basata su uno snapshot precedente sovrascriva `observed=true` scritto da un'altra operazione concorrente nello stesso processo. Le scritture atomiche, SHA-256, schema JSON e note .txt restano invariati. Non è una protezione inter-processo.
+- Verifica statica testuale e refetch GitHub `main`; nessun `py_compile`, test concorrente automatico o runtime Windows/LM Studio.
 
 ## Passaggio 259 — indice MemoryVision a snapshot singolo
 
