@@ -1,10 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.86
+version: 0.5.87
 
-0.5.86 — SCELTA SEMANTICA DIRETTA DEL RITRATTO
-  Gemma4 sceglie un nome file esatto dall'inventario dei volti; la UI non
-  ricalcola la corrispondenza lessicale per le nuove selezioni.
+0.5.87 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
+  Presenta a Gemma4 ogni file con occhi, bocca, mano, oggetto e azione
+  separati; la scelta viene validata contro l'inventario reale.
 
 0.5.85 — RECUPERO DETERMINISTICO DELLO STORICO WEB
   Riconosce richieste di elenco e richiami temporali senza confonderli
@@ -669,17 +669,65 @@ class Conversazione:
         return self._prompt_cache
 
     def _istruzione_ritratto(self, usa_strumento: bool = True) -> str:
-        """Definisce come restituire la scelta visiva del turno."""
+        """Fornisce a Gemma4 l'inventario dei ritratti suddiviso per parametri."""
         if usa_strumento and TOOL_SELEZIONA_RITRATTO in self.strumenti:
+            nomi = sorted(
+                {
+                    str(nome).strip()
+                    for nome in getattr(self, "ritratti_disponibili", [])
+                    if str(nome).strip()
+                },
+                key=str.casefold,
+            )
+            campi = ("occhi", "bocca", "mano", "oggetto", "azione", "capelli")
+            righe = []
+            for nome in nomi:
+                valori = {}
+                for segmento in Path(nome).stem.split("_"):
+                    chiave, separatore, valore = segmento.partition("-")
+                    if separatore and chiave.casefold() in campi:
+                        valori[chiave.casefold()] = valore.replace("-", " ").strip()
+                dettagli = "; ".join(
+                    f"{campo}={valori.get(campo, 'non specificato')}"
+                    for campo in campi
+                )
+                righe.append(f"- {nome} | {dettagli}")
+            inventario = "\n".join(righe) if righe else "(inventario vuoto)"
+            precedente = str(
+                getattr(self, "ultimo_ritratto_selezionato", "") or ""
+            ).strip()
+            nota_precedente = (
+                f"Ultimo ritratto usato: {precedente}. Non ripeterlo per abitudine; "
+                "riutilizzalo soltanto se resta davvero il miglior abbinamento.\n"
+                if precedente else ""
+            )
             return (
-                "\n\n[Selezione del ritratto]\n"
-                "Rispondi naturalmente a Emi e, nella stessa generazione, "
-                "valuta i nomi dei file disponibili nello schema di "
-                "seleziona_ritratto. Scegli il singolo file che rappresenta "
-                "meglio il tono, l'emozione e il contenuto della conversazione, "
-                "considerando insieme occhi, bocca, capelli, mano, oggetto e "
-                "azione quando presenti. Restituisci il nome esatto del file, "
-                "senza inventare nomi e senza sostituirlo con parole descrittive."
+                "\n\n[Selezione del ritratto: confronto dei parametri]\n"
+                "Rispondi naturalmente a Emi. Nella stessa generazione scegli "
+                "un solo file dall'inventario seguente e chiama seleziona_ritratto.\n"
+                "Valuta prima la scena attuale ricavandola dalle battute recenti "
+                "di Emi e Isola. Confronta separatamente e insieme i cinque "
+                "parametri principali: OCCHI, BOCCA, MANO, OGGETTO, AZIONE. "
+                "Non lasciare che un sorriso o un'emozione determini da solo "
+                "l'intero ritratto. Un gesto esplicito, per esempio una mano "
+                "portata al mento, deve essere confrontato con il campo mano: "
+                "non scegliere mano-assente se la scena descrive chiaramente "
+                "quella mano. Il campo azione deve descrivere il gesto visibile "
+                "del momento, non un tratto astratto della personalità. "
+                "Per oggetto scegli presenza o assenza in base a ciò che è "
+                "effettivamente nella scena. Se un parametro non è sostenuto "
+                "dalla conversazione, non inventare un dettaglio. "
+                "CAPELLI è un parametro secondario: consideralo solo se la "
+                "conversazione fornisce un'evidenza pertinente.\n"
+                "Confronta i candidati dell'intero inventario, non fermarti al "
+                "primo e non usare sempre la stessa immagine. Scegli la "
+                "combinazione complessivamente più coerente con la scena, "
+                "privilegiando i parametri esplicitamente descritti. "
+                "Restituisci al tool il nome esatto del file, senza modificarlo.\n"
+                + nota_precedente
+                + "[Inventario reale dei ritratti; ogni voce riporta i valori "
+                "estratti dal nome del file]\n"
+                + inventario
             )
         return (
             "\n\n[Scelta del ritratto dopo la risposta completa]\n"
@@ -2372,14 +2420,21 @@ class Conversazione:
                     file_ritratto = str(
                         argomenti_ritratto.get("file") or ""
                     ).strip()
+                    inventario_ritratti = {
+                        str(nome).strip()
+                        for nome in getattr(self, "ritratti_disponibili", [])
+                        if str(nome).strip()
+                    }
                     if (
                         file_ritratto
+                        and file_ritratto in inventario_ritratti
                         and Path(file_ritratto).name == file_ritratto
                         and Path(file_ritratto).suffix.lower()
                         in {".jpg", ".jpeg", ".png"}
                         and not any(carattere in file_ritratto for carattere in "\r\n]")
                     ):
                         file_ritratto_turno = file_ritratto
+                        self.ultimo_ritratto_selezionato = file_ritratto
                         LOGGER.info(
                             "Nome file ritratto ricevuto da Gemma4: %s",
                             file_ritratto,
