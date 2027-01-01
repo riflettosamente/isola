@@ -939,8 +939,8 @@ class Tools:
         self, query_topic: str = "", cancel_check=None
     ) -> str:
         """
-        Consulta memoryvision distinguendo nuove osservazioni, note storiche
-        ed errori parziali. Le note esistenti non vengono rianalizzate.
+        Consulta memoryvision distinguendo note valide, immagini modificate
+        da ri-osservare ed errori parziali.
         """
         try:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
@@ -948,6 +948,7 @@ class Tools:
             esito_indice = self.controlla_nuove_immagini()
             if esito_indice.startswith(("ERRORE:", "Errore")):
                 return esito_indice
+            indice_immagini = _leggi_indice_memoryvision(folder_path).get("images", {})
             all_images = sorted(
                 (
                     f for f in folder_path.iterdir()
@@ -969,10 +970,7 @@ class Tools:
                 if callable(cancel_check) and cancel_check():
                     return "INTERROTTA: consultazione MemoryVision fermata prima dell'immagine successiva."
                 txt_path = img.with_suffix(".txt")
-                voce_indice = (
-                    _leggi_indice_memoryvision(folder_path)
-                    .get("images", {}).get(img.name, {})
-                )
+                voce_indice = indice_immagini.get(img.name, {})
                 nota_valida = bool(voce_indice.get("observed", txt_path.exists()))
                 if txt_path.exists() and nota_valida:
                     try:
