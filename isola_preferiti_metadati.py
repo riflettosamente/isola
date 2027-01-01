@@ -39,7 +39,8 @@ def _esito_accesso(url: str, risultato: str) -> dict[str, Any]:
     if not testo_pagina:
         return {"ok": False, "stato": "contenuto_non_leggibile",
                 "messaggio": "Il dominio è raggiungibile, ma la pagina non contiene testo sufficiente da cui ricavare i metadati."}
-    return {"ok": True, "contenuto": testo[:12000]}
+    contenuto_verificato = "\\n".join(parti[:2]) + "\\n" + testo_pagina
+    return {"ok": True, "contenuto": contenuto_verificato[:12000]}
 
 def compila_metadati_sito(url: str, visione_web: Any, llm: Any, ricercatore_web: Any = None) -> dict[str, Any]:
     """Legge la pagina e genera suggerimenti verificabili; non scrive nell'archivio."""
