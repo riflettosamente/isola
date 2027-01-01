@@ -1,6 +1,17 @@
-version: 4.183.0
+version: 4.184.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.183.0 — 01-01-2027
+Versione: 4.184.0 — 01-01-2027
+
+PASSAGGIO 287 — LAYOUT VERTICALE DEDICATO AI TAG AVATAR
+
+Il contenitore dei cinque TAG in `isola_finestra_qt_modificato.py` passa dal FlowLayout personalizzato a un QVBoxLayout standard. Ogni etichetta viene disposta su una riga dedicata; QVBoxLayout calcola l'altezza richiesta dalle QLabel multilinea e la comunica al layout esterno. Il precedente FlowLayout resta invariato per tutti gli altri usi.
+
+La modifica è limitata al layout dei TAG. Restano invariati intestazione `CHAT · INTERPRETAZIONE GEMMA4`, immagine, selezione del ritratto, marker JSON e interpretazione di Gemma4.
+
+File/versione: `isola_finestra_qt_modificato.py` 1.13.9.
+
+Verifica statica di import, helper, layout di creazione/aggiornamento, versioni e diff. Non eseguiti py_compile, test automatici, UI o runtime Windows/PySide6/LM Studio; la resa visiva va verificata sul PC.
+
 
 PASSAGGIO 286 — RIPRISTINO DELLA LEGGIBILITÀ DEI TAG AVATAR
 
