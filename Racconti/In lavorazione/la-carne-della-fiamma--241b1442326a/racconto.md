@@ -1,2 +1,0 @@
-# La Carne della Fiamma
-

@@ -1,2 +1,0 @@
-# Il peso della fiamma
-

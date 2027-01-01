@@ -1,2 +1,0 @@
-# La Geometria del Contatto
-
