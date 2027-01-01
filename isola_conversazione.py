@@ -1762,7 +1762,15 @@ class Conversazione:
         # Le domande sul contenuto delle immagini sono distinte dal conteggio
         # e dal semplice controllo delle nuove aggiunte.
         tema_richiesta_visiva = ""
-        if not solo_isola and not richiesta_conteggio_memoryvision:
+        riferimento_memoryvision = bool(re.search(
+            r"\b(?:immagin\w*|fot\w*|diario\s+visiv\w*|memoryvision)\b",
+            testo, re.IGNORECASE,
+        ))
+        if (
+            not solo_isola
+            and not richiesta_conteggio_memoryvision
+            and riferimento_memoryvision
+        ):
             match_tema_visivo = re.search(
                 r"\b(?:dove|in cui|nelle quali|nei quali)\s+(?:si\s+)?"
                 r"(?:vede|vedono|nota|notano|trova|trovano|compare|compaiono|"
