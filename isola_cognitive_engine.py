@@ -1,7 +1,10 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.78
+version: 0.9.79
+
+0.9.79 — DIAGNOSTICA DELLE FONTI DI CONTESTO
+  Le eccezioni nella raccolta di temi, azioni, ricerche, conversazione e contesto stabile vengono registrate a DEBUG; i fallback restano invariati.
 
 0.9.78 — SEPARAZIONE DELLE ANCORE WEB COGNITIVE
   Le ancore sintetiche del Motore Cognitivo usano un JSONL dedicato e non
@@ -4971,7 +4974,7 @@ class IsolaCognitiveEngine:
                     encoding="utf-8", errors="replace").splitlines())[-3:]:
                 aggiungi(0, "Traccia aperta", riga)
         except OSError:
-            pass
+            LOGGER.debug("Stato interiore non leggibile per l'iniziativa", exc_info=True)
 
         # --- MEMORIA: isola.db, sola lettura (priorita' 0 e 1)
         memoria = getattr(self, "memoria", None)
@@ -5013,7 +5016,7 @@ class IsolaCognitiveEngine:
                     aggiungi(1, "Tema che si ripete",
                              f"Tema ricorrente: {temi[-1]}")
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("Temi recenti non leggibili per l'iniziativa", exc_info=True)
 
         # --- ATTIVITA' AUTONOME COMPLETATE gia' nella memoria (priorita' 0)
         # (coperta sopra da origine="azione"; qui le azioni archiviate del motore)
@@ -5024,7 +5027,7 @@ class IsolaCognitiveEngine:
                 aggiungi(0, "Ultima azione registrata",
                          primo([ultimo], ("display", "text", "goal", "obiettivo")))
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("Attività autonome non leggibili per l'iniziativa", exc_info=True)
 
         # --- RICERCHE WEB recenti (priorita' 2) — adattamento isolato
         try:
@@ -5034,7 +5037,7 @@ class IsolaCognitiveEngine:
                 aggiungi(2, "Qualcosa che avevo cercato",
                          " | ".join(s for s in snippets[:2] if s))
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("Ricerche Web recenti non leggibili per l'iniziativa", exc_info=True)
 
         # --- CONVERSAZIONI PRECEDENTI: webui.db, SOLO LETTURA (priorita' 2)
         # Archivio DISTINTO da isola.db: non si fondono, non si copiano.
@@ -5051,7 +5054,7 @@ class IsolaCognitiveEngine:
         try:
             aggiungi(2, "Conversazione recente", self.get_recent_discussion())
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("Conversazione recente non leggibile per l'iniziativa", exc_info=True)
 
         # --- Contesto stabile: stato corporeo e DNA (sempre, ma corti)
         stabili: list[str] = []
@@ -5060,7 +5063,7 @@ class IsolaCognitiveEngine:
             if corpo:
                 stabili.append(f"[Dove sono] {corpo[:130]}")
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("Stato corporeo non disponibile per l'iniziativa", exc_info=True)
         try:
             load_dna = getattr(self, "load_dna", None)
             if callable(load_dna):
@@ -5068,7 +5071,7 @@ class IsolaCognitiveEngine:
                 if dna:
                     stabili.append(f"[Chi sono] {dna[:90]}")
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.debug("DNA non disponibile per l'iniziativa", exc_info=True)
 
         if not candidati and not stabili:
             return ""
