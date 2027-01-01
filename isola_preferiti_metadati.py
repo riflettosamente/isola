@@ -82,6 +82,18 @@ def compila_metadati_sito(url: str, visione_web: Any, llm: Any, ricercatore_web:
         return {"ok": False, "stato": "errore_lettura", "messaggio": f"Isola non è riuscita a leggere la pagina: {type(errore).__name__}."}
     accesso = _esito_accesso(indirizzo, risultato)
     if not accesso.get("ok"):
+        if (
+            accesso.get("stato") == "http"
+            and accesso.get("codice_http") == 403
+            and ricercatore_web is not None
+        ):
+            try:
+                ricercatore_web.registra_accesso_negato(
+                    indirizzo, 403,
+                    motivo="Il server ha rifiutato la lettura durante la compilazione dei metadati.",
+                )
+            except Exception:
+                pass
         return accesso
     payload = {
         "model": getattr(llm, "model", ""),
