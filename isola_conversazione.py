@@ -1485,7 +1485,8 @@ class Conversazione:
         if not solo_isola:
             system += (
                 "\n\n[Ricerche Web storiche] Quando Emi chiede l'elenco di tutte "
-                "le ricerche Web concluse o svolte, chiama obbligatoriamente "
+                "le ricerche Web concluse o svolte, oppure quali ricerche hai concluso "
+                "in un periodo specifico, chiama obbligatoriamente "
                 "'elenca_ricerche_web_concluse' e riporta esclusivamente le voci "
                 "restituite. Non inventare titoli: presenta la motivazione iniziale "
                 "come descrizione e usa soltanto date, query, esiti e motivi presenti "
