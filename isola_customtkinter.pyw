@@ -6,6 +6,9 @@ version: 1.9.3
   Passa a Conversazione l'inventario reale dei ritratti come contesto leggibile,
   senza inserire 225 nomi nell'enum dello schema tool.
 
+1.9.2 — SELEZIONE DIRETTA DEL RITRATTO DA PARTE DI GEMMA4
+  Esponeva i nomi reali dei file volto come scelte vincolate dello strumento.
+
 1.9.1 — RICERCA TEMATICA MEMORYVISION
   Chiarisce la distinzione tra ricerca del contenuto delle immagini,
   conteggio dell'inventario e osservazione diretta di un file specifico.
