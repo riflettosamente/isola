@@ -33,6 +33,8 @@ def _esito_accesso(url: str, risultato: str) -> dict[str, Any]:
     parti = testo.split("\n", 2)
     contenuto = parti[2].strip() if len(parti) > 2 else ""
     testo_pagina = contenuto.split("\nIMMAGINI INDIVIDUATE", 1)[0].strip()
+    if testo_pagina.casefold().startswith("immagini individuate"):
+        testo_pagina = ""
     testo_pagina = re.sub(r"^\[TESTO TRONCATO:[^\n]*\]\s*", "", testo_pagina).strip()
     if not testo_pagina:
         return {"ok": False, "stato": "contenuto_non_leggibile",
