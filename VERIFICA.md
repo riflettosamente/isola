@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 258, revisione del Diario nel GdP.
-**Ultimo passaggio codice:** Passaggio 258.
+**Snapshot sorgenti:** Passaggio 259, indice MemoryVision a snapshot singolo.
+**Ultimo passaggio codice:** Passaggio 259.
+
+## Passaggio 259 — indice MemoryVision a snapshot singolo (01-01-2027)
+
+- `isola_strumento_memoria_visiva.py` **0.7.4**: sostituisce il registro append-only `memoryvision.jsonl` con l'indice corrente `memoryvision.json`. L'indice contiene versione, data aggiornamento, totale immagini e per ogni file SHA-256, dimensione e stato `observed`. Viene riscritto atomicamente soltanto quando i dati cambiano.
+- Migrazione conservativa: se il nuovo JSON non esiste, viene letto l'ultimo inventario valido del vecchio JSONL; il file storico resta intatto. Le consultazioni sincronizzano l'indice e i salvataggi delle note aggiornano `observed`. Le descrizioni restano nei rispettivi `.txt`.
+- Verifiche statiche e refetch GitHub `main`; nessun `py_compile`, test automatico o runtime Windows/LM Studio eseguito.
 
 ## Passaggio 258 — revisione del Diario nel GdP (01-01-2027)
 

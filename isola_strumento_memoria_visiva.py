@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.3
+version: 0.7.4
+
+0.7.4 — INDICE MEMORYVISION SINGOLO E AGGIORNATO
+  Sostituisce l'inventario append-only con memoryvision.json, scritto
+  atomicamente soltanto quando cambia. Importa il precedente JSONL senza
+  modificarlo e mantiene lo stato osservato sincronizzato con le note .txt.
 
 0.7.3 — NORMALIZZAZIONE WEBP PER LM STUDIO
   Le immagini WEBP vengono convertite in JPEG (o PNG se trasparenti)
@@ -201,6 +206,76 @@ def _scrivi_testo_atomico(percorso: Path, contenuto: str) -> None:
                 temporaneo.unlink(missing_ok=True)
             except OSError:
                 pass
+
+
+def _percorso_indice_memoryvision(cartella: Path) -> Path:
+    """Indice canonico JSON, collocato accanto alla cartella memoryvision."""
+    return cartella.parent / "memoryvision.json"
+
+
+def _leggi_indice_memoryvision(cartella: Path) -> dict:
+    """Legge l'indice nuovo o importa in memoria l'ultimo snapshot JSONL."""
+    percorso = _percorso_indice_memoryvision(cartella)
+    if percorso.is_file():
+        with percorso.open("r", encoding="utf-8") as archivio:
+            dati = json.load(archivio)
+        if not isinstance(dati, dict) or not isinstance(dati.get("images"), dict):
+            raise ValueError("Indice memoryvision.json non valido: struttura images assente.")
+        return dati
+
+    # Compatibilità con il vecchio registro append-only. Non viene modificato
+    # né cancellato: il primo controllo scriverà il nuovo indice JSON.
+    legacy = cartella.parent / "memoryvision.jsonl"
+    precedente = None
+    if legacy.is_file():
+        with legacy.open("r", encoding="utf-8") as archivio:
+            for riga in archivio:
+                try:
+                    record = json.loads(riga)
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                snapshot = record.get("images") if isinstance(record, dict) else None
+                if (
+                    isinstance(record, dict)
+                    and record.get("event") == "inventory_check"
+                    and isinstance(snapshot, dict)
+                ):
+                    precedente = snapshot
+    return {"images": precedente or {}} if precedente is not None else {}
+
+
+def _scrivi_indice_memoryvision(cartella: Path, immagini: dict) -> bool:
+    """Sostituisce atomicamente l'indice solo quando i dati sono cambiati."""
+    percorso = _percorso_indice_memoryvision(cartella)
+    attuale = _leggi_indice_memoryvision(cartella)
+    immagini_attuali = attuale.get("images", {})
+    if immagini_attuali == immagini and int(attuale.get("total_images", -1)) == len(immagini):
+        return False
+
+    record = {
+        "version": 1,
+        "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "total_images": len(immagini),
+        "images": immagini,
+    }
+    contenuto = json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    _scrivi_testo_atomico(percorso, contenuto)
+    return True
+
+
+def _marca_immagine_osservata(cartella: Path, nome: str) -> None:
+    """Aggiorna il solo flag osserved dopo il salvataggio riuscito della nota."""
+    indice = _leggi_indice_memoryvision(cartella)
+    immagini = indice.get("images")
+    if not isinstance(immagini, dict) or nome not in immagini:
+        return
+    voce = dict(immagini[nome])
+    if voce.get("observed") is True:
+        return
+    voce["observed"] = True
+    immagini = dict(immagini)
+    immagini[nome] = voce
+    _scrivi_indice_memoryvision(cartella, immagini)
 
 
 # ---------------------------------------------------------------------
@@ -665,6 +740,7 @@ class Tools:
                 shutil.copy2(txt_path, backup)
 
             _scrivi_testo_atomico(txt_path, content)
+            _marca_immagine_osservata(folder_path, nome)
             # La potatura avviene solo dopo la sostituzione riuscita: in caso
             # di errore restano disponibili tutte le copie precedenti.
             backup_rimossi = _limita_backup_precedenti(txt_path)
@@ -737,17 +813,17 @@ class Tools:
             return f"Errore critico durante la rinomina: {str(e)}"
 
     def controlla_nuove_immagini(self) -> str:
-        """Confronta l'archivio corrente con l'ultimo inventario persistito.
+        """Aggiorna l'indice unico e segnala le differenze dall'inventario precedente.
 
-        Il registro memoryvision.jsonl si trova nella cartella uploads,
-        accanto agli altri registri di Isola. Ogni controllo aggiunge una
-        fotografia dell'inventario; non legge né analizza i pixel.
+        memoryvision.json contiene un solo snapshot corrente. Il vecchio
+        memoryvision.jsonl viene letto soltanto per la migrazione iniziale.
+        Nessuna immagine viene aperta o analizzata sui pixel.
         """
         try:
             cartella = Path(self.valves.VISUAL_DIR).expanduser().resolve()
             cartella.mkdir(parents=True, exist_ok=True)
-            registro = cartella.parent / "memoryvision.jsonl"
 
+            precedente = _leggi_indice_memoryvision(cartella).get("images", {})
             immagini = {}
             for percorso in sorted(cartella.iterdir(), key=lambda p: p.name.casefold()):
                 if (
@@ -771,60 +847,27 @@ class Tools:
                 immagini[percorso.name] = {
                     "sha256": digest.hexdigest(),
                     "size": dopo.st_size,
+                    "observed": percorso.with_suffix(".txt").is_file(),
                 }
 
-            with _MEMORYVISION_LOCK:
-                precedente = None
-                if registro.is_file():
-                    with registro.open("r", encoding="utf-8") as archivio:
-                        for riga in archivio:
-                            try:
-                                record = json.loads(riga)
-                            except (json.JSONDecodeError, TypeError):
-                                continue
-                            if not isinstance(record, dict):
-                                continue
-                            snapshot = record.get("images")
-                            if (
-                                record.get("event") == "inventory_check"
-                                and isinstance(snapshot, dict)
-                            ):
-                                precedente = snapshot
+            nomi_precedenti = set(precedente)
+            nomi_attuali = set(immagini)
+            inizializzazione = not bool(precedente) and not _percorso_indice_memoryvision(cartella).is_file()
+            aggiunte = (
+                [] if inizializzazione
+                else sorted(nomi_attuali - nomi_precedenti, key=str.casefold)
+            )
+            rimosse = sorted(nomi_precedenti - nomi_attuali, key=str.casefold)
+            modificate = sorted(
+                (
+                    nome for nome in nomi_attuali & nomi_precedenti
+                    if str((precedente.get(nome) or {}).get("sha256") or "")
+                    != immagini[nome]["sha256"]
+                ),
+                key=str.casefold,
+            )
 
-                inizializzazione = precedente is None
-                if inizializzazione:
-                    aggiunte = []
-                    rimosse = []
-                    modificate = []
-                else:
-                    nomi_precedenti = set(precedente)
-                    nomi_attuali = set(immagini)
-                    aggiunte = sorted(nomi_attuali - nomi_precedenti, key=str.casefold)
-                    rimosse = sorted(nomi_precedenti - nomi_attuali, key=str.casefold)
-                    modificate = sorted(
-                        (
-                            nome for nome in nomi_attuali & nomi_precedenti
-                            if str((precedente.get(nome) or {}).get("sha256") or "")
-                            != immagini[nome]["sha256"]
-                        ),
-                        key=str.casefold,
-                    )
-
-                record = {
-                    "event": "inventory_check",
-                    "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
-                    "status": "initialized" if inizializzazione else "checked",
-                    "total_images": len(immagini),
-                    "added": aggiunte,
-                    "removed": rimosse,
-                    "modified": modificate,
-                    "images": immagini,
-                }
-                registro.parent.mkdir(parents=True, exist_ok=True)
-                with registro.open("a", encoding="utf-8", newline="\n") as archivio:
-                    archivio.write(json.dumps(record, ensure_ascii=False) + "\n")
-                    archivio.flush()
-                    os.fsync(archivio.fileno())
+            _scrivi_indice_memoryvision(cartella, immagini)
 
             if inizializzazione:
                 nomi = sorted(immagini, key=str.casefold)
@@ -850,6 +893,7 @@ class Tools:
                 f"Nuove immagini: {len(aggiunte)}.",
                 f"Immagini rimosse: {len(rimosse)}.",
                 f"Immagini sostituite o modificate: {len(modificate)}.",
+                "Indice corrente aggiornato in memoryvision.json.",
             ]
             for etichetta, nomi in (
                 ("NUOVE", aggiunte), ("RIMOSSE", rimosse),
@@ -860,17 +904,12 @@ class Tools:
                     if len(nomi) > 80:
                         parti.append(f"... e altre {len(nomi) - 80}.")
             if not (aggiunte or rimosse or modificate):
-                parti.append("Nessuna variazione rispetto all'ultimo controllo.")
-            parti.append(
-                "Il controllo ha verificato nomi e impronte SHA-256, "
-                "ma NON ha aperto né osservato i pixel. Le immagini nuove "
-                "o modificate sono disponibili per una tua eventuale osservazione."
-            )
+                parti.append("Nessuna variazione rispetto all'ultimo inventario.")
             return "\n".join(parti)
         except Exception as exc:
             return (
-                "ERRORE: non è stato possibile completare il controllo MemoryVision. "
-                f"{type(exc).__name__}: {exc}. L'inventario precedente è rimasto invariato."
+                "ERRORE: non è stato possibile aggiornare l'indice MemoryVision. "
+                f"{type(exc).__name__}: {exc}. L'indice precedente è rimasto invariato."
             )
 
     def check_visual_memories(
@@ -883,6 +922,9 @@ class Tools:
         try:
             folder_path = Path(self.valves.VISUAL_DIR).resolve()
             folder_path.mkdir(parents=True, exist_ok=True)
+            esito_indice = self.controlla_nuove_immagini()
+            if esito_indice.startswith(("ERRORE:", "Errore")):
+                return esito_indice
             all_images = sorted(
                 (
                     f for f in folder_path.iterdir()
