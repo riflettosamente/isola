@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.10
+version: 0.3.11
+
+0.3.11 — LETTORE JSONL CONDIVISO
+  Rimosso il metodo duplicato: pensieri e intuizioni usano direttamente
+  _iter_jsonl_da_fondo() da isola_memoria.py.
 
 0.3.10 — FIRMA STABILE E RIGHE ISOLATE NELLA CACHE
   La seconda lettura viene verificata prima della memorizzazione;
@@ -72,7 +76,9 @@ e della comunicazione bidirezionale con Isola.
 from pathlib import Path
 from datetime import datetime
 import json
-from isola_memoria import LOCK_INTUIZIONI, LOCK_THOUGHTS, leggi_jsonl
+from isola_memoria import (
+    LOCK_INTUIZIONI, LOCK_THOUGHTS, leggi_jsonl, _iter_jsonl_da_fondo,
+)
 import os
 import tempfile
 import random
@@ -271,51 +277,6 @@ class Tools:
             if 1 <= mese <= 12 and 1 <= g <= 31:
                 return f"{anno:04d}-{mese:02d}-{g:02d}"
         return ""
-
-    @staticmethod
-    def _iter_jsonl_da_fondo(percorso, dimensione_blocco: int = 65536):
-        """Itera i record JSONL validi dal piu' recente al piu' vecchio.
-
-        Legge il file a blocchi binari da fondo, evitando read_text() e
-        il caricamento integrale quando servono soltanto gli ultimi record.
-        Le righe malformate e i record non-dict vengono ignorati, come
-        nel lettore condiviso leggi_jsonl().
-        """
-        try:
-            with Path(percorso).open("rb") as handle:
-                posizione = handle.seek(0, os.SEEK_END)
-                residuo = b""
-                while posizione > 0:
-                    quanti = min(max(1024, int(dimensione_blocco)), posizione)
-                    posizione -= quanti
-                    handle.seek(posizione)
-                    blocco = handle.read(quanti) + residuo
-                    righe = blocco.split(b"\n")
-                    if posizione > 0:
-                        residuo = righe.pop(0)
-                    else:
-                        residuo = b""
-                    for raw in reversed(righe):
-                        riga = raw.strip()
-                        if not riga:
-                            continue
-                        try:
-                            record = json.loads(riga.decode("utf-8", errors="replace"))
-                        except (TypeError, ValueError, UnicodeError):
-                            continue
-                        if isinstance(record, dict):
-                            yield record
-                if residuo.strip():
-                    try:
-                        record = json.loads(
-                            residuo.decode("utf-8", errors="replace")
-                        )
-                    except (TypeError, ValueError, UnicodeError):
-                        record = None
-                    if isinstance(record, dict):
-                        yield record
-        except OSError:
-            return
 
     @staticmethod
     def _giorni_disponibili(lines, max_giorni: int = 12) -> list:
@@ -610,7 +571,7 @@ class Tools:
         try:
             ultimi = []
             with LOCK_THOUGHTS:
-                for record in self._iter_jsonl_da_fondo(self.thoughts_file):
+                for record in _iter_jsonl_da_fondo(self.thoughts_file):
                     ultimi.append(record)
                     if len(ultimi) >= limite_effettivo:
                         break
@@ -660,7 +621,7 @@ class Tools:
             limite_effettivo = max(1, min(10, limite))
             selezionati = []
             archivio_non_vuoto = False
-            for record in self._iter_jsonl_da_fondo(self.intuitions_file):
+            for record in _iter_jsonl_da_fondo(self.intuitions_file):
                 archivio_non_vuoto = True
                 if (not solo_inexplorate
                         or record.get("status", "AVAILABLE")
@@ -1022,7 +983,7 @@ class Tools:
         try:
             with LOCK_THOUGHTS:
                 ultimo_record = next(
-                    self._iter_jsonl_da_fondo(self.thoughts_file), None
+                    _iter_jsonl_da_fondo(self.thoughts_file), None
                 )
             if ultimo_record is None:
                 return (
