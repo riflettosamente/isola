@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.6
+version: 1.13.7
+
+1.13.7 — TAG AVATAR DALLA CHAT, NON DAL FILE
+  La UI mostra i cinque parametri ricevuti da Gemma4 nella tool call;
+  i segmenti del filename non vengono più presentati come TAG conversazionali.
 
 1.13.6 — PULIZIA IMPORT INUTILIZZATI
   Rimuove gli import os e modifica_matrice non utilizzati dal modulo.
@@ -2073,9 +2077,29 @@ class FinestraQt(QMainWindow):
                     testo = self._avatar_marker_buffer[:inizio]
                     self._avatar_marker_buffer = self._avatar_marker_buffer[inizio:]
                 else:
-                    nome = self._avatar_marker_buffer[
+                    payload_marker = self._avatar_marker_buffer[
                         inizio + len(prefisso):fine
                     ].strip()
+                    tag_chat = []
+                    if origine_selezione == "tool":
+                        try:
+                            dati_marker = json.loads(payload_marker)
+                            nome = str(dati_marker.get("file") or "").strip()
+                            valori_tag = dati_marker.get("tag_chat") or {}
+                            tag_chat = [
+                                f"{etichetta}: {str(valori_tag.get(campo) or 'non specificato').strip()}"
+                                for campo, etichetta in (
+                                    ("occhi", "Occhi"), ("bocca", "Bocca"),
+                                    ("mano", "Mano"), ("oggetto", "Oggetto"),
+                                    ("azione", "Azione"),
+                                )
+                            ]
+                        except (json.JSONDecodeError, AttributeError, TypeError, ValueError):
+                            nome = payload_marker
+                            tag_chat = []
+                    else:
+                        nome = payload_marker
+                    self._avatar_tag_chat_turno = list(tag_chat)
                     self._avatar_marker_ricevuto = True
                     self._avatar_marker_input_caratteri = len(nome)
                     self._avatar_marker_input_parole = len(nome.split())
@@ -2083,6 +2107,7 @@ class FinestraQt(QMainWindow):
                     percorso_avatar = self._percorso_avatar_locale(
                         nome, origine=origine_selezione
                     )
+                    self._avatar_tag_riconosciuti = list(tag_chat)
                     self._avatar_selezionato_turno = (
                         percorso_avatar.name if percorso_avatar is not None
                         else "base.jpg"
@@ -2103,7 +2128,8 @@ class FinestraQt(QMainWindow):
                     )
                     if avatar_corrente is not None:
                         avatar_nuovo = self._avatar_isola(
-                            self._avatar_selezionato_turno
+                            self._avatar_selezionato_turno,
+                            tag_chat=self._avatar_tag_chat_turno,
                         )
                         if avatar_nuovo is not None:
                             self._aggiorna_colonna_avatar(
@@ -6783,8 +6809,10 @@ class FinestraQt(QMainWindow):
             LOGGER.exception("Risoluzione del ritratto Isola non riuscita")
             return None
 
-    def _avatar_isola(self, nome: Optional[str] = None) -> Optional[QLabel]:
-        """Carica il ritratto e conserva i metadati reali del matching."""
+    def _avatar_isola(
+        self, nome: Optional[str] = None, tag_chat: Optional[list] = None
+    ) -> Optional[QLabel]:
+        """Carica il ritratto e mostra esclusivamente i TAG interpretati dalla chat."""
         try:
             richiesto = str(nome or self._avatar_selezionato_turno or "base.jpg")
             percorso = self._percorso_avatar_locale(richiesto)
@@ -6819,7 +6847,8 @@ class FinestraQt(QMainWindow):
         ))
         avatar._avatar_nome_file = percorso.name
         avatar._avatar_tag_riconosciuti = list(
-            getattr(self, "_avatar_tag_riconosciuti", [])
+            tag_chat if tag_chat is not None
+            else getattr(self, "_avatar_tag_chat_turno", [])
         )
         avatar._avatar_fallback = bool(
             getattr(self, "_avatar_fallback", False)
@@ -6829,7 +6858,7 @@ class FinestraQt(QMainWindow):
     @staticmethod
     def _riempi_tag_avatar(layout: FlowLayout, termini: list,
                            fallback: bool = False) -> None:
-        """Crea una piccola etichetta verde per ogni termine riconosciuto."""
+        """Mostra i valori interpretati da Gemma4 nella conversazione."""
         while layout.count():
             elemento = layout.takeAt(0)
             widget = elemento.widget() if elemento is not None else None
