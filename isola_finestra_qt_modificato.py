@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.10.3
+version: 1.10.4
+
+1.10.4 — DIARIO GdP IN ORDINE CRONOLOGICO INVERSO
+  Le annotazioni datate sono mostrate dalla più recente alla più vecchia;
+  gli appunti privi di data restano in fondo. La colonna del Diario è ampliata.
 
 1.10.3 — CANCELLAZIONE RICERCHE WEB E CACHE ERRORI ANTEPRIME
   Aggiunge la cancellazione confermata delle ricerche storiche e corregge
@@ -629,6 +633,7 @@ import csv
 import io
 import os
 import re
+import datetime as _datetime
 import sys
 import unicodedata
 import time
@@ -2518,8 +2523,8 @@ class FinestraQt(QMainWindow):
         for w in (sinistra, centro, destra):
             colonne.addWidget(w)
         colonne.setStretchFactor(0, 1)
-        colonne.setStretchFactor(1, 4)
-        colonne.setStretchFactor(2, 2)
+        colonne.setStretchFactor(1, 3)
+        colonne.setStretchFactor(2, 3)
         root.addWidget(colonne, 1)
         self._aggiorna_giardino()
         return pagina
@@ -3702,6 +3707,25 @@ class FinestraQt(QMainWindow):
                 voci.append((intestazione, corpo.strip()))
         elif originale.strip():
             voci.append(("Annotazioni", originale.strip()))
+
+        def _chiave_cronologica(voce: tuple[str, str]) -> tuple[int, float]:
+            intestazione = str(voce[0] or "").strip()
+            corrispondenza = re.match(
+                r"^(\\d{4}-\\d{2}-\\d{2}T[^·]+?)\\s*·", intestazione
+            )
+            if not corrispondenza:
+                return (0, 0.0)
+            try:
+                istante = _datetime.datetime.fromisoformat(
+                    corrispondenza.group(1).strip()
+                ).timestamp()
+            except (TypeError, ValueError, OverflowError, OSError):
+                return (0, 0.0)
+            return (1, istante)
+
+        # Le voci datate precedono quelle senza timestamp; tra le datate
+        # l'ordine è decrescente. L'archivio Markdown resta invariato.
+        voci.sort(key=_chiave_cronologica, reverse=True)
 
         def _corpo_html(corpo: str) -> str:
             blocchi = re.split(r"\n\s*\n", corpo)
