@@ -2425,8 +2425,8 @@ class Conversazione:
 
             # La selezione del ritratto è metadato terminale della stessa
             # generazione. Non esegue un handler e non provoca un secondo
-            # turno LLM: la descrizione viene passata al parser già usato
-            # dalla UI, che la rimuove dal flusso visibile.
+            # turno LLM: file e interpretazione dei cinque parametri vengono
+            # passati alla UI come marker JSON, rimosso dal flusso visibile.
             richieste_ritratto = [
                 richiesta for richiesta in richieste
                 if str((richiesta.get("function") or {}).get("name") or "")
