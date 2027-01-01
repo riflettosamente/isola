@@ -1,7 +1,12 @@
-# VERIFICA — Stato aggiornato (31-12-2026)
+# VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 257, cancellazione ricerche Web e correzione cache miniature.
-**Ultimo passaggio codice:** Passaggio 257.
+**Snapshot sorgenti:** Passaggio 258, revisione del Diario nel GdP.
+**Ultimo passaggio codice:** Passaggio 258.
+
+## Passaggio 258 — revisione del Diario nel GdP (01-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.10.4**: il Diario ordina le annotazioni datate dalla più recente alla più vecchia usando il timestamp ISO interpretato come data/ora. Le voci senza data o con timestamp non interpretabile vengono mantenute in fondo, senza alterare il Markdown originale. La colonna del Diario viene ampliata riequilibrando lo spazio delle tre colonne da 1:4:2 a 1:3:3; elenco racconti e manoscritto restano presenti.
+- Verifiche statiche sul parsing delle intestazioni, ordinamento inverso, conservazione delle voci senza data, assenza di scritture sull'archivio e aggiornamento della versione. Refetch GitHub finale. Non eseguiti `py_compile`, test automatici, test UI o runtime Windows/PySide6.
 
 ## Passaggio 257 — cancellazione delle ricerche Web e cache errori miniature (31-12-2026)
 
