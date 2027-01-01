@@ -1,7 +1,14 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 259, indice MemoryVision a snapshot singolo.
-**Ultimo passaggio codice:** Passaggio 259.
+**Snapshot sorgenti:** Passaggio 261, conteggio MemoryVision deterministico e correzioni fattuali verificabili.
+**Ultimo passaggio codice:** Passaggio 261.
+
+## Passaggio 261 — conteggio MemoryVision deterministico e autonomia nelle correzioni (01-01-2027)
+
+- `isola_conversazione.py` **0.5.79**: le domande sul numero totale di immagini (per esempio «quante immagini ci sono nel Diario Visivo?») attivano in modo deterministico `controlla_nuove_immagini_memoryvision`, senza dipendere dalla scelta spontanea di Gemma. Il ciclo estrae il conteggio dal risultato dello strumento e formula direttamente la risposta, evitando che il modello alteri o contraddica il numero. Se lo strumento manca o non restituisce un conteggio leggibile, la risposta dichiara che la verifica non è riuscita e non inventa un valore.
+- Le correzioni numeriche esplicite relative alle immagini vengono riconosciute anche quando il riferimento all'archivio è nelle ultime otto battute: viene eseguito un nuovo inventario prima di rispondere. Il numero proposto da Emi non viene assunto come prova.
+- Il system prompt della conversazione distingue affermazioni dell'utente, cronologia e fonti verificate. Chiede di consultare una fonte pertinente prima di cambiare un dato già verificato e di dichiarare l'incertezza quando non è possibile verificarlo. Nessun giudice separato e nessuna modifica ai prompt esterni caricati da `uploads/prompts`.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, prove con numeri deliberatamente discordanti o runtime Windows/LM Studio.
 
 ## Passaggio 259 — indice MemoryVision a snapshot singolo (01-01-2027)
 
