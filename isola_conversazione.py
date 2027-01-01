@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.82
+version: 0.5.83
+
+0.5.83 — CONSULTAZIONE FEDELE DELLE RICERCHE CONCLUSE
+  L'elenco completo delle ricerche concluse usa uno strumento dedicato e
+  non viene mescolato con frammenti della memoria autobiografica.
 
 0.5.82 — COMPILAZIONE METADATI DEI PREFERITI IN RICERCA WEB AFK
   Consente a Isola di chiedere metadati basati sulla lettura reale della pagina,
@@ -1480,18 +1484,21 @@ class Conversazione:
             )
         if not solo_isola:
             system += (
-                "\n\n[Ricerche Web storiche] Quando Emi chiede cosa hai cercato, "
-                "quali fonti hai consultato, cosa hai scoperto o quando hai svolto "
-                "una tua ricerca Web, non rispondere affidandoti alla conoscenza "
-                "generale o alla sola memoria sintetica. Consulta prima "
-                "'cerca_ricerche_web'; se trovi la ricerca pertinente, leggi "
-                "il dossier con 'dettaglio_ricerca_web'. Riporta soltanto dati "
-                "presenti nel dossier, distinguendo ricerche, pagine effettivamente "
-                "lette, valutazioni e informazioni valide. Se non trovi riscontri, "
-                "dillo chiaramente. Questi strumenti sono in sola lettura: non "
-                "usare 'riprendi_ricerca_web' per rispondere a una domanda sul passato. "
-                "Riprendi una ricerca soltanto se decidi davvero di continuare "
-                "l'esplorazione nel presente."
+                "\n\n[Ricerche Web storiche] Quando Emi chiede l'elenco di tutte "
+                "le ricerche Web concluse o svolte, chiama obbligatoriamente "
+                "'elenca_ricerche_web_concluse' e riporta esclusivamente le voci "
+                "restituite. Non inventare titoli: presenta la motivazione iniziale "
+                "come descrizione e usa soltanto date, query, esiti e motivi presenti "
+                "nei dati. Distingui lo stato attuale quando una ricerca conclusa "
+                "è stata successivamente ripresa. Per una domanda mirata su un "
+                "argomento o una data usa 'cerca_ricerche_web'; per approfondire "
+                "una singola ricerca usa 'dettaglio_ricerca_web' con l'ID esatto. "
+                "Non rispondere affidandoti alla conoscenza generale o alla sola "
+                "memoria sintetica. Se l'archivio non è disponibile o non contiene "
+                "ricerche concluse, dichiaralo chiaramente. Questi strumenti sono "
+                "in sola lettura: non usare 'riprendi_ricerca_web' per descrivere "
+                "il passato. Riprendi una ricerca soltanto se decidi davvero di "
+                "continuare l'esplorazione nel presente."
             )
         if (
             not solo_isola
@@ -1766,9 +1773,15 @@ class Conversazione:
         # Le richieste autobiografiche attivano una ricerca deterministica.
         # Le parole chiave sono cercate separatamente: gli archivi usano
         # ricerche per sottostringa e non supportano una query AND semantica.
+        richiesta_storico_web = bool(re.search(
+            r"\b(?:ricerc\w*|cercat\w*)\b.{0,100}\b(?:web|online|internet|concluse?|svolte|effettuate)\b|"
+            r"\b(?:web|online|internet)\b.{0,100}\b(?:ricerc\w*|cercat\w*)\b",
+            testo, re.IGNORECASE,
+        ))
         richiesta_memoria = (
             not solo_isola
             and not richiesta_controllo_nuove_immagini
+            and not richiesta_storico_web
             and bool(re.search(
                 r"\b(?:ti\s+ricordi|te\s+lo\s+ricordi|non\s+ricordi|"
                 r"ricord(?:i|o|ami|armi)|ti\s+viene\s+in\s+mente|"
