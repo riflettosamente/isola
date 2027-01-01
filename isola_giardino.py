@@ -1,6 +1,10 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.52.0
+Il registro attività amplia progressivamente la coda letta finché raccoglie
+il numero richiesto di record JSONL validi o raggiunge l'inizio del file.
+
 Versione 1.51.0
 Il registro attività usa la firma (mtime_ns, size) e legge soltanto la coda
 necessaria; i risultati invariati vengono riutilizzati dalla cache in memoria.
@@ -197,7 +201,6 @@ def _ultime_righe_file(percorso: Path, limite: int) -> list[str]:
         return []
 
 
-_LOCK_ATTIVITA_ISOLA = threading.Lock()
 _LOCK_ARCHIVI_GIARDINO: dict[str, threading.RLock] = {}
 _LOCK_ARCHIVI_GIARDINO_GUARD = threading.Lock()
 _LOGGER = logging.getLogger(__name__)
@@ -475,7 +478,7 @@ class ArchivioGiardino:
 
     @_sincronizzato
     def elenca_attivita_isola(self, limite: int = 100) -> list[dict[str, Any]]:
-        """Legge la coda del registro solo quando cambia la firma del file."""
+        """Legge fino a N record validi, ampliando la coda se necessario."""
         try:
             massimo = max(1, min(int(limite), 500))
         except (TypeError, ValueError):
@@ -495,15 +498,29 @@ class ArchivioGiardino:
         ):
             return [dict(voce) for voce in self._cache_attivita_isola_record[::-1]]
         risultati = []
-        for linea in _ultime_righe_file(percorso, 500):
-            if not linea.strip():
-                continue
-            try:
-                voce = json.loads(linea)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(voce, dict) and voce.get("timestamp") and voce.get("operazione"):
-                risultati.append(voce)
+        righe_da_leggere = massimo
+        while True:
+            righe = _ultime_righe_file(percorso, righe_da_leggere)
+            risultati = []
+            for linea in righe:
+                if not linea.strip():
+                    continue
+                try:
+                    voce = json.loads(linea)
+                except json.JSONDecodeError:
+                    continue
+                if (
+                    isinstance(voce, dict)
+                    and voce.get("timestamp")
+                    and voce.get("operazione")
+                ):
+                    risultati.append(voce)
+            # Se il blocco contiene già abbastanza record validi, non
+            # allarghiamo la lettura. Altrimenti continuiamo all'indietro
+            # finché troviamo il limite richiesto o raggiungiamo l'inizio.
+            if len(risultati) >= massimo or len(righe) < righe_da_leggere:
+                break
+            righe_da_leggere *= 2
         try:
             stat_dopo = percorso.stat()
         except FileNotFoundError:
