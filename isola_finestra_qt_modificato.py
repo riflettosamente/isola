@@ -3711,7 +3711,7 @@ class FinestraQt(QMainWindow):
         def _chiave_cronologica(voce: tuple[str, str]) -> tuple[int, float]:
             intestazione = str(voce[0] or "").strip()
             corrispondenza = re.match(
-                r"^(\\d{4}-\\d{2}-\\d{2}T[^·]+?)\\s*·", intestazione
+                r"^(\d{4}-\d{2}-\d{2}T[^·]+?)\s*·", intestazione
             )
             if not corrispondenza:
                 return (0, 0.0)
