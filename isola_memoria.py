@@ -4,7 +4,7 @@ version: 0.3.10
 
 0.3.10 — LETTURA JSONL CON MODALITÀ RIGOROSA
   _iter_jsonl_da_fondo() mantiene il fallback permissivo per compatibilità,
-  ma con strict=True propaga gli errori I/O diversi dal file assente.
+  ma con strict=True propaga tutti gli errori I/O, incluso il file assente.
 
 0.3.9 — LETTURA DELLA CODA TESTUALE CONDIVISA
   Espone _ultime_righe_file() per la retention di archivi append-only;
@@ -328,9 +328,9 @@ def _iter_jsonl_da_fondo(
     La lettura a blocchi binari evita di caricare l'intero archivio quando
     servono soltanto gli ultimi record. Righe vuote/malformate e record
     non-dict vengono ignorati. Per compatibilità strict=False conserva il
-    fallback storico sugli errori I/O; strict=True propaga gli errori diversi
-    da FileNotFoundError, così il chiamante distingue archivio assente e
-    archivio non leggibile.
+    fallback storico sugli errori I/O; strict=True propaga tutti gli errori,
+    incluso FileNotFoundError, così il chiamante distingue archivio assente
+    e archivio non leggibile.
     """
     try:
         with Path(percorso).open("rb") as handle:
