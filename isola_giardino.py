@@ -1,6 +1,11 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.51.0
+Il registro attività usa la firma (mtime_ns, size) e legge soltanto la coda
+necessaria; i risultati invariati vengono riutilizzati dalla cache in memoria.
+La UI può verificare i file di un racconto senza rileggerne manoscritto e metadati.
+
 Versione 1.50.0
 Applica un tetto di 10 racconti complessivi. Prima di crearne uno nuovo,
 elimina definitivamente il progetto meno sviluppato tra quelli completati
@@ -129,7 +134,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 
-VERSIONE = "1.50.0"
+VERSIONE = "1.51.0"
 LIMITE_RACCONTI = 10
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
@@ -279,6 +284,9 @@ class ArchivioGiardino:
         self._lock_attivita = self._lock_archivio
         self._lock_suggestioni = self._lock_archivio
         self._lock_immagini = self._lock_archivio
+        self._cache_attivita_isola_firma = None
+        self._cache_attivita_isola_limite = None
+        self._cache_attivita_isola_record: list[dict[str, Any]] = []
 
     @property
     @_sincronizzato
@@ -467,16 +475,27 @@ class ArchivioGiardino:
 
     @_sincronizzato
     def elenca_attivita_isola(self, limite: int = 100) -> list[dict[str, Any]]:
-        """Legge le operazioni registrate, più recenti per prime."""
+        """Legge la coda del registro solo quando cambia la firma del file."""
         try:
             massimo = max(1, min(int(limite), 500))
         except (TypeError, ValueError):
             massimo = 100
         percorso = self.registro_attivita_isola
-        if not percorso.is_file():
+        try:
+            stat = percorso.stat()
+        except FileNotFoundError:
+            self._cache_attivita_isola_firma = None
+            self._cache_attivita_isola_limite = massimo
+            self._cache_attivita_isola_record = []
             return []
+        firma = (stat.st_mtime_ns, stat.st_size)
+        if (
+            firma == self._cache_attivita_isola_firma
+            and massimo == self._cache_attivita_isola_limite
+        ):
+            return [dict(voce) for voce in self._cache_attivita_isola_record]
         risultati = []
-        for linea in percorso.read_text(encoding="utf-8").splitlines():
+        for linea in _ultime_righe_file(percorso, massimo):
             if not linea.strip():
                 continue
             try:
@@ -485,7 +504,18 @@ class ArchivioGiardino:
                 continue
             if isinstance(voce, dict) and voce.get("timestamp") and voce.get("operazione"):
                 risultati.append(voce)
-        return risultati[-massimo:][::-1]
+        try:
+            stat_dopo = percorso.stat()
+        except FileNotFoundError:
+            self._cache_attivita_isola_firma = None
+            self._cache_attivita_isola_record = []
+            return []
+        if (stat_dopo.st_mtime_ns, stat_dopo.st_size) != firma:
+            return risultati[::-1]
+        self._cache_attivita_isola_firma = firma
+        self._cache_attivita_isola_limite = massimo
+        self._cache_attivita_isola_record = risultati
+        return [dict(voce) for voce in risultati[::-1]]
 
     @property
     @_sincronizzato
@@ -723,6 +753,20 @@ class ArchivioGiardino:
         titolo = str(metadati.get("titolo") or "Racconto senza titolo")
         shutil.rmtree(cartella)
         return {"id": str(identificativo), "titolo": titolo}
+
+    @_sincronizzato
+    def firma_racconto(self, identificativo: str) -> tuple[tuple[str, int, int] | tuple[str, None, None], ...]:
+        """Restituisce una firma rapida dei file che alimentano note e scaletta."""
+        cartella = self._cartella_racconto(identificativo)
+        firma = []
+        for nome in ("metadati.json", "racconto.md", "appunti_Emi.md"):
+            percorso = cartella / nome
+            try:
+                stat = percorso.stat()
+                firma.append((nome, stat.st_mtime_ns, stat.st_size))
+            except FileNotFoundError:
+                firma.append((nome, None, None))
+        return tuple(firma)
 
     @_sincronizzato
     def leggi_racconto(self, identificativo: str) -> dict[str, Any]:
