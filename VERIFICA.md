@@ -3,6 +3,18 @@
 **Snapshot sorgenti:** Passaggio 265, archivio persistente dei siti Web preferiti nella Biblioteca.
 **Ultimo passaggio codice:** Passaggio 265.
 
+## Passaggio 267 — compilazione verificabile dei metadati dei siti preferiti (01-01-2027)
+
+- Aggiunto `isola_preferiti_metadati.py` 0.1.0: legge la pagina tramite `Tools.read_web_page()`, chiede a Gemma4 i tre campi in JSON usando `IsolaLLM.interprete()` e restituisce suggerimenti senza scrivere nell'archivio.
+- Gli errori HTTP (compresi 403, 404 e 5xx) producono il messaggio esplicito «Il dominio non è leggibile da Isola», con codice. DNS, timeout, connessione, URL non consentito e contenuto non estraibile sono distinti; in assenza di testo verificabile non viene invocata Gemma4.
+- `isola_customtkinter.pyw` 1.8.99 registra lo strumento `compila_metadati_sito_preferito_web`, disponibile senza salvare il preferito. L'aggiunta resta un'azione separata e deliberata.
+- `isola_conversazione.py` 0.5.82 include lo strumento nella whitelist Ricerca Web AFK.
+- `isola_finestra_qt_modificato.py` 1.13.1 aggiunge «COMPILA CON ISOLA» nel dialogo. La lettura e la generazione avvengono in un thread daemon; il thread GUI riceve il risultato tramite Signal. I campi modificati da Emi durante l'attesa non vengono sovrascritti. Il salvataggio richiede sempre la conferma del pulsante Salva.
+- `avvia_applicazione()` passa alla finestra le istanze già esistenti di LLM e Visione Web: nessun secondo client LM Studio, nessun servizio parallelo.
+- Archivio JSON, struttura delle voci e preferiti esistenti restano invariati.
+- Verifiche statiche: controllo dei punti di registrazione, dei parametri del worker LLM, della classificazione degli errori, del segnale Qt e della whitelist AFK. Non eseguiti test `py_compile`, runtime Windows/PySide6, richieste HTTP reali o generazioni LM Studio; non è stata effettuata una prova UI.
+- Modifiche sul branch `passaggio-267-metadati-preferiti`; merge su `main` non ancora eseguito.
+
 ## Passaggio 265 — archivio dei siti Web preferiti (01-01-2027)
 
 - Aggiunta in `isola_ricercatore.py` 0.1.19 la classe `ArchivioPreferitiWeb`, con archivio JSON indipendente `isola_web_preferiti.json`, validazione locale degli URL HTTP/HTTPS, deduplicazione, lettura protetta da RLock, cache con firma del file e scrittura atomica con fsync/os.replace.

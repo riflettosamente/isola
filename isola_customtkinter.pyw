@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.98
+version: 1.8.99
+
+1.8.99 — COMPILAZIONE VERIFICABILE DEI METADATI PREFERITI
+  Isola propone nome, categoria e descrizione tramite Gemma4 dopo aver letto
+  il contenuto reale della pagina; il salvataggio resta esplicito.
 
 1.8.98 — ARCHIVIO SITI WEB PREFERITI
   Collega l'archivio persistente dei preferiti alla UI e agli strumenti di Isola.
@@ -4365,6 +4369,16 @@ def costruisci(
                 LOGGER.exception("Lettura dei siti preferiti non riuscita")
                 return f"Archivio dei siti preferiti non consultabile: {type(errore).__name__}: {errore}"
 
+        def _compila_metadati_sito_preferito_web(url: str) -> str:
+            """Propone metadati dopo una lettura reale; non salva il sito."""
+            try:
+                from isola_preferiti_metadati import compila_metadati_sito
+                return json.dumps(compila_metadati_sito(url, _vw, llm, _ricercatore_web), ensure_ascii=False)
+            except Exception as errore:
+                LOGGER.exception("Compilazione metadati del preferito non riuscita")
+                return json.dumps({"ok": False, "stato": "errore",
+                    "messaggio": f"Compilazione non riuscita: {type(errore).__name__}."}, ensure_ascii=False)
+
         def _aggiungi_sito_preferito_web(
             nome: str, url: str, descrizione: str = "", categoria: str = ""
         ) -> str:
@@ -4472,6 +4486,10 @@ def costruisci(
               "categoria": {"type": "string", "description": "Categoria esatta opzionale."},
               "limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di risultati (1-50, predefinito 20)."}},
              _elenca_siti_preferiti_web),
+            ("compila_metadati_sito_preferito_web",
+             "Legge una pagina e propone nome, categoria e descrizione usando soltanto il contenuto recuperato. Non salva il sito: aggiungilo separatamente solo dopo aver valutato i metadati. Se la pagina restituisce un errore HTTP, dichiara che il dominio non è leggibile da Isola e non inventare i campi.",
+             {"url": {"type": "string", "description": "URL HTTP/HTTPS da leggere."}},
+             _compila_metadati_sito_preferito_web),
             ("aggiungi_sito_preferito_web",
              "Conserva un sito soltanto quando decidi esplicitamente che sarà "
              "utile in futuro oppure quando Emi te lo chiede. Non aggiungere "
