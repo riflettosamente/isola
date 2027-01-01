@@ -1,6 +1,6 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 262, revisione del layout del Giardino delle Possibilità.
+**Snapshot sorgenti:** Passaggio 264, protezione dell'archivio Web e consultazione storica in sola lettura.
 **Ultimo passaggio codice:** Passaggio 264.
 
 ## Passaggio 264 — archivio Web protetto e consultazione storica dalla chat (01-01-2027)
