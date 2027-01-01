@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.0
+version: 1.13.1
+
+1.13.1 — COMPILAZIONE ASINCRONA DEI METADATI PREFERITI
+  Il dialogo può chiedere a Gemma4 di compilare i campi dopo la lettura
+  effettiva della pagina, senza bloccare Qt e senza salvare automaticamente.
 
 1.13.0 — ARCHIVIO SITI WEB PREFERITI
   Aggiunge gestione UI dei preferiti e collegamento sicuro dalle fonti Web.
@@ -650,6 +654,7 @@ import datetime as _datetime
 import sys
 import unicodedata
 import time
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
@@ -1736,15 +1741,19 @@ class FinestraQt(QMainWindow):
     segnale_stream_reset = Signal()                        # reset anteprima
     segnale_stato = Signal(str)                            # riga di servizio
     segnale_tool = Signal(object)                           # evento tool minimale
+    segnale_preferito_metadati = Signal(object, object)      # dialogo e risultato worker
 
     def __init__(
         self, controllore: Any, ricercatore_web: Any = None,
-        preferiti_web: Any = None,
+        preferiti_web: Any = None, llm: Any = None,
+        visione_web: Any = None,
     ) -> None:
         super().__init__()
         self.ctrl = controllore
         self.ricercatore_web = ricercatore_web
         self.preferiti_web = preferiti_web
+        self.llm = llm
+        self.visione_web = visione_web
         self._firma_preferiti_web = None
         self._preferiti_vista_web: list[dict[str, Any]] = []
         self._fonti_vista_ricerca_web: list[dict[str, Any]] = []
@@ -1815,6 +1824,7 @@ class FinestraQt(QMainWindow):
         self.segnale_stream_reset.connect(self._su_stream_reset)
         self.segnale_stato.connect(self._su_stato)
         self.segnale_tool.connect(self._su_tool_evento)
+        self.segnale_preferito_metadati.connect(self._su_metadati_preferito_web)
         controllore._mostra_pensiero = self._cb_pensiero
         controllore._mostra_risposta = self._cb_chat
         controllore._mostra_token = self._cb_token
@@ -5288,9 +5298,42 @@ class FinestraQt(QMainWindow):
         categoria.setPlaceholderText("Es. Enciclopedia, Ricerca, Cultura")
         modulo.addRow("Nome", nome)
         modulo.addRow("URL", url)
+        pulsante_compila = QPushButton("COMPILA CON ISOLA")
+        pulsante_compila.setToolTip(
+            "Legge la pagina e chiede a Gemma4 di proporre i metadati. Non salva il sito."
+        )
+        modulo.addRow("", pulsante_compila)
         modulo.addRow("Categoria", categoria)
         modulo.addRow("Descrizione", descrizione)
         layout.addLayout(modulo)
+        def avvia_compilazione() -> None:
+            indirizzo = url.text().strip()
+            if not indirizzo:
+                QMessageBox.information(dialogo, "Siti preferiti", "Inserisci prima l'URL.")
+                return
+            if self.llm is None or self.visione_web is None:
+                QMessageBox.warning(dialogo, "Siti preferiti", "Gemma4 o la lettura Web non sono disponibili.")
+                return
+            snapshot = (nome.text(), categoria.text(), descrizione.toPlainText())
+            pulsante_compila.setEnabled(False)
+            pulsante_compila.setText("LETTURA E ANALISI…")
+
+            def lavoro() -> None:
+                try:
+                    from isola_preferiti_metadati import compila_metadati_sito
+                    esito = compila_metadati_sito(indirizzo, self.visione_web, self.llm)
+                except Exception as errore:
+                    esito = {"ok": False, "messaggio": f"Compilazione non riuscita: {type(errore).__name__}."}
+                self.segnale_preferito_metadati.emit(
+                    (dialogo, nome, categoria, descrizione, pulsante_compila, snapshot),
+                    esito,
+                )
+
+            threading.Thread(
+                target=lavoro, name="isola-metadati-preferito", daemon=True
+            ).start()
+
+        pulsante_compila.clicked.connect(avvia_compilazione)
         pulsanti = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
@@ -5315,6 +5358,49 @@ class FinestraQt(QMainWindow):
             self._aggiorna_ricerca_web()
         except Exception as errore:
             QMessageBox.warning(self, "Siti preferiti", f"Salvataggio non riuscito: {errore}")
+
+    def _su_metadati_preferito_web(self, riferimenti: object, esito: object) -> None:
+        """Applica i suggerimenti sul thread GUI senza sovrascrivere modifiche di Emi."""
+        try:
+            dialogo, nome, categoria, descrizione, pulsante, snapshot = riferimenti
+            if not dialogo.isVisible():
+                return
+            pulsante.setEnabled(True)
+            pulsante.setText("COMPILA CON ISOLA")
+            if not isinstance(esito, dict) or not esito.get("ok"):
+                messaggio = (
+                    esito.get("messaggio", "Metadati non disponibili.")
+                    if isinstance(esito, dict) else "Metadati non disponibili."
+                )
+                QMessageBox.information(dialogo, "Compilazione non disponibile", str(messaggio))
+                return
+            campi = (
+                (nome, snapshot[0], str(esito.get("nome") or "")),
+                (categoria, snapshot[1], str(esito.get("categoria") or "")),
+                (descrizione, snapshot[2], str(esito.get("descrizione") or "")),
+            )
+            for widget, valore_iniziale, suggerimento in campi:
+                if not suggerimento:
+                    continue
+                valore_attuale = (
+                    widget.toPlainText()
+                    if isinstance(widget, QPlainTextEdit) else widget.text()
+                )
+                if valore_attuale == valore_iniziale:
+                    if isinstance(widget, QPlainTextEdit):
+                        widget.setPlainText(suggerimento)
+                    else:
+                        widget.setText(suggerimento)
+            QMessageBox.information(
+                dialogo, "Siti preferiti",
+                "Gemma4 ha preparato i suggerimenti sulla base della pagina letta. "
+                "Controlla i campi e modifica ciò che desideri prima di salvare.",
+            )
+        except RuntimeError:
+            # Il dialogo può essere stato chiuso mentre il worker terminava.
+            return
+        except Exception:
+            LOGGER.exception("Applicazione dei metadati suggeriti non riuscita")
 
     def _id_preferito_selezionato(self) -> str:
         elemento = self.lista_preferiti_web.currentItem()
