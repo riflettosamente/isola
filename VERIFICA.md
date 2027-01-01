@@ -1,5 +1,16 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
+**Snapshot sorgenti:** Passaggio 273, confronto strutturato dei parametri del ritratto.
+**Ultimo passaggio codice:** Passaggio 273.
+
+## Passaggio 273 — confronto strutturato dei parametri del ritratto (01-01-2027)
+
+- `isola_customtkinter.pyw` **1.9.3**: l'inventario reale di `uploads/volto` viene passato a Conversazione come elenco di file; rimosso l'`enum` con centinaia di valori dallo schema di `seleziona_ritratto`. Il parametro del tool resta una stringa semplice e obbligatoria.
+- `isola_conversazione.py` **0.5.87**: il system prompt presenta ogni file con i valori estratti separatamente da `occhi`, `bocca`, `mano`, `oggetto`, `azione` e, come informazione secondaria, `capelli`. Gemma4 deve confrontare i parametri con la scena descritta nelle battute recenti, non scegliere in base a una sola emozione; la scelta viene accettata soltanto se il nome appartiene all'inventario reale. Il file scelto viene ricordato per scoraggiare ripetizioni automatiche, senza vietarne il riuso quando è davvero il migliore.
+- `isola_finestra_qt_modificato.py` **1.13.2**: la selezione diretta apre il file esatto e ricostruisce le etichette verdi dai segmenti del nome file. Il ranking lessicale resta soltanto per i marker descrittivi legacy.
+- L'inventario si aggiorna al riavvio dell'applicazione. Non vengono aggiunte immagini, indici o archivi paralleli.
+- Verifiche statiche testuali sullo schema tool, sulla costruzione dell'inventario, sulla validazione di appartenenza e sul ripristino dei tag. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6/LM Studio; la qualità della selezione semantica deve essere verificata sul PC con Gemma4.
+
 **Snapshot sorgenti:** Passaggio 272, selezione semantica diretta dei ritratti da parte di Gemma4.
 **Ultimo passaggio codice:** Passaggio 272.
 

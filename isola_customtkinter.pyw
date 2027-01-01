@@ -1,10 +1,13 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.2
+version: 1.9.3
+
+1.9.3 — INVENTARIO STRUTTURATO DEI PARAMETRI DEL VOLTO
+  Passa a Conversazione l'inventario reale dei ritratti come contesto leggibile,
+  senza inserire 225 nomi nell'enum dello schema tool.
 
 1.9.2 — SELEZIONE DIRETTA DEL RITRATTO DA PARTE DI GEMMA4
-  Espone a Gemma4 i nomi reali dei file volto come scelte vincolate dello
-  strumento seleziona_ritratto, evitando la selezione lessicale successiva.
+  Esponeva i nomi reali dei file volto come scelte vincolate dello strumento.
 
 1.9.1 — RICERCA TEMATICA MEMORYVISION
   Chiarisce la distinzione tra ricerca del contenuto delle immagini,
@@ -3770,26 +3773,23 @@ def costruisci(
         file_ritratti = []
         LOGGER.exception("Inventario dei ritratti non leggibile")
 
+    # L'inventario viene fornito nel system prompt in forma leggibile e
+    # strutturata. Evita un enum enorme, che rende fragile il tool-calling.
+    conversazione.ritratti_disponibili = file_ritratti
     parametro_file_ritratto = {
         "type": "string",
         "description": (
-            "Nome esatto di un file presente nell'elenco. Valuta il significato "
-            "della conversazione e le caratteristiche codificate nel nome "
-            "(occhi, bocca, capelli, mano, oggetto, azione). Scegli il ritratto "
-            "che rappresenta meglio l'espressione e il momento di Isola; non "
-            "inventare nomi e non restituire una descrizione generica."
+            "Nome esatto di un file dell'inventario dei ritratti fornito nel "
+            "contesto. Seleziona un candidato confrontando occhi, bocca, mano, "
+            "oggetto e azione. Non inventare nomi."
         ),
     }
-    if file_ritratti:
-        parametro_file_ritratto["enum"] = file_ritratti
 
     conversazione.registra_strumento(
         "seleziona_ritratto",
-        "Dopo aver scritto la risposta, scegli un solo file dall'elenco "
-        "disponibile e chiama questo strumento nella stessa generazione. "
-        "La scelta deve riflettere il tono, l'emozione e il contenuto della "
-        "conversazione, non soltanto ripetere le parole della risposta. "
-        "Usa esclusivamente un nome esatto dell'elenco.",
+        "Dopo aver scritto la risposta, confronta l'inventario strutturato "
+        "dei ritratti e chiama questo strumento con il nome esatto del file "
+        "che meglio corrisponde ai cinque parametri visivi della scena.",
         {"file": parametro_file_ritratto},
         lambda **argomenti: "",
     )

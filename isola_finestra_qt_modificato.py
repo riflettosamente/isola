@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.1
+version: 1.13.2
+
+1.13.2 — TAG DEL RITRATTO DA NOME FILE
+  La selezione diretta conserva il nome esatto e ricostruisce le etichette
+  occhi, bocca, mano, oggetto, azione e capelli dai segmenti del filename.
 
 1.13.1 — COMPILAZIONE ASINCRONA DEI METADATI PREFERITI
   Il dialogo può chiedere a Gemma4 di compilare i campi dopo la lettura
@@ -6439,16 +6443,24 @@ class FinestraQt(QMainWindow):
                 diretto = cartella / richiesto
                 if (Path(richiesto).name == richiesto
                         and diretto.is_file() and diretto.parent == cartella):
-                    if diretto.name.casefold() == str(
-                            getattr(self, "_avatar_ultimo_file_tag", "")
-                    ).casefold():
-                        self._avatar_tag_riconosciuti = list(
-                            getattr(self, "_avatar_ultimi_tag", [])
-                        )
-                        self._avatar_fallback = False
-                    else:
+                    if diretto.stem.casefold() == "base":
                         self._avatar_tag_riconosciuti = []
-                        self._avatar_fallback = diretto.stem.casefold() == "base"
+                        self._avatar_fallback = True
+                    else:
+                        campi_avatar = {
+                            "occhi", "bocca", "mano", "oggetto", "azione", "capelli"
+                        }
+                        self._avatar_tag_riconosciuti = [
+                            segmento
+                            for segmento in diretto.stem.split("_")
+                            if segmento.partition("-")[0].casefold() in campi_avatar
+                            and "-" in segmento
+                        ]
+                        self._avatar_ultimi_tag = list(
+                            self._avatar_tag_riconosciuti
+                        )
+                        self._avatar_ultimo_file_tag = diretto.name
+                        self._avatar_fallback = False
                     return diretto
                 return None
 
