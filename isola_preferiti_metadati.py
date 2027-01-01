@@ -5,6 +5,7 @@ version: 0.1.0
 from __future__ import annotations
 import re
 import socket
+import ipaddress
 from typing import Any
 from urllib.parse import urlsplit
 from isola_llm import estrai_contenuto_worker, estrai_oggetto_json
@@ -46,7 +47,12 @@ def compila_metadati_sito(url: str, visione_web: Any, llm: Any) -> dict[str, Any
         return {"ok": False, "stato": "servizio_non_disponibile", "messaggio": "Lettura Web o Gemma4 non disponibile."}
     # La Visione Web rifiuta in sicurezza anche i domini non risolvibili.
     # Distinguiamo il fallimento DNS da un indirizzo risolto ma non pubblico.
-    if not parti.hostname.replace(".", "").isdigit() and parti.hostname.casefold() != "localhost":
+    try:
+        ipaddress.ip_address(parti.hostname)
+        host_ip = True
+    except ValueError:
+        host_ip = False
+    if not host_ip and parti.hostname.casefold() != "localhost":
         try:
             socket.getaddrinfo(
                 parti.hostname, parti.port or (443 if parti.scheme == "https" else 80),
