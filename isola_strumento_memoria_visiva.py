@@ -264,7 +264,7 @@ def _scrivi_indice_memoryvision(cartella: Path, immagini: dict) -> bool:
 
 
 def _marca_immagine_osservata(cartella: Path, nome: str) -> None:
-    """Aggiorna il solo flag osserved dopo il salvataggio riuscito della nota."""
+    """Aggiorna il solo flag observed dopo il salvataggio riuscito della nota."""
     indice = _leggi_indice_memoryvision(cartella)
     immagini = indice.get("images")
     if not isinstance(immagini, dict) or nome not in immagini:
@@ -740,6 +740,9 @@ class Tools:
                 shutil.copy2(txt_path, backup)
 
             _scrivi_testo_atomico(txt_path, content)
+            # Aggiorna prima l'impronta: una nota appena salvata è associata
+            # ai pixel correnti, anche se l'immagine era cambiata dopo l'avvio.
+            self.controlla_nuove_immagini()
             _marca_immagine_osservata(folder_path, nome)
             # La potatura avviene solo dopo la sostituzione riuscita: in caso
             # di errore restano disponibili tutte le copie precedenti.
@@ -844,15 +847,35 @@ class Tools:
                     raise OSError(
                         f"Il file '{percorso.name}' è cambiato durante il controllo."
                     )
+                sha_corrente = digest.hexdigest()
+                voce_precedente = precedente.get(percorso.name) or {}
+                contenuto_invariato = (
+                    str(voce_precedente.get("sha256") or "") == sha_corrente
+                )
+                nota_presente = percorso.with_suffix(".txt").is_file()
                 immagini[percorso.name] = {
-                    "sha256": digest.hexdigest(),
+                    "sha256": sha_corrente,
                     "size": dopo.st_size,
-                    "observed": percorso.with_suffix(".txt").is_file(),
+                    # Una nota resta valida solo finché i pixel non cambiano.
+                    "observed": bool(
+                        nota_presente
+                        and (
+                            percorso.name not in precedente
+                            or (
+                                contenuto_invariato
+                                and voce_precedente.get("observed", True) is not False
+                            )
+                        )
+                    ),
                 }
 
             nomi_precedenti = set(precedente)
             nomi_attuali = set(immagini)
-            inizializzazione = not bool(precedente) and not _percorso_indice_memoryvision(cartella).is_file()
+            inizializzazione = (
+                not bool(precedente)
+                and not _percorso_indice_memoryvision(cartella).is_file()
+                and not (cartella.parent / "memoryvision.jsonl").is_file()
+            )
             aggiunte = (
                 [] if inizializzazione
                 else sorted(nomi_attuali - nomi_precedenti, key=str.casefold)
@@ -946,7 +969,12 @@ class Tools:
                 if callable(cancel_check) and cancel_check():
                     return "INTERROTTA: consultazione MemoryVision fermata prima dell'immagine successiva."
                 txt_path = img.with_suffix(".txt")
-                if txt_path.exists():
+                voce_indice = (
+                    _leggi_indice_memoryvision(folder_path)
+                    .get("images", {}).get(img.name, {})
+                )
+                nota_valida = bool(voce_indice.get("observed", txt_path.exists()))
+                if txt_path.exists() and nota_valida:
                     try:
                         description = txt_path.read_text(encoding="utf-8")
                     except Exception as exc:
@@ -993,6 +1021,7 @@ class Tools:
                     if not nota["osservazione"].strip():
                         raise ValueError("osservazione vuota")
                     _scrivi_testo_atomico(txt_path, description)
+                    _marca_immagine_osservata(folder_path, img.name)
                     nuove_osservazioni_pixel += 1
                     campi_ricerca = (
                         img.name, nota.get("titolo", ""),
