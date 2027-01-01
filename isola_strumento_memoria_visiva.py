@@ -1,6 +1,11 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.4
+version: 0.7.5
+
+0.7.5 — SINCRONIZZAZIONE CONCORRENTE DELL'INDICE MEMORYVISION
+  Protegge con RLock le scansioni e le operazioni di lettura-modifica-scrittura
+  di memoryvision.json, evitando aggiornamenti persi tra worker dello stesso
+  processo. Il controllo SHA-256 e il formato dell'indice restano invariati.
 
 0.7.4 — INDICE MEMORYVISION SINGOLO E AGGIORNATO
   Sostituisce l'inventario append-only con memoryvision.json, scritto
@@ -246,36 +251,40 @@ def _leggi_indice_memoryvision(cartella: Path) -> dict:
 
 def _scrivi_indice_memoryvision(cartella: Path, immagini: dict) -> bool:
     """Sostituisce atomicamente l'indice solo quando i dati sono cambiati."""
-    percorso = _percorso_indice_memoryvision(cartella)
-    attuale = _leggi_indice_memoryvision(cartella)
-    immagini_attuali = attuale.get("images", {})
-    if immagini_attuali == immagini and int(attuale.get("total_images", -1)) == len(immagini):
-        return False
+    # Il lock copre l'intero ciclo read-modify-write, non soltanto os.replace:
+    # così due worker non possono partire dallo stesso snapshot e sovrascriversi.
+    with _MEMORYVISION_LOCK:
+        percorso = _percorso_indice_memoryvision(cartella)
+        attuale = _leggi_indice_memoryvision(cartella)
+        immagini_attuali = attuale.get("images", {})
+        if immagini_attuali == immagini and int(attuale.get("total_images", -1)) == len(immagini):
+            return False
 
-    record = {
-        "version": 1,
-        "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "total_images": len(immagini),
-        "images": immagini,
-    }
-    contenuto = json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    _scrivi_testo_atomico(percorso, contenuto)
-    return True
+        record = {
+            "version": 1,
+            "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "total_images": len(immagini),
+            "images": immagini,
+        }
+        contenuto = json.dumps(record, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        _scrivi_testo_atomico(percorso, contenuto)
+        return True
 
 
 def _marca_immagine_osservata(cartella: Path, nome: str) -> None:
-    """Aggiorna il solo flag observed dopo il salvataggio riuscito della nota."""
-    indice = _leggi_indice_memoryvision(cartella)
-    immagini = indice.get("images")
-    if not isinstance(immagini, dict) or nome not in immagini:
-        return
-    voce = dict(immagini[nome])
-    if voce.get("observed") is True:
-        return
-    voce["observed"] = True
-    immagini = dict(immagini)
-    immagini[nome] = voce
-    _scrivi_indice_memoryvision(cartella, immagini)
+    """Aggiorna observed senza perdere le modifiche concorrenti all'indice."""
+    with _MEMORYVISION_LOCK:
+        indice = _leggi_indice_memoryvision(cartella)
+        immagini = indice.get("images")
+        if not isinstance(immagini, dict) or nome not in immagini:
+            return
+        voce = dict(immagini[nome])
+        if voce.get("observed") is True:
+            return
+        voce["observed"] = True
+        immagini = dict(immagini)
+        immagini[nome] = voce
+        _scrivi_indice_memoryvision(cartella, immagini)
 
 
 # ---------------------------------------------------------------------
@@ -823,112 +832,114 @@ class Tools:
         Nessuna immagine viene aperta o analizzata sui pixel.
         """
         try:
-            cartella = Path(self.valves.VISUAL_DIR).expanduser().resolve()
-            cartella.mkdir(parents=True, exist_ok=True)
+            # La scansione completa è serializzata con gli aggiornamenti observed.
+            with _MEMORYVISION_LOCK:
+                cartella = Path(self.valves.VISUAL_DIR).expanduser().resolve()
+                cartella.mkdir(parents=True, exist_ok=True)
 
-            precedente = _leggi_indice_memoryvision(cartella).get("images", {})
-            immagini = {}
-            for percorso in sorted(cartella.iterdir(), key=lambda p: p.name.casefold()):
-                if (
-                    not percorso.is_file()
-                    or percorso.is_symlink()
-                    or percorso.suffix.lower() not in VALID_EXTENSIONS
-                ):
-                    continue
-                prima = percorso.stat()
-                digest = hashlib.sha256()
-                with percorso.open("rb") as sorgente:
-                    for blocco in iter(lambda: sorgente.read(1024 * 1024), b""):
-                        digest.update(blocco)
-                dopo = percorso.stat()
-                if (prima.st_size, prima.st_mtime_ns) != (
-                    dopo.st_size, dopo.st_mtime_ns
-                ):
-                    raise OSError(
-                        f"Il file '{percorso.name}' è cambiato durante il controllo."
-                    )
-                sha_corrente = digest.hexdigest()
-                voce_precedente = precedente.get(percorso.name) or {}
-                contenuto_invariato = (
-                    str(voce_precedente.get("sha256") or "") == sha_corrente
-                )
-                nota_presente = percorso.with_suffix(".txt").is_file()
-                immagini[percorso.name] = {
-                    "sha256": sha_corrente,
-                    "size": dopo.st_size,
-                    # Una nota resta valida solo finché i pixel non cambiano.
-                    "observed": bool(
-                        nota_presente
-                        and (
-                            percorso.name not in precedente
-                            or (
-                                contenuto_invariato
-                                and voce_precedente.get("observed", True) is not False
-                            )
+                precedente = _leggi_indice_memoryvision(cartella).get("images", {})
+                immagini = {}
+                for percorso in sorted(cartella.iterdir(), key=lambda p: p.name.casefold()):
+                    if (
+                        not percorso.is_file()
+                        or percorso.is_symlink()
+                        or percorso.suffix.lower() not in VALID_EXTENSIONS
+                    ):
+                        continue
+                    prima = percorso.stat()
+                    digest = hashlib.sha256()
+                    with percorso.open("rb") as sorgente:
+                        for blocco in iter(lambda: sorgente.read(1024 * 1024), b""):
+                            digest.update(blocco)
+                    dopo = percorso.stat()
+                    if (prima.st_size, prima.st_mtime_ns) != (
+                        dopo.st_size, dopo.st_mtime_ns
+                    ):
+                        raise OSError(
+                            f"Il file '{percorso.name}' è cambiato durante il controllo."
                         )
+                    sha_corrente = digest.hexdigest()
+                    voce_precedente = precedente.get(percorso.name) or {}
+                    contenuto_invariato = (
+                        str(voce_precedente.get("sha256") or "") == sha_corrente
+                    )
+                    nota_presente = percorso.with_suffix(".txt").is_file()
+                    immagini[percorso.name] = {
+                        "sha256": sha_corrente,
+                        "size": dopo.st_size,
+                        # Una nota resta valida solo finché i pixel non cambiano.
+                        "observed": bool(
+                            nota_presente
+                            and (
+                                percorso.name not in precedente
+                                or (
+                                    contenuto_invariato
+                                    and voce_precedente.get("observed", True) is not False
+                                )
+                            )
+                        ),
+                    }
+
+                nomi_precedenti = set(precedente)
+                nomi_attuali = set(immagini)
+                inizializzazione = (
+                    not bool(precedente)
+                    and not _percorso_indice_memoryvision(cartella).is_file()
+                    and not (cartella.parent / "memoryvision.jsonl").is_file()
+                )
+                aggiunte = (
+                    [] if inizializzazione
+                    else sorted(nomi_attuali - nomi_precedenti, key=str.casefold)
+                )
+                rimosse = sorted(nomi_precedenti - nomi_attuali, key=str.casefold)
+                modificate = sorted(
+                    (
+                        nome for nome in nomi_attuali & nomi_precedenti
+                        if str((precedente.get(nome) or {}).get("sha256") or "")
+                        != immagini[nome]["sha256"]
                     ),
-                }
-
-            nomi_precedenti = set(precedente)
-            nomi_attuali = set(immagini)
-            inizializzazione = (
-                not bool(precedente)
-                and not _percorso_indice_memoryvision(cartella).is_file()
-                and not (cartella.parent / "memoryvision.jsonl").is_file()
-            )
-            aggiunte = (
-                [] if inizializzazione
-                else sorted(nomi_attuali - nomi_precedenti, key=str.casefold)
-            )
-            rimosse = sorted(nomi_precedenti - nomi_attuali, key=str.casefold)
-            modificate = sorted(
-                (
-                    nome for nome in nomi_attuali & nomi_precedenti
-                    if str((precedente.get(nome) or {}).get("sha256") or "")
-                    != immagini[nome]["sha256"]
-                ),
-                key=str.casefold,
-            )
-
-            _scrivi_indice_memoryvision(cartella, immagini)
-
-            if inizializzazione:
-                nomi = sorted(immagini, key=str.casefold)
-                elenco = ", ".join(nomi[:60])
-                if len(nomi) > 60:
-                    elenco += f", ... e altre {len(nomi) - 60}"
-                dettaglio = (
-                    f" File disponibili: {elenco}."
-                    if elenco else " L'archivio è attualmente vuoto."
-                )
-                return (
-                    "MEMORYVISION: inventario iniziale registrato. "
-                    f"Sono presenti {len(immagini)} immagini. "
-                    "Non esisteva un inventario precedente, quindi non è possibile "
-                    "stabilire quali fossero state aggiunte prima di questo primo controllo."
-                    + dettaglio
-                    + " Nessuna immagine è stata osservata durante la verifica."
+                    key=str.casefold,
                 )
 
-            parti = [
-                "CONTROLLO MEMORYVISION COMPLETATO.",
-                f"Immagini attualmente presenti: {len(immagini)}.",
-                f"Nuove immagini: {len(aggiunte)}.",
-                f"Immagini rimosse: {len(rimosse)}.",
-                f"Immagini sostituite o modificate: {len(modificate)}.",
-                "Indice corrente aggiornato in memoryvision.json.",
-            ]
-            for etichetta, nomi in (
-                ("NUOVE", aggiunte), ("RIMOSSE", rimosse),
-                ("MODIFICATE", modificate),
-            ):
-                if nomi:
-                    parti.append(etichetta + ": " + ", ".join(nomi[:80]))
-                    if len(nomi) > 80:
-                        parti.append(f"... e altre {len(nomi) - 80}.")
-            if not (aggiunte or rimosse or modificate):
-                parti.append("Nessuna variazione rispetto all'ultimo inventario.")
-            return "\n".join(parti)
+                _scrivi_indice_memoryvision(cartella, immagini)
+
+                if inizializzazione:
+                    nomi = sorted(immagini, key=str.casefold)
+                    elenco = ", ".join(nomi[:60])
+                    if len(nomi) > 60:
+                        elenco += f", ... e altre {len(nomi) - 60}"
+                    dettaglio = (
+                        f" File disponibili: {elenco}."
+                        if elenco else " L'archivio è attualmente vuoto."
+                    )
+                    return (
+                        "MEMORYVISION: inventario iniziale registrato. "
+                        f"Sono presenti {len(immagini)} immagini. "
+                        "Non esisteva un inventario precedente, quindi non è possibile "
+                        "stabilire quali fossero state aggiunte prima di questo primo controllo."
+                        + dettaglio
+                        + " Nessuna immagine è stata osservata durante la verifica."
+                    )
+
+                parti = [
+                    "CONTROLLO MEMORYVISION COMPLETATO.",
+                    f"Immagini attualmente presenti: {len(immagini)}.",
+                    f"Nuove immagini: {len(aggiunte)}.",
+                    f"Immagini rimosse: {len(rimosse)}.",
+                    f"Immagini sostituite o modificate: {len(modificate)}.",
+                    "Indice corrente aggiornato in memoryvision.json.",
+                ]
+                for etichetta, nomi in (
+                    ("NUOVE", aggiunte), ("RIMOSSE", rimosse),
+                    ("MODIFICATE", modificate),
+                ):
+                    if nomi:
+                        parti.append(etichetta + ": " + ", ".join(nomi[:80]))
+                        if len(nomi) > 80:
+                            parti.append(f"... e altre {len(nomi) - 80}.")
+                if not (aggiunte or rimosse or modificate):
+                    parti.append("Nessuna variazione rispetto all'ultimo inventario.")
+                return "\n".join(parti)
         except Exception as exc:
             return (
                 "ERRORE: non è stato possibile aggiornare l'indice MemoryVision. "
