@@ -5195,6 +5195,8 @@ class FinestraQt(QMainWindow):
             "Siti conservati da Emi e da Isola. Doppio clic per aprire.")
         self.lista_preferiti_web.itemDoubleClicked.connect(
             lambda _item: self._apri_preferito_web())
+        self.lista_preferiti_web.currentItemChanged.connect(
+            lambda _corrente, _precedente: self._aggiorna_comandi_preferiti_web())
         dl.addWidget(self.lista_preferiti_web)
         comandi_preferiti = QHBoxLayout()
         self.aggiungi_preferito_web_btn = QPushButton("＋ Aggiungi")
@@ -5208,6 +5210,8 @@ class FinestraQt(QMainWindow):
         self.elimina_preferito_web_btn = QPushButton("Elimina")
         self.elimina_preferito_web_btn.clicked.connect(
             self._elimina_preferito_web)
+        self.modifica_preferito_web_btn.setEnabled(False)
+        self.elimina_preferito_web_btn.setEnabled(False)
         comandi_preferiti.addWidget(self.elimina_preferito_web_btn)
         dl.addLayout(comandi_preferiti)
 
@@ -5219,6 +5223,15 @@ class FinestraQt(QMainWindow):
         colonne.setStretchFactor(2, 2)
         layout.addWidget(colonne, 1)
         return pagina
+
+    def _aggiorna_comandi_preferiti_web(self) -> None:
+        """Abilita i comandi che richiedono una voce selezionata."""
+        selezionato = (
+            hasattr(self, "lista_preferiti_web")
+            and self.lista_preferiti_web.currentItem() is not None
+        )
+        self.modifica_preferito_web_btn.setEnabled(selezionato)
+        self.elimina_preferito_web_btn.setEnabled(selezionato)
 
     def _aggiorna_preferiti_web(self) -> None:
         """Aggiorna l'elenco indipendente dallo stato delle ricerche."""
@@ -5248,9 +5261,7 @@ class FinestraQt(QMainWindow):
             self._firma_preferiti_web = firma
         except Exception as errore:
             LOGGER.warning("Aggiornamento siti preferiti non riuscito: %s", errore)
-        selezionato = self.lista_preferiti_web.currentItem() is not None
-        self.modifica_preferito_web_btn.setEnabled(selezionato)
-        self.elimina_preferito_web_btn.setEnabled(selezionato)
+        self._aggiorna_comandi_preferiti_web()
 
     def _dialogo_preferito_web(self, voce: dict[str, Any] | None = None) -> None:
         """Dialogo condiviso per aggiungere o modificare un sito preferito."""
@@ -6063,9 +6074,9 @@ class FinestraQt(QMainWindow):
         self._fonti_vista_ricerca_web = []
         preferiti_url = set()
         try:
-            preferiti_url = set(
-                self.preferiti_web.mappa_chiavi()
-            ) if getattr(self, "preferiti_web", None) is not None else set()
+            preferiti_url = self.preferiti_web.mappa_chiavi() if (
+                getattr(self, "preferiti_web", None) is not None
+            ) else {}
         except Exception as errore:
             LOGGER.warning("Lettura chiavi preferiti per le fonti non riuscita: %s", errore)
         for chiave, fonte in fonti_uniche.items():
@@ -6081,8 +6092,11 @@ class FinestraQt(QMainWindow):
                 "snippet": str(fonte.get("snippet") or ""),
             })
             try:
-                gia_preferito = chiave_url_preferito(url_testo) in preferiti_url
-            except (NameError, ValueError):
+                gia_preferito = bool(
+                    self.preferiti_web is not None
+                    and self.preferiti_web.contiene_url(url_testo)
+                )
+            except (ValueError, AttributeError):
                 gia_preferito = False
             azione_preferito = (
                 "<span style='color:#7cd4a0'>★ Nei preferiti</span>"
