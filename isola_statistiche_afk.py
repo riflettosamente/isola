@@ -1,13 +1,20 @@
 """Statistiche AFK cumulative, senza cronologia delle singole attività.
-version: 0.3.0
+version: 0.3.1
+
+0.3.1 — DIAGNOSTICA DEI DATI AFK NON VALIDI
+  I contatori malformati restano al valore predefinito ma vengono segnalati;
+  un file assente resta una condizione normale di prima esecuzione.
 """
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 from pathlib import Path
 from typing import Any
+
+LOGGER = logging.getLogger("isola.statistiche_afk")
 
 CATEGORIE = (
     "attivita_generica", "riposo", "mantenimento_attivita_condivisa",
@@ -58,8 +65,11 @@ class StatisticheAFK:
                     ):
                         try:
                             dati[chiave] = max(0, int(esistente.get(chiave, 0)))
-                        except (TypeError, ValueError):
-                            pass
+                        except (TypeError, ValueError) as errore:
+                            LOGGER.warning(
+                                "Contatore AFK %s non valido; uso 0: %s",
+                                chiave, errore,
+                            )
                     for gruppo in (
                         "azioni", "stanze_visitate",
                         "attivita_generica_per_stanza",
@@ -71,10 +81,19 @@ class StatisticheAFK:
                                     dati[gruppo][chiave] = max(
                                         0, int(valori.get(chiave, 0))
                                     )
-                                except (TypeError, ValueError):
-                                    pass
-        except (OSError, ValueError, TypeError):
+                                except (TypeError, ValueError) as errore:
+                                    LOGGER.warning(
+                                        "Valore statistiche AFK %s.%s non valido; uso 0: %s",
+                                        gruppo, chiave, errore,
+                                    )
+        except FileNotFoundError:
+            # Il file viene creato al primo aggiornamento delle statistiche.
             pass
+        except (OSError, ValueError, TypeError) as errore:
+            LOGGER.warning(
+                "Statistiche AFK non leggibili da %s; uso i valori iniziali: %s",
+                self.path, errore,
+            )
         return dati
 
     def _salva(self) -> None:

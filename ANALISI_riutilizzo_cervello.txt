@@ -1,6 +1,6 @@
-version: 4.176.0
+version: 4.177.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.176.0 — 01-01-2027
+Versione: 4.177.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6387,3 +6387,19 @@ Le due copie di `_ultime_righe_file()` sono state sostituite da un'unica impleme
 File/versioni: isola_memoria.py 0.3.9; isola_giardino.py 1.53.0; isola_customtkinter.pyw 1.9.5.
 
 Verifica statica del confronto delle implementazioni originali, degli import, dei chiamanti, delle versioni e del diff. Non eseguiti py_compile, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 280 — GESTIONE ESPLICITA DEGLI ERRORI SILENZIOSI
+
+L'audit ha individuato 36 blocchi `except ...: pass` nei 18 moduli Python principali. Non sono stati rimossi in blocco: molti proteggono la pulizia dei file temporanei mentre un errore originale viene propagato, ignorano input non validi durante il parsing o applicano un fallback sicuro. Il gate AFK effettivo è in `Controllore.invia_in_thread()`; il controllo preliminare della UI Qt è una protezione aggiuntiva, non l'unico blocco.
+
+Sono stati corretti tre casi in cui il silenzio poteva alterare il significato dei dati restituiti:
+- `isola_strumento_memoria_cognitiva.py` 0.3.12: `battito_finestra()` non dichiara più vuota l'inbox quando la lettura fallisce. Distingue il file assente, la presenza di impulsi e lo stato non verificabile.
+- `isola_statistiche_afk.py` 0.3.1: gli errori di lettura/decodifica e i valori numerici malformati vengono registrati. L'assenza del file alla prima esecuzione resta normale; i contatori non recuperabili mantengono il fallback a zero.
+- `isola_strumento_visione_web.py` 0.3.11: un errore durante `iter_content()` interrompe la consultazione e produce un esito esplicito, evitando di presentare una pagina parziale come lettura completa.
+
+Gli altri blocchi esaminati restano invariati perché il loro comportamento è intenzionale o già fail-closed: cleanup temporanei, parsing con fallback, date non valide, chiusura connessioni e controlli DNS/URL. Nessuna modifica ai prompt, alle decisioni AFK, ai formati persistenti o alla politica di accesso Web.
+
+File/versioni: `isola_strumento_memoria_cognitiva.py` 0.3.12; `isola_statistiche_afk.py` 0.3.1; `isola_strumento_visione_web.py` 0.3.11.
+
+Verifica statica dei 18 moduli, conteggio dei 36 blocchi, controllo dei tre diff e delle versioni. Non eseguiti `py_compile`, test automatici, fault-injection, test su archivio AFK reale, prove HTTP o runtime Windows/PySide6/LM Studio.

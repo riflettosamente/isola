@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_cognitiva.py — memoria cognitiva di ISOLA
-version: 0.3.11
+version: 0.3.12
+
+0.3.12 — STATO INBOX NON VERIFICABILE
+  Un errore di lettura non viene più presentato come inbox vuota:
+  battito_finestra() distingue file assente, inbox attiva ed errore di accesso.
 
 0.3.11 — LETTORE JSONL CONDIVISO
   Rimosso il metodo duplicato: pensieri e intuizioni usano direttamente
@@ -961,17 +965,23 @@ class Tools:
         e la presenza di impulsi pendenti nell'inbox.
         """
         inbox_attiva = False
+        errore_inbox = ""
         try:
-            if self.inbox_file.exists():
-                content = self.inbox_file.read_text(encoding="utf-8").strip()
-                if content:
-                    inbox_attiva = True
-        except Exception:
+            content = self.inbox_file.read_text(encoding="utf-8").strip()
+            if content:
+                inbox_attiva = True
+        except FileNotFoundError:
+            # L'assenza del file equivale a inbox non ancora creata.
             pass
+        except Exception as errore:
+            errore_inbox = (
+                "Non verificabile: errore di lettura "
+                f"({type(errore).__name__})."
+            )
         stato_inbox = (
             "In attesa di elaborazione dalla finestra"
             if inbox_attiva
-            else "Vuota (nessun impulso pendente)"
+            else errore_inbox or "Vuota (nessun impulso pendente)"
         )
         if not self.thoughts_file.exists():
             return (

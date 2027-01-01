@@ -5157,3 +5157,13 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_customtkinter.pyw` **1.9.5**: rimossa la copia locale usata dalla retention degli archivi evento; CicloPonte importa la stessa funzione da `isola_memoria.py`. Limite 500, lock, scrittura atomica e conservazione delle righe storiche restano invariati.
 - La dipendenza è unidirezionale: entrambi i moduli utilizzatori importano `isola_memoria.py`, che non importa Giardino né shell; nessuna dipendenza circolare introdotta.
 - Verifiche: confronto delle due implementazioni originali, controllo dei chiamanti e della direzione degli import, controllo statico del diff e delle versioni. Non eseguiti `py_compile`, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 280 — gestione esplicita degli errori silenziosi (01-01-2027)
+
+- Audit dei 36 blocchi `except ...: pass` presenti nei 18 moduli Python principali. La maggior parte è intenzionale: pulizia di file temporanei dopo un errore già propagato, fallback di parsing, conversione di timestamp, chiusura di connessioni e controlli di sicurezza che falliscono in modo chiuso.
+- `isola_strumento_memoria_cognitiva.py` **0.3.12**: `battito_finestra()` distingue un file inbox assente da un errore di lettura. Un errore non viene più descritto come inbox vuota, ma come stato non verificabile.
+- `isola_statistiche_afk.py` **0.3.1**: gli errori di lettura o decodifica dell'archivio statistiche e i singoli contatori non validi vengono registrati con logger. Un file non ancora creato resta una condizione normale; i valori non recuperabili mantengono il fallback a zero.
+- `isola_strumento_visione_web.py` **0.3.11**: se lo streaming HTTP si interrompe durante la lettura di una pagina, lo strumento restituisce un errore esplicito invece di elaborare i byte già ricevuti come pagina completa.
+- I blocchi rimanenti non modificati sono stati classificati come cleanup, parsing con fallback, valori opzionali o fail-closed. In particolare, il gate AFK definitivo è in `Controllore.invia_in_thread()`; il controllo UI in Qt non è l'unica protezione.
+- Verifiche: refetch GitHub dei 18 moduli e conteggio statico dei 36 blocchi; controllo dei tre diff e delle versioni. Non eseguiti `py_compile`, test automatici, fault-injection su file/HTTP, test con archivio AFK reale o runtime Windows/PySide6/LM Studio.

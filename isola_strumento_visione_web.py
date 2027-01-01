@@ -1,6 +1,10 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.10
+version: 0.3.11
+
+0.3.11 — ESITO ESPLICITO DEI DOWNLOAD PARZIALI
+  Un errore durante lo streaming di una pagina non viene più trattato come
+  lettura riuscita: restituisce un esito di download interrotto.
 
 0.3.10 — DIAGNOSTICA DEI SERVIZI DI RICERCA INVERSA
   Registra i fallimenti dei servizi alternativi di upload e ricerca immagini; i fallback e i risultati restituiti restano invariati.
@@ -1154,8 +1158,11 @@ class Tools:
                                 if tot > 2_000_000:
                                     break
                                 pezzi.append(pezzo)
-                        except requests.RequestException:
-                            pass
+                        except requests.RequestException as errore:
+                            return (
+                                "Download interrotto durante la lettura della pagina: "
+                                f"{type(errore).__name__}: {errore}"
+                            )
                         break
                 if not self._is_public_http_url(prossima):
                     return "Redirect verso un indirizzo non consentito."
