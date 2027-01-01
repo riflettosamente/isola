@@ -6367,3 +6367,12 @@ Il registro del Giardino continua a usare la cache basata su (mtime_ns, size) e 
 File/versioni: isola_azioni.py 0.12.14; isola_finestra_qt_modificato.py 1.13.6; isola_controllore.py 1.8.47; isola_giardino.py 1.52.0.
 
 Verifica statica di import, riferimenti, versioni e diff. Test sintetici della strategia adattiva con righe vuote e JSON malformati, limite di record raggiunto e archivio con meno record del limite. Non eseguiti py_compile dei moduli completi, test integrati, benchmark su registro reale, UI o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 278 — UNIFICAZIONE DEL LETTORE JSONL DAL FONDO
+
+`isola_strumento_memoria_cognitiva.py` importa ora `_iter_jsonl_da_fondo()` da `isola_memoria.py` invece di mantenere una seconda copia della funzione. Le tre chiamate del modulo puntano al lettore condiviso. La funzione comune conserva lettura binaria a blocchi, iterazione dal più recente al più vecchio, ignoranza di righe vuote, JSON non validi e record non-dict, e ritorno senza propagare gli errori OSError. Restano invariati i lock e i percorsi dei due archivi.
+
+File/versione: isola_strumento_memoria_cognitiva.py 0.3.11.
+
+Verifica statica del blocco duplicato, dell'import e delle tre chiamate; confronto delle implementazioni prima della rimozione e controllo del diff. Non eseguiti py_compile, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.

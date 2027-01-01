@@ -5140,3 +5140,11 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_giardino.py` **1.52.0**: rimosso `_LOCK_ATTIVITA_ISOLA`, mai utilizzato. `elenca_attivita_isola()` amplia progressivamente il numero di righe JSONL lette quando righe vuote o malformate riducono i record validi; si ferma appena raggiunge il limite richiesto o l'inizio del file. La cache per firma, il controllo firma prima/dopo e l'ordinamento restano invariati.
 - Nessuna unificazione degli helper duplicati e nessuna modifica ai restanti blocchi `except: pass`.
 - Verifiche: controllo statico delle versioni, degli import e dei riferimenti; test sintetici della lettura adattiva con righe vuote/malformate, limite raggiunto e archivio più corto del limite; controllo del diff. Non eseguiti `py_compile` dei moduli completi, test integrati o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 278 — unificazione lettore JSONL dal fondo (01-01-2027)
+
+- `isola_strumento_memoria_cognitiva.py` **0.3.11**: rimossa l'implementazione duplicata del lettore `_iter_jsonl_da_fondo()`. Il modulo importa e usa la funzione già presente in `isola_memoria.py`, mantenendo lettura binaria a blocchi, ordine dal record più recente, esclusione delle righe vuote/malformate e dei valori non-dict, oltre alla gestione degli errori I/O.
+- Le tre chiamate interne usano ora direttamente la funzione condivisa. Non cambiano lock, file consultati, filtri, limiti o contenuto restituito.
+- Le altre coppie esaminate restano invariate: `_ultime_righe_file` è duplicata ma non consolidata in questo passaggio; `fix_mojibake`, `strip_accents` e `_contenuto_da_worker` sono già wrapper verso implementazioni condivise.
+- Verifiche: confronto del corpo delle due implementazioni prima della sostituzione, controllo statico delle tre chiamate e del nuovo import, controllo del diff e delle versioni. Non eseguiti `py_compile`, test automatici, prove su archivi reali o runtime Windows/PySide6/LM Studio.
