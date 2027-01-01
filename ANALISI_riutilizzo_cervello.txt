@@ -1,6 +1,6 @@
-version: 4.180.0
+version: 4.181.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.180.0 — 01-01-2027
+Versione: 4.181.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6435,3 +6435,14 @@ Conversazione valida il nome contro l'inventario reale e normalizza i cinque val
 File/versioni: isola_customtkinter.pyw 1.9.6; isola_conversazione.py 0.5.89; isola_finestra_qt_modificato.py 1.13.7.
 
 Verifica statica dei punti di passaggio, del payload richiesto, della validazione, della serializzazione JSON e dell'assegnazione ai widget. Non eseguiti py_compile, test automatici, test UI o runtime Windows/PySide6/LM Studio; la risposta tool reale di Gemma4 resta da verificare sul PC.
+
+
+PASSAGGIO 284 — FASE TEMPORALE E SOGGETTO DELL'AZIONE NELLA SCELTA AVATAR
+
+La scelta del volto riceve ora lo stesso snapshot di isola_stato_corporeo.txt già letto all'inizio del turno e usato dal system prompt. L'istruzione specifica per l'avatar esplicita la distinzione tra intenzione/proposta, preparazione, azione in corso, azione conclusa e stato non verificabile; identifica inoltre il soggetto (Isola, Emi, entrambi, nessuno o non verificabile). Una proposta come "andiamo a mangiare un biscotto" non deve produrre un'immagine con il biscotto o con il gesto del mangiare. Le azioni attribuite a Emi non vengono trasferite a Isola. Lo stato corporeo verificato prevale sulla frase conversazionale quando si tratta di gesti e oggetti fisici attuali.
+
+La tool seleziona_ritratto richiede i due metadati aggiuntivi fase_azione e soggetto_azione, con enum espliciti. Conversazione normalizza i valori, li registra nel log e li trasporta nel marker JSON assieme al file e ai cinque TAG della chat. La UI resta invariata e continua a mostrare soltanto i cinque TAG conversazionali. Non vengono aggiunti modelli, generazioni o turni LLM.
+
+File/versioni: isola_conversazione.py 0.5.90; isola_customtkinter.pyw 1.9.7; Qt invariato 1.13.7.
+
+Verifica statica dei punti di passaggio, del testo di istruzione, dei valori enum, della normalizzazione e del payload. Non eseguiti py_compile, test automatici, test UI o runtime Windows/PySide6/LM Studio; l'effettiva classificazione temporale di Gemma4 resta da provare sul PC.
