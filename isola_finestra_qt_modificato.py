@@ -5314,14 +5314,14 @@ class FinestraQt(QMainWindow):
             if self.llm is None or self.visione_web is None:
                 QMessageBox.warning(dialogo, "Siti preferiti", "Gemma4 o la lettura Web non sono disponibili.")
                 return
-            snapshot = (nome.text(), categoria.text(), descrizione.toPlainText())
+            snapshot = (indirizzo, nome.text(), categoria.text(), descrizione.toPlainText())
             pulsante_compila.setEnabled(False)
             pulsante_compila.setText("LETTURA E ANALISI…")
 
             def lavoro() -> None:
                 try:
                     from isola_preferiti_metadati import compila_metadati_sito
-                    esito = compila_metadati_sito(indirizzo, self.visione_web, self.llm)
+                    esito = compila_metadati_sito(indirizzo, self.visione_web, self.llm, self.ricercatore_web)
                 except Exception as errore:
                     esito = {"ok": False, "messaggio": f"Compilazione non riuscita: {type(errore).__name__}."}
                 self.segnale_preferito_metadati.emit(
@@ -5365,6 +5365,11 @@ class FinestraQt(QMainWindow):
             dialogo, nome, categoria, descrizione, pulsante, snapshot = riferimenti
             if not dialogo.isVisible():
                 return
+            if url.text().strip() != snapshot[0]:
+                pulsante.setEnabled(True)
+                pulsante.setText("COMPILA CON ISOLA")
+                QMessageBox.information(dialogo, "Siti preferiti", "L'URL è cambiato durante la lettura. Avvia nuovamente la compilazione per questo indirizzo.")
+                return
             pulsante.setEnabled(True)
             pulsante.setText("COMPILA CON ISOLA")
             if not isinstance(esito, dict) or not esito.get("ok"):
@@ -5375,9 +5380,9 @@ class FinestraQt(QMainWindow):
                 QMessageBox.information(dialogo, "Compilazione non disponibile", str(messaggio))
                 return
             campi = (
-                (nome, snapshot[0], str(esito.get("nome") or "")),
-                (categoria, snapshot[1], str(esito.get("categoria") or "")),
-                (descrizione, snapshot[2], str(esito.get("descrizione") or "")),
+                (nome, snapshot[1], str(esito.get("nome") or "")),
+                (categoria, snapshot[2], str(esito.get("categoria") or "")),
+                (descrizione, snapshot[3], str(esito.get("descrizione") or "")),
             )
             for widget, valore_iniziale, suggerimento in campi:
                 if not suggerimento:
