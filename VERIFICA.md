@@ -5119,3 +5119,14 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_conversazione.py` **0.5.88**: l'inventario strutturato dei ritratti viene formattato tramite cache LRU per tuple di nomi normalizzati. La scelta di Gemma4, i sei campi e la nota sul ritratto precedente restano invariati.
 - Nessuna modifica al comportamento funzionale, ai prompt esterni o al ciclo AFK. Nessuna dipendenza aggiunta.
 - Verifiche: controllo statico delle sostituzioni, versioni, riferimenti e differenze del patch; `ast.parse` sui blocchi modificati; test sintetici isolati su ordine/invalidation della cache Giardino, riuso SHA-256 e verifica forzata MemoryVision, cache LRU e conservazione dei parametri dei ritratti. Non eseguiti `py_compile` dei moduli completi, test integrati, benchmark sull'archivio reale o runtime Windows/PySide6/LM Studio.
+
+
+## Passaggio 276 — diagnostica degli errori operativi (01-01-2027)
+
+- `isola_cognitive_engine.py` **0.9.79**: le eccezioni nella raccolta di traccia interiore, temi, azioni, ricerche Web, conversazione recente, stato corporeo e DNA vengono registrate a DEBUG. Le fonti restano facoltative e i fallback non cambiano.
+- `isola_finestra_qt_modificato.py` **1.13.5**: il ciclo periodico Qt registra il primo errore e riattiva la segnalazione dopo un tick riuscito. I singoli pannelli registrano una sola eccezione finché non tornano a funzionare. Sono registrati anche errori nell'avvio del Controllore/ponte, nella preparazione delle sintesi e nella chiusura della finestra; un pannello continua a non bloccare gli altri.
+- `isola_customtkinter.pyw` **1.9.4**: gli errori nel consumo degli eventi ambientali vengono registrati senza modificare la precedenza delle attività in corso o i rami di ritorno.
+- `isola_preferiti_metadati.py` **0.1.1**: registra a DEBUG l'errore di verifica DNS non classificato come gaierror e registra l'eventuale fallimento nell'archiviazione di un accesso HTTP negato. L'esito mostrato e la compilazione dei metadati restano invariati.
+- `isola_strumento_visione_web.py` **0.3.10**: registra a DEBUG il fallimento di un provider quando è disponibile un fallback; avvisa quando entrambi gli host di upload temporaneo falliscono e quando la ricerca inversa Yandex non riesce. I fallback SerpAPI/Yandex e i risultati non cambiano.
+- Nessuna modifica ai prompt, alle decisioni AFK, agli schemi degli strumenti, ai dati persistenti o alle regole di recupero. Nessuna dipendenza aggiunta.
+- Verifiche previste: controllo dei blocchi modificati, sintassi Python dei cinque moduli, confronto dei blocchi `except` interessati e verifica del diff. Non eseguiti runtime Windows/PySide6/LM Studio, prove di rete reali o benchmark dei log.

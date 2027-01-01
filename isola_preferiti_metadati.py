@@ -1,14 +1,20 @@
 """
 isola_preferiti_metadati.py — compilazione verificabile dei metadati dei preferiti
-version: 0.1.0
+version: 0.1.1
+
+0.1.1 — DIAGNOSTICA DEI METADATI PREFERITI
+  Registra le eccezioni di verifica DNS e di archiviazione degli accessi negati; gli esiti restituiti e il flusso di compilazione restano invariati.
 """
 from __future__ import annotations
+import logging
 import re
 import socket
 import ipaddress
 from typing import Any
 from urllib.parse import urlsplit
 from isola_llm import estrai_contenuto_worker, estrai_oggetto_json
+
+LOGGER = logging.getLogger("isola.preferiti")
 
 def _esito_accesso(url: str, risultato: str) -> dict[str, Any]:
     testo = str(risultato or "").strip()
@@ -67,7 +73,7 @@ def compila_metadati_sito(url: str, visione_web: Any, llm: Any, ricercatore_web:
             return {"ok": False, "stato": "dns",
                     "messaggio": f"Isola non riesce a risolvere il dominio {parti.hostname}."}
         except OSError:
-            pass
+            LOGGER.debug("Verifica DNS del preferito non completata per %s", parti.hostname, exc_info=True)
     if ricercatore_web is not None:
         try:
             fonte = ricercatore_web.fonte_da_evitare(indirizzo)
@@ -93,7 +99,7 @@ def compila_metadati_sito(url: str, visione_web: Any, llm: Any, ricercatore_web:
                     motivo="Il server ha rifiutato la lettura durante la compilazione dei metadati.",
                 )
             except Exception:
-                pass
+                LOGGER.exception("Registrazione dell'accesso negato non riuscita per %s", indirizzo)
         return accesso
     payload = {
         "model": getattr(llm, "model", ""),

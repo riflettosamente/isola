@@ -1,6 +1,9 @@
 """
 isola_strumento_visione_web.py — visione e web di ISOLA
-version: 0.3.9
+version: 0.3.10
+
+0.3.10 — DIAGNOSTICA DEI SERVIZI DI RICERCA INVERSA
+  Registra i fallimenti dei servizi alternativi di upload e ricerca immagini; i fallback e i risultati restituiti restano invariati.
 
 0.3.9 — MIGRAZIONE AL PACCHETTO DDGS
   Dichiara ddgs come dipendenza principale, mantenendo il fallback
@@ -88,6 +91,9 @@ import socket
 import re
 import base64
 from datetime import datetime
+import logging
+
+LOGGER = logging.getLogger("isola.visione_web")
 
 
 class Tools:
@@ -821,7 +827,7 @@ class Tools:
                     if raw_url:
                         return raw_url.replace("tmpfiles.org/", "tmpfiles.org/dl/", 1)
         except Exception:
-            pass
+            LOGGER.debug("Upload temporaneo su tmpfiles.org non riuscito", exc_info=True)
 
         try:
             with self._risposta_http(
@@ -835,8 +841,9 @@ class Tools:
                     if link.startswith(("http://", "https://")):
                         return link
         except Exception:
-            pass
+            LOGGER.debug("Upload temporaneo su 0x0.st non riuscito", exc_info=True)
 
+        LOGGER.warning("Nessun servizio di upload temporaneo ha accettato l'immagine")
         return ""
 
     def _query_reverse_engine(self, public_image_url: str) -> list:
@@ -870,7 +877,7 @@ class Tools:
                                 matches.append(f"Titolo: {title} ({source})\nLink: {link}")
                         return matches
             except Exception:
-                pass
+                LOGGER.debug("Ricerca inversa SerpAPI non riuscita", exc_info=True)
 
         try:
             search_url = f"https://yandex.com/images/search?rpt=imageview&url={quote_plus(public_image_url)}"
@@ -904,7 +911,7 @@ class Tools:
                                 f"Pagina corrispondente: {title}\nLink: {href}\nDettaglio: {desc[:180]}"
                             )
         except Exception:
-            pass
+            LOGGER.warning("Ricerca inversa Yandex non riuscita", exc_info=True)
 
         return matches
 

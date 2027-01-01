@@ -6347,3 +6347,12 @@ Conversazione memorizza in una LRU di otto inventari la rappresentazione testual
 File/versioni: isola_giardino.py 1.51.0; isola_finestra_qt_modificato.py 1.13.4; isola_strumento_memoria_visiva.py 0.7.7; isola_conversazione.py 0.5.88.
 
 Verifica statica testuale delle sostituzioni e controllo del diff; ast.parse dei blocchi modificati. Test sintetici isolati confermano ordine e invalidazione della cache Giardino, riuso SHA-256 con firma invariata e ricalcolo forzato, nonché hit LRU e conservazione dei parametri dei ritratti. Non eseguiti py_compile dei moduli completi, test integrati, benchmark su archivio reale, UI o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 276 — DIAGNOSTICA DEGLI ERRORI OPERATIVI
+
+Sono stati resi osservabili i fallimenti che potevano compromettere la raccolta del contesto, l'aggiornamento della UI, il consumo degli eventi ambientali, la registrazione degli accessi negati e i servizi di ricerca inversa. Nel Motore Cognitivo le fonti facoltative producono log DEBUG con traceback, senza diventare obbligatorie e senza interrompere l'iniziativa. In Qt il tick e ogni pannello limitano la ripetizione del log durante un errore persistente: la segnalazione si riattiva dopo il recupero. Gli errori di avvio, sintesi e chiusura vengono registrati mantenendo la strategia di continuazione già presente. Nella shell gli errori di consumo degli eventi sono registrati senza cambiare la precedenza delle attività. Nei preferiti e nella Visione Web sono distinti i fallimenti diagnostici dai fallback normali: un provider alternativo può fallire a DEBUG, mentre il fallimento finale dei servizi viene segnalato a WARNING.
+
+File/versioni: isola_cognitive_engine.py 0.9.79; isola_finestra_qt_modificato.py 1.13.5; isola_customtkinter.pyw 1.9.4; isola_preferiti_metadati.py 0.1.1; isola_strumento_visione_web.py 0.3.10.
+
+Le modifiche non cambiano prompt, strumenti, dati persistenti, decisioni AFK o risultati restituiti. La pulizia dei file temporanei e gli altri fallback intenzionali restano invariati. Verifica statica dei blocchi e del diff; non eseguiti runtime Windows/PySide6/LM Studio, test di rete reali o benchmark dei log.

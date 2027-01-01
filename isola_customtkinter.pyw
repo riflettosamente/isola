@@ -1,6 +1,9 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.3
+version: 1.9.4
+
+1.9.4 — DIAGNOSTICA DEL CONSUMO DEGLI EVENTI AMBIENTALI
+  Gli errori nel consumo degli eventi ambientali vengono registrati, mantenendo invariati i rami di ritorno e la precedenza delle attività in corso.
 
 1.9.3 — INVENTARIO STRUTTURATO DEI PARAMETRI DEL VOLTO
   Passa a Conversazione l'inventario reale dei ritratti come contesto leggibile,
@@ -949,7 +952,7 @@ class CicloPonte:
                 try:
                     consuma_evento_ambientale(evento)
                 except Exception:  # noqa: BLE001
-                    pass
+                    LOGGER.warning("Consumo dell'evento ambientale superato non riuscito", exc_info=True)
             self._rumore_percepito = ""
             self._rumore_ripresa_da = 0.0
             return
@@ -964,7 +967,7 @@ class CicloPonte:
             try:
                 consuma_evento_ambientale(evento)
             except Exception:  # noqa: BLE001
-                pass
+                LOGGER.warning("Consumo dell'evento ambientale durante un episodio attivo non riuscito", exc_info=True)
             return
         if self._pianificatore_occupato:
             return

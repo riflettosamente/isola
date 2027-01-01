@@ -1,6 +1,9 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.4
+version: 1.13.5
+
+1.13.5 — DIAGNOSTICA DEI CICLI E DEI PANNELLI
+  Gli errori del tick e dei pannelli sono registrati una volta per episodio di errore, con riarmo dopo il recupero; avvio, sintesi e chiusura registrano gli errori senza bloccare gli altri componenti.
 
 1.13.4 — CACHE DELLE LETTURE DEL GIARDINO
   Il polling controlla prima le firme dei file: registro attività e note
@@ -7325,7 +7328,11 @@ class FinestraQt(QMainWindow):
                     and not self._chat_animando):
                 self._togli_indicatore()
         except Exception:  # noqa: BLE001 — il ciclo della finestra vive
-            pass
+            if not getattr(self, "_errore_tick_loggato", False):
+                LOGGER.exception("Errore nel ciclo periodico della finestra Qt")
+            self._errore_tick_loggato = True
+        else:
+            self._errore_tick_loggato = False
         self._tick_n += 1
         if self._tick_n % TICK_PANNELLI == 0:
             self._aggiorna_pannelli()
@@ -7355,11 +7362,18 @@ class FinestraQt(QMainWindow):
             (self._aggiorna_azione, {"forza": forza}),
             (self._aggiorna_casa, {"forza": forza}),
         )
+        errori_attivi = getattr(self, "_errori_pannelli_attivi", set())
         for passo, kwargs in passaggi:
+            nome_pannello = getattr(passo, "__name__", repr(passo))
             try:
                 passo(**kwargs)
             except Exception:  # noqa: BLE001 — un pannello non blocca gli altri
-                pass
+                if nome_pannello not in errori_attivi:
+                    LOGGER.exception("Aggiornamento pannello Qt non riuscito: %s", nome_pannello)
+                errori_attivi.add(nome_pannello)
+            else:
+                errori_attivi.discard(nome_pannello)
+        self._errori_pannelli_attivi = errori_attivi
 
         # I tab cognitivi condividono una sola lettura per ciclo. Se il
         # JSONL non cambia, si riusa la lista in memoria senza riaprire il
@@ -8070,13 +8084,13 @@ class FinestraQt(QMainWindow):
                         esclusi += 1
                         continue
                 except Exception:  # noqa: BLE001
-                    pass
+                    LOGGER.debug("Verifica desiderio escluso non riuscita: %s", tid, exc_info=True)
                 try:
                     if self.ctrl.sintesi_fallita(tid, fonte):
                         fallite += 1
                         continue
                 except Exception:  # noqa: BLE001
-                    pass
+                    LOGGER.debug("Verifica stato sintesi fallita non riuscita: %s", tid, exc_info=True)
                 if fonte:
                     accodati.append((tid, fonte))
                 in_attesa += 1
@@ -8102,7 +8116,7 @@ class FinestraQt(QMainWindow):
             try:
                 self.ctrl.chiedi_sintesi(accodati)
             except Exception:  # noqa: BLE001
-                pass
+                LOGGER.exception("Accodamento delle sintesi dei desideri non riuscito")
 
         if not voci and not in_attesa and not esclusi:
             nessuno = QLabel("(nessun desiderio aperto)")
@@ -8856,13 +8870,13 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
     try:
         controllore.avvia()
     except Exception:  # noqa: BLE001
-        pass
+        LOGGER.exception("Avvio del Controllore non riuscito")
     ciclo = pezzi.get("ciclo_ponte")
     if ciclo is not None:
         try:
             ciclo.avvia()
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.exception("Avvio del ciclo del ponte chat non riuscito")
 
     codice = 0
     try:
@@ -8873,7 +8887,7 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
         try:
             finestra.spegni()               # soltanto timer UI
         except Exception:  # noqa: BLE001
-            pass
+            LOGGER.exception("Chiusura della finestra Qt non riuscita")
         if spegni_rieppilogo(pezzi, controllore):
             print("Isola arrestata.")
         else:
