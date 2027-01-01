@@ -1,6 +1,6 @@
-version: 4.178.0
+version: 4.179.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.178.0 — 01-01-2027
+Versione: 4.179.0 — 01-01-2027
 
 PASSAGGIO 273 — CONFRONTO STRUTTURATO DEI PARAMETRI DEL RITRATTO
 
@@ -6416,3 +6416,11 @@ L'audit del flusso AFK non ha richiesto modifiche: le fonti di contesto facoltat
 File/versioni: isola_memoria.py 0.3.10; isola_strumento_memoria_cognitiva.py 0.3.13.
 
 Verifica statica dei rami e dei chiamanti, compreso il mantenimento del comportamento permissivo per i chiamanti legacy. Non eseguiti py_compile, test automatici, fault-injection su permessi/file mancanti, prove su archivi reali o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 282 — COERENZA TRA SALVATAGGIO E PUBBLICAZIONE DEL PENSIERO
+
+- isola_cognitive_engine.py 0.9.80: generate_thought_via_lm_studio() verifica ora sempre l'esito di _save_thought(). Se il record non è stato pubblicato in isola_thoughts.jsonl, il ciclo si arresta prima della finalizzazione delle intuizioni e restituisce None: il pensiero non viene inoltrato alla UI come se fosse persistente.
+- Per i pensieri originati dal Giardino, il contesto pendente viene consumato soltanto dopo un salvataggio riuscito; in caso di errore resta disponibile per un ciclo successivo. Il comportamento già presente per il Giardino viene esteso a tutti i pensieri.
+- Il metodo di persistenza non cambia: lock condiviso, lettura rigorosa, retention, file temporaneo, flush/fsync e os.replace restano invariati. Nessuna modifica al formato o ai dati esistenti.
+- Verifiche statiche del ramo e dell'ordine delle operazioni; controllo del diff e delle versioni. Non eseguiti py_compile, test automatici, fault-injection su scritture negate/interrotte, test con archivio reale o runtime Windows/PySide6/LM Studio.
