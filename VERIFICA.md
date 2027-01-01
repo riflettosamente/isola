@@ -3,6 +3,12 @@
 **Snapshot sorgenti:** Passaggio 267, compilazione verificabile dei metadati dei siti Web preferiti.
 **Ultimo passaggio codice:** Passaggio 267.
 
+## Passaggio 268 — correzione import nella normalizzazione degli URL preferiti (01-01-2027)
+
+- `isola_ricercatore.py` **0.1.20**: aggiunto `urlunsplit` all'import da `urllib.parse`. Le funzioni `normalizza_url_preferito()` e `chiave_url_preferito()` lo utilizzavano già per ricostruire gli URL; l'import mancante causava `NameError` quando la UI verificava se una fonte fosse già nei preferiti tramite `contiene_url()`.
+- Nessuna modifica alla normalizzazione, alle regole di deduplicazione, all'archivio JSON o alla UI Qt. La correzione rende disponibile la funzione già prevista.
+- Verifica statica: controllato l'uso di `urlunsplit`, l'import aggiornato e il percorso `contiene_url() → chiave_url_preferito() → normalizza_url_preferito()`. Non eseguiti `py_compile`, test automatici, test UI o runtime Windows/PySide6.
+
 ## Passaggio 267 — compilazione verificabile dei metadati dei siti preferiti (01-01-2027)
 
 - Aggiunto `isola_preferiti_metadati.py` 0.1.0: legge la pagina tramite `Tools.read_web_page()`, chiede a Gemma4 i tre campi in JSON usando `IsolaLLM.interprete()` e restituisce suggerimenti senza scrivere nell'archivio.

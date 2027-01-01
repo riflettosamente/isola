@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.19
+version: 0.1.20
+
+0.1.20 — IMPORT DEL NORMALIZZATORE URL COMPLETO
+  Importa urlunsplit, già usato nella normalizzazione degli URL dei preferiti,
+  evitando NameError durante il controllo di appartenenza all'archivio.
 
 0.1.19 — ARCHIVIO SITI WEB PREFERITI
   Aggiunge un archivio JSON indipendente, con URL HTTP/HTTPS validati,
@@ -70,7 +74,7 @@ import re
 import tempfile
 import threading
 import uuid
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
