@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.8.99
+version: 1.9.0
+
+1.9.0 — ELENCO COMPLETO DELLE RICERCHE CONCLUSE
+  Registra uno strumento read-only dedicato, distinto dalla ricerca tematica,
+  che restituisce tutte le ricerche con conclusioni persistite.
 
 1.8.99 — COMPILAZIONE VERIFICABILE DEI METADATI PREFERITI
   Isola propone nome, categoria e descrizione tramite Gemma4 dopo aver letto
@@ -4333,6 +4337,19 @@ def costruisci(
                 LOGGER.exception("Indice delle ricerche Web non disponibile")
                 return f"Indice delle ricerche non disponibile: {type(errore).__name__}: {errore}"
 
+        def _elenca_ricerche_web_concluse() -> str:
+            """Elenca tutte le ricerche con almeno una conclusione persistita."""
+            try:
+                return json.dumps(
+                    _ricercatore_web.elenca_concluse(), ensure_ascii=False
+                )
+            except Exception as errore:
+                LOGGER.exception("Elenco delle ricerche Web concluse non disponibile")
+                return json.dumps({
+                    "disponibile": False, "totale_concluse": 0, "ricerche": [],
+                    "messaggio": f"Archivio delle ricerche non consultabile: {type(errore).__name__}.",
+                }, ensure_ascii=False)
+
         def _cerca_ricerche_web(query: str = "", limite: int = 5) -> str:
             """Consulta l'indice storico senza attivare la Ricerca Web."""
             try:
@@ -4462,6 +4479,16 @@ def costruisci(
              "di parole chiave; se nessuna è pertinente, avvia una ricerca nuova.",
              {"limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di ricerche da mostrare (1-50, predefinito 15)."}},
              _elenca_ricerche_web),
+            ("elenca_ricerche_web_concluse",
+             "Restituisce l'elenco completo e non filtrato di tutte le ricerche Web "
+             "che hanno una conclusione registrata nell'archivio. Usalo quando Emi "
+             "chiede tutte le ricerche concluse o l'elenco delle ricerche svolte. "
+             "È in sola lettura: non inventare titoli, date, query o risultati. "
+             "Riporta la motivazione iniziale come descrizione, indicando lo stato "
+             "attuale se una ricerca è stata successivamente ripresa. Se l'archivio "
+             "non è disponibile, riferiscilo esplicitamente.",
+             {},
+             _elenca_ricerche_web_concluse),
             ("cerca_ricerche_web",
              "Cerca nell'archivio persistente delle tue ricerche precedenti. "
              "È una consultazione in sola lettura: non apre né modifica sessioni. "
