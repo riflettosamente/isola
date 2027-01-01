@@ -363,8 +363,6 @@ def _iter_jsonl_da_fondo(
                     record = None
                 if isinstance(record, dict):
                     yield record
-    except FileNotFoundError:
-        return
     except OSError:
         if strict:
             raise
