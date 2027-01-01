@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.81
+version: 0.5.82
+
+0.5.82 — COMPILAZIONE METADATI DEI PREFERITI IN RICERCA WEB AFK
+  Consente a Isola di chiedere metadati basati sulla lettura reale della pagina,
+  senza salvare automaticamente il sito.
 
 0.5.81 — CONSULTAZIONE DEI SITI WEB PREFERITI
   Rende disponibili i preferiti anche alla Ricerca Web AFK, lasciando a Isola
@@ -367,6 +371,7 @@ _STRUMENTI_RICERCA_WEB_AFK = frozenset({
     "leggi_pagina_in_ricerca_web", "valuta_pagina_ricerca_web",
     "osserva_immagine_in_ricerca_web",
     "elenca_siti_preferiti_web", "aggiungi_sito_preferito_web",
+    "compila_metadati_sito_preferito_web",
     "concludi_ricerca_web",
 })
 
