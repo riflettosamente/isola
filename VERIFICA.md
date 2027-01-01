@@ -1,7 +1,20 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 264, protezione dell'archivio Web e consultazione storica in sola lettura.
-**Ultimo passaggio codice:** Passaggio 264.
+**Snapshot sorgenti:** Passaggio 265, archivio persistente dei siti Web preferiti nella Biblioteca.
+**Ultimo passaggio codice:** Passaggio 265.
+
+## Passaggio 265 — archivio dei siti Web preferiti (01-01-2027)
+
+- Aggiunta in `isola_ricercatore.py` 0.1.19 la classe `ArchivioPreferitiWeb`, con archivio JSON indipendente `isola_web_preferiti.json`, validazione locale degli URL HTTP/HTTPS, deduplicazione, lettura protetta da RLock, cache con firma del file e scrittura atomica con fsync/os.replace.
+- L'archivio supporta elenco e filtri, aggiunta, modifica ed eliminazione per ID. Un file JSON danneggiato genera un errore esplicito e non viene sovrascritto automaticamente.
+- `isola_customtkinter.pyw` 1.8.98 istanzia l'archivio e registra gli strumenti `elenca_siti_preferiti_web` e `aggiungi_sito_preferito_web`. L'aggiunta è una scelta esplicita di Isola o una richiesta di Emi; non avviene automaticamente per ogni sito visitato.
+- `isola_conversazione.py` 0.5.81 rende disponibili consultazione e aggiunta anche nella whitelist Ricerca Web AFK. Non sono stati aggiunti strumenti conversazionali di modifica o cancellazione.
+- `03_owui_prompt_strumenti_e_percezione.txt` 1.5.0 chiarisce che i preferiti sono facoltativi, non costituiscono fonti automaticamente attendibili e possono essere salvati soltanto su scelta esplicita.
+- `isola_finestra_qt_modificato.py` 1.13.0 aggiunge la sezione SITI PREFERITI alla colonna Biblioteca, con apertura, aggiunta, modifica, eliminazione confermata e aggiunta rapida dalle Fonti e Riferimenti. I link esterni vengono aperti soltanto se HTTP/HTTPS.
+- L'aggiornamento della lista preferiti è indipendente dallo stato della ricerca e viene eseguito anche quando la Biblioteca non mostra una sessione attiva.
+- Il limite di 10 ricerche, la selezione per rilevanza e gli archivi `isola_web_searches.jsonl` e `isola_cognitive_web_anchors.jsonl` non sono stati modificati.
+- Verifiche eseguite in questo passaggio: controllo dei punti d'integrazione e delle sostituzioni sorgente su branch dedicato; non ancora eseguiti test Python/Qt runtime su Windows né test concorrenti su NTFS.
+
 
 ## Passaggio 264 — archivio Web protetto e consultazione storica dalla chat (01-01-2027)
 
