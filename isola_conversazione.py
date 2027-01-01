@@ -1732,7 +1732,7 @@ class Conversazione:
                 r"\b(?:quante|quanti|numero|conteggio|totale|conta|contare)\b"
                 r".{0,100}\b(?:immagin\w*|fot\w*|file\s+(?:immagine|visiv\w*))\b"
                 r"|\b(?:immagin\w*|fot\w*)\b.{0,100}"
-                r"\b(?:in tutto|complessiv\w*|archiviat\w*)\b",
+                r"\b(?:in tutto|complessiv\w*)\b",
                 testo, re.IGNORECASE,
             ))
         )
