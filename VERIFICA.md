@@ -1,7 +1,15 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 271, recupero deterministico dello storico Web e conservazione delle conclusioni.
-**Ultimo passaggio codice:** Passaggio 271.
+**Snapshot sorgenti:** Passaggio 272, selezione semantica diretta dei ritratti da parte di Gemma4.
+**Ultimo passaggio codice:** Passaggio 272.
+
+## Passaggio 272 — selezione semantica diretta del ritratto (01-01-2027)
+
+- `isola_customtkinter.pyw` **1.9.2**: all'avvio legge i nomi dei file immagine presenti in `uploads/volto` e li espone come valori ammessi dello strumento `seleziona_ritratto`. L'elenco è ricavato dai file reali, non da una lista mantenuta a mano.
+- `isola_conversazione.py` **0.5.86**: Gemma4 riceve l'istruzione di valutare il tono e il contenuto della conversazione rispetto alle caratteristiche codificate nei nomi (occhi, bocca, capelli, mano, oggetto, azione) e deve restituire il nome esatto del file scelto. La chiamata resta un metadato della stessa generazione: nessun secondo turno LLM.
+- Il nome viene passato alla UI nel marker già esistente. Qt riconosce il nome file esatto e apre direttamente quel file; il ranking lessicale resta soltanto per i marker descrittivi legacy. Non viene aggiunto un secondo algoritmo che possa sostituire la scelta di Gemma4.
+- L'inventario si aggiorna al riavvio dell'applicazione. I file non immagine e le sottocartelle sono esclusi.
+- Verifiche statiche del percorso e delle sostituzioni; non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6/LM Studio. La qualità della scelta semantica va verificata con Gemma4 sul PC dopo l'aggiornamento.
 
 ## Passaggio 271 — recupero deterministico e conservazione dello storico Web (01-01-2027)
 

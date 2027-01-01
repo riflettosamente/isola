@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.1
+version: 1.9.2
+
+1.9.2 — SELEZIONE DIRETTA DEL RITRATTO DA PARTE DI GEMMA4
+  Espone a Gemma4 i nomi reali dei file volto come scelte vincolate dello
+  strumento seleziona_ritratto, evitando la selezione lessicale successiva.
 
 1.9.1 — RICERCA TEMATICA MEMORYVISION
   Chiarisce la distinzione tra ricerca del contenuto delle immagini,
@@ -3751,20 +3755,45 @@ def costruisci(
 
     # Metadato terminale del ritratto: Conversazione intercetta la tool call
     # nella stessa generazione e la inoltra al parser Qt senza eseguire handler.
+    cartella_ritratti = uploads / "volto"
+    try:
+        file_ritratti = sorted(
+            (
+                percorso.name
+                for percorso in cartella_ritratti.iterdir()
+                if percorso.is_file()
+                and percorso.suffix.lower() in {".jpg", ".jpeg", ".png"}
+            ),
+            key=str.casefold,
+        ) if cartella_ritratti.is_dir() else []
+    except OSError:
+        file_ritratti = []
+        LOGGER.exception("Inventario dei ritratti non leggibile")
+
+    parametro_file_ritratto = {
+        "type": "string",
+        "description": (
+            "Nome esatto di un file presente nell'elenco. Valuta il significato "
+            "della conversazione e le caratteristiche codificate nel nome "
+            "(occhi, bocca, capelli, mano, oggetto, azione). Scegli il ritratto "
+            "che rappresenta meglio l'espressione e il momento di Isola; non "
+            "inventare nomi e non restituire una descrizione generica."
+        ),
+    }
+    if file_ritratti:
+        parametro_file_ritratto["enum"] = file_ritratti
+
     conversazione.registra_strumento(
         "seleziona_ritratto",
-        "Dopo aver scritto la risposta, chiama questo strumento nella stessa "
-        "generazione. Fornisci una descrizione visiva di 3-6 parole ricavate "
-        "dalla risposta.",
-        {
-            "descrizione": {
-                "type": "string",
-                "description": "Da 3 a 6 parole-chiave visive concrete, non una frase lunga.",
-            },
-        },
+        "Dopo aver scritto la risposta, scegli un solo file dall'elenco "
+        "disponibile e chiama questo strumento nella stessa generazione. "
+        "La scelta deve riflettere il tono, l'emozione e il contenuto della "
+        "conversazione, non soltanto ripetere le parole della risposta. "
+        "Usa esclusivamente un nome esatto dell'elenco.",
+        {"file": parametro_file_ritratto},
         lambda **argomenti: "",
     )
-    conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = ["descrizione"]
+    conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = ["file"]
 
     prompt_avvio = conversazione.carica_prompt()
     if prompt_avvio.get("errore"):

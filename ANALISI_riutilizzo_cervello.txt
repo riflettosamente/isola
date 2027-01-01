@@ -1,6 +1,14 @@
-version: 4.169.0
+version: 4.170.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.169.0 — 01-01-2027
+Versione: 4.170.0 — 01-01-2027
+
+PASSAGGIO 272 — SELEZIONE SEMANTICA DIRETTA DEL RITRATTO
+
+- isola_customtkinter.pyw 1.9.2: inventario dinamico dei file immagine in uploads/volto esposto come enum dello strumento seleziona_ritratto. L'elenco riflette i file presenti all'avvio.
+- isola_conversazione.py 0.5.86: Gemma4 valuta il contesto della conversazione e le caratteristiche descritte nei nomi file, quindi sceglie il nome esatto. La scelta è trasportata nel marker terminale già esistente, senza un secondo turno LLM.
+- Qt apre direttamente il file scelto. Il vecchio ranking lessicale resta disponibile solo per marker descrittivi legacy; non interviene sulla selezione tramite nome file.
+- L'inventario si aggiorna al riavvio. Verifiche statiche; nessun py_compile, test automatico o runtime Windows/LM Studio. La qualità semantica richiede prova pratica con Gemma4.
+- Versioni: shell 1.9.2; conversazione 0.5.86.
 
 ## Passaggio 271 — recupero deterministico e conservazione dello storico Web
 

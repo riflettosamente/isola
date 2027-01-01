@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.85
+version: 0.5.86
+
+0.5.86 — SCELTA SEMANTICA DIRETTA DEL RITRATTO
+  Gemma4 sceglie un nome file esatto dall'inventario dei volti; la UI non
+  ricalcola la corrispondenza lessicale per le nuove selezioni.
 
 0.5.85 — RECUPERO DETERMINISTICO DELLO STORICO WEB
   Riconosce richieste di elenco e richiami temporali senza confonderli
@@ -670,8 +674,12 @@ class Conversazione:
             return (
                 "\n\n[Selezione del ritratto]\n"
                 "Rispondi naturalmente a Emi e, nella stessa generazione, "
-                "chiama seleziona_ritratto con una descrizione visiva di "
-                "3-6 parole ricavate dalla risposta."
+                "valuta i nomi dei file disponibili nello schema di "
+                "seleziona_ritratto. Scegli il singolo file che rappresenta "
+                "meglio il tono, l'emozione e il contenuto della conversazione, "
+                "considerando insieme occhi, bocca, capelli, mano, oggetto e "
+                "azione quando presenti. Restituisci il nome esatto del file, "
+                "senza inventare nomi e senza sostituirlo con parole descrittive."
             )
         return (
             "\n\n[Scelta del ritratto dopo la risposta completa]\n"
@@ -1714,7 +1722,7 @@ class Conversazione:
         #    chiama, noi eseguiamo, poi chiediamo la risposta finale.
         esito = None
         contenuto = ""
-        descrizione_ritratto_turno = ""
+        file_ritratto_turno = ""
         giri_strumenti = 0
         limite_giri_strumenti = (
             16 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
@@ -2361,21 +2369,24 @@ class Conversazione:
                         )
                     except (json.JSONDecodeError, TypeError, ValueError):
                         argomenti_ritratto = {}
-                    descrizione_ritratto = " ".join(
-                        str(argomenti_ritratto.get("descrizione") or "")
-                        .replace("]]", " ").split()
-                    )[:240]
-                    if descrizione_ritratto:
-                        descrizione_ritratto_turno = descrizione_ritratto
+                    file_ritratto = str(
+                        argomenti_ritratto.get("file") or ""
+                    ).strip()
+                    if (
+                        file_ritratto
+                        and Path(file_ritratto).name == file_ritratto
+                        and Path(file_ritratto).suffix.lower()
+                        in {".jpg", ".jpeg", ".png"}
+                        and not any(carattere in file_ritratto for carattere in "\r\n]")
+                    ):
+                        file_ritratto_turno = file_ritratto
                         LOGGER.info(
-                            "Metadato ritratto ricevuto dalla tool call: "
-                            "caratteri=%d parole=%d",
-                            len(descrizione_ritratto),
-                            len(descrizione_ritratto.split()),
+                            "Nome file ritratto ricevuto da Gemma4: %s",
+                            file_ritratto,
                         )
                     else:
                         LOGGER.warning(
-                            "Tool seleziona_ritratto senza descrizione utilizzabile"
+                            "Tool seleziona_ritratto senza un nome file valido"
                         )
                 richieste = [
                     richiesta for richiesta in richieste
@@ -2733,9 +2744,9 @@ class Conversazione:
 
         # Inoltra la selezione soltanto dopo l'eventuale ciclo di altri
         # strumenti: un loro reset dello streaming non deve cancellarla.
-        if descrizione_ritratto_turno and token_callback is not None:
+        if file_ritratto_turno and token_callback is not None:
             token_callback(
-                "[[ISOLA_AVATAR_TOOL:" + descrizione_ritratto_turno + "]]"
+                "[[ISOLA_AVATAR_TOOL:" + file_ritratto_turno + "]]"
             )
 
         contenuto = re.sub(
