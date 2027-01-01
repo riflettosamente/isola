@@ -5718,7 +5718,9 @@ class FinestraQt(QMainWindow):
                 vista_id = str(selezione)
             # Firma strutturale compatta: evita di serializzare tutti i testi.
             firma = (
-                vista_id, stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
+                vista_id,
+                self.preferiti_web.firma() if getattr(self, "preferiti_web", None) is not None else None,
+                stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
                 tuple(
                     (p.get("timestamp"), p.get("motivazione"),
                      p.get("domande"), p.get("utilizzo"))
@@ -6092,7 +6094,8 @@ class FinestraQt(QMainWindow):
                     self.preferiti_web is not None
                     and self.preferiti_web.contiene_url(url_testo)
                 )
-            except (ValueError, AttributeError):
+            except Exception as errore:
+                LOGGER.warning("Verifica preferito per una fonte non riuscita: %s", errore)
                 gia_preferito = False
             azione_preferito = (
                 "<span style='color:#7cd4a0'>★ Nei preferiti</span>"
