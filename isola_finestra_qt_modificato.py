@@ -1,10 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.7
+version: 1.13.8
 
-1.13.7 — TAG AVATAR DALLA CHAT, NON DAL FILE
-  La UI mostra i cinque parametri ricevuti da Gemma4 nella tool call;
-  i segmenti del filename non vengono più presentati come TAG conversazionali.
+1.13.8 — TAG AVATAR LEGGIBILI
+  Le etichette dei cinque TAG vanno a capo entro la larghezza della colonna,
+  evitando che testi lunghi vengano tagliati dal contenitore.
 
 1.13.6 — PULIZIA IMPORT INUTILIZZATI
   Rimuove gli import os e modifica_matrice non utilizzati dal modulo.
@@ -6872,6 +6872,8 @@ class FinestraQt(QMainWindow):
         valori = (["fallback"] if fallback else []) + list(termini or [])
         for termine in valori:
             etichetta = QLabel(str(termine))
+            etichetta.setWordWrap(True)
+            etichetta.setFixedWidth(CHAT_AVATAR_SIZE - 8)
             etichetta.setStyleSheet(
                 f"color: {QT_VERDE}; border: 1px solid {QT_VERDE}; "
                 "border-radius: 5px; padding: 1px 5px; "
