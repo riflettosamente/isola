@@ -1,6 +1,10 @@
 """
 isola_strumento_memoria_visiva.py — diario visivo di ISOLA
-version: 0.7.6
+version: 0.7.7
+
+0.7.7 — HASH MEMORYVISION SOLO DOPO FIRMA FILE
+  Riutilizza SHA-256 già indicati nell'indice quando dimensione e mtime_ns
+  coincidono; la verifica forzata può comunque ricalcolare tutti gli hash.
 
 0.7.6 — RICERCA TEMATICA BASATA SULL'INDICE CORRENTE
   La consultazione usa le voci di memoryvision.json come inventario canonico,
@@ -829,8 +833,8 @@ class Tools:
         except Exception as e:
             return f"Errore critico durante la rinomina: {str(e)}"
 
-    def controlla_nuove_immagini(self) -> str:
-        """Aggiorna l'indice unico e segnala le differenze dall'inventario precedente.
+    def controlla_nuove_immagini(self, *, forza_hash: bool = False) -> str:
+        """Aggiorna l'indice; forza_hash ricalcola SHA-256 anche a firma invariata.""
 
         memoryvision.json contiene un solo snapshot corrente. Il vecchio
         memoryvision.jsonl viene letto soltanto per la migrazione iniziale.
@@ -852,10 +856,21 @@ class Tools:
                     ):
                         continue
                     prima = percorso.stat()
-                    digest = hashlib.sha256()
-                    with percorso.open("rb") as sorgente:
-                        for blocco in iter(lambda: sorgente.read(1024 * 1024), b""):
-                            digest.update(blocco)
+                    voce_precedente = precedente.get(percorso.name) or {}
+                    firma_invariata = (
+                        not forza_hash
+                        and bool(voce_precedente.get("sha256"))
+                        and voce_precedente.get("size") == prima.st_size
+                        and voce_precedente.get("mtime_ns") == prima.st_mtime_ns
+                    )
+                    if firma_invariata:
+                        sha_corrente = str(voce_precedente["sha256"])
+                    else:
+                        digest = hashlib.sha256()
+                        with percorso.open("rb") as sorgente:
+                            for blocco in iter(lambda: sorgente.read(1024 * 1024), b""):
+                                digest.update(blocco)
+                        sha_corrente = digest.hexdigest()
                     dopo = percorso.stat()
                     if (prima.st_size, prima.st_mtime_ns) != (
                         dopo.st_size, dopo.st_mtime_ns
@@ -863,8 +878,6 @@ class Tools:
                         raise OSError(
                             f"Il file '{percorso.name}' è cambiato durante il controllo."
                         )
-                    sha_corrente = digest.hexdigest()
-                    voce_precedente = precedente.get(percorso.name) or {}
                     contenuto_invariato = (
                         str(voce_precedente.get("sha256") or "") == sha_corrente
                     )
@@ -872,6 +885,7 @@ class Tools:
                     immagini[percorso.name] = {
                         "sha256": sha_corrente,
                         "size": dopo.st_size,
+                        "mtime_ns": dopo.st_mtime_ns,
                         # Una nota resta valida solo finché i pixel non cambiano.
                         "observed": bool(
                             nota_presente
