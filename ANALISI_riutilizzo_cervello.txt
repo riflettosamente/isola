@@ -1,6 +1,12 @@
-version: 4.160.0
+version: 4.161.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.160.0 — 01-01-2027
+Versione: 4.161.0 — 01-01-2027
+
+## Passaggio 262 — integrazione del layout Lovable nel Giardino delle Possibilità
+
+- `isola_finestra_qt_modificato.py` 1.12.1 integra selettivamente il layout Lovable: pagina GdP riorganizzata, pannelli e intestazioni coerenti, liste a due righe con indicatori, dettagli e immagini più leggibili, manoscritto serif con interlinea ampia.
+- La fusione mantiene le funzionalità della finestra principale non appartenenti al GdP. Sono conservati il rendering dettagliato delle Note di Emi e l'ordinamento cronologico inverso del Diario della versione 1.10.4. Non vengono modificati backend, dati persistenti o prompt.
+- `LOVABLE_isola_finestra_qt_giardino.py` resta un riferimento visuale separato.
 
 ## Passaggio 261 — conteggio MemoryVision deterministico e autonomia nelle correzioni
 

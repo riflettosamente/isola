@@ -1,6 +1,12 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.10.4
+version: 1.12.1
+
+1.12.1 — INTEGRAZIONE DEL LAYOUT GdP LOVABLE
+  Trasferisce la nuova impaginazione del Giardino, le schede a destra,
+  le liste a due righe, i dettagli visivi e il manoscritto in carattere serif.
+  Mantiene il rendering delle Note di Emi e l'ordinamento cronologico inverso
+  del Diario introdotto nella versione 1.10.4.
 
 1.10.4 — DIARIO GdP IN ORDINE CRONOLOGICO INVERSO
   Le annotazioni datate sono mostrate dalla più recente alla più vecchia;
@@ -643,16 +649,21 @@ from typing import Any, Optional
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal, QUrl, QBuffer, QIODevice
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
-from PySide6.QtGui import QColor, QFont, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPixmap, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QLayout, QLineEdit, QMainWindow, QPushButton, QScrollArea, QProgressBar,
     QSizePolicy, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
     QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QSplitter, QTabWidget,
-    QComboBox, QFileDialog, QTextBrowser,
+    QComboBox, QFileDialog, QTextBrowser, QStyle, QStyledItemDelegate,
+    QStyleOptionViewItem,
 )
 
 from isola_giardino import ArchivioGiardino, ErroreGiardino
+try:
+    from isola_giardino import LIMITE_RACCONTI as LIMITE_RACCONTI_GIARDINO
+except ImportError:
+    LIMITE_RACCONTI_GIARDINO = 10
 
 LOGGER = logging.getLogger("isola.qt")
 
@@ -1127,6 +1138,102 @@ QScrollBar::handle:vertical:hover {{ background: {QT_OFF}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical
     {{ height: 0; background: none; }}
+
+
+/* Giardino delle Possibilità */
+QLabel#giardino_titolo {{ color: {QT_ACCENTO}; font-size: 15px; font-weight: 700;
+                          letter-spacing: 1.5px; }}
+QLabel#giardino_sottotitolo {{ color: {QT_MUTED}; font-size: 12px; }}
+QPushButton#primario {{ background: {QT_ACCENTO}; color: #1a1408; border: none;
+                        border-radius: 7px; padding: 7px 16px; font-weight: 700; }}
+QPushButton#primario:hover {{ background: {QT_ACCENTO_HOVER}; }}
+QPushButton#primario:disabled {{ background: {QT_BORDO}; color: {QT_OFF}; }}
+QPushButton#pericolo {{ background: transparent; color: {QT_PERICOLO};
+                        border: 1px solid {QT_PERICOLO_BG}; border-radius: 7px;
+                        padding: 7px 14px; }}
+QPushButton#pericolo:hover {{ background: {QT_PERICOLO_BG};
+                              border-color: {QT_PERICOLO}; }}
+QPushButton#pericolo:disabled {{ color: {QT_OFF}; border-color: {QT_BORDO};
+                                 background: transparent; }}
+QPushButton#sobrio {{ padding: 5px 12px; font-size: 13px; }}
+QFrame#card_giardino {{ background: {QT_PANEL}; border: 1px solid {QT_LINEA};
+                        border-radius: 10px; }}
+QLabel#conteggio_racconti {{ color: {QT_MUTED}; font-family: {_FAM_MONO};
+                             font-size: 11px; }}
+QListWidget#lista_racconti {{ background: transparent; border: none; padding: 0; }}
+QListWidget#lista_racconti::item {{ padding: 9px 10px; margin: 1px 0;
+                                    border-radius: 6px; color: {QT_MUTED}; }}
+QListWidget#lista_racconti::item:selected {{ background: {QT_TAB_SEL};
+                                             color: {QT_TESTO};
+                                             border-left: 3px solid {QT_ACCENTO}; }}
+QListWidget#lista_racconti::item:hover:!selected {{ background: {QT_AREA};
+                                                    color: {QT_TESTO}; }}
+QLabel#titolo_racconto {{ color: {QT_TESTO}; font-family: {_FAM_SERIF};
+                          font-size: 21px; font-weight: 700; }}
+QLabel#meta_racconto {{ color: {QT_MUTED}; font-family: {_FAM_MONO};
+                        font-size: 11px; }}
+QLabel#descrizione_racconto {{ color: {QT_MUTED}; font-size: 13px;
+                               font-style: italic; }}
+QLabel#stato_lavoro {{ color: {QT_ACCENTO}; background: {QT_ACCENTO_BG};
+                       border-radius: 10px; padding: 3px 10px;
+                       font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }}
+QFrame#separatore {{ background: {QT_LINEA}; border: none; }}
+QTextEdit#manoscritto {{ background: {QT_AREA}; border: none; border-radius: 8px;
+                         padding: 18px 26px; color: {QT_TESTO};
+                         font-family: {_FAM_SERIF}; font-size: 16px; }}
+QTabWidget#tabs_giardino::pane {{ border: none; border-top: 1px solid {QT_BORDO};
+                                  border-radius: 0; background: {QT_PANEL}; top: 0; }}
+QTabWidget#tabs_giardino QTabBar::tab {{ background: transparent; border: none;
+    border-bottom: 2px solid transparent; color: {QT_MUTED};
+    padding: 7px 8px; margin-right: 2px; font-size: 13px; }}
+QTabWidget#tabs_giardino QTabBar::tab:selected {{ color: {QT_TESTO};
+    border-bottom-color: {QT_ACCENTO}; }}
+QTabWidget#tabs_giardino QTabBar::tab:hover:!selected {{ color: {QT_TESTO}; }}
+QTabBar QToolButton {{ background: {QT_PANEL}; border: 1px solid {QT_BORDO};
+                       border-radius: 4px; color: {QT_TESTO}; }}
+QTabWidget#tabs_giardino QTextEdit, QTabWidget#tabs_giardino QTextBrowser
+    {{ border: none; background: {QT_PANEL}; }}
+QTabWidget#tabs_giardino QListWidget, QTabWidget#tabs_giardino QSplitter QTextEdit
+    {{ background: {QT_AREA}; border: 1px solid {QT_LINEA}; }}
+QFrame#composer {{ background: {QT_AREA}; border: 1px solid {QT_BORDO};
+                   border-radius: 8px; }}
+QFrame#composer QTextEdit {{ background: transparent; border: none; padding: 2px; }}
+QLabel#etichetta_sezione {{ color: {QT_MUTED}; font-size: 11px; font-weight: 700;
+                            letter-spacing: 1px; }}
+QLabel#area_immagine_giardino {{ background: {QT_AREA}; border: 1px dashed {QT_BORDO};
+                                 border-radius: 8px; color: {QT_OFF}; }}
+QLabel#nota_sottile {{ color: {QT_MUTED}; font-size: 11px; }}
+QFrame#card_stato_giardino {{ background: {QT_AREA}; border: 1px solid {QT_LINEA};
+    border-left: 3px solid {QT_ACCENTO}; border-radius: 8px; }}
+QFrame#card_stato_giardino[inattivo="true"] {{ border-left-color: {QT_PUNTO_OFF}; }}
+QLabel#titolo_stato_giardino {{ color: {QT_ACCENTO}; font-size: 14px; font-weight: 700; }}
+QLabel#titolo_stato_giardino[inattivo="true"] {{ color: {QT_TESTO}; }}
+QLabel#testo_stato_giardino {{ color: #b9c3cd; font-size: 12px; }}
+QPushButton#mini {{ background: transparent; border: 1px solid {QT_BORDO};
+    border-radius: 6px; color: {QT_MUTED}; padding: 3px 10px; font-size: 12px; }}
+QPushButton#mini:hover {{ color: {QT_TESTO}; border-color: {QT_ACCENTO}; }}
+QPushButton#filtro_giardino {{ background: transparent; color: {QT_MUTED};
+    border: 1px solid {QT_BORDO}; border-radius: 12px; padding: 3px 11px;
+    font-size: 12px; }}
+QPushButton#filtro_giardino:hover {{ color: {QT_TESTO}; border-color: {QT_PUNTO_OFF}; }}
+QPushButton#filtro_giardino:checked {{ background: {QT_ACCENTO_BG}; color: {QT_ACCENTO};
+    border-color: {QT_ACCENTO}; font-weight: 600; }}
+QTabWidget#tabs_giardino QListWidget#lista_voci_giardino {{ background: {QT_AREA};
+    border: 1px solid {QT_LINEA}; border-radius: 8px; padding: 4px; }}
+QListWidget#lista_voci_giardino::item {{ border-radius: 6px; margin: 1px 0; padding: 0; }}
+QListWidget#lista_voci_giardino::item:selected {{ background: {QT_TAB_SEL}; }}
+QListWidget#lista_voci_giardino::item:hover:!selected {{ background: {QT_PANEL}; }}
+QTabWidget#tabs_giardino QTextEdit#dettaglio_giardino {{ background: {QT_PANEL};
+    border: 1px solid {QT_LINEA}; border-radius: 8px; }}
+QLineEdit#titolo_immagine {{ font-size: 15px; font-weight: 700; }}
+QTabWidget#tabs_giardino QTextEdit#impressione_immagine {{ font-family: {_FAM_SERIF};
+    font-style: italic; font-size: 14px; }}
+QFrame#vuoto_giardino {{ background: {QT_AREA}; border: 1px dashed {QT_BORDO};
+                         border-radius: 10px; }}
+QLabel#titolo_vuoto {{ color: {QT_ACCENTO}; font-size: 12px; font-weight: 700;
+                       letter-spacing: 1px; }}
+QLabel#testo_vuoto {{ color: {QT_MUTED}; font-size: 12px; }}
+QTabWidget#tabs_giardino QSplitter::handle {{ background: transparent; }}
 """
 
 
@@ -1138,6 +1245,292 @@ def _ripolisci(w: QWidget) -> None:
     for figlio in w.findChildren(QWidget):
         st.unpolish(figlio)
         st.polish(figlio)
+
+
+# --- Giardino: impaginazione condivisa delle schede di destra ---------------
+# Solo presentazione: i testi arrivano dall'archivio e non vengono riscritti.
+_COLORI_VOCE_GIARDINO = {
+    "ideazione": "#e0a84e", "scrittura": "#5eb3d6", "riflessione": "#b59cf0",
+    "revisione": "#7cd4a0", "decisione": "#7cd4a0", "associazione": "#5eb3d6",
+    "osservazione": "#9aa8b8", "racconto": "#5eb3d6", "suggestione": "#e0a84e",
+    "sensazione": "#b59cf0", "sensazioni": "#b59cf0", "immagine": "#7cd4a0",
+}
+_STATI_SUGGESTIONE_GIARDINO = {
+    "NUOVA": ("Nuova", "#e0a84e"),
+    "IN_MATURAZIONE": ("In maturazione", "#5eb3d6"),
+    "RIELABORATA": ("Rielaborata", "#5eb3d6"),
+    "COLLEGATA": ("Collegata", "#b59cf0"),
+    "SVILUPPATA": ("Sviluppata", "#7cd4a0"),
+    "IN_DISPARTE": ("In disparte", "#8792a0"),
+    "CONCLUSA": ("Conclusa", "#6b7684"),
+}
+RUOLO_SOTTOTITOLO_GIARDINO = int(Qt.ItemDataRole.UserRole) + 1
+RUOLO_COLORE_GIARDINO = int(Qt.ItemDataRole.UserRole) + 2
+_FONT_HTML_UI = "Segoe UI, Noto Sans, sans-serif"
+_FONT_HTML_SERIF = "Georgia, Cambria, Noto Serif, serif"
+_FONT_HTML_MONO = "Consolas, IBM Plex Mono, DejaVu Sans Mono, monospace"
+
+
+def _colore_voce_giardino(chiave: Any, predefinito: str = "") -> str:
+    return _COLORI_VOCE_GIARDINO.get(
+        str(chiave or "").strip().casefold(), predefinito or QT_MUTED)
+
+
+def _stato_suggestione_giardino(stato: Any) -> tuple:
+    chiave = str(stato or "").strip().upper()
+    return _STATI_SUGGESTIONE_GIARDINO.get(
+        chiave, (chiave.replace("_", " ").capitalize() or "—", QT_MUTED))
+
+
+def _tinta_giardino(colore: str, quota: float = 0.16, fondo: str = "") -> str:
+    """Colore attenuato sul fondo delle schede, per pillole leggibili."""
+    a, b = QColor(colore), QColor(fondo or QT_AREA)
+    mix = lambda x, y: int(round(y + (x - y) * quota))
+    return QColor(mix(a.red(), b.red()), mix(a.green(), b.green()),
+                  mix(a.blue(), b.blue())).name()
+
+
+def _esc_giardino(testo: Any) -> str:
+    import html as _html
+    return _html.escape(str(testo if testo is not None else ""))
+
+
+def _html_pillola_giardino(testo: str, colore: str, fondo: str = "") -> str:
+    return (
+        f'<span style="background-color:{_tinta_giardino(colore, 0.2, fondo)}; '
+        f'color:{colore}; font-size:10px; font-weight:700;">'
+        f'&nbsp;&nbsp;{_esc_giardino(testo).upper()}&nbsp;&nbsp;</span>'
+    )
+
+
+def _html_data_giardino(valore: Any, prefisso: str = "") -> str:
+    data = _data_leggibile(valore) if valore else "—"
+    if data == "—":
+        return ""
+    return (f'<span style="color:{QT_MUTED}; font-family:{_FONT_HTML_MONO}; '
+            f'font-size:11px;">{_esc_giardino(prefisso)}{data}</span>')
+
+
+def _html_riga_giardino(sinistra: str, destra: str = "") -> str:
+    return (
+        '<table width="100%" cellspacing="0" cellpadding="0"><tr>'
+        f'<td valign="middle">{sinistra}</td>'
+        f'<td align="right" valign="middle">{destra}</td></tr></table>'
+    )
+
+
+def _html_paragrafi_giardino(
+    testo: Any, colore: str = "", dimensione: int = 13, serif: bool = False,
+    vuoto: str = "Nessun testo in questa annotazione.",
+) -> str:
+    """Paragrafi con grassetto/corsivo Markdown; i titoli # diventano sottotitoli."""
+    colore = colore or "#dce4eb"
+    famiglia = _FONT_HTML_SERIF if serif else _FONT_HTML_UI
+    resi = []
+    for blocco in re.split(r"\n\s*\n", str(testo or "").strip()):
+        blocco = blocco.strip()
+        if not blocco:
+            continue
+        titolo = re.match(r"^#{1,6}\s+(.+)$", blocco)
+        if titolo and "\n" not in blocco:
+            resi.append(
+                f'<p style="color:{QT_MUTED}; font-size:11px; font-weight:700; '
+                f'margin:10px 0 4px 0;">{_esc_giardino(titolo.group(1)).upper()}</p>')
+            continue
+        sicuro = _esc_giardino(blocco)
+        sicuro = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", sicuro, flags=re.DOTALL)
+        sicuro = re.sub(r"(?<!\*)\*([^*\n]+?)\*(?!\*)", r"<i>\1</i>", sicuro)
+        sicuro = sicuro.replace("\n", "<br>")
+        resi.append(
+            f'<p style="color:{colore}; font-family:{famiglia}; '
+            f'font-size:{dimensione}px; line-height:145%; margin:0 0 8px 0;">'
+            f'{sicuro}</p>')
+    if not resi:
+        return (f'<p style="color:{QT_MUTED}; font-size:12px; font-style:italic; '
+                f'margin:0;">{_esc_giardino(vuoto)}</p>')
+    return "".join(resi)
+
+
+def _html_scheda_giardino(corpo: str, accento: str = "", fondo: str = "",
+                          margine: int = 10) -> str:
+    """Scheda con striscia colorata a sinistra: leggibile anche in QTextDocument."""
+    accento = accento or QT_BORDO
+    fondo = fondo or QT_AREA
+    return (
+        f'<table width="100%" cellspacing="0" cellpadding="0" bgcolor="{fondo}" '
+        f'style="margin:0 0 {margine}px 0; border:none;"><tr>'
+        f'<td width="3" bgcolor="{accento}"></td>'
+        f'<td style="padding:11px 14px 10px 12px;">{corpo}</td></tr></table>'
+    )
+
+
+def _html_sezione_giardino(testo: str) -> str:
+    return (f'<p style="color:{QT_MUTED}; font-size:11px; font-weight:700; '
+            f'margin:14px 0 7px 0;">{_esc_giardino(testo).upper()}</p>')
+
+
+def _html_vuoto_giardino(titolo: str, testo: str) -> str:
+    return (
+        f'<table width="100%" cellspacing="0" cellpadding="0" bgcolor="{QT_AREA}" '
+        f'style="border:1px dashed {QT_BORDO};"><tr>'
+        '<td align="center" style="padding:26px 22px;">'
+        f'<p style="color:{QT_ACCENTO}; font-size:12px; font-weight:700; '
+        f'margin:0 0 7px 0;">{_esc_giardino(titolo).upper()}</p>'
+        f'<p style="color:{QT_MUTED}; font-size:12px; line-height:145%; margin:0;">'
+        f'{_esc_giardino(testo)}</p></td></tr></table>'
+    )
+
+
+def _html_pagina_giardino(titolo: str, sottotitolo: str = "",
+                          contenuto: str = "", destra: str = "",
+                          serif: bool = False) -> str:
+    if serif:
+        stile_titolo = (f'color:{QT_TESTO}; font-family:{_FONT_HTML_SERIF}; '
+                        'font-size:19px; font-weight:700;')
+    else:
+        stile_titolo = f'color:{QT_ACCENTO}; font-size:16px; font-weight:700;'
+    intestazione = (
+        '<table width="100%" cellspacing="0" cellpadding="0" '
+        f'style="margin:0 0 {4 if sottotitolo else 14}px 0;"><tr>'
+        f'<td valign="bottom" style="{stile_titolo}">{_esc_giardino(titolo)}</td>'
+        f'<td align="right" valign="bottom" style="color:{QT_MUTED}; '
+        f'font-family:{_FONT_HTML_MONO}; font-size:11px;">{destra}</td>'
+        '</tr></table>'
+    )
+    if sottotitolo:
+        intestazione += (f'<p style="color:{QT_MUTED}; font-size:11px; '
+                         f'margin:0 0 14px 0;">{sottotitolo}</p>')
+    return (
+        '<html><head><meta charset="utf-8"></head>'
+        f'<body style="background:{QT_PANEL}; color:{QT_TESTO}; '
+        f'font-family:{_FONT_HTML_UI}; font-size:13px; margin:0; padding:14px;">'
+        + intestazione + contenuto + "</body></html>"
+    )
+
+
+def _html_cronologia_giardino(testo: Any, colore_predefinito: str = "") -> tuple:
+    """Divide un registro '## data · categoria' in schede; ritorna (titolo, html, n)."""
+    originale = str(testo or "")
+    righe = originale.splitlines()
+    titolo = ""
+    if righe and righe[0].lstrip().startswith("# "):
+        titolo = righe.pop(0).lstrip()[2:].strip()
+        originale = "\n".join(righe).lstrip("\n")
+    parti = re.split(r"(?m)^##\s+(.+?)\s*$", originale)
+    voci = []
+    if len(parti) > 1:
+        if parti[0].strip():
+            voci.append(("Appunti iniziali", parti[0].strip()))
+        for indice in range(1, len(parti), 2):
+            corpo = parti[indice + 1] if indice + 1 < len(parti) else ""
+            voci.append((parti[indice].strip(), corpo.strip()))
+    elif originale.strip():
+        voci.append(("Annotazioni", originale.strip()))
+    schede = []
+    for intestazione, corpo in voci:
+        data = ""
+        categoria = intestazione
+        trovata = re.match(r"^(\d{4}-\d{2}-\d{2}T[^·]+?)\s*·\s*(.*)$", intestazione)
+        if trovata:
+            data = trovata.group(1).strip()
+            categoria = trovata.group(2).strip() or "Annotazione"
+        colore = _colore_voce_giardino(categoria, colore_predefinito or QT_ACCENTO)
+        etichetta = (f'<span style="color:{colore}; font-size:11px; font-weight:700;">'
+                     f'{_esc_giardino(categoria).upper()}</span>')
+        schede.append(_html_scheda_giardino(
+            _html_riga_giardino(etichetta, _html_data_giardino(data))
+            + '<p style="margin:0; font-size:4px;">&nbsp;</p>'
+            + _html_paragrafi_giardino(corpo),
+            accento=colore,
+        ))
+    return titolo, "".join(schede), len(voci)
+
+
+class DelegatoVoceGiardino(QStyledItemDelegate):
+    """Voce a due righe: titolo a capo e sottotitolo attenuato, con pallino."""
+
+    MX, MY, PALLINO, SPAZIO = 11, 8, 7, 2
+
+    @staticmethod
+    def _font(base: QFont, dimensione: int, peso: int) -> QFont:
+        font = QFont(base)
+        font.setPixelSize(dimensione)
+        font.setWeight(QFont.Weight(peso))
+        return font
+
+    def _misure(self, option, index):
+        testo = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+        sotto = str(index.data(RUOLO_SOTTOTITOLO_GIARDINO) or "")
+        colore = index.data(RUOLO_COLORE_GIARDINO)
+        larghezza = option.rect.width()
+        vista = option.widget
+        if larghezza <= 0 and vista is not None and hasattr(vista, "viewport"):
+            larghezza = vista.viewport().width()
+        rientro = (self.PALLINO + 9) if colore else 0
+        utile = max(60, larghezza - 2 * self.MX - rientro - 6)
+        f_titolo = self._font(option.font, 13, 600)
+        f_sotto = self._font(option.font, 11, 400)
+        r_titolo = QFontMetrics(f_titolo).boundingRect(
+            QRect(0, 0, utile, 10000), int(Qt.TextFlag.TextWordWrap), testo)
+        h_sotto = QFontMetrics(f_sotto).height() if sotto else 0
+        return testo, sotto, colore, rientro, utile, f_titolo, f_sotto, r_titolo, h_sotto
+
+    def sizeHint(self, option, index):
+        *_, r_titolo, h_sotto = self._misure(option, index)
+        altezza = 2 * self.MY + r_titolo.height() + (self.SPAZIO + h_sotto if h_sotto else 0)
+        return QSize(max(80, option.rect.width()), altezza)
+
+    def paint(self, painter, option, index):
+        opzione = QStyleOptionViewItem(option)
+        self.initStyleOption(opzione, index)
+        opzione.text = ""
+        stile = opzione.widget.style() if opzione.widget else QApplication.style()
+        stile.drawControl(QStyle.ControlElement.CE_ItemViewItem, opzione, painter, opzione.widget)
+        (testo, sotto, colore, rientro, utile, f_titolo, f_sotto,
+         r_titolo, h_sotto) = self._misure(option, index)
+        selezionata = bool(option.state & QStyle.StateFlag.State_Selected)
+        x = option.rect.x() + self.MX
+        y = option.rect.y() + self.MY
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if colore:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(str(colore)))
+            alto = y + (QFontMetrics(f_titolo).height() - self.PALLINO) // 2
+            painter.drawEllipse(x, alto, self.PALLINO, self.PALLINO)
+            x += rientro
+        painter.setFont(f_titolo)
+        painter.setPen(QColor(QT_TESTO if selezionata else "#d3dae2"))
+        painter.drawText(QRect(x, y, utile, r_titolo.height()),
+                         int(Qt.TextFlag.TextWordWrap), testo)
+        if sotto:
+            painter.setFont(f_sotto)
+            painter.setPen(QColor(QT_MUTED))
+            metrica = QFontMetrics(f_sotto)
+            painter.drawText(
+                QRect(x, y + r_titolo.height() + self.SPAZIO, utile, h_sotto),
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                metrica.elidedText(sotto, Qt.TextElideMode.ElideRight, utile))
+        painter.restore()
+
+
+def _prepara_lista_voci_giardino(lista: QListWidget) -> QListWidget:
+    lista.setObjectName("lista_voci_giardino")
+    lista.setItemDelegate(DelegatoVoceGiardino(lista))
+    lista.setResizeMode(QListWidget.ResizeMode.Adjust)
+    lista.setUniformItemSizes(False)
+    lista.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+    return lista
+
+
+def _voce_lista_giardino(titolo: str, sottotitolo: str = "",
+                         colore: str = "") -> QListWidgetItem:
+    item = QListWidgetItem(titolo)
+    if sottotitolo:
+        item.setData(RUOLO_SOTTOTITOLO_GIARDINO, sottotitolo)
+    if colore:
+        item.setData(RUOLO_COLORE_GIARDINO, colore)
+    return item
 
 
 class FlowLayout(QLayout):
@@ -2411,81 +2804,136 @@ class FinestraQt(QMainWindow):
         pagina = QWidget()
         pagina.setObjectName("pagina_giardino")
         root = QVBoxLayout(pagina)
-        root.setContentsMargins(18, 18, 18, 18)
-        root.setSpacing(12)
+        root.setContentsMargins(20, 16, 20, 18)
+        root.setSpacing(14)
+
+        # --- intestazione unica: titolo a sinistra, comandi a destra ---
         top = QHBoxLayout()
+        top.setSpacing(8)
+        testata = QVBoxLayout()
+        testata.setSpacing(2)
         titolo = QLabel("GIARDINO DELLE POSSIBILITÀ")
-        titolo.setObjectName("titolo_card")
-        luogo = QLabel("STUDIO · ambiente creativo")
-        luogo.setObjectName("nota_card")
-        top.addWidget(titolo)
+        titolo.setObjectName("giardino_titolo")
+        luogo = QLabel("Studio · ambiente creativo di Isola")
+        luogo.setObjectName("giardino_sottotitolo")
+        testata.addWidget(titolo)
+        testata.addWidget(luogo)
+        top.addLayout(testata)
         top.addStretch()
-        top.addWidget(luogo)
-        root.addLayout(top)
-        comandi = QHBoxLayout()
-        nuovo = QPushButton("Nuovo racconto")
-        nuovo.clicked.connect(self._crea_racconto_giardino)
         aggiorna = QPushButton("Aggiorna")
+        aggiorna.setToolTip("Rilegge racconti, suggestioni, sensazioni e immagini.")
         aggiorna.clicked.connect(self._aggiorna_giardino)
         self.cancella_racconto_btn = QPushButton("Cancella")
+        self.cancella_racconto_btn.setObjectName("pericolo")
         self.cancella_racconto_btn.setToolTip(
             "Elimina definitivamente il racconto selezionato e tutti i suoi file."
         )
         self.cancella_racconto_btn.setEnabled(False)
         self.cancella_racconto_btn.clicked.connect(self._cancella_racconto_giardino)
-        comandi.addWidget(nuovo)
-        comandi.addWidget(aggiorna)
-        comandi.addWidget(self.cancella_racconto_btn)
-        comandi.addStretch()
-        root.addLayout(comandi)
-
-        gestione_lavoro = QHBoxLayout()
-        self.stato_controlli_racconto = QLabel(
-            "Seleziona un racconto per consultarne lo stato."
-        )
-        self.stato_controlli_racconto.setObjectName("nota_card")
-        self.pausa_racconto_btn = QPushButton("Metti in pausa")
-        self.pausa_racconto_btn.clicked.connect(self._metti_in_pausa_racconto_giardino)
-        self.riprendi_racconto_btn = QPushButton("Riprendi lavoro")
-        self.riprendi_racconto_btn.clicked.connect(self._riprendi_racconto_giardino)
-        gestione_lavoro.addWidget(self.stato_controlli_racconto, 1)
-        gestione_lavoro.addWidget(self.pausa_racconto_btn)
-        gestione_lavoro.addWidget(self.riprendi_racconto_btn)
-        root.addLayout(gestione_lavoro)
+        nuovo = QPushButton("+  Nuovo racconto")
+        nuovo.setObjectName("primario")
+        nuovo.clicked.connect(self._crea_racconto_giardino)
+        for w in (aggiorna, self.cancella_racconto_btn, nuovo):
+            w.setCursor(Qt.CursorShape.PointingHandCursor)
+            top.addWidget(w, 0, Qt.AlignmentFlag.AlignVCenter)
+        root.addLayout(top)
 
         colonne = QSplitter(Qt.Orientation.Horizontal)
+        colonne.setHandleWidth(10)
+        colonne.setChildrenCollapsible(False)
+
+        # --- colonna sinistra: elenco dei racconti ---
         sinistra = QFrame()
-        sinistra.setObjectName("card")
+        sinistra.setObjectName("card_giardino")
+        sinistra.setMinimumWidth(210)
         sl = QVBoxLayout(sinistra)
+        sl.setContentsMargins(12, 14, 12, 12)
+        sl.setSpacing(8)
+        riga_racconti = QHBoxLayout()
         intestazione_racconti = QLabel("RACCONTI")
         intestazione_racconti.setObjectName("titolo_card")
-        sl.addWidget(intestazione_racconti)
+        self.conteggio_racconti_giardino = QLabel("")
+        self.conteggio_racconti_giardino.setObjectName("conteggio_racconti")
+        self.conteggio_racconti_giardino.setToolTip(
+            f"Il Giardino conserva al massimo {LIMITE_RACCONTI_GIARDINO} racconti.")
+        riga_racconti.addWidget(intestazione_racconti)
+        riga_racconti.addStretch()
+        riga_racconti.addWidget(self.conteggio_racconti_giardino)
+        sl.addLayout(riga_racconti)
         self.lista_racconti_giardino = QListWidget()
+        self.lista_racconti_giardino.setObjectName("lista_racconti")
+        self.lista_racconti_giardino.setWordWrap(True)
+        self.lista_racconti_giardino.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.lista_racconti_giardino.setVerticalScrollMode(
+            QListWidget.ScrollMode.ScrollPerPixel)
         self.lista_racconti_giardino.currentItemChanged.connect(
             self._seleziona_racconto_giardino)
         sl.addWidget(self.lista_racconti_giardino, 1)
+
+        # --- colonna centrale: il racconto selezionato ---
         centro = QFrame()
-        centro.setObjectName("card")
+        centro.setObjectName("card_giardino")
+        centro.setMinimumWidth(380)
         cl = QVBoxLayout(centro)
+        cl.setContentsMargins(20, 16, 20, 16)
+        cl.setSpacing(6)
         self.titolo_racconto_giardino = QLabel("TELA BIANCA")
-        self.titolo_racconto_giardino.setObjectName("titolo_card")
+        self.titolo_racconto_giardino.setObjectName("titolo_racconto")
+        self.titolo_racconto_giardino.setWordWrap(True)
         self.fase_racconto_giardino = QLabel("Nessun manoscritto selezionato")
-        self.fase_racconto_giardino.setObjectName("nota_card")
+        self.fase_racconto_giardino.setObjectName("meta_racconto")
         self.descrizione_racconto_giardino = QLabel("")
         self.descrizione_racconto_giardino.setWordWrap(True)
-        self.descrizione_racconto_giardino.setObjectName("nota_card")
-        self.manoscritto_giardino = QTextEdit()
-        self.manoscritto_giardino.setReadOnly(True)
-        self.manoscritto_giardino.setPlaceholderText(
-            "Qui apparirà il manoscritto scritto da Isola.")
+        self.descrizione_racconto_giardino.setObjectName("descrizione_racconto")
         cl.addWidget(self.titolo_racconto_giardino)
         cl.addWidget(self.fase_racconto_giardino)
         cl.addWidget(self.descrizione_racconto_giardino)
+
+        gestione_lavoro = QHBoxLayout()
+        gestione_lavoro.setContentsMargins(0, 6, 0, 4)
+        gestione_lavoro.setSpacing(8)
+        self.stato_controlli_racconto = QLabel(
+            "Seleziona un racconto per consultarne lo stato."
+        )
+        self.stato_controlli_racconto.setObjectName("stato_lavoro")
+        self.pausa_racconto_btn = QPushButton("Metti in pausa")
+        self.pausa_racconto_btn.setObjectName("sobrio")
+        self.pausa_racconto_btn.clicked.connect(self._metti_in_pausa_racconto_giardino)
+        self.riprendi_racconto_btn = QPushButton("Riprendi lavoro")
+        self.riprendi_racconto_btn.setObjectName("sobrio")
+        self.riprendi_racconto_btn.clicked.connect(self._riprendi_racconto_giardino)
+        gestione_lavoro.addWidget(self.stato_controlli_racconto, 0,
+                                  Qt.AlignmentFlag.AlignVCenter)
+        gestione_lavoro.addStretch()
+        gestione_lavoro.addWidget(self.pausa_racconto_btn)
+        gestione_lavoro.addWidget(self.riprendi_racconto_btn)
+        cl.addLayout(gestione_lavoro)
+        separatore = QFrame()
+        separatore.setObjectName("separatore")
+        separatore.setFixedHeight(1)
+        cl.addWidget(separatore)
+        cl.addSpacing(6)
+
+        self.manoscritto_giardino = QTextEdit()
+        self.manoscritto_giardino.setObjectName("manoscritto")
+        self.manoscritto_giardino.setReadOnly(True)
+        self.manoscritto_giardino.setPlaceholderText(
+            "Qui apparirà il manoscritto scritto da Isola.")
         cl.addWidget(self.manoscritto_giardino, 1)
+
+        # --- colonna destra: materiali e messaggi ---
         destra = QFrame()
-        destra.setObjectName("card")
+        destra.setObjectName("card_giardino")
+        destra.setMinimumWidth(420)
         dl = QVBoxLayout(destra)
+        dl.setContentsMargins(12, 8, 12, 12)
+        dl.setSpacing(8)
         self.tabs_giardino = QTabWidget()
+        self.tabs_giardino.setObjectName("tabs_giardino")
+        self.tabs_giardino.setUsesScrollButtons(True)
+        self.tabs_giardino.tabBar().setExpanding(False)
+        self.tabs_giardino.tabBar().setDrawBase(False)
         self.diario_giardino = QTextEdit()
         self.diario_giardino.setReadOnly(True)
         self.scaletta_giardino = QTextBrowser()
@@ -2507,71 +2955,110 @@ class FinestraQt(QMainWindow):
         self._costruisci_tab_suggestioni_giardino()
         self._costruisci_tab_sensazioni_giardino()
         self._costruisci_tab_immagini_giardino()
+        # "Attività di Isola" resta il nome completo nel suggerimento:
+        # l'etichetta breve evita le frecce di scorrimento delle schede.
+        indice_attivita = self.tabs_giardino.indexOf(self._pagina_attivita_isola_giardino)
+        if indice_attivita >= 0:
+            self.tabs_giardino.setTabText(indice_attivita, "Attività")
+            self.tabs_giardino.setTabToolTip(indice_attivita, "Attività di Isola")
         dl.addWidget(self.tabs_giardino, 1)
+
+        composer = QFrame()
+        composer.setObjectName("composer")
+        col = QVBoxLayout(composer)
+        col.setContentsMargins(12, 10, 10, 10)
+        col.setSpacing(6)
         etichetta_nota = QLabel("LASCIA UN MESSAGGIO A ISOLA")
-        etichetta_nota.setObjectName("titolo_card")
-        dl.addWidget(etichetta_nota)
+        etichetta_nota.setObjectName("etichetta_sezione")
+        col.addWidget(etichetta_nota)
         self.nuova_nota_giardino = QTextEdit()
-        self.nuova_nota_giardino.setMinimumHeight(76)
-        self.nuova_nota_giardino.setMaximumHeight(110)
+        self.nuova_nota_giardino.setMinimumHeight(46)
+        self.nuova_nota_giardino.setMaximumHeight(72)
         self.nuova_nota_giardino.setPlaceholderText(
+            "Un pensiero o un suggerimento per Isola…")
+        self.nuova_nota_giardino.setToolTip(
             "Scrivi un pensiero o un suggerimento. Isola lo leggerà quando riprenderà il lavoro.")
-        dl.addWidget(self.nuova_nota_giardino)
+        riga_invio = QHBoxLayout()
+        riga_invio.setSpacing(10)
+        riga_invio.addWidget(self.nuova_nota_giardino, 1)
         salva = QPushButton("Lascia nota")
+        salva.setObjectName("primario")
+        salva.setCursor(Qt.CursorShape.PointingHandCursor)
         salva.clicked.connect(self._salva_nota_giardino)
-        dl.addWidget(salva)
+        riga_invio.addWidget(salva, 0, Qt.AlignmentFlag.AlignBottom)
+        col.addLayout(riga_invio)
+        dl.addWidget(composer)
+
         for w in (sinistra, centro, destra):
             colonne.addWidget(w)
-        colonne.setStretchFactor(0, 1)
-        colonne.setStretchFactor(1, 3)
-        colonne.setStretchFactor(2, 3)
+        colonne.setStretchFactor(0, 0)
+        colonne.setStretchFactor(1, 5)
+        colonne.setStretchFactor(2, 4)
+        colonne.setSizes([240, 640, 560])
         root.addWidget(colonne, 1)
         self._aggiorna_giardino()
         return pagina
+
+    def _stile_manoscritto_giardino(self) -> None:
+        """Interlinea ampia sul manoscritto, senza toccare il testo né le posizioni."""
+        from PySide6.QtGui import QTextBlockFormat
+        documento = self.manoscritto_giardino.document()
+        documento.setDocumentMargin(4)
+        formato = QTextBlockFormat()
+        formato.setLineHeight(140, 1)  # 1 = ProportionalHeight
+        formato.setBottomMargin(0)
+        cursore = QTextCursor(documento)
+        cursore.select(QTextCursor.SelectionType.Document)
+        cursore.mergeBlockFormat(formato)
 
     def _costruisci_tab_attivita_isola_giardino(self) -> None:
         """Mostra soltanto operazioni concluse e registrate dal backend."""
         pagina = QWidget()
         pagina.setObjectName("pagina_giardino_interno")
         layout = QVBoxLayout(pagina)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(4, 12, 4, 4)
+        layout.setSpacing(10)
         nota = QLabel(
             "Registro delle consultazioni e delle operazioni realmente "
             "completate da Isola. Le intenzioni non vengono mostrate come "
             "lavori già eseguiti."
         )
         nota.setWordWrap(True)
-        nota.setObjectName("nota_card")
-        layout.addWidget(nota)
+        nota.setObjectName("nota_sottile")
 
         self.stato_attivita_isola_giardino = QLabel(
             "Nessuna attività del Giardino in corso."
         )
         self.stato_attivita_isola_giardino.setWordWrap(True)
-        self.stato_attivita_isola_giardino.setObjectName("titolo_card")
+        self.stato_attivita_isola_giardino.setObjectName("titolo_stato_giardino")
         self.dettaglio_stato_attivita_isola_giardino = QLabel(
             "Quando Isola avvierà un'attività di esplorazione del Giardino, "
             "qui vedrai cosa sta facendo. La cronologia sottostante conserva "
             "le consultazioni effettivamente completate."
         )
         self.dettaglio_stato_attivita_isola_giardino.setWordWrap(True)
-        self.dettaglio_stato_attivita_isola_giardino.setObjectName("nota_card")
+        self.dettaglio_stato_attivita_isola_giardino.setObjectName("testo_stato_giardino")
         card_stato = QFrame()
-        card_stato.setObjectName("card")
+        card_stato.setObjectName("card_stato_giardino")
+        self._card_stato_attivita_giardino = card_stato
         card_layout = QVBoxLayout(card_stato)
-        card_layout.setContentsMargins(14, 12, 14, 12)
-        card_layout.setSpacing(6)
+        card_layout.setContentsMargins(14, 11, 12, 12)
+        card_layout.setSpacing(5)
         self.stato_attivita_isola_giardino.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         self.dettaglio_stato_attivita_isola_giardino.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
-        card_layout.addWidget(self.stato_attivita_isola_giardino)
-        card_layout.addWidget(self.dettaglio_stato_attivita_isola_giardino)
-        barra_copia_stato = QHBoxLayout()
-        barra_copia_stato.addStretch()
-        copia_stato = QPushButton("Copia attività corrente")
+        riga_stato = QHBoxLayout()
+        riga_stato.setSpacing(8)
+        etichetta_ora = QLabel("ORA")
+        etichetta_ora.setObjectName("etichetta_sezione")
+        riga_stato.addWidget(etichetta_ora, 0, Qt.AlignmentFlag.AlignVCenter)
+        riga_stato.addStretch()
+        copia_stato = QPushButton("Copia")
+        copia_stato.setObjectName("mini")
+        copia_stato.setCursor(Qt.CursorShape.PointingHandCursor)
         copia_stato.setToolTip("Copia tutto il testo dello stato e dei dettagli correnti.")
         copia_stato.clicked.connect(
             lambda: self._copia_testo_giardino(
@@ -2580,19 +3067,24 @@ class FinestraQt(QMainWindow):
                 + self.dettaglio_stato_attivita_isola_giardino.text()
             )
         )
-        barra_copia_stato.addWidget(copia_stato)
-        card_layout.addLayout(barra_copia_stato)
+        riga_stato.addWidget(copia_stato)
+        card_layout.addLayout(riga_stato)
+        card_layout.addWidget(self.stato_attivita_isola_giardino)
+        card_layout.addWidget(self.dettaglio_stato_attivita_isola_giardino)
         layout.addWidget(card_stato)
 
-        self.lista_attivita_isola_giardino = QListWidget()
-        self.lista_attivita_isola_giardino.setMinimumHeight(120)
+        self.lista_attivita_isola_giardino = _prepara_lista_voci_giardino(QListWidget())
+        self.lista_attivita_isola_giardino.setWordWrap(True)
+        self.lista_attivita_isola_giardino.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.lista_attivita_isola_giardino.setMinimumHeight(110)
         self.lista_attivita_isola_giardino.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.lista_attivita_isola_giardino.setSelectionMode(
             QListWidget.SelectionMode.SingleSelection
         )
         self.dettaglio_attivita_isola_giardino = QTextEdit()
+        self.dettaglio_attivita_isola_giardino.setObjectName("dettaglio_giardino")
         self.dettaglio_attivita_isola_giardino.setReadOnly(True)
-        self.dettaglio_attivita_isola_giardino.setMinimumHeight(190)
+        self.dettaglio_attivita_isola_giardino.setMinimumHeight(150)
         self.dettaglio_attivita_isola_giardino.setLineWrapMode(
             QTextEdit.LineWrapMode.WidgetWidth
         )
@@ -2600,35 +3092,64 @@ class FinestraQt(QMainWindow):
             "Seleziona un'attività per leggerne tutti i dettagli. "
             "Il testo può essere selezionato e copiato."
         )
-        barra_dettaglio = QHBoxLayout()
-        barra_dettaglio.addStretch()
+        self._testo_dettaglio_attivita_giardino = ""
         copia_dettaglio = QPushButton("Copia dettagli")
+        copia_dettaglio.setObjectName("mini")
+        copia_dettaglio.setCursor(Qt.CursorShape.PointingHandCursor)
         copia_dettaglio.setToolTip("Copia l'intero contenuto dell'attività selezionata.")
         copia_dettaglio.clicked.connect(
             lambda: self._copia_testo_giardino(
-                self.dettaglio_attivita_isola_giardino.toPlainText()
+                self._testo_dettaglio_attivita_giardino
+                if self.dettaglio_attivita_isola_giardino.toPlainText().strip()
+                else ""
             )
         )
-        barra_dettaglio.addWidget(copia_dettaglio)
-        pannello_dettaglio = QWidget()
-        layout_dettaglio = QVBoxLayout(pannello_dettaglio)
-        layout_dettaglio.setContentsMargins(0, 0, 0, 0)
-        layout_dettaglio.addWidget(self.dettaglio_attivita_isola_giardino, 1)
-        layout_dettaglio.addLayout(barra_dettaglio)
+
+        def _colonna(titolo: str, widget: QWidget, pulsante=None) -> QWidget:
+            contenitore = QWidget()
+            colonna = QVBoxLayout(contenitore)
+            colonna.setContentsMargins(0, 0, 0, 0)
+            colonna.setSpacing(6)
+            riga = QHBoxLayout()
+            riga.addWidget(self._etichetta_sezione_giardino(titolo))
+            riga.addStretch()
+            if pulsante is not None:
+                riga.addWidget(pulsante)
+            colonna.addLayout(riga)
+            colonna.addWidget(widget, 1)
+            return contenitore
+
         splitter = QSplitter(Qt.Orientation.Vertical)
-        splitter.addWidget(self.lista_attivita_isola_giardino)
-        splitter.addWidget(pannello_dettaglio)
-        splitter.setStretchFactor(0, 1)
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(10)
+        splitter.addWidget(_colonna("CRONOLOGIA", self.lista_attivita_isola_giardino))
+        splitter.addWidget(_colonna("DETTAGLIO", self.dettaglio_attivita_isola_giardino,
+                                    copia_dettaglio))
+        splitter.setStretchFactor(0, 2)
         splitter.setStretchFactor(1, 3)
-        splitter.setSizes([180, 420])
+        splitter.setSizes([220, 300])
         layout.addWidget(splitter, 1)
+        layout.addWidget(nota)
         self.lista_attivita_isola_giardino.currentItemChanged.connect(
             self._seleziona_attivita_isola_giardino
         )
         self.lista_attivita_isola_giardino.itemClicked.connect(
             self._seleziona_attivita_isola_giardino
         )
+        self._pagina_attivita_isola_giardino = pagina
         self.tabs_giardino.addTab(pagina, "Attività di Isola")
+
+    def _evidenzia_stato_attivita_giardino(self) -> None:
+        """Striscia ambra solo quando Isola sta davvero facendo qualcosa."""
+        card = getattr(self, "_card_stato_attivita_giardino", None)
+        if card is None:
+            return
+        inattivo = (self.stato_attivita_isola_giardino.text().strip()
+                    == "Nessuna attività del Giardino in corso.")
+        if card.property("inattivo") != inattivo:
+            card.setProperty("inattivo", inattivo)
+            self.stato_attivita_isola_giardino.setProperty("inattivo", inattivo)
+            _ripolisci(card)
 
     def _copia_testo_giardino(self, testo: str) -> None:
         """Copia negli appunti il testo completo mostrato nel pannello."""
@@ -3122,6 +3643,8 @@ class FinestraQt(QMainWindow):
                 "Le operazioni concluse restano consultabili nella cronologia."
             )
 
+        self._evidenzia_stato_attivita_giardino()
+
         # Il timer aggiorna lo stato operativo, ma la cronologia va ricostruita
         # soltanto quando il registro cambia. Svuotarla a ogni tick (prima ogni
         # 150 ms) annullava click, selezione e posizione della rotella del mouse.
@@ -3148,10 +3671,13 @@ class FinestraQt(QMainWindow):
         lista.clear()
         riga_selezionata = -1
         for indice, voce in enumerate(record):
-            timestamp = str(voce.get("timestamp") or "")
-            operazione = str(voce.get("operazione") or "").replace("_", " ")
+            timestamp = _data_leggibile(voce.get("timestamp"))
+            operazione = str(voce.get("operazione") or "").replace("_", " ").capitalize()
             titolo = str(voce.get("titolo") or voce.get("id_materiale") or "Materiale")
-            item = QListWidgetItem(f"{timestamp} · {operazione} · {titolo}")
+            item = _voce_lista_giardino(
+                f"{operazione} · {titolo}", timestamp,
+                _colore_voce_giardino(voce.get("materiale")))
+            item.setToolTip(f"{operazione} · {titolo}")
             item.setData(Qt.ItemDataRole.UserRole, voce)
             lista.addItem(item)
             if chiave_selezionata is not None and chiave_voce(voce) == chiave_selezionata:
@@ -3169,18 +3695,41 @@ class FinestraQt(QMainWindow):
     def _seleziona_attivita_isola_giardino(self, corrente, precedente=None) -> None:
         if corrente is None:
             self.dettaglio_attivita_isola_giardino.clear()
+            self._testo_dettaglio_attivita_giardino = ""
             return
         voce = corrente.data(Qt.ItemDataRole.UserRole) or {}
-        parti = [
-            f"Operazione: {voce.get('operazione', '')}",
-            f"Materiale: {voce.get('materiale', '')}",
-            f"Titolo: {voce.get('titolo', '')}",
-            f"Quando: {voce.get('timestamp', '')}",
-            f"Esito: {voce.get('esito', '')}",
-            f"Dettagli: {voce.get('dettagli', '')}",
+        campi = [
+            ("Operazione", str(voce.get('operazione', '')).replace('_', ' ').capitalize()),
+            ("Materiale", str(voce.get('materiale', '')).capitalize()),
+            ("Titolo", str(voce.get('titolo', '') or '')),
+            ("Quando", _data_leggibile(voce.get('timestamp')) if voce.get('timestamp') else ''),
+            ("Esito", str(voce.get('esito', '') or '')),
+            ("Dettagli", str(voce.get('dettagli', '') or '')),
         ]
-        self.dettaglio_attivita_isola_giardino.setPlainText(
-            "\n\n".join(x for x in parti if x.split(": ", 1)[-1].strip())
+        campi = [(k, v) for k, v in campi if str(v).strip()]
+        self._testo_dettaglio_attivita_giardino = "\n\n".join(f"{k}: {v}" for k, v in campi)
+        righe = "".join(
+            '<tr>'
+            f'<td width="92" valign="top" style="color:{QT_MUTED}; font-size:11px; '
+            f'font-weight:700; padding:5px 10px 5px 0;">{_esc_giardino(k).upper()}</td>'
+            f'<td valign="top" style="color:{QT_TESTO}; font-size:13px; line-height:140%; '
+            f'padding:4px 0;">{_esc_giardino(v).replace(chr(10), "<br>")}</td></tr>'
+            for k, v in campi
+        )
+        materiale = str(voce.get("materiale") or "")
+        titolo = str(voce.get("titolo") or "Attività")
+        self.dettaglio_attivita_isola_giardino.setHtml(
+            '<html><body style="margin:0; padding:12px 14px; '
+            f'font-family:{_FONT_HTML_UI};">'
+            + _html_riga_giardino(
+                f'<span style="color:{QT_TESTO}; font-size:14px; font-weight:700;">'
+                f'{_esc_giardino(titolo)}</span>',
+                _html_pillola_giardino(materiale.capitalize() or "—",
+                                       _colore_voce_giardino(materiale), QT_PANEL)
+                if materiale else "",
+            )
+            + '<table width="100%" cellspacing="0" cellpadding="0" '
+            f'style="margin-top:10px;">{righe}</table></body></html>'
         )
 
     def _costruisci_tab_suggestioni_giardino(self) -> None:
@@ -3188,10 +3737,12 @@ class FinestraQt(QMainWindow):
         pagina = QWidget()
         pagina.setObjectName("pagina_giardino_interno")
         layout = QVBoxLayout(pagina)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(4, 12, 4, 4)
+        layout.setSpacing(10)
         barra = QHBoxLayout()
-        barra.setSpacing(8)
-        barra.addWidget(QLabel("MOSTRA"))
+        barra.setSpacing(6)
+        barra.addWidget(self._etichetta_sezione_giardino("MOSTRA"))
+        barra.addSpacing(4)
         self._filtro_suggestioni_giardino = "TUTTE"
         self.gruppo_filtri_suggestioni_giardino = QButtonGroup(self)
         self.gruppo_filtri_suggestioni_giardino.setExclusive(True)
@@ -3205,15 +3756,7 @@ class FinestraQt(QMainWindow):
             pulsante = QPushButton(etichetta)
             pulsante.setCheckable(True)
             pulsante.setCursor(Qt.CursorShape.PointingHandCursor)
-            pulsante.setMinimumHeight(30)
-            pulsante.setStyleSheet(
-                "QPushButton { background: #303943; color: #d7dee5; "
-                "border: 1px solid #46515d; border-radius: 7px; "
-                "padding: 5px 12px; }"
-                "QPushButton:hover { border-color: #c99a45; }"
-                "QPushButton:checked { background: #c99a45; color: #202832; "
-                "border-color: #e0b45f; font-weight: 600; }"
-            )
+            pulsante.setObjectName("filtro_giardino")
             self.gruppo_filtri_suggestioni_giardino.addButton(pulsante)
             self.pulsanti_filtri_suggestioni_giardino[valore] = pulsante
             barra.addWidget(pulsante)
@@ -3225,10 +3768,14 @@ class FinestraQt(QMainWindow):
         barra.addStretch()
         layout.addLayout(barra)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.lista_suggestioni_giardino = QListWidget()
+        self.lista_suggestioni_giardino = _prepara_lista_voci_giardino(QListWidget())
+        self.lista_suggestioni_giardino.setMinimumWidth(150)
+        self.lista_suggestioni_giardino.setWordWrap(True)
+        self.lista_suggestioni_giardino.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.lista_suggestioni_giardino.currentItemChanged.connect(
             self._seleziona_suggestione_giardino)
         self.dettaglio_suggestione_giardino = QTextEdit()
+        self.dettaglio_suggestione_giardino.setObjectName("dettaglio_giardino")
         self.dettaglio_suggestione_giardino.setReadOnly(True)
         self.dettaglio_suggestione_giardino.setPlaceholderText(
             "Le suggestioni conservate da Isola appariranno qui.")
@@ -3236,7 +3783,10 @@ class FinestraQt(QMainWindow):
         splitter.addWidget(self.dettaglio_suggestione_giardino)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
-        layout.addWidget(splitter)
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(10)
+        splitter.setSizes([170, 340])
+        layout.addWidget(splitter, 1)
         self.tabs_giardino.addTab(pagina, "Suggestioni")
 
     def _seleziona_filtro_suggestioni_giardino(self, filtro: str) -> None:
@@ -3277,8 +3827,9 @@ class FinestraQt(QMainWindow):
             if not sid:
                 continue
             titolo = str(voce.get("titolo") or "Suggestione")
-            stato = str(voce.get("stato") or "—")
-            item = QListWidgetItem(f"{titolo} · {stato}")
+            etichetta_stato, colore_stato = _stato_suggestione_giardino(voce.get("stato"))
+            item = _voce_lista_giardino(titolo, etichetta_stato, colore_stato)
+            item.setToolTip(titolo)
             item.setData(Qt.ItemDataRole.UserRole, sid)
             lista.addItem(item)
             if sid == selezionato:
@@ -3290,6 +3841,10 @@ class FinestraQt(QMainWindow):
             self.dettaglio_suggestione_giardino.clear()
             self.dettaglio_suggestione_giardino.setPlaceholderText(
                 "Il Giardino è ancora vuoto. Le idee appariranno qui quando Isola sceglierà di conservarle.")
+            self.dettaglio_suggestione_giardino.setHtml(_html_pagina_giardino(
+                "Suggestioni", "", _html_vuoto_giardino(
+                    "Nessuna suggestione",
+                    self.dettaglio_suggestione_giardino.placeholderText())))
         else:
             self._seleziona_suggestione_giardino(lista.currentItem())
 
@@ -3300,31 +3855,59 @@ class FinestraQt(QMainWindow):
         try:
             voce = self._archivio_giardino.leggi_suggestione(sid)
             meta = voce["metadati"]
-            dettagli = [
-                f"Stato: {meta.get('stato', '—')}",
-                f"Creata: {meta.get('creato_il', '—')}",
-                f"Aggiornata: {meta.get('aggiornato_il', '—')}",
+            etichetta, colore = _stato_suggestione_giardino(meta.get("stato"))
+            contenuto = str(voce.get("contenuto") or "")
+            titolo = str(meta.get("titolo") or corrente.text() or "Suggestione")
+            righe = contenuto.strip().splitlines()
+            if righe and righe[0].lstrip().startswith("# "):
+                titolo = righe[0].lstrip()[2:].strip() or titolo
+                contenuto = "\n".join(righe[1:])
+            date = _html_data_giardino(meta.get("creato_il"))
+            if (_data_leggibile(meta.get("aggiornato_il"))
+                    not in ("—", _data_leggibile(meta.get("creato_il")))):
+                date += "&nbsp;·&nbsp;" + _html_data_giardino(
+                    meta.get("aggiornato_il"), "agg. ")
+            corpo = [
+                f'<p style="margin:0 0 14px 0;">{_html_pillola_giardino(etichetta, colore, QT_PANEL)}'
+                f'&nbsp;&nbsp;{date}</p>',
+                _html_paragrafi_giardino(contenuto, colore=QT_TESTO, dimensione=14,
+                                         serif=True, vuoto="Nessun testo."),
             ]
             fonti = meta.get("fonti") or []
             if fonti:
-                dettagli.append("Fonti: " + "; ".join(str(x) for x in fonti))
+                corpo.append(_html_sezione_giardino("Fonti"))
+                corpo.append("".join(
+                    f'<p style="color:#c3ccd6; font-size:12px; margin:0 0 4px 0;">'
+                    f'•&nbsp; {_esc_giardino(x)}</p>' for x in fonti))
             collegate = voce.get("suggestioni_collegate") or []
             if collegate:
-                dettagli.append("Idee collegate:")
+                corpo.append(_html_sezione_giardino("Idee collegate"))
                 for altra in collegate:
-                    riga = f"  • {altra.get('titolo', 'Suggestione')} · {altra.get('stato', '—')}"
+                    e_altra, c_altra = _stato_suggestione_giardino(altra.get("stato"))
                     nota = str(altra.get("nota_collegamento") or "").strip()
-                    if nota:
-                        riga += f" · {nota}"
-                    dettagli.append(riga)
+                    corpo.append(_html_scheda_giardino(
+                        _html_riga_giardino(
+                            f'<span style="color:{QT_TESTO}; font-size:12px; font-weight:700;">'
+                            f'{_esc_giardino(altra.get("titolo", "Suggestione"))}</span>',
+                            _html_pillola_giardino(e_altra, c_altra),
+                        )
+                        + (f'<p style="color:{QT_MUTED}; font-size:11px; margin:4px 0 0 0;">'
+                           f'{_esc_giardino(nota)}</p>' if nota else ""),
+                        accento=c_altra, margine=6,
+                    ))
             elif voce.get("collegamenti"):
-                dettagli.append("Sono presenti collegamenti non risolvibili.")
-            contenuto = str(voce.get("contenuto") or "")
+                corpo.append(
+                    f'<p style="color:{QT_MUTED}; font-size:11px; font-style:italic; '
+                    'margin:10px 0 0 0;">Sono presenti collegamenti non risolvibili.</p>')
             evoluzione = str(voce.get("evoluzione") or "").strip()
-            parti = ["\n".join(dettagli), contenuto]
             if evoluzione:
-                parti.extend(["\nEVOLUZIONE\n", evoluzione])
-            self.dettaglio_suggestione_giardino.setPlainText("\n\n".join(parti))
+                _, schede, totale = _html_cronologia_giardino(evoluzione, QT_ACCENTO)
+                corpo.append(_html_sezione_giardino(
+                    f"Evoluzione · {totale} tapp{'a' if totale == 1 else 'e'}" if totale
+                    else "Evoluzione"))
+                corpo.append(schede or _html_paragrafi_giardino(evoluzione))
+            self.dettaglio_suggestione_giardino.setHtml(
+                _html_pagina_giardino(titolo, "", "".join(corpo), serif=True))
         except (OSError, ValueError, TypeError, KeyError, ErroreGiardino) as errore:
             QMessageBox.warning(self, "Suggestioni", f"Voce non leggibile: {errore}")
 
@@ -3333,7 +3916,8 @@ class FinestraQt(QMainWindow):
         pagina = QWidget()
         pagina.setObjectName("pagina_giardino_interno")
         layout = QVBoxLayout(pagina)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(4, 12, 4, 4)
+        layout.setSpacing(10)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.ricerca_sensazioni_giardino = QLineEdit()
         self.ricerca_sensazioni_giardino.setPlaceholderText(
@@ -3341,10 +3925,14 @@ class FinestraQt(QMainWindow):
         self.ricerca_sensazioni_giardino.textChanged.connect(
             self._aggiorna_sensazioni_giardino)
         layout.addWidget(self.ricerca_sensazioni_giardino)
-        self.lista_sensazioni_giardino = QListWidget()
+        self.lista_sensazioni_giardino = _prepara_lista_voci_giardino(QListWidget())
+        self.lista_sensazioni_giardino.setMinimumWidth(150)
+        self.lista_sensazioni_giardino.setWordWrap(True)
+        self.lista_sensazioni_giardino.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.lista_sensazioni_giardino.currentItemChanged.connect(
             self._seleziona_sensazione_giardino)
         self.dettaglio_sensazione_giardino = QTextEdit()
+        self.dettaglio_sensazione_giardino.setObjectName("dettaglio_giardino")
         self.dettaglio_sensazione_giardino.setReadOnly(True)
         self.dettaglio_sensazione_giardino.setPlaceholderText(
             "Le sensazioni che Isola sceglie di conservare appariranno qui.")
@@ -3352,7 +3940,10 @@ class FinestraQt(QMainWindow):
         splitter.addWidget(self.dettaglio_sensazione_giardino)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
-        layout.addWidget(splitter)
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(10)
+        splitter.setSizes([170, 340])
+        layout.addWidget(splitter, 1)
         self.tabs_giardino.addTab(pagina, "Sensazioni")
 
     def _aggiorna_sensazioni_giardino(self) -> None:
@@ -3380,10 +3971,11 @@ class FinestraQt(QMainWindow):
                 continue
             titolo = str(voce.get("titolo") or "Sensazione")
             categoria = str(voce.get("categoria") or "")
-            etichetta = f"{titolo} · {categoria}" if categoria else titolo
+            sottotitolo = categoria.capitalize() if categoria else "Senza categoria"
             if query:
-                etichetta += f"  [{voce.get('punteggio', 0)}]"
-            item = QListWidgetItem(etichetta)
+                sottotitolo += f" · pertinenza {voce.get('punteggio', 0)}"
+            item = _voce_lista_giardino(titolo, sottotitolo, "#b59cf0")
+            item.setToolTip(titolo)
             item.setData(Qt.ItemDataRole.UserRole, sid)
             lista.addItem(item)
             if sid == selezionato:
@@ -3396,6 +3988,10 @@ class FinestraQt(QMainWindow):
             self.dettaglio_sensazione_giardino.setPlaceholderText(
                 ("Nessuna sensazione corrisponde alla ricerca." if self.ricerca_sensazioni_giardino.text().strip()
                  else "Il Registro è ancora vuoto. Isola potrà conservarvi materiali quando lo riterrà."))
+            self.dettaglio_sensazione_giardino.setHtml(_html_pagina_giardino(
+                "Registro delle Sensazioni", "", _html_vuoto_giardino(
+                    "Nessuna sensazione",
+                    self.dettaglio_sensazione_giardino.placeholderText())))
 
     def _seleziona_sensazione_giardino(self, corrente, precedente=None) -> None:
         if corrente is None:
@@ -3404,22 +4000,37 @@ class FinestraQt(QMainWindow):
         try:
             voce = self._archivio_giardino.leggi_sensazione(sid)
             meta = voce["metadati"]
-            dettagli = [
-                str(meta.get("categoria") or "Senza categoria"),
-                f"Creata: {meta.get('creato_il', '—')}",
-                f"Aggiornata: {meta.get('aggiornato_il', '—')}",
-            ]
-            fonti = meta.get("fonti") or []
-            if fonti:
-                dettagli.append("Fonti: " + "; ".join(str(x) for x in fonti))
-            collegamenti = meta.get("collegamenti") or []
-            if collegamenti:
-                dettagli.append("Collegamenti: " + "; ".join(str(x) for x in collegamenti))
+            categoria = str(meta.get("categoria") or "senza categoria")
             testo = str(voce.get("contenuto") or "")
-            self.dettaglio_sensazione_giardino.setPlainText("\n".join(dettagli) + "\n\n" + testo)
+            titolo = str(meta.get("titolo") or "Sensazione")
+            righe = testo.strip().splitlines()
+            if righe and righe[0].lstrip().startswith("# "):
+                titolo = righe[0].lstrip()[2:].strip() or titolo
+                testo = "\n".join(righe[1:])
+            date = _html_data_giardino(meta.get("creato_il"))
+            if (_data_leggibile(meta.get("aggiornato_il"))
+                    not in ("—", _data_leggibile(meta.get("creato_il")))):
+                date += "&nbsp;·&nbsp;" + _html_data_giardino(
+                    meta.get("aggiornato_il"), "agg. ")
+            corpo = [
+                f'<p style="margin:0 0 14px 0;">'
+                f'{_html_pillola_giardino(categoria, "#b59cf0", QT_PANEL)}&nbsp;&nbsp;{date}</p>',
+                _html_paragrafi_giardino(testo, colore=QT_TESTO, dimensione=14,
+                                         serif=True, vuoto="Nessun testo."),
+            ]
+            for titolo_sezione, chiave in (("Fonti", "fonti"), ("Collegamenti", "collegamenti")):
+                valori = meta.get(chiave) or []
+                if valori:
+                    corpo.append(_html_sezione_giardino(titolo_sezione))
+                    corpo.append("".join(
+                        f'<p style="color:#c3ccd6; font-size:12px; margin:0 0 4px 0;">'
+                        f'•&nbsp; {_esc_giardino(x)}</p>' for x in valori))
+            self.dettaglio_sensazione_giardino.setHtml(
+                _html_pagina_giardino(titolo, "", "".join(corpo), serif=True))
         except (OSError, ValueError, TypeError, KeyError) as errore:
             QMessageBox.warning(self, "Registro delle Sensazioni",
                                 f"Voce non leggibile: {errore}")
+
     def _aggiorna_giardino(self) -> None:
         lista = getattr(self, "lista_racconti_giardino", None)
         if lista is None:
@@ -3437,11 +4048,15 @@ class FinestraQt(QMainWindow):
             if not rid:
                 continue
             item = QListWidgetItem(str(dati.get("titolo") or "Senza titolo"))
+            item.setToolTip(str(dati.get("titolo") or "Senza titolo"))
             item.setData(Qt.ItemDataRole.UserRole, rid)
             lista.addItem(item)
             if rid == selezionato:
                 lista.setCurrentItem(item)
         lista.blockSignals(False)
+        conteggio = getattr(self, "conteggio_racconti_giardino", None)
+        if conteggio is not None:
+            conteggio.setText(f"{lista.count()}/{LIMITE_RACCONTI_GIARDINO}")
         if lista.currentItem() is None and lista.count():
             lista.setCurrentRow(0)
         elif lista.currentItem() is None:
@@ -3456,18 +4071,32 @@ class FinestraQt(QMainWindow):
         pagina = QWidget()
         pagina.setObjectName("pagina_giardino_interno")
         layout = QVBoxLayout(pagina)
-        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setContentsMargins(4, 12, 4, 4)
+        layout.setSpacing(10)
         barra = QHBoxLayout()
-        importa = QPushButton("Importa immagine")
+        barra.setSpacing(8)
+        importa = QPushButton("+ Importa immagine")
+        importa.setObjectName("primario")
+        importa.setCursor(Qt.CursorShape.PointingHandCursor)
         importa.clicked.connect(self._importa_immagine_giardino)
         aggiorna = QPushButton("Aggiorna")
+        aggiorna.setObjectName("mini")
+        aggiorna.setCursor(Qt.CursorShape.PointingHandCursor)
         aggiorna.clicked.connect(self._aggiorna_immagini_giardino)
+        self.conteggio_immagini_giardino = QLabel("")
+        self.conteggio_immagini_giardino.setObjectName("conteggio_racconti")
         barra.addWidget(importa)
         barra.addWidget(aggiorna)
         barra.addStretch()
+        barra.addWidget(self.conteggio_immagini_giardino)
         layout.addLayout(barra)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.lista_immagini_giardino = QListWidget()
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(10)
+        self.lista_immagini_giardino = _prepara_lista_voci_giardino(QListWidget())
+        self.lista_immagini_giardino.setWordWrap(True)
+        self.lista_immagini_giardino.setMinimumWidth(140)
+        self.lista_immagini_giardino.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.lista_immagini_giardino.currentItemChanged.connect(
             self._seleziona_immagine_giardino
         )
@@ -3477,20 +4106,26 @@ class FinestraQt(QMainWindow):
             "Seleziona un'immagine conservata nel Giardino."
         )
         self.anteprima_immagine_giardino.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.anteprima_immagine_giardino.setMinimumSize(240, 220)
+        self.anteprima_immagine_giardino.setMinimumSize(220, 200)
         self.anteprima_immagine_giardino.setObjectName("area_immagine_giardino")
         self.titolo_immagine_giardino = QLineEdit()
+        self.titolo_immagine_giardino.setObjectName("titolo_immagine")
         self.titolo_immagine_giardino.setPlaceholderText("Titolo dell'immagine")
         self.osservazione_immagine_giardino = QTextEdit()
+        self.osservazione_immagine_giardino.setObjectName("lettura_immagine")
         self.osservazione_immagine_giardino.setReadOnly(True)
         self.osservazione_immagine_giardino.setPlaceholderText("L'osservazione oggettiva dei pixel prodotta da Gemma apparirà qui.")
-        self.osservazione_immagine_giardino.setMaximumHeight(130)
+        self.osservazione_immagine_giardino.setMinimumHeight(96)
+        self.osservazione_immagine_giardino.setMaximumHeight(150)
         self.impressione_immagine_giardino = QTextEdit()
+        self.impressione_immagine_giardino.setObjectName("impressione_immagine")
         self.impressione_immagine_giardino.setReadOnly(True)
         self.impressione_immagine_giardino.setPlaceholderText("L'impressione personale di Isola apparirà qui.")
+        self.impressione_immagine_giardino.setMinimumHeight(80)
         self.impressione_immagine_giardino.setMaximumHeight(130)
         self.descrizione_immagine_giardino = QTextEdit()
         self.descrizione_immagine_giardino.setPlaceholderText("Note aggiuntive di Emi")
+        self.descrizione_immagine_giardino.setMinimumHeight(60)
         self.descrizione_immagine_giardino.setMaximumHeight(100)
         self.fonti_immagine_giardino = QLineEdit()
         self.fonti_immagine_giardino.setPlaceholderText("Fonti, separate da punto e virgola")
@@ -3499,29 +4134,80 @@ class FinestraQt(QMainWindow):
             "Collegamenti a racconti, suggestioni o sensazioni, separati da punto e virgola"
         )
         azioni = QHBoxLayout()
+        azioni.setSpacing(8)
         salva = QPushButton("Salva scheda")
+        salva.setObjectName("primario")
+        salva.setCursor(Qt.CursorShape.PointingHandCursor)
         salva.clicked.connect(self._salva_metadati_immagine_giardino)
         archivia = QPushButton("Archivia")
+        archivia.setObjectName("pericolo")
+        archivia.setCursor(Qt.CursorShape.PointingHandCursor)
         archivia.clicked.connect(self._archivia_immagine_giardino)
-        azioni.addWidget(salva)
-        azioni.addWidget(archivia)
         azioni.addStretch()
-        dettaglio_layout.addWidget(self.anteprima_immagine_giardino, 1)
+        azioni.addWidget(archivia)
+        azioni.addWidget(salva)
+        dettaglio_layout.addWidget(self.anteprima_immagine_giardino)
+        dettaglio_layout.addSpacing(4)
         dettaglio_layout.addWidget(self.titolo_immagine_giardino)
-        dettaglio_layout.addWidget(QLabel("OSSERVAZIONE VISIVA · GEMMA"))
-        dettaglio_layout.addWidget(self.osservazione_immagine_giardino)
-        dettaglio_layout.addWidget(QLabel("IMPRESSIONE PERSONALE · ISOLA"))
-        dettaglio_layout.addWidget(self.impressione_immagine_giardino)
-        dettaglio_layout.addWidget(self.descrizione_immagine_giardino)
-        dettaglio_layout.addWidget(self.fonti_immagine_giardino)
-        dettaglio_layout.addWidget(self.collegamenti_immagine_giardino)
+        for etichetta, widget in (
+            ("OSSERVAZIONE VISIVA · GEMMA", self.osservazione_immagine_giardino),
+            ("IMPRESSIONE PERSONALE · ISOLA", self.impressione_immagine_giardino),
+            ("NOTE DI EMI", self.descrizione_immagine_giardino),
+            ("FONTI", self.fonti_immagine_giardino),
+            ("COLLEGAMENTI", self.collegamenti_immagine_giardino),
+        ):
+            dettaglio_layout.addSpacing(6)
+            dettaglio_layout.addWidget(self._etichetta_sezione_giardino(etichetta))
+            dettaglio_layout.addWidget(widget)
+        dettaglio_layout.addSpacing(6)
         dettaglio_layout.addLayout(azioni)
+        dettaglio_layout.addStretch()
+        dettaglio_layout.setContentsMargins(4, 0, 10, 6)
+        dettaglio_layout.setSpacing(5)
+        scorrimento_dettaglio = QScrollArea()
+        scorrimento_dettaglio.setWidgetResizable(True)
+        scorrimento_dettaglio.setFrameShape(QFrame.Shape.NoFrame)
+        scorrimento_dettaglio.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        dettaglio.setObjectName("pagina_giardino_interno")
+        scorrimento_dettaglio.setWidget(dettaglio)
         splitter.addWidget(self.lista_immagini_giardino)
-        splitter.addWidget(dettaglio)
+        splitter.addWidget(scorrimento_dettaglio)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 3)
-        layout.addWidget(splitter, 1)
+        splitter.setSizes([160, 380])
+
+        # Stato vuoto: un invito unico al posto di lista e modulo deserti.
+        vuoto = QFrame()
+        vuoto.setObjectName("vuoto_giardino")
+        vl = QVBoxLayout(vuoto)
+        vl.setContentsMargins(24, 24, 24, 24)
+        vl.setSpacing(8)
+        vl.addStretch()
+        titolo_vuoto = QLabel("NESSUNA IMMAGINE NEL GIARDINO")
+        titolo_vuoto.setObjectName("titolo_vuoto")
+        titolo_vuoto.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        testo_vuoto = QLabel(
+            "Le immagini importate appariranno qui, con l'osservazione visiva "
+            "di Gemma e l'impressione personale di Isola."
+        )
+        testo_vuoto.setObjectName("testo_vuoto")
+        testo_vuoto.setWordWrap(True)
+        testo_vuoto.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        vl.addWidget(titolo_vuoto)
+        vl.addWidget(testo_vuoto)
+        vl.addStretch()
+        self._pila_immagini_giardino = QStackedWidget()
+        self._pila_immagini_giardino.addWidget(splitter)
+        self._pila_immagini_giardino.addWidget(vuoto)
+        layout.addWidget(self._pila_immagini_giardino, 1)
         self.tabs_giardino.addTab(pagina, "Immagini")
+
+    @staticmethod
+    def _etichetta_sezione_giardino(testo: str) -> QLabel:
+        etichetta = QLabel(testo)
+        etichetta.setObjectName("etichetta_sezione")
+        return etichetta
 
     def _aggiorna_immagini_giardino(self) -> None:
         lista = getattr(self, "lista_immagini_giardino", None)
@@ -3543,13 +4229,27 @@ class FinestraQt(QMainWindow):
             if not iid:
                 continue
             titolo = str(voce.get("titolo") or "Immagine")
-            stato = " · ARCHIVIO" if voce.get("archiviata") else ""
-            item = QListWidgetItem(titolo + stato)
+            archiviata = bool(voce.get("archiviata"))
+            data = _data_leggibile(voce.get("creato_il"))
+            item = _voce_lista_giardino(
+                titolo,
+                "Archiviata" if archiviata else ("" if data == "—" else data),
+                QT_PUNTO_OFF if archiviata else "#7cd4a0",
+            )
+            item.setToolTip(titolo)
             item.setData(Qt.ItemDataRole.UserRole, iid)
             lista.addItem(item)
             if iid == selezionato:
                 lista.setCurrentItem(item)
         lista.blockSignals(False)
+        pila = getattr(self, "_pila_immagini_giardino", None)
+        if pila is not None:
+            pila.setCurrentIndex(0 if lista.count() else 1)
+        conteggio = getattr(self, "conteggio_immagini_giardino", None)
+        if conteggio is not None:
+            conteggio.setText(
+                f"{lista.count()} immagin{'e' if lista.count() == 1 else 'i'}"
+                if lista.count() else "")
         if lista.currentItem() is None and lista.count():
             lista.setCurrentRow(0)
         elif lista.currentItem() is None:
@@ -3833,56 +4533,45 @@ class FinestraQt(QMainWindow):
                     "Le parti già presenti nel manoscritto restano consultabili, ma non vengono "
                     "associate a una posizione se non esiste un riferimento verificabile."
                 )
-            avviso_collegamenti = (
-                '<div style="background:#19232c; border-left:3px solid #e0a84e; '
-                'border-radius:5px; padding:10px 12px; margin:0 0 13px 0; '
-                'color:#aab5c0; font-size:11px; line-height:1.5;">'
-                + _html.escape(testo_avviso) + '</div>'
-            )
         else:
-            avviso_collegamenti = (
-                '<div style="color:#aab5c0; font-size:11px; margin:0 2px 13px 2px;">'
-                'Seleziona «Apri nel manoscritto» per raggiungere un passaggio salvato.</div>'
-            )
+            testo_avviso = "Seleziona «Apri nel manoscritto» per raggiungere un passaggio salvato."
+        avviso_collegamenti = (
+            f'<p style="color:{QT_MUTED}; font-size:11px; line-height:140%; '
+            f'margin:12px 2px 0 2px;">ⓘ&nbsp; {_esc_giardino(testo_avviso)}</p>'
+        )
 
         scaletta = metadati.get("scaletta_narrativa")
+        totale = completate = 0
+        barra = ""
         if not isinstance(scaletta, list) or not scaletta:
-            contenuto = (
-                '<div style="background:#202a34; border:1px solid #34414d; '
-                'border-radius:9px; padding:16px; color:#aab5c0; line-height:1.55;">'
+            contenuto = _html_vuoto_giardino(
+                "Scaletta non ancora definita",
                 "Isola non ha ancora definito una scaletta persistente per questo racconto. "
                 "Potrà ricavarla dal dossier di ideazione e dal manoscritto quando riprenderà "
-                "la scrittura. La struttura resta una sua scelta autoriale.</div>"
+                "la scrittura. La struttura resta una sua scelta autoriale.",
             )
-            totale = 0
-            completate = 0
         else:
             colori = {
-                "DA_SCRIVERE": ("DA SCRIVERE", "#9aa8b8", "#2a323c"),
-                "BOZZA": ("BOZZA", "#e0a84e", "#3a2e1a"),
-                "RIVISTA": ("RIVISTA", "#83b9e8", "#203447"),
-                "COMPLETATA": ("COMPLETATA", "#7cd4a0", "#20382e"),
+                "DA_SCRIVERE": ("Da scrivere", "#9aa8b8"),
+                "BOZZA": ("Bozza", "#e0a84e"),
+                "RIVISTA": ("Rivista", "#83b9e8"),
+                "COMPLETATA": ("Completata", "#7cd4a0"),
             }
             schede = []
-            completate = 0
             voci = [x for x in scaletta if isinstance(x, dict)]
             for indice, voce in enumerate(voci, 1):
                 stato = str(voce.get("stato") or "DA_SCRIVERE").upper()
-                etichetta, colore, sfondo = colori.get(
-                    stato, (stato.replace("_", " "), QT_MUTED, QT_AREA)
-                )
+                etichetta, colore = colori.get(stato, (stato.replace("_", " "), QT_MUTED))
                 if stato == "COMPLETATA":
                     completate += 1
                 voce_id = str(voce.get("id") or "")
-                titolo = _html.escape(str(voce.get("titolo") or f"Parte {indice}"))
+                titolo = _esc_giardino(str(voce.get("titolo") or f"Parte {indice}"))
                 sintesi = str(voce.get("sintesi") or "").strip()
                 sintesi_html = (
-                    '<div style="color:#dce4eb; font-size:12px; line-height:1.55; '
-                    'margin-top:9px; white-space:pre-wrap;">'
-                    + _html.escape(sintesi) + "</div>"
+                    _html_paragrafi_giardino(sintesi, dimensione=12)
                     if sintesi else
-                    '<div style="color:#8792a0; font-size:11px; font-style:italic; margin-top:8px;">'
-                    "Non ancora sviluppata.</div>"
+                    f'<p style="color:{QT_MUTED}; font-size:11px; font-style:italic; '
+                    'margin:0;">Non ancora sviluppata.</p>'
                 )
                 collegamenti = []
                 for indice_blocco, blocco in enumerate(blocchi_validi):
@@ -3890,53 +4579,58 @@ class FinestraQt(QMainWindow):
                         continue
                     progressivo = str(blocco.get("progressivo") or indice_blocco + 1)
                     collegamenti.append(
-                        '<a href="sezione:' + str(indice_blocco) + '" '
-                        'style="display:inline-block; color:#e0a84e; background:#19232c; '
-                        'border:1px solid #5b482b; border-radius:5px; padding:5px 8px; '
-                        'margin:9px 6px 0 0; text-decoration:none; font-size:11px;">'
-                        'Apri nel manoscritto · passaggio ' + progressivo + '</a>'
+                        f'<a href="sezione:{indice_blocco}" style="color:{QT_ACCENTO}; '
+                        'text-decoration:none; font-size:11px; font-weight:600;">'
+                        f'↗ Apri nel manoscritto · passaggio {_esc_giardino(progressivo)}</a>'
                     )
-                link_html = "".join(collegamenti)
-                if not link_html and stato != "DA_SCRIVERE":
+                if collegamenti:
+                    link_html = ('<p style="margin:2px 0 0 0;">'
+                                 + "&nbsp;&nbsp;&nbsp;".join(collegamenti) + "</p>")
+                elif stato != "DA_SCRIVERE":
                     link_html = (
-                        '<div style="color:#8792a0; font-size:10px; font-style:italic; '
-                        'margin-top:9px;">Posizione non ancora collegata o riferimenti '
-                        'invalidati da una revisione integrale.</div>'
+                        f'<p style="color:{QT_MUTED}; font-size:10px; font-style:italic; '
+                        'margin:2px 0 0 0;">Posizione non ancora collegata o riferimenti '
+                        'invalidati da una revisione integrale.</p>'
                     )
-                schede.append(
-                    '<table width="100%" cellspacing="0" cellpadding="0" '
-                    'style="background:#202a34; border:1px solid #34414d; '
-                    'border-radius:9px; margin:0 0 10px 0;"><tr><td style="padding:13px 14px;">'
-                    '<table width="100%" cellspacing="0" cellpadding="0"><tr>'
-                    '<td style="color:#e9eef3; font-size:13px; font-weight:700;">'
-                    + titolo + "</td>"
-                    '<td align="right"><span style="background:' + sfondo
-                    + "; color:" + colore
-                    + '; border-radius:5px; padding:4px 7px; font-size:10px; font-weight:700;">'
-                    + _html.escape(etichetta) + "</span></td></tr></table>"
-                    + sintesi_html + link_html + "</td></tr></table>"
+                else:
+                    link_html = ""
+                intestazione = _html_riga_giardino(
+                    f'<span style="color:{QT_MUTED}; font-family:{_FONT_HTML_MONO}; '
+                    f'font-size:11px;">{indice:02d}</span>&nbsp;&nbsp;'
+                    f'<span style="color:{QT_TESTO}; font-size:13px; font-weight:700;">{titolo}</span>',
+                    _html_pillola_giardino(etichetta, colore),
                 )
+                schede.append(_html_scheda_giardino(
+                    intestazione + '<p style="margin:0; font-size:5px;">&nbsp;</p>'
+                    + sintesi_html + link_html,
+                    accento=colore,
+                ))
             totale = len(voci)
             contenuto = "".join(schede) or (
-                '<div style="color:#8792a0;">La scaletta non contiene ancora parti leggibili.</div>'
+                f'<p style="color:{QT_MUTED};">La scaletta non contiene ancora parti leggibili.</p>'
             )
-        aggiornamento = _html.escape(
-            _data_leggibile(metadati.get("scaletta_aggiornata_il"))
-        )
+            if totale:
+                quota = int(round(100 * completate / totale))
+                celle = ""
+                if quota > 0:
+                    celle += f'<td width="{quota}%" bgcolor="#7cd4a0"></td>'
+                if quota < 100:
+                    celle += f'<td bgcolor="{QT_BORDO}"></td>'
+                barra = (
+                    '<table width="100%" height="4" cellspacing="0" cellpadding="0" '
+                    f'style="margin:0 0 14px 0;"><tr>{celle}</tr></table>'
+                )
+        aggiornamento = _data_leggibile(metadati.get("scaletta_aggiornata_il"))
         riepilogo = (
             f"{completate} di {totale} parti completate"
             if totale else "In attesa della prima scaletta"
         )
-        return (
-            '<html><head><meta charset="utf-8"></head>'
-            '<body style="background:#161b21; color:#e9eef3; '
-            'font-family:Segoe UI, Noto Sans, sans-serif; margin:0; padding:14px;">'
-            f'<div style="color:{QT_ACCENTO}; font-size:17px; font-weight:700; '
-            'margin:2px 2px 5px 2px;">Struttura del racconto</div>'
-            f'<div style="color:#aab5c0; font-size:11px; margin:0 2px 15px 2px;">'
-            f'{_html.escape(riepilogo)}'
-            + (f" · Aggiornata: {aggiornamento}" if aggiornamento != "—" else "")
-            + "</div>" + avviso_collegamenti + contenuto + "</body></html>"
+        if aggiornamento != "—":
+            riepilogo += f" · Aggiornata: {aggiornamento}"
+        destra = f"{completate}/{totale}" if totale else ""
+        return _html_pagina_giardino(
+            "Struttura del racconto", _esc_giardino(riepilogo),
+            barra + contenuto + avviso_collegamenti, destra=destra,
         )
 
     def _aggiorna_scaletta_giardino(self, metadati: dict, manoscritto: str = "") -> None:
@@ -3948,6 +4642,7 @@ class FinestraQt(QMainWindow):
         if testo != getattr(self, "_manoscritto_giardino_testo", ""):
             self._manoscritto_giardino_testo = testo
             self.manoscritto_giardino.setPlainText(testo)
+            self._stile_manoscritto_giardino()
         scaletta = metadati.get("scaletta_narrativa")
         firma = repr((
             scaletta, metadati.get("scaletta_aggiornata_il"),
@@ -4182,8 +4877,10 @@ class FinestraQt(QMainWindow):
             if hasattr(self, "cancella_racconto_btn"):
                 self.cancella_racconto_btn.setEnabled(True)
             self.titolo_racconto_giardino.setText(str(meta.get("titolo", "Senza titolo")))
+            fase_letta = str(meta.get('fase', meta.get('stato', '')) or '—')
             self.fase_racconto_giardino.setText(
-                f"{meta.get('fase', meta.get('stato', ''))} · {meta.get('aggiornato_il', '—')}")
+                f"{fase_letta.replace('_', ' ').capitalize()}  ·  "
+                f"aggiornato {_data_leggibile(meta.get('aggiornato_il'))}")
             self.descrizione_racconto_giardino.setText(
                 str(meta.get("descrizione") or "").strip()
             )

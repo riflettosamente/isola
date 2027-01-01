@@ -1,7 +1,13 @@
 # VERIFICA — Stato aggiornato (01-01-2027)
 
-**Snapshot sorgenti:** Passaggio 261, conteggio MemoryVision deterministico e correzioni fattuali verificabili.
-**Ultimo passaggio codice:** Passaggio 261.
+**Snapshot sorgenti:** Passaggio 262, revisione del layout del Giardino delle Possibilità.
+**Ultimo passaggio codice:** Passaggio 262.
+
+## Passaggio 262 — integrazione del layout Lovable nel Giardino delle Possibilità (01-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.12.1**: trasferisce nel runtime Qt la revisione visuale presente in `LOVABLE_isola_finestra_qt_giardino.py` 1.12.0. Nuova impaginazione del pannello GdP, intestazione e comandi più chiari, liste con titolo/sottotitolo e indicatore cromatico, pannelli di dettaglio più leggibili, immagini con sezioni etichettate e manoscritto serif con interlinea ampia.
+- L'integrazione è selettiva: non sostituisce il resto della finestra con lo snapshot Lovable e non importa le modifiche estranee al GdP. Sono mantenuti il rendering completo delle Note di Emi e l'ordinamento del Diario introdotto in 1.10.4 (date più recenti prima, voci senza data in fondo). I contenuti persistenti e le API del backend `isola_giardino.py` non vengono modificati.
+- Il file `LOVABLE_isola_finestra_qt_giardino.py` resta nel repository come riferimento e non viene modificato.
 
 ## Passaggio 261 — conteggio MemoryVision deterministico e autonomia nelle correzioni (01-01-2027)
 
