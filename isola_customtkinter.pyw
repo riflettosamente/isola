@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.0
+version: 1.9.1
+
+1.9.1 — RICERCA TEMATICA MEMORYVISION
+  Chiarisce la distinzione tra ricerca del contenuto delle immagini,
+  conteggio dell'inventario e osservazione diretta di un file specifico.
 
 1.9.0 — ELENCO COMPLETO DELLE RICERCHE CONCLUSE
   Registra uno strumento read-only dedicato, distinto dalla ricerca tematica,
@@ -3825,20 +3829,23 @@ def costruisci(
         _elenco = [
             (
                 "check_visual_memories",
-                "Consulta i ricordi visivi di Isola nella cartella "
-                "memoryvision. Le descrizioni già salvate sono NOTE TESTUALI "
-                "NON VERIFICATE sui pixel: riportale come ricordi, mai come "
-                "osservazioni appena effettuate. Analizza al volo e salva "
-                "solo le immagini prive di descrizione. Quando vuoi "
-                "osservare direttamente i pixel di una specifica immagine, "
-                "per tua curiosità o su richiesta di Emi, usa invece "
-                "identify_image.",
+                "Cerca per argomento nei ricordi visivi di Isola. Usalo "
+                "quando Emi domanda se un soggetto compare nelle immagini o "
+                "quando vuoi consultare un ricordo visivo. Consulta le note "
+                "già salvate e analizza progressivamente le immagini prive "
+                "di nota, rispettando il limite per chiamata. Le descrizioni "
+                "già salvate sono NOTE TESTUALI NON VERIFICATE sui pixel: "
+                "riportale come ricordi, mai come osservazioni appena "
+                "effettuate. Non usarlo per contare le immagini; per il "
+                "conteggio usa count_memory_images. Per osservare direttamente "
+                "una specifica immagine usa identify_image.",
                 {
                     "query_topic": {
                         "type": "string",
                         "description": (
-                            "Argomento da cercare nei ricordi visivi. "
-                            "Stringa vuota per elencarli tutti."
+                            "Soggetto o tema da cercare nelle note e nelle "
+                            "osservazioni visive; per esempio 'fiore'. "
+                            "Stringa vuota per elencare tutti i ricordi."
                         ),
                     }
                 },
