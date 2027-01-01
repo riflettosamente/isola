@@ -4985,3 +4985,11 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_strumento_memoria_visiva.py` **0.7.3**: il ramo finale di `_encode_image()` non produce più WEBP. I formati residui vengono convertiti in PNG quando è presente trasparenza, altrimenti in JPEG. I PNG sorgente restano PNG; i JPEG idonei possono essere inoltrati senza ricodifica.
 - La modifica evita data URI `image/webp`, rifiutate dall'endpoint multimodale LM Studio con HTTP 400 `'url' field must be a base64 encoded image`. Originali, prompt, modello, worker unico e flusso AFK restano invariati.
 - Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test automatici, prove multimodali o runtime Windows/LM Studio.
+
+
+## Passaggio 260 — sincronizzazione concorrente dell'indice MemoryVision (01-01-2027)
+
+- `isola_strumento_memoria_visiva.py` **0.7.5**: usa il `threading.RLock` già presente per serializzare l'intera scansione di `controlla_nuove_immagini()` e le operazioni di lettura-modifica-scrittura di `_scrivi_indice_memoryvision()` e `_marca_immagine_osservata()`. La scansione mantiene il lock fino al completamento della scrittura dello snapshot; gli aggiornamenti `observed` non possono quindi essere sovrascritti da una scansione concorrente dello stesso processo.
+- Il lock è rientrante perché la scansione richiama il writer protetto. Le scritture restano atomiche; SHA-256, struttura di `memoryvision.json`, migrazione in lettura da JSONL e file delle note non cambiano.
+- La protezione riguarda i thread dello stesso processo Python, non processi distinti. La scansione serializzata può attendere il completamento di un'altra scansione, incluso il calcolo degli hash.
+- Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, test concorrenti automatici, test UI o runtime Windows/LM Studio.
