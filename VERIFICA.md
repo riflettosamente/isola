@@ -13,7 +13,8 @@
 - `isola_finestra_qt_modificato.py` 1.13.0 aggiunge la sezione SITI PREFERITI alla colonna Biblioteca, con apertura, aggiunta, modifica, eliminazione confermata e aggiunta rapida dalle Fonti e Riferimenti. I link esterni vengono aperti soltanto se HTTP/HTTPS.
 - L'aggiornamento della lista preferiti è indipendente dallo stato della ricerca e viene eseguito anche quando la Biblioteca non mostra una sessione attiva.
 - Il limite di 10 ricerche, la selezione per rilevanza e gli archivi `isola_web_searches.jsonl` e `isola_cognitive_web_anchors.jsonl` non sono stati modificati.
-- Verifiche eseguite in questo passaggio: controllo dei punti d'integrazione e delle sostituzioni sorgente su branch dedicato; non ancora eseguiti test Python/Qt runtime su Windows né test concorrenti su NTFS.
+- PR #14 unita con squash su `main`: commit `be1e856c4c1881e0896a68b8d7ee40b70e1217a2`. Refetch finale dei sette file modificati su `main` completato; versioni e presenza delle integrazioni confermate.
+- Verifiche eseguite in questo passaggio: controllo statico testuale dei punti d'integrazione e delle sostituzioni sorgente, controllo del diff e conferma del merge. Non risultano check automatici GitHub; non sono stati eseguiti `py_compile`/`ast.parse`, test Python/Qt runtime su Windows né test concorrenti su NTFS.
 
 
 ## Passaggio 264 — archivio Web protetto e consultazione storica dalla chat (01-01-2027)
