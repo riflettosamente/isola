@@ -1,6 +1,10 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.8
+version: 0.3.9
+
+0.3.9 — LETTURA DELLA CODA TESTUALE CONDIVISA
+  Espone _ultime_righe_file() per la retention di archivi append-only;
+  conserva le righe originali senza interpretare il contenuto.
 
 0.3.8 — APERTURA ROBUSTA DELL'ARCHIVIO WEBUI
   Codifica correttamente l'URI del percorso e gestisce gli errori
@@ -280,6 +284,33 @@ def leggi_jsonl(percorso: Path | str, *, strict: bool = False) -> list[dict]:
             raise
         return []
 
+
+
+def _ultime_righe_file(percorso: Path | str, limite: int) -> list[str]:
+    """Legge solo le ultime righe, procedendo all'indietro nel file.
+
+    Conserva il testo originale delle righe, incluse eventuali righe JSON
+    malformate: serve per le retention che non devono interpretare i dati.
+    """
+    massimo = max(0, int(limite))
+    if massimo == 0:
+        return []
+    try:
+        with Path(percorso).open("rb") as file:
+            posizione = file.seek(0, os.SEEK_END)
+            buffer = b""
+            righe = []
+            while posizione > 0 and len(righe) <= massimo:
+                blocco = min(8192, posizione)
+                posizione -= blocco
+                file.seek(posizione)
+                buffer = file.read(blocco) + buffer
+                righe = buffer.splitlines()
+            if posizione > 0 and righe:
+                righe = righe[1:]
+            return [riga.decode("utf-8") for riga in righe[-massimo:]]
+    except FileNotFoundError:
+        return []
 
 
 def _iter_jsonl_da_fondo(percorso: Path | str, dimensione_blocco: int = 65536):
