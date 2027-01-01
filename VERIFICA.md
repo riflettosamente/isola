@@ -3,6 +3,13 @@
 **Snapshot sorgenti:** Passaggio 270, instradamento deterministico delle ricerche tematiche MemoryVision.
 **Ultimo passaggio codice:** Passaggio 270.
 
+## Passaggio 271 — recupero deterministico e conservazione dello storico Web (01-01-2027)
+
+- `isola_ricercatore.py` **0.1.22**: una conclusione persistita resta valida anche se nella stessa sessione viene registrato un evento successivo, come un pensiero tardivo. La ricostruzione non riclassifica più quella sessione come interrotta. Nell'indice di contenimento, il contatore dei pensieri viene aggiornato nel ramo corretto e l'ultimo evento è scelto in base al timestamp, non all'ordine fisico delle righe JSONL.
+- `isola_conversazione.py` **0.5.85**: il riconoscimento delle richieste storiche distingue elenchi e domande su ricerche concluse/terminate dalle normali menzioni di ricerche online. Per richieste come «quali ricerche hai fatto ieri?» o «quali ricerche hai terminato la settimana scorsa?» viene forzato `elenca_ricerche_web_concluse` prima della risposta del modello. Una domanda generica come «quando abbiamo cercato un ristorante online?» non viene classificata automaticamente come richiesta di elenco storico.
+- Lo strumento resta disponibile nella chat ordinaria e non viene aggiunto alla whitelist AFK. I risultati vengono filtrati per periodo soltanto sulla base delle date restituite; in assenza di voci nel periodo Isola deve dirlo, senza ricorrere a ricordi autobiografici o inventare titoli.
+- Verifiche statiche e test sintetici mirati su conclusione seguita da evento tardivo, conteggio pensieri, ordine cronologico dell'ultimo evento, formulazioni temporali, elenco completo e falso positivo su ricerca di ristorante. Non eseguiti test sul JSONL reale, runtime Windows/LM Studio o prove con la cronologia completa locale.
+
 ## Passaggio 270 — ricerca tematica affidabile nel Diario Visivo (01-01-2027)
 
 - `isola_conversazione.py` **0.5.84**: il trigger del conteggio non considera più la semplice menzione del Diario Visivo o di immagini archiviate; richiede un'intenzione numerica esplicita (quante/quanti, numero, totale, conta, in tutto, complessivamente). Le domande con relazione visiva esplicita, come «dove si vede un fiore», estraggono il soggetto e forzano `check_visual_memories(query_topic=...)` prima della risposta di Gemma4. Il risultato torna al normale ciclo conversazionale; le note e le osservazioni restano distinte e le analisi rinviate impediscono conclusioni negative sull'intero archivio.
