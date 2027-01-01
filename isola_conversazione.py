@@ -1699,8 +1699,8 @@ class Conversazione:
             ))
         )
         correzione_esplicita = bool(re.search(
-            r"\b(?:no|in realta|in realtà|ti correggo|hai sbagliato|"
-            r"non e|non è|sono invece|ti sbagli|non sono)\b",
+            r"\b(?:no|ti correggo|hai sbagliato|sono invece|ti sbagli|non sono)\b"
+            r"|\bin\s+realt[àa]|\bnon\s+[eè](?:\s|$)",
             testo, re.IGNORECASE,
         ))
         contesto_recente = " ".join(
