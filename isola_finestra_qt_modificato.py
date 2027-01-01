@@ -8786,6 +8786,8 @@ def avvia_applicazione(pezzi: dict, argv: Optional[list] = None) -> int:
         controllore,
         ricercatore_web=pezzi.get("ricercatore_web"),
         preferiti_web=pezzi.get("preferiti_web"),
+        llm=pezzi.get("llm"),
+        visione_web=pezzi.get("visione_web"),
     )      # installa i callback _mostra_*
     finestra.show()
 
