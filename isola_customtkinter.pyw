@@ -1732,7 +1732,10 @@ class CicloPonte:
                             for paragrafo in corpo_precedente.split("\n\n")
                             if normalizza(paragrafo)
                         }
-                        if aggiunta_normalizzata and aggiunta_normalizzata in paragrafi_esistenti:
+                        if aggiunta_normalizzata and (
+                            aggiunta_normalizzata == normalizza(corpo_precedente)
+                            or aggiunta_normalizzata in paragrafi_esistenti
+                        ):
                             return {
                                 "id": sid,
                                 "titolo": str((precedente.get("metadati") or {}).get("titolo") or proposta.get("titolo") or "Sensazione"),
