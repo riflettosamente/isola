@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.83
+version: 0.9.84
+
+0.9.84 — INIZIALIZZAZIONE ANTICIPATA DELLA MEMORIA WEB
+  web_memory viene inizializzata prima della selezione dei moduli prompt,
+  così il contesto Web facoltativo non causa UnboundLocalError.
 
 0.9.83 — PROMPT CONTESTUALI PER PENSIERI E GdP
   I pensieri inviano i moduli pertinenti; le operazioni del Giardino
@@ -5215,6 +5219,10 @@ class IsolaCognitiveEngine:
             else self.max_tokens
         )
 
+        web_memory = ""
+        if not richiesta_web and not web_context and random.random() < 0.25:
+            web_memory = self.get_websearch_memory()
+
         moduli_prompt = {"04"}
         if giardino_context:
             moduli_prompt.add("07")
@@ -5271,9 +5279,6 @@ class IsolaCognitiveEngine:
         actions_memory = ""
         if random.random() < 0.4:
             actions_memory = self.get_recent_actions_context()
-        web_memory = ""
-        if not richiesta_web and not web_context and random.random() < 0.25:
-            web_memory = self.get_websearch_memory()
         provenance["azione"] = "on" if actions_memory else "off"
         if web_memory:
             provenance["web"] = "on"
