@@ -1,8 +1,10 @@
-version: 4.193.0
+version: 4.194.0
 ISOLA — ANALISI DEL PROGETTO
-versione: 4.193.0 — 02-01-2027
+versione: 4.194.0 — 02-01-2027
 
 PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4
+
+Revisione correttiva 0.5.96: trigger Web per URL, preferiti/bookmark, meteo e richieste di aggiornamento; trigger visivi per nomi file immagine e follow-up sull'ultima immagine MemoryVision disponibile. Confine tra prefisso stabile e dati dinamici tramite marker interno strutturale, senza dipendenza dai titoli dei blocchi e senza errore bloccante se assente. Rimosso il filtro residuo per `seleziona_ritratto`. Corretti i byte del test BOM e aggiunti test mirati. File/versione: `isola_conversazione.py` 0.5.96; `test_prompt_selection.py` aggiornato. Verifica statica; non eseguiti `py_compile`, test automatici o runtime.
 
 La chat ordinaria non riceve più l'inventario dei ritratti, le istruzioni per la loro scelta o lo schema dello strumento seleziona_ritratto. La scansione dei file nella cartella volto è stata rimossa dal bootstrap conversazionale: la visualizzazione resta responsabilità locale di Qt. Il percorso Qt di fallback resta disponibile quando non riceve un marker avatar.
 
