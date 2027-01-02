@@ -4,7 +4,7 @@ version: 0.5.95
 
 0.5.95 — CONTESTO GEMMA4 SENZA INVENTARIO RITRATTI
   Esclude dal payload Gemma4 inventario, istruzioni e tool dei ritratti;
-  filtra strumenti Web/visivi per contesto e registra il peso dei blocchi.
+  filtra gli strumenti Web/visivi e antepone il prefisso statico ai dati variabili.
 
 0.5.93 — CONTINUITÀ E IDENTITÀ DELLE RICERCHE WEB
   La chat ordinaria consulta l'indice prima di avviare o riprendere;
