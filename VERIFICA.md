@@ -1,3 +1,11 @@
+## PASSAGGIO 300 — TAG AVATAR SENZA FALSO INDICATORE FALLBACK (02-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.14.4**: quando il matcher locale seleziona un ritratto specifico, la chat mostra le sole parole della risposta riconosciute nel nome del file. Rimosso l'indicatore tecnico `fallback`, che veniva aggiunto anche dopo una selezione riuscita e confondeva il significato dei TAG.
+- Il fallback tecnico resta uno stato interno di selezione e non viene presentato come parola riconosciuta. Non sono stati modificati il matcher, i criteri di selezione o il payload di Gemma4.
+- Correzione circoscritta al rendering dei TAG avatar.
+
+Verifica statica del codice aggiornato su `main`. Non eseguiti test automatici, py_compile o prove runtime.
+
 ## PASSAGGIO 299 — TAG AVATAR DALLA RISPOSTA, NON DAL FILENAME (02-01-2027)
 
 - `isola_finestra_qt_modificato.py` **1.14.3**: nel fallback locale, i TAG mostrati in chat sono ora le parole estratte dalla risposta di Isola che hanno effettivamente trovato corrispondenza nel nome del ritratto selezionato. Non vengono più sovrascritti con i cinque campi descrittivi letti dal nome del JPG.
