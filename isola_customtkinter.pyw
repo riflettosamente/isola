@@ -4318,6 +4318,9 @@ def costruisci(
             if time.monotonic() - _indice_ricerche_consultato_il > 120:
                 return ("Ricerca non avviata: consulta prima elenca_ricerche_web, "
                         "valuta le ricerche esistenti e poi riprova con il titolo breve scelto.")
+            if not str(titolo or "").strip():
+                return ("Ricerca non avviata: formula un titolo breve e specifico, "
+                        "distinto dalla motivazione, poi ripeti la chiamata.")
             ctrl = _controllore_ricerca_ref.get("value")
             if ctrl is None:
                 return "Ricerca Web non disponibile: Controllore non inizializzato."
