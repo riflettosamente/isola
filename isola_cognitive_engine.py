@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.80
+version: 0.9.81
+
+0.9.81 — APPUNTI SENZA RIPETIZIONI
+  Il prompt richiede un contributo realmente nuovo ed evita parafrasi ridondanti;
+  i candidati sono selezionati lessicalmente sull'intero registro attivo.
 
 0.9.80 — COERENZA TRA SALVATAGGIO E PUBBLICAZIONE DEL PENSIERO
   Se il salvataggio JSONL fallisce, il ciclo si arresta prima della
@@ -2177,8 +2181,12 @@ class IsolaCognitiveEngine:
             "associazioni o frammenti ancora incompleti. Non inventare esperienze, "
             "ricordi o sensazioni non presenti nei materiali. Puoi scegliere "
             "di creare una nuova scheda oppure aggiungere un frammento a una "
-            "scheda esistente soltanto se il suo contenuto conferma un legame reale. Le schede esistenti sono appunti personali: leggile prima di decidere se aggiungere un frammento. Se nessuna "
-            "scheda esistente è adatta, crea una nuova scheda. Non forzare "
+            "scheda esistente soltanto se il suo contenuto conferma un legame reale. Le schede esistenti sono appunti personali: leggile prima di decidere se aggiungere un frammento. "
+            "Non creare una nuova scheda per ripetere un'impressione, un titolo o un contenuto già conservato. "
+            "Non aggiungere una frase o un paragrafo già presente, anche se formulato quasi allo stesso modo; "
+            "un aggiornamento deve apportare un elemento nuovo e riconoscibile, non una parafrasi ridondante. "
+            "Se il materiale non aggiunge nulla, non inventare un'aggiunta per riempire il registro. "
+            "Se nessuna scheda esistente è adatta e l'appunto è davvero distinto, crea una nuova scheda. Non forzare "
             "collegamenti narrativi. Rispondi solo con JSON: "
             '{"modalita":"crea|aggiorna","sensazione_id":"ID esatto o vuoto",'
             '"titolo":"titolo breve","contenuto":"testo dell’appunto in prima persona",'
