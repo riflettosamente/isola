@@ -6,6 +6,9 @@ from pathlib import Path
 
 from isola_conversazione import (
     Conversazione,
+    _contesto_visivo_richiesto,
+    _contesto_web_richiesto,
+    _separa_contesto_dinamico,
     _aggiungi_istruzione_system,
     carica_prompt_da,
     seleziona_prompt_da,
@@ -67,10 +70,10 @@ class SelezionePromptTests(unittest.TestCase):
 
     def test_lettura_utf8_bom_e_utf16(self):
         (self.cartella / "09_utf8_bom.txt").write_bytes(
-            b"\\xef\\xbb\\xbf" + "TEST UTF8".encode("utf-8")
+            b"\xef\xbb\xbf" + "TEST UTF8".encode("utf-8")
         )
         (self.cartella / "10_utf16.txt").write_bytes(
-            b"\\xff\\xfe" + "TEST UTF16".encode("utf-16-le")
+            b"\xff\xfe" + "TEST UTF16".encode("utf-16-le")
         )
         esito = carica_prompt_da(self.cartella, forza=True)
         self.assertFalse(esito["errore"])
@@ -147,6 +150,29 @@ class SelezionePromptTests(unittest.TestCase):
         )
         secondo = seleziona_prompt_da(self.cartella, includi=("05",))
         self.assertIn("CASA AGGIORNATA", secondo["testo"])
+
+    def test_contesto_web_riconosce_url_preferiti_e_dati_aggiornati(self):
+        for testo in (
+            "Apri https://example.com/articolo",
+            "Cerca il mio bookmark salvato",
+            "Che tempo farà domani?",
+            "Quali sono le ultime novità?",
+        ):
+            self.assertTrue(_contesto_web_richiesto(testo), testo)
+
+    def test_contesto_visivo_riconosce_file_e_followup(self):
+        self.assertTrue(_contesto_visivo_richiesto("Guarda tramonto.jpg"))
+        self.assertTrue(_contesto_visivo_richiesto("Riguardala meglio", True))
+        self.assertFalse(_contesto_visivo_richiesto("Riguardala meglio", False))
+
+    def test_separazione_prompt_usa_marker_strutturale_senza_fallire(self):
+        marker = "\n\n[[ISOLA_CONTESTO_DINAMICO]]\n\n"
+        self.assertEqual(
+            _separa_contesto_dinamico("DNA stabile" + marker + "dato variabile"),
+            ("DNA stabile", "dato variabile"),
+        )
+        self.assertEqual(_separa_contesto_dinamico("DNA senza marker"), ("DNA senza marker", ""))
+
 
 
 if __name__ == "__main__":
