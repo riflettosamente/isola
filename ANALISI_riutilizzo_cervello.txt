@@ -1,3 +1,15 @@
+version: 4.197.0
+ISOLA — ANALISI DEL PROGETTO
+versione: 4.197.0 — 02-01-2027
+
+PASSAGGIO 297 — RIPRISTINO DELLE ULTIME BATTUTE ALL'AVVIO
+
+All'avvio della finestra Qt vengono recuperati da isola.db l'ultimo messaggio reale di Emi e l'ultimo di Isola. La query è limitata a un record per autore, esclude azioni e decisioni AFK e restituisce i due messaggi in ordine cronologico. La UI li mostra come fumetti ordinari, senza salvarli nuovamente e senza reinviarli a Gemma4. Nessuna migrazione o modifica alla cronologia conversazionale del modello.
+
+File/versioni: isola_memoria.py 0.3.11; isola_finestra_qt_modificato.py 1.14.2.
+
+Verifica statica del recupero SQL, dei filtri, dell'ordine temporale e del punto di inizializzazione UI. Non eseguiti test automatici, py_compile, UI o runtime Windows/Python 3.14/PySide6.
+
 version: 4.196.0
 ISOLA — ANALISI DEL PROGETTO
 versione: 4.196.0 — 02-01-2027
