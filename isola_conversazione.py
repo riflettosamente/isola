@@ -1,10 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.94
+version: 0.5.95
 
-0.5.94 — CARICAMENTO ROBUSTO DEI PROMPT E MESSAGGI SYSTEM
-  Gestisce BOM/UTF-16, scansione non leggibile e prefissi selettivi;
-  evita prompt vuoti e accorpa le istruzioni del turno nel system iniziale.
+0.5.95 — CONTESTO GEMMA4 SENZA INVENTARIO RITRATTI
+  Esclude dal payload Gemma4 inventario, istruzioni e tool dei ritratti;
+  filtra strumenti Web/visivi per contesto e registra il peso dei blocchi.
 
 0.5.93 — CONTINUITÀ E IDENTITÀ DELLE RICERCHE WEB
   La chat ordinaria consulta l'indice prima di avviare o riprendere;
@@ -412,7 +412,6 @@ from isola_memoria import DEFAULT_UPLOADS, Memoria
 # strumenti invece di rispondere.
 MAX_GIRI_STRUMENTI = 4
 TOOL_RICHIEDI_AZIONE = "richiedi_azione"
-TOOL_SELEZIONA_RITRATTO = "seleziona_ritratto"
 _MARCATORE_SILENZIO_RICONGIUNGIMENTO = "[[ISOLA_SILENZIO]]"
 _STRUMENTI_RICERCA_WEB_AFK = frozenset({
     "stato_ricerca_web", "elenca_ricerche_web", "riprendi_ricerca_web",
@@ -425,25 +424,6 @@ _STRUMENTI_RICERCA_WEB_AFK = frozenset({
 })
 
 LOGGER = logging.getLogger("isola.conversazione")
-
-@lru_cache(maxsize=8)
-def _inventario_ritratti_strutturato(nomi: tuple[str, ...]) -> str:
-    """Prepara una sola volta i dettagli dei parametri per ogni inventario."""
-    campi = ("occhi", "bocca", "mano", "oggetto", "azione", "capelli")
-    righe = []
-    for nome in nomi:
-        valori = {}
-        for segmento in Path(nome).stem.split("_"):
-            chiave, separatore, valore = segmento.partition("-")
-            if separatore and chiave.casefold() in campi:
-                valori[chiave.casefold()] = valore.replace("-", " ").strip()
-        dettagli = "; ".join(
-            f"{campo}={valori.get(campo, 'non specificato')}"
-            for campo in campi
-        )
-        righe.append(f"- {nome} | {dettagli}")
-    return "\n".join(righe)
-
 
 # --- AUDIT DEGLI STRUMENTI (isola_tool_audit.jsonl) ---
 # L'audit descrive la forma degli argomenti, non ne conserva i testi:
@@ -793,94 +773,6 @@ class Conversazione:
         """
         self._prompt_cache = carica_prompt_da(self.prompts_dir, forza=forza)
         return self._prompt_cache
-
-    def _istruzione_ritratto(
-        self, usa_strumento: bool = True, stato_corporeo: str = ""
-    ) -> str:
-        """Fornisce a Gemma4 l'inventario dei ritratti suddiviso per parametri."""
-        if usa_strumento and TOOL_SELEZIONA_RITRATTO in self.strumenti:
-            nomi = tuple(sorted(
-                {
-                    str(nome).strip()
-                    for nome in getattr(self, "ritratti_disponibili", [])
-                    if str(nome).strip()
-                },
-                key=str.casefold,
-            ))
-            inventario = _inventario_ritratti_strutturato(nomi) or "(inventario vuoto)"
-            precedente = str(
-                getattr(self, "ultimo_ritratto_selezionato", "") or ""
-            ).strip()
-            nota_precedente = (
-                f"Ultimo ritratto usato: {precedente}. Non ripeterlo per abitudine; "
-                "riutilizzalo soltanto se resta davvero il miglior abbinamento.\n"
-                if precedente else ""
-            )
-            stato_attuale = str(stato_corporeo or "").strip()
-            contesto_stato_avatar = (
-                "[Stato corporeo attuale, fonte verificata dal sistema]\n"
-                + stato_attuale
-                + "\n"
-                if stato_attuale else
-                "[Stato corporeo non verificabile: non rappresentare come attuale "
-                "alcuna azione fisica, oggetto o gesto non confermato.]\n"
-            )
-            return (
-                "\n\n[Selezione del ritratto: confronto dei parametri]\n"
-                "Rispondi naturalmente a Emi. Nella stessa generazione scegli "
-                "un solo file dall'inventario seguente e chiama seleziona_ritratto.\n"
-                "Valuta prima la scena attuale ricavandola dalle battute recenti "
-                "di Emi e Isola. Distingui sempre il soggetto (Emi, Isola o entrambi) "
-                "e la fase temporale: INTENZIONE/PROPOSTA, PREPARAZIONE, IN_CORSO, "
-                "CONCLUSA o NON_VERIFICABILE. Una proposta come 'andiamo a mangiare "
-                "un biscotto' è soltanto INTENZIONE: non mostrare biscotto, mano che "
-                "lo tiene o gesto del mangiare. L'azione fisica entra nel volto solo "
-                "quando risulta realmente iniziata da Isola; per le azioni condivise "
-                "considera Isola coinvolta solo se lo stato corporeo verificato la "
-                "registra. Se il soggetto è Emi, non attribuire il gesto a Isola. "
-                "PREPARAZIONE non equivale a consumo: mostra al massimo un gesto "
-                "preparatorio già documentato. CONCLUSA descrive il passato recente, "
-                "non un'azione ancora in corso. Lo stato corporeo verificato prevale "
-                "sulle intenzioni e sulle frasi narrative; se non conferma un'attività "
-                "fisica, scegli un ritratto senza l'oggetto o il gesto anticipato. "
-                "Non inventare che Isola abbia preso, raggiunto, toccato o mangiato "
-                "qualcosa solo perché è stato proposto.\n"
-                + contesto_stato_avatar
-                + "Confronta separatamente e insieme i cinque "
-                "parametri principali: OCCHI, BOCCA, MANO, OGGETTO, AZIONE. "
-                "Non lasciare che un sorriso o un'emozione determini da solo "
-                "l'intero ritratto. Un gesto esplicito, per esempio una mano "
-                "portata al mento, deve essere confrontato con il campo mano: "
-                "non scegliere mano-assente se la scena descrive chiaramente "
-                "quella mano. Il campo azione deve descrivere il gesto visibile "
-                "del momento, non un tratto astratto della personalità. "
-                "Per oggetto scegli presenza o assenza in base a ciò che è "
-                "effettivamente nella scena. Se un parametro non è sostenuto "
-                "dalla conversazione, non inventare un dettaglio. "
-                "CAPELLI è un parametro secondario: consideralo solo se la "
-                "conversazione fornisce un'evidenza pertinente.\n"
-                "Confronta i candidati dell'intero inventario, non fermarti al "
-                "primo e non usare sempre la stessa immagine. Scegli la "
-                "combinazione complessivamente più coerente con la scena, "
-                "privilegiando i parametri esplicitamente descritti. "
-                "Restituisci al tool il nome esatto del file, senza modificarlo, e compila "
-                "anche i cinque campi occhi, bocca, mano, oggetto e azione "
-                "con ciò che hai effettivamente interpretato dalla chat. "
-                "Questi cinque valori descrivono la scena conversazionale, "
-                "non copiare i valori del file scelto. Se un elemento non è "
-                "deducibile, scrivi esattamente 'non specificato'.\n"
-                + nota_precedente
-                + "[Inventario reale dei ritratti; ogni voce riporta i valori "
-                "estratti dal nome del file]\n"
-                + inventario
-            )
-        return (
-            "\n\n[Scelta del ritratto dopo la risposta completa]\n"
-            "Dopo il testo completo della risposta, emetti come ultimo "
-            "contenuto un solo marker [[ISOLA_AVATAR:parola1 parola2 parola3]] "
-            "con 3-6 parole-chiave visive concrete. Non aggiungere testo dopo "
-            "il marker e non inserirlo nel testo visibile."
-        )
 
     def _prompt_contestuali(
         self, testo: str, origine: str, solo_isola: bool,
@@ -1670,6 +1562,15 @@ class Conversazione:
             return out
 
         testo = (testo_utente or "").strip()
+        contesto_web = bool(re.search(
+            r"\b(web|ricerc|internet|online|fonte|sito|pagina|link|reddit|"
+            r"notizi|browser|biblioteca|preferit)\w*\b",
+            testo, re.IGNORECASE,
+        ))
+        contesto_visivo = bool(re.search(
+            r"\b(immagin|fotograf|foto|visiv|memoryvision|pixel)\w*\b",
+            testo, re.IGNORECASE,
+        ))
         if not testo and not solo_isola:
             out["motivo"] = "messaggio vuoto"
             return out
@@ -1781,7 +1682,7 @@ class Conversazione:
                 "compiacere o contraddire Emi. Non dire di aver ricontrollato "
                 "se non hai eseguito una nuova verifica."
             )
-        if not solo_isola:
+        if not solo_isola and contesto_web:
             system += (
                 "\n\n[Ricerche Web storiche] Quando Emi chiede l'elenco di tutte "
                 "le ricerche Web concluse o svolte, oppure quali ricerche hai concluso "
@@ -1802,7 +1703,7 @@ class Conversazione:
                 "il passato. Riprendi una ricerca soltanto se decidi davvero di "
                 "continuare l'esplorazione nel presente."
             )
-        if not solo_isola and "elenca_ricerche_web" in self.strumenti:
+        if not solo_isola and contesto_web and "elenca_ricerche_web" in self.strumenti:
             system += (
                 "\n\n[Continuità delle ricerche Web] Prima di avviare o riprendere "
                 "una ricerca in Biblioteca, consulta obbligatoriamente "
@@ -1891,16 +1792,6 @@ class Conversazione:
                 "effettivamente registrato, senza negare o riscrivere la scelta."
             )
 
-        # L'istruzione avatar va aggiunta soltanto ora: system_prompt() e'
-        # gia' stato completato con memoria, posizione e contesti del turno.
-        # In questo modo resta l'ultima istruzione nel system message inviato.
-        usa_strumento_ritratto = (
-            not solo_isola or origine == "report_afk"
-        )
-        system += self._istruzione_ritratto(
-            usa_strumento=usa_strumento_ritratto,
-            stato_corporeo=stato_corporeo,
-        )
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
             if origine == "report_afk":
@@ -1966,6 +1857,35 @@ class Conversazione:
             )
 
         strumenti = self._elenco_strumenti()
+        # Gli schemi Web e visivi entrano nel payload solo quando pertinenti.
+        nomi_ricerca_web = {
+            "stato_ricerca_web", "elenca_ricerche_web",
+            "elenca_ricerche_web_concluse", "cerca_ricerche_web",
+            "dettaglio_ricerca_web", "elenca_siti_preferiti_web",
+            "compila_metadati_sito_preferito_web", "aggiungi_sito_preferito_web",
+            "riprendi_ricerca_web", "aggiorna_pensieri_ricerca_web",
+            "inizia_ricerca_web", "cerca_in_ricerca_web",
+            "leggi_pagina_in_ricerca_web", "valuta_pagina_ricerca_web",
+            "osserva_immagine_in_ricerca_web", "concludi_ricerca_web",
+            "search_web", "read_web_page",
+        }
+        nomi_visivi = {
+            "check_visual_memories", "save_visual_note", "rename_visual_memory",
+            "controlla_nuove_immagini_memoryvision", "list_memory_images",
+            "count_memory_images", "identify_image", "visual_search",
+            "identify_reverse_image", "search_and_save_image",
+        }
+        if not solo_isola:
+            strumenti = [
+                schema for schema in strumenti
+                if (
+                    ((schema.get("function") or {}).get("name") not in nomi_ricerca_web
+                     or contesto_web)
+                    and ((schema.get("function") or {}).get("name") not in nomi_visivi
+                         or contesto_visivo)
+                    and (schema.get("function") or {}).get("name") != "seleziona_ritratto"
+                )
+            ]
         if solo_isola:
             if origine == "ricerca_web_afk":
                 strumenti = [
@@ -1973,14 +1893,8 @@ class Conversazione:
                     if (schema.get("function") or {}).get("name")
                     in _STRUMENTI_RICERCA_WEB_AFK
                 ]
-            elif origine == "report_afk" and strumenti:
-                # Il resoconto resta isolato dalla chat e dagli strumenti
-                # operativi: l'unica tool call ammessa è il metadato avatar.
-                strumenti = [
-                    schema for schema in strumenti
-                    if (schema.get("function") or {}).get("name")
-                    == TOOL_SELEZIONA_RITRATTO
-                ]
+            elif origine == "report_afk":
+                strumenti = []
             else:
                 strumenti = []
         elif not abilita_handoff_operativo and strumenti:
@@ -2015,15 +1929,25 @@ class Conversazione:
         if usa_strumenti:
             payload["tools"] = strumenti
 
+        tools_json = json.dumps(payload.get("tools") or [], ensure_ascii=False, separators=(",", ":"))
+        chars_storia = sum(len(str(m.get("content") or "")) for m in storia)
+        chars_system = len(system)
+        chars_tools = len(tools_json) if payload.get("tools") else 0
+        chars_totali = chars_system + chars_storia + chars_tools
+        LOGGER.info(
+            "CONTESTO GEMMA chat: system_chars=%d storia_n=%d storia_chars=%d "
+            "autobiografia_chars=%d tools_n=%d tools_chars=%d totale_chars=%d stima_token=%d",
+            chars_system, len(storia), chars_storia, len(autobiografia),
+            len(payload.get("tools") or []), chars_tools, chars_totali,
+            round(chars_totali / 3.3),
+        )
+
+
         # 3. UNA sola chiamata per giro, tramite il gestore unico.
         #    Con gli strumenti il turno puo' ripetere: il modello
         #    chiama, noi eseguiamo, poi chiediamo la risposta finale.
         esito = None
         contenuto = ""
-        file_ritratto_turno = ""
-        tag_chat_ritratto_turno: dict[str, str] = {}
-        fase_azione_ritratto = "non_verificabile"
-        soggetto_azione_ritratto = "non_verificabile"
         giri_strumenti = 0
         limite_giri_strumenti = (
             16 if origine == "ricerca_web_afk" else MAX_GIRI_STRUMENTI
@@ -2640,75 +2564,6 @@ class Conversazione:
                     in _STRUMENTI_RICERCA_WEB_AFK
                 ][:1]
 
-            # La selezione del ritratto è metadato terminale della stessa
-            # generazione. Non esegue un handler e non provoca un secondo
-            # turno LLM: file e interpretazione dei cinque parametri vengono
-            # passati alla UI come marker JSON, rimosso dal flusso visibile.
-            richieste_ritratto = [
-                richiesta for richiesta in richieste
-                if str((richiesta.get("function") or {}).get("name") or "")
-                == TOOL_SELEZIONA_RITRATTO
-            ]
-            if richieste_ritratto:
-                for richiesta_ritratto in richieste_ritratto:
-                    funzione_ritratto = richiesta_ritratto.get("function") or {}
-                    try:
-                        argomenti_ritratto = self._decodifica_argomenti_tool(
-                            funzione_ritratto.get("arguments")
-                        )
-                    except (json.JSONDecodeError, TypeError, ValueError):
-                        argomenti_ritratto = {}
-                    file_ritratto = str(
-                        argomenti_ritratto.get("file") or ""
-                    ).strip()
-                    campi_tag_ritratto = ("occhi", "bocca", "mano", "oggetto", "azione")
-                    tag_chat = {}
-                    for campo in campi_tag_ritratto:
-                        valore = str(argomenti_ritratto.get(campo) or "non specificato").strip()
-                        if not valore or len(valore) > 60 or any(ch in valore for ch in "\r\n]"):
-                            valore = "non specificato"
-                        tag_chat[campo] = valore
-                    fasi_azione = {"intenzione", "preparazione", "in_corso", "conclusa", "nessuna_azione_fisica", "non_verificabile"}
-                    soggetti_azione = {"isola", "emi", "entrambi", "nessuno", "non_verificabile"}
-                    fase_azione = str(argomenti_ritratto.get("fase_azione") or "non_verificabile").strip().lower()
-                    soggetto_azione = str(argomenti_ritratto.get("soggetto_azione") or "non_verificabile").strip().lower()
-                    if fase_azione not in fasi_azione:
-                        fase_azione = "non_verificabile"
-                    if soggetto_azione not in soggetti_azione:
-                        soggetto_azione = "non_verificabile"
-                    inventario_ritratti = {
-                        str(nome).strip()
-                        for nome in getattr(self, "ritratti_disponibili", [])
-                        if str(nome).strip()
-                    }
-                    if (
-                        file_ritratto
-                        and file_ritratto in inventario_ritratti
-                        and Path(file_ritratto).name == file_ritratto
-                        and Path(file_ritratto).suffix.lower()
-                        in {".jpg", ".jpeg", ".png"}
-                        and not any(carattere in file_ritratto for carattere in "\r\n]")
-                    ):
-                        file_ritratto_turno = file_ritratto
-                        tag_chat_ritratto_turno = tag_chat
-                        fase_azione_ritratto = fase_azione
-                        soggetto_azione_ritratto = soggetto_azione
-                        self.ultimo_ritratto_selezionato = file_ritratto
-                        LOGGER.info(
-                            "Nome file ritratto ricevuto da Gemma4: %s "
-                            "fase_azione=%s soggetto=%s",
-                            file_ritratto, fase_azione, soggetto_azione,
-                        )
-                    else:
-                        LOGGER.warning(
-                            "Tool seleziona_ritratto senza un nome file valido"
-                        )
-                richieste = [
-                    richiesta for richiesta in richieste
-                    if str((richiesta.get("function") or {}).get("name") or "")
-                    != TOOL_SELEZIONA_RITRATTO
-                ]
-
             # Porta operativa: la tool call è soltanto una richiesta di
             # valutazione. Non esegue handler né azioni; il Controllore
             # riceve il messaggio originale e lo sottopone al Pianificatore.
@@ -3053,20 +2908,6 @@ class Conversazione:
         else:
             out["motivo"] = "risposta vuota (turno non concluso)"
             return out
-
-        # Inoltra la selezione soltanto dopo l'eventuale ciclo di altri
-        # strumenti: un loro reset dello streaming non deve cancellarla.
-        if file_ritratto_turno and token_callback is not None:
-            payload_ritratto = json.dumps(
-                {
-                    "file": file_ritratto_turno,
-                    "tag_chat": tag_chat_ritratto_turno,
-                    "fase_azione": fase_azione_ritratto,
-                    "soggetto_azione": soggetto_azione_ritratto,
-                },
-                ensure_ascii=False, separators=(",", ":"),
-            )
-            token_callback("[[ISOLA_AVATAR_TOOL:" + payload_ritratto + "]]")
 
         contenuto = re.sub(
             r"\[\[ISOLA_AVATAR:[^\r\n]{1,240}\]\]\s*",
