@@ -10,10 +10,6 @@ File/versioni: isola_memoria.py 0.3.11; isola_finestra_qt_modificato.py 1.14.2.
 
 Verifica statica del recupero SQL, dei filtri, dell'ordine temporale e del punto di inizializzazione UI. Non eseguiti test automatici, py_compile, UI o runtime Windows/Python 3.14/PySide6.
 
-version: 4.196.0
-ISOLA — ANALISI DEL PROGETTO
-versione: 4.196.0 — 02-01-2027
-
 PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4
 
 Revisione correttiva 0.5.98: il test locale ha mostrato che il pattern `riguard[ae]?` non riconosceva «riguardala» perché il confine di parola cadeva prima del suffisso pronominale. Il pattern è stato esteso alle forme flesse (`riguard\w*`). Aggiornato `test_prompt_selection.py` alla versione 1.0.2 con versione attesa 0.5.98. La correzione attende nuova verifica locale. Analisi 4.196.0.
