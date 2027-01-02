@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.90
+version: 0.5.91
+
+0.5.91 — CONSAPEVOLEZZA DELLA POSIZIONE E DELL'ATTIVITÀ PRECEDENTE
+  Prima della risposta il prompt chiarisce come leggere posizione, attività
+  corrente, sospensione e ultimo obiettivo concluso o interrotto.
 
 0.5.90 — STATO TEMPORALE DELL'AZIONE NELLA SCELTA AVATAR
   La selezione riceve lo snapshot corporeo verificato e distingue intenzione,
@@ -829,12 +833,18 @@ class Conversazione:
                 base += (
                     "\n\n[Registro delle azioni: fonte verificata dal motore]\n"
                     + registro
-                    + "\nRegola: dichiara un'azione come compiuta SOLO se il "
-                    "registro riporta per la richiesta pertinente un episodio "
-                    "COMPLETATO. IN_CORSO significa che non e' ancora conclusa; "
-                    "ANNULLATO significa che non e' stata completata; se non "
-                    "esiste un episodio corrispondente, non affermare di averla "
-                    "eseguita. Distingui sempre intenzioni, piani e fatti."
+                    + "\nPrima di rispondere, considera la posizione fisica "
+                    "attuale e ricostruisci da questo registro l'attività "
+                    "immediatamente precedente. IN_CORSO indica un'attività "
+                    "ancora attiva; SOSPESA indica un'attività autonoma messa "
+                    "in pausa per la conversazione, che non sta avanzando; "
+                    "COMPLETATO indica un'attività conclusa; ANNULLATO, "
+                    "INTERROTTA o NON_AVVIATO non indicano un'attività "
+                    "completata. I resoconti archiviati possono riportare "
+                    "l'obiettivo anche dopo la fine dell'episodio. Non "
+                    "trasformare un'attività storica in un'attività attuale, "
+                    "non presumere che sia ripresa e non inventare dettagli "
+                    "mancanti. Distingui sempre intenzioni, piani e fatti."
                     "\nIMPORTANTE: questo registro e' CONTESTO OPERATIVO "
                     "INTERNO. Non e' un messaggio tuo ne' di Emi, non e' "
                     "parte della conversazione: non mostrarlo, non citarlo e "
