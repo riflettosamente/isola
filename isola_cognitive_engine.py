@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.81
+version: 0.9.82
+
+0.9.82 — STATO CORPOREO COMPLETO NEI PENSIERI
+  I pensieri ricevono anche l'attività corporea attualmente registrata,
+  oltre alla posizione e all'eventuale stato di quiete.
 
 0.9.81 — APPUNTI SENZA RIPETIZIONI
   Il prompt richiede un contributo realmente nuovo ed evita parafrasi ridondanti;
@@ -4871,9 +4875,22 @@ class IsolaCognitiveEngine:
         if etichetta.lower() not in valide:
             return POSIZIONE_SCONOSCIUTA
         parti = [f"Isola si trova in {etichetta}."]
+        attivita = re.search(
+            r"(Attività corporea in corso \[(?:individuale|contatto|reciproca|condivisa)\] "
+            r"\((?:Emi(?:, Isola)?|Isola)\): [^.]*\.)",
+            testo,
+        )
+        interazione_legacy = re.search(
+            r"(Interazione fisica in corso: [^.]*\.)", testo
+        )
         stato = re.search(r"(Non sta compiendo[^.]*\.)", testo)
-        if stato:
-            parti.append(stato.group(1).strip())
+        frase_attivita = (
+            attivita.group(1).strip() if attivita
+            else interazione_legacy.group(1).strip() if interazione_legacy
+            else stato.group(1).strip() if stato
+            else "Nessuna attività corporea in corso."
+        )
+        parti.append(frase_attivita)
         return " ".join(parti)
 
     # =================================================================
