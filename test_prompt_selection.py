@@ -1,4 +1,7 @@
-"""Test mirati per la selezione contestuale dei prompt di Isola."""
+"""Test mirati per la selezione contestuale dei prompt di Isola.
+
+Versione verificata di isola_conversazione.py: 0.5.97.
+"""
 
 import tempfile
 import unittest
