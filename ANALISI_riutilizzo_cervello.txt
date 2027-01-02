@@ -1,6 +1,6 @@
-version: 4.187.0
+version: 4.188.0
 ISOLA — ANALISI DEL PROGETTO
-versione: 4.187.0 — 02-01-2027
+versione: 4.188.0 — 02-01-2027
 
 PASSAGGIO 289 — DEDUPLICAZIONE DELLE SENSAZIONI
 
@@ -6503,3 +6503,16 @@ Il contesto chat conserva ora l'obiettivo dei resoconti terminali, distingue esp
 File/versioni: isola_controllore.py 1.8.48; isola_conversazione.py 0.5.91; isola_cognitive_engine.py 0.9.82; isola_customtkinter.pyw 1.10.0.
 
 Nessun nuovo registro persistente. Gli episodi in RAM non vengono serializzati e quindi non sono recuperati dopo un riavvio; la lettura EPUB autonoma resta non implementata. Verifica statica dei blocchi, delle sostituzioni, dei riferimenti e delle versioni. Non eseguiti py_compile, test automatici, test con archivi runtime, UI o runtime Windows/PySide6/LM Studio.
+
+
+PASSAGGIO 291 — SELEZIONE CONTESTUALE DEI PROMPT E RIDUZIONE DEI TOKEN
+
+La composizione del system prompt non concatena più automaticamente tutti i moduli specializzati. Il loader condiviso conserva in cache i contenuti dei singoli file .txt e li restituisce secondo la firma della cartella; aggiunte, rimozioni o modifiche invalidano la cache. La cache evita letture ripetute da disco, mentre la selezione riduce il testo effettivamente inviato a Gemma4.
+
+Il DNA base mantiene i prompt fondativi e tutti i file non classificati come moduli opzionali. Il prompt 04 (Statuto di integrità e autonomia) resta sempre presente. I moduli 03 (strumenti e percezione), 05 (casa) e 07 (Giardino delle Possibilità) vengono aggiunti soltanto quando il contesto operativo li rende pertinenti. La chat usa origine, contenuto della richiesta e stato corporeo per scegliere gli extra; mantiene sempre una regola spaziale essenziale e breve, mentre la descrizione completa della casa entra solo nelle richieste domestiche o corporee. I pensieri autonomi applicano la stessa selezione e riutilizzano lo snapshot corporeo. Le chiamate specializzate del Giardino ricevono 04 e 07; l'impressione personale derivata da un'immagine riceve anche 03. L'interprete semantico interno riceve 04.
+
+I file originali 01, 02, 03, 04, 05, 06 e 07 non vengono riscritti o riorganizzati. La selezione è basata sui prefissi dei nomi già presenti; i moduli non riconosciuti restano nel DNA base per compatibilità con eventuali estensioni future. I log riportano soltanto numero di file, moduli selezionati e caratteri, mai il contenuto privato dei prompt. Il gestore LLM registra ora prompt_tokens, completion_tokens e total_tokens per richieste streaming e non-streaming, a tutte le priorità, rendendo misurabile anche il costo di pensieri e chiamate specializzate.
+
+File/versioni: isola_conversazione.py 0.5.92; isola_cognitive_engine.py 0.9.83; isola_llm.py 0.2.4; aggiunto test_prompt_selection.py.
+
+La verifica statica conferma la selezione dei moduli, l'inclusione dello Statuto nei percorsi chat, pensiero e GdP, e l'inclusione del prompt GdP nelle chiamate narrative specializzate. Sono stati aggiunti test automatici per DNA base, selezione dei moduli e invalidazione della cache, ma non sono stati eseguiti. Non eseguiti py_compile, test automatici, benchmark token o runtime Windows/Python 3.14/LM Studio. Il risparmio effettivo dovrà essere misurato confrontando prompt_tokens restituiti dal server prima e dopo l'aggiornamento.

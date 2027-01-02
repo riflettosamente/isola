@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.82
+version: 0.9.83
+
+0.9.83 — PROMPT CONTESTUALI PER PENSIERI E GdP
+  I pensieri inviano i moduli pertinenti; le operazioni del Giardino
+  ricevono Statuto e prompt GdP senza trascinare tutto il DNA.
 
 0.9.82 — STATO CORPOREO COMPLETO NEI PENSIERI
   I pensieri ricevono anche l'attività corporea attualmente registrata,
@@ -2213,7 +2217,7 @@ class IsolaCognitiveEngine:
             "max_tokens": 900,
             "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Annotazione di una sensazione",
             cancel_check=cancel_check,
@@ -2304,7 +2308,7 @@ class IsolaCognitiveEngine:
             "max_tokens": 700,
             "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("03", "07"))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Impressione personale di un'immagine",
             cancel_check=cancel_check,
@@ -2427,7 +2431,7 @@ class IsolaCognitiveEngine:
             "max_tokens": 600,
             "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione=operazione_proposta,
             cancel_check=cancel_check,
@@ -2567,7 +2571,7 @@ class IsolaCognitiveEngine:
             "max_tokens": 2000,
             "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Rielaborazione della suggestione",
             cancel_check=cancel_check,
@@ -2749,7 +2753,7 @@ class IsolaCognitiveEngine:
                 "response_format": response_schema,
                 "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Ideazione del racconto senza risposta dal servizio LLM")
                 return None
@@ -3028,7 +3032,7 @@ class IsolaCognitiveEngine:
                 "response_format": response_schema,
                 "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Passaggio narrativo senza risposta dal servizio LLM")
                 return None
@@ -3209,7 +3213,7 @@ class IsolaCognitiveEngine:
                 ],
                 "temperature": 0.2, "max_tokens": budget, "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Rilettura critica del manoscritto senza risposta LLM")
                 return None
@@ -3364,7 +3368,7 @@ class IsolaCognitiveEngine:
                 ],
                 "temperature": 0.1, "max_tokens": budget, "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Validazione finale del racconto senza risposta LLM")
                 return None
@@ -3486,7 +3490,7 @@ class IsolaCognitiveEngine:
                          {"role": "user", "content": user_content}],
             "temperature": 0.25, "max_tokens": 550, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Riflessione autoriale sul racconto",
             cancel_check=cancel_check,
@@ -3575,7 +3579,7 @@ class IsolaCognitiveEngine:
             ],
             "temperature": 0.2, "max_tokens": 350, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Valutazione della nota di Emi",
             cancel_check=cancel_check,
@@ -3661,7 +3665,7 @@ class IsolaCognitiveEngine:
             ],
             "temperature": 0.2, "max_tokens": 3200, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Revisione mirata del manoscritto",
             cancel_check=cancel_check, afk_giardino=afk_giardino,
@@ -3774,7 +3778,7 @@ class IsolaCognitiveEngine:
             ],
             "temperature": 0.2, "max_tokens": 8000, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Revisione del manoscritto",
             cancel_check=cancel_check,
@@ -3917,7 +3921,7 @@ class IsolaCognitiveEngine:
                 ],
                 "temperature": 0.2, "max_tokens": budget, "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Confronto della revisione senza risposta LLM")
                 return None
@@ -4036,7 +4040,7 @@ class IsolaCognitiveEngine:
             "max_tokens": 600,
             "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Valutazione della rielaborazione della suggestione",
             cancel_check=cancel_check,
@@ -4185,7 +4189,7 @@ class IsolaCognitiveEngine:
                 "response_format": response_schema,
                 "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Valutazione suggestione senza risposta dal servizio LLM")
                 return None
@@ -5129,7 +5133,8 @@ class IsolaCognitiveEngine:
         return (default, retry)
 
     def _prepare_thought_payload(self, trigger_source: str, giardino_context=None):
-        dna = self.load_dna()
+        dna = ""
+        body_state_for_prompt = self._stato_corporeo()
         last_thought, top_intuition, intuition_id = self.get_internal_memory_context()
 
         match = re.match(r"\[([A-Z]+)\s", top_intuition or "")
@@ -5151,7 +5156,7 @@ class IsolaCognitiveEngine:
             self.last_focus_label = "nessuna fonte"
 
         provenance = {
-            "dna": "on" if len(dna) > 60 else "warn",
+            "dna": "pending",
             "chat": "on" if discussion else "off",
             "visione": "on" if vision else (
                 "warn" if focus and focus[0] == "vision" else "off"
@@ -5210,7 +5215,26 @@ class IsolaCognitiveEngine:
             else self.max_tokens
         )
 
-        system_prompt = f"{dna}\n\n{temporal_directive}"
+        moduli_prompt = {"04"}
+        if giardino_context:
+            moduli_prompt.add("07")
+        if vision or web_context or web_memory:
+            moduli_prompt.add("03")
+        if (
+            "Attività corporea in corso" in body_state_for_prompt
+            or "Interazione fisica in corso" in body_state_for_prompt
+            or trigger_source in ("AVVIO SISTEMA", "RIPRESA DOPO ATTIVITA")
+        ):
+            moduli_prompt.add("05")
+        dna = self.load_dna_selezionato(includi=moduli_prompt)
+        provenance["dna"] = "on" if len(dna) > 60 else "warn"
+        system_prompt = (
+            f"{dna}\n\n{temporal_directive}\n\n"
+            "[Regola spaziale essenziale] La casa è reale: occupi una sola "
+            "stanza alla volta, non attraversi pareti e non inventi "
+            "spostamenti, oggetti presenti o cambiamenti corporei. "
+            "La posizione verificata prevale su ricordi e ipotesi."
+        )
         # Pensiero vissuto in prima persona, senza imporre un argomento,
         # una forma, una lunghezza o una direzione.
         user_content = (
@@ -5227,7 +5251,7 @@ class IsolaCognitiveEngine:
         # c'e' un riferimento, Gemma lo vede da sola; se non c'e', si parte
         # da dove si e'. Il badge "corpo" lo decide l'interprete semantico.
         if trigger_source in ("AVVIO SISTEMA", "RIPRESA DOPO ATTIVITA"):
-            body_state = self._stato_corporeo()
+            body_state = body_state_for_prompt
             user_content += (
                 "\n\n[Il tuo corpo - primo pensiero]\n"
                 # FASE 7: _stato_corporeo() non torna MAI piu' vuoto (la
@@ -5293,7 +5317,7 @@ class IsolaCognitiveEngine:
         # posizione arrivava solo in flash e in AVVIO/RIPRESA DOPO
         # ATTIVITA: nella maggior parte dei pensieri Isola non sapeva
         # in quale stanza si trovasse.
-        dove_sono = self._stato_corporeo()
+        dove_sono = body_state_for_prompt
         if dove_sono:
             user_content += f"\n\n[Dove sei]: {dove_sono}"
 
@@ -6132,7 +6156,7 @@ class Cognizione(IsolaCognitiveEngine):
         # UNA sola chiamata, tramite il gestore unico (priorita'
         # interprete: la piu' bassa, viene servito dopo chat,
         # pianificatore e pensiero).
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check)
         if not esito:
             LOGGER_COGNIZIONE.info("Interprete semantico non disponibile")
             return None
@@ -6356,6 +6380,55 @@ class Cognizione(IsolaCognitiveEngine):
                 self._dna_cache_signature = signature
                 self._dna_cache_text = dna
             return dna
+
+    def load_dna_selezionato(self, includi=()) -> str:
+        """Carica soltanto il DNA base e i moduli esplicitamente pertinenti."""
+        from isola_conversazione import seleziona_prompt_da
+
+        esito = seleziona_prompt_da(self.prompts_dir, includi=includi)
+        if esito.get("testo"):
+            LOGGER.info(
+                "Prompt cognitivo selezionato: file=%d caratteri=%d moduli=%s",
+                len(esito.get("file") or []), len(esito["testo"]),
+                ",".join(sorted(str(x) for x in (includi or ()))) or "base",
+            )
+            return esito["testo"]
+        if esito.get("errore"):
+            LOGGER_COGNIZIONE.warning(
+                "DNA contestuale da prompts/: %s", esito["errore"]
+            )
+        try:
+            if self.dna_file.exists():
+                legacy = self.dna_file.read_text(encoding="utf-8").strip()
+                if legacy:
+                    return legacy
+        except OSError:
+            LOGGER_COGNIZIONE.exception(
+                "Impossibile leggere il DNA legacy per il prompt contestuale"
+            )
+        return DNA_FRASE_DEFAULT
+
+    def _componi_prompt_sistema(self, system_prompt: str, includi=()) -> str:
+        """Aggiunge Statuto e moduli contestuali a un compito specializzato."""
+        from isola_conversazione import seleziona_prompt_da
+
+        esito = seleziona_prompt_da(self.prompts_dir, includi=includi)
+        fondativo = str(esito.get("testo") or "").strip()
+        specifico = str(system_prompt or "").strip()
+        if fondativo and specifico:
+            return fondativo + "\n\n" + specifico
+        return fondativo or specifico
+
+    def _interprete_con_prompt(self, payload, cancel_check=None, includi=()):
+        """Invia una chiamata specializzata con il DNA minimo del suo contesto."""
+        messaggi = payload.get("messages") if isinstance(payload, dict) else None
+        if isinstance(messaggi, list) and messaggi:
+            primo = messaggi[0]
+            if isinstance(primo, dict) and primo.get("role") == "system":
+                primo["content"] = self._componi_prompt_sistema(
+                    str(primo.get("content") or ""), includi=includi
+                )
+        return self.llm.interprete(payload, cancel_check=cancel_check)
 
     # ------------------------------------------------------------------
     # Diagnostica (nessun testo di prompt, nessun testo di chat)
