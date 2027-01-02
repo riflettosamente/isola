@@ -2198,7 +2198,7 @@ class Controllore:
         episodio = getattr(self.azioni, "episode", None) if self.azioni else None
         if isinstance(episodio, dict):
             stato = str(episodio.get("status") or "SCONOSCIUTO")
-            if stato == "IN_CORSO" and bool(getattr(self, "_sospeso", False)):
+            if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI") and bool(getattr(self, "_sospeso", False)):
                 stato = "SOSPESA"
             richiesta = str(episodio.get("richiesta") or "").strip()
             obiettivo = str(episodio.get("goal") or "").strip()
@@ -2207,7 +2207,7 @@ class Controllore:
             completati = indice
             totale_noto = len(piano)
             if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI", "SOSPESA",
-                         "COMPLETATO", "ANNULLATO"):
+                         "COMPLETATO", "ANNULLATO", "INTERROTTA"):
                 etichetta = (
                     "ATTIVITÀ SOSPESA" if stato == "SOSPESA"
                     else "EPISODIO ATTUALE"
