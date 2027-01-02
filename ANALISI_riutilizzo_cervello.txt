@@ -1,3 +1,16 @@
+PASSAGGIO 298 — COMPLETEZZA DELLE TRACCE DUBBIO (02-01-2027)
+
+Il percorso di interpretazione dei pensieri è stato corretto in due punti. Il contesto inviato all'interprete semantico passa da 800 a 4000 caratteri, riducendo il rischio che una domanda sviluppata nella parte successiva del pensiero resti fuori dal payload. Il prompt richiede che ogni dubbio sia una formulazione compiuta, comprensibile autonomamente e fedele all'incertezza originale, senza ellissi o frasi sospese.
+
+È stato introdotto _is_complete_doubt(), distinto dal validatore permissivo dei desideri. Richiede almeno quattro parole, una punteggiatura conclusiva, nessuna ellissi e non ammette finali che lasciano la frase sintatticamente sospesa. Il controllo viene applicato sia al risultato dell'interprete sia al confine di persistenza in _save_or_consolidate_intuition(), così un dato incompleto non può essere inserito né consolidato come DUBBIO. I validatori di intuizioni e desideri restano separati e invariati.
+
+Aggiunto test_doubt_validation.py 1.0.0 con casi di domanda completa, incertezza dichiarativa completa, ellissi ASCII/Unicode, frase senza conclusione, finale sospeso e testo troppo breve. Nessuna migrazione o riscrittura dei dubbi già presenti nell'archivio. Nessuna modifica Qt.
+
+File/versione: isola_cognitive_engine.py 0.9.86; test_doubt_validation.py 1.0.0.
+
+Verifica statica delle sostituzioni e dei punti di validazione. Non eseguiti py_compile, test automatici, prove con Gemma4 reale o runtime Windows/Python 3.14/LM Studio.
+
+
 version: 4.197.0
 ISOLA — ANALISI DEL PROGETTO
 versione: 4.197.0 — 02-01-2027
