@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.10.2
+version: 1.10.3
+
+1.10.3 — DNA FONDATIVO ISOLATO PER IL PIANIFICATORE
+  Il Pianificatore riusa la cache condivisa ma riceve soltanto i prompt
+  fondativi, senza i moduli contestuali 03, 05 e 07.
 
 1.10.2 — INTERRUZIONI WEB NON PIÙ REGISTRATE COME CONCLUSIONI
   Le chiusure imposte dal runtime usano RICERCA_INTERROTTA;
@@ -4994,9 +4998,14 @@ def costruisci(
         try:
             # Riutilizza esattamente il testo già caricato e messo in cache
             # dalla Conversazione: il Pianificatore non rilegge i prompt.
-            identita = str(
-                conversazione.carica_prompt().get("testo") or ""
-            ).strip()
+            from isola_conversazione import seleziona_prompt_da
+            selezione_planner = seleziona_prompt_da(conversazione.prompts_dir)
+            if selezione_planner.get("errore"):
+                raise RuntimeError(
+                    "Prompt fondativi non disponibili per il Pianificatore: "
+                    + str(selezione_planner["errore"])
+                )
+            identita = str(selezione_planner.get("testo") or "").strip()
             charter = ""
             # Fallback storico soltanto se il caricamento condiviso è vuoto.
             if not identita:
