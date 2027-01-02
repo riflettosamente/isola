@@ -1,6 +1,6 @@
-version: 4.188.0
+version: 4.189.0
 ISOLA — ANALISI DEL PROGETTO
-versione: 4.188.0 — 02-01-2027
+versione: 4.189.0 — 02-01-2027
 
 PASSAGGIO 289 — DEDUPLICAZIONE DELLE SENSAZIONI
 
@@ -6516,3 +6516,16 @@ I file originali 01, 02, 03, 04, 05, 06 e 07 non vengono riscritti o riorganizza
 File/versioni: isola_conversazione.py 0.5.92; isola_cognitive_engine.py 0.9.83; isola_llm.py 0.2.4; aggiunto test_prompt_selection.py.
 
 La verifica statica conferma la selezione dei moduli, l'inclusione dello Statuto nei percorsi chat, pensiero e GdP, e l'inclusione del prompt GdP nelle chiamate narrative specializzate. Sono stati aggiunti test automatici per DNA base, selezione dei moduli e invalidazione della cache, ma non sono stati eseguiti. Non eseguiti py_compile, test automatici, benchmark token o runtime Windows/Python 3.14/LM Studio. Il risparmio effettivo dovrà essere misurato confrontando prompt_tokens restituiti dal server prima e dopo l'aggiornamento.
+
+
+PASSAGGIO 292 — CONTINUITÀ E TITOLI SINTETICI DELLE RICERCHE WEB
+
+Il titolo della ricerca è ora un campo persistente distinto dalla motivazione iniziale. Gemma4 lo propone all'avvio in forma breve e riconoscibile; il testo completo della motivazione resta invariato. Il titolo viene registrato nell'evento di avvio, ricostruito dagli eventi e mantenuto nelle sessioni successive collegate allo stesso ricerca_id. Gli archivi precedenti non vengono migrati: in assenza del nuovo campo la UI mostra la motivazione iniziale come fallback.
+
+Prima di avviare o riprendere una ricerca, gli strumenti richiedono una consultazione recente dell'indice. Il wrapper tecnico accetta l'avvio o la ripresa soltanto se elenca_ricerche_web è stato chiamato negli ultimi 120 secondi; il controllo viene consumato quando la sessione viene aperta. Le istruzioni sono presenti anche nella chat ordinaria, non soltanto nel percorso AFK. I messaggi degli strumenti Web generici indirizzano al percorso dedicato e alla scelta tra ripresa e nuova ricerca.
+
+La UI mostra il titolo persistente nel banner e nella tendina, usa l'ultimo aggiornamento per la data, ricalcola la firma quando cambiano stato/titolo/data e non elenca due volte la ricerca che è già mostrata come Attuale. Il tooltip mantiene accessibile la motivazione completa. Non vengono introdotti matching automatici per somiglianza né nuove strutture di archivio.
+
+File/versioni: isola_ricercatore.py 0.1.23; isola_customtkinter.pyw 1.10.1; isola_conversazione.py 0.5.93; isola_finestra_qt_modificato.py 1.14.1.
+
+Verifica statica dei percorsi di creazione/ripresa, persistenza e ricostruzione del titolo, selezione UI, aggiornamento dello storico e controllo temporale dell'indice. Non eseguiti py_compile, test automatici, prove su archivi runtime, UI o runtime Windows/Python 3.14/PySide6/LM Studio.
