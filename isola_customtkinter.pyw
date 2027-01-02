@@ -1,6 +1,11 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.10.1
+version: 1.10.2
+
+1.10.2 — INTERRUZIONI WEB NON PIÙ REGISTRATE COME CONCLUSIONI
+  Le chiusure imposte dal runtime usano RICERCA_INTERROTTA;
+  soltanto la conclusione esplicita di Isola produce CONCLUSA.
+
 
 1.10.1 — CONTINUITÀ E TITOLI DELLE RICERCHE WEB
   Richiede una consultazione recente dell'indice prima di avviare o riprendere;
@@ -3486,7 +3491,7 @@ class CicloPonte:
                             if self._emi_attivo():
                                 stato_finale = "attività interrotta"
                                 if stato_ricerca.get("stato") == "IN_CORSO":
-                                    ricercatore.concludi(
+                                    ricercatore.interrompi(
                                         "Interrotta perché Emi è tornato."
                                     )
                                 return
@@ -3495,7 +3500,7 @@ class CicloPonte:
                                 and stato_ricerca.get("ultimo_evento") == "RICERCA_CONCLUSA"
                             )
                             if stato_ricerca.get("stato") == "IN_CORSO":
-                                ricercatore.concludi(
+                                ricercatore.interrompi(
                                     "Sessione chiusa dal runtime senza conclusione esplicita di Isola."
                                 )
                                 stato_finale = "ricerca terminata senza conclusione esplicita"
@@ -3524,7 +3529,7 @@ class CicloPonte:
                             ):
                                 try:
                                     if stato_ricerca.get("stato") == "IN_CORSO":
-                                        ricercatore.concludi(
+                                        ricercatore.interrompi(
                                             "Sessione interrotta prima della conclusione."
                                         )
                                 finally:
