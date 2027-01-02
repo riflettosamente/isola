@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.14.2
+version: 1.14.3
+
+1.14.3 — TAG AVATAR DISTINTI DAL NOME FILE
+  Nel fallback locale mostra le parole della risposta che hanno determinato
+  il ritratto, senza sostituirle con i metadati del JPG.
 
 1.14.2 — RIPRISTINO DEL FILO DELLA CHAT ALL'AVVIO
   Mostra le ultime battute di Emi e Isola senza riscriverle nel database
@@ -2332,9 +2336,9 @@ class FinestraQt(QMainWindow):
                 and percorso_fallback.stem.casefold() != "base"
             ):
                 self._avatar_selezionato_turno = percorso_fallback.name
-                tag_fallback = self._tag_avatar_da_nome_file(
-                    percorso_fallback.name
-                )
+                # Conserva i termini estratti dalla risposta e riconosciuti
+                # nel candidato: non sostituirli con i TAG del filename.
+                tag_fallback = list(self._avatar_tag_riconosciuti)
                 self._avatar_tag_chat_turno = list(tag_fallback)
                 fumetto_corrente = self._fumetto_stream
                 avatar_corrente = (
@@ -6850,7 +6854,16 @@ class FinestraQt(QMainWindow):
                 voce for voce in pari
                 if voce[5].name.casefold() == scelto.name.casefold()
             ) if len(pari) > 1 else classifiche[0]
-            termini_riconosciuti = sorted(voce_scelta[7])
+            # Espone le parole effettivamente estratte dalla risposta che
+            # hanno trovato riscontro nel nome del file selezionato. I TAG
+            # descrittivi del JPG restano consultabili dal nome file stesso.
+            termini_riconosciuti = sorted({
+                termine for termine in termini
+                if any(
+                    termine == candidato or radice(termine) == radice(candidato)
+                    for candidato in voce_scelta[6]
+                )
+            })
             self._avatar_tag_riconosciuti = termini_riconosciuti
             self._avatar_ultimi_tag = list(termini_riconosciuti)
             self._avatar_ultimo_file_tag = scelto.name
@@ -6947,7 +6960,7 @@ class FinestraQt(QMainWindow):
     @staticmethod
     def _riempi_tag_avatar(layout: QVBoxLayout, termini: list,
                            fallback: bool = False) -> None:
-        """Mostra i valori interpretati da Gemma4 nella conversazione."""
+        """Mostra i termini della risposta associati al ritratto selezionato."""
         while layout.count():
             elemento = layout.takeAt(0)
             widget = elemento.widget() if elemento is not None else None
@@ -6993,7 +7006,7 @@ class FinestraQt(QMainWindow):
         )
         layout.addWidget(nome)
 
-        origine_tag = QLabel("CHAT · INTERPRETAZIONE GEMMA4")
+        origine_tag = QLabel("CHAT · PAROLE RICONOSCIUTE")
         origine_tag.setObjectName("avatar_tag_origine")
         origine_tag.setStyleSheet(
             f"color: {QT_VERDE}; font-size: 9px; "
