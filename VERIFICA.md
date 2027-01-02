@@ -1,5 +1,11 @@
 ## PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4 (02-01-2027)
 
+### Revisione correttiva — 0.5.98
+
+- Corretto il riconoscimento del follow-up «riguardala meglio»: il pattern ora accetta le forme flesse del verbo, non soltanto la radice isolata.
+- Aggiornato `test_prompt_selection.py` alla versione **1.0.2**, con versione attesa **0.5.98**. La verifica locale precedente aveva rilevato 13 test superati e un test fallito; la correzione è in attesa di nuova esecuzione sul PC.
+- Versione `isola_conversazione.py` **0.5.98**.
+
 ### Revisione correttiva — 0.5.97
 
 - Ultima verifica del follow-up: aggiunto il riconoscimento esplicito di «riguardala» nel collegamento con l'ultima immagine MemoryVision. Il flag visivo resta quindi attivo anche per questo caso e gli strumenti visivi non vengono filtrati dal payload.
