@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.14.3
+version: 1.14.4
+
+1.14.4 — RIMOZIONE DEL FALSO TAG FALLBACK
+  Un ritratto scelto dal matcher locale mostra soltanto le parole riconosciute
+  nella risposta; non aggiunge il tag tecnico «fallback».
 
 1.14.3 — TAG AVATAR DISTINTI DAL NOME FILE
   Nel fallback locale mostra le parole della risposta che hanno determinato
@@ -2348,7 +2352,7 @@ class FinestraQt(QMainWindow):
                 if avatar_corrente is not None:
                     avatar_nuovo = self._avatar_isola(
                         percorso_fallback.name, tag_chat=tag_fallback,
-                        tag_fallback=True,
+                        tag_fallback=False,
                     )
                     if avatar_nuovo is not None:
                         self._aggiorna_colonna_avatar(
