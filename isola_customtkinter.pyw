@@ -5073,6 +5073,16 @@ def costruisci(
     def _contesto_ultima_attivita():
         """Ultima attività AFK/Giardino o Web, senza modificare gli archivi."""
         candidati = []
+
+        def chiave_temporale(valore):
+            try:
+                # Normalizza timestamp locali e ISO con fuso sullo stesso asse.
+                return datetime.fromisoformat(
+                    str(valore or "").strip().replace("Z", "+00:00")
+                ).astimezone().timestamp()
+            except (TypeError, ValueError, OverflowError):
+                return 0.0
+
         try:
             storico_afk = ciclo_ponte._attivita_afk_recenti(limite=1)
             prima_riga = next(
@@ -5083,7 +5093,7 @@ def costruisci(
             if prima_riga.startswith("[") and "]" in prima_riga:
                 timestamp, _, descrizione = prima_riga[1:].partition("]")
                 if timestamp.strip():
-                    candidati.append((timestamp.strip(), descrizione.strip()))
+                    candidati.append((chiave_temporale(timestamp), timestamp.strip(), descrizione.strip()))
         except Exception:  # noqa: BLE001 — il contesto storico è facoltativo
             LOGGER.debug("Ultima attività AFK/Giardino non disponibile", exc_info=True)
         try:
@@ -5099,6 +5109,7 @@ def costruisci(
                     stato = str(ricerca.get("stato") or "SCONOSCIUTO").strip().upper()
                     if timestamp and motivazione:
                         candidati.append((
+                            chiave_temporale(timestamp),
                             timestamp,
                             f"Ricerca Web: {motivazione[:180]} · stato={stato}",
                         ))
@@ -5106,7 +5117,7 @@ def costruisci(
             LOGGER.debug("Ultima ricerca Web non disponibile nel contesto chat", exc_info=True)
         if not candidati:
             return ""
-        timestamp, descrizione = max(candidati, key=lambda voce: voce[0])
+        _, timestamp, descrizione = max(candidati, key=lambda voce: voce[0])
         return f"[{timestamp}] {descrizione}"
 
     controllore.fonte_attivita = _contesto_ultima_attivita
