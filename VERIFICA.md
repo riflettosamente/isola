@@ -1,7 +1,16 @@
+## PASSAGGIO 295 — CARICAMENTO PROMPT E COMPATIBILITÀ LM STUDIO (02-01-2027)
+
+- `isola_conversazione.py` **0.5.94**: gestione OSError in scansione, decodifica UTF-8/UTF-8 BOM/UTF-16 BOM con fallback cp1252, riconoscimento prefissi selettivi a una o due cifre, errore esplicito per caricamento assente, vuoto o parziale. Le cinque istruzioni system supplementari vengono unite al system iniziale.
+- `isola_cognitive_engine.py` **0.9.85**: caricamento parziale non accettato; fallback legacy/non vuoto per chiamate specializzate.
+- `isola_customtkinter.pyw` **1.10.3**: il Pianificatore riceve solo DNA fondativo dalla selezione condivisa.
+- `isola_ricercatore.py` **0.1.25**: indice ricostruito in ordine cronologico degli eventi JSONL.
+- La logica di selezione contestuale del Passaggio 291 non viene riscritta.
+- Verifiche statiche effettuate. Non eseguiti `py_compile`, test automatici, test su file prompt con codifiche Windows, UI o runtime Python 3.14/PySide6/LM Studio.
+
 # VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 294, distinzione tra conclusione e interruzione Web.
-**Ultimo passaggio codice:** Passaggio 294.
+**Snapshot sorgenti:** Passaggio 295, caricamento prompt e compatibilità LM Studio.
+**Ultimo passaggio codice:** Passaggio 295.
 
 ## Passaggio 294 — conclusione e interruzione della Ricerca Web (02-01-2027)
 

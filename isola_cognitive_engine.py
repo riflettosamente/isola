@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.84
+version: 0.9.85
+
+0.9.85 — ERRORE ESPLICITO NEL CARICAMENTO DEL DNA
+  Le chiamate specializzate registrano il prompt non disponibile e mantengono
+  un fallback esplicito, senza trattare un errore come caricamento riuscito.
 
 0.9.84 — INIZIALIZZAZIONE ANTICIPATA DELLA MEMORIA WEB
   web_memory viene inizializzata prima della selezione dei moduli prompt,
@@ -6391,7 +6395,11 @@ class Cognizione(IsolaCognitiveEngine):
         from isola_conversazione import seleziona_prompt_da
 
         esito = seleziona_prompt_da(self.prompts_dir, includi=includi)
-        if esito.get("testo"):
+        if esito.get("errore"):
+            LOGGER_COGNIZIONE.warning(
+                "DNA contestuale non disponibile: %s", esito["errore"]
+            )
+        if esito.get("testo") and not esito.get("errore"):
             LOGGER.info(
                 "Prompt cognitivo selezionato: file=%d caratteri=%d moduli=%s",
                 len(esito.get("file") or []), len(esito["testo"]),
@@ -6418,11 +6426,19 @@ class Cognizione(IsolaCognitiveEngine):
         from isola_conversazione import seleziona_prompt_da
 
         esito = seleziona_prompt_da(self.prompts_dir, includi=includi)
-        fondativo = str(esito.get("testo") or "").strip()
+        fondativo = (
+            str(esito.get("testo") or "").strip()
+            if not esito.get("errore") else ""
+        )
+        if esito.get("errore"):
+            LOGGER_COGNIZIONE.warning(
+                "Prompt fondativo non disponibile per chiamata specializzata: %s",
+                esito["errore"],
+            )
         specifico = str(system_prompt or "").strip()
         if fondativo and specifico:
             return fondativo + "\n\n" + specifico
-        return fondativo or specifico
+        return fondativo or specifico or DNA_FRASE_DEFAULT
 
     def _interprete_con_prompt(self, payload, cancel_check=None, includi=()):
         """Invia una chiamata specializzata con il DNA minimo del suo contesto."""

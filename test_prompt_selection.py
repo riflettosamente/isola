@@ -4,7 +4,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from isola_conversazione import Conversazione, seleziona_prompt_da
+from isola_conversazione import (
+    Conversazione,
+    _aggiungi_istruzione_system,
+    carica_prompt_da,
+    seleziona_prompt_da,
+)
 
 
 class SelezionePromptTests(unittest.TestCase):
@@ -49,6 +54,46 @@ class SelezionePromptTests(unittest.TestCase):
         self.assertNotIn("CASA", esito["testo"])
         self.assertIn("STATUTO", esito["testo"])
 
+
+
+    def test_prefissi_selettivi_senza_zero_iniziale(self):
+        (self.cartella / "3_strumenti.txt").write_text(
+            "STRUMENTI SENZA ZERO", encoding="utf-8"
+        )
+        base = seleziona_prompt_da(self.cartella)
+        self.assertNotIn("STRUMENTI SENZA ZERO", base["testo"])
+        selettivo = seleziona_prompt_da(self.cartella, includi=("03",))
+        self.assertIn("STRUMENTI SENZA ZERO", selettivo["testo"])
+
+    def test_lettura_utf8_bom_e_utf16(self):
+        (self.cartella / "09_utf8_bom.txt").write_bytes(
+            b"\\xef\\xbb\\xbf" + "TEST UTF8".encode("utf-8")
+        )
+        (self.cartella / "10_utf16.txt").write_bytes(
+            b"\\xff\\xfe" + "TEST UTF16".encode("utf-16-le")
+        )
+        esito = carica_prompt_da(self.cartella, forza=True)
+        self.assertFalse(esito["errore"])
+        self.assertIn("TEST UTF8", esito["testo"])
+        self.assertIn("TEST UTF16", esito["testo"])
+
+    def test_istruzioni_turno_condividono_il_system_iniziale(self):
+        messaggi = [
+            {"role": "system", "content": "DNA"},
+            {"role": "user", "content": "Ciao"},
+        ]
+        _aggiungi_istruzione_system(messaggi, "Istruzione A")
+        _aggiungi_istruzione_system(messaggi, "Istruzione B")
+        self.assertEqual(
+            [m["role"] for m in messaggi].count("system"), 1
+        )
+        self.assertIn("Istruzione A", messaggi[0]["content"])
+        self.assertIn("Istruzione B", messaggi[0]["content"])
+
+    def test_cartella_prompt_mancante_restituisce_errore(self):
+        esito = carica_prompt_da(self.cartella / "inesistente", forza=True)
+        self.assertTrue(esito["errore"])
+        self.assertEqual(esito["testo"], "")
 
     def test_chat_ordinaria_non_carica_moduli_speciali(self):
         conversazione = Conversazione.__new__(Conversazione)

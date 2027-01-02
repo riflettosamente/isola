@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.24
+version: 0.1.25
+
+0.1.25 — INDICE WEB ORDINATO PER TIMESTAMP
+  Ricostruisce lo stato delle ricerche nell'ordine cronologico degli eventi,
+  senza dipendere dall'ordine fisico delle righe JSONL.
 
 0.1.24 — INTERRUZIONI DISTINTE DALLE CONCLUSIONI
   Registra le chiusure imposte dal runtime come RICERCA_INTERROTTA;
@@ -594,7 +598,19 @@ class RicercatoreWeb:
         indice: dict[str, dict[str, Any]] = {}
         try:
             with self.archivio.open("r", encoding="utf-8") as file:
-                for riga in file:
+                righe = file.readlines()
+
+                def _timestamp_riga(riga: str) -> str:
+                    try:
+                        record = json.loads(riga)
+                    except (json.JSONDecodeError, TypeError):
+                        return ""
+                    return self._testo(
+                        record.get("timestamp") if isinstance(record, dict) else "",
+                        80,
+                    )
+
+                for riga in sorted(righe, key=_timestamp_riga):
                     try:
                         record = json.loads(riga)
                     except (json.JSONDecodeError, TypeError):
