@@ -6,7 +6,7 @@ PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4
 
 La chat ordinaria non riceve più l'inventario dei ritratti, le istruzioni per la loro scelta o lo schema dello strumento seleziona_ritratto. La scansione dei file nella cartella volto è stata rimossa dal bootstrap conversazionale: la visualizzazione resta responsabilità locale di Qt. Il percorso Qt di fallback resta disponibile quando non riceve un marker avatar.
 
-Gli strumenti di Ricerca Web e quelli di Visione/MemoryVision vengono filtrati dal payload della chat ordinaria in base a segnali lessicali pertinenti; i percorsi autonomi ricerca_web_afk e report_afk mantengono i propri vincoli. Le istruzioni storiche e di continuità Web vengono aggiunte soltanto quando il turno presenta segnali Web. Una diagnostica registra i caratteri di system, cronologia e schemi tool e una stima orientativa dei token. Il DNA, la memoria autobiografica, la cronologia e gli archivi persistenti non sono stati modificati.
+Gli strumenti di Ricerca Web e quelli di Visione/MemoryVision vengono filtrati dal payload della chat ordinaria in base a segnali lessicali pertinenti; i percorsi autonomi ricerca_web_afk e report_afk mantengono i propri vincoli. Le istruzioni storiche e di continuità Web vengono aggiunte soltanto quando il turno presenta segnali Web. Il system prompt mantiene il prefisso statico prima dei blocchi variabili, così la KV prefix cache può riutilizzare la parte invariata tra turni. Una diagnostica misura il payload effettivo (messaggi e schemi tool) prima di ogni chiamata e registra una stima orientativa dei token. Il DNA, la memoria autobiografica, la cronologia e gli archivi persistenti non sono stati modificati.
 
 File/versioni: isola_conversazione.py 0.5.95; isola_customtkinter.pyw 1.10.4.
 
