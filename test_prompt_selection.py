@@ -1,10 +1,11 @@
 """Test mirati per la selezione contestuale dei prompt di Isola.
 
-Versione del test: 1.0.0.
+Versione del test: 1.0.1.
 Versione verificata di isola_conversazione.py su main: 0.5.94.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
+VERSIONE_CONVERSAZIONE_ATTESA = "0.5.94"
 
 import tempfile
 import unittest
@@ -19,6 +20,14 @@ from isola_conversazione import (
 
 
 class SelezionePromptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        print(
+            f"\\n[test_prompt_selection] versione test={__version__} | "
+            f"versione isola_conversazione attesa={VERSIONE_CONVERSAZIONE_ATTESA}",
+            flush=True,
+        )
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.cartella = Path(self.temp.name)
@@ -60,8 +69,6 @@ class SelezionePromptTests(unittest.TestCase):
         self.assertNotIn("CASA", esito["testo"])
         self.assertIn("STATUTO", esito["testo"])
 
-
-
     def test_prefissi_selettivi_senza_zero_iniziale(self):
         (self.cartella / "3_strumenti.txt").write_text(
             "STRUMENTI SENZA ZERO", encoding="utf-8"
@@ -73,10 +80,10 @@ class SelezionePromptTests(unittest.TestCase):
 
     def test_lettura_utf8_bom_e_utf16(self):
         (self.cartella / "09_utf8_bom.txt").write_bytes(
-            b"\\xef\\xbb\\xbf" + "TEST UTF8".encode("utf-8")
+            b"\xef\xbb\xbf" + "TEST UTF8".encode("utf-8")
         )
         (self.cartella / "10_utf16.txt").write_bytes(
-            b"\\xff\\xfe" + "TEST UTF16".encode("utf-16-le")
+            b"\xff\xfe" + "TEST UTF16".encode("utf-16-le")
         )
         esito = carica_prompt_da(self.cartella, forza=True)
         self.assertFalse(esito["errore"])
@@ -90,9 +97,7 @@ class SelezionePromptTests(unittest.TestCase):
         ]
         _aggiungi_istruzione_system(messaggi, "Istruzione A")
         _aggiungi_istruzione_system(messaggi, "Istruzione B")
-        self.assertEqual(
-            [m["role"] for m in messaggi].count("system"), 1
-        )
+        self.assertEqual([m["role"] for m in messaggi].count("system"), 1)
         self.assertIn("Istruzione A", messaggi[0]["content"])
         self.assertIn("Istruzione B", messaggi[0]["content"])
 
@@ -117,9 +122,7 @@ class SelezionePromptTests(unittest.TestCase):
             ("03",),
         )
         self.assertEqual(
-            conversazione._prompt_contestuali(
-                "Chi è Ada Lovelace?", "chat", False
-            ),
+            conversazione._prompt_contestuali("Chi è Ada Lovelace?", "chat", False),
             ("03",),
         )
 
@@ -127,20 +130,17 @@ class SelezionePromptTests(unittest.TestCase):
         conversazione = Conversazione.__new__(Conversazione)
         self.assertEqual(
             conversazione._prompt_contestuali(
-                "Vorrei creare una suggestione nel Giardino",
-                "chat", False,
+                "Vorrei creare una suggestione nel Giardino", "chat", False
             ),
             ("07",),
         )
         self.assertEqual(
-            conversazione._prompt_contestuali(
-                "Spostati in cucina", "chat", False,
-            ),
+            conversazione._prompt_contestuali("Spostati in cucina", "chat", False),
             ("05",),
         )
         self.assertEqual(
             conversazione._prompt_contestuali(
-                "Rimani nel giardino d'inverno", "chat", False,
+                "Rimani nel giardino d'inverno", "chat", False
             ),
             ("05",),
         )
