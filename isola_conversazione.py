@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.96
+version: 0.5.97
+
+0.5.97 — FOLLOW-UP MEMORYVISION
+  Riconosce esplicitamente richieste come «riguardala meglio» anche nel
+  collegamento con l'ultima immagine osservata, mantenendo i tool visivi.
 
 0.5.96 — FILTRI CONTESTUALI ROBUSTI E PREFISSO STRUTTURALE
   Riconosce URL, preferiti, richieste aggiornate/meteo e riferimenti a immagini;
@@ -1561,7 +1565,7 @@ class Conversazione:
             r"quel dettaglio|questo dettaglio|quel particolare|"
             r"controlla meglio|guarda meglio|verifica meglio|"
             r"puoi verificare|puoi controllare|sei sicura|sei sicuro|"
-            r"ricontrolla|osserva meglio|ingrandisci|"
+            r"ricontrolla|riguard[ae]?|osserva meglio|ingrandisci|"
             r"che cosa si vede|cosa si vede|cosa c['’]è|che cosa c['’]è|"
             r"cosa dice|che cosa dice|che colore|quant[ie]\b|"
             r"quale oggetto|quale persona|che animale|quale animale)\b"
