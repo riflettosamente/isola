@@ -3804,7 +3804,7 @@ class ArchivioGiardino:
         if righe and righe[0].lstrip().startswith("# "):
             righe = righe[1:]
         normalizzato = unicodedata.normalize("NFKC", " ".join(righe)).casefold()
-        return re.sub(r"\\s+", " ", normalizzato).strip()
+        return re.sub(r"\s+", " ", normalizzato).strip()
 
     @_sincronizzato
     def crea_sensazione(
