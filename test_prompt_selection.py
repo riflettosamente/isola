@@ -23,7 +23,7 @@ class SelezionePromptTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         print(
-            f"\\n[test_prompt_selection] versione test={__version__} | "
+            f"\n[test_prompt_selection] versione test={__version__} | "
             f"versione isola_conversazione attesa={VERSIONE_CONVERSAZIONE_ATTESA}",
             flush=True,
         )
