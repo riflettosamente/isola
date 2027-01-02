@@ -1,7 +1,15 @@
 # VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 291, selezione contestuale dei prompt.
-**Ultimo passaggio codice:** Passaggio 291.
+**Snapshot sorgenti:** Passaggio 293, correzione inizializzazione memoria Web.
+**Ultimo passaggio codice:** Passaggio 293.
+
+## Passaggio 293 — inizializzazione anticipata della memoria Web (02-01-2027)
+
+- `isola_cognitive_engine.py` **0.9.84**: `web_memory` viene inizializzata e, quando previsto, recuperata prima della selezione dei moduli prompt. Il modulo 03 considera così anche la memoria Web facoltativa senza leggere una variabile locale prima dell'assegnazione.
+- Il blocco di recupero è presente una sola volta. Restano invariati probabilità di recupero, condizioni `not richiesta_web` e `not web_context`, contenuto aggiunto al prompt, provenienza e resto del ciclo cognitivo.
+- Nessuna modifica agli altri moduli o agli archivi persistenti.
+- Verifica statica dell'ordine di inizializzazione, dell'unicità del blocco, della versione e del diff. Non eseguiti `py_compile`, test automatici, pensieri runtime o prove su Windows/Python 3.14/LM Studio.
+
 
 ## Passaggio 289 — deduplicazione delle Sensazioni (02-01-2027)
 
