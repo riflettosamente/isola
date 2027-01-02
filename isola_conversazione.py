@@ -860,8 +860,8 @@ class Conversazione:
         if (
             any(x in origine_bassa for x in ("giardino", "gdp"))
             or re.search(
-                r"\b(giardino|suggestion|raccont|sensazion|manoscritt|"
-                r"ideazione|atelier)\w*\b",
+                r"\b(giardino(?!\s+d'inverno)|gdp|suggestion|raccont|sensazion|"
+                r"manoscritt|ideazione|atelier)\w*\b",
                 contenuto,
             )
         ):
