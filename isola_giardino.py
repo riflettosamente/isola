@@ -3827,9 +3827,24 @@ class ArchivioGiardino:
                 voce_esistente = self.leggi_sensazione(sid_esistente)
             except (OSError, ValueError, ErroreGiardino, KeyError):
                 continue
-            if contenuto_normalizzato and contenuto_normalizzato == self.normalizza_testo_sensazione(voce_esistente.get("contenuto") or ""):
+            contenuto_esistente = str(voce_esistente.get("contenuto") or "")
+            paragrafi_esistenti = {
+                self.normalizza_testo_sensazione(paragrafo)
+                for paragrafo in contenuto_esistente.split("\n\n")
+                if self.normalizza_testo_sensazione(paragrafo)
+            }
+            if contenuto_normalizzato and (
+                contenuto_normalizzato
+                == self.normalizza_testo_sensazione(contenuto_esistente)
+                or contenuto_normalizzato in paragrafi_esistenti
+            ):
                 cartella_esistente = self._cartella_sensazione(sid_esistente)
-                return {"id": sid_esistente, "titolo": str(esistente.get("titolo") or nome), "cartella": str(cartella_esistente), "gia_esistente": True}
+                return {
+                    "id": sid_esistente,
+                    "titolo": str(esistente.get("titolo") or nome),
+                    "cartella": str(cartella_esistente),
+                    "gia_esistente": True,
+                }
         identificativo = uuid.uuid4().hex[:12]
         cartella = self.sensazioni / identificativo
         cartella.mkdir(parents=False, exist_ok=False)
