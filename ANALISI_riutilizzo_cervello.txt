@@ -4,7 +4,7 @@ Versione: 4.186.0 — 02-01-2027
 
 PASSAGGIO 289 — DEDUPLICAZIONE DELLE SENSAZIONI
 
-La creazione confronta il corpo normalizzato con tutte le schede attive e archiviate e riutilizza l'ID esistente se il contenuto è già presente. Il percorso AFK recupera fino a 30 candidati pertinenti tramite ricerca lessicale sull'intero registro attivo, non soltanto le 30 schede più recenti. Prima di aggiornare una scheda rimuove l'intestazione Markdown e confronta l'aggiunta con i paragrafi esistenti; un duplicato non viene accodato. Il prompt richiede un apporto realmente nuovo ed evita parafrasi ridondanti. Nessuna pulizia distruttiva delle note storiche.
+La creazione confronta il corpo normalizzato con tutte le schede attive e archiviate e riutilizza l'ID esistente se il contenuto è già presente. Il percorso AFK recupera fino a 30 candidati pertinenti tramite ricerca lessicale sull'intero registro attivo, non soltanto le 30 schede più recenti; se non emergono corrispondenze lessicali, resta attivo il fallback sulle schede recenti. Prima di aggiornare una scheda rimuove l'intestazione Markdown e confronta l'aggiunta con i paragrafi esistenti; un duplicato non viene accodato. Il prompt richiede un apporto realmente nuovo ed evita parafrasi ridondanti. Nessuna pulizia distruttiva delle note storiche.
 
 File/versioni: isola_giardino.py 1.54.0; isola_customtkinter.pyw 1.9.9; isola_cognitive_engine.py 0.9.81.
 
