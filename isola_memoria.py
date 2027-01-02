@@ -2,6 +2,9 @@ r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
 version: 0.3.11
 
+0.3.11 — ULTIME BATTUTE PER AUTORE
+  Recupera da SQLite l'ultimo messaggio reale di Emi e Isola, in ordine cronologico.
+
 0.3.10 — LETTURA JSONL CON MODALITÀ RIGOROSA
   _iter_jsonl_da_fondo() mantiene il fallback permissivo per compatibilità,
   ma con strict=True propaga tutti gli errori I/O, incluso il file assente.
