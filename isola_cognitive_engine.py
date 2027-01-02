@@ -1,7 +1,11 @@
 """
 isola_cognitive_engine.py — nucleo cognitivo DI ISOLA: vocabolari,
 tassonomie, costanti di casa, funzioni pure E il cervello.
-version: 0.9.85
+version: 0.9.86
+
+0.9.86 — DUBBI COMPLETI E PENSIERO INTEGRALE ALL’INTERPRETE
+  L’interprete riceve fino a 4000 caratteri del pensiero; i dubbi devono
+  essere formulazioni compiute e vengono scartati se sospesi o con ellissi.
 
 0.9.85 — ERRORE ESPLICITO NEL CARICAMENTO DEL DNA
   Le chiamate specializzate registrano il prompt non disponibile e mantengono
@@ -4491,7 +4495,11 @@ class IsolaCognitiveEngine:
             validatore = (
                 self._is_micro_intuition
                 if tipo_traccia == "INTUIZIONE"
-                else self._is_micro_desire
+                else (
+                    self._is_complete_doubt
+                    if tipo_traccia == "DUBBIO"
+                    else self._is_micro_desire
+                )
             )
             if not validatore(testo_traccia):
                 return False
@@ -4746,6 +4754,24 @@ class IsolaCognitiveEngine:
     def _is_micro_desire(text: str) -> bool:
         """Accetta desideri di qualsiasi lunghezza, purché non siano vuoti."""
         return bool(" ".join(str(text or "").split()))
+
+    @staticmethod
+    def _is_complete_doubt(text: str) -> bool:
+        """Accetta soltanto dubbi formulati come pensieri compiuti."""
+        value = " ".join(str(text or "").split())
+        parole = re.findall(r"\b[\w']+\b", value, flags=re.UNICODE)
+        if len(parole) < 4 or value.endswith(("...", "…")):
+            return False
+        if not re.search(r"[?!.][”\"'’\)\]]*$", value):
+            return False
+        # Evita che una frase apparentemente punteggiata termini comunque
+        # con una congiunzione o una preposizione che lascia il pensiero sospeso.
+        sospese = {
+            "se", "che", "ma", "e", "ed", "o", "oppure", "perché", "perche",
+            "di", "a", "da", "in", "con", "su", "per", "tra", "fra",
+            "come", "quando", "dove", "quanto", "quale",
+        }
+        return parole[-1].casefold() not in sospese
 
     @staticmethod
     def _trace_type(record: dict) -> str:
@@ -6066,11 +6092,17 @@ class Cognizione(IsolaCognitiveEngine):
             "a cui Isola non sa ancora rispondere, un'incertezza significativa "
             "o qualcosa che desidera capire meglio. Il dubbio non è un'intuizione: "
             "non archiviarlo come tale solo perché è formulato come domanda. "
-            "Scrivi in dubbio la domanda aperta in prima persona o una frase "
-            "interrogativa fedele, senza inventare risposte, cause o preoccupazioni. "
-            "Non conservare domande retoriche, richieste pratiche momentanee o "
-            "semplici domande rivolte a Emi. Se non c'è un'incertezza autentica, "
-            "usa false e stringa vuota.\n"
+            "Scrivi in dubbio una formulazione compiuta, in prima persona, "
+            "fedele alla domanda o all'incertezza che resta aperta. La frase deve "
+            "essere comprensibile da sola e terminare con la punteggiatura "
+            "appropriata, normalmente un punto interrogativo. Non usare mai "
+            "puntini di sospensione, tre punti, frasi lasciate a metà o formule "
+            "come 'mi chiedo se...' senza completare ciò che vuoi capire. "
+            "Non inventare risposte, cause o preoccupazioni e non imporre un "
+            "numero di parole: conserva la sfumatura originale. Non conservare "
+            "domande retoriche, richieste pratiche momentanee o semplici domande "
+            "rivolte a Emi. Se non c'è un'incertezza autentica, usa false e "
+            "stringa vuota.\n"
             "Riconosci il corpo per significato, non per la sola presenza "
             "dello stato corporeo nel contesto. Usa corpo=si soltanto se il "
             "pensiero riguarda davvero il corpo di Isola: una parte, una "
@@ -6133,7 +6165,7 @@ class Cognizione(IsolaCognitiveEngine):
             "\nChiudi l'oggetto JSON dopo tutti i campi richiesti. "
             "Solo JSON, senza spiegazioni, senza markdown."
         )
-        user_content = f"Pensiero di Isola:\n{text[:800]}"
+        user_content = f"Pensiero di Isola:\n{text[:4000]}"
         if story_context:
             user_content += (
                 "\n\nContesto del racconto in pausa:\n"
@@ -6199,9 +6231,12 @@ class Cognizione(IsolaCognitiveEngine):
             " ".join(str(raw.get("dubbio") or "").split())
             if ha_dubbio else ""
         )
-        if not self._is_micro_desire(sintesi_dubbio):
+        if not self._is_complete_doubt(sintesi_dubbio):
             if ha_dubbio:
-                LOGGER_COGNIZIONE.info("Dubbio semantico scartato: sintesi assente")
+                LOGGER_COGNIZIONE.info(
+                    "Dubbio semantico scartato: formulazione incompleta (%s)",
+                    sintesi_dubbio[:100],
+                )
             sintesi_dubbio = ""
             ha_dubbio = False
         ha_desiderio = raw.get("ha_desiderio") is True
