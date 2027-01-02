@@ -1,3 +1,11 @@
+PASSAGGIO 300 — TAG AVATAR SENZA FALSO INDICATORE FALLBACK
+
+La selezione locale del ritratto mostrava correttamente le parole riconosciute nella risposta, ma il rendering aggiungeva anche il tag tecnico `fallback` perché il ramo di aggiornamento passava esplicitamente `tag_fallback=True`. La correzione imposta `tag_fallback=False` nel caso di selezione riuscita: restano visibili soltanto le parole della risposta che hanno trovato corrispondenza nel filename. Il concetto di fallback resta interno al processo e non viene mescolato ai TAG conversazionali.
+
+File/versione: isola_finestra_qt_modificato.py 1.14.4.
+
+Verifica statica della modifica su `main`. Non eseguiti test automatici, py_compile o prove runtime.
+
 PASSAGGIO 299 — TAG AVATAR DALLA RISPOSTA, NON DAL FILENAME
 
 Nel fallback locale Qt, il matcher continua a scegliere il ritratto confrontando il testo della risposta di Isola con i termini presenti nei nomi dei file. La chat ora mostra, come TAG, le parole effettivamente estratte dalla risposta che hanno trovato corrispondenza nel file selezionato. In precedenza questi valori venivano sovrascritti con i campi descrittivi letti dal filename, facendo apparire come interpretazione della chat i metadati dell'immagine.
