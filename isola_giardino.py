@@ -1,6 +1,9 @@
 """
 isola_giardino.py — persistenza del Giardino delle Possibilità.
 
+Versione 1.54.0
+La creazione delle Sensazioni riconosce contenuti già presenti anche nell'archivio; il confronto normalizza intestazioni e spaziatura.
+
 Versione 1.53.0
 La lettura testuale della coda JSONL è condivisa con la shell tramite isola_memoria.py.
 Il registro attività amplia progressivamente la coda letta finché raccoglie
@@ -141,7 +144,7 @@ from typing import Any, Iterable, Optional
 from isola_memoria import _ultime_righe_file
 
 
-VERSIONE = "1.53.0"
+VERSIONE = "1.54.0"
 LIMITE_RACCONTI = 10
 STATI_SCALLETTA_RACCONTO = frozenset({
     "DA_SCRIVERE", "BOZZA", "RIVISTA", "COMPLETATA",
@@ -3794,18 +3797,54 @@ class ArchivioGiardino:
                 return cartella
         raise FileNotFoundError(f"Sensazione non trovata: {chiave}")
 
+    @staticmethod
+    def normalizza_testo_sensazione(testo: str) -> str:
+        """Normalizza il corpo di una sensazione ignorando intestazione e spaziatura."""
+        righe = str(testo or "").strip().splitlines()
+        if righe and righe[0].lstrip().startswith("# "):
+            righe = righe[1:]
+        normalizzato = unicodedata.normalize("NFKC", " ".join(righe)).casefold()
+        return re.sub(r"\s+", " ", normalizzato).strip()
+
     @_sincronizzato
     def crea_sensazione(
         self, titolo: str, contenuto: str, *, categoria: str = "",
         fonti: Optional[Iterable[str]] = None,
         collegamenti: Optional[Iterable[str]] = None,
-    ) -> dict[str, str]:
+    ) -> dict[str, Any]:
         """Conserva un materiale sensoriale/interiore scelto da Isola."""
         self.inizializza()
         nome = str(titolo or "").strip()
         testo = str(contenuto or "").strip()
         if not nome or not testo:
             raise ValueError("Titolo e contenuto della sensazione sono obbligatori.")
+        contenuto_normalizzato = self.normalizza_testo_sensazione(testo)
+        for esistente in self.elenca_sensazioni(includi_archivio=True):
+            sid_esistente = str(esistente.get("id") or "").strip()
+            if not sid_esistente:
+                continue
+            try:
+                voce_esistente = self.leggi_sensazione(sid_esistente)
+            except (OSError, ValueError, ErroreGiardino, KeyError):
+                continue
+            contenuto_esistente = str(voce_esistente.get("contenuto") or "")
+            paragrafi_esistenti = {
+                self.normalizza_testo_sensazione(paragrafo)
+                for paragrafo in contenuto_esistente.split("\n\n")
+                if self.normalizza_testo_sensazione(paragrafo)
+            }
+            if contenuto_normalizzato and (
+                contenuto_normalizzato
+                == self.normalizza_testo_sensazione(contenuto_esistente)
+                or contenuto_normalizzato in paragrafi_esistenti
+            ):
+                cartella_esistente = self._cartella_sensazione(sid_esistente)
+                return {
+                    "id": sid_esistente,
+                    "titolo": str(esistente.get("titolo") or nome),
+                    "cartella": str(cartella_esistente),
+                    "gia_esistente": True,
+                }
         identificativo = uuid.uuid4().hex[:12]
         cartella = self.sensazioni / identificativo
         cartella.mkdir(parents=False, exist_ok=False)
