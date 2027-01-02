@@ -1,6 +1,16 @@
 version: 4.193.0
 ISOLA — ANALISI DEL PROGETTO
-versione: 4.192.0 — 02-01-2027
+versione: 4.193.0 — 02-01-2027
+
+PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4
+
+La chat ordinaria non riceve più l'inventario dei ritratti, le istruzioni per la loro scelta o lo schema dello strumento seleziona_ritratto. La scansione dei file nella cartella volto è stata rimossa dal bootstrap conversazionale: la visualizzazione resta responsabilità locale di Qt. Il percorso Qt di fallback resta disponibile quando non riceve un marker avatar.
+
+Gli strumenti di Ricerca Web e quelli di Visione/MemoryVision vengono filtrati dal payload della chat ordinaria in base a segnali lessicali pertinenti; i percorsi autonomi ricerca_web_afk e report_afk mantengono i propri vincoli. Le istruzioni storiche e di continuità Web vengono aggiunte soltanto quando il turno presenta segnali Web. Una diagnostica registra i caratteri di system, cronologia e schemi tool e una stima orientativa dei token. Il DNA, la memoria autobiografica, la cronologia e gli archivi persistenti non sono stati modificati.
+
+File/versioni: isola_conversazione.py 0.5.95; isola_customtkinter.pyw 1.10.4.
+
+Verifica statica delle rimozioni e dei filtri contestuali. Non eseguiti py_compile, test automatici, UI o runtime Windows/Python 3.14/LM Studio. Il risparmio effettivo e la correttezza della selezione degli strumenti devono essere verificati sul PC con chat ordinaria, richieste Web e richieste MemoryVision.
 
 PASSAGGIO 294 — CONCLUSIONE E INTERRUZIONE DELLA RICERCA WEB
 
