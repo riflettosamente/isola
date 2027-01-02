@@ -6387,6 +6387,11 @@ class Cognizione(IsolaCognitiveEngine):
 
         esito = seleziona_prompt_da(self.prompts_dir, includi=includi)
         if esito.get("testo"):
+            LOGGER.info(
+                "Prompt cognitivo selezionato: file=%d caratteri=%d moduli=%s",
+                len(esito.get("file") or []), len(esito["testo"]),
+                ",".join(sorted(str(x) for x in (includi or ()))) or "base",
+            )
             return esito["testo"]
         if esito.get("errore"):
             LOGGER_COGNIZIONE.warning(
