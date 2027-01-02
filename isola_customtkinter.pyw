@@ -4314,6 +4314,7 @@ def costruisci(
 
         def _inizia_ricerca_web(motivazione: str, titolo: str = "",
                                 domande: str = "", utilizzo: str = "") -> str:
+            nonlocal _indice_ricerche_consultato_il
             if time.monotonic() - _indice_ricerche_consultato_il > 120:
                 return ("Ricerca non avviata: consulta prima elenca_ricerche_web, "
                         "valuta le ricerche esistenti e poi riprova con il titolo breve scelto.")
