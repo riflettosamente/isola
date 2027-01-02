@@ -1,6 +1,6 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.14.1
+version: 1.14.2
 
 1.14.1 — TITOLI SINTETICI E STORICO RICERCHE WEB
   Mostra il titolo persistente separato dalla motivazione, aggiorna lo storico
@@ -1863,6 +1863,7 @@ class FinestraQt(QMainWindow):
         self._anim_colore = QT_TESTO
 
         self._costruisci()
+        self._ripristina_ultimi_messaggi_chat()
         self._aggiorna_afk()
 
         self._timer = QTimer(self)
@@ -1876,6 +1877,24 @@ class FinestraQt(QMainWindow):
             self._aggiorna_attivita_isola_giardino
         )
         self._timer_attivita_giardino.start()
+
+    def _ripristina_ultimi_messaggi_chat(self) -> None:
+        """Mostra l'ultima battuta di ciascun autore senza riscrivere il DB."""
+        memoria = getattr(self.ctrl, "memoria", None)
+        leggi = getattr(memoria, "ultimi_messaggi_chat_per_ruolo", None)
+        if not callable(leggi):
+            return
+        try:
+            messaggi = leggi()
+        except Exception:  # noqa: BLE001 — il ripristino visivo è facoltativo
+            LOGGER.exception("Ripristino ultime battute della chat non riuscito")
+            return
+        for messaggio in messaggi or []:
+            ruolo = str(messaggio.get("ruolo") or "").strip().lower()
+            testo = str(messaggio.get("testo") or "").strip()
+            if ruolo not in {"emi", "isola"} or not testo:
+                continue
+            self._aggiungi_fumetto(testo, tu=(ruolo == "emi"))
 
     def after(self, ms: int, fn: Any) -> None:
         """Pianifica `fn` tra `ms` ms sul thread GUI (come after in Tk)."""
