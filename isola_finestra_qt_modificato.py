@@ -5855,8 +5855,8 @@ class FinestraQt(QMainWindow):
                     attuale.get("titolo") or attuale.get("motivazione_iniziale")
                     or attuale.get("motivazione") or ""
                 ).replace("\n", " ").strip()
-                etichetta_attuale = "Attuale"
-                if titolo_attuale:
+                etichetta_attuale = "Attuale" if id_attuale else "Nessuna ricerca attiva"
+                if id_attuale and titolo_attuale:
                     breve_attuale = titolo_attuale if len(titolo_attuale) <= 64 else titolo_attuale[:61].rstrip() + "…"
                     etichetta_attuale += f" · {breve_attuale}"
                 self.selettore_storico_web.addItem(etichetta_attuale, None)
