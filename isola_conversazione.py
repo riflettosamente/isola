@@ -908,7 +908,7 @@ class Conversazione:
 
         blocco = str(contesto_assenza or "").strip()
         if blocco:
-            base += "\n\n" + blocco
+            base += "\n\n[Contesto di assenza dinamico]\n" + blocco
 
         # Posizione e presenza vengono ricavate dallo STESSO contenuto letto
         # all'inizio del turno: nessuna seconda lettura e nessuna divergenza.
@@ -1563,7 +1563,7 @@ class Conversazione:
 
         testo = (testo_utente or "").strip()
         contesto_web = bool(re.search(
-            r"\b(web|ricerc|internet|online|fonte|sito|pagina|link|reddit|"
+            r"\b(web|ricerc|cerc|trova|approfond|verific|internet|online|fonte|sito|pagina|link|reddit|"
             r"notizi|browser|biblioteca|preferit)\w*\b",
             testo, re.IGNORECASE,
         ))
@@ -1645,9 +1645,26 @@ class Conversazione:
             includi_prompt=moduli_prompt,
             selezione_prompt=selezione_prompt,
         )
+        # Conserva il prefisso statico identico tra turni: tutti i dati
+        # variabili vengono accodati dopo le regole stabili.
+        marcatori_dinamici = (
+            "\n\n[Registro delle azioni:",
+            "\n\n[Contesto di assenza dinamico]",
+            "\n\n[Posizione fisica attuale di Isola, verificata dal sistema]",
+        )
+        indici_dinamici = [
+            indice for marcatore in marcatori_dinamici
+            if (indice := system.find(marcatore)) >= 0
+        ]
+        if not indici_dinamici:
+            raise RuntimeError("Contesto dinamico del system prompt non individuato")
+        indice_dinamico = min(indici_dinamici)
+        system_dinamico = system[indice_dinamico:].strip()
+        system = system[:indice_dinamico].rstrip()
+        contesto_avvio_dinamico = ""
         if not solo_isola and self.contesto_memoryvision_avvio:
-            system += (
-                "\n\n[Controllo MemoryVision eseguito all'avvio]\n"
+            contesto_avvio_dinamico = (
+                "[Controllo MemoryVision eseguito all'avvio]\n"
                 + str(self.contesto_memoryvision_avvio).strip()
                 + "\nQueste informazioni descrivono soltanto l'inventario "
                   "dei file. Non hai ancora osservato le immagini nuove o "
@@ -1746,19 +1763,6 @@ class Conversazione:
             )
         if autobiografia:
             system += "\n\n" + autobiografia
-        marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
-        inizio_posizione = system.find(marcatore_posizione)
-        if inizio_posizione >= 0:
-            fine_posizione = system.find("\n[", inizio_posizione + 1)
-            blocco_posizione = system[
-                inizio_posizione:fine_posizione if fine_posizione >= 0 else None
-            ].strip()
-        else:
-            blocco_posizione = "BLOCCO POSIZIONE ASSENTE"
-        LOGGER.info(
-            "POSIZIONE inserita nel system prompt per Gemma: %s",
-            blocco_posizione,
-        )
         if contesto_decisione.strip():
             limite_contesto = (
                 9000 if solo_isola and origine == "report_afk" else 1600
@@ -1791,6 +1795,24 @@ class Conversazione:
                 "spostamento o contatto fisico. Racconta ciò che il motore ha "
                 "effettivamente registrato, senza negare o riscrivere la scelta."
             )
+
+        if contesto_avvio_dinamico:
+            system += "\n\n" + contesto_avvio_dinamico
+        if system_dinamico:
+            system += "\n\n" + system_dinamico
+        marcatore_posizione = "[Posizione fisica attuale di Isola, verificata dal sistema]"
+        inizio_posizione = system.find(marcatore_posizione)
+        if inizio_posizione >= 0:
+            fine_posizione = system.find("\n[", inizio_posizione + 1)
+            blocco_posizione = system[
+                inizio_posizione:fine_posizione if fine_posizione >= 0 else None
+            ].strip()
+        else:
+            blocco_posizione = "BLOCCO POSIZIONE ASSENTE"
+        LOGGER.info(
+            "POSIZIONE inserita nel system prompt per Gemma: %s",
+            blocco_posizione,
+        )
 
         messaggi = [{"role": "system", "content": system}]
         if solo_isola:
