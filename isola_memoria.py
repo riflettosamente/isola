@@ -1,6 +1,6 @@
 r"""
 isola_memoria.py — Memoria persistente di Isola CustomTkinter
-version: 0.3.10
+version: 0.3.11
 
 0.3.10 — LETTURA JSONL CON MODALITÀ RIGOROSA
   _iter_jsonl_da_fondo() mantiene il fallback permissivo per compatibilità,
@@ -846,6 +846,23 @@ class Memoria:
         righe = [dict(r) for r in self.conn.execute(sql, param).fetchall()]
         righe.reverse()
         return righe
+
+    @protetto
+    def ultimi_messaggi_chat_per_ruolo(self) -> list[dict]:
+        """Ultimo messaggio reale di Emi e ultimo di Isola, in ordine cronologico."""
+        sql = (
+            "SELECT m.origine, m.riga, m.ts, m.label, m.ruolo, m.testo "
+            "FROM messaggi AS m "
+            "WHERE m.ruolo IN ('emi', 'isola') "
+            "AND m.origine NOT IN ('azione', 'decisione_afk', 'report_afk') "
+            "AND m.id = ("
+            "  SELECT m2.id FROM messaggi AS m2 "
+            "  WHERE m2.ruolo = m.ruolo "
+            "  AND m2.origine NOT IN ('azione', 'decisione_afk', 'report_afk') "
+            "  ORDER BY m2.ts DESC, m2.id DESC LIMIT 1"
+            ") ORDER BY m.ts ASC, m.id ASC"
+        )
+        return [dict(r) for r in self.conn.execute(sql).fetchall()]
 
     @protetto
     def messaggi_proiezione(
