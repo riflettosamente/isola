@@ -869,7 +869,7 @@ class Conversazione:
 
         if (
             re.search(
-                r"\b(casa|stanza|soggiorno|cucina|bagno|camera|studio|"
+                r"\b(casa|stanza|soggiorno|cucina|bagno|camera|studio|giardino\s+d'inverno|"
                 r"biblioteca|ingresso|camino|divano|letto|vasca|doccia|"
                 r"spost|raggiung|prend|accend|spegni|apri|chiudi|"
                 r"abbracci|tocca|contatt)\w*\b",
