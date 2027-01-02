@@ -1929,19 +1929,6 @@ class Conversazione:
         if usa_strumenti:
             payload["tools"] = strumenti
 
-        tools_json = json.dumps(payload.get("tools") or [], ensure_ascii=False, separators=(",", ":"))
-        chars_storia = sum(len(str(m.get("content") or "")) for m in storia)
-        chars_system = len(system)
-        chars_tools = len(tools_json) if payload.get("tools") else 0
-        chars_totali = chars_system + chars_storia + chars_tools
-        LOGGER.info(
-            "CONTESTO GEMMA chat: system_chars=%d storia_n=%d storia_chars=%d "
-            "autobiografia_chars=%d tools_n=%d tools_chars=%d totale_chars=%d stima_token=%d",
-            chars_system, len(storia), chars_storia, len(autobiografia),
-            len(payload.get("tools") or []), chars_tools, chars_totali,
-            round(chars_totali / 3.3),
-        )
-
 
         # 3. UNA sola chiamata per giro, tramite il gestore unico.
         #    Con gli strumenti il turno puo' ripetere: il modello
@@ -2540,6 +2527,25 @@ class Conversazione:
                 priorita_turno = (
                     PRIORITA_PENSIERO
                     if origine == "ricerca_web_afk" else PRIORITA_CHAT
+                )
+                messaggi_json = json.dumps(
+                    payload.get("messages") or [], ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                tools_json = json.dumps(
+                    payload.get("tools") or [], ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                system_chars = len(str((payload.get("messages") or [{}])[0].get("content") or ""))
+                messages_chars = len(messaggi_json)
+                tools_chars = len(tools_json) if payload.get("tools") else 0
+                totale_chars = messages_chars + tools_chars
+                LOGGER.info(
+                    "PAYLOAD GEMMA: messaggi_n=%d system_chars=%d messaggi_chars=%d "
+                    "tools_n=%d tools_chars=%d totale_chars=%d stima_token=%d",
+                    len(payload.get("messages") or []), system_chars, messages_chars,
+                    len(payload.get("tools") or []), tools_chars, totale_chars,
+                    round(totale_chars / 3.3),
                 )
                 esito = self.llm.esegui(
                     payload, priorita_turno,
