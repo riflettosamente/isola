@@ -628,6 +628,7 @@ class RicercatoreWeb:
                         voce["ultimo_evento"] = evento
                         voce["_ultimo_evento_timestamp"] = timestamp
                     if evento == "RICERCA_AVVIATA":
+                        voce["stato"] = "INTERROTTA"
                         if not voce.get("titolo"):
                             voce["titolo"] = self._testo(dati.get("titolo"), 120)
                         voce["motivazione"] = self._testo(dati.get("motivazione"), 2000)
@@ -646,8 +647,6 @@ class RicercatoreWeb:
                             )) else "CONCLUSA"
                         )
                     elif evento == "RICERCA_INTERROTTA":
-                        voce["stato"] = "INTERROTTA"
-                    elif evento == "RICERCA_AVVIATA":
                         voce["stato"] = "INTERROTTA"
                     elif evento == "RICERCA_ESEGUITA":
                         voce["ricerche"] += 1
