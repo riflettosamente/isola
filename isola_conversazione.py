@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.91
+version: 0.5.92
+
+0.5.92 — INVIO CONTESTUALE DEI PROMPT
+  Conserva i testi in cache per file e invia soltanto i moduli pertinenti
+  alla chat o al pensiero, mantenendo sempre i prompt fondativi.
 
 0.5.91 — CONSAPEVOLEZZA DELLA POSIZIONE E DELL'ATTIVITÀ PRECEDENTE
   Prima della risposta il prompt chiarisce come leggere posizione, attività
@@ -575,8 +579,8 @@ def _firma_prompt(cartella: Path) -> Optional[tuple]:
 def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
     """Restituisce i .txt dalla cache RAM condivisa o li ricarica se cambiati.
 
-    Chat e Motore Cognitivo usano lo stesso loader. La firma rileva file
-    aggiunti, rimossi o modificati; forza=True permette un reload esplicito.
+    La cache conserva i singoli file: i chiamanti possono comporre un prompt
+    contestuale senza rileggere il disco e senza inviare tutti i moduli.
     """
     cartella = Path(cartella)
     chiave = str(cartella.resolve())
@@ -585,9 +589,17 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
         cached = _PROMPT_CACHE.get(chiave)
         if not forza and firma is not None and cached is not None and cached[0] == firma:
             dato = cached[1]
-            return {"testo": dato["testo"], "file": list(dato["file"]), "errore": dato["errore"]}
+            blocchi = dict(dato.get("blocchi") or {})
+            return {
+                "testo": dato["testo"],
+                "file": list(dato["file"]),
+                "errore": dato["errore"],
+                "blocchi": blocchi,
+            }
 
-        esito: dict[str, Any] = {"testo": "", "file": [], "errore": ""}
+        esito: dict[str, Any] = {
+            "testo": "", "file": [], "errore": "", "blocchi": {}
+        }
         if firma is None:
             esito["errore"] = f"cartella assente o non leggibile: {cartella}"
             return esito
@@ -601,7 +613,7 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
             esito["errore"] = f"nessun file .txt in {cartella}"
             return esito
 
-        pezzi: list[str] = []
+        blocchi: dict[str, str] = {}
         lettura_parziale = False
         for percorso in file:
             try:
@@ -612,27 +624,57 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
                 lettura_parziale = True
                 LOGGER.warning("Prompt illeggibile %s: %s", percorso.name, errore)
                 continue
-            if not testo:
-                continue
-            pezzi.append(testo if not pezzi else SEPARATORE_PROMPT + testo)
-            esito["file"].append(percorso.name)
+            if testo:
+                blocchi[percorso.name] = testo
 
-        if not pezzi:
+        if not blocchi:
             esito["errore"] = f"tutti i .txt di {cartella} sono vuoti"
             return esito
 
-        esito["testo"] = "".join(pezzi)
+        esito["blocchi"] = blocchi
+        esito["file"] = list(blocchi)
+        esito["testo"] = SEPARATORE_PROMPT.join(blocchi.values())
         firma_finale = _firma_prompt(cartella)
         if lettura_parziale:
-            # Non conservare un prompt incompleto: il prossimo turno deve
-            # poter riprovare anche se la firma dei file non è cambiata.
+            # Non conservare un insieme incompleto: il prossimo turno riprova.
             _PROMPT_CACHE.pop(chiave, None)
         elif firma_finale is not None and firma_finale == firma:
             _PROMPT_CACHE[chiave] = (
                 firma_finale,
-                {"testo": esito["testo"], "file": list(esito["file"]), "errore": ""},
+                {
+                    "testo": esito["testo"],
+                    "file": list(esito["file"]),
+                    "errore": "",
+                    "blocchi": dict(blocchi),
+                },
             )
         return esito
+
+
+def seleziona_prompt_da(cartella: Path | str, includi=()) -> dict:
+    """Compone il DNA base più i moduli opzionali richiesti dal contesto.
+
+    03, 05 e 07 sono selettivi. Tutti gli altri file (incluso 04) restano
+    fondativi e vengono sempre mantenuti. I nomi e i contenuti sorgente
+    non vengono modificati.
+    """
+    esito = carica_prompt_da(cartella)
+    blocchi = esito.get("blocchi") or {}
+    if not blocchi:
+        return esito
+    moduli = {
+        str(valore).strip().zfill(2)
+        for valore in (includi or ())
+        if str(valore).strip()
+    }
+    selettivi = {"03", "05", "07"}
+    scelti = [
+        (nome, testo) for nome, testo in blocchi.items()
+        if nome[:2] not in selettivi or nome[:2] in moduli
+    ]
+    esito["testo"] = SEPARATORE_PROMPT.join(testo for _, testo in scelti)
+    esito["file"] = [nome for nome, _ in scelti]
+    return esito
 
 
 class Conversazione:
@@ -795,9 +837,66 @@ class Conversazione:
             "il marker e non inserirlo nel testo visibile."
         )
 
-    def system_prompt(self, contesto_assenza: str = "", stato_corporeo: str = "") -> str:
+    def _prompt_contestuali(
+        self, testo: str, origine: str, solo_isola: bool,
+        stato_corporeo: str = "",
+    ) -> tuple[str, ...]:
+        """Seleziona i moduli opzionali dai segnali operativi del turno."""
+        contenuto = str(testo or "").casefold()
+        origine_bassa = str(origine or "").casefold()
+        moduli = set()
+
+        if (
+            origine_bassa != "chat"
+            or re.search(
+                r"\b(web|ricerc|cerca|verific|fonte|memori|ricord|"
+                r"immagin|foto|visiv|osserv|strument|archiv|libro|leggi|"
+                r"preferit|pagina|sito)\w*\b",
+                contenuto,
+            )
+        ):
+            moduli.add("03")
+
+        if (
+            any(x in origine_bassa for x in ("giardino", "gdp"))
+            or re.search(
+                r"\b(giardino|suggestion|raccont|sensazion|manoscritt|"
+                r"ideazione|atelier)\w*\b",
+                contenuto,
+            )
+        ):
+            moduli.add("07")
+
+        if (
+            re.search(
+                r"\b(casa|stanza|soggiorno|cucina|bagno|camera|studio|"
+                r"biblioteca|ingresso|camino|divano|letto|vasca|doccia|"
+                r"spost|raggiung|prend|accend|spegni|apri|chiudi|"
+                r"abbracci|tocca|contatt)\w*\b",
+                contenuto,
+            )
+            or "Attività corporea in corso" in str(stato_corporeo or "")
+            or "Interazione fisica in corso" in str(stato_corporeo or "")
+        ):
+            moduli.add("05")
+
+        return tuple(sorted(moduli))
+
+    def system_prompt(
+        self, contesto_assenza: str = "", stato_corporeo: str = "",
+        includi_prompt: tuple[str, ...] = (),
+    ) -> str:
         """System prompt + stato corporeo letto una sola volta all'inizio del turno."""
-        base = str(self.carica_prompt().get("testo") or "")
+        selezione = seleziona_prompt_da(
+            self.prompts_dir, includi=includi_prompt
+        )
+        base = str(selezione.get("testo") or "")
+        base += (
+            "\n\n[Regola spaziale essenziale] La casa è reale: occupi una sola "
+            "stanza alla volta, non attraversi pareti e non inventi spostamenti, "
+            "oggetti presenti o cambiamenti corporei. La posizione verificata "
+            "dal sistema prevale sui ricordi e sulle ipotesi."
+        )
         if "aggiorna_interazione_corporea" in self.strumenti:
             base += (
                 "\n\n[Gestione dello stato corporeo]\n"
@@ -1570,9 +1669,13 @@ class Conversazione:
                         "servono riscontri su ieri o oggi.]"
                     )
 
+        moduli_prompt = self._prompt_contestuali(
+            testo, origine, solo_isola, stato_corporeo
+        )
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
+            includi_prompt=moduli_prompt,
         )
         if not solo_isola and self.contesto_memoryvision_avvio:
             system += (
