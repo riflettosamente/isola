@@ -81,6 +81,12 @@ class SelezionePromptTests(unittest.TestCase):
             ),
             ("05",),
         )
+        self.assertEqual(
+            conversazione._prompt_contestuali(
+                "Rimani nel giardino d'inverno", "chat", False,
+            ),
+            ("05",),
+        )
 
     def test_la_cache_si_invalida_quando_cambia_un_file(self):
         primo = seleziona_prompt_da(self.cartella)
