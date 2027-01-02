@@ -6,7 +6,7 @@
 ## Passaggio 289 — deduplicazione delle Sensazioni (02-01-2027)
 
 - isola_giardino.py **1.54.0**: la creazione confronta il contenuto normalizzato con tutte le schede attive e archiviate; se esiste già, restituisce la scheda esistente senza generare un nuovo ID.
-- isola_customtkinter.pyw **1.9.9**: il percorso AFK seleziona fino a 30 candidati lessicalmente pertinenti cercando nell'intero registro attivo, invece di usare le 30 schede più recenti. Prima di aggiornare rimuove l'intestazione Markdown e non riaccoda un paragrafo già presente. Le duplicazioni intercettate producono un esito esplicito senza riscrittura.
+- isola_customtkinter.pyw **1.9.9**: il percorso AFK seleziona fino a 30 candidati lessicalmente pertinenti cercando nell'intero registro attivo, invece di usare le 30 schede più recenti; se la ricerca non trova corrispondenze, mantiene il fallback sulle schede recenti. Prima di aggiornare rimuove l'intestazione Markdown e non riaccoda un paragrafo già presente. Le duplicazioni intercettate producono un esito esplicito senza riscrittura.
 - isola_cognitive_engine.py **0.9.81**: il prompt vieta la ripetizione di note e parafrasi ridondanti e richiede un contributo realmente nuovo.
 - La protezione deterministica resta la garanzia primaria: le istruzioni al modello sono complementari. Nessuna nota preesistente viene cancellata o modificata durante la deduplicazione.
 - Verifiche statiche dei percorsi di creazione, aggiornamento, selezione lessicale, prompt e versioni. Non eseguiti py_compile, test automatici, prove su dati runtime o UI.
