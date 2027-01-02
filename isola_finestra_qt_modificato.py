@@ -5897,7 +5897,7 @@ class FinestraQt(QMainWindow):
                     )
                 indice = self.selettore_storico_web.findData(selezione_precedente)
                 if indice < 0:
-                    indice = 0 if attuale.get("stato") == "IN_CORSO" else (
+                    indice = 0 if id_attuale else (
                         1 if self.selettore_storico_web.count() > 1 else 0
                     )
                 self.selettore_storico_web.setCurrentIndex(indice)
