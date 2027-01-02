@@ -885,9 +885,10 @@ class Conversazione:
     def system_prompt(
         self, contesto_assenza: str = "", stato_corporeo: str = "",
         includi_prompt: tuple[str, ...] = (),
+        selezione_prompt: Optional[dict] = None,
     ) -> str:
         """System prompt + stato corporeo letto una sola volta all'inizio del turno."""
-        selezione = seleziona_prompt_da(
+        selezione = selezione_prompt or seleziona_prompt_da(
             self.prompts_dir, includi=includi_prompt
         )
         base = str(selezione.get("testo") or "")
@@ -1677,10 +1678,15 @@ class Conversazione:
         moduli_prompt = self._prompt_contestuali(
             testo, origine, solo_isola, stato_corporeo
         )
+        selezione_prompt = seleziona_prompt_da(
+            self.prompts_dir, includi=moduli_prompt
+        )
+        out["prompt_file"] = len(selezione_prompt.get("file") or [])
         system = self.system_prompt(
             contesto_assenza=contesto_assenza,
             stato_corporeo=stato_corporeo,
             includi_prompt=moduli_prompt,
+            selezione_prompt=selezione_prompt,
         )
         if not solo_isola and self.contesto_memoryvision_avvio:
             system += (
