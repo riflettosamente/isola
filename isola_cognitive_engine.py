@@ -3032,7 +3032,7 @@ class IsolaCognitiveEngine:
                 "response_format": response_schema,
                 "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Passaggio narrativo senza risposta dal servizio LLM")
                 return None
@@ -3213,7 +3213,7 @@ class IsolaCognitiveEngine:
                 ],
                 "temperature": 0.2, "max_tokens": budget, "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Rilettura critica del manoscritto senza risposta LLM")
                 return None
@@ -3368,7 +3368,7 @@ class IsolaCognitiveEngine:
                 ],
                 "temperature": 0.1, "max_tokens": budget, "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Validazione finale del racconto senza risposta LLM")
                 return None
@@ -3490,7 +3490,7 @@ class IsolaCognitiveEngine:
                          {"role": "user", "content": user_content}],
             "temperature": 0.25, "max_tokens": 550, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Riflessione autoriale sul racconto",
             cancel_check=cancel_check,
@@ -3579,7 +3579,7 @@ class IsolaCognitiveEngine:
             ],
             "temperature": 0.2, "max_tokens": 350, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Valutazione della nota di Emi",
             cancel_check=cancel_check,
@@ -3665,7 +3665,7 @@ class IsolaCognitiveEngine:
             ],
             "temperature": 0.2, "max_tokens": 3200, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Revisione mirata del manoscritto",
             cancel_check=cancel_check, afk_giardino=afk_giardino,
@@ -3778,7 +3778,7 @@ class IsolaCognitiveEngine:
             ],
             "temperature": 0.2, "max_tokens": 8000, "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Revisione del manoscritto",
             cancel_check=cancel_check,
@@ -3921,7 +3921,7 @@ class IsolaCognitiveEngine:
                 ],
                 "temperature": 0.2, "max_tokens": budget, "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Confronto della revisione senza risposta LLM")
                 return None
@@ -4040,7 +4040,7 @@ class IsolaCognitiveEngine:
             "max_tokens": 600,
             "stream": False,
         }
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
         if not esito or self._blocco_operazione_narrativa(
             operazione="Valutazione della rielaborazione della suggestione",
             cancel_check=cancel_check,
@@ -4189,7 +4189,7 @@ class IsolaCognitiveEngine:
                 "response_format": response_schema,
                 "stream": False,
             }
-            esito = self.llm.interprete(payload, cancel_check=cancel_check)
+            esito = self._interprete_con_prompt(payload, cancel_check=cancel_check, includi=("07",))
             if not esito:
                 LOGGER_COGNIZIONE.warning("Valutazione suggestione senza risposta dal servizio LLM")
                 return None
@@ -6156,7 +6156,7 @@ class Cognizione(IsolaCognitiveEngine):
         # UNA sola chiamata, tramite il gestore unico (priorita'
         # interprete: la piu' bassa, viene servito dopo chat,
         # pianificatore e pensiero).
-        esito = self.llm.interprete(payload, cancel_check=cancel_check)
+        esito = self._interprete_con_prompt(payload, cancel_check=cancel_check)
         if not esito:
             LOGGER_COGNIZIONE.info("Interprete semantico non disponibile")
             return None
