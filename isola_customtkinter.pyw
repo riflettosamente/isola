@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.9
+version: 1.10.0
+
+1.10.0 — CONTINUITÀ DELLE ATTIVITÀ NELLA CHAT
+  Fornisce al Controllore l'ultima attività AFK/Giardino o Ricerca Web,
+  scegliendo la più recente dagli archivi già esistenti in sola lettura.
 
 1.9.9 — DEDUPLICAZIONE DELLE SENSAZIONI
   Il percorso AFK seleziona schede pertinenti sull'intero registro attivo;
@@ -5065,6 +5069,47 @@ def costruisci(
     ciclo_ponte._memoria_visiva = _memoria_visiva
     controllore.prenota_pianificatore = ciclo_ponte.prenota_pianificatore
     controllore.rilascia_pianificatore = ciclo_ponte.rilascia_pianificatore
+
+    def _contesto_ultima_attivita():
+        """Ultima attività AFK/Giardino o Web, senza modificare gli archivi."""
+        candidati = []
+        try:
+            storico_afk = ciclo_ponte._attivita_afk_recenti(limite=1)
+            prima_riga = next(
+                (riga.strip() for riga in str(storico_afk or "").splitlines()
+                 if riga.strip()),
+                "",
+            )
+            if prima_riga.startswith("[") and "]" in prima_riga:
+                timestamp, _, descrizione = prima_riga[1:].partition("]")
+                if timestamp.strip():
+                    candidati.append((timestamp.strip(), descrizione.strip()))
+        except Exception:  # noqa: BLE001 — il contesto storico è facoltativo
+            LOGGER.debug("Ultima attività AFK/Giardino non disponibile", exc_info=True)
+        try:
+            if _ricercatore_web is not None:
+                ricerche = _ricercatore_web.elenca_ricerche(limite=1)
+                if ricerche:
+                    ricerca = ricerche[0]
+                    timestamp = str(ricerca.get("ultimo_aggiornamento") or "").strip()
+                    motivazione = str(
+                        ricerca.get("motivazione_iniziale")
+                        or ricerca.get("motivazione_attuale") or ""
+                    ).strip()
+                    stato = str(ricerca.get("stato") or "SCONOSCIUTO").strip().upper()
+                    if timestamp and motivazione:
+                        candidati.append((
+                            timestamp,
+                            f"Ricerca Web: {motivazione[:180]} · stato={stato}",
+                        ))
+        except Exception:  # noqa: BLE001 — lo storico Web è facoltativo
+            LOGGER.debug("Ultima ricerca Web non disponibile nel contesto chat", exc_info=True)
+        if not candidati:
+            return ""
+        timestamp, descrizione = max(candidati, key=lambda voce: voce[0])
+        return f"[{timestamp}] {descrizione}"
+
+    controllore.fonte_attivita = _contesto_ultima_attivita
 
     # FASE 4 — INGRESSO UNICO (docs/VERIFICA.md sez.22): il messaggio
     # di Emi viene valutato UNA volta, nel Controllore. Gli servono il
