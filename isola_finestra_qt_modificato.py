@@ -2,6 +2,10 @@
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
 version: 1.14.2
 
+1.14.2 — RIPRISTINO DEL FILO DELLA CHAT ALL'AVVIO
+  Mostra le ultime battute di Emi e Isola senza riscriverle nel database
+  né reinviarle a Gemma4.
+
 1.14.1 — TITOLI SINTETICI E STORICO RICERCHE WEB
   Mostra il titolo persistente separato dalla motivazione, aggiorna lo storico
   su stato e ultima attività e non duplica la ricerca attuale appena conclusa.
