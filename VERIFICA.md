@@ -5234,3 +5234,13 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_customtkinter.pyw` **1.9.7**: lo schema di `seleziona_ritratto` richiede i due campi aggiuntivi con valori enum controllati.
 - La UI non cambia: continua a mostrare i cinque TAG interpretati dalla chat; fase e soggetto sono metadati interni per la selezione e la diagnosi.
 - Verifiche: controllo statico del passaggio dello snapshot corporeo, istruzioni temporali, schema enum, normalizzazione e serializzazione del metadato. Non eseguiti `py_compile`, test automatici, test UI o runtime Windows/PySide6/LM Studio; va verificata sul PC la tool call effettiva di Gemma4 e la selezione su frasi di intenzione, preparazione, azione in corso e azione conclusa.
+
+
+## PASSAGGIO 290 — CONSAPEVOLEZZA SPAZIALE E CONTINUITÀ DELLE AZIONI (02-01-2027)
+
+- `isola_controllore.py` **1.8.48**: i resoconti sintetici conservano l'obiettivo insieme a ID, stato e passi; riconoscono anche gli stati INTERROTTA e SOSPESA. Un episodio autonomo ancora IN_CORSO ma messo in pausa per la chat viene presentato a Gemma4 come SOSPESA, senza alterare lo stato interno del motore. Il registro può ricevere dalla shell una sola sintesi read-only dell'ultima attività AFK/Giardino o Ricerca Web.
+- `isola_conversazione.py` **0.5.91**: le istruzioni del registro chiedono a Gemma4 di considerare posizione e attività precedente prima di rispondere, distinguendo attività attive, sospese, concluse e interrotte.
+- `isola_cognitive_engine.py` **0.9.82**: i pensieri autonomi ricevono anche l'eventuale attività corporea registrata, non soltanto la stanza e lo stato di quiete.
+- `isola_customtkinter.pyw` **1.10.0**: inietta nel Controllore l'ultima attività tra AFK/Giardino e Ricerca Web, confrontando i timestamp degli archivi esistenti. Nessun nuovo registro o file persistente.
+- Nessuna persistenza dell'episodio in corso dopo il riavvio; la lettura autonoma EPUB resta fuori ambito perché non ancora implementata.
+- Verifiche: controllo statico delle sostituzioni, dei riferimenti e delle versioni. Non eseguiti `py_compile`, test automatici, test su archivi runtime, UI o runtime Windows/PySide6/LM Studio.

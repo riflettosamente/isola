@@ -1,6 +1,6 @@
-version: 4.186.0
+version: 4.187.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.186.0 — 02-01-2027
+versione: 4.187.0 — 02-01-2027
 
 PASSAGGIO 289 — DEDUPLICAZIONE DELLE SENSAZIONI
 
@@ -6494,3 +6494,12 @@ La tool seleziona_ritratto richiede i due metadati aggiuntivi fase_azione e sogg
 File/versioni: isola_conversazione.py 0.5.90; isola_customtkinter.pyw 1.9.7; Qt invariato 1.13.7.
 
 Verifica statica dei punti di passaggio, del testo di istruzione, dei valori enum, della normalizzazione e del payload. Non eseguiti py_compile, test automatici, test UI o runtime Windows/PySide6/LM Studio; l'effettiva classificazione temporale di Gemma4 resta da provare sul PC.
+
+
+PASSAGGIO 290 — CONSAPEVOLEZZA SPAZIALE E CONTINUITÀ DELLE AZIONI
+
+Il contesto chat conserva ora l'obiettivo dei resoconti terminali, distingue esplicitamente le attività autonome sospese per la conversazione e riceve una sintesi dell'ultima attività AFK/Giardino o Ricerca Web tramite gli archivi esistenti in sola lettura. Il prompt chiarisce che un'attività storica o sospesa non deve essere descritta come attualmente in corso. Il Motore Cognitivo include anche l'attività corporea verificata nei pensieri autonomi.
+
+File/versioni: isola_controllore.py 1.8.48; isola_conversazione.py 0.5.91; isola_cognitive_engine.py 0.9.82; isola_customtkinter.pyw 1.10.0.
+
+Nessun nuovo registro persistente. Gli episodi in RAM non vengono serializzati e quindi non sono recuperati dopo un riavvio; la lettura EPUB autonoma resta non implementata. Verifica statica dei blocchi, delle sostituzioni, dei riferimenti e delle versioni. Non eseguiti py_compile, test automatici, test con archivi runtime, UI o runtime Windows/PySide6/LM Studio.
