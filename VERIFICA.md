@@ -1,3 +1,13 @@
+## PASSAGGIO 298 — COMPLETEZZA DELLE TRACCE DUBBIO (02-01-2027)
+
+- `isola_cognitive_engine.py` **0.9.86**: l'interprete riceve fino a 4000 caratteri del pensiero, invece dei precedenti 800, così può considerare anche gli sviluppi successivi del testo.
+- Il prompt richiede una domanda o incertezza compiuta, autonoma e fedele al pensiero, senza puntini di sospensione o finali lasciati a metà.
+- Un validatore dedicato rifiuta dubbi vuoti, troppo brevi, con ellissi, privi di punteggiatura conclusiva o terminanti con congiunzioni/preposizioni sospensive. La stessa regola viene applicata sia alla risposta dell'interprete sia all'archiviazione/consolidamento: un record incompleto non entra in `isola_intuizioni.jsonl`.
+- Desideri e intuizioni mantengono i rispettivi validatori e comportamenti. Nessuna modifica alla UI Qt o ai record storici già archiviati.
+- Aggiunto `test_doubt_validation.py` **1.0.0**, autonomo, con casi positivi e negativi.
+
+Verifica statica dei punti di passaggio, del prompt, del limite di contesto e del validatore. Non eseguiti `py_compile`, test automatici, interpretazioni reali con Gemma4 o runtime Windows/Python 3.14/LM Studio.
+
 ## PASSAGGIO 297 — RIPRISTINO DELLE ULTIME BATTUTE ALL'AVVIO (02-01-2027)
 
 - `isola_memoria.py` **0.3.11**: aggiunto un recupero SQLite mirato che restituisce l'ultimo messaggio reale di Emi e l'ultimo di Isola, escludendo azioni e decisioni AFK e ordinando i due risultati cronologicamente.
