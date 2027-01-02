@@ -1,6 +1,10 @@
 """
 isola_llm.py — Gestore unico delle richieste a LM Studio (Gemma4-12B)
-version: 0.2.3
+version: 0.2.4
+
+0.2.4 — USAGE TOKEN PER TUTTE LE PRIORITÀ
+  Registra prompt_tokens e token generati anche per pensieri e interprete,
+  così il costo dei prompt contestuali è misurabile fuori dalla sola chat.
 
 0.2.3 — DIAGNOSTICA DELLE RISPOSTE HTTP RIFIUTATE
   Registra stato e dettaglio restituito da LM Studio per gli errori HTTP,
@@ -578,9 +582,19 @@ class IsolaLLM:
 
         scelta = (dati.get("choices") or [{}])[0]
         messaggio = scelta.get("message") or {}
+        usage = dati.get("usage") if isinstance(dati.get("usage"), dict) else None
+        LOGGER.info(
+            "LLM %s: completamento non-stream; finish_reason=%s; "
+            "prompt_tokens=%s; completion_tokens=%s; total_tokens=%s",
+            req,
+            scelta.get("finish_reason", "non_disponibile"),
+            usage.get("prompt_tokens", "non_disponibile") if usage else "non_disponibile",
+            usage.get("completion_tokens", "non_disponibile") if usage else "non_disponibile",
+            usage.get("total_tokens", "non_disponibile") if usage else "non_disponibile",
+        )
         return {
             "finish_reason": scelta.get("finish_reason"),
-            "usage": dati.get("usage") if isinstance(dati.get("usage"), dict) else None,
+            "usage": usage,
             "message": {
                 "content": fix_mojibake(
                     self._coerce(messaggio.get("content"))
@@ -717,17 +731,16 @@ class IsolaLLM:
         if annullata:
             return None
 
-        if req.priorita == PRIORITA_CHAT:
-            LOGGER.info(
-                "LLM %s: stream completato in %.2fs; finish_reason=%s; "
-                "prompt_tokens=%s; completion_tokens=%s; total_tokens=%s",
-                req,
-                time.perf_counter() - inizio_stream,
-                finish_reason if finish_reason is not None else "non_disponibile",
-                usage.get("prompt_tokens", "non_disponibile") if usage else "non_disponibile",
-                usage.get("completion_tokens", "non_disponibile") if usage else "non_disponibile",
-                usage.get("total_tokens", "non_disponibile") if usage else "non_disponibile",
-            )
+        LOGGER.info(
+            "LLM %s: stream completato in %.2fs; finish_reason=%s; "
+            "prompt_tokens=%s; completion_tokens=%s; total_tokens=%s",
+            req,
+            time.perf_counter() - inizio_stream,
+            finish_reason if finish_reason is not None else "non_disponibile",
+            usage.get("prompt_tokens", "non_disponibile") if usage else "non_disponibile",
+            usage.get("completion_tokens", "non_disponibile") if usage else "non_disponibile",
+            usage.get("total_tokens", "non_disponibile") if usage else "non_disponibile",
+        )
 
         return {
             "finish_reason": finish_reason,
