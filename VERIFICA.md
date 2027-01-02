@@ -1,3 +1,12 @@
+## PASSAGGIO 299 — TAG AVATAR DALLA RISPOSTA, NON DAL FILENAME (02-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.14.3**: nel fallback locale, i TAG mostrati in chat sono ora le parole estratte dalla risposta di Isola che hanno effettivamente trovato corrispondenza nel nome del ritratto selezionato. Non vengono più sovrascritti con i cinque campi descrittivi letti dal nome del JPG.
+- Il nome del file resta visibile separatamente, così è possibile confrontare l'interpretazione testuale con i metadati del ritratto e correggere il filename quando non è coerente.
+- L'etichetta fissa non dichiara più un'interpretazione di Gemma4: ora indica correttamente le parole riconosciute dalla chat.
+- Nessuna modifica al matcher, ai criteri di selezione, ai file immagine o al payload di Gemma4.
+
+Verifica statica delle modifiche e dei punti di assegnazione TAG. Non eseguiti test automatici, py_compile o prove runtime.
+
 ## PASSAGGIO 298 — COMPLETEZZA DELLE TRACCE DUBBIO (02-01-2027)
 
 - `isola_cognitive_engine.py` **0.9.86**: l'interprete riceve fino a 4000 caratteri del pensiero, invece dei precedenti 800, così può considerare anche gli sviluppi successivi del testo.
@@ -54,8 +63,8 @@ Verifica statica dei punti di passaggio, del prompt, del limite di contesto e de
 
 # VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 295, caricamento prompt e compatibilità LM Studio.
-**Ultimo passaggio codice:** Passaggio 296.
+**Snapshot sorgenti:** Passaggio 299, TAG avatar distinti dal filename.
+**Ultimo passaggio codice:** Passaggio 299.
 
 ## Passaggio 294 — conclusione e interruzione della Ricerca Web (02-01-2027)
 
