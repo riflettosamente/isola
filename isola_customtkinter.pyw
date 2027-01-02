@@ -1687,7 +1687,14 @@ class CicloPonte:
                 esistenti = []
                 # Cerca nell'intero registro attivo e passa al modello soltanto
                 # i 30 candidati lessicalmente più pertinenti.
-                for voce in archivio.cerca_sensazioni(tema_dossier, limite=50)[:30]:
+                candidati_sensazioni = archivio.cerca_sensazioni(
+                    tema_dossier, limite=50
+                )
+                if not candidati_sensazioni:
+                    candidati_sensazioni = archivio.elenca_sensazioni(
+                        includi_archivio=False
+                    )[:30]
+                for voce in candidati_sensazioni[:30]:
                     sid = str(voce.get("id") or "").strip()
                     if not sid:
                         continue
@@ -1803,7 +1810,7 @@ class CicloPonte:
                         "Appunto personale conservato. Non è stata creata una suggestione né avviato un racconto."
                     ),
                 )
-                LOGGER.info("Appunto di Isola conservato nel Registro delle Sensazioni: %s", titolo_corrente)
+                LOGGER.info("Esito appunto nel Registro delle Sensazioni: %s (%s)", titolo_corrente, salvato.get("operazione", ""))
                 return
 
             if str(giardino_intento or "").strip().casefold() == "osserva_immagine":
