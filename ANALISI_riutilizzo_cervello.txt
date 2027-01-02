@@ -1,8 +1,10 @@
-version: 4.194.0
+version: 4.195.0
 ISOLA — ANALISI DEL PROGETTO
-versione: 4.194.0 — 02-01-2027
+versione: 4.195.0 — 02-01-2027
 
 PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4
+
+Revisione follow-up 0.5.97: l'ultimo controllo del percorso visivo ha rilevato che il gate che associa un follow-up all'ultima immagine MemoryVision non riconosceva «riguardala», pur essendo riconosciuto dal filtro generale. Aggiunto il termine al riconoscimento di riferimenti visivi e un test diretto sul metodo. Il flag visivo resta così attivo e mantiene nel payload gli strumenti necessari. `isola_conversazione.py` 0.5.97; analisi 4.195.0.
 
 Revisione correttiva 0.5.96: trigger Web per URL, preferiti/bookmark, meteo e richieste di aggiornamento; trigger visivi per nomi file immagine e follow-up sull'ultima immagine MemoryVision disponibile. Confine tra prefisso stabile e dati dinamici tramite marker interno strutturale, senza dipendenza dai titoli dei blocchi e senza errore bloccante se assente. Rimosso il filtro residuo per `seleziona_ritratto`. Corretti i byte del test BOM e aggiunti test mirati. File/versione: `isola_conversazione.py` 0.5.96; `test_prompt_selection.py` aggiornato. Verifica statica; non eseguiti `py_compile`, test automatici o runtime.
 
