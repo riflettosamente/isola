@@ -2,9 +2,9 @@
 isola_customtkinter.pyw — Shell di avvio di Isola
 version: 1.10.4
 
-1.10.4 — DNA FONDATIVO ISOLATO PER IL PIANIFICATORE
-  Il Pianificatore riusa la cache condivisa ma riceve soltanto i prompt
-  fondativi, senza i moduli contestuali 03, 05 e 07.
+1.10.4 — RITRATTI GESTITI ESCLUSIVAMENTE DA QT
+  Rimossa la scansione dei volti dal bootstrap conversazionale e la
+  registrazione dello strumento avatar: la selezione resta locale alla UI.
 
 1.10.2 — INTERRUZIONI WEB NON PIÙ REGISTRATE COME CONCLUSIONI
   Le chiusure imposte dal runtime usano RICERCA_INTERROTTA;
