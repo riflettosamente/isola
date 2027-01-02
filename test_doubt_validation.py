@@ -12,7 +12,7 @@ class ValidazioneDubbiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         print(
-            f"\\n[test_doubt_validation] versione test={__version__} | "
+            f"\n[test_doubt_validation] versione test={__version__} | "
             f"versione engine attesa={VERSIONE_ENGINE_ATTESA}",
             flush=True,
         )
