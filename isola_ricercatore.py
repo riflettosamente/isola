@@ -1,5 +1,9 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.22
+version: 0.1.23
+
+0.1.23 — TITOLO BREVE PERSISTENTE DELLA RICERCA
+  Separa il titolo sintetico dalla motivazione originale e lo conserva
+  attraverso le sessioni collegate, senza migrare gli eventi storici.
 
 0.1.22 — CONSERVAZIONE DELLE CONCLUSIONI E INDICE COERENTE
   Mantiene una conclusione valida anche in presenza di eventi successivi
@@ -241,7 +245,7 @@ class RicercatoreWeb:
 
     def inizia(
         self, motivazione: str, domande: str = "", utilizzo: str = "",
-        stanza: str = "Biblioteca", ricerca_id: str = "",
+        stanza: str = "Biblioteca", ricerca_id: str = "", titolo: str = "",
     ) -> dict[str, Any]:
         motivazione = self._testo(motivazione, 2000)
         if not motivazione:
@@ -277,6 +281,12 @@ class RicercatoreWeb:
             if "utilizzo_iniziale" in (ricerca_precedente or {})
             else primo_pensiero.get("utilizzo", utilizzo_corrente), 2000
         )
+        titolo_ricerca = self._testo(
+            (ricerca_precedente or {}).get("titolo") if ricerca_precedente else titolo,
+            120,
+        )
+        if not ricerca_precedente and not titolo_ricerca:
+            titolo_ricerca = motivazione[:120]
         with self._lock:
             if self._sessione and self._sessione.get("stato") == "IN_CORSO":
                 raise RuntimeError("Esiste già una ricerca web in corso.")
@@ -288,6 +298,7 @@ class RicercatoreWeb:
             self._sessione = {
                 "id": id_sessione, "ricerca_id": id_ricerca, "stato": "IN_CORSO",
                 "iniziata_il": self._ora(), "conclusa_il": "",
+                "titolo": titolo_ricerca,
                 "motivazione_iniziale": motivazione_iniziale,
                 "domande_iniziali": domande_iniziali,
                 "utilizzo_iniziale": utilizzo_iniziale,
@@ -310,6 +321,7 @@ class RicercatoreWeb:
                 self._append("RICERCA_AVVIATA", {
                     "motivazione": motivazione, "domande": domande_correnti,
                     "utilizzo_previsto": utilizzo_corrente,
+                    "titolo": titolo_ricerca,
                     "motivazione_iniziale": motivazione_iniziale,
                     "domande_iniziali": domande_iniziali,
                     "utilizzo_iniziale": utilizzo_iniziale,
@@ -402,8 +414,9 @@ class RicercatoreWeb:
                             "avviata": False, "stato": "INTERROTTA",
                             "iniziata_il": timestamp, "conclusa_il": "",
                             "motivazione": "", "domande": "", "utilizzo": "",
-                            "motivazione_iniziale": "", "domande_iniziali": "",
-                            "utilizzo_iniziale": "", "esito_obiettivo": "",
+                            "titolo": "", "motivazione_iniziale": "",
+                            "domande_iniziali": "", "utilizzo_iniziale": "",
+                            "esito_obiettivo": "",
                             "nuova_pista": "",
                             "ultimo_aggiornamento": timestamp,
                             "stanza": "Biblioteca", "pensieri": [],
@@ -422,6 +435,9 @@ class RicercatoreWeb:
                         sessione["domande"] = self._testo(dati.get("domande"), 3000)
                         sessione["utilizzo"] = self._testo(
                             dati.get("utilizzo") or dati.get("utilizzo_previsto"), 2000
+                        )
+                        sessione["titolo"] = self._testo(
+                            dati.get("titolo") or sessione.get("titolo"), 120
                         )
                         sessione["motivazione_iniziale"] = self._testo(
                             dati.get("motivazione_iniziale") or sessione["motivazione"], 2000
@@ -570,7 +586,7 @@ class RicercatoreWeb:
                         "ricerca_id": ricerca_id, "session_ids": set(),
                         "stato": "INTERROTTA", "iniziata_il": "",
                         "ultimo_aggiornamento": "", "ultimo_evento": "",
-                        "motivazione": "", "ricerche": 0,
+                        "motivazione": "", "titolo": "", "ricerche": 0,
                         "risultati": 0, "pagine_consultate": 0,
                         "informazioni_valide": 0, "caratteri_validi": 0,
                         "osservazioni": 0, "pensieri": 0,
@@ -587,6 +603,8 @@ class RicercatoreWeb:
                         voce["ultimo_evento"] = evento
                         voce["_ultimo_evento_timestamp"] = timestamp
                     if evento == "RICERCA_AVVIATA":
+                        if not voce.get("titolo"):
+                            voce["titolo"] = self._testo(dati.get("titolo"), 120)
                         voce["motivazione"] = self._testo(dati.get("motivazione"), 2000)
                     elif evento == "PENSIERO_AGGIORNATO":
                         motivazione = self._testo(dati.get("motivazione"), 2000)
@@ -760,6 +778,7 @@ class RicercatoreWeb:
                     "ultimo_aggiornamento": sessione.get("ultimo_aggiornamento", sessione.get("iniziata_il", "")),
                     "conclusa_il": "", "motivo_conclusione": "",
                     "motivazione": sessione.get("motivazione", ""),
+                    "titolo": sessione.get("titolo", ""),
                     "domande": sessione.get("domande", ""),
                     "utilizzo": sessione.get("utilizzo", ""),
                     "motivazione_iniziale": sessione.get("motivazione_iniziale", ""),
@@ -776,6 +795,8 @@ class RicercatoreWeb:
             ricerca["ultimo_aggiornamento"] = sessione.get(
                 "ultimo_aggiornamento", sessione.get("iniziata_il", "")
             )
+            if not ricerca.get("titolo") and sessione.get("titolo"):
+                ricerca["titolo"] = sessione.get("titolo")
             ricerca["motivazione"] = sessione.get("motivazione") or ricerca["motivazione"]
             ricerca["domande"] = sessione.get("domande") or ricerca["domande"]
             ricerca["utilizzo"] = sessione.get("utilizzo") or ricerca["utilizzo"]
@@ -879,6 +900,7 @@ class RicercatoreWeb:
             pagine = ricerca.get("pagine") or []
             elenco.append({
                 "ricerca_id": ricerca.get("ricerca_id") or ricerca.get("id", ""),
+                "titolo": self._testo(ricerca.get("titolo"), 120),
                 "motivazione_iniziale": self._testo(
                     ricerca.get("motivazione_iniziale") or ricerca.get("motivazione"), 2000
                 ),
@@ -933,6 +955,7 @@ class RicercatoreWeb:
             primo = (ricerca.get("pensieri") or [{}])[0]
             indice.append({
                 "ricerca_id": ricerca.get("ricerca_id") or ricerca.get("id"),
+                "titolo": self._testo(ricerca.get("titolo"), 120),
                 "motivazione_iniziale": self._testo(ricerca.get("motivazione_iniziale") or primo.get("motivazione") or ricerca.get("motivazione"), 240),
                 "domande_iniziali": self._testo(ricerca.get("domande_iniziali") if "domande_iniziali" in ricerca else primo.get("domande", ""), 300),
                 "utilizzo_iniziale": self._testo(ricerca.get("utilizzo_iniziale") if "utilizzo_iniziale" in ricerca else primo.get("utilizzo", ""), 180),
