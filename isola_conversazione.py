@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.92
+version: 0.5.93
+
+0.5.93 — CONTINUITÀ E IDENTITÀ DELLE RICERCHE WEB
+  La chat ordinaria consulta l'indice prima di avviare o riprendere;
+  titolo breve e motivazione restano informazioni distinte.
 
 0.5.92 — INVIO CONTESTUALE DEI PROMPT
   Conserva i testi in cache per file e invia soltanto i moduli pertinenti
@@ -1744,6 +1748,19 @@ class Conversazione:
                 "in sola lettura: non usare 'riprendi_ricerca_web' per descrivere "
                 "il passato. Riprendi una ricerca soltanto se decidi davvero di "
                 "continuare l'esplorazione nel presente."
+            )
+        if not solo_isola and "elenca_ricerche_web" in self.strumenti:
+            system += (
+                "\n\n[Continuità delle ricerche Web] Prima di avviare o riprendere "
+                "una ricerca in Biblioteca, consulta obbligatoriamente "
+                "'elenca_ricerche_web'. Valuta semanticamente le voci: se una "
+                "corrisponde al tuo interesse, usa 'riprendi_ricerca_web' con il suo "
+                "ID esatto; altrimenti usa 'inizia_ricerca_web'. Non creare una nuova "
+                "ricerca per il solo fatto che la formulazione della domanda è cambiata. "
+                "Quando inizi una ricerca nuova, assegna un titolo breve e specifico "
+                "(3-8 parole) distinto dalla motivazione completa, che deve restare "
+                "intatta. La motivazione descrive perché vuoi approfondire; il titolo "
+                "serve soltanto a riconoscere e ritrovare la ricerca."
             )
         if (
             not solo_isola
