@@ -1,4 +1,4 @@
-# VERIFICA — Stato aggiornato (01-01-2027)
+# VERIFICA — Stato aggiornato (02-01-2027)
 
 **Snapshot sorgenti:** Passaggio 288, recupero TAG avatar e geometria in streaming.
 **Ultimo passaggio codice:** Passaggio 288.
