@@ -891,6 +891,11 @@ class Conversazione:
             self.prompts_dir, includi=includi_prompt
         )
         base = str(selezione.get("testo") or "")
+        LOGGER.info(
+            "Prompt chat selezionato: file=%d caratteri=%d moduli=%s",
+            len(selezione.get("file") or []), len(base),
+            ",".join(includi_prompt) or "base",
+        )
         base += (
             "\n\n[Regola spaziale essenziale] La casa è reale: occupi una sola "
             "stanza alla volta, non attraversi pareti e non inventi spostamenti, "
