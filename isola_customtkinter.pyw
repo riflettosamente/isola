@@ -4624,7 +4624,9 @@ def costruisci(
              "chiede tutte le ricerche concluse, quali hai concluso in un periodo "
              "o l'elenco delle ricerche svolte. "
              "È in sola lettura: non inventare titoli, date, query o risultati. "
-             "Riporta la motivazione iniziale come descrizione, indicando lo stato "
+             "Mostra il titolo persistente quando disponibile e la motivazione iniziale "
+             "come descrizione; per le ricerche storiche prive di titolo usa la motivazione "
+             "come etichetta di ripiego. Indica lo stato "
              "attuale se una ricerca è stata successivamente ripresa. Se l'archivio "
              "non è disponibile, riferiscilo esplicitamente.",
              {},
