@@ -1,11 +1,11 @@
 """Test mirati per la selezione contestuale dei prompt di Isola.
 
-Versione del test: 1.0.1.
-Versione verificata di isola_conversazione.py nel branch Passaggio 296: 0.5.97.
+Versione del test: 1.0.2.
+Versione verificata di isola_conversazione.py su main: 0.5.98.
 """
 
-__version__ = "1.0.1"
-VERSIONE_CONVERSAZIONE_ATTESA = "0.5.97"
+__version__ = "1.0.2"
+VERSIONE_CONVERSAZIONE_ATTESA = "0.5.98"
 
 import tempfile
 import unittest
