@@ -1,10 +1,11 @@
 """Test mirati per la selezione contestuale dei prompt di Isola.
 
-Versione del test: 1.0.0.
-Versione verificata di isola_conversazione.py: 0.5.97.
+Versione del test: 1.0.1.
+Versione verificata di isola_conversazione.py nel branch Passaggio 296: 0.5.97.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
+VERSIONE_CONVERSAZIONE_ATTESA = "0.5.97"
 
 import tempfile
 import unittest
@@ -22,6 +23,13 @@ from isola_conversazione import (
 
 
 class SelezionePromptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        print(
+            f"\n[test_prompt_selection] versione test={__version__} | "
+            f"versione isola_conversazione attesa={VERSIONE_CONVERSAZIONE_ATTESA}",
+            flush=True,
+        )
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.cartella = Path(self.temp.name)
