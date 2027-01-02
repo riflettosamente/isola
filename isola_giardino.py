@@ -3811,7 +3811,7 @@ class ArchivioGiardino:
         self, titolo: str, contenuto: str, *, categoria: str = "",
         fonti: Optional[Iterable[str]] = None,
         collegamenti: Optional[Iterable[str]] = None,
-    ) -> dict[str, str]:
+    ) -> dict[str, Any]:
         """Conserva un materiale sensoriale/interiore scelto da Isola."""
         self.inizializza()
         nome = str(titolo or "").strip()
