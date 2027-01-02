@@ -851,7 +851,8 @@ class Conversazione:
             or re.search(
                 r"\b(web|ricerc|cerca|verific|fonte|memori|ricord|"
                 r"immagin|foto|visiv|osserv|strument|archiv|libro|leggi|"
-                r"preferit|pagina|sito)\w*\b",
+                r"preferit|pagina|sito|notizi|prezz|chi\s+è|chi\s+e|"
+                r"cos'è|cos'e)\w*\b|\.(jpg|jpeg|png|webp)\b",
                 contenuto,
             )
         ):
