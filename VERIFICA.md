@@ -1,3 +1,10 @@
+## PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4 (02-01-2027)
+
+- `isola_conversazione.py` **0.5.95**: rimosse dal payload le istruzioni, l'inventario e la tool call per la selezione dei ritratti. Qt continua a gestire localmente le immagini. Gli strumenti Ricerca Web e Visione/MemoryVision vengono inclusi nella chat ordinaria soltanto quando il testo del turno contiene segnali pertinenti. Aggiunta diagnostica dei caratteri di system, cronologia e schemi tool, con stima indicativa dei token.
+- `isola_customtkinter.pyw` **1.10.4**: rimossa la scansione della cartella `volto` e la registrazione dello strumento `seleziona_ritratto`. I turni `report_afk` non espongono più lo strumento avatar.
+- Le istruzioni storiche e di continuità Web entrano nel system prompt soltanto nei turni con segnali Web. DNA, memoria autobiografica, cronologia e archivi persistenti restano invariati.
+- Verifica statica delle rimozioni e dei filtri contestuali. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/Python 3.14/PySide6/LM Studio. Il risparmio effettivo va misurato tramite `prompt_tokens` su chat ordinaria e richieste Web/visive.
+
 ## PASSAGGIO 295 — CARICAMENTO PROMPT E COMPATIBILITÀ LM STUDIO (02-01-2027)
 
 - `isola_conversazione.py` **0.5.94**: gestione OSError in scansione, decodifica UTF-8/UTF-8 BOM/UTF-16 BOM con fallback cp1252, riconoscimento prefissi selettivi a una o due cifre, errore esplicito per caricamento assente, vuoto o parziale. Le cinque istruzioni system supplementari vengono unite al system iniziale.
