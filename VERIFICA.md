@@ -1,7 +1,7 @@
 # VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 289, deduplicazione delle Sensazioni.
-**Ultimo passaggio codice:** Passaggio 289.
+**Snapshot sorgenti:** Passaggio 291, selezione contestuale dei prompt.
+**Ultimo passaggio codice:** Passaggio 291.
 
 ## Passaggio 289 — deduplicazione delle Sensazioni (02-01-2027)
 
@@ -5244,3 +5244,13 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - `isola_customtkinter.pyw` **1.10.0**: inietta nel Controllore l'ultima attività tra AFK/Giardino e Ricerca Web, confrontando i timestamp degli archivi esistenti. Nessun nuovo registro o file persistente.
 - Nessuna persistenza dell'episodio in corso dopo il riavvio; la lettura autonoma EPUB resta fuori ambito perché non ancora implementata.
 - Verifiche: controllo statico delle sostituzioni, dei riferimenti e delle versioni. Non eseguiti `py_compile`, test automatici, test su archivi runtime, UI o runtime Windows/PySide6/LM Studio.
+
+
+## PASSAGGIO 291 — SELEZIONE CONTESTUALE DEI PROMPT E RIDUZIONE DEI TOKEN (02-01-2027)
+
+- `isola_conversazione.py` **0.5.92**: la cache condivisa conserva ora i singoli prompt per file e invalida l'insieme quando cambia la firma della cartella. `seleziona_prompt_da()` compone il DNA base mantenendo sempre i moduli fondativi, incluso lo Statuto 04; i moduli 03, 05 e 07 vengono aggiunti soltanto quando il contesto del turno li richiede. La chat seleziona gli extra in base all'origine, al tema operativo e allo stato corporeo. La regola spaziale essenziale resta breve e sempre presente; la mappa completa della casa viene caricata soltanto per richieste domestiche o corporee pertinenti.
+- `isola_cognitive_engine.py` **0.9.83**: i pensieri autonomi usano la stessa selezione, includendo il Giardino quando è presente materiale GdP, strumenti/percezione quando sono effettivamente coinvolti e la casa quando serve continuità fisica. Le chiamate specializzate del Giardino ricevono Statuto 04 e prompt 07; l'elaborazione di un'impressione da immagine include anche 03. L'interprete semantico interno riceve lo Statuto 04. Il recupero dello stato corporeo nel pensiero riutilizza lo stesso snapshot.
+- I sette file prompt originali non vengono modificati. I file 01, 02 e 06 restano sempre nel DNA base; 04 resta sempre presente. 03, 05 e 07 sono selettivi. I file .txt aggiuntivi non appartenenti ai tre moduli selettivi restano nel DNA base, così da non perdere istruzioni future o non classificate.
+- Aggiunto `test_prompt_selection.py` con test per composizione base, inclusione selettiva e invalidazione della cache.
+- Log sintetici registrano numero di file, moduli selezionati e caratteri, senza scrivere il contenuto dei prompt. La verifica del risparmio effettivo dovrà confrontare `prompt_tokens` restituiti da LM Studio prima e dopo l'aggiornamento.
+- Verifiche svolte: controllo statico delle funzioni di selezione, dei chiamanti chat/pensiero/GdP, dei 15 percorsi narrativi e dell'interprete semantico; controllo delle versioni e delle modifiche. Non eseguiti `py_compile`, test automatici, benchmark token o runtime Windows/Python 3.14/LM Studio. Il test aggiunto è quindi presente ma non ancora eseguito.
