@@ -6895,7 +6895,10 @@ class FinestraQt(QMainWindow):
         avatar._avatar_fallback = bool(
             getattr(self, "_avatar_fallback", False)
         )
-        avatar._avatar_tag_fallback = bool(tag_fallback)
+        avatar._avatar_tag_fallback = bool(
+            tag_fallback
+            or getattr(self, "_avatar_origine_selezione", "") == "marker"
+        )
         return avatar
 
     @staticmethod
@@ -6964,7 +6967,10 @@ class FinestraQt(QMainWindow):
         self._riempi_tag_avatar(
             tags_layout,
             getattr(avatar, "_avatar_tag_riconosciuti", []),
-            bool(getattr(avatar, "_avatar_fallback", False)),
+            bool(
+                getattr(avatar, "_avatar_fallback", False)
+                or getattr(avatar, "_avatar_tag_fallback", False)
+            ),
         )
         layout.addWidget(tags)
 
