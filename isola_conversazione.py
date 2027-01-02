@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.95
+version: 0.5.96
+
+0.5.96 — FILTRI CONTESTUALI ROBUSTI E PREFISSO STRUTTURALE
+  Riconosce URL, preferiti, richieste aggiornate/meteo e riferimenti a immagini;
+  separa i blocchi variabili con un marcatore interno stabile e corregge i test BOM.
 
 0.5.95 — CONTESTO GEMMA4 SENZA INVENTARIO RITRATTI
   Esclude dal payload Gemma4 inventario, istruzioni e tool dei ritratti;
@@ -701,6 +705,53 @@ def seleziona_prompt_da(cartella: Path | str, includi=()) -> dict:
     return esito
 
 
+
+_MARCATORE_CONTESTO_DINAMICO = "\n\n[[ISOLA_CONTESTO_DINAMICO]]\n\n"
+
+
+def _separa_contesto_dinamico(system: str) -> tuple[str, str]:
+    """Separa il prefisso stabile dai dati variabili con un marcatore interno."""
+    stabile, separatore, dinamico = str(system or "").partition(
+        _MARCATORE_CONTESTO_DINAMICO
+    )
+    if not separatore:
+        return str(system or "").rstrip(), ""
+    return stabile.rstrip(), dinamico.strip()
+
+
+def _contesto_web_richiesto(testo: str) -> bool:
+    testo = str(testo or "")
+    return bool(
+        re.search(r"https?://|www\.", testo, re.IGNORECASE)
+        or re.search(
+            r"\b(web|ricerc|cerc|trova|approfond|verific|internet|online|fonte|sito|pagina|link|reddit|"
+            r"notizi|browser|biblioteca|preferit|bookmark|segnalibr|meteo|aggiornat|ultim[ei]|attual)\w*\b",
+            testo, re.IGNORECASE,
+        )
+    )
+
+
+def _contesto_visivo_richiesto(
+    testo: str, ultima_immagine_disponibile: bool = False
+) -> bool:
+    testo = str(testo or "")
+    if re.search(r"\.(?:jpg|jpeg|jfif|png|webp|gif)\b", testo, re.IGNORECASE):
+        return True
+    if re.search(
+        r"\b(immagin|fotograf|foto|visiv|memoryvision|pixel|figura|ritratto)\w*\b",
+        testo, re.IGNORECASE,
+    ):
+        return True
+    return bool(
+        ultima_immagine_disponibile
+        and re.search(
+            r"\b(riguard|rived|osserv|analizz|descriv|zoom|quell[ae]|questa|stessa)\w*\b",
+            testo, re.IGNORECASE,
+        )
+    )
+
+
+
 class Conversazione:
     """Turno di chat. Nessuna scrittura automatica del .txt."""
 
@@ -874,6 +925,7 @@ class Conversazione:
                 "o narrazioni immaginarie. Lo stato corporeo descrive i fatti "
                 "fisici, non impone cosa devi provare o desiderare."
             )
+        base += _MARCATORE_CONTESTO_DINAMICO
         fonte = getattr(self, "fonte_azioni", None)
         if callable(fonte):
             try:
@@ -1561,15 +1613,14 @@ class Conversazione:
             return out
 
         testo = (testo_utente or "").strip()
-        contesto_web = bool(re.search(
-            r"\b(web|ricerc|cerc|trova|approfond|verific|internet|online|fonte|sito|pagina|link|reddit|"
-            r"notizi|browser|biblioteca|preferit)\w*\b",
-            testo, re.IGNORECASE,
-        ))
-        contesto_visivo = bool(re.search(
-            r"\b(immagin|fotograf|foto|visiv|memoryvision|pixel)\w*\b",
-            testo, re.IGNORECASE,
-        ))
+        contesto_web = _contesto_web_richiesto(testo)
+        ultima_immagine_disponibile = bool(
+            getattr(self, "_ultima_immagine_memoryvision", None)
+            and self._messaggio_riferisce_immagine(testo)
+        )
+        contesto_visivo = _contesto_visivo_richiesto(
+            testo, ultima_immagine_disponibile
+        )
         if not testo and not solo_isola:
             out["motivo"] = "messaggio vuoto"
             return out
@@ -1644,22 +1695,9 @@ class Conversazione:
             includi_prompt=moduli_prompt,
             selezione_prompt=selezione_prompt,
         )
-        # Conserva il prefisso statico identico tra turni: tutti i dati
-        # variabili vengono accodati dopo le regole stabili.
-        marcatori_dinamici = (
-            "\n\n[Registro delle azioni:",
-            "\n\n[Contesto di assenza dinamico]",
-            "\n\n[Posizione fisica attuale di Isola, verificata dal sistema]",
-        )
-        indici_dinamici = [
-            indice for marcatore in marcatori_dinamici
-            if (indice := system.find(marcatore)) >= 0
-        ]
-        if not indici_dinamici:
-            raise RuntimeError("Contesto dinamico del system prompt non individuato")
-        indice_dinamico = min(indici_dinamici)
-        system_dinamico = system[indice_dinamico:].strip()
-        system = system[:indice_dinamico].rstrip()
+        # Confine strutturale inserito da system_prompt(), non dedotto
+        # dai titoli testuali dei blocchi. Se manca, il prompt resta integro.
+        system, system_dinamico = _separa_contesto_dinamico(system)
         contesto_avvio_dinamico = ""
         if not solo_isola and self.contesto_memoryvision_avvio:
             contesto_avvio_dinamico = (
@@ -1904,7 +1942,6 @@ class Conversazione:
                      or contesto_web)
                     and ((schema.get("function") or {}).get("name") not in nomi_visivi
                          or contesto_visivo)
-                    and (schema.get("function") or {}).get("name") != "seleziona_ritratto"
                 )
             ]
         if solo_isola:
