@@ -4735,8 +4735,8 @@ def costruisci(
             ("osserva_immagine_in_ricerca_web",
              "Osserva i pixel di una singola immagine web nella sessione attiva. "
              "Se non esiste una sessione, consulta prima elenca_ricerche_web e "
-             "riprendi quella pertinente oppure avviane una nuova. Usa Gemma4 per "
-             "Gemma4. Registra come osservazione soltanto un'analisi riuscita. "
+             "riprendi quella pertinente oppure avviane una nuova. "
+             "Registra come osservazione soltanto un'analisi riuscita. "
              "Non chiamarlo per immagini soltanto individuate nell'HTML.",
              {"url": {"type": "string", "description": "URL esatto dell'immagine da osservare."},
               "domanda": {"type": "string", "description": "Domanda mirata (opzionale)."}},
