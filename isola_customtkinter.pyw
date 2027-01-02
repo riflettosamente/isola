@@ -1,8 +1,8 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.10.3
+version: 1.10.4
 
-1.10.3 — DNA FONDATIVO ISOLATO PER IL PIANIFICATORE
+1.10.4 — DNA FONDATIVO ISOLATO PER IL PIANIFICATORE
   Il Pianificatore riusa la cache condivisa ma riceve soltanto i prompt
   fondativi, senza i moduli contestuali 03, 05 e 07.
 
@@ -3812,79 +3812,6 @@ def costruisci(
         proiezione_attiva=True,
     )
     conversazione.apri()
-
-    # Metadato terminale del ritratto: Conversazione intercetta la tool call
-    # nella stessa generazione e la inoltra al parser Qt senza eseguire handler.
-    cartella_ritratti = uploads / "volto"
-    try:
-        file_ritratti = sorted(
-            (
-                percorso.name
-                for percorso in cartella_ritratti.iterdir()
-                if percorso.is_file()
-                and percorso.suffix.lower() in {".jpg", ".jpeg", ".png"}
-            ),
-            key=str.casefold,
-        ) if cartella_ritratti.is_dir() else []
-    except OSError:
-        file_ritratti = []
-        LOGGER.exception("Inventario dei ritratti non leggibile")
-
-    # L'inventario viene fornito nel system prompt in forma leggibile e
-    # strutturata. Evita un enum enorme, che rende fragile il tool-calling.
-    conversazione.ritratti_disponibili = file_ritratti
-    schema_ritratto = {
-        "file": {
-            "type": "string",
-            "description": "Nome esatto del file scelto dall'inventario reale. Non inventare nomi.",
-        },
-        "occhi": {
-            "type": "string",
-            "description": "Interpretazione degli occhi nella scena della chat, non copiare il nome file. Se non deducibile: non specificato.",
-        },
-        "bocca": {
-            "type": "string",
-            "description": "Interpretazione della bocca nella scena della chat, non copiare il nome file. Se non deducibile: non specificato.",
-        },
-        "mano": {
-            "type": "string",
-            "description": "Interpretazione della posizione/gesto della mano nella scena della chat. Se non deducibile: non specificato.",
-        },
-        "oggetto": {
-            "type": "string",
-            "description": "Oggetto presente nella scena della chat oppure assente/non specificato. Non copiare il nome file.",
-        },
-        "azione": {
-            "type": "string",
-            "description": "Azione visibile interpretata dalla conversazione, non copiare il nome file. Se non deducibile: non specificato.",
-        },
-        "fase_azione": {
-            "type": "string",
-            "enum": ["intenzione", "preparazione", "in_corso", "conclusa", "nessuna_azione_fisica", "non_verificabile"],
-            "description": "Fase temporale dell'azione attribuita a Isola: non confondere proposte o futuro con azioni iniziate. Usa non_verificabile se non ci sono evidenze.",
-        },
-        "soggetto_azione": {
-            "type": "string",
-            "enum": ["isola", "emi", "entrambi", "nessuno", "non_verificabile"],
-            "description": "Chi sta effettivamente compiendo l'azione, non chi la propone. Usa non_verificabile se non è chiaro.",
-        },
-    }
-
-    conversazione.registra_strumento(
-        "seleziona_ritratto",
-        "Dopo aver scritto la risposta, confronta l'inventario strutturato dei "
-        "ritratti. Chiama questo strumento con il nome esatto del file scelto "
-        "e con i cinque parametri che hai ricavato autonomamente dalla scena "
-        "della chat, oltre alla fase temporale e al soggetto dell'azione. "
-        "Non rappresentare intenzioni, proposte o azioni attribuite a Emi "
-        "come fatti fisici di Isola.",
-        schema_ritratto,
-        lambda **argomenti: "",
-    )
-    conversazione.strumenti["seleziona_ritratto"]["schema"]["function"]["parameters"]["required"] = [
-        "file", "occhi", "bocca", "mano", "oggetto", "azione",
-        "fase_azione", "soggetto_azione"
-    ]
 
     prompt_avvio = conversazione.carica_prompt()
     if prompt_avvio.get("errore"):
