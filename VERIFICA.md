@@ -1,7 +1,15 @@
-# VERIFICA — Stato aggiornato (01-01-2027)
+# VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 287, layout verticale dedicato ai TAG avatar.
-**Ultimo passaggio codice:** Passaggio 287.
+**Snapshot sorgenti:** Passaggio 288, recupero TAG avatar e geometria in streaming.
+**Ultimo passaggio codice:** Passaggio 288.
+
+## Passaggio 288 — recupero TAG avatar e geometria in streaming (02-01-2027)
+
+- `isola_finestra_qt_modificato.py` **1.14.0**: marker legacy e fallback recuperano i cinque parametri dal nome del file quando non è disponibile il payload strutturato. Il recupero è indicato visivamente come fallback. I TAG ricevuti dalla tool continuano ad avere precedenza e provenienza distinta.
+- Se il marker legacy è già stato elaborato e arriva successivamente il marker `ISOLA_AVATAR_TOOL` terminale, la selezione strutturata viene riaperta e prevale, evitando che il primo marker blocchi i cinque TAG della tool.
+- Dopo l'aggiornamento dei TAG vengono ricalcolate le dimensioni del contenitore, del layout avatar e della chat; la stabilizzazione del fumetto ripete l'attivazione del layout per evitare che la colonna resti collassata durante lo streaming.
+- Intestazione `CHAT · INTERPRETAZIONE GEMMA4`, dimensione del ritratto e schema del payload restano invariati.
+- Verifiche statiche dei rami marker legacy/tool/fallback, parser filename e aggiornamento geometrie; controlli delle versioni e del diff. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/PySide6/LM Studio.
 
 ## Passaggio 287 — layout verticale dedicato ai TAG avatar (01-01-2027)
 
