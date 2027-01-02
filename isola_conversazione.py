@@ -679,10 +679,7 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
         esito["file"] = list(blocchi)
         esito["testo"] = SEPARATORE_PROMPT.join(blocchi.values())
         firma_finale = _firma_prompt(cartella)
-        if lettura_parziale:
-            # Non conservare un insieme incompleto: il prossimo turno riprova.
-            _PROMPT_CACHE.pop(chiave, None)
-        elif firma_finale is not None and firma_finale == firma:
+        if firma_finale is not None and firma_finale == firma:
             _PROMPT_CACHE[chiave] = (
                 firma_finale,
                 {
