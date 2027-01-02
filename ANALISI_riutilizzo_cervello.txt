@@ -1,6 +1,14 @@
-version: 4.184.0
+version: 4.185.0
 ISOLA — ANALISI DEL PROGETTO
-Versione: 4.184.0 — 01-01-2027
+Versione: 4.185.0 — 02-01-2027
+
+PASSAGGIO 288 — RECUPERO TAG AVATAR E GEOMETRIA IN STREAMING
+
+I marker legacy e il fallback testuale ricavano i cinque parametri dal nome del ritratto quando il payload strutturato non è disponibile. Il recupero è contrassegnato come fallback. Se il marker legacy è già stato interpretato, il marker terminale ISOLA_AVATAR_TOOL può comunque essere elaborato e sostituisce la selezione precedente con i TAG strutturati. Dopo ogni aggiornamento, Qt ricalcola geometria dei TAG, colonna avatar e layout chat; la stabilizzazione del fumetto ripete l'attivazione del layout.
+
+File/versione: isola_finestra_qt_modificato.py 1.14.0.
+
+Verifica statica dei percorsi marker legacy, tool e fallback, parsing dei cinque parametri dal filename, precedenza del payload strutturato e ricalcolo geometrie. Non eseguiti py_compile, test automatici, UI o runtime Windows/PySide6/LM Studio.
 
 PASSAGGIO 287 — LAYOUT VERTICALE DEDICATO AI TAG AVATAR
 
