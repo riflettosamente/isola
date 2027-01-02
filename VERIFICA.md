@@ -1,3 +1,10 @@
+## PASSAGGIO 297 — RIPRISTINO DELLE ULTIME BATTUTE ALL'AVVIO (02-01-2027)
+
+- `isola_memoria.py` **0.3.11**: aggiunto un recupero SQLite mirato che restituisce l'ultimo messaggio reale di Emi e l'ultimo di Isola, escludendo azioni e decisioni AFK e ordinando i due risultati cronologicamente.
+- `isola_finestra_qt_modificato.py` **1.14.2**: dopo la costruzione della chat, mostra i due messaggi come fumetti normali, con allineamento e avatar già previsti. Il ripristino è soltanto visivo: non riscrive il database e non invia messaggi a Gemma4.
+- Nessuna migrazione, modifica ai record esistenti o variazione della cronologia usata dal modello.
+- Verifica statica dei punti di lettura, inizializzazione e visualizzazione. Non eseguiti test automatici, `py_compile`, UI o runtime Windows/Python 3.14/PySide6.
+
 ## PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4 (02-01-2027)
 
 ### Revisione correttiva — 0.5.98
