@@ -725,7 +725,7 @@ def _contesto_web_richiesto(testo: str) -> bool:
         re.search(r"https?://|www\.", testo, re.IGNORECASE)
         or re.search(
             r"\b(web|ricerc|cerc|trova|approfond|verific|internet|online|fonte|sito|pagina|link|reddit|"
-            r"notizi|browser|biblioteca|preferit|bookmark|segnalibr|meteo|aggiornat|ultim[ei]|attual)\w*\b",
+            r"notizi|browser|biblioteca|preferit|bookmark|segnalibr|meteo|temp|aggiornat|ultim[ei]|attual)\w*\b",
             testo, re.IGNORECASE,
         )
     )
