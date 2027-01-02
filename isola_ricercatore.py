@@ -1,5 +1,10 @@
 """Coordinamento leggero delle sessioni di Ricerca Web di Isola.
-version: 0.1.23
+version: 0.1.24
+
+0.1.24 — INTERRUZIONI DISTINTE DALLE CONCLUSIONI
+  Registra le chiusure imposte dal runtime come RICERCA_INTERROTTA;
+  riconosce in lettura i tre motivi legacy di chiusura tecnica.
+
 
 0.1.23 — TITOLO BREVE PERSISTENTE DELLA RICERCA
   Separa il titolo sintetico dalla motivazione originale e lo conserva
@@ -529,18 +534,37 @@ class RicercatoreWeb:
                             if trovata:
                                 break
                     elif evento == "RICERCA_CONCLUSA":
-                        sessione["stato"] = "CONCLUSA"
-                        sessione["conclusa_il"] = timestamp
-                        sessione["motivo_conclusione"] = self._testo(dati.get("motivo"), 1000)
-                        sessione["esito_obiettivo"] = self._testo(dati.get("esito_obiettivo"), 120)
-                        sessione["nuova_pista"] = self._testo(dati.get("nuova_pista"), 500)
-                        sessione.setdefault("conclusioni", []).append({
-                            "sessione_id": session_id,
-                            "conclusa_il": timestamp,
-                            "motivo_conclusione": sessione["motivo_conclusione"],
-                            "esito_obiettivo": sessione["esito_obiettivo"],
-                            "nuova_pista": sessione["nuova_pista"],
-                        })
+                        motivo = self._testo(dati.get("motivo"), 1000)
+                        motivo_tecnico = motivo.casefold().startswith((
+                            "interrotta perché emi è tornato.",
+                            "sessione chiusa dal runtime senza conclusione esplicita di isola.",
+                            "sessione interrotta prima della conclusione.",
+                        ))
+                        if motivo_tecnico:
+                            # Compatibilità: i vecchi runtime scrivevano una
+                            # conclusione anche quando la sessione era interrotta.
+                            sessione["stato"] = "INTERROTTA"
+                            sessione["interrotta_il"] = timestamp
+                            sessione["motivo_interruzione"] = motivo
+                        else:
+                            sessione["stato"] = "CONCLUSA"
+                            sessione["conclusa_il"] = timestamp
+                            sessione["motivo_conclusione"] = motivo
+                            sessione["esito_obiettivo"] = self._testo(dati.get("esito_obiettivo"), 120)
+                            sessione["nuova_pista"] = self._testo(dati.get("nuova_pista"), 500)
+                            sessione.setdefault("conclusioni", []).append({
+                                "sessione_id": session_id,
+                                "conclusa_il": timestamp,
+                                "motivo_conclusione": sessione["motivo_conclusione"],
+                                "esito_obiettivo": sessione["esito_obiettivo"],
+                                "nuova_pista": sessione["nuova_pista"],
+                            })
+                    elif evento == "RICERCA_INTERROTTA":
+                        sessione["stato"] = "INTERROTTA"
+                        sessione["interrotta_il"] = timestamp
+                        sessione["motivo_interruzione"] = self._testo(
+                            dati.get("motivo"), 1000
+                        )
             risultati = [voce for voce in sessioni.values() if voce.get("avviata")]
             id_sessione_attiva = str(
                 (self._sessione or {}).get("id") or ""
@@ -549,11 +573,12 @@ class RicercatoreWeb:
                 voce.pop("avviata", None)
                 if voce.get("id") == id_sessione_attiva:
                     voce["stato"] = "IN_CORSO"
+                elif voce.get("ultimo_evento") == "RICERCA_INTERROTTA":
+                    voce["stato"] = "INTERROTTA"
                 elif voce.get("conclusioni"):
-                    # Un evento accessorio successivo non annulla una conclusione
-                    # già persistita nella stessa sessione.
+                    # Gli eventi accessori non annullano una conclusione reale.
                     voce["stato"] = "CONCLUSA"
-                elif voce.get("ultimo_evento") != "RICERCA_CONCLUSA":
+                elif voce.get("stato") != "CONCLUSA":
                     voce["stato"] = "INTERROTTA"
             risultati.sort(
                 key=lambda voce: str(voce.get("ultimo_aggiornamento") or voce.get("iniziata_il") or "")
@@ -612,7 +637,18 @@ class RicercatoreWeb:
                             voce["motivazione"] = motivazione
                         voce["pensieri"] += 1
                     elif evento == "RICERCA_CONCLUSA":
-                        voce["stato"] = "CONCLUSA"
+                        motivo = self._testo(dati.get("motivo"), 1000).casefold()
+                        voce["stato"] = (
+                            "INTERROTTA" if motivo.startswith((
+                                "interrotta perché emi è tornato.",
+                                "sessione chiusa dal runtime senza conclusione esplicita di isola.",
+                                "sessione interrotta prima della conclusione.",
+                            )) else "CONCLUSA"
+                        )
+                    elif evento == "RICERCA_INTERROTTA":
+                        voce["stato"] = "INTERROTTA"
+                    elif evento == "RICERCA_AVVIATA":
+                        voce["stato"] = "INTERROTTA"
                     elif evento == "RICERCA_ESEGUITA":
                         voce["ricerche"] += 1
                         fonti = dati.get("fonti")
@@ -649,10 +685,6 @@ class RicercatoreWeb:
                     break
             if ultimo_session_id:
                 voce["stato"] = "IN_CORSO"
-            elif voce.get("ultimo_evento") == "RICERCA_CONCLUSA":
-                voce["stato"] = "CONCLUSA"
-            else:
-                voce["stato"] = "INTERROTTA"
         return indice
 
     def _punteggio_conservazione_ricerca(self, voce: dict[str, Any]) -> int:
@@ -1248,6 +1280,18 @@ class RicercatoreWeb:
                             break
             sessione["ultimo_evento"] = "IMMAGINE_ANALIZZATA" if riuscita else "ANALISI_IMMAGINE_NON_RIUSCITA"
             return osservazione
+
+    def interrompi(self, motivo: str = "") -> dict[str, Any]:
+        """Registra una chiusura tecnica/interruzione senza dichiarare conclusa la ricerca."""
+        with self._lock:
+            sessione = self._attiva()
+            motivo_finale = self._testo(motivo, 1000)
+            self._append("RICERCA_INTERROTTA", {"motivo": motivo_finale})
+            sessione["stato"] = "INTERROTTA"
+            sessione["interrotta_il"] = self._ora()
+            sessione["motivo_interruzione"] = motivo_finale
+            sessione["ultimo_evento"] = "RICERCA_INTERROTTA"
+            return self.snapshot()
 
     def concludi(
         self, motivo: str = "", esito_obiettivo: str = "", nuova_pista: str = ""
