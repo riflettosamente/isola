@@ -1,6 +1,12 @@
 ## PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4 (02-01-2027)
 
-### Revisione correttiva — 0.5.96
+### Revisione correttiva — 0.5.97
+
+- Ultima verifica del follow-up: aggiunto il riconoscimento esplicito di «riguardala» nel collegamento con l'ultima immagine MemoryVision. Il flag visivo resta quindi attivo anche per questo caso e gli strumenti visivi non vengono filtrati dal payload.
+- Aggiunto un test diretto sul riconoscimento del follow-up nel metodo della conversazione.
+- Versione `isola_conversazione.py` **0.5.97**.
+
+### Revisione precedente — 0.5.96
 
 - I filtri Web riconoscono URL espliciti, preferiti/bookmark e richieste di meteo o informazioni aggiornate. I filtri visivi riconoscono anche i nomi file immagine e i follow-up riferiti all'ultima immagine MemoryVision disponibile.
 - Il prefisso statico viene separato dai dati variabili tramite un marcatore interno inserito da `system_prompt()`, non tramite la ricerca di intestazioni descrittive. Se il marcatore manca, la chat mantiene il system prompt integro.
