@@ -1,4 +1,4 @@
-version: 4.191.0
+version: 4.192.0
 ISOLA — ANALISI DEL PROGETTO
 versione: 4.191.0 — 02-01-2027
 
@@ -6525,6 +6525,15 @@ File/versioni: isola_conversazione.py 0.5.92; isola_cognitive_engine.py 0.9.83; 
 
 La verifica statica conferma la selezione dei moduli, l'inclusione dello Statuto nei percorsi chat, pensiero e GdP, e l'inclusione del prompt GdP nelle chiamate narrative specializzate. Sono stati aggiunti test automatici per DNA base, selezione dei moduli e invalidazione della cache, ma non sono stati eseguiti. Non eseguiti py_compile, test automatici, benchmark token o runtime Windows/Python 3.14/LM Studio. Il risparmio effettivo dovrà essere misurato confrontando prompt_tokens restituiti dal server prima e dopo l'aggiornamento.
 
+
+PASSAGGIO 295 — CARICAMENTO PROMPT E COMPATIBILITÀ LM STUDIO (02-01-2027)
+
+- `isola_conversazione.py` **0.5.94**: scansione protetta da OSError, lettura UTF-8/UTF-8 BOM/UTF-16 BOM con fallback cp1252, riconoscimento prefissi selettivi 03/3, 05/5 e 07/7. Un caricamento assente, vuoto o parziale non viene inviato alla chat. Le cinque istruzioni supplementari vengono accorpate al system iniziale.
+- `isola_cognitive_engine.py` **0.9.85**: le chiamate specializzate non accettano prompt parziali e conservano il fallback legacy/non vuoto.
+- `isola_customtkinter.pyw` **1.10.3**: il Pianificatore riceve solo il DNA fondativo, escludendo i moduli contestuali 03, 05 e 07.
+- `isola_ricercatore.py` **0.1.25**: l'indice completo applica gli eventi in ordine di timestamp.
+- La selezione contestuale introdotta al Passaggio 291 resta invariata.
+- Verifiche statiche effettuate. Non eseguiti `py_compile`, test automatici, prove su file Windows con codifiche reali, UI o runtime Python 3.14/PySide6/LM Studio.
 
 PASSAGGIO 292 — CONTINUITÀ E TITOLI SINTETICI DELLE RICERCHE WEB
 
