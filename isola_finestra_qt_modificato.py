@@ -1,6 +1,10 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.14.0
+version: 1.14.1
+
+1.14.1 — TITOLI SINTETICI E STORICO RICERCHE WEB
+  Mostra il titolo persistente separato dalla motivazione, aggiorna lo storico
+  su stato e ultima attività e non duplica la ricerca attuale appena conclusa.
 
 1.14.0 — RECUPERO TAG AVATAR E GEOMETRIA IN STREAMING
   Marker legacy e fallback recuperano i cinque parametri dal nome file;
@@ -5832,21 +5836,32 @@ class FinestraQt(QMainWindow):
         try:
             attuale = ricercatore.snapshot()
             storico = ricercatore.storico(15)
-            id_attiva = str(attuale.get("ricerca_id") or attuale.get("id") or "") if attuale.get("stato") == "IN_CORSO" else ""
-            if id_attiva:
-                storico = [voce for voce in storico if str(voce.get("ricerca_id") or voce.get("id") or "") != id_attiva]
+            id_attuale = str(attuale.get("ricerca_id") or attuale.get("id") or "") if attuale.get("stato") != "INATTIVA" else ""
+            if id_attuale:
+                storico = [voce for voce in storico if str(voce.get("ricerca_id") or voce.get("id") or "") != id_attuale]
             mappa = {
                 str(voce.get("id")): voce for voce in storico
                 if isinstance(voce, dict) and voce.get("id")
             }
-            identita_elenco = tuple(mappa)
+            identita_elenco = tuple(
+                (identificativo, voce.get("stato"), voce.get("ultimo_aggiornamento"), voce.get("titolo"))
+                for identificativo, voce in mappa.items()
+            )
             selezione_precedente = self.selettore_storico_web.currentData()
             if identita_elenco != self._firma_elenco_ricerca_web:
                 self.selettore_storico_web.blockSignals(True)
                 self.selettore_storico_web.clear()
-                self.selettore_storico_web.addItem("Attuale", None)
+                titolo_attuale = str(
+                    attuale.get("titolo") or attuale.get("motivazione_iniziale")
+                    or attuale.get("motivazione") or ""
+                ).replace("\n", " ").strip()
+                etichetta_attuale = "Attuale" if id_attuale else "Nessuna ricerca attiva"
+                if id_attuale and titolo_attuale:
+                    breve_attuale = titolo_attuale if len(titolo_attuale) <= 64 else titolo_attuale[:61].rstrip() + "…"
+                    etichetta_attuale += f" · {breve_attuale}"
+                self.selettore_storico_web.addItem(etichetta_attuale, None)
                 for sessione in storico:
-                    timestamp = str(sessione.get("iniziata_il") or "")
+                    timestamp = str(sessione.get("ultimo_aggiornamento") or sessione.get("iniziata_il") or "")
                     data_ora = timestamp
                     if timestamp:
                         try:
@@ -5861,11 +5876,12 @@ class FinestraQt(QMainWindow):
                         "CONCLUSA": "conclusa", "INTERROTTA": "interrotta"
                     }.get(stato_voce, stato_voce.lower())
                     pensieri_titolo = sessione.get("pensieri") or []
-                    titolo_completo = str(
+                    motivazione_completa = str(
                         sessione.get("motivazione_iniziale")
                         or (pensieri_titolo[0].get("motivazione") if pensieri_titolo else "")
                         or sessione.get("motivazione") or ""
                     ).replace("\n", " ").strip()
+                    titolo_completo = str(sessione.get("titolo") or motivazione_completa).replace("\n", " ").strip()
                     titolo_breve = titolo_completo
                     if len(titolo_breve) > 64:
                         titolo_breve = titolo_breve[:61].rstrip() + "…"
@@ -5875,11 +5891,13 @@ class FinestraQt(QMainWindow):
                     indice_voce = self.selettore_storico_web.count()
                     self.selettore_storico_web.addItem(etichetta, str(sessione["id"]))
                     self.selettore_storico_web.setItemData(
-                        indice_voce, titolo_completo, Qt.ItemDataRole.ToolTipRole
+                        indice_voce,
+                        titolo_completo + ("\n\n" + motivazione_completa if motivazione_completa and motivazione_completa != titolo_completo else ""),
+                        Qt.ItemDataRole.ToolTipRole,
                     )
                 indice = self.selettore_storico_web.findData(selezione_precedente)
                 if indice < 0:
-                    indice = 0 if attuale.get("stato") == "IN_CORSO" else (
+                    indice = 0 if id_attuale else (
                         1 if self.selettore_storico_web.count() > 1 else 0
                     )
                 self.selettore_storico_web.setCurrentIndex(indice)
@@ -5898,15 +5916,17 @@ class FinestraQt(QMainWindow):
                 stato = mappa.get(str(selezione), {"stato": "INATTIVA"})
                 vista_id = str(selezione)
             pensieri_titolo = stato.get("pensieri") or []
-            titolo_ricerca = str(
+            motivazione_ricerca = str(
                 stato.get("motivazione_iniziale")
                 or (pensieri_titolo[0].get("motivazione") if pensieri_titolo else "")
                 or stato.get("motivazione") or ""
             ).replace("\n", " ").strip()
+            titolo_ricerca = str(stato.get("titolo") or motivazione_ricerca).replace("\n", " ").strip()
             # Firma strutturale compatta: evita di serializzare tutti i testi.
             firma = (
                 vista_id,
                 titolo_ricerca,
+                stato.get("stato"), stato.get("ultimo_aggiornamento"),
                 self.preferiti_web.firma() if getattr(self, "preferiti_web", None) is not None else None,
                 stato.get("id"), stato.get("stato"), stato.get("ultimo_evento"),
                 tuple(

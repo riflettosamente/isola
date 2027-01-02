@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.10.0
+version: 1.10.1
+
+1.10.1 — CONTINUITÀ E TITOLI DELLE RICERCHE WEB
+  Richiede una consultazione recente dell'indice prima di avviare o riprendere;
+  Gemma4 propone un titolo breve distinto dalla motivazione originale.
 
 1.10.0 — CONTINUITÀ DELLE ATTIVITÀ NELLA CHAT
   Fornisce al Controllore l'ultima attività AFK/Giardino o Ricerca Web,
@@ -4210,8 +4214,9 @@ def costruisci(
         _strumenti_vw = [
             ("search_web",
              "Cerca sul web e restituisce i risultati in testo. Per un'esplorazione "
-             "continuativa in Biblioteca, avvia prima inizia_ricerca_web e usa "
-             "cerca_in_ricerca_web: solo il percorso dedicato aggiorna il pannello "
+             "continuativa in Biblioteca, consulta prima elenca_ricerche_web; "
+             "riprendi una ricerca pertinente o avviane una nuova con titolo breve, "
+             "poi usa cerca_in_ricerca_web: solo il percorso dedicato aggiorna il pannello "
              "Ricerca Web e registra la sessione.",
              {"query": {"type": "string", "description": "La ricerca."},
               "site_filter": {"type": "string",
@@ -4224,7 +4229,8 @@ def costruisci(
             ("read_web_page",
              "Scarica una pagina web e ne restituisce il TESTO (titolo + paragrafi) "
              "e i riferimenti alle immagini individuate. Per una sessione in "
-             "Biblioteca usa leggi_pagina_in_ricerca_web, così la lettura viene "
+             "Biblioteca consulta prima l'indice e apri o riprendi la ricerca "
+             "pertinente; poi usa leggi_pagina_in_ricerca_web, così la lettura viene "
              "registrata nel pannello e nell'archivio della ricerca.",
              {"url": {"type": "string", "description": "L'indirizzo http/https."},
               "max_chars": {"type": "integer",
@@ -4303,10 +4309,18 @@ def costruisci(
             strumenti_registrati.append(nome)
 
         # La ricerca approfondita è una sessione esplicita, non una semplice
-        # query isolata. I tool dedicati registrano soltanto ciò che Gemma
-        # ha davvero richiesto e ciò che gli strumenti hanno restituito.
-        def _inizia_ricerca_web(motivazione: str, domande: str = "",
-                                utilizzo: str = "") -> str:
+        # query isolata. L'indice deve essere stato consultato di recente.
+        _indice_ricerche_consultato_il = 0.0
+
+        def _inizia_ricerca_web(motivazione: str, titolo: str = "",
+                                domande: str = "", utilizzo: str = "") -> str:
+            nonlocal _indice_ricerche_consultato_il
+            if time.monotonic() - _indice_ricerche_consultato_il > 120:
+                return ("Ricerca non avviata: consulta prima elenca_ricerche_web, "
+                        "valuta le ricerche esistenti e poi riprova con il titolo breve scelto.")
+            if not str(titolo or "").strip():
+                return ("Ricerca non avviata: formula un titolo breve e specifico, "
+                        "distinto dalla motivazione, poi ripeti la chiamata.")
             ctrl = _controllore_ricerca_ref.get("value")
             if ctrl is None:
                 return "Ricerca Web non disponibile: Controllore non inizializzato."
@@ -4323,8 +4337,9 @@ def costruisci(
                 if not ctrl.entra_ricerca_web():
                     return "Ricerca non avviata: un altro contesto esclusivo è attivo."
                 try:
+                    _indice_ricerche_consultato_il = 0.0
                     stato = _ricercatore_web.inizia(
-                        motivazione, domande, utilizzo, stanza
+                        motivazione, domande, utilizzo, stanza, titolo=titolo
                     )
                 except Exception:
                     ctrl.esci_ricerca_web()
@@ -4340,7 +4355,9 @@ def costruisci(
             stato = _ricercatore_web.riepilogo()
             fonti_da_evitare = _ricercatore_web.memoria_fonti(12)
             promemoria = (
-                "[Promemoria Ricerca Web] Obiettivo iniziale: "
+                "[Promemoria Ricerca Web] Titolo: "
+                + str(stato.get("titolo") or "")[:120]
+                + " | Obiettivo iniziale: "
                 + str(stato.get("motivazione_iniziale") or "")[:240]
                 + " | Domanda attuale: "
                 + str(stato.get("domande") or "")[:240]
@@ -4364,7 +4381,8 @@ def costruisci(
                                   depth: int = 3) -> str:
             try:
                 if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
-                    return "Avvia prima una sessione con inizia_ricerca_web."
+                    return ("Nessuna sessione attiva: consulta elenca_ricerche_web, "
+                            "poi riprendi la ricerca pertinente o avviane una nuova.")
                 # Isola valuta un solo risultato per volta: una nuova query
                 # avviene soltanto dopo aver ragionato sulla pagina precedente.
                 risultato = _vw.search_web(query, site_filter, 1, False)
@@ -4378,7 +4396,8 @@ def costruisci(
         ) -> str:
             try:
                 if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
-                    return "Avvia prima una sessione con inizia_ricerca_web."
+                    return ("Nessuna sessione attiva: consulta elenca_ricerche_web, "
+                            "poi riprendi la ricerca pertinente o avviane una nuova.")
                 url_richiesto = str(url or "").strip().rstrip("/").casefold()
                 for pagina_precedente in (_ricercatore_web.snapshot().get("pagine") or []):
                     url_letto = str(pagina_precedente.get("url") or "").strip().rstrip("/").casefold()
@@ -4410,7 +4429,8 @@ def costruisci(
         def _osserva_immagine_ricerca(url: str, domanda: str = "") -> str:
             try:
                 if _ricercatore_web.snapshot().get("stato") != "IN_CORSO":
-                    return "Avvia prima una sessione con inizia_ricerca_web."
+                    return ("Nessuna sessione attiva: consulta elenca_ricerche_web, "
+                            "poi riprendi la ricerca pertinente o avviane una nuova.")
                 risultato = _vw.identify_image(url, domanda)
                 _ricercatore_web.registra_osservazione(url, risultato)
                 return risultato
@@ -4445,8 +4465,11 @@ def costruisci(
                 return f"Stato della ricerca non disponibile: {type(errore).__name__}: {errore}"
 
         def _elenca_ricerche_web(limite: int = 15) -> str:
+            nonlocal _indice_ricerche_consultato_il
             try:
-                return json.dumps(_ricercatore_web.elenca_ricerche(limite), ensure_ascii=False)
+                elenco = _ricercatore_web.elenca_ricerche(limite)
+                _indice_ricerche_consultato_il = time.monotonic()
+                return json.dumps(elenco, ensure_ascii=False)
             except Exception as errore:
                 LOGGER.exception("Indice delle ricerche Web non disponibile")
                 return f"Indice delle ricerche non disponibile: {type(errore).__name__}: {errore}"
@@ -4523,6 +4546,9 @@ def costruisci(
 
         def _riprendi_ricerca_web(ricerca_id: str, motivazione: str,
                                   domande: str = "", utilizzo: str = "") -> str:
+            nonlocal _indice_ricerche_consultato_il
+            if time.monotonic() - _indice_ricerche_consultato_il > 120:
+                return "Ripresa non eseguita: consulta prima elenca_ricerche_web e scegli l'ID esatto."
             ctrl = _controllore_ricerca_ref.get("value")
             if ctrl is None:
                 return "Ricerca Web non disponibile: Controllore non inizializzato."
@@ -4536,6 +4562,7 @@ def costruisci(
                 if not ctrl.entra_ricerca_web():
                     return "Ricerca non ripresa: un altro contesto esclusivo è attivo."
                 try:
+                    _indice_ricerche_consultato_il = 0.0
                     stato = _ricercatore_web.riprendi(
                         ricerca_id, motivazione, domande, utilizzo, stanza
                     )
@@ -4587,8 +4614,9 @@ def costruisci(
              {"url": {"type": "string", "description": "URL di una singola pagina storica da rileggere integralmente (opzionale)."}},
              _stato_ricerca_web),
             ("elenca_ricerche_web",
-             "Elenca le ricerche persistenti già svolte. Leggi l’indice e decidi tu, "
-             "in base al significato e al contesto, se una ricerca precedente è davvero "
+             "Consulta sempre questo indice prima di avviare o riprendere una ricerca. "
+             "Leggi le ricerche persistenti e decidi tu, in base al significato e al contesto, "
+             "se una ricerca precedente è davvero "
              "la prosecuzione del tuo interesse attuale. Non scegliere per somiglianza "
              "di parole chiave; se nessuna è pertinente, avvia una ricerca nuova.",
              {"limite": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Numero massimo di ricerche da mostrare (1-50, predefinito 15)."}},
@@ -4599,7 +4627,9 @@ def costruisci(
              "chiede tutte le ricerche concluse, quali hai concluso in un periodo "
              "o l'elenco delle ricerche svolte. "
              "È in sola lettura: non inventare titoli, date, query o risultati. "
-             "Riporta la motivazione iniziale come descrizione, indicando lo stato "
+             "Mostra il titolo persistente quando disponibile e la motivazione iniziale "
+             "come descrizione; per le ricerche storiche prive di titolo usa la motivazione "
+             "come etichetta di ripiego. Indica lo stato "
              "attuale se una ricerca è stata successivamente ripresa. Se l'archivio "
              "non è disponibile, riferiscilo esplicitamente.",
              {},
@@ -4664,24 +4694,30 @@ def costruisci(
               "utilizzo": {"type": "string", "description": "Nuovo possibile utilizzo delle scoperte (opzionale)."}},
              _aggiorna_pensieri_ricerca_web),
             ("inizia_ricerca_web",
-             "Inizia una sessione di esplorazione Web soltanto quando ti trovi "
-             "fisicamente in Biblioteca. Usalo quando hai una curiosità o una "
-             "domanda che vuoi davvero approfondire. I campi devono esprimere "
-             "i tuoi pensieri, non motivazioni ricostruite dal runtime. "
-             "Prima di avviarne una nuova, consulta elenca_ricerche_web: se una ricerca precedente è semanticamente pertinente, riprendila con riprendi_ricerca_web; altrimenti crea una nuova ricerca. Durante la sessione i Pensieri ordinari vanno automaticamente in standby.",
+             "Inizia una sessione Web soltanto in Biblioteca e dopo aver consultato "
+             "elenca_ricerche_web. Se una ricerca è pertinente, usa riprendi_ricerca_web; "
+             "altrimenti crea una nuova ricerca. Scegli un titolo sintetico, specifico "
+             "e riconoscibile (idealmente 3-8 parole, massimo 120 caratteri), distinto "
+             "dalla motivazione: non copiare il testo lungo della motivazione nel titolo. "
+             "La motivazione resta completa e in prima persona. Durante la sessione "
+             "i Pensieri ordinari vanno automaticamente in standby.",
              {"motivazione": {"type": "string", "description": "Perché vuoi fare questa ricerca, espresso in prima persona."},
+              "titolo": {"type": "string", "description": "Titolo breve della ricerca, 3-8 parole, massimo 120 caratteri."},
               "domande": {"type": "string", "description": "Le domande che vuoi esplorare (opzionale)."},
               "utilizzo": {"type": "string", "description": "Come immagini di utilizzare ciò che scoprirai (opzionale)."}},
              _inizia_ricerca_web),
             ("cerca_in_ricerca_web",
-             "Esegue una sola ricerca e restituisce un solo risultato candidato. "
-             "Valuta ciò che hai già consultato prima di formulare una nuova query.",
+             "Esegue una sola ricerca nella sessione attiva. Se non esiste una sessione, "
+             "consulta prima elenca_ricerche_web e riprendi quella pertinente oppure "
+             "avviane una nuova; non iniziare direttamente da qui.",
              {"query": {"type": "string", "description": "Cosa vuoi cercare adesso."},
               "site_filter": {"type": "string", "description": "Un solo dominio, opzionale."},
               "depth": {"type": "integer", "description": "Ignorato: viene restituito un solo risultato per volta."}},
              _cerca_in_ricerca_web),
             ("leggi_pagina_in_ricerca_web",
-             "Legge una sola pagina scelta da te. Indica sempre il motivo specifico "
+             "Legge una sola pagina nella sessione attiva. Se non esiste una sessione, "
+             "consulta prima elenca_ricerche_web e riprendi quella pertinente oppure "
+             "avviane una nuova. Indica sempre il motivo specifico "
              "per cui vuoi visitarla. Dopo la lettura registra separatamente la tua "
              "valutazione con valuta_pagina_ricerca_web. Le immagini individuate "
              "non sono ancora osservate.",
@@ -4702,8 +4738,10 @@ def costruisci(
               "riferimento": {"type": "string", "description": "OBIETTIVO_INIZIALE, APPROFONDIMENTO, NUOVA_PISTA o una descrizione libera (opzionale)."}},
              _valuta_pagina_ricerca_web),
             ("osserva_immagine_in_ricerca_web",
-             "Osserva i pixel di una singola immagine web scelta da te tramite "
-             "Gemma4. Registra come osservazione soltanto un'analisi riuscita. "
+             "Osserva i pixel di una singola immagine web nella sessione attiva. "
+             "Se non esiste una sessione, consulta prima elenca_ricerche_web e "
+             "riprendi quella pertinente oppure avviane una nuova. "
+             "Registra come osservazione soltanto un'analisi riuscita. "
              "Non chiamarlo per immagini soltanto individuate nell'HTML.",
              {"url": {"type": "string", "description": "URL esatto dell'immagine da osservare."},
               "domanda": {"type": "string", "description": "Domanda mirata (opzionale)."}},
