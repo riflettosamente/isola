@@ -1,6 +1,10 @@
 """
 isola_customtkinter.pyw — Shell di avvio di Isola
-version: 1.9.8
+version: 1.9.9
+
+1.9.9 — DEDUPLICAZIONE DELLE SENSAZIONI
+  Il percorso AFK seleziona schede pertinenti sull'intero registro attivo;
+  rimuove l'intestazione Markdown e non riaccoda paragrafi già presenti.
 
 1.9.8 — PREFERITI CON METADATI MANUALI
   La tool dei metadati distingue il dominio raggiungibile con contenuto
@@ -1681,7 +1685,9 @@ class CicloPonte:
                     )
                     return
                 esistenti = []
-                for voce in archivio.elenca_sensazioni(includi_archivio=False)[:30]:
+                # Cerca nell'intero registro attivo e passa al modello soltanto
+                # i 30 candidati lessicalmente più pertinenti.
+                for voce in archivio.cerca_sensazioni(tema_dossier, limite=50)[:30]:
                     sid = str(voce.get("id") or "").strip()
                     if not sid:
                         continue
@@ -1715,7 +1721,24 @@ class CicloPonte:
                         aggiunta = str(proposta.get("contenuto") or "").strip()
                         if not testo_precedente or not aggiunta:
                             raise ValueError("Impossibile aggiornare la sensazione: contenuto precedente o nuovo appunto vuoto.")
-                        contenuto_finale = testo_precedente.rstrip() + "\n\n---\n\n" + aggiunta
+                        righe_precedenti = testo_precedente.splitlines()
+                        if righe_precedenti and righe_precedenti[0].lstrip().startswith("# "):
+                            righe_precedenti = righe_precedenti[1:]
+                        corpo_precedente = "\n".join(righe_precedenti).strip()
+                        normalizza = archivio.normalizza_testo_sensazione
+                        aggiunta_normalizzata = normalizza(aggiunta)
+                        paragrafi_esistenti = {
+                            normalizza(paragrafo)
+                            for paragrafo in corpo_precedente.split("\n\n")
+                            if normalizza(paragrafo)
+                        }
+                        if aggiunta_normalizzata and aggiunta_normalizzata in paragrafi_esistenti:
+                            return {
+                                "id": sid,
+                                "titolo": str((precedente.get("metadati") or {}).get("titolo") or proposta.get("titolo") or "Sensazione"),
+                                "operazione": "DUPLICATO_SENSAZIONE_IGNORATO",
+                            }
+                        contenuto_finale = corpo_precedente.rstrip() + "\n\n---\n\n" + aggiunta
                         meta = precedente.get("metadati") or {}
                         archivio.aggiorna_sensazione(
                             sid, contenuto=contenuto_finale,
@@ -1734,6 +1757,11 @@ class CicloPonte:
                         )
                         sid = str(creata.get("id") or "")
                         titolo_salvato = str(creata.get("titolo") or "Appunto di Isola")
+                        if creata.get("gia_esistente"):
+                            return {
+                                "id": sid, "titolo": titolo_salvato,
+                                "operazione": "DUPLICATO_SENSAZIONE_IGNORATO",
+                            }
                         operazione = "CREAZIONE_SENSAZIONE"
                     dettagli = str(proposta.get("contenuto") or "").strip()[:1500]
                     try:
@@ -1761,10 +1789,16 @@ class CicloPonte:
 
                 salvato = esegui_operazione_giardino(salva_appunto)
                 titolo_corrente = str(salvato.get("titolo") or titolo_corrente)
+                duplicato_ignorato = salvato.get("operazione") == "DUPLICATO_SENSAZIONE_IGNORATO"
                 pubblica(
-                    "SENSAZIONE_ANNOTATA", "SENSAZIONE", titolo_corrente,
+                    "SENSAZIONE_GIA_PRESENTE" if duplicato_ignorato else "SENSAZIONE_ANNOTATA",
+                    "SENSAZIONE", titolo_corrente,
                     identificativo=salvato.get("id", ""),
-                    operazione="Appunto personale conservato. Non è stata creata una suggestione né avviato un racconto.",
+                    operazione=(
+                        "L'appunto era già presente: nessuna nuova scheda o aggiunta è stata salvata."
+                        if duplicato_ignorato else
+                        "Appunto personale conservato. Non è stata creata una suggestione né avviato un racconto."
+                    ),
                 )
                 LOGGER.info("Appunto di Isola conservato nel Registro delle Sensazioni: %s", titolo_corrente)
                 return
