@@ -5255,3 +5255,13 @@ Verifiche statiche testuali e refetch GitHub `main`. Non eseguiti `py_compile`, 
 - Aggiunto `test_prompt_selection.py` con test per composizione base, inclusione selettiva e invalidazione della cache.
 - Log sintetici registrano numero di file, moduli selezionati e caratteri, senza scrivere il contenuto dei prompt. La verifica del risparmio effettivo dovrà confrontare `prompt_tokens` restituiti da LM Studio prima e dopo l'aggiornamento.
 - Verifiche svolte: controllo statico delle funzioni di selezione, dei chiamanti chat/pensiero/GdP, dei 15 percorsi narrativi e dell'interprete semantico; controllo delle versioni e delle modifiche. Non eseguiti `py_compile`, test automatici, benchmark token o runtime Windows/Python 3.14/LM Studio. Il test aggiunto è quindi presente ma non ancora eseguito.
+
+
+## PASSAGGIO 292 — CONTINUITÀ E TITOLI SINTETICI DELLE RICERCHE WEB (02-01-2027)
+
+- `isola_ricercatore.py` **0.1.23**: ogni nuova ricerca conserva un campo `titolo` separato dalla motivazione completa. Il titolo viene scritto nell'evento `RICERCA_AVVIATA`, ricostruito dallo storico e mantenuto invariato nelle sessioni riprese; gli eventi storici privi del campo restano leggibili senza migrazione.
+- `isola_customtkinter.pyw` **1.10.1**: `inizia_ricerca_web` riceve il titolo sintetico scelto da Gemma4. L'indice deve essere stato consultato negli ultimi 120 secondi prima di avviare o riprendere una ricerca; la consultazione viene consumata all'avvio. Le descrizioni degli strumenti generici e dedicati indirizzano verso la scelta tra ripresa e nuova ricerca.
+- `isola_conversazione.py` **0.5.93**: anche la chat ordinaria richiede la consultazione dell'indice prima di avviare o riprendere; chiarisce la distinzione tra titolo riconoscibile e motivazione completa.
+- `isola_finestra_qt_modificato.py` **1.14.1**: banner e tendina usano il titolo persistente; la data dello storico usa `ultimo_aggiornamento`; la firma della tendina comprende ID, stato, aggiornamento e titolo. La ricerca mostrata come Attuale viene esclusa dallo storico per evitare duplicazioni, anche subito dopo la conclusione. Il tooltip conserva anche la motivazione originale.
+- Nessuna migrazione o riscrittura dei record JSONL esistenti; le ricerche storiche senza titolo continuano a usare la motivazione iniziale come fallback visivo.
+- Verifiche: controllo statico delle modifiche, dei percorsi di avvio/ripresa, della ricostruzione dello storico e dei campi UI. Non eseguiti `py_compile`, test automatici, prove su archivi reali, UI o runtime Windows/Python 3.14/PySide6/LM Studio.
