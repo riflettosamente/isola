@@ -65,6 +65,12 @@ class SelezionePromptTests(unittest.TestCase):
             ),
             ("03",),
         )
+        self.assertEqual(
+            conversazione._prompt_contestuali(
+                "Chi è Ada Lovelace?", "chat", False
+            ),
+            ("03",),
+        )
 
     def test_contesto_giardino_e_casa_seleziona_i_moduli_corretti(self):
         conversazione = Conversazione.__new__(Conversazione)
