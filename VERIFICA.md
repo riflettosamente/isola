@@ -1,7 +1,14 @@
 # VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 293, correzione inizializzazione memoria Web.
-**Ultimo passaggio codice:** Passaggio 293.
+**Snapshot sorgenti:** Passaggio 294, distinzione tra conclusione e interruzione Web.
+**Ultimo passaggio codice:** Passaggio 294.
+
+## Passaggio 294 — conclusione e interruzione della Ricerca Web (02-01-2027)
+
+- `isola_ricercatore.py` **0.1.24**: aggiunge l'evento persistente `RICERCA_INTERROTTA` e il metodo `interrompi()`. La ricostruzione dello storico e l'indice distinguono l'interruzione dalla conclusione; gli eventi accessori non cancellano l'esito terminale.
+- `isola_customtkinter.pyw` **1.10.2**: le tre chiusure tecniche del runtime (ritorno di Emi, sessione terminata senza conclusione esplicita, uscita prima della conclusione) registrano un'interruzione. `RICERCA_CONCLUSA` resta riservato alla conclusione esplicita di Isola.
+- Compatibilità storica: i tre motivi tecnici già salvati erroneamente come `RICERCA_CONCLUSA` vengono riconosciuti in lettura e classificati come `INTERROTTA`, senza riscrivere il JSONL.
+- Verifica statica di transizioni, replay, indice, chiamanti runtime, versioni e diff. Non eseguiti `py_compile`, test automatici, prove su archivi runtime o test Windows/Python 3.14/PySide6/LM Studio.
 
 ## Passaggio 293 — inizializzazione anticipata della memoria Web (02-01-2027)
 
