@@ -165,6 +165,11 @@ class SelezionePromptTests(unittest.TestCase):
         self.assertTrue(_contesto_visivo_richiesto("Riguardala meglio", True))
         self.assertFalse(_contesto_visivo_richiesto("Riguardala meglio", False))
 
+    def test_followup_riguardala_aggancia_ultima_immagine_memoryvision(self):
+        conversazione = Conversazione.__new__(Conversazione)
+        self.assertTrue(conversazione._messaggio_riferisce_immagine("Riguardala meglio"))
+        self.assertTrue(conversazione._messaggio_riferisce_immagine("Puoi riguardarla?"))
+
     def test_separazione_prompt_usa_marker_strutturale_senza_fallire(self):
         marker = "\n\n[[ISOLA_CONTESTO_DINAMICO]]\n\n"
         self.assertEqual(
