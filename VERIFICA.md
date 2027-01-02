@@ -1,5 +1,14 @@
 ## PASSAGGIO 296 — RIDUZIONE DEL CONTESTO GEMMA4 (02-01-2027)
 
+### Revisione correttiva — 0.5.96
+
+- I filtri Web riconoscono URL espliciti, preferiti/bookmark e richieste di meteo o informazioni aggiornate. I filtri visivi riconoscono anche i nomi file immagine e i follow-up riferiti all'ultima immagine MemoryVision disponibile.
+- Il prefisso statico viene separato dai dati variabili tramite un marcatore interno inserito da `system_prompt()`, non tramite la ricerca di intestazioni descrittive. Se il marcatore manca, la chat mantiene il system prompt integro.
+- Rimosso il residuo filtro per `seleziona_ritratto`. Corretto il test BOM e aggiunti test mirati per i filtri e la separazione del prompt.
+- File/versione: `isola_conversazione.py` **0.5.96**; `test_prompt_selection.py` aggiornato.
+- Verifica statica dei cambiamenti. Non eseguiti `py_compile`, test automatici, UI o runtime Windows/Python 3.14/PySide6/LM Studio.
+
+
 - `isola_conversazione.py` **0.5.95**: rimosse dal payload le istruzioni, l'inventario e la tool call per la selezione dei ritratti. Qt continua a gestire localmente le immagini. Gli strumenti Ricerca Web e Visione/MemoryVision vengono inclusi nella chat ordinaria soltanto quando il testo del turno contiene segnali pertinenti. Il prefisso statico del system prompt precede i blocchi variabili per favorire il riuso della KV prefix cache. La diagnostica misura il payload effettivo (messaggi e schemi tool) prima di ogni chiamata e registra una stima orientativa dei token.
 - `isola_customtkinter.pyw` **1.10.4**: rimossa la scansione della cartella `volto` e la registrazione dello strumento `seleziona_ritratto`. I turni `report_afk` non espongono più lo strumento avatar.
 - Le istruzioni storiche e di continuità Web entrano nel system prompt soltanto nei turni con segnali Web. DNA, memoria autobiografica, cronologia e archivi persistenti restano invariati.
