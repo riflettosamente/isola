@@ -9,8 +9,8 @@
 
 # VERIFICA — Stato aggiornato (02-01-2027)
 
-**Snapshot sorgenti:** Passaggio 294, distinzione tra conclusione e interruzione Web.
-**Ultimo passaggio codice:** Passaggio 294.
+**Snapshot sorgenti:** Passaggio 295, caricamento prompt e compatibilità LM Studio.
+**Ultimo passaggio codice:** Passaggio 295.
 
 ## Passaggio 294 — conclusione e interruzione della Ricerca Web (02-01-2027)
 
