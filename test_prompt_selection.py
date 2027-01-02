@@ -1,4 +1,10 @@
-"""Test mirati per la selezione contestuale dei prompt di Isola."""
+"""Test mirati per la selezione contestuale dei prompt di Isola.
+
+Versione del test: 1.0.0.
+Versione verificata di isola_conversazione.py su main: 0.5.94.
+"""
+
+__version__ = "1.0.0"
 
 import tempfile
 import unittest
