@@ -1,6 +1,6 @@
-version: 4.189.0
+version: 4.190.0
 ISOLA — ANALISI DEL PROGETTO
-versione: 4.189.0 — 02-01-2027
+versione: 4.190.0 — 02-01-2027
 
 PASSAGGIO 289 — DEDUPLICAZIONE DELLE SENSAZIONI
 
@@ -6529,3 +6529,11 @@ La UI mostra il titolo persistente nel banner e nella tendina, usa l'ultimo aggi
 File/versioni: isola_ricercatore.py 0.1.23; isola_customtkinter.pyw 1.10.1; isola_conversazione.py 0.5.93; isola_finestra_qt_modificato.py 1.14.1.
 
 Verifica statica dei percorsi di creazione/ripresa, persistenza e ricostruzione del titolo, selezione UI, aggiornamento dello storico e controllo temporale dell'indice. Non eseguiti py_compile, test automatici, prove su archivi runtime, UI o runtime Windows/Python 3.14/PySide6/LM Studio.
+
+PASSAGGIO 293 — INIZIALIZZAZIONE ANTICIPATA DELLA MEMORIA WEB
+
+Nel payload dei pensieri autonomi, `web_memory` viene inizializzata e recuperata, quando le condizioni già previste lo consentono, prima di selezionare i moduli del prompt. Il controllo che decide l'inclusione del modulo 03 può quindi leggere `web_memory` in sicurezza. Il blocco non è duplicato e mantiene invariate probabilità, condizioni, testo aggiunto al contesto e provenienza. Nessuna modifica agli altri moduli o agli archivi persistenti.
+
+File/versione: `isola_cognitive_engine.py` 0.9.84.
+
+Verifica statica dell'ordine di inizializzazione, dell'unicità del blocco, della versione e del diff. Non eseguiti `py_compile`, test automatici, pensieri runtime o prove su Windows/Python 3.14/LM Studio.
