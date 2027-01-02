@@ -1,6 +1,10 @@
 """
 isola_controllore.py — il Controllore di Isola (separato dalla UI)
-version: 1.8.47
+version: 1.8.48
+
+1.8.48 — CONTINUITÀ DELLE AZIONI NEL CONTESTO CHAT
+  I resoconti conservano un obiettivo compatto; le attività sospese sono
+  distinte da quelle in corso e viene aggiunta l'ultima attività di dominio.
 
 1.8.47 — RIMOZIONE HELPER INUTILIZZATO
   Rimuove _clip_testo_multilinea, definito ma mai richiamato.
@@ -995,11 +999,10 @@ def _voce_assenza(testo: str) -> str:
 
 
 def _riepilogo_resoconto(testo: str) -> str:
-    """ID, stato e numero di passi — mai il contenuto dei passi.
+    """Obiettivo compatto, ID, stato e passi — mai il contenuto dei passi.
 
-    Conserva cio' che serve alla regola anti-illusionismo (stato
-    COMPLETATO / ANNULLATO / NON_AVVIATO) senza lasciare un blocco
-    pronto da rileggere in chat.
+    Conserva l'obiettivo che identifica l'attivita' e il suo esito,
+    senza lasciare un blocco narrativo pronto da rileggere in chat.
 
     Si legge RIGA PER RIGA sul testo ORIGINALE: registro_azioni()
     normalizza gli spazi in una riga sola, e con le ancore ^...$ su
@@ -1009,7 +1012,7 @@ def _riepilogo_resoconto(testo: str) -> str:
     """
     if not testo:
         return ""
-    id_ep = esito = None
+    id_ep = esito = obiettivo = None
     n_p = n_c = None
     for riga in testo.replace("\r\n", "\n").split("\n"):
         r = riga.strip()
@@ -1023,8 +1026,17 @@ def _riepilogo_resoconto(testo: str) -> str:
                     break
             id_ep = valore or id_ep
         elif r.startswith("Esito verificato dal motore:"):
-            for stato in ("COMPLETATO", "ANNULLATO", "NON_AVVIATO"):
+            for stato in ("COMPLETATO", "ANNULLATO", "NON_AVVIATO",
+                          "INTERROTTA", "SOSPESA"):
                 if stato in r:
+                    esito = stato
+                    break
+        elif r.startswith("Obiettivo:"):
+            obiettivo = r.split(":", 1)[1].strip()[:140] or obiettivo
+        elif r.startswith("Esito verificato dal servizio digitale:"):
+            valore = r.split(":", 1)[1].strip()
+            for stato in ("COMPLETATO", "CONCLUSA", "INTERROTTA", "ANNULLATA"):
+                if stato in valore.upper():
                     esito = stato
                     break
         elif r.startswith("Passi pianificati ("):
@@ -1040,6 +1052,8 @@ def _riepilogo_resoconto(testo: str) -> str:
     parti: list[str] = []
     if id_ep:
         parti.append(f"id={id_ep}")
+    if obiettivo:
+        parti.append(f"obiettivo={obiettivo}")
     if esito:
         parti.append(f"stato={esito}")
     if n_p or n_c:
@@ -2184,16 +2198,19 @@ class Controllore:
         episodio = getattr(self.azioni, "episode", None) if self.azioni else None
         if isinstance(episodio, dict):
             stato = str(episodio.get("status") or "SCONOSCIUTO")
+            if stato == "IN_CORSO" and bool(getattr(self, "_sospeso", False)):
+                stato = "SOSPESA"
             richiesta = str(episodio.get("richiesta") or "").strip()
             obiettivo = str(episodio.get("goal") or "").strip()
             piano = list(episodio.get("plan") or [])
             indice = max(0, min(int(episodio.get("current_index", 0)), len(piano)))
             completati = indice
             totale_noto = len(piano)
-            if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI",
+            if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI", "SOSPESA",
                          "COMPLETATO", "ANNULLATO"):
                 etichetta = (
-                    "EPISODIO ATTUALE"
+                    "ATTIVITÀ SOSPESA" if stato == "SOSPESA"
+                    else "EPISODIO ATTUALE"
                     if stato in ("IN_CORSO", "IN_ATTESA_DI_EMI")
                     else "ULTIMO EPISODIO"
                 )
@@ -2233,6 +2250,21 @@ class Controllore:
         riga_condivisa = riga_attivita_condivisa(self._attivita_condivisa())
         if riga_condivisa:
             righe.append(riga_condivisa)
+
+        # Ultima attività AFK/Giardino/Ricerca Web: callback iniettata dalla
+        # shell, che conosce già gli archivi di dominio. È solo lettura.
+        fonte_attivita = getattr(self, "fonte_attivita", None)
+        if callable(fonte_attivita):
+            try:
+                attivita = str(fonte_attivita() or "").strip()
+            except Exception:  # noqa: BLE001 — fonte facoltativa
+                LOGGER.debug("Ultima attività di dominio non disponibile", exc_info=True)
+                attivita = ""
+            if attivita:
+                righe.append(
+                    "ULTIMA ATTIVITÀ DI DOMINIO (dato storico, non implica "
+                    "che sia ancora in corso): " + attivita[:500]
+                )
         if not righe:
             return ("Nessun episodio di azione registrato. Non affermare di "
                     "aver eseguito azioni fisiche non documentate.")
