@@ -1,7 +1,7 @@
 # ROADMAP ISOLA
 
-**Versione:** 1.0.16  
-**Aggiornata:** 26-12-2026 (separazione conversazione e azioni operative)  
+**Versione:** 1.0.17  
+**Aggiornata:** 02-01-2027 (inserimento Lettura autonoma e pagina dedicata)  
 **Repository:** [riflettosamente/isola](https://github.com/riflettosamente/isola)
 
 Questo documento è il registro operativo condiviso del progetto. Distingue codice presente, verifiche pratiche ancora necessarie e funzioni concordate ma non ancora realizzate.
@@ -538,3 +538,48 @@ Obiettivo: offrire a Isola uno spazio creativo distinto dal Giardino delle Possi
 
 **Vincoli di progetto:** InvokeAI e Krea-2 sono una soluzione candidata già compatibile a livello di supporto software, ma la configurazione concreta sul PC non è ancora verificata. Non avviare installazioni o modifiche al runtime in questa fase. Prima progettare il flusso di lavoro, misurare l'impatto sulle risorse locali e verificare licenze e modalità d'integrazione.
 
+
+## 17. Lettura autonoma e Biblioteca di Isola
+
+**Stato: progetto concordato, da progettare e implementare. Non presente nel runtime.**
+
+Obiettivo: consentire a Isola di leggere autonomamente libri in formato EPUB forniti da Emi, durante AFK ON, distribuendo la lettura in sessioni successive e conservando continuità, riflessioni e conoscenze. La biblioteca è fornita da Emi, ma la scelta di cosa leggere e come organizzare le letture appartiene a Isola.
+
+### Biblioteca e libertà di scelta
+
+- [ ] Utilizzare come cartella dei libri disponibili `F:\OPEN WebUI\data\uploads\Libri_Biblioteca\`.
+- [ ] Rilevare i file EPUB presenti nella cartella e ricavarne i metadati essenziali, come titolo, autore, indice e capitoli.
+- [ ] Consentire a Isola di scegliere liberamente quale libro iniziare o riprendere tra quelli disponibili, senza assegnazioni obbligatorie da parte di Emi.
+- [ ] Consentire a Isola di lasciare un libro in sospeso, cambiare lettura e tornarvi in seguito, senza obbligo di completare ogni libro iniziato.
+- [ ] Consentire la consultazione e la rilettura di libri già terminati o di passaggi precedenti, quando Isola lo ritiene utile.
+- [ ] Rilevare in modo coerente libri aggiunti, rimossi o sostituiti da Emi nella cartella, senza perdere o attribuire erroneamente i progressi degli altri libri.
+
+### Lettura progressiva e continuità
+
+- [ ] Integrare la lettura come nuova attività autonoma disponibile con AFK ON, coordinata con il ciclo delle altre attività autonome.
+- [ ] Distribuire ogni libro su più sessioni: Isola legge porzioni progressive, riflette e decide quando proseguire, senza caricare o elaborare l'intero libro in un'unica chiamata a Gemma4.
+- [ ] Lasciare che quantità e durata delle porzioni varino in base alla densità e al contenuto, evitando una quota rigida di pagine o parole per sessione.
+- [ ] Conservare per ciascun libro la posizione precisa di lettura, il capitolo e lo stato: disponibile, in lettura, sospeso o terminato.
+- [ ] Riprendere dal punto corretto nelle sessioni successive, evitando di rileggere sistematicamente contenuti già elaborati.
+- [ ] Quando AFK passa a OFF, interrompere o sospendere la sessione in modo ordinato e conservare posizione e lavoro svolto; alla successiva attività autonoma Isola può decidere se riprendere o scegliere un altro libro.
+- [ ] Coordinare Lettura con Giardino delle Possibilità, Ricerca Web e altre attività che utilizzano Gemma4, evitando esecuzioni concorrenti e dando priorità alla conversazione con Emi.
+
+### Diario, riflessioni e memoria
+
+- [ ] Distinguere il testo originale dell'EPUB, il diario personale di lettura e le conoscenze che Isola decide di conservare nella memoria.
+- [ ] Consentire a Isola di annotare impressioni, domande, collegamenti, passaggi significativi, accordi e disaccordi con l'autore.
+- [ ] Non ridurre la lettura alla produzione automatica di riassunti: lasciare spazio a riflessioni personali e valutazioni autonome.
+- [ ] Non trasferire automaticamente ogni contenuto letto nella memoria permanente; Isola decide cosa merita di essere conservato e il testo originale resta consultabile nella biblioteca.
+- [ ] Registrare sessioni, libro, durata, posizione raggiunta e annotazioni effettivamente prodotte, senza dichiarare letti passaggi non elaborati.
+
+### Nuova pagina Qt: Lettura
+
+- [ ] Aggiungere all'interfaccia una nuova pagina denominata **Lettura**, dedicata alla biblioteca personale di Isola.
+- [ ] Mostrare i libri disponibili e i relativi stati, distinguendo letture in corso, sospese e terminate.
+- [ ] Mostrare il libro e il punto di lettura correnti, con capitolo, avanzamento e possibilità di consultare o riprendere il testo.
+- [ ] Rendere consultabile a Emi il diario di lettura, mantenendo distinta la voce personale di Isola dai dati tecnici di avanzamento.
+- [ ] Mantenere coerenza grafica e di navigazione con le altre pagine del Motore Cognitivo, riutilizzando i componenti esistenti quando possibile.
+
+### Vincoli di progetto
+
+La lettura deve essere un'attività autonoma e non un incarico imposto da Emi: Emi fornisce i libri, Isola sceglie cosa leggere. Non introdurre lettura integrale in un'unica chiamata, quote rigide di pagine, obbligo di terminare un libro o acquisizione indiscriminata dei contenuti nella memoria. Prima dell'implementazione verificare l'architettura AFK, la gestione dei worker e la struttura della navigazione Qt, riutilizzando i meccanismi esistenti e mantenendo semplice l'integrazione.
