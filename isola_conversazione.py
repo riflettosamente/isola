@@ -1,6 +1,10 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.93
+version: 0.5.94
+
+0.5.94 — CARICAMENTO ROBUSTO DEI PROMPT E MESSAGGI SYSTEM
+  Gestisce BOM/UTF-16, scansione non leggibile e prefissi selettivi;
+  evita prompt vuoti e accorpa le istruzioni del turno nel system iniziale.
 
 0.5.93 — CONTINUITÀ E IDENTITÀ DELLE RICERCHE WEB
   La chat ordinaria consulta l'indice prima di avviare o riprendere;
@@ -558,6 +562,20 @@ def _ruolo_per_llm(ruolo: str) -> str:
     return "user"
 
 
+def _aggiungi_istruzione_system(messaggi: list[dict], contenuto: str) -> None:
+    """Accoda un'istruzione al system iniziale, senza ruoli system intermedi."""
+    if not isinstance(messaggi, list):
+        return
+    for messaggio in messaggi:
+        if isinstance(messaggio, dict) and messaggio.get("role") == "system":
+            precedente = str(messaggio.get("content") or "").strip()
+            aggiunta = str(contenuto or "").strip()
+            if aggiunta and aggiunta not in precedente:
+                messaggio["content"] = precedente + "\n\n" + aggiunta
+            return
+    messaggi.insert(0, {"role": "system", "content": str(contenuto or "")})
+
+
 _PROMPT_CACHE_LOCK = threading.RLock()
 _PROMPT_CACHE: dict[str, tuple[tuple, dict]] = {}
 
@@ -578,6 +596,17 @@ def _firma_prompt(cartella: Path) -> Optional[tuple]:
         )
     except OSError:
         return None
+
+
+def _leggi_testo_prompt(percorso: Path) -> str:
+    """Legge UTF-8, UTF-8 BOM e UTF-16 BOM; cp1252 resta fallback legacy."""
+    dati = percorso.read_bytes()
+    if dati.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return dati.decode("utf-16").strip()
+    try:
+        return dati.decode("utf-8-sig").strip()
+    except UnicodeDecodeError:
+        return dati.decode("cp1252", errors="replace").strip()
 
 
 def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
@@ -608,11 +637,16 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
             esito["errore"] = f"cartella assente o non leggibile: {cartella}"
             return esito
 
-        file = sorted(
-            (p for p in cartella.iterdir()
-             if p.is_file() and p.suffix.lower() == ".txt"),
-            key=lambda p: p.name.lower(),
-        )
+        try:
+            file = sorted(
+                (p for p in cartella.iterdir()
+                 if p.is_file() and p.suffix.lower() == ".txt"),
+                key=lambda p: p.name.lower(),
+            )
+        except OSError as errore:
+            esito["errore"] = f"impossibile elencare i prompt in {cartella}: {errore}"
+            LOGGER.warning("%s", esito["errore"])
+            return esito
         if not file:
             esito["errore"] = f"nessun file .txt in {cartella}"
             return esito
@@ -621,18 +655,24 @@ def carica_prompt_da(cartella: Path | str, forza: bool = False) -> dict:
         lettura_parziale = False
         for percorso in file:
             try:
-                testo = percorso.read_text(encoding="utf-8").strip()
-            except UnicodeDecodeError:
-                testo = percorso.read_text(encoding="cp1252", errors="replace").strip()
-            except OSError as errore:
+                testo = _leggi_testo_prompt(percorso)
+            except (OSError, UnicodeError) as errore:
                 lettura_parziale = True
                 LOGGER.warning("Prompt illeggibile %s: %s", percorso.name, errore)
                 continue
             if testo:
                 blocchi[percorso.name] = testo
 
+        if lettura_parziale:
+            esito["errore"] = (
+                f"caricamento incompleto dei prompt in {cartella}: "
+                "almeno un file non è leggibile"
+            )
+            LOGGER.error("%s", esito["errore"])
+            return esito
         if not blocchi:
             esito["errore"] = f"tutti i .txt di {cartella} sono vuoti"
+            LOGGER.warning("%s", esito["errore"])
             return esito
 
         esito["blocchi"] = blocchi
@@ -672,9 +712,13 @@ def seleziona_prompt_da(cartella: Path | str, includi=()) -> dict:
         if str(valore).strip()
     }
     selettivi = {"03", "05", "07"}
+    def modulo_selettivo(nome: str) -> str:
+        corrispondenza = re.match(r"^0?([357])(?:\D|$)", str(nome))
+        return corrispondenza.group(1).zfill(2) if corrispondenza else ""
     scelti = [
         (nome, testo) for nome, testo in blocchi.items()
-        if nome[:2] not in selettivi or nome[:2] in moduli
+        if modulo_selettivo(nome) not in selettivi
+        or modulo_selettivo(nome) in moduli
     ]
     esito["testo"] = SEPARATORE_PROMPT.join(testo for _, testo in scelti)
     esito["file"] = [nome for nome, _ in scelti]
@@ -896,7 +940,17 @@ class Conversazione:
         selezione = selezione_prompt or seleziona_prompt_da(
             self.prompts_dir, includi=includi_prompt
         )
+        if selezione.get("errore"):
+            LOGGER.error("Prompt chat non disponibile: %s", selezione["errore"])
+            raise RuntimeError(
+                "Caricamento dei prompt non riuscito: "
+                + str(selezione["errore"])
+            )
         base = str(selezione.get("testo") or "")
+        if not base.strip():
+            raise RuntimeError(
+                f"Nessun prompt di sistema disponibile in {self.prompts_dir}"
+            )
         LOGGER.info(
             "Prompt chat selezionato: file=%d caratteri=%d moduli=%s",
             len(selezione.get("file") or []), len(base),
@@ -2359,9 +2413,7 @@ class Conversazione:
             if chiamate_preliminari:
                 # Le istruzioni vengono prima della sequenza tool-call, non
                 # dopo i risultati: il modello le riceve nel corretto ordine.
-                messaggi.insert(1, {
-                    "role": "system",
-                    "content": (
+                _aggiungi_istruzione_system(messaggi, (
                         "RECUPERO AUTOBIOGRAFICO: confronta tutti i risultati "
                         "prima di rispondere. Il budget è limitato: alcuni "
                         "risultati possono essere abbreviati o non consultati. "
@@ -2375,8 +2427,7 @@ class Conversazione:
                         "Distingui fonti consultate e non consultate. Non "
                         "attribuire contenuti a fonti non lette né dichiarare "
                         "letto un diario completo senza il relativo risultato."
-                    ),
-                })
+                    ))
                 messaggi.append({
                     "role": "assistant", "content": None,
                     "tool_calls": chiamate_preliminari,
@@ -2392,17 +2443,14 @@ class Conversazione:
                     })
                 payload["messages"] = messaggi
             elif data_richiesta_non_valida:
-                messaggi.insert(1, {
-                    "role": "system",
-                    "content": (
+                _aggiungi_istruzione_system(messaggi, (
                         "La data richiesta da Emi non esiste nel calendario. "
                         "Non hai consultato alcun archivio per questa richiesta "
                         "e non devi cercare senza filtro temporale, inventare "
                         "ricordi o sostituire la data con un altro giorno. "
                         "Chiedi a Emi di correggere la data prima di rispondere "
                         "sul ricordo richiesto."
-                    ),
-                })
+                    ))
                 payload["messages"] = messaggi
                 # Il prompt da solo non impedisce a Gemma di invocare i tool
                 # autonomamente: rimuovi dal payload ogni strumento di lettura
@@ -2489,9 +2537,7 @@ class Conversazione:
                     ),
                 },
             }]
-            messaggi.insert(1, {
-                "role": "system",
-                "content": (
+            _aggiungi_istruzione_system(messaggi, (
                     "RICERCA TEMATICA MEMORYVISION: hai ricevuto il risultato "
                     "della consultazione obbligatoria per il tema richiesto. "
                     "Distingui le note testuali preesistenti dalle nuove "
@@ -2500,8 +2546,7 @@ class Conversazione:
                     "che il soggetto non compare in nessuna immagine. "
                     "Riporta i nomi dei file pertinenti solo se restituiti "
                     "dallo strumento; non rispondere con il conteggio totale."
-                ),
-            })
+                ))
             LOGGER.info(
                 "Ricerca tematica MemoryVision forzata: tema=%s",
                 tema_richiesta_visiva,
@@ -2516,9 +2561,7 @@ class Conversazione:
                     "arguments": "{}",
                 },
             }]
-            messaggi.insert(1, {
-                "role": "system",
-                "content": (
+            _aggiungi_istruzione_system(messaggi, (
                     "STORICO RICERCHE WEB: hai ricevuto l'archivio completo "
                     "delle ricerche concluse. Rispondi usando esclusivamente "
                     "le voci e i campi restituiti dallo strumento. Per un "
@@ -2526,8 +2569,7 @@ class Conversazione:
                     "risultano voci nel periodo, dichiaralo. Non inventare "
                     "titoli, ricerche, date o risultati e non usare la memoria "
                     "autobiografica come sostituto dell'archivio."
-                ),
-            })
+                ))
             LOGGER.info("Consultazione storica Web forzata dalla richiesta di Emi")
 
         if richiesta_controllo_nuove_immagini and not target_immagine_turno:
@@ -2974,9 +3016,7 @@ class Conversazione:
             # istruzioni che il modello non riceverà. Il flag evita duplicati
             # nelle iterazioni successive del ciclo degli strumenti.
             if strumento_visivo_richiesto and not vincolo_visivo_inserito:
-                messaggi.append({
-                    "role": "system",
-                    "content": (
+                _aggiungi_istruzione_system(messaggi, (
                         "VINCOLO SULLE FONTI VISIVE PER QUESTO TURNO: "
                         "descrivi come osservazione diretta soltanto dettagli "
                         "restituiti esplicitamente da un'analisi dei pixel "
@@ -2990,8 +3030,7 @@ class Conversazione:
                         "lacune con dettagli plausibili o ricavati dal nome file. "
                         "Puoi comunque riferire separatamente eventuali risultati "
                         "web o altri strumenti riusciti."
-                    ),
-                })
+                    ))
                 vincolo_visivo_inserito = True
 
             payload["messages"] = messaggi
