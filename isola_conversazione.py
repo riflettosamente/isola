@@ -1,6 +1,9 @@
 """
 isola_conversazione.py — Motore conversazionale di Isola CustomTkinter
-version: 0.5.97
+version: 0.5.98
+
+0.5.98 — CORREZIONE FOLLOW-UP MEMORYVISION
+  Riconosce forme flesse come «riguardala» nel riferimento all'ultima immagine.
 
 0.5.97 — FOLLOW-UP MEMORYVISION
   Riconosce esplicitamente richieste come «riguardala meglio» anche nel
@@ -1565,7 +1568,7 @@ class Conversazione:
             r"quel dettaglio|questo dettaglio|quel particolare|"
             r"controlla meglio|guarda meglio|verifica meglio|"
             r"puoi verificare|puoi controllare|sei sicura|sei sicuro|"
-            r"ricontrolla|riguard[ae]?|osserva meglio|ingrandisci|"
+            r"ricontrolla|riguard\w*|osserva meglio|ingrandisci|"
             r"che cosa si vede|cosa si vede|cosa c['’]è|che cosa c['’]è|"
             r"cosa dice|che cosa dice|che colore|quant[ie]\b|"
             r"quale oggetto|quale persona|che animale|quale animale)\b"
