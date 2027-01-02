@@ -1,10 +1,11 @@
 """
 isola_finestra_qt.py — la finestra di Isola in Qt (PySide6)
-version: 1.13.9
+version: 1.14.0
 
-1.13.9 — TAG AVATAR CON LAYOUT VERTICALE
-  I cinque TAG usano un QVBoxLayout dedicato, che calcola l'altezza
-  necessaria alle etichette multilinea e le dispone una per riga.
+1.14.0 — RECUPERO TAG AVATAR E GEOMETRIA IN STREAMING
+  Marker legacy e fallback recuperano i cinque parametri dal nome file;
+  un marker tool successivo prevale sul marker legacy. Il layout avatar
+  ricalcola esplicitamente le geometrie dopo l'aggiornamento dei TAG.
 
 1.13.6 — PULIZIA IMPORT INUTILIZZATI
   Rimuove gli import os e modifica_matrice non utilizzati dal modulo.
@@ -2052,6 +2053,14 @@ class FinestraQt(QMainWindow):
         """Cerca e rimuove il marcatore anche se preceduto da testo."""
         if not testo or self._chiuso:
             return
+        # La tool call terminale è più completa del marker legacy: se arriva
+        # dopo, deve poter sostituire la selezione già interpretata.
+        if (
+            self._avatar_marker_deciso
+            and "[[ISOLA_AVATAR_TOOL:" in testo.casefold()
+        ):
+            self._avatar_marker_deciso = False
+            self._avatar_marker_buffer = ""
         if not self._avatar_marker_deciso:
             self._avatar_marker_buffer += testo
             prefissi = (
@@ -2100,6 +2109,7 @@ class FinestraQt(QMainWindow):
                             tag_chat = []
                     else:
                         nome = payload_marker
+                        tag_chat = self._tag_avatar_da_nome_file(nome)
                     self._avatar_tag_chat_turno = list(tag_chat)
                     self._avatar_marker_ricevuto = True
                     self._avatar_marker_input_caratteri = len(nome)
@@ -2295,13 +2305,20 @@ class FinestraQt(QMainWindow):
                 and percorso_fallback.stem.casefold() != "base"
             ):
                 self._avatar_selezionato_turno = percorso_fallback.name
+                tag_fallback = self._tag_avatar_da_nome_file(
+                    percorso_fallback.name
+                )
+                self._avatar_tag_chat_turno = list(tag_fallback)
                 fumetto_corrente = self._fumetto_stream
                 avatar_corrente = (
                     getattr(fumetto_corrente, "_avatar_widget", None)
                     if fumetto_corrente is not None else None
                 )
                 if avatar_corrente is not None:
-                    avatar_nuovo = self._avatar_isola(percorso_fallback.name)
+                    avatar_nuovo = self._avatar_isola(
+                        percorso_fallback.name, tag_chat=tag_fallback,
+                        tag_fallback=True,
+                    )
                     if avatar_nuovo is not None:
                         self._aggiorna_colonna_avatar(
                             getattr(fumetto_corrente, "_avatar_colonna", None),
@@ -6813,10 +6830,31 @@ class FinestraQt(QMainWindow):
             LOGGER.exception("Risoluzione del ritratto Isola non riuscita")
             return None
 
+    @staticmethod
+    def _tag_avatar_da_nome_file(nome: str) -> list:
+        """Recupera i cinque parametri dal filename per marker legacy/fallback."""
+        stem = Path(str(nome or "")).stem.casefold()
+        valori = {}
+        for segmento in stem.split("_"):
+            campo, separatore, valore = segmento.partition("-")
+            if separatore and campo in {
+                "occhi", "bocca", "mano", "oggetto", "azione"
+            } and valore:
+                valori[campo] = valore.replace("-", " ").strip()
+        return [
+            f"{etichetta}: {valori.get(campo, 'non specificato')}"
+            for campo, etichetta in (
+                ("occhi", "Occhi"), ("bocca", "Bocca"),
+                ("mano", "Mano"), ("oggetto", "Oggetto"),
+                ("azione", "Azione"),
+            )
+        ]
+
     def _avatar_isola(
-        self, nome: Optional[str] = None, tag_chat: Optional[list] = None
+        self, nome: Optional[str] = None, tag_chat: Optional[list] = None,
+        tag_fallback: bool = False,
     ) -> Optional[QLabel]:
-        """Carica il ritratto e mostra esclusivamente i TAG interpretati dalla chat."""
+        """Carica il ritratto e i TAG conversazionali o il fallback dal filename."""
         try:
             richiesto = str(nome or self._avatar_selezionato_turno or "base.jpg")
             percorso = self._percorso_avatar_locale(richiesto)
@@ -6857,6 +6895,7 @@ class FinestraQt(QMainWindow):
         avatar._avatar_fallback = bool(
             getattr(self, "_avatar_fallback", False)
         )
+        avatar._avatar_tag_fallback = bool(tag_fallback)
         return avatar
 
     @staticmethod
@@ -6951,8 +6990,24 @@ class FinestraQt(QMainWindow):
             self._riempi_tag_avatar(
                 tags_layout,
                 getattr(nuovo, "_avatar_tag_riconosciuti", []),
-                bool(getattr(nuovo, "_avatar_fallback", False)),
+                bool(
+                    getattr(nuovo, "_avatar_fallback", False)
+                    or getattr(nuovo, "_avatar_tag_fallback", False)
+                ),
             )
+        tags = getattr(colonna, "_avatar_tags", None)
+        if tags is not None:
+            tags.adjustSize()
+            tags.updateGeometry()
+        layout_colonna = colonna.layout()
+        if layout_colonna is not None:
+            layout_colonna.activate()
+        colonna.adjustSize()
+        colonna.updateGeometry()
+        self._lay_chat.activate()
+        area = self.area_chat.widget()
+        if area is not None:
+            area.updateGeometry()
 
     def _aggiungi_fumetto(
         self, testo: str, tu: bool, anima: bool = False,
@@ -7044,9 +7099,22 @@ class FinestraQt(QMainWindow):
         if self._chiuso or fumetto not in self._fumetti:
             return
         self._dimensiona_fumetto(fumetto)
+        colonna = getattr(fumetto, "_avatar_colonna", None)
+        if colonna is not None:
+            tags = getattr(colonna, "_avatar_tags", None)
+            if tags is not None:
+                tags.adjustSize()
+                tags.updateGeometry()
+            layout_colonna = colonna.layout()
+            if layout_colonna is not None:
+                layout_colonna.activate()
+            colonna.adjustSize()
+            colonna.updateGeometry()
         self._lay_chat.activate()
         fumetto.updateGeometry()
-        self.area_chat.widget().updateGeometry()
+        area = self.area_chat.widget()
+        if area is not None:
+            area.updateGeometry()
         self._scorri_in_fondo()
 
     def _larghezza_fumetto(self, con_avatar: bool = False) -> int:
