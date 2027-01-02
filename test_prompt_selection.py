@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from isola_conversazione import seleziona_prompt_da
+from isola_conversazione import Conversazione, seleziona_prompt_da
 
 
 class SelezionePromptTests(unittest.TestCase):
@@ -48,6 +48,39 @@ class SelezionePromptTests(unittest.TestCase):
         self.assertIn("GIARDINO", esito["testo"])
         self.assertNotIn("CASA", esito["testo"])
         self.assertIn("STATUTO", esito["testo"])
+
+
+    def test_chat_ordinaria_non_carica_moduli_speciali(self):
+        conversazione = Conversazione.__new__(Conversazione)
+        self.assertEqual(
+            conversazione._prompt_contestuali("Come stai?", "chat", False),
+            (),
+        )
+
+    def test_contesto_web_attiva_strumenti_e_percezione(self):
+        conversazione = Conversazione.__new__(Conversazione)
+        self.assertEqual(
+            conversazione._prompt_contestuali(
+                "Puoi verificare questa ricerca Web?", "chat", False
+            ),
+            ("03",),
+        )
+
+    def test_contesto_giardino_e_casa_seleziona_i_moduli_corretti(self):
+        conversazione = Conversazione.__new__(Conversazione)
+        self.assertEqual(
+            conversazione._prompt_contestuali(
+                "Vorrei creare una suggestione nel Giardino",
+                "chat", False,
+            ),
+            ("07",),
+        )
+        self.assertEqual(
+            conversazione._prompt_contestuali(
+                "Spostati in cucina", "chat", False,
+            ),
+            ("05",),
+        )
 
     def test_la_cache_si_invalida_quando_cambia_un_file(self):
         primo = seleziona_prompt_da(self.cartella)
